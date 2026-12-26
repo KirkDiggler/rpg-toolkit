@@ -6,9 +6,11 @@ package resolution
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -76,18 +78,65 @@ type Cost struct {
 	//
 	// Never marshalled: a pause's price never refreshes a turn.
 	Turn *Turn `json:"-"`
+
+	// Uses is what a status's offer spends from the statuses its payer
+	// holds, stated so a host can show the whole price: Wrath of the
+	// Storm's one use beside the reaction. It is stated only. The pause
+	// fills it from the offer's pool half and the resume compares it with
+	// the frozen price ([samePrice]), so a use edited on the pause is
+	// refused; the use itself is paid by the status's own taking, never by
+	// [payAtTheDoor].
+	Uses []StatusUse `json:"uses,omitempty"`
 }
 
-// reactionCost is the one reaction price table: one reaction, plus one point
-// of the offer's pool when it names one. Every price a pause states, and every
-// reaction a machine takes without asking, comes from here — the price stays
-// resolution's rule.
-func reactionCost(payer string, pool coreResources.ResourceKey) *Cost {
-	profile := &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{coreCombat.ActionReaction: 1}}
-	if pool != "" {
-		profile.Pools = map[coreResources.ResourceKey]int{pool: 1}
+// StatusUse is N of one resource of one status Holder holds, as a
+// [Cost] states it.
+type StatusUse struct {
+	// Holder is the member who holds the status and pays the use.
+	Holder string `json:"holder"`
+	// Status is the status's id.
+	Status string `json:"status"`
+	// Resource is the status's resource spent ("uses").
+	Resource string `json:"resource"`
+	// N is how much of it.
+	N int `json:"n"`
+}
+
+// statusUses is pool, an offer's pool half paid from holder's statuses,
+// as uses in a stable order (status, then resource); nil for none.
+func statusUses(holder string, pool generic.Cost) []StatusUse {
+	var out []StatusUse
+	for _, name := range slices.Sorted(maps.Keys(pool)) {
+		for _, resource := range slices.Sorted(maps.Keys(pool[name])) {
+			out = append(out, StatusUse{Holder: holder, Status: name, Resource: resource, N: pool[name][resource]})
+		}
 	}
-	return &Cost{PayerID: payer, Profile: profile}
+	return out
+}
+
+// withUses is cost stated with uses: a copy of cost carrying them, or,
+// for an offer with no turn part, a price payer pays nothing at the door
+// but the uses it states. A nil cost with no uses stays nil.
+func withUses(cost *Cost, payer string, uses []StatusUse) *Cost {
+	if len(uses) == 0 {
+		return cost
+	}
+	stated := &Cost{PayerID: payer}
+	if cost != nil {
+		copied := *cost
+		stated = &copied
+	}
+	stated.Uses = uses
+	return stated
+}
+
+// reactionCost is the one reaction price table: one reaction. What an
+// offer spends of its own count is the offering status's pool, stated
+// beside the price ([Cost.Uses]), never a resource pool. Every price a
+// pause states, and every reaction a machine takes without asking, comes
+// from here — the price stays resolution's rule.
+func reactionCost(payer string) *Cost {
+	return &Cost{PayerID: payer, Profile: &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{coreCombat.ActionReaction: 1}}}
 }
 
 // Turn is which turn the payer is acting in, and what a fresh one grants them.
@@ -190,6 +239,9 @@ func payAtTheDoorFrom(ctx context.Context, cost *Cost, budget combat.PoolSource,
 	if err != nil {
 		return err
 	}
+	if err := cannotAct(cast, cost); err != nil {
+		return err
+	}
 
 	if mon != nil {
 		// A monster is charged through the same gate a character is: its own
@@ -228,6 +280,9 @@ func payAtTheDoorFrom(ctx context.Context, cost *Cost, budget combat.PoolSource,
 }
 
 // payForMachine enforces casting rules at the runner's payment boundary.
+// Both arms ask whether the payer can act ([cannotAct]) before anything is
+// spent: any machine's through [payAtTheDoorFrom], a cast's on its own,
+// ahead of its refresh and [character.Character.PaySpell].
 // Classification comes from the machine's cloned definition, never from a
 // second caller-authored copy in the price. Nil Cost retains the explicitly
 // ungated mechanical-resolution API; a free combat spell supplies a Cost with
@@ -259,6 +314,10 @@ func payForMachine(
 	if mon != nil {
 		return fmt.Errorf("%w: %q is a monster, and a monster's casts are not priced at this door",
 			ErrNoPayer, cost.PayerID)
+	}
+	// The cast's own door asks what every door asks of a price that acts.
+	if err := cannotAct(cast, cost); err != nil {
+		return err
 	}
 	if cost.Turn != nil {
 		if _, err := payer.RefreshForTurn(ctx, &character.RefreshForTurnInput{

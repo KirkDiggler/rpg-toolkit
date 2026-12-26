@@ -24,6 +24,15 @@ var (
 	// a character nor a monster, both at once, or sharing an ID with another.
 	ErrBadParticipant = errors.New("resolution: bad participant")
 
+	// ErrHolderNotHandedIn indicates an ending the call would carry that
+	// must reach a holder that was neither handed in nor named as not
+	// handed in: a hold letting go while a holder its spell reached is
+	// absent, or a receiver's status ending while its giver is absent
+	// (rpg-project#1932). It is always returned inside a
+	// [HolderNotHandedInError] naming who is missing; nothing is written.
+	// It is not [ErrBadParticipant]: every sheet handed in loaded.
+	ErrHolderNotHandedIn = errors.New("resolution: a holder the call must reach was not handed in")
+
 	// ErrBadStep indicates a step this package did not construct, or one it has
 	// no case for. Sealed vocabularies are only sealed if the driver says so.
 	ErrBadStep = errors.New("resolution: unrecognized step")
@@ -90,12 +99,6 @@ var (
 	// definition, such as damage notation the dice parser refuses or a roller
 	// that does not return a requested pair.
 	ErrBadAttack = errors.New("resolution: unreadable attack")
-
-	// ErrConflictingOffers indicates two attack offers for one swing, such as a
-	// monk's Martial Arts and Shillelagh on the club in that hand. The player
-	// owes a pick, so the host reads it as a precondition the player can
-	// satisfy, never as an unreadable attack.
-	ErrConflictingOffers = errors.New("resolution: competing attack offers for one swing")
 
 	// ErrNoCombatant indicates a strike naming somebody who was not passed in.
 	ErrNoCombatant = errors.New("resolution: combatant is not a participant")
@@ -188,4 +191,46 @@ var (
 	// would turn an old record into no ward at all. A ward never looks up its
 	// caster, so a caster who has left the interaction is not this error.
 	ErrWardUnreadable = errors.New("resolution: sanctuary ward's save DC cannot be read")
+
+	// ErrNoGame refuses a call given no [status.Game]: a saved status is only
+	// its id and what filled its holes, and only the game says what it is.
+	// Every call is given the game.
+	ErrNoGame = errors.New("resolution: statuses are held and no game was given")
+
+	// ErrStatusesUnheard refuses what only the condition path could do, met
+	// on a call over statuses: a contest that would give or remove a
+	// condition on a failed save, which the statuses door does not build.
+	ErrStatusesUnheard = errors.New("resolution: a condition door met held statuses")
+)
+
+// The courier's refusals.
+var (
+	// ErrStatusCannotAnswer refuses a firing at which a held status's
+	// answer depends on a fact the event leaves out (law 9): nothing is
+	// heard and nothing changes. The error names the holder, the status, the
+	// subject and the fact.
+	ErrStatusCannotAnswer = errors.New("resolution: a held status cannot answer")
+
+	// ErrAskHearDisagree means the leaf's asking and hearing of one event
+	// named different dos, which it promises they never do.
+	ErrAskHearDisagree = errors.New("resolution: a held status's asking and hearing disagree")
+
+	// ErrAnswerOutOfPlace refuses an answer a pending test or blow cannot
+	// take at the point it has reached, naming the status and the kind.
+	ErrAnswerOutOfPlace = errors.New("resolution: a status answered out of place")
+
+	// ErrStepLimit stops an interaction whose statuses carried more steps
+	// than the courier allows, naming the holder, the status and the
+	// subject of the step past the limit.
+	ErrStepLimit = errors.New("resolution: too many steps followed from one interaction")
+
+	// ErrStepNotHere refuses a step the door being run cannot carry, naming
+	// the step's kind and where it was asked.
+	ErrStepNotHere = errors.New("resolution: a status step cannot be carried here")
+
+	// ErrGivingRefused is a status the game cannot give: a number its
+	// resource is sized by, or a hole it fills, that the giving does not
+	// supply, or a value of the wrong kind. The interaction is refused; the
+	// error names the status, the recipient and what is missing.
+	ErrGivingRefused = errors.New("resolution: the status cannot be given")
 )

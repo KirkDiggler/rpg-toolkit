@@ -4,13 +4,8 @@
 package resolution
 
 import (
-	"context"
-	"encoding/json"
-
 	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -47,23 +42,6 @@ func drivenDisengage() *ActivationInput {
 	}
 }
 
-// monsterConditionRefs reads the condition refs off a monster sheet as it
-// would be WRITTEN — the blob a reload rebuilds from — for conditionRefs'
-// reason.
-func monsterConditionRefs(data *monster.Data) []string {
-	out := make([]string, 0, len(data.Conditions))
-	for _, raw := range data.Conditions {
-		var envelope struct {
-			Ref string `json:"ref"`
-		}
-		if err := json.Unmarshal(raw, &envelope); err != nil {
-			continue
-		}
-		out = append(out, envelope.Ref)
-	}
-	return out
-}
-
 // dirtyMonster finds one monster's sheet among the sheets an output handed
 // back, failing the test when it came back clean.
 func (s *ActivationTestSuite) dirtyMonster(out *Output) *monster.Data {
@@ -74,49 +52,6 @@ func (s *ActivationTestSuite) dirtyMonster(out *Output) *monster.Data {
 	}
 	s.FailNow("monster sheet came back clean", "%q is not among the dirty monsters", goblinID)
 	return nil
-}
-
-// THE DRIVEN ARM'S POINT: a monster whose driver already spent the economy
-// Disengages through resolution, and the condition is on the sheet as it is
-// WRITTEN — the monster side of the cast, the same place a Strike's monster
-// state lands.
-//
-// The source is recorded from the bus and pinned: the player's Disengage publishes
-// with ConditionSourceCombatAbility, and parity is the claim.
-func (s *ActivationTestSuite) TestADrivenMonsterDisengageLandsDisengagingOnItsSheet() {
-	bus := events.NewEventBus()
-	var heard []dnd5eEvents.ConditionSource
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(bus).Subscribe(s.ctx,
-		func(_ context.Context, event dnd5eEvents.ConditionAppliedEvent) error {
-			heard = append(heard, event.Source)
-			return nil
-		})
-	s.Require().NoError(err)
-
-	machine, err := NewActivation(drivenDisengage())
-	s.Require().NoError(err)
-	out, err := s.resolveOnBus(bus, machine, s.drivenWorld(),
-		s.drivenCast(monsters.NewGoblin(goblinID).ToData()), nil)
-	s.Require().NoError(err)
-	s.Equal([]dnd5eEvents.ConditionSource{dnd5eEvents.ConditionSourceCombatAbility}, heard,
-		"the player's Disengage source, and one application")
-
-	goblin := s.dirtyMonster(out)
-	// Nimble Escape lands its own trait condition beside the Disengaging it
-	// spent (dnd5e #2032, picked up by the v0.213.2 pin): the sheet says what
-	// granted the disengage as well as the disengage.
-	s.Equal([]string{refs.MonsterTraits.NimbleEscape().String(), refs.Conditions.Disengaging().String()},
-		monsterConditionRefs(goblin))
-
-	got, ok := out.Outcome.(ActivationOutcome)
-	s.Require().True(ok, "a driven activation reports an activation outcome, the player arm's shape")
-	s.Equal(refs.CombatAbilities.Disengage().String(), got.Ability)
-	s.Empty(got.GrantedCapacity, "Disengage banks nothing")
-	s.Require().Len(got.Effects, 1)
-	s.Equal(EffectConditionApplied, got.Effects[0].Kind)
-	s.Equal(goblinID, got.Effects[0].TargetID)
-	s.Equal(refs.Conditions.Disengaging().String(), got.Effects[0].Ref)
-	s.Equal("Disengaging", got.Effects[0].Name)
 }
 
 // The undriven door is unchanged: a monster that DECLARES is refused with the
@@ -167,32 +102,6 @@ func (s *ActivationTestSuite) TestADrivenDisengageWithATargetIsRefused() {
 
 	s.Require().ErrorIs(err, ErrBadActivation)
 	s.Contains(err.Error(), "takes no target")
-}
-
-// ONE CONDITION PER IDENTITY, mirrored from the player: a second Disengage at
-// the same address REPLACES the first (the character keeper's rule). The
-// monster keeper has no such guard (rpg-toolkit#1946), so the machine supplies
-// it — the sheet ends with one Disengaging, and the effects say a replacement
-// happened, in the order the player arm reports it.
-func (s *ActivationTestSuite) TestASecondDrivenDisengageReplacesTheFirst() {
-	first, err := s.run(drivenDisengage(), s.drivenWorld(), s.drivenCast(monsters.NewGoblin(goblinID).ToData()))
-	s.Require().NoError(err)
-
-	second, err := s.run(drivenDisengage(), s.drivenWorld(), s.drivenCast(s.dirtyMonster(first)))
-	s.Require().NoError(err)
-
-	goblin := s.dirtyMonster(second)
-	// The trait condition rides along once (#2032); the REPLACEMENT claim is
-	// the Disengaging itself.
-	s.Equal([]string{refs.MonsterTraits.NimbleEscape().String(), refs.Conditions.Disengaging().String()},
-		monsterConditionRefs(goblin), "one Disengaging, not two")
-
-	got, ok := second.Outcome.(ActivationOutcome)
-	s.Require().True(ok)
-	s.Require().Len(got.Effects, 2)
-	s.Equal(EffectConditionRemoved, got.Effects[0].Kind)
-	s.Equal(ConditionReplacedReason, got.Effects[0].Reason)
-	s.Equal(EffectConditionApplied, got.Effects[1].Kind)
 }
 
 // THE GUARANTEE THE PLAYER GETS: a goblin that Disengaged through the driven

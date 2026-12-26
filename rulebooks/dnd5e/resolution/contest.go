@@ -15,19 +15,24 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// ContestInput describes what somebody may save against: a condition, damage,
-// or both. At least one of the two must be declared.
+// ContestInput describes what somebody may save against: statuses, damage,
+// a removal, or several. At least one must be declared.
 type ContestInput struct {
-	Gate        *saves.SaveGate
-	SaverID     string
-	Application combatActions.ConditionApplication
+	Gate    *saves.SaveGate
+	SaverID string
+
+	// Statuses are what a failed save gives the saver, in order, as a
+	// strike's hit gives its OnHitStatuses ([contestMachine.statusGive]):
+	// the rulebook's by id with their With. The instigator is the giver and
+	// the contest's effect the origin.
+	Statuses []combatActions.StatusGiving
 
 	// Damage is what a failed save costs the saver, declared the same way an
 	// attack declares its pools. It is the contest's SECOND consequence rather
@@ -66,7 +71,7 @@ type ContestInput struct {
 	// It is how a check produces a strip rather than an application, and it is
 	// the shape a concentration break takes. Nil is the common case and the
 	// whole of today's behaviour.
-	Removal *ConditionRemoval
+	Removal *StatusEnding
 
 	// Move is the contest's FOURTH consequence: the saver is moved against
 	// their will, which is the only consequence this package describes rather
@@ -85,7 +90,6 @@ type ContestInput struct {
 	Cause       dnd5eEvents.SaveCause
 	DamageTaken int
 	Roller      dice.Roller
-	prepared    *preparedCondition
 }
 
 // ImposedEffectKind names WHICH consequence one [ImposedEffect] records.
@@ -96,8 +100,8 @@ type ContestInput struct {
 type ImposedEffectKind string
 
 const (
-	// ImposedCondition is a condition the contest put on the saver.
-	ImposedCondition ImposedEffectKind = "condition"
+	// ImposedStatusGiven is a held status the contest gave the saver.
+	ImposedStatusGiven ImposedEffectKind = "status-given"
 
 	// ImposedDamage is damage the contest landed on the saver.
 	ImposedDamage ImposedEffectKind = "damage"
@@ -107,12 +111,12 @@ const (
 	// ImposedStabilized is instantaneous stabilization without HP recovery.
 	ImposedStabilized ImposedEffectKind = "stabilized"
 
-	// ImposedConditionRemoved is a condition the contest took OFF somebody.
+	// ImposedStatusEnded is a held status the contest ended on somebody.
 	//
 	// A kind of its own rather than an application with an empty payload,
 	// because "this landed" and "this came off" are opposite facts and a reader
 	// that had to infer which from a nil field would be inferring a rule.
-	ImposedConditionRemoved ImposedEffectKind = "condition-removed"
+	ImposedStatusEnded ImposedEffectKind = "status-ended"
 
 	// ImposedMove is a move the contest forced on the saver: a shove, a slide,
 	// a creature sent running.
@@ -195,17 +199,32 @@ type ImposedEffect struct {
 	RecipientID string
 
 	// Address is the exact source-qualified identity for condition consequences.
-	Address dnd5eEvents.ConditionAddress
+	Address status.Address
+
+	// GiverID is who gave the status an [ImposedStatusGiven] names, beside
+	// its Address: on the statuses path the address's source is the
+	// giving's link ("cast:<act>/application/0"), so the giver travels on
+	// its own and a reader tells who did it without parsing a link. It is
+	// the giver the status was given with ([status.GiverHole]); empty when
+	// nothing gave it, and on the legacy condition path, whose address
+	// source already names the giver.
+	GiverID string
+
+	// Given is what the status an [ImposedStatusGiven] names was given with
+	// ([status.GivenKey]), beside its Address: the text a sighting row
+	// carries, which tells two copies one holder holds at one address apart.
+	// Empty when nothing was given, and on the legacy condition path.
+	Given string
 
 	// Name is the display name of the condition that came off, and Reason is
-	// the raw reason the removal carried, for an [ImposedConditionRemoved]. They
+	// the raw reason the removal carried, for an [ImposedStatusEnded]. They
 	// are what [ImposedEffect.Description] is written from, as a field of their
 	// own so that nobody takes the sentence apart. Empty for every other kind:
 	// an applied condition is named by Ref and the registry.
 	Name   string
 	Reason string
 
-	// Detail is the instance's own detail for an ImposedCondition, read
+	// Detail is the instance's own detail for an ImposedStatusGiven, read
 	// through conditions.InstanceDetailOf. Empty for every other kind.
 	Detail string
 
@@ -272,24 +291,9 @@ type ContestOutcome struct {
 	Succeeded bool
 	AtStake   ImposedEffect
 	Imposed   []ImposedEffect
-
-	// FollowUps are the checks this contest's own damage came back with, in
-	// append order. Empty is the common case: only damage that landed on
-	// somebody holding an ongoing rule produces one.
-	FollowUps []FollowUpOutcome
 }
 
 func (ContestOutcome) isOutcome() {}
-
-type preparedCondition struct {
-	applicationID string
-	memberKey     string
-	declaration   combatActions.ConditionApplication
-	behavior      dnd5eEvents.ConditionBehavior
-	// name is how the condition reads in a step log and in a record, read once
-	// from the registry when the condition is prepared.
-	name string
-}
 
 // validateGate checks the subset of save gates resolution can execute.
 //
@@ -372,247 +376,6 @@ func supportedSaveAbility(ability abilities.Ability) bool {
 	}
 }
 
-func prepareCondition(
-	application combatActions.ConditionApplication, targetID, sourceRef string,
-) (preparedCondition, error) {
-	return prepareConditionFrom(application, targetID, sourceRef, nil)
-}
-
-// prepareConditionFrom is prepareCondition's sibling for a status an ability
-// puts on its user: the same body, and the condition is built with an ORIGIN,
-// the ability and its user, as the feature path builds Rage's. It is a sibling
-// and not an optional argument so that the six callers of prepareCondition do
-// not change a character. A nil origin is prepareCondition exactly.
-func prepareConditionFrom(
-	application combatActions.ConditionApplication, targetID, sourceRef string,
-	origin *dnd5eEvents.ConditionOrigin,
-) (preparedCondition, error) {
-	if err := application.Validate(); err != nil {
-		return preparedCondition{}, fmt.Errorf("%w: %w", ErrBadAction, err)
-	}
-	built, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{
-		Ref:       application.Ref.String(),
-		Config:    application.Parameters,
-		MemberID:  targetID,
-		SourceRef: sourceRef,
-		Origin:    origin,
-	})
-	if err != nil {
-		return preparedCondition{}, fmt.Errorf("build condition %s for %q: %w", application.Ref.ID, targetID, err)
-	}
-	name, err := conditionDescription(application.Ref)
-	if err != nil {
-		return preparedCondition{}, fmt.Errorf("build condition %s for %q: %w", application.Ref.ID, targetID, err)
-	}
-	return preparedCondition{declaration: application.Clone(), behavior: built.Condition, name: name}, nil
-}
-
-func (p preparedCondition) atStake(recipientID string) ImposedEffect {
-	ref := p.declaration.Ref
-	return ImposedEffect{
-		Kind:        ImposedCondition,
-		Ref:         &ref,
-		Description: p.name,
-		RecipientID: recipientID,
-		Address:     conditions.ConditionAddressOf(recipientID, p.behavior),
-		Detail:      conditions.InstanceDetailOf(p.behavior),
-	}
-}
-
-// conditionDescription is how a delivered condition reads in a step log and in
-// a record: the registry's display name. One spelling, so the contest's
-// imposition and a cast's delivery describe the same condition the same way,
-// and the registry is the only place that spelling is authored.
-//
-// Errors: a ref the registry does not hold. There is no fallback spelling.
-func conditionDescription(ref core.Ref) (string, error) {
-	display, ok := conditions.DisplayFor(ref)
-	if !ok {
-		return "", fmt.Errorf("condition %s is not registered, so it has no name to read", ref.String())
-	}
-	return display.Name, nil
-}
-
-func publishPreparedCondition(
-	prepared preparedCondition, cast *Participants, targetID string,
-	source dnd5eEvents.ConditionSource, next func(replaced []ImposedEffect) (Step, error),
-) Gather {
-	return Gather{
-		name: "impose " + prepared.name,
-		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-			target, err := cast.entity(targetID)
-			if err != nil {
-				return nil, err
-			}
-			replaced, err := publishCondition(ctx, bus, cast, prepared, target, source)
-			if err != nil {
-				return nil, err
-			}
-			return next(replaced)
-		},
-	}
-}
-
-// replaceSameAddress takes off whatever the recipient already holds at the
-// ADDRESS about to land, and hands back the effects that say so.
-//
-// # One instance per address per member
-//
-// A condition's address is member, ref and source (dnd5eEvents.ConditionAddress).
-// A second instance arriving at an address already occupied replaces what is
-// there: two Commands on one creature is not a state anything can obey, and
-// Command's second word replacing the first is the use case that brought this
-// rule.
-//
-// # The address is the key, and the ref is NOT
-//
-// THIS PARAGRAPH RECORDS A MISTAKE, because the mistake is the reason the key
-// is what it is. The design and the plan both claimed that Bane from two
-// casters stacked two −1d4 and that the first to end took both off, and offered
-// that as the general stacking bug this rule would fix. Both halves were false,
-// and a reviewer proved it against the tree:
-//
-//   - conditions.BanedContributionGroup already makes equal-potency Banes
-//     non-stacking — DescribeSelectedRollContributions takes the oldest
-//     provider in the group and skips the rest, so two Banes contributed one
-//     −1d4 before this rule existed.
-//   - Removal already compares the FULL address (character.onConditionRemoved),
-//     and BanedCondition carries its caster as the source, so the first Bane to
-//     end took off only itself.
-//
-// Keying this rule on the ref instead would have done real damage: a second
-// caster's Bane would strip the first caster's instance, whose owner would find
-// its child list empty and END THAT CASTER'S CONCENTRATION. One player's cast
-// would silently free another player's spell. RAW 2014 says the opposite — the
-// same spell cast twice keeps both durations and applies the most potent — which
-// is exactly what the stacking group already implements.
-//
-// So the key is the address. For every condition with no source of its own —
-// Commanded, Prone, Vicious Mockery — the two keys are the same thing, and
-// those are the conditions this rule exists for: two entries sharing one
-// address is what makes a single removal strip both.
-//
-// # It governs less than "every condition"
-//
-// Every delivery through publishCondition uses this rule, including gated
-// impositions and gateless casts. Source-qualified addresses keep independent
-// casters' durations intact; only another instance at the exact address is replaced.
-//
-// # Removed first, applied second, and the order is the rule
-//
-// The keeper strips by address off the same list it is about to append to. A
-// removal published after the new condition landed would find two entries at
-// one address and take off whichever it reached first, which is a coin toss
-// between replacing the old one and undoing the new one.
-//
-// It ranges over the RECIPIENT's own sheet and nobody else's: this is a pointed
-// question about one member, not a set derived from what happened to be loaded.
-// The slice it walks is the sheet's LIVE one, and the keeper reassigns that
-// field while this loop runs — safe only because onConditionRemoved builds a
-// fresh filtered slice rather than compacting in place. A future keeper that
-// compacted in place would corrupt this iteration, so it would have to hand
-// back a copy here.
-func replaceSameAddress(
-	ctx context.Context, bus events.EventBus, cast *Participants, targetID string,
-	landing dnd5eEvents.ConditionAddress,
-) ([]ImposedEffect, error) {
-	names, err := readEndedNames(cast)
-	if err != nil {
-		return nil, err
-	}
-	var replaced []ImposedEffect
-	for _, held := range heldConditions(cast, targetID) {
-		address := conditions.ConditionAddressOf(targetID, held)
-		if address != landing {
-			continue
-		}
-		// Named before the fact goes out: an unregistered ref refuses here,
-		// with nothing published.
-		name, err := names.describe(address)
-		if err != nil {
-			return nil, err
-		}
-		if err := dnd5eEvents.ConditionRemovedTopic.On(bus).Publish(
-			ctx, dnd5eEvents.ConditionRemovedEvent{
-				MemberID:     address.MemberID,
-				ConditionRef: address.ConditionRef,
-				SourceID:     address.SourceID,
-				Reason:       ConditionReplacedReason,
-			}); err != nil {
-			return nil, fmt.Errorf("replace %s on %q: %w", address.ConditionRef, targetID, err)
-		}
-		replaced = append(replaced, removedEffect(address, name, ConditionReplacedReason, fmt.Sprintf("%s replaced by a newer instance", name)))
-	}
-
-	return replaced, nil
-}
-
-// ConditionReplacedReason is why a condition came off when a second instance
-// landed at its address. It travels on the removal so a subscriber can tell a
-// replacement from an expiry, a dispel, or a concentration break.
-const ConditionReplacedReason = "replaced"
-
-// heldConditions is what one member's sheet is currently carrying, and an
-// absent member carries nothing.
-//
-// Nil for somebody who is not in the cast, rather than an error, because every
-// caller is asking a question that has the same answer either way: a member
-// with no sheet here holds no condition this interaction can see. The callers
-// that need a member to EXIST ask cast.entity, which refuses.
-func heldConditions(cast *Participants, memberID string) []dnd5eEvents.ConditionBehavior {
-	if character, ok := cast.Character(memberID); ok {
-		return character.GetConditions()
-	}
-	if monster, ok := cast.Monster(memberID); ok {
-		return monster.GetConditions()
-	}
-
-	return nil
-}
-
-// publishCondition is the one place a built condition reaches the bus.
-//
-// The publish is the whole application: an effect never attaches itself, it
-// publishes and the owning keeper applies. Two callers share this — the
-// contest's imposition and the gateless cast's delivery — so there is one
-// implementation of what "the condition landed" means rather than a copy per
-// door.
-//
-// The source is the caller's to state because the callers mean different things
-// by it, and none may guess for another.
-func publishCondition(
-	ctx context.Context, bus events.EventBus, cast *Participants, prepared preparedCondition,
-	target core.Entity, source dnd5eEvents.ConditionSource,
-) ([]ImposedEffect, error) {
-	landing := conditions.ConditionAddressOf(target.GetID(), prepared.behavior)
-	replaced, err := replaceSameAddress(ctx, bus, cast, target.GetID(), landing)
-	if err != nil {
-		return nil, err
-	}
-	// Removal precedes application. If publication fails, the interaction
-	// fails and the host reloads persisted data; re-applying the old instance
-	// here would compound the subscribers' partially updated state.
-	err = dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:        target,
-		Source:        source,
-		Condition:     prepared.behavior,
-		ApplicationID: prepared.applicationID,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("apply %s to %q: %w", prepared.declaration.Ref.ID, target.GetID(), err)
-	}
-
-	if prepared.applicationID != "" {
-		if cast.applications == nil {
-			return nil, fmt.Errorf("%w: shared delivery has no application binding", ErrBadStep)
-		}
-		if _, err := cast.applications.FinalizeRecipient(ctx, &conditions.FinalizeRecipientInput{ApplicationID: prepared.applicationID, Key: prepared.memberKey, Delivered: true}); err != nil {
-			return nil, err
-		}
-	}
-	return replaced, nil
-}
-
 // halvedBySaveLabel is what the halving component calls itself on the roll
 // trace. A player reading the damage breakdown sees the dice, then this line,
 // then the total they came to.
@@ -640,16 +403,15 @@ func describeDamage(pools []damage.Damage) string {
 // components go through the target step ([receiveDamage]) a strike's blow
 // goes through: the dealt fold, the halving when the save was made against a
 // Half gate, the target's incoming fold, combat's settlement, the sheet, and
-// the damage taken report. The instigator — whoever raised the save — is the
+// then. The instigator — whoever raised the save — is the
 // source, and the frame says what this damage IS: a saving throw's, with no
 // weapon pool ([contestDamageFrame]).
 //
-// landed receives the delivered effect before the report runs; followUp
-// records each check the report came back with; then runs after the last.
+// landed receives the delivered effect; then runs once it has landed.
 func applyPreparedDamage(
 	pools []damage.Damage, roller dice.Roller, cause dnd5eEvents.SaveCause, sourceName string,
 	cast *Participants, targetID string, halved bool,
-	landed func(ImposedEffect), followUp func(FollowUpOutcome), then func(context.Context) (Step, error),
+	landed func(ImposedEffect), then func(context.Context) (Step, error),
 ) Gather {
 	described := describeDamage(pools)
 	var halving *damageHalving
@@ -679,7 +441,7 @@ func applyPreparedDamage(
 				Halving: halving,
 				Cast:    cast,
 				Cause:   cause,
-				Roller:  roller,
+				Courier: cast.courier,
 				Received: func(received receivedDamage) {
 					landed(ImposedEffect{
 						Kind:        ImposedDamage,
@@ -694,8 +456,7 @@ func applyPreparedDamage(
 						Calculation: received.Calculation,
 					})
 				},
-				FollowUp: followUp,
-				Then:     then,
+				Then: then,
 			})
 		},
 	}
@@ -849,7 +610,7 @@ func payForMove(
 				})
 			}
 
-			if err := payAtTheDoor(ctx, reactionCost(targetID, ""), cast); err != nil {
+			if err := payAtTheDoor(ctx, reactionCost(targetID), cast); err != nil {
 				return nil, fmt.Errorf("charge %q for a move: %w", targetID, err)
 			}
 
@@ -1062,36 +823,17 @@ func rollContestDamage(
 	return components, nil
 }
 
-// conditionSourceFor answers WHAT SORT OF THING imposed a contested condition,
-// read off the cause the caller already stated rather than from a second field
-// that could disagree with it.
-//
-// A cast says so — its cause carries [dnd5eEvents.SaveTriggerSpell] and the
-// spell's own ref — and everything else keeps the answer this package has
-// always given. Damage is the honest default for the rest: the contest exists
-// because something landed on the saver, and the wolf's knockdown is exactly
-// that. The condition still names WHICH spell or weapon separately, through the
-// source ref it was built with.
-func conditionSourceFor(cause dnd5eEvents.SaveCause) dnd5eEvents.ConditionSource {
-	if cause.Trigger == dnd5eEvents.SaveTriggerSpell {
-		return dnd5eEvents.ConditionSourceSpell
-	}
-
-	return dnd5eEvents.ConditionSourceDamage
-}
-
 // NewContest returns the machine for one save-gated declaration: a condition,
 // damage, or both.
 func NewContest(in *ContestInput) Machine { return &contestMachine{in: in} }
 
 type contestMachine struct {
-	in       *ContestInput
-	cast     *Participants
-	prepared preparedCondition
+	in   *ContestInput
+	cast *Participants
 
-	// hasCondition records whether a condition was declared at all. A contest
-	// may be damage-only, and "the zero ConditionApplication" is not something
-	// a later step should have to re-derive.
+	// hasCondition records whether a status is given on a failure. A
+	// contest may be damage-only, and a later step should not have to
+	// re-derive it.
 	hasCondition bool
 }
 
@@ -1100,12 +842,15 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 		return nil, ErrNilInput
 	}
 	m.cast = cast
+	if err := m.statusPreflight(cast); err != nil {
+		return nil, err
+	}
 
 	// Read before the gate is checked, because the gate's own question is what
 	// this contest DELIVERS: a Half gate is legal here only when damage is the
 	// whole of it. Nothing below this line depends on the order, and every
 	// other refusal still fires in the order it always did.
-	m.hasCondition = m.in.prepared != nil || m.in.Application.Ref != (core.Ref{})
+	m.hasCondition = len(m.in.Statuses) > 0
 	if err := validateGate(m.in.Gate, m.shape()); err != nil {
 		return nil, err
 	}
@@ -1116,10 +861,10 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 		// worked.
 		//
 		// A removal counts, which is the same widening slice two made for
-		// damage: Application may be nil when the contest declares one of the
-		// other two consequences.
+		// damage: Statuses may be empty when the contest declares one of the
+		// other consequences.
 		return nil, fmt.Errorf(
-			"%w: a contest must declare a condition, damage, or a removal", ErrBadAction)
+			"%w: a contest must declare a status, damage, or a removal", ErrBadAction)
 	}
 	if m.in.Removal != nil {
 		if err := validateRemoval(m.in.Removal); err != nil {
@@ -1130,20 +875,6 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 		if err := validateMove(m.in.Move); err != nil {
 			return nil, err
 		}
-	}
-
-	if m.in.prepared != nil {
-		m.prepared = *m.in.prepared
-	} else if m.hasCondition {
-		source := m.in.Application.Ref.String()
-		if m.in.Cause.EffectRef != nil {
-			source = m.in.Cause.EffectRef.String()
-		}
-		prepared, err := prepareCondition(m.in.Application, m.in.SaverID, source)
-		if err != nil {
-			return nil, err
-		}
-		m.prepared = prepared
 	}
 
 	if len(m.in.DamageIfInjured) > 0 {
@@ -1184,6 +915,10 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 		}
 	}
 
+	if err := m.statusOrigin(); err != nil {
+		return nil, err
+	}
+
 	ability, err := m.chooseAbility(cast)
 	if err != nil {
 		return nil, err
@@ -1196,7 +931,7 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 	if m.in.Roller == nil {
 		return nil, fmt.Errorf("%w: a contest rolls with no roller", ErrNoRoller)
 	}
-	req := requestSave(&SaveInput{
+	return requestSave(&SaveInput{
 		SaverID:   m.in.SaverID,
 		Ability:   ability,
 		DC:        dc,
@@ -1205,26 +940,17 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 		Roller:    m.in.Roller,
 	}, func(_ context.Context, save SaveOutcome) (Step, error) {
 		return m.resolve(ability, dc, save)
-	})
-	req.onPause = func(_ context.Context, save Pause) (Step, error) {
-		return poseContest(m, ability, dc, save)
-	}
-	return req, nil
+	}), nil
 }
 
 func (m *contestMachine) saveSource() (dnd5eEvents.RollSource, error) {
 	ref := cloneCoreRef(m.in.Cause.EffectRef)
 	name := strings.TrimSpace(m.in.SourceName)
-	if ref == nil && m.hasCondition {
-		conditionRef := m.prepared.declaration.Ref
-		ref = cloneCoreRef(&conditionRef)
+	if ref == nil && len(m.in.Statuses) > 0 {
+		ref = status.RefOf(m.in.Statuses[0].ID)
 	}
 	if ref == nil && m.in.Removal != nil {
-		parsed, err := core.ParseString(m.in.Removal.Owner.ConditionRef)
-		if err != nil {
-			return dnd5eEvents.RollSource{}, fmt.Errorf("%w: save source: %v", ErrBadAction, err)
-		}
-		ref = parsed
+		ref = status.RefOf(m.in.Removal.Owner.Status)
 	}
 	if ref == nil {
 		return dnd5eEvents.RollSource{}, fmt.Errorf("%w: contest save needs a source ref", ErrBadAction)
@@ -1275,22 +1001,8 @@ func (m *contestMachine) shape() contestShape {
 // atStake names what this save is against, which is the condition whenever one
 // was declared and the damage otherwise.
 func (m *contestMachine) atStake() (ImposedEffect, error) {
-	if m.hasCondition {
-		return m.prepared.atStake(m.in.SaverID), nil
-	}
-	if len(m.in.Damage) == 0 && m.in.Removal != nil {
-		// A removal-only contest is a check to KEEP something, so what is at
-		// stake is the owner the failure would end.
-		names, err := readEndedNames(m.cast)
-		if err != nil {
-			return ImposedEffect{}, err
-		}
-		if endedHere(m.cast, m.in.Removal.Owner) {
-			// Already ended in this interaction: it is named as it was when
-			// its ending was recorded.
-			names = m.cast.heard.names
-		}
-		return removalEffect(names, m.in.Removal.Owner, m.in.Removal.Reason)
+	if len(m.in.Statuses) > 0 || (m.in.Removal != nil && len(m.in.Damage) == 0) {
+		return m.statusAtStake(), nil
 	}
 
 	return ImposedEffect{
@@ -1338,17 +1050,12 @@ func (m *contestMachine) resolve(ability abilities.Ability, dc int, save SaveOut
 	done := func() Step { return Done{Outcome: outcome} }
 
 	// deliverDamage is the damage phase both branches share: roll it, apply it,
-	// say what landed, answer what came back, then tail-call `then`. Named once
-	// for the reason reportDamage and runFollowUps are named once — two copies
-	// of it would be two places a follow-up could go missing from.
+	// say what landed, then tail-call `then`.
 	deliverDamage := func(halved bool, then func(context.Context) (Step, error)) (Step, error) {
 		return applyPreparedDamage(
 			m.in.Damage, m.in.Roller, m.in.Cause, m.in.SourceName, m.cast, m.in.SaverID, halved,
 			func(applied ImposedEffect) {
 				outcome.Imposed = append(outcome.Imposed, applied)
-			},
-			func(followUp FollowUpOutcome) {
-				outcome.FollowUps = append(outcome.FollowUps, followUp)
 			},
 			then,
 		), nil
@@ -1395,14 +1102,9 @@ func (m *contestMachine) resolve(ability abilities.Ability, dc int, save SaveOut
 		if m.in.Removal == nil {
 			return payTheMove()
 		}
-		if endedHere(m.cast, m.in.Removal.Owner) {
-			// Ended already inside this interaction: nothing is left to end
-			// and nothing is told twice.
-			return payTheMove()
-		}
 
-		return publishRemoval(m.cast, m.in.Removal, func(stripped ImposedEffect) (Step, error) {
-			outcome.Imposed = append(outcome.Imposed, stripped)
+		return m.statusRemove(func(stripped []ImposedEffect) (Step, error) {
+			outcome.Imposed = append(outcome.Imposed, stripped...)
 			return payTheMove()
 		}), nil
 	}
@@ -1411,19 +1113,10 @@ func (m *contestMachine) resolve(ability abilities.Ability, dc int, save SaveOut
 		if !m.hasCondition {
 			return deliverRemoval()
 		}
-
-		return publishPreparedCondition(
-			m.prepared, m.cast, m.in.SaverID, conditionSourceFor(m.in.Cause),
-			func(replaced []ImposedEffect) (Step, error) {
-				// Replacement before application, in the trace as on the bus:
-				// the record reads in the order the rules happened, and a
-				// reader that met the new condition first would be reading an
-				// instant where the creature held both.
-				outcome.Imposed = append(outcome.Imposed, replaced...)
-				outcome.Imposed = append(outcome.Imposed, m.prepared.atStake(m.in.SaverID))
-				return deliverRemoval()
-			},
-		), nil
+		return m.statusGive(func(given []ImposedEffect) (Step, error) {
+			outcome.Imposed = append(outcome.Imposed, given...)
+			return deliverRemoval()
+		}), nil
 	}
 
 	if len(m.in.Damage) == 0 {
@@ -1438,8 +1131,8 @@ func (m *contestMachine) resolve(ability abilities.Ability, dc int, save SaveOut
 // Fail closed: a contest whose failure strips an empty owner address would ask
 // somebody to roll and then quietly do nothing, which is exactly the
 // affordance-with-nothing-behind-it this stack keeps finding.
-func validateRemoval(removal *ConditionRemoval) error {
-	if removal.Owner.MemberID == "" || removal.Owner.ConditionRef == "" {
+func validateRemoval(removal *StatusEnding) error {
+	if removal.Owner.Holder == "" || removal.Owner.Status == "" {
 		return fmt.Errorf("%w: a contest removal must name the owner it ends", ErrBadAction)
 	}
 	if strings.TrimSpace(removal.Reason) == "" {
@@ -1448,52 +1141,19 @@ func validateRemoval(removal *ConditionRemoval) error {
 	return nil
 }
 
-// removalEffect is one stripped address, as the record reads it.
-//
-// It names the condition by its display name. An address whose ref the registry
-// does not know is refused, wrapping [conditions.ErrUnknownCondition], because
-// a record that cannot name what ended has nothing honest to print.
-func removalEffect(names *endedNames, address dnd5eEvents.ConditionAddress, reason string) (ImposedEffect, error) {
-	name, err := names.describe(address)
-	if err != nil {
-		return ImposedEffect{}, err
-	}
-
-	return removedEffect(address, name, reason, fmt.Sprintf("%s ended (%s)", name, reason)), nil
-}
-
 // removedEffect is the removal record for an address, with the condition's
 // name and the removal's raw reason that its description is written from, all
 // three resolved by the caller.
-func removedEffect(address dnd5eEvents.ConditionAddress, name, reason, description string) ImposedEffect {
-	effect := ImposedEffect{
-		Kind:        ImposedConditionRemoved,
+func removedEffect(address status.Address, name, reason, description string) ImposedEffect {
+	return ImposedEffect{
+		Kind:        ImposedStatusEnded,
+		Ref:         status.RefOf(address.Status),
 		Name:        name,
 		Reason:      reason,
 		Description: description,
-		RecipientID: address.MemberID,
+		RecipientID: address.Holder,
 		Address:     address,
 	}
-	if ref, err := core.ParseString(address.ConditionRef); err == nil {
-		effect.Ref = ref
-	}
-
-	return effect
-}
-
-// conditionName is the display name of the condition an address points at.
-func conditionName(address dnd5eEvents.ConditionAddress) (string, error) {
-	ref, err := core.ParseString(address.ConditionRef)
-	if err != nil {
-		return "", fmt.Errorf("condition address %q: %w", address.ConditionRef, err)
-	}
-	display, ok := conditions.DisplayFor(*ref)
-	if !ok {
-		return "", fmt.Errorf("name %s on %q: %w", address.ConditionRef, address.MemberID,
-			conditions.ErrUnknownCondition)
-	}
-
-	return display.Name, nil
 }
 
 func savingThrowModifier(cast *Participants, saverID string, ability abilities.Ability) (int, error) {

@@ -2,31 +2,27 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/core/chain"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -80,7 +76,7 @@ func actionWorld(t *testing.T, targetX float64) encounter.EncounterData {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -111,7 +107,7 @@ func resolveActionDefinition(
 		Definition: definition, AttackerID: wolfID, TargetID: heroID, Roller: roller,
 	})
 	require.NoError(t, err)
-	return Resolve(context.Background(), &Input{
+	return Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, targetX),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},
@@ -123,7 +119,7 @@ func resolveActionDefinition(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),
@@ -151,7 +147,7 @@ func resolveActionDefinitionAgainstMonster(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -165,7 +161,7 @@ func resolveActionDefinitionAgainstMonster(
 		Definition: definition, AttackerID: wolfID, TargetID: secondWolfID, Roller: roller,
 	})
 	require.NoError(t, err)
-	return Resolve(context.Background(), &Input{
+	return Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: enc.ToData(),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},
@@ -177,7 +173,7 @@ func resolveActionDefinitionAgainstMonster(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),
@@ -202,7 +198,7 @@ func TestAttackRequiresItsRollerDuringPurePreflight(t *testing.T) {
 			return c, nil
 		})
 	require.NoError(t, err)
-	out, err := resolveOn(context.Background(), &Input{
+	out, err := resolveOn(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
 		Participants: []Participant{{Character: hero}, {Monster: monsters.NewWolf(wolfID).ToData()}},
 		Machine:      machine,
@@ -212,7 +208,7 @@ func TestAttackRequiresItsRollerDuringPurePreflight(t *testing.T) {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),
@@ -226,25 +222,17 @@ func TestAttackRequiresItsRollerDuringPurePreflight(t *testing.T) {
 }
 
 func TestBaneAttackUsesOneSelectedContributionAndRecordsCalculation(t *testing.T) {
-	baneA := fixtureNamed(t, namedFixtureInput{Ref: refs.Conditions.Baned(), Member: wolfID, Source: "caster-a", Origin: refs.Spells.Bane()})
-	baneB := fixtureNamed(t, namedFixtureInput{Ref: refs.Conditions.Baned(), Member: wolfID, Source: "caster-b", Origin: refs.Spells.Bane()})
-	baneAJSON, err := baneA.ToJSON()
-	require.NoError(t, err)
-	baneBJSON, err := baneB.ToJSON()
-	require.NoError(t, err)
 	attacker := monsters.NewWolf(wolfID).ToData()
-	attacker.Conditions = []json.RawMessage{baneAJSON, baneBJSON}
+	attacker.Statuses = []status.Data{banedBy("caster-a"), banedBy("caster-b")}
 	roller := &actionRoller{singles: []int{15}, damage: [][]int{{3}, {4}}}
 	machine, err := NewAction(&ActionInput{
 		Definition: validMeleeDefinition(), AttackerID: wolfID, TargetID: heroID, Roller: roller,
 	})
 	require.NoError(t, err)
-	out, err := Resolve(context.Background(), &Input{
-		World: actionWorld(t, 2),
-		Participants: []Participant{{Monster: attacker}, {Character: actionHero()},
-			fixtureOwnerParticipant(t, "caster-a", refs.Spells.Bane(), baneA.ConditionAddress()),
-			fixtureOwnerParticipant(t, "caster-b", refs.Spells.Bane(), baneB.ConditionAddress())},
-		Machine: machine,
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
+		World:        actionWorld(t, 2),
+		Participants: []Participant{{Monster: attacker}, {Character: actionHero()}},
+		Machine:      machine,
 		Capabilities: encounter.Capabilities{
 			Initiative:    orderAsGiven{},
 			Participation: everyoneParticipates{},
@@ -252,7 +240,7 @@ func TestBaneAttackUsesOneSelectedContributionAndRecordsCalculation(t *testing.T
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
@@ -270,21 +258,16 @@ func TestBaneAttackUsesOneSelectedContributionAndRecordsCalculation(t *testing.T
 }
 
 func TestBaneWithAdvantageRollsTwoD20FacesAndOneD4(t *testing.T) {
-	bane := fixtureNamed(t, namedFixtureInput{Ref: refs.Conditions.Baned(), Member: wolfID, Source: "caster-a", Origin: refs.Spells.Bane()})
-	baneJSON, err := bane.ToJSON()
-	require.NoError(t, err)
-	trueStrikeJSON, err := conditions.NewTrueStrikeCondition(wolfID, heroID, "").ToJSON()
-	require.NoError(t, err)
 	attacker := monsters.NewWolf(wolfID).ToData()
-	attacker.Conditions = []json.RawMessage{baneJSON, trueStrikeJSON}
+	attacker.Statuses = []status.Data{banedBy("caster-a"), {ID: "true_strike", With: map[string]any{"target": heroID, status.NumberTurnEnds: 2}}}
 	roller := &actionRoller{pairs: [][]int{{10, 15}}, damage: [][]int{{3}, {4}}}
 	machine, err := NewAction(&ActionInput{
 		Definition: validMeleeDefinition(), AttackerID: wolfID, TargetID: heroID, Roller: roller,
 	})
 	require.NoError(t, err)
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World:        actionWorld(t, 2),
-		Participants: []Participant{{Monster: attacker}, {Character: actionHero()}, fixtureOwnerParticipant(t, "caster-a", refs.Spells.Bane(), bane.ConditionAddress())},
+		Participants: []Participant{{Monster: attacker}, {Character: actionHero()}},
 		Machine:      machine,
 		Capabilities: encounter.Capabilities{
 			Initiative:    orderAsGiven{},
@@ -293,7 +276,7 @@ func TestBaneWithAdvantageRollsTwoD20FacesAndOneD4(t *testing.T) {
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
@@ -357,8 +340,6 @@ func TestDeliveryRangeAndLongRangeDisadvantage(t *testing.T) {
 		require.NoError(t, err)
 		outcome := out.Outcome.(StrikeOutcome)
 		require.Equal(t, 4, outcome.Roll)
-		require.Len(t, outcome.Folded.DisadvantageSources, 1)
-		require.Equal(t, definition.Ref, *outcome.Folded.DisadvantageSources[0].SourceRef)
 
 		// The pair the fold decided on reaches the log intact, and the record
 		// says which rule kept the lower face (rpg-project#462 R1).
@@ -391,29 +372,26 @@ func TestDeliveryRangeAndLongRangeDisadvantage(t *testing.T) {
 
 func TestConditionDeclarationsApplyInOrder(t *testing.T) {
 	definition := validMeleeDefinition()
-	definition.Attack.OnHit = []combatActions.ConditionApplication{
-		{Ref: *refs.Conditions.Prone()},
-		{Ref: *refs.Conditions.Disengaging(), Save: saves.NewSaveGate(abilities.STR, 30)},
-	}
-	roller := &actionRoller{singles: []int{20, 2}, damage: [][]int{{3}, {2}}}
+	definition.Attack.OnHitStatuses = []combatActions.StatusGiving{{ID: "prone"}, {ID: "disengaging"}}
+	roller := &actionRoller{singles: []int{20}, damage: [][]int{{3}, {2}}}
 
 	out, err := resolveActionDefinition(t, definition, 2, roller)
 
 	require.NoError(t, err)
 	outcome := out.Outcome.(StrikeOutcome)
-	require.Len(t, outcome.Conditions, 2)
-	require.Equal(t, refs.Conditions.Prone(), &outcome.Conditions[0].Ref)
-	require.True(t, outcome.Conditions[0].Applied)
-	require.Nil(t, outcome.Conditions[0].Contest)
-	require.Equal(t, refs.Conditions.Disengaging(), &outcome.Conditions[1].Ref)
-	require.True(t, outcome.Conditions[1].Applied)
-	require.NotNil(t, outcome.Conditions[1].Contest)
+	require.Len(t, outcome.Statuses, 2)
+	require.Equal(t, status.RefOf("prone"), &outcome.Statuses[0].Ref)
+	require.True(t, outcome.Statuses[0].Given)
+	require.Nil(t, outcome.Statuses[0].Contest)
+	require.Equal(t, status.RefOf("disengaging"), &outcome.Statuses[1].Ref)
+	require.True(t, outcome.Statuses[1].Given)
+	require.Nil(t, outcome.Statuses[1].Contest)
 }
 
 func TestConditionOnlyAttackSkipsDamageAndStillApplies(t *testing.T) {
 	definition := validMeleeDefinition()
 	definition.Attack.Damage = nil
-	definition.Attack.OnHit = []combatActions.ConditionApplication{{Ref: *refs.Conditions.Prone()}}
+	definition.Attack.OnHitStatuses = []combatActions.StatusGiving{{ID: "prone"}}
 	roller := &actionRoller{singles: []int{20}}
 
 	out, err := resolveActionDefinition(t, definition, 2, roller)
@@ -421,31 +399,28 @@ func TestConditionOnlyAttackSkipsDamageAndStillApplies(t *testing.T) {
 	require.NoError(t, err)
 	outcome := out.Outcome.(StrikeOutcome)
 	require.Zero(t, outcome.Damage)
-	require.Len(t, outcome.Conditions, 1)
-	require.True(t, outcome.Conditions[0].Applied)
+	require.Len(t, outcome.Statuses, 1)
+	require.True(t, outcome.Statuses[0].Given)
 }
 
 func TestAutomaticConditionPersistsOnAMonsterTarget(t *testing.T) {
 	definition := validMeleeDefinition()
 	definition.Attack.Damage = nil
-	definition.Attack.OnHit = []combatActions.ConditionApplication{{Ref: *refs.Conditions.Prone()}}
+	definition.Attack.OnHitStatuses = []combatActions.StatusGiving{{ID: "prone"}}
 
 	out, err := resolveActionDefinitionAgainstMonster(t, definition, &actionRoller{singles: []int{20}})
 
 	require.NoError(t, err)
 	outcome := out.Outcome.(StrikeOutcome)
-	require.Len(t, outcome.Conditions, 1)
-	require.True(t, outcome.Conditions[0].Applied)
+	require.Len(t, outcome.Statuses, 1)
+	require.True(t, outcome.Statuses[0].Given)
 	require.Len(t, out.DirtyMonsters, 1)
 	require.Equal(t, secondWolfID, out.DirtyMonsters[0].ID)
-	// What was written back is what the catalog holds plus the one condition
-	// this strike applied, last. Attach grants nothing, so nothing else joins
-	// the stored sheet on the way past (rpg-toolkit#1965).
-	persisted := out.DirtyMonsters[0].Conditions
-	require.Equal(t,
-		append(storedRefs(t, monsters.NewSkeleton(secondWolfID).ToData().Conditions), refs.Conditions.Prone().String()),
-		storedRefs(t, persisted))
-	require.Contains(t, string(persisted[len(persisted)-1]), refs.Conditions.Prone().ID)
+	// What was written back is the status this strike gave, last, and no
+	// condition blob beside it (rpg-toolkit#1965).
+	persisted := out.DirtyMonsters[0]
+	require.NotEmpty(t, persisted.Statuses)
+	require.Equal(t, "prone", persisted.Statuses[len(persisted.Statuses)-1].ID)
 }
 
 func TestSpellAttackDamageKeepsItsSpellSource(t *testing.T) {
@@ -460,60 +435,6 @@ func TestSpellAttackDamageKeepsItsSpellSource(t *testing.T) {
 	outcome := out.Outcome.(StrikeOutcome)
 	require.Len(t, outcome.DamageComponents, 1)
 	require.Equal(t, dnd5eEvents.DamageSourceSpell, outcome.DamageComponents[0].Source)
-}
-
-func TestCancelledAttackStopsBeforeDiceAndDamage(t *testing.T) {
-	definition := validMeleeDefinition()
-	roller := &actionRoller{singles: []int{20}, damage: [][]int{{6}}}
-	bus := events.NewEventBus()
-	_, err := dnd5eEvents.AttackChain.On(bus).SubscribeWithChain(context.Background(),
-		func(_ context.Context, _ dnd5eEvents.AttackChainEvent,
-			c chain.Chain[dnd5eEvents.AttackChainEvent],
-		) (chain.Chain[dnd5eEvents.AttackChainEvent], error) {
-			cancel := func(_ context.Context, event dnd5eEvents.AttackChainEvent) (dnd5eEvents.AttackChainEvent, error) {
-				event.CancellationSources = append(event.CancellationSources, dnd5eEvents.AttackModifierSource{
-					SourceRef: &definition.Ref,
-					SourceID:  heroID,
-					Reason:    "test cancellation",
-				})
-				return event, nil
-			}
-			return c, c.Add(combat.StageConditions, "cancel_test_attack", cancel)
-		})
-	require.NoError(t, err)
-	machine, err := NewAction(&ActionInput{
-		Definition: definition, AttackerID: wolfID, TargetID: heroID, Roller: roller,
-	})
-	require.NoError(t, err)
-
-	out, err := resolveOn(context.Background(), &Input{
-		World: actionWorld(t, 2),
-		Participants: []Participant{
-			{Monster: monsters.NewWolf(wolfID).ToData()},
-			{Character: actionHero()},
-		},
-		Machine: machine,
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Driver:        passDriver{},
-			Roller:        dice.NewRoller(),
-			Actors:        Actors,
-		},
-	}, newSurface(bus))
-
-	require.NoError(t, err)
-	outcome := out.Outcome.(StrikeOutcome)
-	require.Len(t, outcome.Folded.CancellationSources, 1)
-	require.False(t, outcome.Hit)
-	require.Zero(t, outcome.Damage)
-	require.Zero(t, roller.calls)
-	require.Empty(t, out.DirtyCharacters)
-	require.Empty(t, out.DirtyMonsters)
 }
 
 func TestStrikeAtZeroUpdatesAuthoritativeDeathSaveProgress(t *testing.T) {
@@ -630,39 +551,17 @@ func TestStrikeWithNoAppliedDamageLeavesDeathSaveProgressUnchanged(t *testing.T)
 	})
 
 	t.Run("full immunity", func(t *testing.T) {
-		bus := events.NewEventBus()
-		immunityRef := &core.Ref{Module: "test", Type: "conditions", ID: "full-immunity"}
-		_, err := dnd5eEvents.IncomingDamageChain.On(bus).SubscribeWithChain(context.Background(),
-			func(_ context.Context, _ *dnd5eEvents.IncomingDamageEvent,
-				c chain.Chain[*dnd5eEvents.IncomingDamageEvent],
-			) (chain.Chain[*dnd5eEvents.IncomingDamageEvent], error) {
-				return c, c.Add(combat.StageFinal, "test_full_immunity",
-					func(_ context.Context, event *dnd5eEvents.IncomingDamageEvent) (*dnd5eEvents.IncomingDamageEvent, error) {
-						event.Multipliers = append(event.Multipliers, dnd5eEvents.DamageMultiplier{
-							Category:   dnd5eEvents.DamageSourceCondition,
-							Source:     dnd5eEvents.RollSource{Ref: immunityRef, Name: "Full Immunity", SourceID: heroID},
-							DamageType: damage.Slashing,
-							Factor:     dnd5eEvents.DamageFactorImmunity,
-						})
-						return event, nil
-					})
-			})
-		require.NoError(t, err)
 		target := deathSaveStrikeTarget(&saves.DeathSaveState{Successes: 1, Failures: 1})
+		target.Statuses = []status.Data{{ID: "immunity", With: map[string]any{"type": string(damage.Slashing)}}}
 		before := *target.DeathSaveState
 
 		out, err := resolveStrikeAgainstDeathSaveTarget(t, target, validMeleeDefinition(),
-			&actionRoller{singles: []int{15}, damage: [][]int{{3}}}, bus)
+			&actionRoller{singles: []int{15}, damage: [][]int{{3}}}, nil)
 
 		require.NoError(t, err)
 		struck := out.Outcome.(StrikeOutcome)
 		require.True(t, struck.Hit)
 		require.Zero(t, struck.Damage)
-		require.Len(t, struck.DamageComponents, 2)
-		require.Equal(t, immunityRef, struck.DamageComponents[1].Roll.Source.Ref)
-		require.NotSame(t, immunityRef, struck.DamageComponents[1].Roll.Source.Ref,
-			"the #1474 outcome owns its sourced trace")
-		require.Equal(t, "Full Immunity", struck.DamageComponents[1].Roll.Source.Name)
 		require.Empty(t, out.DirtyCharacters)
 		require.Equal(t, before, *target.DeathSaveState)
 	})
@@ -683,7 +582,7 @@ func resolveStrikeAgainstDeathSaveTarget(
 	bus events.EventBus,
 ) (*Output, error) {
 	t.Helper()
-	in := &Input{
+	in := &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},
@@ -700,7 +599,7 @@ func resolveStrikeAgainstDeathSaveTarget(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),
@@ -711,96 +610,6 @@ func resolveStrikeAgainstDeathSaveTarget(
 		return resolveOn(context.Background(), in, newSurface(bus))
 	}
 	return Resolve(context.Background(), in)
-}
-
-// A claw that knocks down an already-prone target goes through the same
-// replacement every other condition goes through: the sheet ends with ONE
-// prone rather than two entries sharing one address, which is what made a
-// single later removal strip both.
-//
-// The STRIKE'S OWN SUMMARY says nothing about it, and that is the documented
-// choice rather than an oversight: ConditionOutcome reports per declared
-// condition whether it landed, and a replacement has no lane in that
-// vocabulary. The bus fact still goes out, which is what this pins — the sheet
-// and every subscriber are right even while the summary is silent.
-func TestKnockingDownAnAlreadyProneTargetLeavesOneProne(t *testing.T) {
-	definition := validMeleeDefinition()
-	definition.Attack.Damage = nil
-	definition.Attack.OnHit = []combatActions.ConditionApplication{{Ref: *refs.Conditions.Prone()}}
-	standing, err := conditions.NewProneCondition(heroID).ToJSON()
-	require.NoError(t, err)
-	hero := actionHero()
-	hero.Conditions = []json.RawMessage{standing}
-
-	bus := events.NewEventBus()
-	var removals []string
-	_, err = dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(context.Background(),
-		func(_ context.Context, event dnd5eEvents.ConditionRemovedEvent) error {
-			removals = append(removals, event.ConditionRef+":"+event.Reason)
-			return nil
-		})
-	require.NoError(t, err)
-
-	machine, err := NewAction(&ActionInput{
-		Definition: definition, AttackerID: wolfID, TargetID: heroID,
-		// A pair, because the target is already on the floor and the wolf is
-		// standing over them: prone's own second rule gives the attacker
-		// advantage, which is the scene this test is about.
-		Roller: &actionRoller{pairs: [][]int{{20, 20}}},
-	})
-	require.NoError(t, err)
-	out, err := resolveOn(context.Background(), &Input{
-		World:        actionWorld(t, 2),
-		Participants: []Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: hero}},
-		Machine:      machine,
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Driver:        passDriver{},
-			Roller:        dice.NewRoller(),
-			Actors:        Actors,
-		},
-	}, newSurface(bus))
-	require.NoError(t, err)
-
-	require.Equal(t, []string{refs.Conditions.Prone().String() + ":" + ConditionReplacedReason}, removals,
-		"the one they were already carrying came off on the bus")
-
-	outcome := out.Outcome.(StrikeOutcome)
-	require.Len(t, outcome.Conditions, 1)
-	require.True(t, outcome.Conditions[0].Applied,
-		"the summary reports the declared condition landing and says nothing about the replacement")
-
-	prone := 0
-	for _, raw := range sheetFor(t, out, heroID).Conditions {
-		var peek struct {
-			Ref core.Ref `json:"ref"`
-		}
-		require.NoError(t, json.Unmarshal(raw, &peek))
-		if peek.Ref.Equals(refs.Conditions.Prone()) {
-			prone++
-		}
-	}
-	require.Equal(t, 1, prone, "one instance per address per member")
-}
-
-// sheetFor is the dirty character this scene is about, and it fails rather than
-// returning nil: a target that never came back to be saved is a missing
-// assertion, not an absent one.
-func sheetFor(t *testing.T, out *Output, id string) *character.Data {
-	t.Helper()
-	for _, data := range out.DirtyCharacters {
-		if data.ID == id {
-			return data
-		}
-	}
-	require.FailNowf(t, "no dirty sheet", "%q did not come back to be saved", id)
-
-	return nil
 }
 
 // A natural 1 misses and a natural 20 hits, whatever the total says: the d20

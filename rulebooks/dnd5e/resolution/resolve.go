@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -16,12 +15,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -119,6 +117,22 @@ type Input struct {
 	// (R3) — applicability is the effect's predicate, not the caller's guess.
 	Participants []Participant
 
+	// Places are the standing places' held statuses, as the host saves them
+	// beside the sheets (rpg-project#1932): each place by the id of the
+	// encounter's area it stands as. On the statuses path each is a holder
+	// in the courier (courier_places.go); on the legacy path they are
+	// carried untouched. Pass every standing place, as every sheet.
+	Places []Place
+
+	// NotHandedIn are holders the host affirms it cannot hand in, each with
+	// why ([HolderNotHandedIn]): a member with no sheet. Each counts as holding nothing: a hold reaching it ends
+	// over the rest, and a receiver whose giver it is ends without telling
+	// the giver; every reach let go of because of one is told in
+	// ReachDropped. A reached holder (or a giver to tell) neither handed in
+	// nor named here refuses the call with [ErrHolderNotHandedIn]. An id
+	// also handed in is [ErrBadParticipant].
+	NotHandedIn []HolderNotHandedIn
+
 	// Machine is the interaction to run.
 	Machine Machine
 
@@ -165,6 +179,13 @@ type Input struct {
 	// CheckResolver and Witness are required exactly when World carries
 	// concealed structure, which the load door decides by reading the blob.
 	encounter.Capabilities
+
+	// Game is the game's statuses, built by the host's session from the
+	// rulebook's and the site's. Each held status is loaded from it, worked
+	// on as a copy, and written back to its sheet only when the call succeeds
+	// or pauses. REQUIRED: a call with none is refused ([ErrNoGame]), and so
+	// is a participant holding a condition blob ([ErrLegacyHeld]).
+	Game *status.Game
 }
 
 // Validate reports whether this input describes a resolvable interaction.
@@ -227,7 +248,6 @@ func (in *Input) Validate() error {
 		}
 		seen[p.ID()] = struct{}{}
 	}
-
 	// Last, because it is the only clause that talks about somebody in the cast
 	// above: a cost names a payer, and whether the cast is one-sheet-per-ID is
 	// the question that has to be settled before naming anybody in it.
@@ -268,6 +288,21 @@ type Output struct {
 	DirtyCharacters []*character.Data
 	DirtyMonsters   []*monster.Data
 
+	// DirtyPlaces are the places whose held statuses changed, and only
+	// those, each with what it holds now: a place this call opened (a cast
+	// place), and one whose statuses were given, spent or ended. A place
+	// holding nothing is gone: its area is also in [Output.ClosedAreas],
+	// and the host drops what it stored for it.
+	DirtyPlaces []Place
+	// PlacesEnded is every status a place held that ended in this call,
+	// told as the place's ([PlaceEnded]) and never as a member's ending.
+	PlacesEnded []PlaceEnded
+
+	// ReachDropped is every reach this call let go of because a holder (or a
+	// giver) was named in NotHandedIn ([ReachDrop]), in order; empty when
+	// none was.
+	ReachDropped []ReachDrop
+
 	// UsedUp is every thing a character's own spend used up during this call:
 	// no slot, nothing left in any pool, and no pool that refills, so it left the
 	// character's items. Each entry names the character it was used up by, as
@@ -282,7 +317,7 @@ type Output struct {
 	UsedUp []UsedUpItem
 
 	// DueStatuses is every status a use ran to its end owing: an ability whose
-	// effect is a status an author defined is paid like any ability and gives
+	// effect gives a status, named by id, is paid like any ability and gives
 	// NOTHING here. This list says the status is now due, so the session gives
 	// it later down the one road a line's status takes; there is no second way
 	// to give a status. Filled only when the use was paid and ran to its end: a
@@ -342,15 +377,9 @@ type Output struct {
 	// holder, named by the status's own name with the reason it ended for, in
 	// the order they ended.
 	//
-	// An ending the outcome itself carries is not in this list: an
-	// activation's removal effects, and what a cast, a contest, a strike's
-	// on-hit conditions and retaliation, a sequence's strikes, a movement's
-	// reactions, a giving and an obeyed word impose or replace
-	// ([carriedRemovals]). They are matched by the removed condition's address,
-	// and a linked status by its holder and application, because an owner's
-	// removal takes the holder's own binding off under another address. One
-	// status on one holder that ends twice in one interaction is therefore told
-	// once, by the machine's own list with its reason.
+	// An ending the outcome itself tells is not in this list
+	// ([courier.endedResults] names what it leaves out). One status on one
+	// holder that ends twice in one interaction is told once.
 	//
 	// A concentration that ended is told on [Output.ConcentrationBreaks] (a
 	// sequence carries its breaks on its steps and a movement on its reactions),
@@ -358,6 +387,18 @@ type Output struct {
 	// own list on [BoundaryOutcome.Ended] and leaves this one empty. Empty is
 	// the ordinary case.
 	Ended []encounter.ActivationResult
+
+	// Acts is every act a held status's step asked for, in order: a fade,
+	// words, rounds passing, a relocation or a move for the host to carry
+	// out, and a heal already done. Empty is the ordinary case.
+	Acts []StatusAct
+
+	// Passed is every status's offer passed over in this call, in order: an
+	// offer met inside a hearing that cannot pause (a turn boundary, a
+	// damage hearing …) that no chooser answered at once. The call goes on
+	// without it; this says who would have been asked what, and why not.
+	// Empty is the ordinary case.
+	Passed []PassedOffer
 
 	// Saved is every non-concentration follow-up save rolled in this interaction,
 	// once each and in roll order. A boundary tells its own list on
@@ -383,18 +424,21 @@ type Output struct {
 // A machine reads rules off these. It is what "step machines over data" means
 // in practice — the machine gets the entities, never the bus.
 type Participants struct {
-	applications *conditions.ApplicationBinding
-	characters   map[string]*character.Character
-	monsters     map[string]*monster.Monster
-	order        []string
-
-	// heard holds removals recorded from the interaction's bus and the names
-	// they were read by ([endedHere]). Nil until [Resolve] subscribes.
-	heard *endingsHeard
+	characters map[string]*character.Character
+	monsters   map[string]*monster.Monster
+	order      []string
 
 	// saved holds the follow-ups to tell from this call only, collected as
 	// they are rolled rather than from nested or flattened outcomes.
 	saved []SaveToTell
+
+	// counts are the round counts the courier's Count steps asked of the host
+	// in this call, in the order carried ([courier.count]).
+	counts []StatusRoundCountChange
+
+	// courier holds the statuses this call's participants hold, loaded from
+	// the input's game. Nil when the call was given no game.
+	courier *courier
 }
 
 // Character returns the loaded character with this ID.
@@ -493,6 +537,9 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	cast, err := attachAll(ctx, surf, &attachAllInput{
 		Participants: in.Participants,
 		Roller:       roller,
+		Game:         in.Game,
+		Places:       in.Places,
+		NotHandedIn:  in.NotHandedIn,
 		// DropUnreadable is not set, and its absence is the statement: this
 		// entry hands back sheets to be persisted, so it refuses a blob it
 		// cannot read rather than writing one back without it.
@@ -504,58 +551,31 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		_ = teardown()
 		return nil, err
 	}
-
 	// INSTALL THE TRUTH, through the one door. Every ambient fact this
 	// interaction can be asked about goes in here, in one call, on the only path
-	// there is: the room the encounter compiled, the cast attachAll just loaded,
-	// and the readiness derived from that cast. What goes in, why each of them is
+	// there is: the room the encounter compiled and the cast attachAll just
+	// loaded. What goes in, why each of them is
 	// unconditional, and why the order reads the way it does are all in
 	// installTruth — this line's job is to be the only place it is called from.
 	ctx = installTruth(ctx, room, cast, enc)
-
-	// One collector for the whole interaction, opened before anything runs and
-	// closed with it. A concentration that ends does so wherever the rules end
-	// it — inside the blow, the recast, the boundary, the rest — and the
-	// interaction is the only scope that spans all of them. See
-	// [concentrationCollector].
-	breaks, err := collectConcentrationEnds(ctx, surf.inner)
-	if err != nil {
-		return nil, errors.Join(err, teardown())
-	}
-
-	// Record what the machine ends on the interaction bus, for the same reason
-	// as the collector above: the machine only publishes; the interaction owns the bus.
-	heard, err := hearEndings(ctx, surf.inner, cast)
-	if err != nil {
-		return nil, errors.Join(err, breaks.stop(ctx), teardown())
-	}
-	cast.heard = heard
 
 	// Start is pure preflight and runs before payment. Invalid participant,
 	// delivery, or condition declarations therefore consume nothing.
 	first, startErr := start(ctx, in.Machine, cast)
 	if startErr != nil {
-		return nil, errors.Join(startErr, heard.close(ctx), teardown())
+		return nil, errors.Join(startErr, teardown())
 	}
 
 	// Costed casts also validate classification and record same-turn history.
 	if payErr := payForMachine(ctx, in.Cost, in.Budget, in.Machine, cast); payErr != nil {
-		return nil, errors.Join(payErr, heard.close(ctx), teardown())
+		return nil, errors.Join(payErr, teardown())
 	}
 
 	outcome, posed, runErr := driveStep(ctx, surf, first, cast)
 	// A paused run reports what settled before the pause as its outcome,
-	// and concentration is attributed to it exactly as to a finished one.
+	// and concentration is told on it exactly as on a finished one.
 	if posed != nil {
 		outcome = posed.settled
-	}
-
-	if giving, ok := outcome.(GiveStatusOutcome); ok {
-		breaks.facts = giving.withoutRestartBreak(breaks.facts)
-		if machine, ok := in.Machine.(*giveStatusMachine); ok {
-			machine.finishReceivers(cast, &giving)
-			outcome = giving
-		}
 	}
 
 	// The areas this interaction opens and closes, reported for the host to
@@ -564,14 +584,19 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	// says whether there are any.
 	// A cast can open an area without ending concentration. Only closures
 	// need the standing set; avoid copying the world and its log otherwise.
+	keepers := cast.courier.keepersGone()
 	var standing []encounter.SightAreaData
-	if len(breaks.facts) > 0 {
+	if len(keepers) > 0 {
 		standing = enc.WorldView().SightAreas
 	}
-	opened, closed := interactionAreas(standing, breaks.facts, outcome)
+	opened, closed := interactionAreas(standing, keepers, outcome)
+	places, closedPlaces, placesErr := cast.courier.placesBack()
+	if placesErr == nil {
+		closed = append(closed, closedPlaces...)
+	}
 
 	// R5: revoke everything granted, whether or not the machine succeeded.
-	tearErr := errors.Join(breaks.stop(ctx), heard.close(ctx), teardown())
+	tearErr := teardown()
 
 	if runErr != nil {
 		// The machine's error leads, but a teardown failure on this path is
@@ -585,32 +610,23 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	if tearErr != nil {
 		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
 	}
-
-	outcome, statusesEnded, err := heard.told(outcome, breaks.facts)
-	if err != nil {
-		return nil, err
+	if placesErr != nil {
+		return nil, placesErr
 	}
+
 	saved := cast.saved
+	courierEnded := append([]encounter.ActivationResult(nil), cast.courier.endedResults()...)
 	if boundary, ok := outcome.(BoundaryOutcome); ok {
 		boundary.Saved = saved
-		outcome, saved = boundary, nil
+		boundary.Ended = courierEnded
+		outcome, saved, courierEnded = boundary, nil, nil
 	}
 
-	// Everything that settled before a pause is attributed to this output:
-	// the settled units' follow-ups, and the checks a pause carries that no
-	// told unit does (a cast's, which tells its targets only when it ends).
-	followUps := followUpsOf(outcome)
-	if posed != nil {
-		followUps = append(followUps, posed.followUps...)
-	}
-	ended, err := breaksFrom(breaks.facts, followUps)
+	statusKept, statusEnded, err := cast.courier.concentrationRecord()
 	if err != nil {
 		return nil, err
 	}
-	kept, err := breaks.checksFrom(cast, followUps)
-	if err != nil {
-		return nil, err
-	}
+	kept, ended := statusKept, statusEnded
 
 	// A SEQUENCE RECORDS PER SWING (Kirk's ruling, 2026-09-20). A
 	// concentration check is a roll a defender made against ONE blow, so it
@@ -622,21 +638,13 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	// the per-step ones: two copies of one save is two places for a consumer
 	// to read it, and the failure that causes is a defender's single roll
 	// appearing twice in the story.
-	if sequence, isSequence := outcome.(SequenceOutcome); isSequence {
-		attributed, attrErr := breaks.attributeToSteps(cast, sequence)
-		if attrErr != nil {
-			return nil, attrErr
-		}
-		outcome = attributed
+	// Each swing took its own as it settled ([sequenceMachine.resolveStep]).
+	if _, isSequence := outcome.(SequenceOutcome); isSequence {
 		ended, kept = nil, nil
 	}
 
 	if moved, ok := outcome.(MovementOutcome); ok {
-		attributed, e := breaks.attributeToReactions(cast, moved)
-		if e != nil {
-			return nil, e
-		}
-		outcome = attributed
+		outcome = moved.withStatusConcentration(statusKept, statusEnded)
 		ended, kept = nil, nil
 	}
 	dirty, err := dirtyCharacters(cast)
@@ -654,6 +662,9 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		ClosedAreas:             closed,
 		DirtyCharacters:         dirty,
 		DirtyMonsters:           dirtyMonsters(cast),
+		DirtyPlaces:             places,
+		PlacesEnded:             cast.courier.placesEnded(),
+		ReachDropped:            cast.courier.reachDrops(),
 		UsedUp:                  usedUp,
 		DueStatuses:             dueStatuses(in.Machine),
 		Outcome:                 outcome,
@@ -661,28 +672,27 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Hooks:                   surf.registrations(),
 		ConcentrationChecks:     kept,
 		ConcentrationBreaks:     ended,
-		Ended:                   statusesEnded,
+		Ended:                   courierEnded,
+		Acts:                    cast.courier.statusActs(),
+		Passed:                  cast.courier.passedOffers(),
 		Saved:                   saved,
-		StatusRoundCountChanges: counts,
+		StatusRoundCountChanges: append(counts, cast.counts...),
 		NextTurnsAwaited:        nextTurns,
 	}, nil
 }
 
 // DueStatus is one status a use owes its user: everything the session needs to
 // give it, as the definition carried it. Nothing here has been given; the
-// session compiles Defined, gives it under ApplicationID and lands it. All of
-// it is data (R2).
+// session gives the status its game holds under ID, under ApplicationID, and
+// lands it. All of it is data (R2).
 //
 // What the session adds itself: the source it gives it as is the definition it
 // handed in, and the one who gave it is CharacterID, the user.
 type DueStatus struct {
 	// CharacterID is the user, the participant the status is due to.
 	CharacterID string
-	// ID is the status's id, the one its block is held under.
+	// ID is the status's id, the one its game holds it under.
 	ID string
-	// Defined is the status's whole block, byte for byte as the definition
-	// carried it.
-	Defined json.RawMessage
 	// Rounds is how many rounds the giving lasts; 0 when the giving has no
 	// count.
 	Rounds int
@@ -729,6 +739,11 @@ type LiveWorld interface {
 	BelievedAim(in *encounter.BelievedAimInput) (encounter.BelievedAimOutput, error)
 	// WorldView is the encounter as data, read for its area set.
 	WorldView() encounter.EncounterData
+	// PlacesAt and PlacesAtCell are the standing places a member stands in,
+	// and the places that hold a cell: what the occupant events ask
+	// (courier_places.go). Geometry only; neither consults anything.
+	PlacesAt(member encounter.MemberID) []string
+	PlacesAtCell(cell spatial.Position) []string
 }
 
 // compile-time proof the encounter is a world this package can be lent.
@@ -806,7 +821,7 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 
 		switch {
 		case p.Character != nil:
-			ch, err := attachCharacter(ctx, view, p.Character, in.Roller, in.DropUnreadable)
+			ch, err := attachCharacter(ctx, view, p.Character, in.DropUnreadable, in.Game)
 			if err != nil {
 				if in.Refusals == nil {
 					return nil, fmt.Errorf("resolution: attach character %q: %w", id, err)
@@ -818,23 +833,10 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 			cast.characters[id] = ch
 
 		case p.Monster != nil:
-			// No policy here, and none is available: the monster branch loads
-			// every blob through conditions.LoadJSON, which refuses a ref
-			// nothing registers and what it cannot read.
-			//
-			// This used to add that a lenient monster was unreachable BECAUSE
-			// the only lenient entry built character participants and never
-			// monster ones. That premise is gone — Participation sets
-			// DropUnreadable and takes monsters — while the conclusion holds
-			// for a different and more durable reason: the flag is read on the
-			// character branch above and never reaches this one. A caller that
-			// asks to read leniently still gets a refusal from a monster whose
-			// trait blob will not parse.
-			//
-			// So DropUnreadable is honestly a CHARACTER policy, and the day a
-			// lenient monster loader exists this branch is where it is wired,
-			// not another entry.
-			m, err := attachMonster(ctx, view, p.Monster, in.Roller)
+			// No policy here: a monster's legacy trait blobs ride through
+			// untouched ([loadMonsterIn]), so there is nothing to be lenient
+			// about. DropUnreadable is a CHARACTER policy.
+			m, err := attachMonster(ctx, view, p.Monster, in.Game)
 			if err != nil {
 				if in.Refusals == nil {
 					return nil, fmt.Errorf("resolution: attach monster %q: %w", id, err)
@@ -849,21 +851,24 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 		cast.order = append(cast.order, id)
 	}
 
+	if err := loadCourierCollecting(cast, in.Game, in.Refusals); err != nil {
+		return nil, err
+	}
+	if cast.courier != nil {
+		cast.courier.roller, cast.courier.bus = in.Roller, surf.inner
+		cast.courier.carriesDamage = true
+	}
 	return cast, nil
 }
 
 // attachCharacter loads a sheet and puts it on this participant's view of the
-// bus — two calls, and the split between them is the point. The supplied roller
-// reconstitutes runtime dice dependencies for any Character condition that
-// accepts one; resolution neither chooses those conditions nor switches on refs.
+// bus — two calls, and the split between them is the point.
 //
 // character.Load is data → sheet: no bus, no subscriptions, nothing applied.
-// character.AttachWithRoller is the loop this package used to delegate: the
-// sheet's own keeper first, then each condition through a bus scoped to the ref
-// its loader routed on. The view implements dnd5eEvents.EffectScoper, so that
-// scoping is what fills the registration list — attribution by construction,
-// and now by construction *here*, rather than inside a constructor two modules
-// away (rpg-toolkit#985).
+// Only the sheet's own keeper is attached: what a creature does is its
+// statuses, carried by the courier, so no persisted condition is put on the
+// bus. The view is the participant's ([surface.forParticipant]), so the
+// keeper's subscriptions are attributed to the participant (rpg-toolkit#985).
 //
 // Loading strictly is the behaviour change that comes with it: a condition blob
 // that will not parse fails the resolution, naming the blob, where the legacy
@@ -871,51 +876,45 @@ func attachAllLocal(ctx context.Context, surf *surface, in *attachAllInput) (*Pa
 // it hands back sheets to be persisted, so an effect quietly dropped on the way
 // in is an effect deleted on the way out (rpg-toolkit#948).
 func attachCharacter(
-	ctx context.Context, view *surface, data *character.Data, roller dice.Roller, dropUnreadable bool,
+	ctx context.Context, view *surface, data *character.Data, dropUnreadable bool, game *status.Game,
 ) (*character.Character, error) {
-	// The lenient half is character.LoadFromDataWithRoller, which is the same
-	// two calls with the other policy — loadSheet then AttachWithRoller, onto
-	// this same view, so attribution and runtime dice binding are made here
-	// either way. It is called rather than reimplemented: the two halves of one
-	// loader must not disagree about what a failure means, and there is exactly
-	// one place that decides.
+	// The lenient half is character.LoadFromData, the same load with the
+	// other policy, onto this same view, so attribution is made here either
+	// way. It is called rather than reimplemented: the two halves of one
+	// loader must not disagree about what a failure means, and there is
+	// exactly one place that decides.
 	if dropUnreadable {
-		return character.LoadFromDataWithRoller(ctx, data, view, roller)
+		return loadCharacterLenientIn(ctx, data, view, game)
 	}
 
-	ch, err := character.Load(ctx, data)
+	ch, err := loadCharacterIn(ctx, data, game)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := character.AttachWithRoller(ctx, ch, view, roller); err != nil {
+	if err := ch.SheetKeeper().Apply(ctx, view); err != nil {
 		return nil, err
 	}
 
 	return ch, nil
 }
 
-// attachMonster is the same two calls, over the composition that knows what a
-// whole monster is.
+// attachMonster is the same two calls for a monster.
 //
-// monstertraits.LoadMonster is the pure composition entry point for the sheet,
-// its directly loaded action definitions, and persisted trait blobs. Calling it
-// here keeps the load/attach path uniform for every monster participant.
+// monster.Load is the pure entry point for the sheet and its directly loaded
+// action definitions; only its keeper is attached, as a character's is. A
+// persisted trait blob rides through untouched: what a monster does is its
+// statuses.
 //
-// The trait blobs ride on the loaded monster rather than being passed alongside
-// it, so the assembly's other old failure — writing a monster back without the
-// conditions a skipped call would have restored — is unreachable too. And a
-// failed attach is a no-op: the blobs go back, whatever was applied comes off,
-// and nothing half-attached survives the error this returns.
-func attachMonster(
-	ctx context.Context, view *surface, data *monster.Data, roller dice.Roller,
-) (*monster.Monster, error) {
-	m, err := monstertraits.LoadMonster(ctx, data)
+// A failed keeper Apply leaves nothing behind (its own contract), so nothing
+// half-attached survives the error this returns.
+func attachMonster(ctx context.Context, view *surface, data *monster.Data, game *status.Game) (*monster.Monster, error) {
+	m, err := loadMonsterIn(ctx, data, game)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := monstertraits.AttachMonster(ctx, m, view, roller); err != nil {
+	if err := m.SheetKeeper().Apply(ctx, view); err != nil {
 		return nil, err
 	}
 
@@ -930,6 +929,9 @@ func attachMonster(
 // Errors: a sheet that cannot be written whole — the resolution fails rather
 // than hand back a record that silently lost an effect.
 func dirtyCharacters(cast *Participants) ([]*character.Data, error) {
+	if err := cast.courier.writeBack(cast); err != nil {
+		return nil, err
+	}
 	var out []*character.Data
 	for _, id := range cast.order {
 		ch, ok := cast.characters[id]
@@ -989,6 +991,10 @@ func dueStatuses(machine Machine) []DueStatus {
 	return owes.dueStatuses()
 }
 
+// dirtyMonsters snapshots the monsters that changed.
+//
+// A call holding statuses writes them back in [dirtyCharacters], which every
+// entry with a courier runs first; this cannot fail, so it does not.
 func dirtyMonsters(cast *Participants) []*monster.Data {
 	var out []*monster.Data
 	for _, id := range cast.order {
@@ -1041,6 +1047,21 @@ type attachAllInput struct {
 	// before attaching, so there is no cast to observe. An earlier version of
 	// Preflight's doc claimed otherwise and was wrong; see it for the record.
 	Refusals *[]ParticipantRefusal
+
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]).
+	Game *status.Game
+
+	// Places are the standing places, loaded into the courier as holders
+	// beside the participants ([courier.loadPlaces]); with no courier they
+	// are carried untouched.
+	Places []Place
+
+	// NotHandedIn are the holders the host affirms it cannot hand in
+	// ([Input.NotHandedIn]), set on the courier once the participants and
+	// places are loaded ([courier.takeNotHandedIn]).
+	NotHandedIn []HolderNotHandedIn
 
 	// Roller reconstitutes effects that roll when they are triggered rather
 	// than when they are loaded. The same value reaches Character conditions

@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
@@ -63,7 +62,7 @@ func (s *CastActionTestSuite) TestCureWoundsMonsterTypesAndConcentration() {
 		s.Run(tc.name, func() {
 			f := s.fixtures()
 			caster := baneCaster(1)
-			caster.Conditions = []json.RawMessage{baneOwnerJSON(s.T(), bardID, 5)}
+			caster.Statuses = heldBaneConcentration()
 			ch, err := character.Load(s.ctx, caster)
 			s.Require().NoError(err)
 			definition := ch.CastDefinition(spells.CureWounds)
@@ -74,7 +73,7 @@ func (s *CastActionTestSuite) TestCureWoundsMonsterTypesAndConcentration() {
 			target.Ref = tc.ref
 			target.CreatureType = tc.creatureType
 			target.HitPoints = 1
-			out, err := Resolve(s.ctx, &Input{
+			out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 				World:        f.world(),
 				Participants: []Participant{{Character: caster}, {Character: f.saver(14)}, {Monster: target}},
 				Machine:      machine,
@@ -85,7 +84,7 @@ func (s *CastActionTestSuite) TestCureWoundsMonsterTypesAndConcentration() {
 					Participation: everyoneParticipates{},
 					Sight:         everyoneSeesTheWholeMap{},
 					Equipment:     noHandsAreObserved{},
-					Conditions:    noHandsAreObserved{},
+					HeldStatuses:  noHandsAreObserved{},
 					Sheets:        noSheetsAsked{},
 					Roller:        dice.NewRoller(),
 					Actors:        Actors,
@@ -111,8 +110,7 @@ func (s *CastActionTestSuite) TestCureWoundsMonsterTypesAndConcentration() {
 			}
 			paid := f.sheet(out, bardID)
 			s.Equal(1, paid.Resources[resources.SpellSlotLevel1].Current)
-			s.Require().ElementsMatch([]string{concentrating}, storedRefs(s.T(), paid.Conditions))
-			s.JSONEq(string(caster.Conditions[0]), string(conditionWithRefOrNil(paid.Conditions, refs.Conditions.LinkedEffects())), "healing preserves concentration")
+			s.Equal(caster.Statuses, paid.Statuses, "healing preserves concentration")
 		})
 	}
 }
@@ -128,7 +126,7 @@ func (s *CastActionTestSuite) TestCureWoundsPhysicalBarrierRefusesBeforePayment(
 	s.Require().NoError(err)
 	world := f.world()
 	withWall(s.T(), &world, encounter.BoundaryData{From: encounter.PositionData{X: 2, Y: 1}, To: encounter.PositionData{X: 3, Y: 1}, BlocksMovement: true, BlocksLineOfSight: true})
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        world,
 		Participants: []Participant{{Character: caster}, {Character: f.saver(14)}, {Monster: f.wolfData()}},
 		Machine:      machine,
@@ -139,7 +137,7 @@ func (s *CastActionTestSuite) TestCureWoundsPhysicalBarrierRefusesBeforePayment(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -173,7 +171,7 @@ func (s *CastActionTestSuite) TestHealingTargetsDoesNotRequireCreatureClassifica
 			room := spatial.NewBasicRoom(spatial.BasicRoomConfig{ID: "healing-targets", Grid: spatial.NewHexGrid(spatial.HexGridConfig{Width: 8, Height: 8})})
 			s.Require().NoError(room.PlaceEntity(activationTestEntity{id: bardID}, spatial.Position{X: 2, Y: 1}))
 			s.Require().NoError(room.PlaceEntity(activationTestEntity{id: wolfID}, spatial.Position{X: 3, Y: 1}))
-			answers, err := HealingTargets(s.ctx, &HealingTargetsInput{Room: room, CasterID: bardID, Candidates: []string{wolfID}, Participants: []Participant{{Character: baneCaster(1)}, {Monster: target}}})
+			answers, err := HealingTargets(s.ctx, &HealingTargetsInput{Game: rulebookGame(), Room: room, CasterID: bardID, Candidates: []string{wolfID}, Participants: []Participant{{Character: baneCaster(1)}, {Monster: target}}})
 			s.Require().NoError(err)
 			if tc.want {
 				s.Equal(map[string]bool{wolfID: true}, answers)

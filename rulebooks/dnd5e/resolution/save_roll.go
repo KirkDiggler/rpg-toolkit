@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -15,7 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // SaveRollInput is one character or monster rolling a saving throw for its
@@ -38,6 +37,19 @@ type SaveRollInput struct {
 
 	// Roller rolls the d20. REQUIRED, never defaulted (ErrNoRoller).
 	Roller dice.Roller
+
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]).
+	Game *status.Game
+
+	// Places are the standing places' held statuses, as the host saves them
+	// ([Input.Places]): a place's status hears and ends here as a
+	// participant's does (a link that ends takes the place's status with it).
+	Places []Place
+	// NotHandedIn are holders the host affirms it cannot hand in
+	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
+	NotHandedIn []HolderNotHandedIn
 }
 
 // SaveRollOutput is the roll and its total. There is no DC and no success:
@@ -61,6 +73,18 @@ type SaveRollOutput struct {
 
 	// DirtyMonsters is every monster sheet the roll changed.
 	DirtyMonsters []*monster.Data
+
+	// DirtyPlaces are the places whose held statuses changed
+	// ([Output.DirtyPlaces]); one now holding nothing is here with no
+	// statuses, and its area ends.
+	DirtyPlaces []Place
+	// PlacesEnded is every status a place held that ended in this call,
+	// told as the place's ([PlaceEnded]) and never as a member's ending.
+	PlacesEnded []PlaceEnded
+
+	// ReachDropped is every reach let go of because a holder (or a giver)
+	// was named in NotHandedIn ([Output.ReachDropped]).
+	ReachDropped []ReachDrop
 }
 
 // RollSave rolls a saving throw for its total, with no difficulty. It is made
@@ -85,55 +109,13 @@ func RollSave(ctx context.Context, in *SaveRollInput) (*SaveRollOutput, error) {
 	}
 
 	surf := newSurface(events.NewEventBus())
-	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others)
+	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game, in.Places, in.NotHandedIn)
 	if err != nil {
 		return nil, err
 	}
-	one, cast, sheet := checker.one, checker.cast, checker.sheet
+	cast := checker.cast
 
 	// The door, once and unconditionally, as [RollSkill] calls it.
 	ctx = installTruth(ctx, nil, cast, nil)
-
-	contributions, err := describeRollContributions(cast, one.ID(), dnd5eEvents.RollKindSavingThrow)
-	if err != nil {
-		return nil, errors.Join(fmt.Errorf("describe saving throw contributions: %w", err), surf.teardown(ctx))
-	}
-
-	route := dnd5eEvents.RollSource{Ref: attackAbilityRef(in.Ability), Name: in.Ability.Display()}
-	result, rollErr := saves.MakeSavingThrow(ctx, &saves.SavingThrowInput{
-		Roller:         in.Roller,
-		EventBus:       surf,
-		SaverID:        one.ID(),
-		Ability:        in.Ability,
-		DC:             0,
-		Modifier:       sheet.GetSavingThrowModifier(in.Ability),
-		D20Source:      route,
-		ModifierSource: route,
-		Contributions:  contributions,
-	})
-	if rollErr != nil {
-		return nil, errors.Join(
-			fmt.Errorf("resolution: saving throw roll for %q: %w", one.ID(), rollErr),
-			surf.teardown(ctx),
-		)
-	}
-
-	if tearErr := surf.teardown(ctx); tearErr != nil {
-		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
-	}
-
-	out := &SaveRollOutput{
-		Roll:        result.Roll,
-		Total:       result.Total,
-		IsNat1:      result.IsNat1,
-		IsNat20:     result.IsNat20,
-		Calculation: result.Calculation,
-	}
-	_, out.DirtyCharacters, err = checkDirty(cast, one.ID())
-	if err != nil {
-		return nil, err
-	}
-	out.DirtyMonsters = dirtyMonsters(cast)
-
-	return out, nil
+	return rollSaveOnStatuses(ctx, in, checker, surf)
 }

@@ -3,6 +3,14 @@
 
 package resolution
 
+import (
+	"fmt"
+	"slices"
+
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
 // StatusRoundCountChange is what the rules said about one status's round count.
 // Member holds the count (the giver for a giver-kept status); ApplicationID
 // names the giving. When Rounds is positive, the caller arms CountName for that
@@ -10,6 +18,17 @@ package resolution
 // Otherwise the caller scales the giving's unnamed count by Numerator over
 // Denominator, rounding down when RoundDown is set. If no rounds remain, the
 // caller sends back a Lapse for that count with Cause. Resolution keeps no time.
+//
+// Cleared asks the host to stop the count by Member, ApplicationID and
+// CountName and send back no Lapse for it: the status that counted it has
+// ended, and nothing the member still holds under that link counts it
+// ([courier.clearCounts]). Rounds and the scale are zero on a clearing.
+//
+// OutsideFight marks a beginning the host starts only for a member outside
+// a fight ([status.Count] OutsideFight): for a member in a fight's turn
+// order the host starts nothing, since that member's own turn ends the
+// status. Whoever keeps world time knows which clock the member is on;
+// resolution does not, and passes the mark through.
 type StatusRoundCountChange struct {
 	Member        string
 	ApplicationID string
@@ -19,6 +38,8 @@ type StatusRoundCountChange struct {
 	Denominator   int
 	RoundDown     bool
 	Cause         string
+	OutsideFight  bool
+	Cleared       bool
 }
 
 // NextTurnAwaited records a status waiting for Member's next turn, announced
@@ -30,4 +51,131 @@ type NextTurnAwaited struct {
 	Member        string
 	ApplicationID string
 	CountName     string
+}
+
+// count carries a [status.Count] step s did under at, as a change on
+// [Output.StatusRoundCountChanges] by {Member: the holder, ApplicationID: the
+// status's link, CountName: n.Name}:
+//
+//   - a beginning asks the host for n.Rounds world rounds (Rounds, read after
+//     [status.FillFor], so a RoundsFrom number has filled it);
+//   - a halving (n.Halve) asks the host to halve the count it is running,
+//     rounding down: Numerator 1, Denominator 2, RoundDown, and Cause the
+//     status whose giving halved it (the event's "status" fact; the halving
+//     status's own name on any other event). Halved to nothing, the host
+//     sends back a Lapse with that Cause at once, and the boundary fires
+//     Lapsed with halved yes ([boundaryMachine.hearLapse]).
+//
+// The host keeps the rounds, in or out of a fight, and sends back a [Lapse]
+// by that holder, link and name; the boundary fires [status.Lapsed] at the
+// status of that link.
+//
+// Errors: [ErrStepLimit]; a count on a status with no link, which no Lapse
+// could name, or a beginning of no rounds ([ErrBadStep], naming the holder
+// and status).
+func (c *courier) count(s sourced, n status.Count, at courierEvent) error {
+	if err := c.spend(s, at); err != nil {
+		return err
+	}
+	if s.Link == "" {
+		return fmt.Errorf("%w: %s's %s counts %q on %q, and a status with no link cannot be lapsed",
+			ErrBadStep, s.Holder, s.Status, n.Name, at.Event.Subject)
+	}
+	change := StatusRoundCountChange{Member: s.Holder, ApplicationID: s.Link, CountName: n.Name}
+	switch {
+	case n.Halve:
+		change.Numerator, change.Denominator, change.RoundDown = 1, 2, true
+		change.Cause = s.Status
+		if given, ok := at.Event.Facts[status.FacetStatus]; ok && given != "" {
+			change.Cause = string(given)
+		}
+	case n.Rounds <= 0:
+		return fmt.Errorf("%w: %s's %s counts %q for %d rounds", ErrBadStep, s.Holder, s.Status, n.Name, n.Rounds)
+	default:
+		change.Rounds, change.OutsideFight = n.Rounds, n.OutsideFight
+	}
+	c.cast.counts = append(c.cast.counts, change)
+	return nil
+}
+
+// clearCounts asks the host, for each status of holder's that is gone,
+// to stop every count the status names that nothing holder still holds
+// under its link names: a status with two counts that ends on one does
+// not leave the other's lapse armed after it. The counts a status names
+// are those its effects start ([status.Count], not a halving) and those
+// its endings wait on ([status.FacetCount] on [status.Lapsed]); a count a
+// thing started for it ([status.CountRounds]) is among the second. A
+// status with no link counts nothing. A clearing of a count the host is
+// not running stops nothing. The clearings are appended where the ending
+// happened, so a status replaced in the same step clears before its
+// replacement's beginning.
+func (c *courier) clearCounts(holder string, before status.Held, gone []generic.Gone) {
+	if c.cast == nil {
+		return
+	}
+	left := func(st status.Status) bool {
+		for _, g := range gone {
+			if g.Status == st.Name && g.Link == st.Link {
+				return false
+			}
+		}
+		return true
+	}
+	for _, g := range gone {
+		if g.Link == "" {
+			continue
+		}
+		for _, st := range before {
+			if st.Name != g.Status || st.Link != g.Link {
+				continue
+			}
+			for _, name := range countNames(st) {
+				if slices.ContainsFunc(before, func(o status.Status) bool {
+					return o.Link == g.Link && left(o) && slices.Contains(countNames(o), name)
+				}) {
+					continue
+				}
+				c.cast.counts = append(c.cast.counts, StatusRoundCountChange{
+					Member: holder, ApplicationID: g.Link, CountName: name, Cleared: true,
+				})
+			}
+			break
+		}
+	}
+}
+
+// startedCounts are the counts st's own effects start ([status.Count],
+// not a halving), in the order it names them, once each.
+func startedCounts(st status.Status) []string {
+	var names []string
+	for _, e := range st.Effects {
+		for _, do := range e.Do {
+			if n, ok := do.(status.Count); ok && !n.Halve && n.Name != "" && !slices.Contains(names, n.Name) {
+				names = append(names, n.Name)
+			}
+		}
+	}
+	return names
+}
+
+// countNames are the counts st names, in the order it names them, once
+// each: those its effects start and those its endings wait on.
+func countNames(st status.Status) []string {
+	names := startedCounts(st)
+	add := func(name string) {
+		if name != "" && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	for _, end := range st.Ends {
+		if !slices.Contains(end.On, status.Lapsed) {
+			continue
+		}
+		for _, w := range end.When {
+			for _, v := range w[status.FacetCount] {
+				add(string(v))
+			}
+		}
+	}
+	return names
 }

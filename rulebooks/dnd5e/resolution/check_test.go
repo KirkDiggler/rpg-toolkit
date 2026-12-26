@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -17,13 +16,13 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 const seekerID = "seeker"
@@ -52,7 +51,7 @@ func (s *CheckTestSuite) SetupTest() {
 // resolves to a different route depending on whether skill arithmetic,
 // raw-ability arithmetic, or DC pricing is applied, so a wrong dispatch
 // cannot produce a right answer.
-func (s *CheckTestSuite) seeker(conds ...json.RawMessage) *character.Data {
+func (s *CheckTestSuite) seeker(held ...status.Data) *character.Data {
 	return &character.Data{
 		ID:       seekerID,
 		PlayerID: "player-1",
@@ -75,31 +74,23 @@ func (s *CheckTestSuite) seeker(conds ...json.RawMessage) *character.Data {
 			skills.Athletics:  shared.Proficient,
 			skills.Perception: shared.Proficient,
 		},
-		Conditions: conds,
+		Statuses: held,
 	}
 }
 
 // guided is a Guidance die held by the seeker, so a check poses instead of
 // finishing — the only shipped way to reach a posed check.
-func (s *CheckTestSuite) guided() json.RawMessage {
-	condition, err := conditions.NewGuidedCondition(conditions.NewGuidedConditionInput{
-		MemberID: seekerID, SourceID: "cleric-1", SourceRef: refs.Spells.Guidance(),
-	})
-	s.Require().NoError(err)
-	raw, err := condition.ToJSON()
-	s.Require().NoError(err)
-	return raw
+func (s *CheckTestSuite) guided() status.Data {
+	return status.Data{ID: "guided", With: map[string]any{status.GiverHole: "cleric-1"}}
 }
 
-func (s *CheckTestSuite) raging() json.RawMessage {
-	raw, err := ragingForTest(s.T(), seekerID).ToJSON()
-	s.Require().NoError(err)
-
-	return raw
+// raging is the seeker's own Rage.
+func (s *CheckTestSuite) raging() status.Data {
+	return raging("rage-1")
 }
 
 func (s *CheckTestSuite) check(data *character.Data, approaches ...encounter.CheckApproach) (*CheckOutput, error) {
-	return MakeCheck(s.ctx, &CheckInput{
+	return MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  data,
 		Approaches: approaches,
 		Roller:     s.roller,
@@ -108,7 +99,7 @@ func (s *CheckTestSuite) check(data *character.Data, approaches ...encounter.Che
 
 // THE HEADLINE, and the chain's first live production audience. Nobody
 // attached anything and nobody computed a modifier at the seam: the caller
-// passed a record with a persisted Raging condition and a route list, and
+// passed a record holding Raging and a route list, and
 // Raging's own predicate — advantage on Strength-based checks — reached the
 // d20 through resolution's bus.
 func (s *CheckTestSuite) TestARagingCheckerGetsAdvantageOnAnAthleticsCheck() {
@@ -125,7 +116,7 @@ func (s *CheckTestSuite) TestARagingCheckerGetsAdvantageOnAnAthleticsCheck() {
 	s.Require().NotNil(keep)
 	s.Equal(dnd5eEvents.KeepAdvantage, keep.Rule)
 	s.Require().Len(keep.Granted, 1)
-	s.Equal(refs.Conditions.Raging().String(), keep.Granted[0].Ref.String(),
+	s.Equal(status.RefOf("raging").String(), keep.Granted[0].Ref.String(),
 		"and it is Raging that says so, by name, not the wiring")
 	s.Equal("Raging", keep.Granted[0].Name)
 	s.Equal(seekerID, keep.Granted[0].SourceID, "Raging is the checker's own")
@@ -231,7 +222,7 @@ func (s *CheckTestSuite) TestRefusalsByName() {
 	})
 
 	s.Run("a check without dice is refused", func() {
-		_, err := MakeCheck(s.ctx, &CheckInput{Character: s.seeker(), Approaches: valid})
+		_, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(), Character: s.seeker(), Approaches: valid})
 		s.Require().ErrorIs(err, ErrNoRoller)
 	})
 
@@ -263,9 +254,9 @@ func (s *CheckTestSuite) TestRefusalsByName() {
 // refuses the same record (TestTheProjectionRefusesWhatResolveRefuses), so
 // only the check's half is left to pin here.
 func (s *CheckTestSuite) TestTheCheckRefusesAConditionNobodyCouldLoad() {
-	unreadable := json.RawMessage(`{"ref":"nonsense","x":`)
+	unreadable := savedWithConditions(s.T(), s.seeker(), unreadableCondition())
 
-	_, err := s.check(s.seeker(unreadable), route(skills.Perception, 10))
+	_, err := s.check(unreadable, route(skills.Perception, 10))
 	s.Require().Error(err,
 		"a rules verdict must not be computed past a condition nobody could load")
 }
@@ -277,7 +268,7 @@ func (s *CheckTestSuite) TestTheCheckRefusesAConditionNobodyCouldLoad() {
 func (s *CheckTestSuite) TestTheCheckLeavesNothingOnTheBus() {
 	inner := events.NewEventBus()
 
-	out, err := makeCheckOn(s.ctx, &CheckInput{
+	out, err := makeCheckOn(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  s.seeker(s.raging()),
 		Approaches: []encounter.CheckApproach{route(skills.Athletics, 12)},
 		Roller:     s.roller,
@@ -314,7 +305,7 @@ func (s *CheckTestSuite) TestRageOverAnUntrainedSkillIsPlainAdvantage() {
 	untrainedSeeker := s.seeker(s.raging())
 	delete(untrainedSeeker.Skills, skills.Athletics)
 
-	out, err := MakeCheck(s.ctx, &CheckInput{
+	out, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  untrainedSeeker,
 		Approaches: []encounter.CheckApproach{route(skills.Athletics, 12)},
 		Roller:     s.roller,
@@ -341,7 +332,7 @@ func (s *CheckTestSuite) TestAPosedCheckAsksWithTheWholeRoll() {
 	untrainedSeeker := s.seeker(s.raging(), s.guided())
 	delete(untrainedSeeker.Skills, skills.Athletics)
 
-	out, err := MakeCheck(s.ctx, &CheckInput{
+	out, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  untrainedSeeker,
 		Approaches: []encounter.CheckApproach{route(skills.Athletics, 12)},
 		Roller:     s.roller,
@@ -370,7 +361,7 @@ func situation(name, entity string) dnd5eEvents.CheckModifierSource {
 }
 
 func (s *CheckTestSuite) TestMakeCheckCarriesTheSituationsDisadvantage() {
-	out, err := MakeCheck(s.ctx, &CheckInput{
+	out, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  s.seeker(),
 		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
 		Imposed:    []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once", seekerID)},
@@ -390,7 +381,7 @@ func (s *CheckTestSuite) TestMakeCheckCarriesTheSituationsDisadvantage() {
 }
 
 func (s *CheckTestSuite) TestMakeCheckCarriesTheSituationsAdvantage() {
-	out, err := MakeCheck(s.ctx, &CheckInput{
+	out, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  s.seeker(),
 		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
 		Granted:    []dnd5eEvents.CheckModifierSource{situation("Watched", seekerID)},
@@ -407,7 +398,7 @@ func (s *CheckTestSuite) TestMakeCheckCarriesTheSituationsAdvantage() {
 }
 
 func (s *CheckTestSuite) TestASituationalDisadvantageCancelsRage() {
-	out, err := MakeCheck(s.ctx, &CheckInput{
+	out, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  s.seeker(s.raging()),
 		Approaches: []encounter.CheckApproach{route(skills.Athletics, 12)},
 		Imposed:    []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once", seekerID)},

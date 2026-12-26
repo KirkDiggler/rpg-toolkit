@@ -18,7 +18,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
@@ -27,6 +26,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -101,6 +101,9 @@ func secondWindCalculation() *dnd5eEvents.RollCalculation {
 type ActivationTestSuite struct {
 	suite.Suite
 	ctx context.Context
+	// game is the game every call is given: the rulebook's unless a test
+	// plays in a world whose list it names ([ActivationTestSuite.theGame]).
+	game *status.Game
 }
 
 // TestActivationCalculationSuite is the activation machine's whole suite —
@@ -110,7 +113,19 @@ type ActivationTestSuite struct {
 // reaches every test here, not only the ones whose own names happen to say it.
 func TestActivationCalculationSuite(t *testing.T) { suite.Run(t, new(ActivationTestSuite)) }
 
-func (s *ActivationTestSuite) SetupTest() { s.ctx = context.Background() }
+func (s *ActivationTestSuite) SetupTest() {
+	s.ctx = context.Background()
+	s.game = nil
+}
+
+// theGame is the game this test's calls are given: the world's when the test
+// set one, else the rulebook's.
+func (s *ActivationTestSuite) theGame() *status.Game {
+	if s.game != nil {
+		return s.game
+	}
+	return rulebookGame()
+}
 
 // barbarian is a level-1 barbarian with rage charges, in combat.
 //
@@ -211,7 +226,7 @@ func (s *ActivationTestSuite) world(members ...encounter.MemberInput) encounter.
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -246,7 +261,7 @@ func (s *ActivationTestSuite) resolveMachine(
 func (s *ActivationTestSuite) resolveOnBus(
 	bus events.EventBus, machine Machine, world encounter.EncounterData, participants []Participant, cost *Cost,
 ) (*Output, error) {
-	return resolveOn(s.ctx, &Input{
+	return resolveOn(s.ctx, &Input{Game: s.theGame(),
 		Cost:         cost,
 		World:        world,
 		Participants: participants,
@@ -257,33 +272,12 @@ func (s *ActivationTestSuite) resolveOnBus(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
 		},
 	}, newSurface(bus))
-}
-
-// conditionRefs reads the condition refs off a sheet as it would be WRITTEN,
-// not as it sits in memory.
-//
-// This is the whole point of the test below. Character.Load rebuilds conditions
-// from these blobs, so a condition that never reached Data is a condition that
-// does not survive the next load — and the in-memory object would have told us
-// nothing about that.
-func conditionRefs(data *character.Data) []string {
-	out := make([]string, 0, len(data.Conditions))
-	for _, raw := range data.Conditions {
-		var envelope struct {
-			Ref core.Ref `json:"ref"`
-		}
-		if err := json.Unmarshal(raw, &envelope); err != nil {
-			continue
-		}
-		out = append(out, envelope.Ref.String())
-	}
-	return out
 }
 
 func dirty(out *Output, id string) *character.Data {
@@ -293,119 +287,6 @@ func dirty(out *Output, id string) *character.Data {
 		}
 	}
 	return nil
-}
-
-// THE TEST THIS MACHINE EXISTS FOR.
-//
-// An ability run through the feature path does not attach its own condition:
-// it publishes one on ConditionAppliedTopic and the owner's SheetKeeper applies
-// it. Off the bus that publish SUCCEEDS and applies nothing, so the assertion
-// has to be about the sheet that would be saved rather than about the call
-// returning nil. Step of the Wind is the example now that Rage is used from its
-// description; her own rage reaching the sheet is barbarian_rage_test.go's.
-func (s *ActivationTestSuite) TestAConditionAnAbilityPublishesReachesTheSheetThatWouldBeSaved() {
-	out, err := s.run(stepOfTheWind(), s.world(), []Participant{{Character: s.monk(2)}})
-
-	s.Require().NoError(err)
-	s.Require().NotNil(out)
-
-	sheet := dirty(out, heroID)
-	s.Require().NotNil(sheet, "the barbarian should come back dirty")
-	s.Contains(conditionRefs(sheet), "dnd5e:conditions:disengaging")
-
-	outcome, ok := out.Outcome.(ActivationOutcome)
-	s.Require().True(ok)
-	s.Equal([]ActivationEffect{{
-		Kind: EffectConditionApplied, TargetID: heroID,
-		Ref: refs.Conditions.Disengaging().String(), Name: "Disengaging",
-		Address: dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: refs.Conditions.Disengaging().String()},
-	}}, outcome.Effects)
-}
-
-// The pool is spent on the sheet too, and from the same run. An ability that
-// applied its condition without spending a point would be free forever.
-func (s *ActivationTestSuite) TestThePoolIsSpentOnTheSameSheet() {
-	out, err := s.run(stepOfTheWind(), s.world(), []Participant{{Character: s.monk(2)}})
-
-	s.Require().NoError(err)
-	sheet := dirty(out, heroID)
-	s.Require().NotNil(sheet)
-	s.Equal(1, sheet.Resources[resources.Ki].Current)
-}
-
-// And the bonus action goes with it — the ability charging its own slot, which
-// is why Input.Cost stays nil.
-func (s *ActivationTestSuite) TestTheAbilitySpendsItsOwnSlot() {
-	out, err := s.run(stepOfTheWind(), s.world(), []Participant{{Character: s.monk(2)}})
-
-	s.Require().NoError(err)
-	sheet := dirty(out, heroID)
-	s.Require().NotNil(sheet)
-	s.Require().NotNil(sheet.ActionEconomy)
-	s.Equal(0, sheet.ActionEconomy.BonusActionsRemaining, "step of the wind costs the bonus action")
-	s.Equal(1, sheet.ActionEconomy.ActionsRemaining, "and nothing else")
-}
-
-// Dodge is the same journey with no resource in it: a combat ability rather
-// than a feature, reached through the other arm of ActivateAbility's lookup.
-func (s *ActivationTestSuite) TestDodgeReachesTheSheetTheSameWay() {
-	out, err := s.run(
-		&ActivationInput{MemberID: heroID, Ability: refs.CombatAbilities.Dodge(), Roller: dice.NewRoller()},
-		s.world(),
-		[]Participant{{Character: s.barbarian(2)}},
-	)
-
-	s.Require().NoError(err)
-	sheet := dirty(out, heroID)
-	s.Require().NotNil(sheet)
-	s.Contains(conditionRefs(sheet), "dnd5e:conditions:dodging")
-	s.Equal(0, sheet.ActionEconomy.ActionsRemaining, "dodge costs the action")
-
-	outcome, ok := out.Outcome.(ActivationOutcome)
-	s.Require().True(ok)
-	s.Equal([]ActivationEffect{
-		{
-			Kind: EffectConditionApplied, TargetID: heroID,
-			Ref: refs.Conditions.Dodging().String(), Name: "Dodging",
-			Address: dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: refs.Conditions.Dodging().String(), SourceID: heroID},
-		},
-		{
-			Kind: EffectCapacityGranted, TargetID: heroID,
-			Description: "dodging until next turn",
-		},
-	}, outcome.Effects, "returned capacity follows facts published during activation")
-}
-
-func (s *ActivationTestSuite) TestHelpCapturesTheSelectedAllyAsTheAffectedTarget() {
-	ally := s.barbarian(2)
-	ally.ID = activationAllyID
-	ally.PlayerID = "ally-player"
-	ally.Name = "Ally"
-	world := s.world(
-		encounter.MemberInput{ID: heroID, Kind: encounter.KindPlayer,
-			Position: spatial.Position{X: 1, Y: 1}},
-		encounter.MemberInput{ID: activationAllyID, Kind: encounter.KindPlayer,
-			Position: spatial.Position{X: 2, Y: 1}},
-	)
-
-	out, err := s.run(
-		&ActivationInput{
-			MemberID: heroID, Ability: refs.CombatAbilities.Help(), TargetID: activationAllyID,
-			Roller: dice.NewRoller(),
-		},
-		world,
-		[]Participant{{Character: s.barbarian(2)}, {Character: ally}},
-	)
-
-	s.Require().NoError(err)
-	outcome, ok := out.Outcome.(ActivationOutcome)
-	s.Require().True(ok)
-	s.Equal([]ActivationEffect{{
-		Kind: EffectConditionApplied, TargetID: activationAllyID,
-		Ref: refs.Conditions.Helped().String(), Name: "Helped",
-		Address: dnd5eEvents.ConditionAddress{MemberID: activationAllyID, ConditionRef: refs.Conditions.Helped().String()},
-	}}, outcome.Effects)
-	s.Contains(conditionRefs(dirty(out, activationAllyID)), refs.Conditions.Helped().String())
 }
 
 func (s *ActivationTestSuite) TestDashAppendsCapacityAfterBusEffects() {
@@ -654,8 +535,10 @@ func (s *ActivationTestSuite) TestOffTheBusTheSameCallSucceedsAndAppliesNothing(
 	s.Require().NoError(err)
 	// The ki is gone, so something definitely happened...
 	s.Equal(1, data.Resources[resources.Ki].Current)
-	// ...and the monk is not disengaging.
-	s.NotContains(conditionRefs(data), "dnd5e:conditions:disengaging")
+	// ...and the monk holds the statuses it started with: not disengaging.
+	before := s.monk(2).Statuses
+	s.Equal(twinHeldNames(before), twinHeldNames(data.Statuses), "off the bus nothing is given")
+	s.NotContains(twinHeldNames(data.Statuses), "disengaging")
 }
 
 // --- The target contract, which the doc promised before the code kept it ---
@@ -759,51 +642,6 @@ func (s *ActivationTestSuite) TestActivationCollectorCapturesCalculationWithoutA
 		"the captured calculation is an owned clone, not the publisher's trace")
 }
 
-func (s *ActivationTestSuite) TestActivationCollectorCapturesConditionRemovedWithCatalogIdentity() {
-	bus := events.NewEventBus()
-	collector, err := newActivationEffectCollector(s.ctx, bus)
-	s.Require().NoError(err)
-	defer func() { s.Require().NoError(collector.Close(s.ctx)) }()
-
-	err = dnd5eEvents.ConditionRemovedTopic.On(bus).Publish(s.ctx,
-		dnd5eEvents.ConditionRemovedEvent{
-			MemberID: heroID, ConditionRef: refs.Conditions.Dodging().String(),
-			Reason: "turn started",
-		})
-
-	s.Require().NoError(err)
-	s.Equal([]ActivationEffect{{
-		Kind: EffectConditionRemoved, TargetID: heroID,
-		Ref: refs.Conditions.Dodging().String(), Name: "Dodging", Reason: "turn started",
-		Address: dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: refs.Conditions.Dodging().String()},
-	}}, collector.Effects())
-}
-
-func (s *ActivationTestSuite) TestTheCollectorReadsTheInstanceDetail() {
-	bus := events.NewEventBus()
-	collector, err := newActivationEffectCollector(s.ctx, bus)
-	s.Require().NoError(err)
-	defer func() { s.Require().NoError(collector.Close(s.ctx)) }()
-
-	commanded, err := conditions.NewCommandedCondition(heroID, refs.Spells.Command().String(), bardID, "grovel", 1)
-	s.Require().NoError(err)
-	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(s.ctx,
-		dnd5eEvents.ConditionAppliedEvent{Target: activationTestEntity{id: heroID}, Condition: commanded}))
-	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(s.ctx,
-		dnd5eEvents.ConditionAppliedEvent{
-			Target: activationTestEntity{id: activationAllyID}, Condition: newDodging(activationAllyID),
-		}))
-
-	detailByTarget := map[string]string{}
-	for _, effect := range collector.Effects() {
-		detailByTarget[effect.TargetID] = effect.Detail
-	}
-	s.Contains(detailByTarget, heroID, "the commanded target was captured")
-	s.Contains(detailByTarget, activationAllyID, "the dodging target was captured")
-	s.Equal("grovel", detailByTarget[heroID], "the commanded instance's word")
-	s.Empty(detailByTarget[activationAllyID], "a condition with nothing to say captures none")
-}
-
 func (s *ActivationTestSuite) TestActivationCollectorPreservesBusOrderAndReturnsClones() {
 	bus := events.NewEventBus()
 	collector, err := newActivationEffectCollector(s.ctx, bus)
@@ -817,15 +655,11 @@ func (s *ActivationTestSuite) TestActivationCollectorPreservesBusOrderAndReturns
 			TargetID: heroID, Requested: 7, Applied: 2, HPBefore: 8, HPAfter: 10,
 			SourceRef: &source, SourceName: "Second Wind", Calculation: calculation,
 		}))
-	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(s.ctx,
-		dnd5eEvents.ConditionAppliedEvent{
-			Target:    activationTestEntity{id: activationAllyID},
-			Condition: newDodging(activationAllyID),
-		}))
-	s.Require().NoError(dnd5eEvents.ConditionRemovedTopic.On(bus).Publish(s.ctx,
-		dnd5eEvents.ConditionRemovedEvent{
-			MemberID: activationAllyID, ConditionRef: refs.Conditions.Dodging().String(), SourceID: activationAllyID,
-			Reason: "turn started",
+	second := *refs.Features.SecondWind()
+	s.Require().NoError(dnd5eEvents.HealingAppliedTopic.On(bus).Publish(s.ctx,
+		dnd5eEvents.HealingAppliedEvent{
+			TargetID: activationAllyID, Requested: 7, Applied: 7, HPBefore: 1, HPAfter: 8,
+			SourceRef: &second, SourceName: "Second Wind", Calculation: secondWindCalculation(),
 		}))
 
 	// Mutating the publisher-owned identity after synchronous publication cannot
@@ -841,16 +675,12 @@ func (s *ActivationTestSuite) TestActivationCollectorPreservesBusOrderAndReturns
 			Calculation: secondWindCalculation(),
 		},
 		{
-			Kind: EffectConditionApplied, TargetID: activationAllyID,
-			Ref: refs.Conditions.Dodging().String(), Name: "Dodging",
-			Address: dnd5eEvents.ConditionAddress{MemberID: activationAllyID, ConditionRef: refs.Conditions.Dodging().String(), SourceID: activationAllyID},
+			Kind: EffectHealingApplied, TargetID: activationAllyID,
+			Ref: refs.Features.SecondWind().String(), Name: "Second Wind",
+			Amount: 7, Requested: 7, Before: 1, After: 8,
+			Calculation: secondWindCalculation(),
 		},
-		{
-			Kind: EffectConditionRemoved, TargetID: activationAllyID,
-			Ref: refs.Conditions.Dodging().String(), Name: "Dodging", Reason: "turn started",
-			Address: dnd5eEvents.ConditionAddress{MemberID: activationAllyID, ConditionRef: refs.Conditions.Dodging().String(), SourceID: activationAllyID},
-		},
-	}, got)
+	}, got, "in the order the bus carried them")
 
 	got[0].Name = "caller mutation"
 	got[0].Calculation.Components[0].Dice.Subtotal = 999
@@ -859,7 +689,7 @@ func (s *ActivationTestSuite) TestActivationCollectorPreservesBusOrderAndReturns
 		"Effects must return a defensive slice copy")
 	s.Equal(6, after[0].Calculation.Components[0].Dice.Subtotal,
 		"the captured calculation must not alias the returned slice's trace")
-	s.Len(collector.subscriptionIDs, 3, "every typed subscription ID is retained for cleanup")
+	s.Len(collector.subscriptionIDs, 1, "the typed subscription ID is retained for cleanup")
 }
 
 func (s *ActivationTestSuite) TestActivationCollectorRefusesHealingWithoutCanonicalSource() {
@@ -978,72 +808,49 @@ func (s *ActivationTestSuite) TestActivationCollectorRefusesAnInvalidHealingCalc
 	}
 }
 
-func (s *ActivationTestSuite) TestActivationCollectorRefusesUnknownConditionDisplay() {
-	bus := events.NewEventBus()
-	collector, err := newActivationEffectCollector(s.ctx, bus)
-	s.Require().NoError(err)
-	defer func() { s.Require().NoError(collector.Close(s.ctx)) }()
-
-	err = dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(s.ctx,
-		dnd5eEvents.ConditionAppliedEvent{
-			Target: activationTestEntity{id: heroID},
-			Condition: activationUnknownCondition{
-				ref: core.Ref{Module: "dnd5e", Type: "conditions", ID: "unknown"},
-			},
-		})
-
-	s.Require().Error(err)
-	s.Contains(err.Error(), "display")
-	s.Empty(collector.Effects())
-}
-
-func (s *ActivationTestSuite) TestActivationCollectorCloseJoinsAllErrorsAndIsIdempotent() {
-	first := errors.New("first unsubscribe failed")
-	second := errors.New("second unsubscribe failed")
-	third := errors.New("third unsubscribe failed")
+// TestActivationCollectorCloseReportsItsErrorAndIsIdempotent: the
+// collector's one subscription (healing) is revoked even when the removal
+// reports an error; Close returns that error, and a second Close returns it
+// again without unsubscribing twice.
+func (s *ActivationTestSuite) TestActivationCollectorCloseReportsItsErrorAndIsIdempotent() {
+	failed := errors.New("unsubscribe failed")
 	bus := newActivationFaultBus()
-	bus.unsubscribeErrs = []error{first, second, third}
+	bus.unsubscribeErrs = []error{failed}
 	collector, err := newActivationEffectCollector(s.ctx, bus)
 	s.Require().NoError(err)
-	s.Len(bus.active, 3)
+	s.Len(bus.active, 1)
 
 	err = collector.Close(s.ctx)
 
-	s.Require().ErrorIs(err, first)
-	s.Require().ErrorIs(err, second)
-	s.Require().ErrorIs(err, third)
-	s.Empty(bus.active, "every subscription is removed even when every removal reports an error")
-	s.Equal([]string{
-		collector.subscriptionIDs[2],
-		collector.subscriptionIDs[1],
-		collector.subscriptionIDs[0],
-	}, bus.unsubscribeCalls, "subscriptions are revoked newest-first")
+	s.Require().ErrorIs(err, failed)
+	s.Empty(bus.active, "the subscription is removed even when its removal reports an error")
+	s.Equal([]string{collector.subscriptionIDs[0]}, bus.unsubscribeCalls)
 
 	secondCloseErr := collector.Close(s.ctx)
-	s.Require().ErrorIs(secondCloseErr, first)
-	s.Require().ErrorIs(secondCloseErr, second)
-	s.Require().ErrorIs(secondCloseErr, third)
-	s.Len(bus.unsubscribeCalls, 3, "idempotent Close does not unsubscribe twice")
+	s.Require().ErrorIs(secondCloseErr, failed)
+	s.Len(bus.unsubscribeCalls, 1, "idempotent Close does not unsubscribe twice")
 }
 
-func (s *ActivationTestSuite) TestActivationCollectorSubscribeFailurePreservesCleanupError() {
-	subscribeErr := errors.New("condition subscription refused")
-	cleanupErr := errors.New("collector rollback failed")
+// TestActivationCollectorSubscribeFailureLeavesNothing: the bus refuses the
+// healing subscription; no collector comes back, the refusal is the error,
+// and nothing is left subscribed or revoked.
+func (s *ActivationTestSuite) TestActivationCollectorSubscribeFailureLeavesNothing() {
+	subscribeErr := errors.New("healing subscription refused")
 	bus := newActivationFaultBus()
-	bus.failSubscribeAt = 2
+	bus.failSubscribeAt = 1
 	bus.subscribeErr = subscribeErr
-	bus.unsubscribeErrs = []error{cleanupErr}
 
 	collector, err := newActivationEffectCollector(s.ctx, bus)
 
 	s.Nil(collector)
 	s.Require().ErrorIs(err, subscribeErr)
-	s.Require().ErrorIs(err, cleanupErr)
-	s.Empty(bus.active, "the earlier successful subscription is rolled back")
-	s.Equal(2, bus.subscribeCalls)
-	s.Len(bus.unsubscribeCalls, 1)
+	s.Empty(bus.active)
+	s.Equal(1, bus.subscribeCalls)
+	s.Empty(bus.unsubscribeCalls)
 }
 
+// TestActivationCollectorLeavesNoHandlerAfterClose: a heal published after
+// Close is not captured.
 func (s *ActivationTestSuite) TestActivationCollectorLeavesNoHandlerAfterClose() {
 	bus := newActivationFaultBus()
 	collector, err := newActivationEffectCollector(s.ctx, bus)
@@ -1051,9 +858,11 @@ func (s *ActivationTestSuite) TestActivationCollectorLeavesNoHandlerAfterClose()
 	s.Require().NoError(collector.Close(s.ctx))
 	s.Empty(bus.active)
 
-	s.Require().NoError(dnd5eEvents.ConditionRemovedTopic.On(bus).Publish(s.ctx,
-		dnd5eEvents.ConditionRemovedEvent{
-			MemberID: heroID, ConditionRef: refs.Conditions.Dodging().String(), Reason: "late",
+	source := *refs.Features.SecondWind()
+	s.Require().NoError(dnd5eEvents.HealingAppliedTopic.On(bus).Publish(s.ctx,
+		dnd5eEvents.HealingAppliedEvent{
+			TargetID: heroID, Requested: 7, Applied: 7, HPBefore: 1, HPAfter: 8,
+			SourceRef: &source, SourceName: "Second Wind", Calculation: secondWindCalculation(),
 		}))
 	s.Empty(collector.Effects(), "the interaction collector cannot observe after cleanup")
 }
@@ -1065,7 +874,7 @@ func (s *ActivationTestSuite) TestActivationSuccessPreservesCollectorCleanupErro
 	machine, err := NewActivation(stepOfTheWind())
 	s.Require().NoError(err)
 
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: s.theGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.monk(2)}},
 		Machine:      machine,
@@ -1076,7 +885,7 @@ func (s *ActivationTestSuite) TestActivationSuccessPreservesCollectorCleanupErro
 			Sight:         everyoneSeesTheWholeMap{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
@@ -1094,7 +903,7 @@ func (s *ActivationTestSuite) TestActivationErrorJoinsCollectorCleanupError() {
 	machine, err := NewActivation(stepOfTheWind())
 	s.Require().NoError(err)
 
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: s.theGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.monk(0)}},
 		Machine:      machine,
@@ -1105,7 +914,7 @@ func (s *ActivationTestSuite) TestActivationErrorJoinsCollectorCleanupError() {
 			Sight:         everyoneSeesTheWholeMap{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
@@ -1121,20 +930,6 @@ type activationTestEntity struct{ id string }
 
 func (e activationTestEntity) GetID() string          { return e.id }
 func (activationTestEntity) GetType() core.EntityType { return "activation-test" }
-
-type activationUnknownCondition struct{ ref core.Ref }
-
-func (c activationUnknownCondition) Ref() *core.Ref { return &c.ref }
-func (activationUnknownCondition) IsApplied() bool  { return true }
-func (activationUnknownCondition) Apply(context.Context, events.EventBus) error {
-	return nil
-}
-func (activationUnknownCondition) Remove(context.Context, events.EventBus) error {
-	return nil
-}
-func (activationUnknownCondition) ToJSON() (json.RawMessage, error) {
-	return json.RawMessage(`{"ref":"dnd5e:conditions:unknown"}`), nil
-}
 
 // activationFaultBus delegates to a real synchronous bus while making
 // subscribe/unsubscribe failures and the live registration set observable.

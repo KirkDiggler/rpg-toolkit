@@ -136,10 +136,10 @@ Strike interprets `Definition.Attack`:
 - long-range attacks seed attributable disadvantage;
 - attack/damage events carry the actual delivery kind;
 - ordered typed damage pools fold once and apply once;
-- a condition-only attack skips damage and still processes on-hit declarations;
-- `ConditionApplication` behavior is prepared during Start, before payment;
-- automatic and save-gated conditions execute in declaration order and produce
-  ordered `StrikeOutcome.Conditions`;
+- a status-only attack skips damage and still gives its on-hit statuses;
+- an on-hit giving the path does not carry is refused during Start, before payment;
+- automatic and save-gated on-hit statuses are given in declaration order and
+  produce ordered `StrikeOutcome.Statuses`;
 - attack, ordinary save, concentration save, and death-save results carry a
   strict sourced calculation; selected contribution dice retain positive faces
   and a separate add/subtract operator;

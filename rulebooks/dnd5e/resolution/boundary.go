@@ -43,6 +43,22 @@ type BoundaryInput struct {
 	// ask for a save, given no roller, is refused with [ErrNoRoller] naming the
 	// saver, never rolled with hidden randomness.
 	Roller dice.Roller
+	// Chooser answers a held status's offer met at a crossing or a lapse
+	// without pausing, as a strike's does ([StrikeInput.Chooser]). Nil
+	// answers as for any offer ([courier.defaultAnswer]): a monster takes
+	// it and a hero's pauses the boundary ([PauseStatusOffer]), an offer an
+	// occupant event gave included. Read only on the statuses path.
+	Chooser StatusChooser
+	// WorldRound marks this boundary as one round of the world passing
+	// outside a fight. After every crossing and every Lapse (the round's
+	// counts lapse FIRST, so a once-a-round marker whose count ran out lets
+	// the round in), [status.OccupantRound] is raised at every place the
+	// courier holds, for every participant standing in it who is not in
+	// CombatTurns, places in the order held and occupants in cast order. It
+	// cannot pause: an offer met there is passed over and told on
+	// [Output.Passed] ([PassedCannotPause]), as at a rest. May be the only
+	// content of the boundary — see [NewBoundary].
+	WorldRound bool
 }
 
 // Lapse is one count whose rounds are up, as the session names it by holder,
@@ -84,20 +100,15 @@ type BoundaryOutcome struct {
 	// boundary every turn and is not here: nobody gave it to its holder by name.
 	// A concentration's end is on [Output.ConcentrationBreaks], and what came
 	// off with it is not repeated here.
+	//
+	// On the statuses path every held status that ended in the boundary is
+	// here too, once, with the reason its ending gave (raging "expired" on
+	// its count's lapse, guiding bolt "emptied"), and not on [Output.Ended].
 	Ended []encounter.ActivationResult
-	// Saved is every non-concentration follow-up save rolled at a turn's end
-	// in this boundary, once each and in roll order. [Output.Saved] is empty
+	// Saved is every save a held status asked and the courier rolled at a
+	// crossing of this boundary, once each and in roll order. [Output.Saved] is empty
 	// for a boundary.
 	Saved []SaveToTell
-	// FollowUps are the saving throws a turn's end asked for and rolled, in the
-	// order they were asked: who rolled, against which ability, the roll whole.
-	// What a success or a failure ended is not repeated here: it is on Ended,
-	// told as any other ending. Empty when nobody asked.
-	//
-	// They are NOT read by the concentration telling: [followUpsOf] has no arm
-	// for a boundary, on purpose, because a turn-end save names a status held
-	// and never a spell kept up.
-	FollowUps []FollowUpOutcome
 }
 
 func (BoundaryOutcome) isOutcome() {}
@@ -132,12 +143,9 @@ func (BoundaryOutcome) isOutcome() {}
 // # It says which authored statuses ended
 //
 // What a sheet cannot say is what came off it, so [BoundaryOutcome.Ended] does,
-// for the statuses an author declared (linked conditions): rounds up, a fight
-// starting or ending, a holder's next turn, a relocation. [Resolve] opens the
-// removal subscription on the interaction's bus before the machine runs, because the
-// machine only publishes; the names are read before anything ends and the
-// telling goes through [endedNames], the naming a short rest uses. The
-// conditions of the rules that end every turn are not told.
+// for the statuses that lapsed: rounds up, a fight starting or ending, a
+// holder's next turn, a relocation. The courier records each ending as it
+// happens and tells it ([courier.endedResults]).
 //
 // # Refuses an empty set
 //
@@ -151,8 +159,8 @@ func NewBoundary(in *BoundaryInput) (Machine, error) {
 	if in == nil {
 		return nil, ErrNilInput
 	}
-	if len(in.Crossed) == 0 && len(in.Lapses) == 0 {
-		return nil, fmt.Errorf("%w: no boundaries or lapses to announce", ErrBadBoundary)
+	if len(in.Crossed) == 0 && len(in.Lapses) == 0 && !in.WorldRound {
+		return nil, fmt.Errorf("%w: no boundaries, lapses or world round to announce", ErrBadBoundary)
 	}
 	for i, l := range in.Lapses {
 		if strings.TrimSpace(l.Member) == "" || strings.TrimSpace(l.ApplicationID) == "" {
@@ -171,6 +179,7 @@ func NewBoundary(in *BoundaryInput) (Machine, error) {
 	copy(crossed, in.Crossed)
 	return &boundaryMachine{
 		crossed: crossed, lapses: slices.Clone(in.Lapses), combatTurns: maps.Clone(in.CombatTurns), roller: in.Roller,
+		chooser: in.Chooser, worldRound: in.WorldRound,
 	}, nil
 }
 
@@ -247,155 +256,40 @@ type boundaryMachine struct {
 	lapses      []Lapse
 	combatTurns map[string]int
 	roller      dice.Roller
+	chooser     StatusChooser
+	worldRound  bool
 	cast        *Participants
 
-	// rolled are the turn-end saves rolled so far, in the order asked. Reset by
-	// Start, handed to the outcome by lapse.
-	rolled []FollowUpOutcome
-}
-
-// endingsHeard records what ended during an interaction: every removal on
-// the bus, and the names read BEFORE anything ended (a removal carries no name,
-// and the entry that knew it is gone by the time the removal is reported).
-//
-// It is opened by [Resolve] on the interaction's own bus, never by the machine:
-// the machine attaches nothing and only publishes, so that every registration
-// on the bus belongs to a participant. The concentration that ended is the
-// interaction's own collector, handed in when the statuses are read.
-type endingsHeard struct {
-	names    *endedNames
-	removals []dnd5eEvents.ConditionRemovedEvent
-	owners   []dnd5eEvents.ConditionAddress
-	stop     func(context.Context) error
-}
-
-// hearEndings subscribes to removals on the interaction's bus, for any machine.
-func hearEndings(ctx context.Context, bus events.EventBus, cast *Participants) (*endingsHeard, error) {
-	names, err := readEndedNames(cast)
-	if err != nil {
-		return nil, err
-	}
-	heard := &endingsHeard{names: names}
-	for _, id := range cast.IDs() {
-		held, err := concentrationHeldBy(cast, id)
-		if err != nil {
-			return nil, err
-		}
-		if held.Held {
-			heard.owners = append(heard.owners, held.Info.Owner)
-		}
-	}
-	id, err := dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(ctx,
-		func(_ context.Context, event dnd5eEvents.ConditionRemovedEvent) error {
-			// A status installed after the interaction opened is named for the
-			// first time here, while its entry can still be read (this
-			// subscription was registered before the entry's own).
-			heard.nameNewEntries(cast)
-			heard.removals = append(heard.removals, event)
-			return nil
-		})
-	if err != nil {
-		return nil, fmt.Errorf("resolution: hear endings: %w", err)
-	}
-	heard.stop = func(inner context.Context) error { return bus.Unsubscribe(inner, id) }
-
-	return heard, nil
-}
-
-// nameNewEntries adds to the names every linked entry now on a sheet that the
-// interaction's opening read did not know. A read that fails adds nothing.
-func (h *endingsHeard) nameNewEntries(cast *Participants) {
-	now, err := readEndedNames(cast)
-	if err != nil {
-		return
-	}
-	for address, held := range now.linked {
-		if _, known := h.names.linked[address]; !known && held.name != "" {
-			h.names.linked[address] = held
-		}
-	}
-}
-
-// close unsubscribes from removals; there is nothing to stop on a nil collector.
-func (h *endingsHeard) close(ctx context.Context) error {
-	if h == nil {
-		return nil
-	}
-
-	return h.stop(ctx)
-}
-
-// told is what ended during the interaction, by the status's own name and the
-// reason it ended for: the removals of linked entries that no concentration
-// that ended accounts for — its breaks tell the hold and what came off with
-// it — named and counted by [endedNames.statusesEnded], the one place a short
-// rest names them too.
-//
-// A boundary's outcome carries the list ([BoundaryOutcome.Ended]) and the
-// returned list is then nil. For any other outcome the list leaves out the
-// endings the outcome itself already carries ([carriedRemovals]), matched by
-// the removed condition's address, and a linked status by its holder and
-// application ([endedNames.endingOf]), so no ending is told in two lists of
-// one interaction. Without a removal subscription there is nothing to report.
-func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEndedEvent) (Outcome, []encounter.ActivationResult, error) {
-	if h == nil {
-		return outcome, nil, nil
-	}
-	owned := map[dnd5eEvents.ConditionAddress]bool{}
-	for _, hold := range holds {
-		for _, owner := range h.owners {
-			if owner.MemberID == hold.MaintainerID {
-				owned[owner] = true
-			}
-		}
-		for _, child := range hold.Removed {
-			owned[child] = true
-		}
-	}
-	giving, _ := outcome.(GiveStatusOutcome)
-	var facts []dnd5eEvents.ConditionRemovedEvent
-	for _, fact := range h.removals {
-		address := fact.Address()
-		if owned[address] || (fact.Reason == statusRestarted && slices.Contains(giving.renewed, address)) {
-			continue
-		}
-		facts = append(facts, fact)
-	}
-	ended, err := h.names.statusesEnded(facts)
-	if err != nil {
-		return nil, nil, err
-	}
-	if boundary, ok := outcome.(BoundaryOutcome); ok {
-		boundary.Ended = ended
-
-		return boundary, nil, nil
-	}
-
-	// What the outcome itself already carries is not told again.
-	carried := map[endingKey]bool{}
-	for address := range carriedRemovals(outcome) {
-		carried[h.names.endingOf(address)] = true
-	}
-	var told []encounter.ActivationResult
-	for _, result := range ended {
-		address := dnd5eEvents.ConditionAddress{
-			MemberID:     string(result.Address.MemberID),
-			ConditionRef: result.Address.ConditionRef,
-			SourceID:     result.Address.SourceID,
-		}
-		if !carried[h.names.endingOf(address)] {
-			told = append(told, result)
-		}
-	}
-
-	return outcome, told, nil
+	// resumed is the boundary's pause taken up again, or nil for a fresh
+	// boundary ([resumeBoundaryStatus]).
+	resumed *boundaryResumed
+	// announced is how many crossings a call before this one published:
+	// the crossings up to the pause a resumed boundary goes on from.
+	announced int
 }
 
 // Start is pure preflight: it validates nothing further (NewBoundary already
 // refused what it could) and yields the first crossing without publishing.
 func (m *boundaryMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	m.cast = cast
-	m.rolled = nil
+	// A save a held status asks at a crossing is the boundary's to roll, with
+	// the boundary's own roller, as the legacy turn-end check rolls it.
+	if cast.courier != nil {
+		// A status whose count runs out at this boundary is asked nothing
+		// at its crossings ([courier.unasked]): it ends expired, no die.
+		cast.courier.lapsing = map[heldLink]bool{}
+		for _, l := range m.lapses {
+			cast.courier.lapsing[heldLink{l.Member, l.ApplicationID}] = true
+		}
+		cast.courier.roller = m.roller
+		if m.roller == nil {
+			cast.courier.roller = boundaryNoRoller{}
+		}
+		cast.courier.chooser = m.chooser
+	}
+	if m.resumed != nil {
+		return m.resume(cast)
+	}
 	return Gather{
 		name: "initialize combat economies",
 		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
@@ -440,12 +334,21 @@ func (m *boundaryMachine) at(i int) Step {
 			if err := publish(ctx, bus, b); err != nil {
 				return nil, fmt.Errorf("announce %s for %q: %w", b.Kind, b.Subject, err)
 			}
-			if b.Kind == encounter.TurnEnded {
-				return m.turnEndChecks(ctx, bus, b, func() Step { return m.at(i + 1) })
-			}
-			return m.at(i + 1), nil
+			return m.heard(ctx, i, 0, nil, false)
 		},
 	}
+}
+
+// heard is crossing i, published, heard from part from on (rest the
+// hearers of that part still to hear when resumed), then the next
+// crossing.
+//
+// Errors: a hearing's; a pause that cannot be written.
+func (m *boundaryMachine) heard(ctx context.Context, i, from int, rest []string, resumed bool) (Step, error) {
+	if err := m.hearCrossing(ctx, i, from, rest, resumed); err != nil {
+		return m.pose(err)
+	}
+	return m.at(i + 1), nil
 }
 
 // lapse yields the step that publishes lapse i, or Done when they are
@@ -453,7 +356,7 @@ func (m *boundaryMachine) at(i int) Step {
 // boundaries that came with them first.
 func (m *boundaryMachine) lapse(i int) Step {
 	if i >= len(m.lapses) {
-		return Done{Outcome: BoundaryOutcome{Announced: len(m.crossed), FollowUps: slices.Clone(m.rolled)}}
+		return m.round()
 	}
 	l := m.lapses[i]
 	return Gather{
@@ -465,7 +368,41 @@ func (m *boundaryMachine) lapse(i int) Step {
 			if err != nil {
 				return nil, fmt.Errorf("lapse %q for %q: %w", l.ApplicationID, l.Member, err)
 			}
-			return m.lapse(i + 1), nil
+			return m.lapseHeard(ctx, i, nil, false)
 		},
 	}
+}
+
+// round yields the step that raises the world round at the places when the
+// boundary is one ([BoundaryInput.WorldRound]), after every lapse, or Done.
+func (m *boundaryMachine) round() Step {
+	done := Done{Outcome: BoundaryOutcome{Announced: len(m.crossed) - m.announced}}
+	if !m.worldRound {
+		return done
+	}
+	return Gather{
+		name: "a world round at the places",
+		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+			if err := m.hearWorldRound(ctx); err != nil {
+				return nil, err
+			}
+			return done, nil
+		},
+	}
+}
+
+// lapseHeard is lapse i, published, heard (rest the names still to hear
+// when resumed), then the next lapse.
+//
+// Errors: a hearing's; a pause that cannot be written.
+func (m *boundaryMachine) lapseHeard(ctx context.Context, i int, rest []string, resumed bool) (Step, error) {
+	// The lapses themselves are heard in full: what was passed over at the
+	// crossings was the lapsing statuses' questions there, not here.
+	if m.cast.courier != nil {
+		m.cast.courier.lapsing = nil
+	}
+	if err := m.hearLapse(ctx, i, rest, resumed); err != nil {
+		return m.pose(err)
+	}
+	return m.lapse(i + 1), nil
 }

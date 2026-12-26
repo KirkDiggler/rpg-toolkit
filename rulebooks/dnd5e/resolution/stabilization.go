@@ -9,6 +9,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -46,6 +47,12 @@ type StabilizationTargetsInput struct {
 	CasterID     string
 	Candidates   []string
 	Participants []Participant
+
+	// Game is the game's statuses, built by the host's session. It is not
+	// read yet: stabilization loads no sheet's statuses (no status answers
+	// whether a creature can be stabilized), so held statuses are carried
+	// untouched with or without it.
+	Game *status.Game
 }
 
 // StabilizationTargets asks the character provider for eligibility, then checks
@@ -66,7 +73,7 @@ func StabilizationTargets(ctx context.Context, input *StabilizationTargetsInput)
 		if !ok {
 			continue
 		}
-		sheet, err := character.Load(ctx, data)
+		sheet, err := loadCharacterIn(ctx, data, input.Game)
 		if err != nil {
 			return nil, err
 		}

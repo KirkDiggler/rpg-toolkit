@@ -157,17 +157,19 @@ arm a timer; a world-time caller may count one round by application and part
 key only outside a fight. Rest and departure return their own result types and
 carry neither list.
 
-## Conditions
+## On-hit statuses
 
-`ConditionApplication` contains a condition ref, opaque parameters, and an
-optional `SaveGate`. Strike prepares registry behavior during pure Start, before
-payment. On hit it processes applications in slice order:
+A hit gives the attack's `OnHitStatuses`, the rulebook's statuses by id with
+their With, gated as one by its optional `OnHitSave`. Strike refuses a giving
+it does not carry during pure Start, before payment. On hit it gives them in
+slice order, one `OnHitStatusOutcome` each:
 
-- no save: publish the prepared condition and record `Applied:true`;
-- save succeeds: record the Contest and `Applied:false`;
-- save fails: publish the prepared condition and record `Applied:true`.
+- no save: give the status and record `Given:true`;
+- save succeeds: record the Contest and `Given:false`;
+- save fails: give the status and record `Given:true`.
 
-Multiple applications remain ordered data rather than an effects language.
+A cast's save-gated effect is the same shape: its status, given on a failed
+save as an entry of `ContestInput.Statuses`.
 
 ## Driven activations
 

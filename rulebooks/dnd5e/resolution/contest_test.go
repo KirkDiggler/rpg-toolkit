@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
@@ -16,11 +15,8 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
@@ -45,17 +41,6 @@ func (s *ContestTestSuite) SetupTest() {
 	s.ctx = context.Background()
 }
 
-// wolfsKnockdown reads the gate off the actual catalog wolf rather than
-// building one here. That is the point of the lane: the declaration is content,
-// so a test that hand-builds it proves the machine works on a gate nobody
-// ships.
-func (s *ContestTestSuite) wolfsKnockdown() *saves.SaveGate {
-	definitions := monsters.NewWolf(wolfID).Actions()
-	s.Require().Len(definitions, 1)
-	s.Require().Len(definitions[0].Attack.OnHit, 1)
-	return definitions[0].Attack.OnHit[0].Save
-}
-
 func (s *ContestTestSuite) world() encounter.EncounterData {
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
 		Field: encounter.FieldInput{
@@ -73,7 +58,7 @@ func (s *ContestTestSuite) world() encounter.EncounterData {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -111,15 +96,7 @@ func (s *ContestTestSuite) hero(conds ...json.RawMessage) *character.Data {
 		SavingThrows: map[abilities.Ability]shared.ProficiencyLevel{
 			abilities.STR: shared.Proficient,
 		},
-		Conditions: conds,
 	}
-}
-
-func (s *ContestTestSuite) raging() json.RawMessage {
-	raw, err := ragingForTest(s.T(), heroID).ToJSON()
-	s.Require().NoError(err)
-
-	return raw
 }
 
 func (s *ContestTestSuite) wolfData() *monster.Data {
@@ -137,15 +114,16 @@ func (s *ContestTestSuite) wolfData() *monster.Data {
 // contest builds the interaction the wolf's bite would raise on a hit.
 func (s *ContestTestSuite) contest(gate *saves.SaveGate, roller *scriptedRoller) Machine {
 	return NewContest(&ContestInput{
-		Gate:        gate,
-		SaverID:     heroID,
-		Application: combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()},
-		Roller:      roller,
+		Gate:     gate,
+		SaverID:  heroID,
+		Statuses: []combatActions.StatusGiving{{ID: "prone"}},
+		Cause:    mockedCause(),
+		Roller:   roller,
 	})
 }
 
 func (s *ContestTestSuite) resolve(hero *character.Data, machine Machine) *Output {
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: hero}, {Monster: s.wolfData()}},
 		Machine:      machine,
@@ -155,7 +133,7 @@ func (s *ContestTestSuite) resolve(hero *character.Data, machine Machine) *Outpu
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -171,129 +149,6 @@ func (s *ContestTestSuite) contestOutcome(out *Output) ContestOutcome {
 	s.Require().True(ok, "a contest produces a ContestOutcome")
 
 	return outcome
-}
-
-// conditionRefs reads the refs of the conditions a persisted sheet carries.
-func (s *ContestTestSuite) conditionRefs(data *character.Data) []string {
-	return storedRefs(s.T(), data.Conditions)
-}
-
-// THE HEADLINE. Nobody wired anything: the wolf's stat block says its bite can
-// be contested with a DC 11 STR save, the hero rolls badly, and prone is on the
-// hero's sheet in the data that comes back to be persisted.
-func (s *ContestTestSuite) TestAFailedSaveKnocksTheHeroProne() {
-	// +5 modifier, roll 3, total 8 against DC 11.
-	out := s.resolve(s.hero(), s.contest(s.wolfsKnockdown(), &scriptedRoller{single: straightRoll}))
-
-	outcome := s.contestOutcome(out)
-	s.Require().False(outcome.Succeeded)
-	s.Require().Equal(11, outcome.DC, "the DC came from the gate")
-	s.Require().Equal(abilities.STR, outcome.Ability)
-	s.Require().Equal(refs.Conditions.Prone(), outcome.AtStake.Ref)
-	s.Require().Len(outcome.Imposed, 1)
-	s.Require().Equal(refs.Conditions.Prone(), outcome.Imposed[0].Ref)
-
-	s.Require().Len(out.DirtyCharacters, 1, "the sheet changed, so it comes back to be saved")
-	s.Require().Equal(heroID, out.DirtyCharacters[0].ID)
-	s.Require().ElementsMatch([]string{refs.Conditions.Prone().String()}, s.conditionRefs(out.DirtyCharacters[0]))
-}
-
-// The control that makes the headline mean something: same wolf, same gate,
-// a better roll — and the hero is still standing, with nothing to persist.
-func (s *ContestTestSuite) TestAPassedSaveLeavesTheHeroStanding() {
-	// +5 modifier, roll 18, total 23 against DC 11.
-	out := s.resolve(s.hero(), s.contest(s.wolfsKnockdown(), &scriptedRoller{single: advantageRoll}))
-
-	outcome := s.contestOutcome(out)
-	s.Require().True(outcome.Succeeded)
-	s.Require().Empty(outcome.Imposed, "nothing landed")
-	s.Require().Equal(refs.Conditions.Prone().String(), outcome.AtStake.Ref.String(),
-		"and the outcome still says what was resisted")
-
-	s.Require().Empty(out.DirtyCharacters, "a save that changed nothing leaves nothing to save")
-}
-
-// The requested save folds the interaction's chains, so an effect attached for
-// this interaction contributes to it. Raging grants advantage on STR saves —
-// and here that is the difference between standing and lying down.
-func (s *ContestTestSuite) TestRagingFoldsIntoTheContestsSave() {
-	roller := &scriptedRoller{single: straightRoll, pair: []int{straightRoll, advantageRoll}}
-
-	out := s.resolve(s.hero(s.raging()), s.contest(s.wolfsKnockdown(), roller))
-
-	outcome := s.contestOutcome(out)
-	s.Require().Equal(advantageRoll, outcome.Save.Result.Roll,
-		"only a rolled-twice-take-higher can produce this die")
-	keep := keepOf(s.T(), outcome.Save.Result.Calculation)
-	s.Require().NotNil(keep)
-	s.Equal(dnd5eEvents.KeepAdvantage, keep.Rule)
-	s.Require().Len(keep.Granted, 1)
-	s.Equal(refs.Conditions.Raging().String(), keep.Granted[0].Ref.String(),
-		"and it is Raging that says so, through the Request")
-
-	s.Require().True(outcome.Succeeded, "the barbarian shrugs off the wolf")
-	s.Require().Empty(outcome.Imposed)
-}
-
-// Without the rage, the identical roller knocks the same hero down: the
-// advantage above came from the condition and not from the dice.
-func (s *ContestTestSuite) TestTheSameRollWithoutRageKnocksHimDown() {
-	roller := &scriptedRoller{single: straightRoll, pair: []int{straightRoll, advantageRoll}}
-
-	out := s.resolve(s.hero(), s.contest(s.wolfsKnockdown(), roller))
-
-	s.Require().False(s.contestOutcome(out).Succeeded)
-	s.Require().Len(out.DirtyCharacters, 1)
-}
-
-// Two machines, one registration list: the requested save attaches nothing of
-// its own, so the ledger is the participants' and stays reproducible across
-// input orders (R4).
-func (s *ContestTestSuite) TestRegistrationsDoNotDependOnInputOrder() {
-	// A raging hero rolls with advantage, so the roller must have a pair to
-	// give; both dice are the low roll, so the save still fails either way.
-	roller := func() *scriptedRoller {
-		return &scriptedRoller{single: straightRoll, pair: []int{straightRoll, straightRoll}}
-	}
-
-	forward, err := Resolve(s.ctx, &Input{
-		World:        s.world(),
-		Participants: []Participant{{Character: s.hero(s.raging())}, {Monster: s.wolfData()}},
-		Machine:      s.contest(s.wolfsKnockdown(), roller()),
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Driver:        passDriver{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Roller:        dice.NewRoller(),
-			Actors:        Actors,
-		},
-	})
-	s.Require().NoError(err)
-
-	reversed, err := Resolve(s.ctx, &Input{
-		World:        s.world(),
-		Participants: []Participant{{Monster: s.wolfData()}, {Character: s.hero(s.raging())}},
-		Machine:      s.contest(s.wolfsKnockdown(), roller()),
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Driver:        passDriver{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Roller:        dice.NewRoller(),
-			Actors:        Actors,
-		},
-	})
-	s.Require().NoError(err)
-
-	s.Require().NotEmpty(forward.Hooks)
-	s.Require().Equal(forward.Hooks, reversed.Hooks)
 }
 
 // A gate offering a choice gets the saver's best modifier — provisional until
@@ -337,13 +192,14 @@ func (s *ContestTestSuite) TestTheDCComesFromTheGate() {
 		Recurrence: saves.RecurrenceNone,
 	}
 
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.hero()}, {Monster: s.wolfData()}},
 		Machine: NewContest(&ContestInput{
 			Gate:        gate,
 			SaverID:     heroID,
-			Application: combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()},
+			Statuses:    []combatActions.StatusGiving{{ID: "prone"}},
+			Cause:       mockedCause(),
 			DamageTaken: 9,
 			Roller:      &scriptedRoller{single: advantageRoll},
 		}),
@@ -353,7 +209,7 @@ func (s *ContestTestSuite) TestTheDCComesFromTheGate() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -371,7 +227,7 @@ func (s *ContestTestSuite) TestARecurringGateIsRefused() {
 	gate := saves.NewSaveGate(abilities.STR, 11)
 	gate.Recurrence = saves.RecurrenceEndOfTurn
 
-	_, err := Resolve(s.ctx, &Input{
+	_, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.hero()}, {Monster: s.wolfData()}},
 		Machine:      s.contest(gate, &scriptedRoller{single: straightRoll}),
@@ -381,7 +237,7 @@ func (s *ContestTestSuite) TestARecurringGateIsRefused() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -395,12 +251,12 @@ func (s *ContestTestSuite) TestARecurringGateIsRefused() {
 
 func (s *ContestTestSuite) TestRefusesAContestItCannotRun() {
 	s.Run("no gate", func() {
-		_, err := Resolve(s.ctx, &Input{
+		_, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 			World:        s.world(),
 			Participants: []Participant{{Character: s.hero()}},
 			Machine: NewContest(&ContestInput{
-				SaverID:     heroID,
-				Application: combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()},
+				SaverID:  heroID,
+				Statuses: []combatActions.StatusGiving{{ID: "prone"}},
 			}),
 			Capabilities: encounter.Capabilities{
 				Initiative:    orderAsGiven{},
@@ -408,7 +264,7 @@ func (s *ContestTestSuite) TestRefusesAContestItCannotRun() {
 				Participation: everyoneParticipates{},
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     noHandsAreObserved{},
-				Conditions:    noHandsAreObserved{},
+				HeldStatuses:  noHandsAreObserved{},
 				Sheets:        noSheetsAsked{},
 				Roller:        dice.NewRoller(),
 				Actors:        Actors,
@@ -418,13 +274,13 @@ func (s *ContestTestSuite) TestRefusesAContestItCannotRun() {
 	})
 
 	s.Run("an invalid gate", func() {
-		_, err := Resolve(s.ctx, &Input{
+		_, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 			World:        s.world(),
 			Participants: []Participant{{Character: s.hero()}},
 			Machine: NewContest(&ContestInput{
-				Gate:        &saves.SaveGate{DC: saves.DCStatic(11)}, // no ability to roll
-				SaverID:     heroID,
-				Application: combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()},
+				Gate:     &saves.SaveGate{DC: saves.DCStatic(11)}, // no ability to roll
+				SaverID:  heroID,
+				Statuses: []combatActions.StatusGiving{{ID: "prone"}},
 			}),
 			Capabilities: encounter.Capabilities{
 				Initiative:    orderAsGiven{},
@@ -432,7 +288,7 @@ func (s *ContestTestSuite) TestRefusesAContestItCannotRun() {
 				Participation: everyoneParticipates{},
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     noHandsAreObserved{},
-				Conditions:    noHandsAreObserved{},
+				HeldStatuses:  noHandsAreObserved{},
 				Sheets:        noSheetsAsked{},
 				Roller:        dice.NewRoller(),
 				Actors:        Actors,
@@ -443,13 +299,13 @@ func (s *ContestTestSuite) TestRefusesAContestItCannotRun() {
 
 	s.Run("unknown save ability", func() {
 		gate := saves.NewSaveGate(abilities.Ability("bogus"), 11)
-		_, err := Resolve(s.ctx, &Input{
+		_, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 			World:        s.world(),
 			Participants: []Participant{{Character: s.hero()}},
 			Machine: NewContest(&ContestInput{
-				Gate:        gate,
-				SaverID:     heroID,
-				Application: combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()},
+				Gate:     gate,
+				SaverID:  heroID,
+				Statuses: []combatActions.StatusGiving{{ID: "prone"}},
 			}),
 			Capabilities: encounter.Capabilities{
 				Initiative:    orderAsGiven{},
@@ -457,7 +313,7 @@ func (s *ContestTestSuite) TestRefusesAContestItCannotRun() {
 				Participation: everyoneParticipates{},
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     noHandsAreObserved{},
-				Conditions:    noHandsAreObserved{},
+				HeldStatuses:  noHandsAreObserved{},
 				Sheets:        noSheetsAsked{},
 				Roller:        dice.NewRoller(),
 				Actors:        Actors,
@@ -466,82 +322,7 @@ func (s *ContestTestSuite) TestRefusesAContestItCannotRun() {
 		s.Require().ErrorIs(err, ErrBadGate)
 	})
 
-	s.Run("no condition application", func() {
-		_, err := Resolve(s.ctx, &Input{
-			World:        s.world(),
-			Participants: []Participant{{Character: s.hero()}},
-			Machine:      NewContest(&ContestInput{Gate: s.wolfsKnockdown(), SaverID: heroID}),
-			Capabilities: encounter.Capabilities{
-				Initiative:    orderAsGiven{},
-				Driver:        passDriver{},
-				Participation: everyoneParticipates{},
-				Sight:         everyoneSeesTheWholeMap{},
-				Equipment:     noHandsAreObserved{},
-				Conditions:    noHandsAreObserved{},
-				Sheets:        noSheetsAsked{},
-				Roller:        dice.NewRoller(),
-				Actors:        Actors,
-			},
-		})
-		s.Require().ErrorIs(err, ErrBadAction)
-	})
-
-	s.Run("a saver who is not a participant", func() {
-		_, err := Resolve(s.ctx, &Input{
-			World:        s.world(),
-			Participants: []Participant{{Character: s.hero()}},
-			Machine: NewContest(&ContestInput{
-				Gate:        s.wolfsKnockdown(),
-				SaverID:     "nobody",
-				Application: combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()},
-			}),
-			Capabilities: encounter.Capabilities{
-				Initiative:    orderAsGiven{},
-				Driver:        passDriver{},
-				Participation: everyoneParticipates{},
-				Sight:         everyoneSeesTheWholeMap{},
-				Equipment:     noHandsAreObserved{},
-				Conditions:    noHandsAreObserved{},
-				Sheets:        noSheetsAsked{},
-				Roller:        dice.NewRoller(),
-				Actors:        Actors,
-			},
-		})
-		s.Require().ErrorIs(err, ErrNoSaver)
-	})
-}
-
-// Choosing which ability to roll reads a modifier off a sheet, so a saver the
-// cast does not have is refused there rather than rolling without one.
-func (s *ContestTestSuite) TestASaverTheCastDoesNotHaveIsRefusedBeforeAnyRoll() {
-	machine := s.contest(s.wolfsKnockdown(), &scriptedRoller{single: straightRoll})
-
-	step, err := machine.Start(s.ctx, &Participants{
-		characters: map[string]*character.Character{},
-		monsters:   map[string]*monster.Monster{},
-	})
-
-	s.Require().ErrorIs(err, ErrNoSaver)
-	s.Require().Nil(step, "and no step is yielded, so nothing is rolled or imposed")
 }
 
 // The imposition step says what it does, so a reader of the step log sees
 // "impose the prone condition" rather than a fold that folds nothing.
-
-// A removal names the condition by what the player reads, and refuses a ref the
-// registry does not know rather than printing it.
-func TestARemovalNamesTheConditionAndRefusesAnUnknownOne(t *testing.T) {
-	known := dnd5eEvents.ConditionAddress{
-		MemberID: heroID, ConditionRef: refs.Conditions.Blessed().String(), SourceID: bardID,
-	}
-	effect, err := removalEffect(nil, known, "expired")
-	require.NoError(t, err)
-	require.Equal(t, "Blessed ended (expired)", effect.Description)
-
-	unknown := dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: "dnd5e:conditions:nonsense", SourceID: bardID}
-	_, err = removalEffect(nil, unknown, "expired")
-	require.ErrorIs(t, err, conditions.ErrUnknownCondition)
-
-	_, err = removalEffect(nil, dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: "not a ref"}, "expired")
-	require.Error(t, err)
-}

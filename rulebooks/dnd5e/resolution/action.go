@@ -2,24 +2,16 @@ package resolution
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -42,10 +34,18 @@ type ActionInput struct {
 	//
 	// The id is the session's to make. This package never builds or parses it:
 	// it asks whether the user already holds that application (a use is refused
-	// while she does, unless the status says a second giving starts over), and it hands the same id back in
+	// while she does, when the status's own again refuses a second giving), and it hands the same id back in
 	// [DueStatus.ApplicationID] so the session gives the status under it.
 	// It is not [ActionInput.ApplicationID], which keys a maintained cast.
 	StatusApplicationID string
+
+	// From is what an effect's description came from when it is not the
+	// description itself: the thing whose grant it is (a thing's grant is
+	// described as the rulebook's status ability, whose ref names no thing).
+	// On the statuses path the status the effect gives records it as its
+	// origin ([status.FromHole]); nil records the description's own ref.
+	// Read by the effect arm only.
+	From *core.Ref
 
 	// AreaCenter is the encounter-validated selected point of a persistent area.
 	AreaCenter *spatial.Position
@@ -116,6 +116,12 @@ type ActionInput struct {
 	Components []combatActions.Definition
 
 	Roller dice.Roller
+
+	// Chooser answers, on the statuses path, every offer the action's
+	// statuses make: the strike's, and every door a cast or an effect opens
+	// (its saves, its targeted hearing). Nil pauses the call at an offer
+	// ([Output.Posed]). The legacy path never asks.
+	Chooser StatusChooser
 }
 
 // NewAction validates an inert definition and dispatches by populated profile arm.
@@ -157,6 +163,7 @@ func NewAction(in *ActionInput) (Machine, error) {
 			TargetID:   targetIDs[0],
 			Definition: in.Definition.Clone(),
 			Roller:     in.Roller,
+			Chooser:    in.Chooser,
 		}), nil
 	}
 	if in.Definition.Cast != nil {
@@ -227,12 +234,6 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		profile.Move = move
 	}
 
-	cause := dnd5eEvents.SaveCause{
-		Trigger:      dnd5eEvents.SaveTriggerSpell,
-		EffectRef:    &definition.Ref,
-		InstigatorID: casterID,
-	}
-
 	// A self-targeted cast resolves against ONE recipient and that recipient is
 	// the caster, so the loop below runs once over the caster's own id.
 	//
@@ -255,7 +256,7 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	derived := profile.Target == combatActions.CastTargetArea
 	if derived {
 		targetIDs = append([]string(nil), in.AreaMembers...)
-		if profile.Area.ObscuresSight {
+		if profile.Area.Place != nil {
 			if in.AreaCenter == nil {
 				return nil, fmt.Errorf("%w: persistent area requires its selected centre", ErrBadAction)
 			}
@@ -268,40 +269,22 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		targetIDs = []string{casterID}
 	}
 	for _, targetID := range targetIDs {
-		var inner Machine
-		var err error
-		switch {
-		case profile.Attack != nil:
-			inner = newAttackCast(definition, casterID, targetID, in.Roller)
-		case profile.Save != nil:
-			inner, err = newGatedCast(definition, casterID, targetID, in.Option, cause, in.Roller, nil)
-		default:
-			// The compiler still validates shape now; maintained condition instances
-			// are prepared against the complete participant universe at Start.
-			var bound []preparedDelivery
-			if len(profile.Maintenance) > 0 {
-				bound = []preparedDelivery{}
-			}
-			inner, err = newGatelessCast(definition, casterID, targetID, in.Option, in.Roller, bound)
-		}
-		if err != nil {
-			return nil, err
-		}
-		entries = append(entries, castTargetMachine{targetID: targetID, inner: inner})
+		entries = append(entries, castTargetMachine{targetID: targetID})
 	}
 
-	if len(profile.Maintenance) > 0 && strings.TrimSpace(in.ApplicationID) == "" {
+	maintained := profile.Maintained()
+	if maintained && strings.TrimSpace(in.ApplicationID) == "" {
 		return nil, fmt.Errorf("%w: maintained cast requires application identity", ErrBadAction)
 	}
 	applicationID := ""
-	if len(profile.Maintenance) > 0 {
+	if maintained {
 		applicationID = in.ApplicationID
 	}
 	return &castMachine{
 		spell: definition.Ref, spellName: definition.Name, casterID: casterID, option: in.Option,
-		profile: profile.Clone(), applicationID: applicationID, targets: entries,
+		profile: profile.Clone(), applicationID: applicationID, statusLink: in.ApplicationID, targets: entries,
 		areaCenter:     in.AreaCenter,
-		derivedTargets: derived, staleTargetPolicy: in.StaleTargetPolicy, roller: in.Roller,
+		derivedTargets: derived, staleTargetPolicy: in.StaleTargetPolicy, roller: in.Roller, chooser: in.Chooser,
 	}, nil
 }
 
@@ -351,55 +334,39 @@ type CastOutcome struct {
 	Spell            core.Ref
 	CasterID         string
 	Targets          []CastTargetOutcome
-
-	// FollowUps preserves every target's damage follow-ups in target order.
-	FollowUps []FollowUpOutcome
 }
 
 func (CastOutcome) isOutcome() {}
 
-// castMachine is one cast wrapped around its ordered target machines. It
-// preflights the whole list, then runs each already-started machine in order.
-//
-// # Preflight still happens before the door
-//
-// Start runs every inner machine's Start itself, rather than letting the driver
-// do it when each Request is reached. That ordering is the whole point: a cast
-// naming a recipient who is not in the interaction, or content that cannot be
-// delivered, must be refused while [Resolve] is still in pure preflight — after
-// the door, the bard has paid for a cast that cannot run.
-//
-// # A cast can pause inside one target
-//
-// The existing cast continuation freezes the target cursor, declaration and
-// application identity. Earlier deliveries stay on their own sheets; unresolved
-// recipients remain pending on the coordinator, not in a second membership list.
+// castTargetMachine is one recipient of a cast, in caller order: the cast
+// door ([castMachine.statusStart]) preflights the whole list before the
+// door charges, then reaches each in order, and a pause freezes the cursor
+// over this list so earlier deliveries stay on their own sheets.
 type castTargetMachine struct {
 	targetID string
-	missed   bool
-	inner    Machine
-	first    Step
 }
 
 type castMachine struct {
 	areaCenter *spatial.Position
 
-	spell           core.Ref
-	spellName       string
-	casterID        string
-	option          string
-	profile         combatActions.CastProfile
-	targets         []castTargetMachine
-	applicationID   string
-	applicationSpec *conditions.ApplicationSpec
-	application     *conditions.PreparedApplication
-	cast            *Participants
-	outcome         CastOutcome
+	// chooser is [ActionInput.Chooser]: the courier's for the cast, and
+	// each attack cast's strike's.
+	chooser StatusChooser
 
-	// roller rolls the Sanctuary ward save a hostile target's own condition
-	// may force. The cast's own damage/save machinery keeps its roller inside
-	// each castTargetMachine's inner machine; this is resolveTarget's own
-	// copy for the ward check it runs BEFORE that inner machine.
+	spell         core.Ref
+	spellName     string
+	casterID      string
+	option        string
+	profile       combatActions.CastProfile
+	targets       []castTargetMachine
+	applicationID string
+	statusLink    string // the link a statuses-path cast gives under (cast_status.go)
+	cast          *Participants
+	outcome       CastOutcome
+
+	// roller rolls the cast's dice on the statuses path: its save, damage
+	// and healing, and the Sanctuary ward save a hostile target's own status
+	// may force before the spell reaches it.
 	roller dice.Roller
 
 	// derivedTargets records that this cast's recipients were worked out from a
@@ -411,237 +378,7 @@ type castMachine struct {
 
 func (m *castMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
 	m.cast = cast
-	if len(m.profile.Maintenance) > 0 {
-		if _, err := cast.entity(m.casterID); err != nil {
-			return nil, fmt.Errorf("%w: maintainer %q is absent: %w", ErrBadActivation, m.casterID, err)
-		}
-	}
-	if err := m.bindApplication(cast, false); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrBadAction, err)
-	}
-	m.outcome = CastOutcome{Spell: m.spell, CasterID: m.casterID}
-	if m.profile.Area != nil && m.profile.Area.ObscuresSight {
-		// The membership label is content's: the spell declares it and the
-		// area carries it, and the encounter tells entry and exit by it.
-		m.outcome.openedArea = &encounter.SightAreaInput{
-			ID: m.casterID + "/concentration", SourceID: m.casterID,
-			Ref: m.spell.String(), Name: m.spellName, Center: *m.areaCenter,
-			RadiusFeet:     m.profile.Area.Footprint.SizeFeet,
-			MembershipRef:  m.profile.Area.MembershipRef,
-			MembershipName: m.profile.Area.MembershipName,
-		}
-		if m.profile.Area.MembershipRef != "" {
-			m.outcome.openedArea.MembershipSourceID = areaMembershipSourceID(m.outcome.openedArea.ID)
-		}
-	}
-	if m.profile.Attack != nil && len(m.profile.Attack.Damage) > 0 {
-		m.outcome.AttackDamageType = m.profile.Attack.Damage[0].Type
-	}
-
-	// Preflight the complete list before returning any executable step. This is
-	// intentionally construction-only: no rolls, publishes, spends, or removals.
-	for i := range m.targets {
-		target := &m.targets[i]
-		if m.application != nil {
-			inner, err := m.maintainedTarget(i)
-			if err != nil {
-				return nil, err
-			}
-			target.inner = inner
-		}
-		if err := validateRecipientCooldown(&m.profile, cast, target.targetID); err != nil {
-			return nil, err
-		}
-		first, err := target.inner.Start(ctx, cast)
-		if err != nil {
-			return nil, fmt.Errorf("target %d %q: %w", i, target.targetID, err)
-		}
-		if target.targetID != "" {
-			var err error
-			switch {
-			case m.profile.Target == combatActions.CastTargetKnownCreature:
-				target.missed, err = validateKnownCreatureTarget(ctx, cast, m.casterID, target.targetID, m.profile.RangeFeet, m.staleTargetPolicy)
-			case m.profile.Target == combatActions.CastTargetTouch:
-				err = validateTouchTarget(ctx, m.casterID, target.targetID)
-			case m.profile.Healing != nil:
-				err = validateRangedHealingTarget(ctx, m.casterID, target.targetID, m.profile.RangeFeet)
-			case m.derivedTargets:
-				err = castRecipientIsEligible(cast, target.targetID)
-			default:
-				err = validateCastTarget(ctx, cast, m.casterID, target.targetID, m.profile.RangeFeet)
-			}
-			if err != nil {
-				return nil, fmt.Errorf("target %d %q: %w", i, target.targetID, err)
-			}
-		}
-		target.first = first
-	}
-
-	resolve := m.resolveTarget(0)
-	if m.application != nil {
-		return m.beginApplication(resolve)
-	}
-	return resolve, nil
-}
-
-func (m *castMachine) resolveTarget(index int) Step {
-	if index >= len(m.targets) {
-		return Done{Outcome: m.outcome}
-	}
-	target := m.targets[index]
-	if target.missed {
-		// Defer recording until the door has paid, just like a delivery.
-		return Gather{name: "miss known target", run: func(context.Context, events.EventBus) (Step, error) {
-			m.outcome.Targets = append(m.outcome.Targets, CastTargetOutcome{TargetID: target.targetID, Missed: true})
-			return m.finishTarget(index, m.resolveTarget(index+1)), nil
-		}}
-	}
-	if m.profile.Attack != nil {
-		// The strike owns both Sanctuary checks for an attack cast.
-		return m.castRequest(target, index)
-	}
-	return m.sanctuaryGate(target, index)
-}
-
-// castRequest is this target's own cast machine, wrapped in the Request that
-// records its shaped outcome and moves on to the next target. Pulled out of
-// resolveTarget so sanctuaryGate can insert itself as the step BEFORE this
-// one runs, for exactly this target, without touching what happens once it
-// does.
-func (m *castMachine) castRequest(target castTargetMachine, index int) Step {
-	req := Request{
-		name:    "cast " + m.spell.String() + " on " + target.targetID,
-		machine: startedMachine{first: target.first},
-		next: func(_ context.Context, out Outcome) (Step, error) {
-			shaped, err := m.shapeTarget(target.targetID, out)
-			if err != nil {
-				return nil, err
-			}
-			m.outcome.Targets = append(m.outcome.Targets, shaped)
-			if shaped.Attack != nil {
-				m.outcome.FollowUps = append(m.outcome.FollowUps, shaped.Attack.FollowUps...)
-				if shaped.Attack.Retaliation != nil {
-					m.outcome.FollowUps = append(m.outcome.FollowUps, shaped.Attack.Retaliation.Result.FollowUps...)
-				}
-			}
-			if shaped.Save != nil {
-				m.outcome.FollowUps = append(m.outcome.FollowUps, shaped.Save.FollowUps...)
-			}
-			return m.finishTarget(index, m.resolveTarget(index+1)), nil
-		},
-	}
-	// A gateless target's inner machine never poses (there is no save to
-	// offer a die on), so onPause here is reached only for a gated cast — the
-	// same "opt in where a pose can genuinely arrive" rule [requestSave]
-	// follows.
-	req.onPause = func(_ context.Context, contest Pause) (Step, error) {
-		return poseCast(m, index, contest)
-	}
-	return req
-}
-
-// sanctuaryGate runs Sanctuary's self-break and ward check before this
-// target's own cast machine — gated on hostility rather than a per-spell
-// harmful/beneficial classification, which does not exist anywhere in this
-// content model. RAW's "attack or a harmful spell" maps onto "a spell aimed
-// at an enemy": the caster→target stance, read the one way execution reads a
-// stance ([authoritativeStance]), the way the strike's frame reads it. A cast
-// at a target that is known not hostile (self, an ally, a member of no
-// faction — Cure Wounds, Guidance, Healing Word) never reaches the ward check
-// at all.
-//
-// An unknown stance, or no cast to ask, fails the cast (R13): a ward that
-// cannot be decided is never silently skipped.
-//
-// This is still a second predicate beside the strike's, which asks the held
-// rule ([strikeWards]). Sanctuary's held rule answers for attack rolls only —
-// its gate answers any other roll "does not apply" — so asking it for a save
-// or no-roll cast would switch the ward off for Bane silently. Folding this
-// gate into the held rule needs the frame to name a harmful cast and the held
-// rule to answer for one; both are root's (rpg-toolkit#1958 item 3).
-//
-// See docs/ideas/cleric/plan.md's Sanctuary section.
-func (m *castMachine) sanctuaryGate(target castTargetMachine, index int) Step {
-	next := m.castRequest(target, index)
-	return Gather{
-		name: "sanctuary check " + target.targetID,
-		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-			hostile, err := castIsHostile(ctx, m.casterID, target.targetID)
-			if err != nil {
-				return nil, err
-			}
-			if !hostile {
-				return next, nil
-			}
-			if err := endSanctuaryIfHeld(ctx, bus, m.cast, m.casterID); err != nil {
-				return nil, err
-			}
-			pending := pendingSanctuaryWards(m.cast, m.casterID, target.targetID)
-			return m.wardCastStep(pending, 0, target, index, next)
-		},
-	}
-}
-
-// castIsHostile answers whether a cast from casterID at targetID is aimed at
-// an enemy, from the authoritative stance. Errors: no cast installed
-// ([ErrBadWorld]), or a stance the cast cannot answer (wrapping
-// [contributions.ErrRuleCannotAnswer]).
-func castIsHostile(ctx context.Context, casterID, targetID string) (bool, error) {
-	cast, ok := gamectx.CastOf(ctx)
-	if !ok {
-		return false, fmt.Errorf("%w: sanctuary check: no cast installed", ErrBadWorld)
-	}
-	return castStanceIsHostile(cast, casterID, targetID)
-}
-
-// castStanceIsHostile is [castIsHostile] over a cast already in hand.
-func castStanceIsHostile(cast gamectx.Cast, casterID, targetID string) (bool, error) {
-	stance, known := authoritativeStance(cast, casterID, targetID).Get()
-	if !known {
-		return false, fmt.Errorf("sanctuary check on %q: %w: the stance from %q is unknown",
-			targetID, contributions.ErrRuleCannotAnswer, casterID)
-	}
-	return stance == contributions.StanceHostile, nil
-}
-
-// wardCastStep is [strikeMachine.wardCheckStep]'s Cast sibling: it works
-// through pending Sanctuary wards on ONE target as nested saving throws. The
-// difference from Strike is what a failure does — a multi-target cast (Bane,
-// up to three creatures) must not let one warded recipient cancel the
-// others, so a failed save here records THIS target as warded and moves on
-// to resolveTarget(index+1) rather than ending the whole cast. Sets no
-// onPause, [strikeMachine.wardCheckStep]'s same documented gap.
-//
-// Errors: [ErrWardUnreadable] from [wardSaveDC] — the cast fails rather than
-// skipping the ward.
-func (m *castMachine) wardCastStep(
-	pending []*conditions.SanctuaryCondition, wardIndex int, target castTargetMachine, index int, next Step,
-) (Step, error) {
-	if wardIndex >= len(pending) {
-		return next, nil
-	}
-	ward := pending[wardIndex]
-	dc, err := wardSaveDC(target.targetID, ward)
-	if err != nil {
-		return nil, err
-	}
-	return requestSave(wardSaveInput(m.casterID, ward, dc, m.roller),
-		func(_ context.Context, out SaveOutcome) (Step, error) {
-			if !out.Result.Success {
-				m.outcome.Targets = append(m.outcome.Targets, CastTargetOutcome{
-					TargetID: target.targetID,
-					Warded:   &WardOutcome{SourceID: ward.SourceID, Ability: abilities.WIS, Save: out.Result},
-				})
-				return m.finishTarget(index, m.resolveTarget(index+1)), nil
-			}
-			return m.wardCastStep(pending, wardIndex+1, target, index, next)
-		}), nil
-}
-
-// concentrationHeldBy asks the rulebook maintenance capability. Invalid or
-// competing claims are errors, never an arbitrary first concrete condition.
-func concentrationHeldBy(cast *Participants, memberID string) (*conditions.ConcentrationQueryOutput, error) {
-	return conditions.ConcentrationHeld(&conditions.ConcentrationQueryInput{Conditions: heldConditions(cast, memberID)})
+	return m.statusStart(ctx, cast)
 }
 
 // startedMachine hands back a step somebody else already preflighted.
@@ -654,115 +391,6 @@ func concentrationHeldBy(cast *Participants, memberID string) (*conditions.Conce
 type startedMachine struct{ first Step }
 
 func (m startedMachine) Start(context.Context, *Participants) (Step, error) { return m.first, nil }
-
-// shapeTarget turns one inner machine's answer into its ordered target result.
-//
-// Both arms are exhaustive and the default is a refusal rather than a zero
-// CastTargetOutcome: an inner machine producing something unexpected is a defect in
-// this file, and an empty cast that reported success would hide it behind a
-// record saying the cantrip did nothing.
-func (m *castMachine) shapeTarget(targetID string, out Outcome) (CastTargetOutcome, error) {
-	outcome := CastTargetOutcome{TargetID: targetID}
-	switch inner := out.(type) {
-	case StrikeOutcome:
-		if m.profile.Attack == nil {
-			return CastTargetOutcome{}, fmt.Errorf("%w: non-attack cast produced a strike", ErrBadStep)
-		}
-		if inner.Warded != nil {
-			outcome.Warded = inner.Warded
-		} else {
-			outcome.Attack = &inner
-			if inner.Hit && m.profile.Move != nil {
-				move := directiveFor(m.profile.Move, m.casterID)
-				ref := m.spell
-				outcome.Applied = append(outcome.Applied, ImposedEffect{
-					Kind: ImposedMove, Ref: &ref, Description: describeMove(*move),
-					RecipientID: targetID, Move: move,
-				})
-			}
-			for _, condition := range inner.Conditions {
-				outcome.Applied = append(outcome.Applied, condition.Imposed...)
-			}
-		}
-		return outcome, nil
-	case ContestOutcome:
-		if m.profile.Save == nil {
-			return CastTargetOutcome{}, fmt.Errorf("%w: %s has no gate and contested a save", ErrBadStep, m.spell.String())
-		}
-		contest := inner
-		outcome.Save = &contest
-		outcome.Applied = contest.Imposed
-		return outcome, nil
-	case ActivationOutcome:
-		if m.profile.Save != nil {
-			return CastTargetOutcome{}, fmt.Errorf("%w: %s has a gate and delivered without contesting it", ErrBadStep, m.spell.String())
-		}
-		applied, err := deliveredEffects(m.spell, inner.Effects)
-		if err != nil {
-			return CastTargetOutcome{}, err
-		}
-		outcome.Applied = applied
-		return outcome, nil
-	default:
-		return CastTargetOutcome{}, fmt.Errorf("%w: %s produced %T", ErrBadStep, m.spell.String(), out)
-	}
-}
-
-// deliveredConditions reads the gateless delivery's captured facts back as the
-// cast's applied effects.
-//
-// The activation collector validates and owns the applied facts. Translate each
-// supported kind without reducing healing to a condition or losing its trace.
-func deliveredEffects(spell core.Ref, effects []ActivationEffect) ([]ImposedEffect, error) {
-	applied := make([]ImposedEffect, 0, len(effects))
-	for _, effect := range effects {
-		if effect.Kind == EffectStabilized {
-			ref := spell
-			applied = append(applied, ImposedEffect{Kind: ImposedStabilized, Ref: &ref,
-				Description: effect.Name, RecipientID: effect.TargetID, Stabilization: effect.Stabilization})
-			continue
-		}
-		if effect.Kind == EffectConditionRemoved {
-			// effect.Name was read by the activation collector from the holder's
-			// own entry before anything ended.
-			applied = append(applied, removedEffect(effect.Address, effect.Name, effect.Reason, fmt.Sprintf("%s ended (%s)", effect.Name, effect.Reason)))
-			continue
-		}
-		if effect.Kind == EffectHealingApplied {
-			ref, err := core.ParseString(effect.Ref)
-			if err != nil {
-				return nil, err
-			}
-			applied = append(applied, ImposedEffect{Kind: ImposedHealing, Ref: ref, Description: effect.Name,
-				RecipientID: effect.TargetID, Amount: effect.Amount, Requested: effect.Requested, Before: effect.Before,
-				After: effect.After, Calculation: dnd5eEvents.CloneRollCalculation(effect.Calculation)})
-			continue
-		}
-		if effect.Kind != EffectConditionApplied {
-			return nil, fmt.Errorf("%w: %s delivered %q, and a gateless cast delivers conditions or healing",
-				ErrBadStep, spell.String(), effect.Kind)
-		}
-		ref, err := core.ParseString(effect.Ref)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s delivered an unusable condition ref %q: %w",
-				ErrBadStep, spell.String(), effect.Ref, err)
-		}
-		name, err := conditionDescription(*ref)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s delivered %w", ErrBadStep, spell.String(), err)
-		}
-		applied = append(applied, ImposedEffect{
-			Kind:        ImposedCondition,
-			Ref:         ref,
-			Description: name,
-			RecipientID: effect.TargetID,
-			Address:     effect.Address,
-			Detail:      effect.Detail,
-		})
-	}
-
-	return applied, nil
-}
 
 // castRecipientIsEligible checks one preflighted participant's current
 // eligibility without mutating a sheet or consuming randomness.
@@ -875,68 +503,6 @@ func checkCastOption(profile *combatActions.CastProfile, ref core.Ref, option st
 	return nil
 }
 
-// newGatedCast is a save and what failing it costs, which is exactly
-// [NewContest]. The saver is the creature the cast named; the damage and the
-// condition are the profile's, handed over as the contest's two consequences.
-//
-// # One condition, on the saver
-//
-// The contest's scope is one saver, one gate, one condition and one damage set,
-// so a profile declaring more than one effect, or one that lands on the caster,
-// is REFUSED rather than half-delivered. Neither exists in content today and
-// both are real shapes — a spell that damages its target and buffs its caster
-// on the same failed save arrives with its own customer, and it will widen the
-// contest rather than being smuggled through this branch.
-func newGatedCast(
-	definition combatActions.Definition, casterID, targetID, option string,
-	cause dnd5eEvents.SaveCause, roller dice.Roller, prebuilt *preparedCondition,
-) (Machine, error) {
-	profile := definition.Cast
-
-	var application combatActions.ConditionApplication
-	switch len(profile.Effects) {
-	case 0:
-	case 1:
-		effect := profile.Effects[0]
-		if effect.Recipient != combatActions.CastRecipientTarget {
-			return nil, fmt.Errorf(
-				"%w: %s contests a save and delivers to its caster, which no contest can do",
-				ErrBadAction, definition.Ref.String())
-		}
-		if effect.SaveDCKey != "" {
-			// The DC is bound from the caster's sheet when the cast starts, and
-			// only the gateless delivery does that today. A contested effect
-			// that keeps a DC arrives with its own customer; until then it is
-			// refused rather than imposed without the number it declared.
-			return nil, fmt.Errorf("%w: %s keeps the caster's save DC on a contested effect, which no contest binds yet",
-				ErrBadAction, definition.Ref.String())
-		}
-		parameters, err := bindCast(effect, casterID, option)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s: %w", ErrBadAction, definition.Ref.String(), err)
-		}
-		application = combatActions.ConditionApplication{Ref: effect.Ref, Parameters: parameters}
-	default:
-		return nil, fmt.Errorf("%w: %s declares %d conditions on one save, and a contest delivers one",
-			ErrBadAction, definition.Ref.String(), len(profile.Effects))
-	}
-
-	return NewContest(&ContestInput{
-		Gate:            profile.Save,
-		SaverID:         targetID,
-		Application:     application,
-		prepared:        prebuilt,
-		Damage:          profile.Damage,
-		DamageIfInjured: profile.DamageIfInjured,
-		Move:            directiveFor(profile.Move, casterID),
-		// The compiled definition is the provenance pair: its ref names the
-		// spell and its name is what the player reads on the roll.
-		SourceName: definition.Name,
-		Cause:      cause,
-		Roller:     roller,
-	}), nil
-}
-
 // directiveFor turns content's declaration into the contest's directive by
 // adding the one thing content cannot know: who the move is measured from.
 //
@@ -964,180 +530,13 @@ func directiveFor(declared *combatActions.CastMove, casterID string) *MoveDirect
 	}
 }
 
-// newGatelessCast is a delivery, not a resolution. Nobody resists it, so there
-// is nothing to roll and no policy to apply: the conditions are built here —
-// pure, before the door charges anybody — and published on the interaction's
-// bus by the activation machine's cast arm.
-//
-// Damage with no gate is refused. Undefended damage is a real shape (a magic
-// missile has one) and it is not this one: every consequence in this slice is
-// either contested or a condition, and a branch that silently dropped a
-// declared damage pool would be the affordance-with-nothing-behind-it this
-// stack keeps finding.
-func newGatelessCast(definition combatActions.Definition, casterID, targetID, option string, roller dice.Roller, bound []preparedDelivery) (Machine, error) {
-	profile := definition.Cast
-	if len(profile.Damage) > 0 {
-		return nil, fmt.Errorf("%w: %s deals damage with no save, which this module cannot yet deliver",
-			ErrBadAction, definition.Ref.String())
-	}
-
-	deliveries := bound
-	if bound == nil {
-		deliveries = make([]preparedDelivery, 0, len(profile.Effects))
-		for _, effect := range profile.Effects {
-			recipientID, counterpartID := casterID, targetID
-			if effect.Recipient == combatActions.CastRecipientTarget {
-				recipientID, counterpartID = targetID, casterID
-			}
-			parameters, err := bindCast(effect, counterpartID, option)
-			if err != nil {
-				return nil, fmt.Errorf("%w: %s: %w", ErrBadAction, definition.Ref.String(), err)
-			}
-			if effect.SaveDCKey != "" {
-				// The caster's DC is on a sheet this constructor cannot see; the
-				// condition is built when the cast starts ([pendingDelivery]).
-				deliveries = append(deliveries, preparedDelivery{
-					recipientID: recipientID,
-					pending: &pendingDelivery{
-						ref: effect.Ref, parameters: parameters, saveDCKey: effect.SaveDCKey,
-						casterID: casterID, sourceRef: definition.Ref.String(),
-					},
-				})
-				continue
-			}
-			prepared, err := prepareCondition(
-				combatActions.ConditionApplication{Ref: effect.Ref, Parameters: parameters},
-				recipientID, definition.Ref.String(),
-			)
-			if err != nil {
-				return nil, err
-			}
-			deliveries = append(deliveries, preparedDelivery{condition: prepared, recipientID: recipientID})
-		}
-
-	}
-	prepared := &preparedCast{source: definition.Ref, conditions: deliveries}
-	if profile.Stabilize {
-		prepared.stabilization = &preparedStabilization{targetID: targetID, source: definition.Ref, name: definition.Name}
-	}
-	if profile.Healing != nil {
-		if roller == nil {
-			return nil, fmt.Errorf("%w: healing requires a roller", ErrBadAction)
-		}
-		ref := definition.Ref
-		prepared.healing = &preparedHealing{declaration: profile.Healing.Clone(), targetID: targetID,
-			source:   dnd5eEvents.RollSource{Ref: &ref, Name: definition.Name, SourceID: casterID},
-			excludes: append([]string(nil), profile.HealingExcludes...), roller: roller}
-	}
-	return NewActivation(&ActivationInput{
-		MemberID: casterID,
-		TargetID: targetID,
-		cast:     prepared,
-	})
-}
-
-// bindCounterpart writes the cast's OTHER party into the parameter the effect
-// names, and hands back the condition's complete configuration.
-//
-// The key is DECLARED by content rather than conventional here, because the two
-// conditions this slice ships spell it differently and mean different things by
-// it: True Strike is keyed to the target its advantage is good against, Vicious
-// Mockery records the bard who imposed it. Both factories refuse a config
-// without it, so a binding this function skipped would fail at build time
-// rather than resolving into a condition bound to nobody.
-func bindCounterpart(effect combatActions.CastEffect, counterpartID string) (json.RawMessage, error) {
-	if effect.CounterpartKey == "" {
-		return append(json.RawMessage(nil), effect.Parameters...), nil
-	}
-	if counterpartID == "" {
-		return nil, fmt.Errorf("condition %s binds %q to the cast's other party, and there is none",
-			effect.Ref.String(), effect.CounterpartKey)
-	}
-
-	return writeParameter(effect.Ref, effect.Parameters, effect.CounterpartKey, counterpartID)
-}
-
-// bindCast writes BOTH of a cast's bindings onto one configuration: the other
-// party first, then the word the caller chose.
-//
-// Chained rather than computed side by side, because the two land on the same
-// object. Each binding reading the effect's own parameters would hand back a
-// configuration carrying one of them and not the other, and the factories
-// refuse a config missing either — so the binding that was made would be
-// refused as the binding that was not.
-func bindCast(effect combatActions.CastEffect, counterpartID, option string) (json.RawMessage, error) {
-	bound, err := bindCounterpart(effect, counterpartID)
-	if err != nil {
-		return nil, err
-	}
-
-	return bindOption(effect, bound, option)
-}
-
-// bindOption writes the CHOSEN WORD into the parameter the effect names, the
-// way bindCounterpart writes the other party into its own.
-//
-// It takes the parameters rather than reading the effect's, because it is the
-// second of two bindings onto one object — see bindCast, which is the only
-// caller and the reason this signature differs from its sibling's.
-//
-// An effect that names a key and receives nothing is REFUSED rather than bound
-// to the empty string. The menu was checked at the cast door against the
-// profile, so arriving here with no choice means a door was skipped, and a
-// compulsion carrying no word is an order the driver cannot read.
-func bindOption(
-	effect combatActions.CastEffect, parameters json.RawMessage, option string,
-) (json.RawMessage, error) {
-	if effect.OptionKey == "" {
-		return parameters, nil
-	}
-	if option == "" {
-		return nil, fmt.Errorf("condition %s binds %q to the cast's chosen option, and there is none",
-			effect.Ref.String(), effect.OptionKey)
-	}
-
-	return writeParameter(effect.Ref, parameters, effect.OptionKey, option)
-}
-
-// writeParameter puts one value — an id, a word, a DC — under one key in a
-// condition's configuration and hands the whole object back.
-//
-// The parameters it is given may already carry a binding, so it re-reads them
-// rather than starting from the effect: what comes back is everything content
-// authored plus everything the engine has bound so far.
-func writeParameter(ref core.Ref, parameters json.RawMessage, key string, value any) (json.RawMessage, error) {
-	fields := map[string]json.RawMessage{}
-	if len(parameters) > 0 {
-		if err := json.Unmarshal(parameters, &fields); err != nil {
-			return nil, fmt.Errorf("condition %s parameters are not an object: %w", ref.String(), err)
-		}
-	}
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return nil, fmt.Errorf("condition %s %s %v: %w", ref.String(), key, value, err)
-	}
-	fields[key] = encoded
-
-	bound, err := json.Marshal(fields)
-	if err != nil {
-		return nil, fmt.Errorf("condition %s parameters: %w", ref.String(), err)
-	}
-
-	return bound, nil
-}
-
 // newAttackCast delegates a cast's attack delivery to the ordinary strike path.
 // Payment belongs to the outer cast; the inner definition declares no cost.
-func newAttackCast(definition combatActions.Definition, casterID, targetID string, roller dice.Roller) Machine {
+func newAttackCast(
+	definition combatActions.Definition, casterID, targetID string, roller dice.Roller, chooser StatusChooser,
+) Machine {
 	attack := definition.Cast.Attack.Clone()
 	return NewStrike(&StrikeInput{AttackerID: casterID, TargetID: targetID,
-		Definition: combatActions.Definition{Ref: definition.Ref, Name: definition.Name, Attack: &attack}, Roller: roller})
-}
-
-// areaMembershipSourceID is the opaque source id an area's membership label
-// carries: a digest of the area id, so a member told it entered learns which
-// area without learning the caster behind its id.
-func areaMembershipSourceID(areaID string) string {
-	sum := sha256.Sum256([]byte(areaID))
-	return hex.EncodeToString(sum[:16])
+		Definition: combatActions.Definition{Ref: definition.Ref, Name: definition.Name, Attack: &attack},
+		Roller:     roller, Chooser: chooser})
 }

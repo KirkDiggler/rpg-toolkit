@@ -107,11 +107,11 @@
 // where it ends up.
 //
 // That inversion has landed. [Resolve] loads each participant purely —
-// character.Load, monstertraits.LoadMonster: data → sheet, no bus in the call —
-// and then attaches it to the bus this package made, through
-// character.AttachWithRoller and monstertraits.AttachMonster. Each of those
-// runs the loop this package used to delegate: the sheet's own keeper first, then every
-// persisted effect through a view stamped with the ref its loader routed on.
+// character.Load, monster.Load: data → sheet, no bus in the call — and then
+// attaches only the sheet's own keeper to the bus this package made. What a
+// creature does is its statuses, carried by the courier: no persisted
+// condition or monster trait is put on the bus (the lenient character
+// inspection alone still loads through character.LoadFromData).
 // The entity's own machinery — the handlers a character keeps for itself, the
 // two a monster does, the recoverable resources — is a sheet-keeper attachable,
 // so it appears in the registration list under the participant that made it
@@ -237,7 +237,7 @@
 // MartialArts twice, and a fourth since retired all read
 // gamectx.RequireCharacters — a registry with zero non-test call sites in the
 // whole toolkit — and returned its "no game context" error into a chain fold.
-// [character.Character.EffectiveAC] swallows fold errors, so a barbarian with
+// Character.EffectiveAC (since retired) swallowed fold errors, so a barbarian with
 // Unarmored Defense attached was struck at 10+DEX in every real fight, every
 // other contributor to that AC was discarded along with the one that failed,
 // and nothing was logged. Every test of those rules passed throughout, because
@@ -263,15 +263,14 @@
 //   - [gamectx.WithCast] — who the participants are to each other. This
 //     package is the only one that can answer it: R3 passes everyone in, so
 //     this is the only place that holds them all. See [castView].
-//   - [gamectx.WithReactionReadiness] — which reactions each member is holding
-//     ready. Derived from the cast, which is why it is installed after it.
-//     Free reactions are readied for everybody and costed ones for nobody;
-//     [defaultReadiness] carries the ruling that says so.
 //
-// TestNoCodePathProducesARoomlessInteraction,
-// TestNoCodePathProducesACastlessInteraction and
-// TestNoCodePathProducesAReadinesslessInteraction hold all three structurally
-// rather than by example, by reading the door's source; a fourth,
+// Reaction readiness is no longer installed: its one reader was the legacy
+// opportunity-attack condition, and a reaction on the statuses path is a
+// status whose courier prices it (who can react is the status's own When).
+//
+// TestNoCodePathProducesARoomlessInteraction and
+// TestNoCodePathProducesACastlessInteraction hold both structurally rather
+// than by example, by reading the door's source; a third,
 // TestOnlyTheDoorInstallsGameContext, holds that the door is the only installer
 // and that every truth-bearing attached-behavior path reaches it.
 //
@@ -305,9 +304,7 @@
 // CharacterRegistry (character-shaped, so it could not describe a monster at
 // all), CombatantRegistry, CombatState, and combat.CombatantLookup, a sixth
 // mechanism answering the same question from another package with its own
-// context key. gamectx.ReactionReadiness stays — it has two live readers and
-// its absent value is correct on purpose, which is a different thing from an
-// installer nobody wired.
+// context key.
 //
 // The machine for a saving throw lives here rather than in the rules package
 // that owns saves, because `rulebooks/dnd5e` cannot import this module — this

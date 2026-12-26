@@ -6,7 +6,6 @@ package resolution
 import (
 	"fmt"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
@@ -172,17 +171,4 @@ func (v *castView) ResourceStatus(id string, key coreResources.ResourceKey) (int
 		return ch.ResourceStatus(key)
 	}
 	return 0, 0, false
-}
-
-// HasCondition answers a condition predicate without exposing the live keeper.
-func (v *castView) HasCondition(id string, ref *core.Ref) (bool, bool) {
-	if ch, ok := v.cast.Character(id); ok {
-		for _, condition := range ch.GetConditions() {
-			if current := condition.Ref(); current != nil && ref != nil && *current == *ref {
-				return true, true
-			}
-		}
-		return false, true
-	}
-	return false, false
 }

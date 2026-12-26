@@ -14,12 +14,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/checks"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // CheckInput is one character against one authored check, on the way in.
@@ -84,6 +84,71 @@ type CheckInput struct {
 	// [ErrNoRoller]'s standing reason: a silent default puts untestable
 	// randomness into a result that looks fine.
 	Roller dice.Roller
+
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]).
+	Game *status.Game
+
+	// Chooser answers a status's offer made during this check on the
+	// statuses path (Guidance's die). An offer it does not answer, or any when
+	// it is nil, pauses the check ([CheckOutput.Posed], [PauseStatusOffer]).
+	Chooser StatusChooser
+
+	// Places are the standing places' held statuses, as the host saves them
+	// ([Input.Places]): a place's status hears and ends here as a
+	// participant's does (a link that ends takes the place's status with it).
+	Places []Place
+	// NotHandedIn are holders the host affirms it cannot hand in
+	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
+	NotHandedIn []HolderNotHandedIn
+
+	// Notice, when set, makes this check a notice by sight: what the
+	// places say about the observer seeing what is noticed is asked of the
+	// rulebook ([status.Veils.Notice]) and applied ([CheckNotice]). Nil
+	// leaves the check exactly as it is.
+	Notice *CheckNotice
+}
+
+// CheckNotice is a check that is someone noticing something: who notices,
+// whether it is their passive Perception or a roll, where what is noticed
+// stands, and how far off. The host sets it only for a notice by sight (a
+// sneak's watcher, a member's own search for what is hidden).
+//
+// A rolled notice (the checker is the observer, rolling an approach) is
+// rolled at disadvantage when the rulebook says so, the reason told among
+// the roll's disadvantage sources. A passive one (the checker sneaks past
+// the observer, whose passive Perception is the one approach's DC) has
+// that DC shifted by the rulebook's passive number, never written here.
+// Either way [CheckOutput.Dimmed] names the place's status that did it.
+type CheckNotice struct {
+	// Observer is who notices: the checker for a rolled notice, a
+	// participant in Others for a passive one. Its statuses (its senses)
+	// say how far it perceives without sight.
+	Observer string
+	// Passive is whether the notice is the observer's passive Perception,
+	// the DC of the check's one approach.
+	Passive bool
+	// In is every place what is noticed stands in, each handed in on
+	// [CheckInput.Places]; empty when it stands in none.
+	In []string
+	// Feet is how far what is noticed is from the observer.
+	Feet int
+}
+
+// CheckDimmed is what a place did to a notice ([CheckNotice]): the place,
+// its status that lightly obscures what stands in it, and what the
+// rulebook made of it: a roll at disadvantage, or a shift to the passive
+// DC.
+type CheckDimmed struct {
+	// Source is the place's status: its ref and title, the place as its
+	// SourceID.
+	Source dnd5eEvents.RollSource
+	// Disadvantage is whether the rolled notice was made at disadvantage.
+	Disadvantage bool
+	// PassiveShift is what was added to the passive DC
+	// ([status.PassiveDisadvantage]); 0 for a rolled notice.
+	PassiveShift int
 }
 
 // CheckOutput is the check's verdict. All of it is data.
@@ -101,8 +166,13 @@ type CheckOutput struct {
 
 	// Applied is the route this entry selected and rolled — exactly one of
 	// the listed approaches, carried so the verdict can name the DC that was
-	// actually faced.
+	// actually faced (a passive notice's DC as the places shifted it).
 	Applied encounter.CheckApproach
+
+	// Dimmed is what a place did to the check as a notice
+	// ([CheckInput.Notice]); nil when the check is no notice, or nothing
+	// dimmed it.
+	Dimmed *CheckDimmed
 
 	// DirtyCharacter is the checker's record after the check, when the check
 	// changed it. READ [CheckOutput.DirtyCharacters] INSTEAD: this is the
@@ -124,6 +194,18 @@ type CheckOutput struct {
 	// a monster.
 	DirtyMonsters []*monster.Data
 
+	// DirtyPlaces are the places whose held statuses changed
+	// ([Output.DirtyPlaces]); one now holding nothing is here with no
+	// statuses, and its area ends.
+	DirtyPlaces []Place
+	// PlacesEnded is every status a place held that ended in this call,
+	// told as the place's ([PlaceEnded]) and never as a member's ending.
+	PlacesEnded []PlaceEnded
+
+	// ReachDropped is every reach let go of because a holder (or a giver)
+	// was named in NotHandedIn ([Output.ReachDropped]).
+	ReachDropped []ReachDrop
+
 	// Calculation is the check's sourced arithmetic — the d20 pool, the
 	// modifier and any chain-granted bonuses. It is [checks.AbilityCheckResult]'s
 	// own Calculation, carried here unchanged.
@@ -141,8 +223,19 @@ type CheckOutput struct {
 	// presence law: every other field on this struct is the zero value when
 	// this is set, and this is nil when the check ran to a finished result.
 	// Set only when the checker holds an offer (Guidance is the first) —
-	// every check without one finishes exactly as it does today.
+	// every check without one finishes exactly as it does today. The
+	// statuses path's pause also carries the route, the sheets written back
+	// before it and [CheckOutput.Acts].
 	Posed *Pause
+
+	// Acts is every act a held status's step asked for in this call, in
+	// order, as [Output.Acts]: an offer taken ([TakenOffer]: a Guidance,
+	// Resistance or Bardic Inspiration a chooser took, told once, by the call
+	// that heard the answer, the immediate one or the resume), and any other
+	// act a step asked for. Set on a finished check and on a pause alike: a
+	// resume that hears a yes and then stops on the next offer tells the yes
+	// on that pause. Empty on the legacy path, and the ordinary case.
+	Acts []StatusAct
 }
 
 // MakeCheck is the lawful way to make an ability check for a stored character:
@@ -212,127 +305,17 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 		return nil, fmt.Errorf("%w: check lists no approaches", ErrBadCheck)
 	}
 
-	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others)
+	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game, in.Places, in.NotHandedIn)
 	if err != nil {
 		return nil, err
 	}
-	one, cast, sheet := checker.one, checker.cast, checker.sheet
+	cast := checker.cast
 
 	// THE SAME DOOR, with a cast of one and no world. Not a second installer
 	// and not a lighter one — there is exactly one function that may do this,
 	// and this is a caller of it.
 	ctx = installTruth(ctx, nil, cast, nil)
-
-	applied, modifier, skill, selErr := bestApproach(sheet, in.Approaches)
-	if selErr != nil {
-		return nil, errors.Join(
-			fmt.Errorf("resolution: check for %q: %w", one.ID(), selErr),
-			surf.teardown(ctx),
-		)
-	}
-
-	// The chain folds exactly once, inside the rules entry that owns the
-	// arithmetic, on THIS interaction's bus — the surface delegates every
-	// publish to the one bus this entry created. Same custody shape as the
-	// save machine's Gather (see save.go): the rules package requires the bus
-	// and this package is the only lawful supplier.
-	ref, name := checkApproachSource(applied, skill)
-	route := dnd5eEvents.RollSource{Ref: ref, Name: name}
-	// A bare-ability route (a lock's Strength check) names its ability, so an
-	// effect guarded on an ability answers for it; a skill route's ability is
-	// the skill's, which the rules package fills in. The route may spell the
-	// ability long ("strength"); the check carries the canonical id ("str")
-	// that an ability guard compares against.
-	var ability abilities.Ability
-	if skill == "" {
-		canonical, err := abilities.GetByID(applied.Ability)
-		if err != nil {
-			return nil, errors.Join(
-				fmt.Errorf("resolution: check for %q: %w: %w", one.ID(), ErrBadCheck, err),
-				surf.teardown(ctx),
-			)
-		}
-		ability = canonical
-	}
-	result, checkErr := checks.MakeAbilityCheck(ctx, &checks.AbilityCheckInput{
-		Roller:    in.Roller,
-		EventBus:  surf,
-		CheckerID: one.ID(),
-		Skill:     skill,
-		Ability:   ability,
-		DC:        applied.DC,
-		Modifier:  modifier,
-		// The route names both the die and the modifier; the rules package
-		// writes the CHECKER's id onto the die itself (rpg-project#462 R7).
-		D20Source:      route,
-		ModifierSource: route,
-		// The situation's own sources; checks clones them, so none is made here.
-		Granted: in.Granted,
-		Imposed: in.Imposed,
-	})
-	if checkErr != nil {
-		return nil, errors.Join(
-			fmt.Errorf("resolution: check for %q: %w", one.ID(), checkErr),
-			surf.teardown(ctx),
-		)
-	}
-
-	calculation := result.Calculation
-
-	// Folded on THIS interaction's bus, same custody as the ability-check
-	// chain above — anyone holding an offer against the checker's own roll
-	// (Guidance is the first) puts it on the table here, before the bus is
-	// torn down. Nothing is spent yet: an offer nobody answers costs nothing.
-	offers, offerErr := gatherCheckOffers(ctx, surf, one.ID(), result.Roll, calculation.Total)
-	if offerErr != nil {
-		return nil, errors.Join(
-			fmt.Errorf("resolution: check for %q: %w", one.ID(), offerErr),
-			surf.teardown(ctx),
-		)
-	}
-
-	if len(offers) > 0 && in.Monster != nil {
-		// A pause asks a player a question, and a monster has no player.
-		return nil, errors.Join(
-			fmt.Errorf("resolution: check for %q: %w: monster %q is offered a die, and a monster has no player to ask",
-				one.ID(), ErrNotOffered, one.ID()),
-			surf.teardown(ctx),
-		)
-	}
-
-	var posed *Pause
-	if len(offers) > 0 {
-		posed, err = poseCheck(poseCheckInput{
-			checkerID: one.ID(), applied: applied, result: result, calculation: calculation, offers: offers,
-		})
-		if err != nil {
-			return nil, errors.Join(
-				fmt.Errorf("resolution: check for %q: %w", one.ID(), err),
-				surf.teardown(ctx),
-			)
-		}
-	}
-
-	// Revoked on every exit whether or not the roll worked, and whether or
-	// not it posed — R5's rule made mechanical for checks, the same as
-	// [resolveOn]'s teardown around driveStep.
-	tearErr := surf.teardown(ctx)
-	if tearErr != nil {
-		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
-	}
-
-	if posed != nil {
-		return &CheckOutput{Posed: posed}, nil
-	}
-
-	out := &CheckOutput{Result: result, Applied: applied, Calculation: calculation}
-	out.DirtyCharacter, out.DirtyCharacters, err = checkDirty(cast, one.ID())
-	if err != nil {
-		return nil, err
-	}
-	out.DirtyMonsters = dirtyMonsters(cast)
-
-	return out, nil
+	return makeStatusCheck(ctx, in, checker, surf)
 }
 
 // checker is one attached checker: the participant, the cast it sits in and
@@ -344,14 +327,16 @@ type checker struct {
 }
 
 // attachChecker is the step every roll of a skill or an ability shares:
-// validate the one checker, attach it beside Others with a refusing roller,
+// validate the one checker, attach it beside Others and the places with a
+// refusing roller,
 // and pick the sheet a check reads. It does NOT install the truth: the door is
 // called by each entry itself, once and unconditionally, because the truth pin
 // holds every entry that runs attached behaviour to that (truth_test.go). On
 // every error the surface is torn down here, so the caller returns the error
 // as it is. [makeCheckOn] and [RollSkill] both call it, then the door.
 func attachChecker(
-	ctx context.Context, surf *surface, char *character.Data, mon *monster.Data, others []Participant,
+	ctx context.Context, surf *surface, char *character.Data, mon *monster.Data, others []Participant, game *status.Game,
+	places []Place, notHandedIn []HolderNotHandedIn,
 ) (*checker, error) {
 	// The same validation every participant gets, from the same function, for
 	// the same reason: a sheet with no ID cannot be read back out of the cast
@@ -378,6 +363,9 @@ func attachChecker(
 		Roller: refusingRoller{},
 		// DropUnreadable stays at its zero value: this entry refuses what it
 		// cannot read. See the strictness section of [MakeCheck]'s doc.
+		Game:        game,
+		Places:      places,
+		NotHandedIn: notHandedIn,
 	})
 	if err != nil {
 		// Tear down whatever did attach before giving up, exactly as every
@@ -509,25 +497,6 @@ func skillRef(skill skills.Skill) *core.Ref {
 	default:
 		return nil
 	}
-}
-
-// gatherCheckOffers folds [dnd5eEvents.PostCheckRollOfferChain] on the
-// interaction's own bus and hands back what was put on the table — the check
-// sibling of [gatherPostRollOffers].
-func gatherCheckOffers(
-	ctx context.Context, bus events.EventBus, checkerID string, roll, total int,
-) ([]dnd5eEvents.Offer, error) {
-	event := &dnd5eEvents.PostCheckRollOfferEvent{CheckerID: checkerID, Roll: roll, Total: total}
-	chain := events.NewStagedChain[*dnd5eEvents.PostCheckRollOfferEvent](combat.ModifierStages)
-	modified, err := dnd5eEvents.PostCheckRollOfferChain.On(bus).PublishWithChain(ctx, event, chain)
-	if err != nil {
-		return nil, fmt.Errorf("publish post check roll offers: %w", err)
-	}
-	folded, err := modified.Execute(ctx, event)
-	if err != nil {
-		return nil, fmt.Errorf("execute post check roll offers: %w", err)
-	}
-	return folded.Offers, nil
 }
 
 // bestApproach selects the character's best listed route and reads their

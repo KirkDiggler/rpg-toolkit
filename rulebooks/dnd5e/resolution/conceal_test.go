@@ -77,7 +77,7 @@ func concealedWorld(t *testing.T) encounter.EncounterData {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			CheckResolver: neverResolves{},
 			Witness:       neverWitnesses{},
@@ -140,7 +140,7 @@ func TestTheConcealmentCapabilitiesAreCarriedAndNeverAsked(t *testing.T) {
 	witness := &countingWitness{}
 
 	probe := &worldProbe{}
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World:        concealedWorld(t),
 		Participants: []Participant{{Character: probeSheet(heroID)}},
 		Machine:      probe,
@@ -150,7 +150,7 @@ func TestTheConcealmentCapabilitiesAreCarriedAndNeverAsked(t *testing.T) {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			CheckResolver: resolver,
@@ -179,7 +179,7 @@ func TestTheConcealmentCapabilitiesAreCarriedAndNeverAsked(t *testing.T) {
 // which is every other scene in this suite, pinned here once by name.
 func TestAConcealedWorldIsRefusedAtEncountersOwnDoor(t *testing.T) {
 	input := func(world encounter.EncounterData) *Input {
-		return &Input{
+		return &Input{Game: rulebookGame(),
 			World:        world,
 			Participants: []Participant{{Character: probeSheet(heroID)}},
 			Machine:      &worldProbe{},
@@ -189,7 +189,7 @@ func TestAConcealedWorldIsRefusedAtEncountersOwnDoor(t *testing.T) {
 				Participation: everyoneParticipates{},
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     noHandsAreObserved{},
-				Conditions:    noHandsAreObserved{},
+				HeldStatuses:  noHandsAreObserved{},
 				Sheets:        noSheetsAsked{},
 				Roller:        dice.NewRoller(),
 				Actors:        Actors,

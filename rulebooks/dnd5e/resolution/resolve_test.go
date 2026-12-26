@@ -24,7 +24,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -33,6 +32,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -97,7 +97,7 @@ func (s *ResolveTestSuite) encounterOn(sites encounter.SiteProvider) *encounter.
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -111,7 +111,7 @@ func (s *ResolveTestSuite) encounterOn(sites encounter.SiteProvider) *encounter.
 	return enc
 }
 
-func (s *ResolveTestSuite) barbarian(conds ...json.RawMessage) *character.Data {
+func (s *ResolveTestSuite) barbarian(held ...status.Data) *character.Data {
 	return &character.Data{
 		ID:       heroID,
 		PlayerID: "player-1",
@@ -134,22 +134,16 @@ func (s *ResolveTestSuite) barbarian(conds ...json.RawMessage) *character.Data {
 			abilities.STR: shared.Proficient,
 			abilities.CON: shared.Proficient,
 		},
-		Conditions: conds,
+		Statuses: held,
 	}
 }
 
-func (s *ResolveTestSuite) raging() json.RawMessage {
-	raw, err := ragingForTest(s.T(), heroID).ToJSON()
-	s.Require().NoError(err)
+// raging is the hero's own Rage.
+func (s *ResolveTestSuite) raging() status.Data { return raging("rage-1") }
 
-	return raw
-}
-
-func (s *ResolveTestSuite) dodging() json.RawMessage {
-	raw, err := newDodging(heroID).ToJSON()
-	s.Require().NoError(err)
-
-	return raw
+// dodging is the hero's own Dodge.
+func (s *ResolveTestSuite) dodging() status.Data {
+	return status.Data{ID: "dodging", Link: "dodge-1", With: map[string]any{status.GiverHole: heroID}}
 }
 
 func (s *ResolveTestSuite) shortsword() combatActions.Definition {
@@ -170,13 +164,6 @@ func (s *ResolveTestSuite) shortsword() combatActions.Definition {
 // contributes nothing. It also carries an action, because monster.ToData
 // serializes actions — see TestAMonstersActionsSurviveResolution.
 func (s *ResolveTestSuite) skeleton() *monster.Data {
-	raw, err := json.Marshal(conditions.ImmunityData{
-		Ref:        refs.MonsterTraits.Immunity(),
-		OwnerID:    skeletonID,
-		DamageType: "piercing",
-	})
-	s.Require().NoError(err)
-
 	return &monster.Data{
 		ID:            skeletonID,
 		Name:          "Skeleton",
@@ -186,7 +173,7 @@ func (s *ResolveTestSuite) skeleton() *monster.Data {
 		ArmorClass:    13,
 		AbilityScores: shared.AbilityScores{},
 		Actions:       []combatActions.Definition{s.shortsword()},
-		Conditions:    []json.RawMessage{raw},
+		Statuses:      []status.Data{{ID: "immunity", With: map[string]any{"type": "piercing"}}},
 	}
 }
 
@@ -238,7 +225,7 @@ func (s *ResolveTestSuite) outcomeOf(out *Output) SaveOutcome {
 // own predicate decided it applied. This single assertion is ADR-0038 end to
 // end.
 func (s *ResolveTestSuite) TestRagingBarbarianGetsAdvantageOnAStrengthSave() {
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.barbarian(s.raging())}},
 		Machine:      s.save(abilities.STR),
@@ -248,7 +235,7 @@ func (s *ResolveTestSuite) TestRagingBarbarianGetsAdvantageOnAStrengthSave() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -265,14 +252,14 @@ func (s *ResolveTestSuite) TestRagingBarbarianGetsAdvantageOnAStrengthSave() {
 	keep := keepOf(s.T(), got.Result.Calculation)
 	s.Require().NotNil(keep)
 	s.Require().Len(keep.Granted, 1)
-	s.Equal(refs.Conditions.Raging().String(), keep.Granted[0].Ref.String(),
+	s.Equal(status.RefOf("raging").String(), keep.Granted[0].Ref.String(),
 		"and it is Raging that says so, not the wiring")
 }
 
 // The control that makes the headline mean something: the same barbarian, the
 // same save, no condition — a straight roll.
 func (s *ResolveTestSuite) TestTheSameBarbarianWithoutRageRollsStraight() {
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.barbarian()}},
 		Machine:      s.save(abilities.STR),
@@ -282,7 +269,7 @@ func (s *ResolveTestSuite) TestTheSameBarbarianWithoutRageRollsStraight() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -297,7 +284,7 @@ func (s *ResolveTestSuite) TestTheSameBarbarianWithoutRageRollsStraight() {
 
 // The second effect, on a different chain, through the same machinery.
 func (s *ResolveTestSuite) TestDodgingGrantsAdvantageOnADexteritySave() {
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.barbarian(s.dodging())}},
 		Machine:      s.save(abilities.DEX),
@@ -307,7 +294,7 @@ func (s *ResolveTestSuite) TestDodgingGrantsAdvantageOnADexteritySave() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -317,14 +304,14 @@ func (s *ResolveTestSuite) TestDodgingGrantsAdvantageOnADexteritySave() {
 
 	got := s.outcomeOf(out)
 	s.Require().Equal(advantageRoll, got.Result.Roll)
-	s.Require().Equal(refs.Conditions.Dodging().String(),
+	s.Require().Equal(status.RefOf("dodging").String(),
 		keepOf(s.T(), got.Result.Calculation).Granted[0].Ref.String())
 }
 
 // Applicability is the effect's own predicate, never resolution's. Raging is
 // attached for a DEX save exactly as it is for a STR save, and declines.
 func (s *ResolveTestSuite) TestRagingDeclinesADexteritySaveOnItsOwn() {
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.barbarian(s.raging())}},
 		Machine:      s.save(abilities.DEX),
@@ -334,7 +321,7 @@ func (s *ResolveTestSuite) TestRagingDeclinesADexteritySaveOnItsOwn() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -344,16 +331,13 @@ func (s *ResolveTestSuite) TestRagingDeclinesADexteritySaveOnItsOwn() {
 
 	got := s.outcomeOf(out)
 	s.Require().Equal(straightRoll, got.Result.Roll)
-	s.Require().Nil(keepOf(s.T(), got.Result.Calculation))
-
-	s.Require().NotEmpty(hooksFor(out.Hooks, *refs.Conditions.Raging()),
-		"it was attached — it simply decided the save was not its business")
+	s.Require().Nil(keepOf(s.T(), got.Result.Calculation), "raging is held; a Dexterity save is not its business")
 }
 
 // R3. A participant nobody expected to matter is passed in, attaches, and folds
 // nothing. Pass-everyone-in costs correctness nothing.
 func (s *ResolveTestSuite) TestAnIrrelevantParticipantAttachesAndFoldsNothing() {
-	alone, err := Resolve(s.ctx, &Input{
+	alone, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.barbarian(s.raging())}},
 		Machine:      s.save(abilities.STR),
@@ -363,7 +347,7 @@ func (s *ResolveTestSuite) TestAnIrrelevantParticipantAttachesAndFoldsNothing() 
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -372,7 +356,7 @@ func (s *ResolveTestSuite) TestAnIrrelevantParticipantAttachesAndFoldsNothing() 
 	s.Require().NoError(err)
 
 	s.SetupTest()
-	together, err := Resolve(s.ctx, &Input{
+	together, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World: s.world(),
 		Participants: []Participant{
 			{Character: s.barbarian(s.raging())},
@@ -385,7 +369,7 @@ func (s *ResolveTestSuite) TestAnIrrelevantParticipantAttachesAndFoldsNothing() 
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -395,17 +379,13 @@ func (s *ResolveTestSuite) TestAnIrrelevantParticipantAttachesAndFoldsNothing() 
 
 	s.Require().Equal(s.outcomeOf(alone).Result, s.outcomeOf(together).Result,
 		"the skeleton changed nothing about the barbarian's save")
-
-	immunity := hooksFor(together.Hooks, *refs.MonsterTraits.Immunity())
-	s.Require().NotEmpty(immunity, "and it really was attached, not skipped")
-	s.Require().Equal(skeletonID, immunity[0].Participant)
 }
 
 // R4/C8. The registration list is a function of the data, not of the order the
 // caller happened to list participants in. Without this, a resumed suspension
 // could attach into a differently-ordered world.
 func (s *ResolveTestSuite) TestRegistrationsDoNotDependOnInputOrder() {
-	forward, err := Resolve(s.ctx, &Input{
+	forward, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World: s.world(),
 		Participants: []Participant{
 			{Character: s.barbarian(s.raging())},
@@ -418,7 +398,7 @@ func (s *ResolveTestSuite) TestRegistrationsDoNotDependOnInputOrder() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -427,7 +407,7 @@ func (s *ResolveTestSuite) TestRegistrationsDoNotDependOnInputOrder() {
 	s.Require().NoError(err)
 
 	s.SetupTest()
-	reversed, err := Resolve(s.ctx, &Input{
+	reversed, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World: s.world(),
 		Participants: []Participant{
 			{Monster: s.skeleton()},
@@ -440,7 +420,7 @@ func (s *ResolveTestSuite) TestRegistrationsDoNotDependOnInputOrder() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -459,7 +439,7 @@ func (s *ResolveTestSuite) TestRegistrationsDoNotDependOnInputOrder() {
 func (s *ResolveTestSuite) TestNothingSurvivesTheCall() {
 	inner := events.NewEventBus()
 
-	out, err := resolveOn(s.ctx, &Input{
+	out, err := resolveOn(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: s.barbarian(s.raging())}},
 		Machine:      s.save(abilities.STR),
@@ -469,7 +449,7 @@ func (s *ResolveTestSuite) TestNothingSurvivesTheCall() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -501,7 +481,7 @@ func (s *ResolveTestSuite) TestTheWorldRoundTripsUnchanged() {
 	before, err := json.Marshal(world)
 	s.Require().NoError(err)
 
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        world,
 		Participants: []Participant{{Character: s.barbarian(s.raging())}},
 		Machine:      s.save(abilities.STR),
@@ -511,7 +491,7 @@ func (s *ResolveTestSuite) TestTheWorldRoundTripsUnchanged() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -543,7 +523,7 @@ func (s *ResolveTestSuite) TestTheWorldRoundTripsUnchanged() {
 func (s *ResolveTestSuite) TestAMonstersActionsSurviveResolution() {
 	machine := &captureMachine{}
 
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Monster: s.skeleton()}},
 		Machine:      machine,
@@ -553,7 +533,7 @@ func (s *ResolveTestSuite) TestAMonstersActionsSurviveResolution() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -576,7 +556,7 @@ func (s *ResolveTestSuite) TestAMonstersActionsSurviveResolution() {
 // A save changes nobody, so nobody comes back dirty. The point is that dirty
 // means dirty rather than "was present".
 func (s *ResolveTestSuite) TestASaveLeavesNobodyDirty() {
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World: s.world(),
 		Participants: []Participant{
 			{Character: s.barbarian(s.raging())},
@@ -589,7 +569,7 @@ func (s *ResolveTestSuite) TestASaveLeavesNobodyDirty() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -610,13 +590,13 @@ func (s *ResolveTestSuite) TestNilInputRejected() {
 }
 
 func (s *ResolveTestSuite) TestMissingMachineRejected() {
-	_, err := Resolve(s.ctx, &Input{World: s.world(), Capabilities: encounter.Capabilities{Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors}})
+	_, err := Resolve(s.ctx, &Input{Game: rulebookGame(), World: s.world(), Capabilities: encounter.Capabilities{Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors}})
 	s.Require().ErrorIs(err, ErrNoMachine)
 }
 
 func (s *ResolveTestSuite) TestBadParticipantsRejected() {
 	s.Run("empty", func() {
-		_, err := Resolve(s.ctx, &Input{
+		_, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 			World:        s.world(),
 			Participants: []Participant{{}},
 			Machine:      s.save(abilities.STR),
@@ -626,7 +606,7 @@ func (s *ResolveTestSuite) TestBadParticipantsRejected() {
 				Participation: everyoneParticipates{},
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     noHandsAreObserved{},
-				Conditions:    noHandsAreObserved{},
+				HeldStatuses:  noHandsAreObserved{},
 				Sheets:        noSheetsAsked{},
 				Roller:        dice.NewRoller(),
 				Actors:        Actors,
@@ -636,7 +616,7 @@ func (s *ResolveTestSuite) TestBadParticipantsRejected() {
 	})
 
 	s.Run("both a character and a monster", func() {
-		_, err := Resolve(s.ctx, &Input{
+		_, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 			World:        s.world(),
 			Participants: []Participant{{Character: s.barbarian(), Monster: s.skeleton()}},
 			Machine:      s.save(abilities.STR),
@@ -646,7 +626,7 @@ func (s *ResolveTestSuite) TestBadParticipantsRejected() {
 				Participation: everyoneParticipates{},
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     noHandsAreObserved{},
-				Conditions:    noHandsAreObserved{},
+				HeldStatuses:  noHandsAreObserved{},
 				Sheets:        noSheetsAsked{},
 				Roller:        dice.NewRoller(),
 				Actors:        Actors,
@@ -656,7 +636,7 @@ func (s *ResolveTestSuite) TestBadParticipantsRejected() {
 	})
 
 	s.Run("the same id twice", func() {
-		_, err := Resolve(s.ctx, &Input{
+		_, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 			World:        s.world(),
 			Participants: []Participant{{Character: s.barbarian()}, {Character: s.barbarian(s.raging())}},
 			Machine:      s.save(abilities.STR),
@@ -666,7 +646,7 @@ func (s *ResolveTestSuite) TestBadParticipantsRejected() {
 				Participation: everyoneParticipates{},
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     noHandsAreObserved{},
-				Conditions:    noHandsAreObserved{},
+				HeldStatuses:  noHandsAreObserved{},
 				Sheets:        noSheetsAsked{},
 				Roller:        dice.NewRoller(),
 				Actors:        Actors,
@@ -679,7 +659,7 @@ func (s *ResolveTestSuite) TestBadParticipantsRejected() {
 // Rolling a save for someone who was not passed in would silently drop their
 // modifier and every effect they carry, and still return a plausible number.
 func (s *ResolveTestSuite) TestASaverWhoIsNotAParticipantIsRefused() {
-	_, err := Resolve(s.ctx, &Input{
+	_, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Monster: s.skeleton()}},
 		Machine: NewSave(&SaveInput{
@@ -693,7 +673,7 @@ func (s *ResolveTestSuite) TestASaverWhoIsNotAParticipantIsRefused() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -705,7 +685,7 @@ func (s *ResolveTestSuite) TestASaverWhoIsNotAParticipantIsRefused() {
 func (s *ResolveTestSuite) TestAMonsterCanSucceedOnASavingThrow() {
 	s.roller.single = 11
 
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Monster: s.wolf()}},
 		Machine: NewSave(&SaveInput{
@@ -723,7 +703,7 @@ func (s *ResolveTestSuite) TestAMonsterCanSucceedOnASavingThrow() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -740,7 +720,7 @@ func (s *ResolveTestSuite) TestAMonsterCanSucceedOnASavingThrow() {
 func (s *ResolveTestSuite) TestAMonsterCanFailASavingThrowWithANegativeModifier() {
 	s.roller.single = 10
 
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Monster: s.wolf()}},
 		Machine: NewSave(&SaveInput{
@@ -758,7 +738,7 @@ func (s *ResolveTestSuite) TestAMonsterCanFailASavingThrowWithANegativeModifier(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -809,17 +789,17 @@ func TestCapabilitiesAreSuppliedNeverDefaulted(t *testing.T) {
 	})
 
 	t.Run("no initiative", func(t *testing.T) {
-		err := (&Input{Machine: machine, Capabilities: encounter.Capabilities{Roller: dice.NewRoller(), Actors: Actors}}).Validate()
+		err := (&Input{Game: rulebookGame(), Machine: machine, Capabilities: encounter.Capabilities{Roller: dice.NewRoller(), Actors: Actors}}).Validate()
 		require.ErrorIs(t, err, encounter.ErrNoInitiative)
 	})
 
 	t.Run("no participation", func(t *testing.T) {
-		err := (&Input{Machine: machine, Capabilities: encounter.Capabilities{Initiative: orderAsGiven{}, Driver: passDriver{}, Roller: dice.NewRoller(), Actors: Actors}}).Validate()
+		err := (&Input{Game: rulebookGame(), Machine: machine, Capabilities: encounter.Capabilities{Initiative: orderAsGiven{}, Driver: passDriver{}, Roller: dice.NewRoller(), Actors: Actors}}).Validate()
 		require.ErrorIs(t, err, encounter.ErrNoParticipation)
 	})
 
 	t.Run("no sight", func(t *testing.T) {
-		err := (&Input{
+		err := (&Input{Game: rulebookGame(),
 			Machine: machine,
 			Capabilities: encounter.Capabilities{
 				Initiative:    orderAsGiven{},
@@ -836,7 +816,7 @@ func TestCapabilitiesAreSuppliedNeverDefaulted(t *testing.T) {
 	// empty-handed": the sight seam turns this into per-observer testimony, and
 	// that would be testimony nobody gave (rpg-toolkit#1615).
 	t.Run("no equipment", func(t *testing.T) {
-		err := (&Input{
+		err := (&Input{Game: rulebookGame(),
 			Machine: machine,
 			Capabilities: encounter.Capabilities{
 				Initiative:    orderAsGiven{},
@@ -854,7 +834,7 @@ func TestCapabilitiesAreSuppliedNeverDefaulted(t *testing.T) {
 	// an absent Sheets answer could only be replaced with one this package
 	// made up — and zero is a real speed, not a missing one.
 	t.Run("no sheets", func(t *testing.T) {
-		err := (&Input{
+		err := (&Input{Game: rulebookGame(),
 			Machine: machine,
 			Capabilities: encounter.Capabilities{
 				Initiative:    orderAsGiven{},
@@ -862,7 +842,7 @@ func TestCapabilitiesAreSuppliedNeverDefaulted(t *testing.T) {
 				Participation: everyoneParticipates{},
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     noHandsAreObserved{},
-				Conditions:    noHandsAreObserved{},
+				HeldStatuses:  noHandsAreObserved{},
 				Roller:        dice.NewRoller(),
 				Actors:        Actors,
 			},
@@ -871,7 +851,7 @@ func TestCapabilitiesAreSuppliedNeverDefaulted(t *testing.T) {
 	})
 
 	t.Run("no turn driver", func(t *testing.T) {
-		err := (&Input{
+		err := (&Input{Game: rulebookGame(),
 			Machine: machine,
 			Capabilities: encounter.Capabilities{
 				Initiative:    orderAsGiven{},
@@ -879,7 +859,7 @@ func TestCapabilitiesAreSuppliedNeverDefaulted(t *testing.T) {
 				Sight:         everyoneSeesTheWholeMap{},
 				Roller:        dice.NewRoller(),
 				Equipment:     noHandsAreObserved{},
-				Conditions:    noHandsAreObserved{},
+				HeldStatuses:  noHandsAreObserved{},
 				Sheets:        noSheetsAsked{},
 				Actors:        Actors,
 			},
@@ -910,7 +890,7 @@ func TestCapabilitiesAreSuppliedNeverDefaulted(t *testing.T) {
 	// The capabilities are checked before the roller, so a bare input is
 	// refused by the encounter's own first sentinel and not by ours.
 	t.Run("capabilities before roller", func(t *testing.T) {
-		err := (&Input{Machine: machine}).Validate()
+		err := (&Input{Game: rulebookGame(), Machine: machine}).Validate()
 		require.ErrorIs(t, err, encounter.ErrNoInitiative)
 		require.NotErrorIs(t, err, ErrNoRoller)
 	})
@@ -925,7 +905,7 @@ func TestCapabilitiesAreSuppliedNeverDefaulted(t *testing.T) {
 	})
 
 	t.Run("no roller", func(t *testing.T) {
-		err := (&Input{
+		err := (&Input{Game: rulebookGame(),
 			Machine: machine,
 			Capabilities: encounter.Capabilities{
 				Initiative:    orderAsGiven{},
@@ -933,7 +913,7 @@ func TestCapabilitiesAreSuppliedNeverDefaulted(t *testing.T) {
 				Participation: everyoneParticipates{},
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     noHandsAreObserved{},
-				Conditions:    noHandsAreObserved{},
+				HeldStatuses:  noHandsAreObserved{},
 				Sheets:        noSheetsAsked{},
 				Actors:        Actors,
 			},
@@ -942,7 +922,7 @@ func TestCapabilitiesAreSuppliedNeverDefaulted(t *testing.T) {
 	})
 
 	t.Run("all supplied", func(t *testing.T) {
-		err := (&Input{
+		err := (&Input{Game: rulebookGame(),
 			Machine: machine,
 			Capabilities: encounter.Capabilities{
 				Initiative:    orderAsGiven{},
@@ -950,7 +930,7 @@ func TestCapabilitiesAreSuppliedNeverDefaulted(t *testing.T) {
 				Participation: everyoneParticipates{},
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     noHandsAreObserved{},
-				Conditions:    noHandsAreObserved{},
+				HeldStatuses:  noHandsAreObserved{},
 				Sheets:        noSheetsAsked{},
 				Roller:        dice.NewRoller(),
 				Actors:        Actors,
@@ -1004,7 +984,7 @@ func TestTheSightCapabilityIsCarriedAndNeverAsked(t *testing.T) {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -1016,7 +996,7 @@ func TestTheSightCapabilityIsCarriedAndNeverAsked(t *testing.T) {
 	require.NoError(t, err)
 
 	counter := &countingSight{}
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: world.ToData(),
 		Participants: []Participant{{Character: &character.Data{
 			ID: heroID, PlayerID: "player-1", Name: "Grog", Level: 1,
@@ -1038,7 +1018,7 @@ func TestTheSightCapabilityIsCarriedAndNeverAsked(t *testing.T) {
 			Participation: everyoneParticipates{},
 			Sight:         counter,
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -1052,7 +1032,7 @@ func TestTheSightCapabilityIsCarriedAndNeverAsked(t *testing.T) {
 
 // fullInput is an input every presence check passes.
 func fullInput(machine Machine) *Input {
-	return &Input{
+	return &Input{Game: rulebookGame(),
 		Machine: machine,
 		Capabilities: encounter.Capabilities{
 			Initiative:    orderAsGiven{},
@@ -1060,7 +1040,7 @@ func fullInput(machine Machine) *Input {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,

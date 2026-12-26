@@ -8,9 +8,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -41,16 +42,39 @@ type targetStepInput struct {
 	// sheet ([applyToSheet]).
 	Apply applyDamageFunc
 
-	// Cause is what the damage taken report says dealt the damage.
-	Cause  dnd5eEvents.SaveCause
-	Roller dice.Roller
+	// Cause is what dealt the damage: the halving line of a blow halved
+	// by a save names it.
+	Cause dnd5eEvents.SaveCause
 
-	// Received records what the target received, before the report runs.
+	// Received records what the target received.
 	Received func(receivedDamage)
-	// FollowUp records each check the report came back with.
-	FollowUp func(FollowUpOutcome)
-	// Then runs after the last follow-up.
+	// Then runs once the target has taken the damage.
 	Then func(context.Context) (Step, error)
+
+	// Courier, when set, takes the blow on the statuses path
+	// ([receiveStatusDamage]): the door that delivers it is on that path.
+	// Nil takes it through the damage chains.
+	Courier *courier
+	// Attack is the profile of the attack that dealt the blow, or nil for
+	// damage no attack dealt; Mode the mode its d20 was kept by, or "".
+	// Read on the statuses path only, for the facts of the blow's events.
+	Attack *combatActions.AttackProfile
+	Mode   generic.Value
+
+	// HearHurt, when set, is how the door hears the target's hurt itself,
+	// in a hearing that can pause, after the blow is received and before
+	// Then: a concentration save asked there can stop for an offer. Nil,
+	// hurt is heard inside the target step, which cannot pause.
+	HearHurt func(ctx context.Context, at courierEvent) (Step, error)
+	// LeaveHurt, set, leaves the target's hurt to the door that called the
+	// target step directly ([courier.takeBlow]), on [receivedDamage.Hurt],
+	// to hear in a hearing that can pause: a cast's damage.
+	LeaveHurt bool
+	// DroppedPauses, set, hears dropped_to_zero in a hearing that can
+	// pause: the door freezes the blow when it stops there ([blowPaused])
+	// and lands it at the resume ([courier.resumeBlow]). Unset, it is heard
+	// sealed.
+	DroppedPauses bool
 }
 
 // damageHalving is a made save's halving: the cause whose save was made and
@@ -79,17 +103,11 @@ type receivedDamage struct {
 
 	// Applied is the sheet's own report of the application.
 	Applied *combat.ApplyDamageResult
-}
 
-// foldDamage is a strike's damage phase: one step that runs the target step
-// on this interaction's bus.
-func foldDamage(in targetStepInput) Gather {
-	return Gather{
-		name: "damage chain",
-		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-			return receiveDamage(ctx, bus, in)
-		},
-	}
+	// Hurt is the hurt hearing the blow left to its door
+	// ([targetStepInput.HearHurt]), or nil: heard already, or nothing was
+	// taken.
+	Hurt *courierEvent
 }
 
 // receiveDamage is the target step every damage source delivers through: a
@@ -106,10 +124,11 @@ func foldDamage(in targetStepInput) Gather {
 //  5. The trace ([receivedTrace]), and the refusal to apply a number it does
 //     not explain.
 //  6. The sheet applies the landing instances.
-//  7. The damage taken report, and its follow-ups.
+//  7. Then.
 //
 // The step is a fold and poses no question: a reaction that changes the damage
-// answers in a window that closes before it opens.
+// answers in a window that closes before it opens. A delivery with a Courier
+// takes the statuses path instead ([receiveStatusDamage]).
 //
 // Errors: the dealt or incoming fold failing, a halving that cannot be built
 // ([halveDamage]), an incoming fold that altered what it was handed (wrapping
@@ -118,6 +137,9 @@ func foldDamage(in targetStepInput) Gather {
 // a settlement combat refuses, or a
 // trace that does not explain the settled number ([ErrBadAction]).
 func receiveDamage(ctx context.Context, bus events.EventBus, in targetStepInput) (Step, error) {
+	if in.Courier != nil {
+		return receiveStatusDamage(ctx, in)
+	}
 	target, err := combatantFor(in.Cast, in.Dealt.TargetID)
 	if err != nil {
 		return nil, err
@@ -215,19 +237,7 @@ func receiveDamage(ctx context.Context, bus events.EventBus, in targetStepInput)
 		in.Received(received)
 	}
 
-	return reportDamage(reportDamageInput{
-		MemberID:      in.Dealt.TargetID,
-		Amount:        received.Applied.TotalDamage,
-		DamageType:    primaryDamageType(received.Instances),
-		DroppedToZero: received.Applied.PreviousHP > 0 && received.Applied.CurrentHP == 0,
-		Cause:         in.Cause,
-	}, func(reported context.Context, ups []dnd5eEvents.FollowUp) (Step, error) {
-		record := in.FollowUp
-		if record == nil {
-			record = func(FollowUpOutcome) {}
-		}
-		return runFollowUps(reported, in.Cast, ups, 0, in.Roller, record, in.Then)
-	}), nil
+	return in.Then(ctx)
 }
 
 // targetAnswerError classifies a refusal caused by a target rule's malformed

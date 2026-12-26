@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // EquipInput is one equipment change on one persisted character: equip ItemID
@@ -45,6 +46,14 @@ type EquipInput struct {
 	// member is in a fight, and whose turn it is, are the encounter's to
 	// answer and the session's to ask; this entry is told.
 	Fight *Turn
+
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]).
+	Game *status.Game
+	// NotHandedIn are holders the host affirms it cannot hand in
+	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
+	NotHandedIn []HolderNotHandedIn
 }
 
 // EquipOutput is the changed record and what the change moved.
@@ -72,6 +81,10 @@ type EquipOutput struct {
 	// Drawn are the items the change put in hand or on, in Stowed's order.
 	// One beat each, after the stows.
 	Drawn []string
+
+	// ReachDropped is every reach let go of because a holder (or a giver)
+	// was named in NotHandedIn ([Output.ReachDropped]).
+	ReachDropped []ReachDrop
 
 	// Paid is the spend profile charged to the sheet's ledger. Nil when the
 	// change cost nothing: free roam, or a change no price can see (an item
@@ -154,6 +167,8 @@ func equipOn(
 		Roller:       refusingRoller{},
 		// Strict: this entry writes the sheet back, so a dropped effect would
 		// be persisted as a deletion.
+		Game:        in.Game,
+		NotHandedIn: in.NotHandedIn,
 	})
 	if err != nil {
 		return nil, err
@@ -174,7 +189,8 @@ func equipOn(
 		return nil, fmt.Errorf("%w: %q: %w", ErrBadEquip, one.ID(), err)
 	}
 
-	out = &EquipOutput{Slot: in.Slot, Stowed: refStrings(plan.Stowed), Drawn: refStrings(plan.Drawn)}
+	out = &EquipOutput{Slot: in.Slot, Stowed: refStrings(plan.Stowed), Drawn: refStrings(plan.Drawn),
+		ReachDropped: cast.courier.reachDrops()}
 	if in.Fight != nil {
 		price, err := payForEquip(ctx, ch, in, cast)
 		if err != nil {
@@ -262,14 +278,14 @@ func payForEquip(
 }
 
 // applyEquip applies the change through the rulebook's own equip verbs.
+//
+// An unequip refuses nothing; only an equip is refused ([ErrBadEquip]).
 func applyEquip(ch *character.Character, in *EquipInput) error {
-	var err error
 	if in.ItemID == "" {
-		err = ch.UnequipItem(in.Slot)
-	} else {
-		err = ch.EquipItem(in.Slot, in.ItemID)
+		ch.UnequipItem(in.Slot)
+		return nil
 	}
-	if err != nil {
+	if err := ch.EquipItem(in.Slot, in.ItemID); err != nil {
 		return fmt.Errorf("%w: %q: %w", ErrBadEquip, ch.GetID(), err)
 	}
 	return nil

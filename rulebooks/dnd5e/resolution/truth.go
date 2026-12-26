@@ -6,7 +6,6 @@ package resolution
 import (
 	"context"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -29,14 +28,14 @@ import (
 // EVERYTHING IT INSTALLS IS DERIVED FROM WHAT THE INTERACTION ALREADY HOLDS.
 // The room is the canvas the composition compiled, the cast is the participants
 // attachAll loaded, the run is the composition itself as resolveOn reloaded it
-// from Input.World, and readiness is a function of the cast. Nothing here
+// from Input.World. Nothing here
 // reaches for a repository: a fact that needs one is a record the caller loads,
 // not a tenant of this function. A new tenant is a design decision, not a
 // pattern to follow — bring it to the design before writing it.
 //
 // DEPENDENCY ORDER IS THE DOCUMENTATION. The body is plain sequential code
-// because the order is the whole story: readiness is derived from the cast, so
-// it follows the cast, and nothing else here has an order to respect.
+// because the order is the whole story, and nothing here has an order to
+// respect beyond the cast following the sheets attachAll loaded.
 //
 // It is called AFTER attachAll, because that is the call that loads the sheets
 // and there is no cast before it. The world does not have to wait and used to
@@ -96,55 +95,5 @@ func installTruth(ctx context.Context, room spatial.Room, cast *Participants, ru
 	ctx = gamectx.WithCast(ctx, view)
 	ctx = gamectx.WithVisibility(ctx, view)
 
-	// The SIXTH registry in the family rpg-toolkit#1251 was about, installed
-	// zero times until it was wired here.
-	//
-	// gamectx.IsReactionReady fails closed by design, so every reaction
-	// condition in the rulebook has been gated behind a map nobody supplied —
-	// the opportunity attack could not fire in any real interaction, and the
-	// only reason its own suite is green is that each test installs a map by
-	// hand. That is the same shape as the barbarian who fought at base AC in
-	// every real fight, and it gets the same fix: ALWAYS PRESENT, derived
-	// here, held structurally by TestNoCodePathProducesAReadinesslessInteraction
-	// rather than by example.
-	//
-	// Free reactions are readied for everyone; costed ones are not readied at
-	// all. That is the Wave 2.11d ruling reused rather than re-derived — "free-
-	// cost reactions like OA are default-on for melee combatants, spell-cost
-	// reactions like Shield are default-off" — and it is why Shield is absent
-	// from the set below rather than present-and-false. Opting INTO a costed
-	// reaction is a decision a player makes, and this package is not where a
-	// player is asked anything.
-	ctx = gamectx.WithReactionReadiness(ctx, defaultReadiness(cast))
-
 	return ctx
-}
-
-// defaultReadiness readies every participant for every free reaction.
-//
-// The free reactions are the reactions a member has readied simply by being in
-// the interaction, because they cost nothing to hold ready.
-// [conditions.FreeReactions] is the one list, and the list is the rule rather
-// than an optimisation of it. A costed reaction — Shield burns a spell slot,
-// Uncanny Dodge burns the class feature — is not readied by existing, so adding
-// one there would silently opt every caster into spending a slot they never
-// agreed to spend.
-//
-// EVERY participant, not "every melee combatant". Whether a particular member
-// can actually take an opportunity attack is the condition's own predicate —
-// it is only seated on someone who has it, it checks its own reach, its own
-// meter and its own purse — and deciding it out here would put a rule in the
-// wiring, which is the same objection boundaryCast makes one file over.
-func defaultReadiness(cast *Participants) gamectx.ReactionReadinessMap {
-	free := conditions.FreeReactionRefs()
-	ready := make(gamectx.ReactionReadinessMap, len(cast.order))
-	for _, id := range cast.order {
-		per := make(map[string]bool, len(free))
-		for _, ref := range free {
-			per[ref] = true
-		}
-		ready[id] = per
-	}
-
-	return ready
 }

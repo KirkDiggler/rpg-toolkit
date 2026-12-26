@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -16,10 +15,9 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ActivationInput names one member using something they already carry.
@@ -86,6 +84,18 @@ type ActivationInput struct {
 	// interaction (rpg-toolkit#1427).
 	Roller dice.Roller
 
+	// ApplicationID is the link an activation's givings go under on the
+	// statuses path (activate_status.go). A status that counts rounds needs
+	// one, since a count is lapsed by its link; none of today's activations'
+	// statuses counts, so empty gives them with no link. The legacy path
+	// ignores it.
+	ApplicationID string
+
+	// Chooser answers, on the statuses path, every offer the activation's
+	// statuses make. Nil pauses the call at an offer ([Output.Posed]). The
+	// legacy path never asks.
+	Chooser StatusChooser
+
 	// cast is the CAST DOOR'S ARM, and the reason it is unexported is the
 	// reason [ContestInput.prepared] is: it is conditions already built, by
 	// the one caller in this package that can build them ([NewAction]), rather
@@ -100,82 +110,13 @@ type ActivationInput struct {
 }
 
 // preparedCast is one gateless cast's whole delivery: what ran, and the
-// conditions, healing or stabilization it delivers to its recipients.
+// healing or stabilization it delivers to its recipient.
 type preparedCast struct {
 	healing       *preparedHealing
 	stabilization *preparedStabilization
 	// source is the spell, echoed into the outcome so a caller learns what ran
 	// without parsing a declaration id.
 	source core.Ref
-
-	// conditions are built and bound before the door charges anybody.
-	conditions []preparedDelivery
-
-	// conditionSource is the kind the conditions are published as. The zero
-	// value is a spell's, which every cast says; an ability's status is a
-	// feature's ([dnd5eEvents.ConditionSourceFeature]), as Rage publishes it.
-	conditionSource dnd5eEvents.ConditionSource
-}
-
-// publishedAs is the source kind this delivery's conditions carry.
-func (p *preparedCast) publishedAs() dnd5eEvents.ConditionSource {
-	if p.conditionSource == "" {
-		return dnd5eEvents.ConditionSourceSpell
-	}
-
-	return p.conditionSource
-}
-
-// preparedDelivery is one built condition and the member it lands on.
-//
-// The recipient travels beside the condition rather than being derived from it
-// because a cast has two parties and either may receive: True Strike names a
-// creature and puts its condition on the CASTER.
-type preparedDelivery struct {
-	condition   preparedCondition
-	recipientID string
-
-	// pending is set for an effect that keeps the caster's save DC
-	// ([combatActions.CastEffect.SaveDCKey]); condition is built from it when
-	// the cast starts, because the DC is on the caster's sheet.
-	pending *pendingDelivery
-}
-
-// pendingDelivery is a condition whose configuration still needs the caster's
-// spell save DC: everything else is already bound.
-type pendingDelivery struct {
-	ref        core.Ref
-	parameters json.RawMessage
-	saveDCKey  string
-	casterID   string
-	sourceRef  string
-}
-
-// build writes the caster's spell save DC under the effect's key and builds
-// the condition, so the effect owns the number it was cast with — a ward
-// rolled against long after the cast, by whoever targets its holder, does not
-// go back to a caster who may have left (rpg-toolkit#1965).
-//
-// Errors: [ErrBadAction] when the caster is not a character in the cast or
-// its sheet has no spell save DC — a creature that cannot cast this is refused
-// at the door rather than imposing an effect with DC 0, which every save beats.
-func (p *pendingDelivery) build(cast *Participants, recipientID string) (preparedCondition, error) {
-	caster, ok := cast.Character(p.casterID)
-	if !ok {
-		return preparedCondition{}, fmt.Errorf("%w: %s keeps its caster's save DC, and %q is not a character in the cast",
-			ErrBadAction, p.sourceRef, p.casterID)
-	}
-	dc := caster.SpellSaveDC()
-	if dc <= 0 {
-		return preparedCondition{}, fmt.Errorf("%w: %s keeps its caster's save DC, and %q has none to keep",
-			ErrBadAction, p.sourceRef, p.casterID)
-	}
-	bound, err := writeParameter(p.ref, p.parameters, p.saveDCKey, dc)
-	if err != nil {
-		return preparedCondition{}, fmt.Errorf("%w: %s: %w", ErrBadAction, p.sourceRef, err)
-	}
-
-	return prepareCondition(combatActions.ConditionApplication{Ref: p.ref, Parameters: bound}, recipientID, p.sourceRef)
 }
 
 // ActivationEffectKind identifies one closed kind of fact produced while an
@@ -188,11 +129,11 @@ const (
 	// EffectStabilized records an instantaneous character stabilization.
 	EffectStabilized ActivationEffectKind = "stabilized"
 
-	// EffectConditionApplied is a condition attached to a target.
-	EffectConditionApplied ActivationEffectKind = "condition-applied"
+	// EffectStatusGiven is a held status given to a target.
+	EffectStatusGiven ActivationEffectKind = "status-given"
 
-	// EffectConditionRemoved is a condition that ended on a target.
-	EffectConditionRemoved ActivationEffectKind = "condition-removed"
+	// EffectStatusEnded is a held status that ended on a target.
+	EffectStatusEnded ActivationEffectKind = "status-ended"
 
 	// EffectCapacityGranted is capacity banked by an ability, such as Dash's movement.
 	EffectCapacityGranted ActivationEffectKind = "capacity-granted"
@@ -205,9 +146,19 @@ type ActivationEffect struct {
 	TargetID string
 	Ref      string
 	Name     string
-	Address  dnd5eEvents.ConditionAddress
+	Address  status.Address
 
-	// Detail is the instance's own detail for EffectConditionApplied.
+	// GiverID is who gave the status an [EffectStatusGiven] names,
+	// beside its Address, as [ImposedEffect.GiverID] says: the giver the
+	// status was given with, empty when nothing gave it and on the legacy
+	// condition path.
+	GiverID string
+
+	// Given is what the status an [EffectStatusGiven] names was given
+	// with, beside its Address, as [ImposedEffect.Given] says.
+	Given string
+
+	// Detail is the given status's own detail for EffectStatusGiven.
 	Detail string
 
 	// Stabilization is the authoritative result for EffectStabilized.
@@ -234,7 +185,7 @@ type ActivationEffect struct {
 //
 // Dirty sheets remain the durable rules state. Effects are the interaction
 // facts a caller cannot recover from those final sheets: a clamped heal's roll,
-// a condition that was removed, and the order in which those facts happened.
+// a status given or ended, and the order in which those facts happened.
 type ActivationOutcome struct {
 	// Ability is the ref that ran, echoed back. A caller that dispatched by
 	// selector rather than by ref gets to learn what the selector meant
@@ -250,6 +201,22 @@ type ActivationOutcome struct {
 	// Effects are the typed facts emitted on this activation's interaction bus,
 	// in publication order, followed by GrantedCapacity when one was produced.
 	Effects []ActivationEffect
+
+	// StartedOver is true on the statuses path when the status the
+	// activation gave was held already and its giving started it over
+	// (its again is replace): the holding was renewed, not ended, so no
+	// ending of it is told ([Output.Ended]); the caller starts its count
+	// over and shows its words again, as a regiving's
+	// ([GiveStatusOutcome.StartedOver]). Always false on the legacy path.
+	StartedOver bool
+
+	// WhenGiven is what the given status did when it was given, in the
+	// author's order, as a giving's ([GiveStatusOutcome.WhenGiven]): the
+	// heals done, the words and the other pieces marked
+	// [WhenGivenDone.ForCaller]. The words are the status's own, as the
+	// root compiled them. Empty when the status has none, when nothing
+	// was given, and on the legacy path.
+	WhenGiven []WhenGivenDone
 }
 
 func (ActivationOutcome) isOutcome() {}
@@ -266,33 +233,15 @@ type activationEffectCollector struct {
 	mu      sync.Mutex
 	effects []ActivationEffect
 
-	// names is what the cast's holders call the linked statuses they carry,
-	// read before anything ended. Nil names every removal by the catalogue.
-	names *endedNames
-
 	subscriptionIDs []string
 	closeOnce       sync.Once
 	closeErr        error
 }
 
-// newNamedActivationEffectCollector is the collector with the cast's linked
-// statuses already read, so a removal is named by what its holder calls it.
-func newNamedActivationEffectCollector(
-	ctx context.Context, bus events.EventBus, cast *Participants,
-) (*activationEffectCollector, error) {
-	names, err := readEndedNames(cast)
-	if err != nil {
-		return nil, err
-	}
-	collector, err := newActivationEffectCollector(ctx, bus)
-	if err != nil {
-		return nil, err
-	}
-	collector.names = names
-
-	return collector, nil
-}
-
+// newActivationEffectCollector subscribes a collector to the healing facts
+// on the bus. Statuses are told by the courier's giving, never captured off
+// the bus: nothing on the statuses path publishes a condition. Errors: a nil
+// bus, or a subscription the bus refuses.
 func newActivationEffectCollector(
 	ctx context.Context, bus events.EventBus,
 ) (*activationEffectCollector, error) {
@@ -308,27 +257,10 @@ func newActivationEffectCollector(
 	}
 	collector.subscriptionIDs = append(collector.subscriptionIDs, id)
 
-	id, err = dnd5eEvents.ConditionAppliedTopic.On(bus).Subscribe(ctx, collector.captureConditionApplied)
-	if err != nil {
-		return nil, errors.Join(
-			fmt.Errorf("activation effect collector: subscribe to condition applied: %w", err),
-			collector.Close(ctx),
-		)
-	}
-	collector.subscriptionIDs = append(collector.subscriptionIDs, id)
-
-	id, err = dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(ctx, collector.captureConditionRemoved)
-	if err != nil {
-		return nil, errors.Join(
-			fmt.Errorf("activation effect collector: subscribe to condition removed: %w", err),
-			collector.Close(ctx),
-		)
-	}
-	collector.subscriptionIDs = append(collector.subscriptionIDs, id)
-
 	return collector, nil
 }
 
+// captureHealingApplied records one healing fact with its calculation.
 func (c *activationEffectCollector) captureHealingApplied(
 	_ context.Context, event dnd5eEvents.HealingAppliedEvent,
 ) error {
@@ -378,70 +310,7 @@ func (c *activationEffectCollector) captureHealingApplied(
 	return nil
 }
 
-func (c *activationEffectCollector) captureConditionApplied(
-	_ context.Context, event dnd5eEvents.ConditionAppliedEvent,
-) error {
-	if event.Target == nil {
-		return errors.New("activation effect collector: applied condition target is required")
-	}
-	if event.Condition == nil {
-		return errors.New("activation effect collector: applied condition is required")
-	}
-
-	ref, name, err := activationConditionIdentity(event.Condition.Ref())
-	if err != nil {
-		return fmt.Errorf("activation effect collector: applied condition: %w", err)
-	}
-
-	c.append(ActivationEffect{
-		Kind: EffectConditionApplied, TargetID: event.Target.GetID(), Ref: ref, Name: name,
-		Address: conditions.ConditionAddressOf(event.Target.GetID(), event.Condition),
-		Detail:  conditions.InstanceDetailOf(event.Condition),
-	})
-	return nil
-}
-
-func (c *activationEffectCollector) captureConditionRemoved(
-	_ context.Context, event dnd5eEvents.ConditionRemovedEvent,
-) error {
-	address := dnd5eEvents.ConditionAddress{
-		MemberID: event.MemberID, ConditionRef: event.ConditionRef, SourceID: event.SourceID,
-	}
-	if _, err := core.ParseString(event.ConditionRef); err != nil {
-		return fmt.Errorf("activation effect collector: removed condition ref is invalid: %w", err)
-	}
-	canonical, name, err := c.names.identity(address)
-	if err != nil {
-		return fmt.Errorf("activation effect collector: removed condition: %w", err)
-	}
-
-	c.append(ActivationEffect{
-		Kind: EffectConditionRemoved, TargetID: event.MemberID,
-		Ref: canonical, Name: name, Reason: event.Reason,
-		Address: dnd5eEvents.ConditionAddress{
-			MemberID: event.MemberID, ConditionRef: event.ConditionRef, SourceID: event.SourceID,
-		},
-	})
-	return nil
-}
-
-func activationConditionIdentity(ref *core.Ref) (string, string, error) {
-	if ref == nil {
-		return "", "", errors.New("condition ref is required")
-	}
-
-	clone := *ref
-	if err := clone.IsValid(); err != nil {
-		return "", "", fmt.Errorf("condition ref is invalid: %w", err)
-	}
-	display, ok := conditions.DisplayFor(clone)
-	if !ok {
-		return "", "", fmt.Errorf("condition ref %s has no display catalog entry", clone.String())
-	}
-
-	return clone.String(), display.Name, nil
-}
-
+// append records one effect, in publication order.
 func (c *activationEffectCollector) append(effect ActivationEffect) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -456,35 +325,11 @@ func (c *activationEffectCollector) append(effect ActivationEffect) {
 func (c *activationEffectCollector) Effects() []ActivationEffect {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	effects := c.toldOnce(slices.Clone(c.effects))
+	effects := slices.Clone(c.effects)
 	for i := range effects {
 		effects[i].Calculation = dnd5eEvents.CloneRollCalculation(effects[i].Calculation)
 	}
 	return effects
-}
-
-// toldOnce drops the removals that tell a status a second time: one status
-// ending on one holder is one effect.
-func (c *activationEffectCollector) toldOnce(effects []ActivationEffect) []ActivationEffect {
-	var addresses []dnd5eEvents.ConditionAddress
-	for _, effect := range effects {
-		if effect.Kind == EffectConditionRemoved {
-			addresses = append(addresses, effect.Address)
-		}
-	}
-	told := map[dnd5eEvents.ConditionAddress]bool{}
-	for _, address := range c.names.once(addresses) {
-		told[address] = true
-	}
-	kept := effects[:0:0]
-	for _, effect := range effects {
-		if effect.Kind == EffectConditionRemoved && !told[effect.Address] {
-			continue
-		}
-		kept = append(kept, effect)
-	}
-
-	return kept
 }
 
 // Close revokes every subscription the collector recorded. It is idempotent,
@@ -518,20 +363,14 @@ func (c *activationEffectCollector) Close(ctx context.Context) error {
 // What it shares with [NewBoundary] is the shape that matters: attach
 // everyone, do ONE thing on the interaction's own bus, collect dirty sheets.
 //
-// # Why the bus is the whole point
+// # Why the bus still matters
 //
-// A feature does not attach its own condition. Rage builds a RagingCondition
-// and PUBLISHES it on ConditionAppliedTopic; the owner's SheetKeeper is
-// subscribed and applies it. Dodge, Disengage, Hide, Help and Reckless Attack
-// all take the same path.
-//
-// So an activation run off the bus is not an error — it is worse. The publish
-// succeeds, returns nil, and the sheet is persisted with no condition on it.
-// EffectiveAC silently falls back to base and nothing in the call stack says
-// anything happened (the shape that bit the equip path, rpg-api#842). Running
-// here means the actor was attached by [attachAll] through
-// [character.Attach], so the subscription that applies the condition is live
-// for exactly as long as the activation is.
+// A feature or combat ability gives no condition: what it gives is a
+// status ([character.ActivateAbilityOutput.Gives]), given by the courier
+// in this call. The bus carries what the sheet publishes as it acts (a
+// heal's fact, a Dodge's activation); running here means the actor was
+// attached by [attachAll], so those subscriptions are live for exactly as
+// long as the activation is.
 //
 // # It charges nothing at the door
 //
@@ -605,6 +444,8 @@ func NewActivation(in *ActivationInput) (Machine, error) {
 		observers: observers,
 		roller:    in.Roller,
 		driven:    in.Driven,
+		link:      in.ApplicationID,
+		chooser:   in.Chooser,
 	}, nil
 }
 
@@ -622,6 +463,13 @@ type activationMachine struct {
 	// cast is set for a gateless cast and nil for every activation. It is the
 	// one branch this machine takes, and it is taken in Start.
 	cast *preparedCast
+
+	// link is [ActivationInput.ApplicationID] (activate_status.go).
+	link string
+
+	// chooser is [ActivationInput.Chooser], the courier's for the
+	// activation.
+	chooser StatusChooser
 
 	// world is the loaded cast, kept at Start so a step can read what its
 	// holders call the statuses they carry.
@@ -642,41 +490,9 @@ func (m *activationMachine) Start(_ context.Context, cast *Participants) (Step, 
 	if m.cast != nil {
 		return m.startCast(cast)
 	}
-	if m.driven {
-		return m.startDriven(cast)
-	}
-
-	actor, ok := cast.Character(m.member)
-	if !ok {
-		// Named separately from "not in the cast at all" because a monster IS
-		// in the cast and still cannot be here: its abilities are driven, not
-		// declared. Its driver reaches what the driver itself decides (Disengage,
-		// Dash) through [ActivationInput.Driven] and
-		// [activationMachine.startDriven]. A described ability its stat block
-		// lets it use is not an activation at all: it takes the action door, an
-		// action definition run by [NewAction], and reaches the cast branch
-		// above (rpg-project#1231).
-		if _, isMonster := cast.Monster(m.member); isMonster {
-			return nil, fmt.Errorf("%w: %q is a monster; its abilities are driven, not declared",
-				ErrBadActivation, m.member)
-		}
-		return nil, fmt.Errorf("%w: %q is not a participant", ErrBadActivation, m.member)
-	}
-
-	if err := m.checkTargetContract(actor); err != nil {
-		return nil, err
-	}
-
-	var target core.Entity
-	if m.targetID != "" {
-		found, err := memberEntity(cast, m.targetID)
-		if err != nil {
-			return nil, err
-		}
-		target = found
-	}
-
-	return m.step(actor, target), nil
+	cast.courier.chooser = m.chooser
+	cast.courier.useRoller(m.roller)
+	return m.statusStart(cast)
 }
 
 // checkTargetContract enforces what ActivationInput.TargetID promises: required
@@ -726,119 +542,23 @@ func (m *activationMachine) checkTargetContract(actor *character.Character) erro
 	return nil
 }
 
-// step is the one thing this machine does.
-//
-// A Gather rather than a new Step kind: "do this on the bus and hand me the
-// next step" is what Gather already means, and adding a case against one
-// example is the mistake this package's own step vocabulary keeps refusing to
-// make.
-func (m *activationMachine) step(actor *character.Character, target core.Entity) Step {
-	return Gather{
-		name: fmt.Sprintf("activate %s for %s", m.ability.String(), m.member),
-		run: func(ctx context.Context, bus events.EventBus) (next Step, err error) {
-			// Subscribe after every participant is attached but before the
-			// ability publishes. This bus exists for this Resolve call alone,
-			// so the collector cannot observe another interaction's facts.
-			collector, err := newNamedActivationEffectCollector(ctx, bus, m.world)
-			if err != nil {
-				return nil, fmt.Errorf("activate %s for %q: collect effects: %w",
-					m.ability.String(), m.member, err)
-			}
-			defer func() {
-				if closeErr := collector.Close(ctx); closeErr != nil {
-					next = nil
-					err = errors.Join(err,
-						fmt.Errorf("activate %s for %q: close effect collector: %w",
-							m.ability.String(), m.member, closeErr))
-				}
-			}()
-
-			out, err := actor.ActivateAbility(ctx, &character.ActivateAbilityInput{
-				AbilityRef:                 m.ability,
-				TargetID:                   m.targetID,
-				Target:                     target,
-				ObserverPassivePerceptions: m.observers,
-				Roller:                     m.roller,
-			})
-			if err != nil {
-				return nil, fmt.Errorf("activate %s for %q: %w", m.ability.String(), m.member, err)
-			}
-
-			// THE TRANSLATION, and it happens here rather than three layers
-			// up. The sheet answers a refusal as (output{Success:false}, nil):
-			// "not in combat", "unknown ability", "no rage charges left", and
-			// every feature's own precondition come back as a SUCCESSFUL call
-			// carrying a false. A machine that returned Done on that would
-			// hand its caller a finished interaction that did nothing, and the
-			// dirty sheets would be saved to prove it.
-			//
-			// Distinct sentinel from ErrBadActivation for ErrCannotPay's
-			// reason: one is an actor who cannot do this right now and wants a
-			// different verb, the other is content or wiring being wrong and
-			// wants a developer. A single sentinel would send the first one
-			// looking at the wrong sheet.
-			if !out.Success {
-				return nil, fmt.Errorf("%w: %s", ErrActivationRefused, out.Error)
-			}
-
-			effects := collector.Effects()
-			if out.GrantedCapacity != "" {
-				// Capacity is returned as a value rather than published. It follows
-				// every bus fact because those facts happened during activation.
-				effects = append(effects, ActivationEffect{
-					Kind: EffectCapacityGranted, TargetID: m.member,
-					Description: out.GrantedCapacity,
-				})
-			}
-
-			return Done{Outcome: ActivationOutcome{
-				Ability:         m.ability.String(),
-				GrantedCapacity: out.GrantedCapacity,
-				Effects:         effects,
-			}}, nil
-		},
-	}
-}
-
-// startDriven is the driven arm's preflight: the activator must be a monster in
-// the cast, and the ability must be one this arm knows how to land.
-//
-// # It mirrors the player arm, it does not replace it
-//
-// The player arm asks the character's sheet to ActivateAbility, and the
-// ability spends the character's economy and publishes its condition. A
-// monster has no sheet method for it, and its price is charged at the door,
-// before this arm runs (2026-11-26, rpg-project#1131), so this arm does the one
-// thing left: it publishes the SAME condition the player's ability publishes,
-// on this interaction's bus, through the monster side of the cast. It charges
-// nothing itself and never sees the price.
-//
-// # The abilities it knows are a closed list
-//
-// Disengage and Dash are the two. Disengage landed first, because Nimble
-// Escape's Disengage was the first use case (rpg-toolkit#2032); Dash joined on
-// 2026-11-27 (rpg-project#1207), a run paid at the door that lands nothing on
-// the sheet. Anything else is refused by name — fail closed: a
-// driven Hide routed through some other arm, or silently landing nothing,
-// would report success for an interaction that did not happen. The next
-// driven ability (Hide, Aggressive, Rampage…) adds its case here.
+// startDriven is the driven arm for every ability but Disengage, which
+// gives its status ([activationMachine.statusStartDriven]): the activator
+// must be a monster in the cast, and the ability one this arm knows. Dash
+// is the one it knows, a run paid at the door that lands nothing on the
+// sheet (2026-11-27, rpg-project#1207). Anything else is refused by name —
+// fail closed: a driven Hide silently landing nothing would report success
+// for an interaction that did not happen.
 func (m *activationMachine) startDriven(cast *Participants) (Step, error) {
 	if _, isCharacter := cast.Character(m.member); isCharacter {
 		return nil, fmt.Errorf("%w: %q is a character; characters declare, and a driven activation is a monster's",
 			ErrBadActivation, m.member)
 	}
-	mon, ok := cast.Monster(m.member)
-	if !ok {
+	if _, ok := cast.Monster(m.member); !ok {
 		return nil, fmt.Errorf("%w: %q is not a participant", ErrBadActivation, m.member)
 	}
 
 	switch m.ability.String() {
-	case refs.CombatAbilities.Disengage().String():
-		if m.targetID != "" {
-			return nil, fmt.Errorf("%w: %s takes no target, but %q was named",
-				ErrBadActivation, m.ability.String(), m.targetID)
-		}
-		return m.drivenStep(cast, mon, conditions.NewDisengagingCondition(mon.GetID())), nil
 	case refs.CombatAbilities.Dash().String():
 		if m.targetID != "" {
 			return nil, fmt.Errorf("%w: %s takes no target, but %q was named",
@@ -866,61 +586,6 @@ func (m *activationMachine) startDriven(cast *Participants) (Step, error) {
 	}
 }
 
-// drivenStep lands one built condition on a monster, inside the collector
-// every activation result travels through, so the outcome is the player arm's
-// shape: the ability's ref echoed back and the condition facts in publication
-// order.
-//
-// It goes through [publishCondition], the cast arm's landing, rather than a
-// bare publish, for rpg-toolkit#1946: the character keeper replaces a
-// condition already at the same address before applying a new one, and the
-// monster keeper does not. publishCondition's replaceSameAddress supplies that
-// rule here, so a second driven Disengage in a turn replaces the first exactly
-// as a player's second Disengage does — a "replaced" removal, then the
-// application — instead of stacking two instances on the sheet.
-//
-// The source is [dnd5eEvents.ConditionSourceCombatAbility], the one the
-// player's Disengage publishes with. Its DisengageActivated telemetry is NOT
-// published: that event names a CharacterID, and the composition already
-// tells the beat (encounter's activated beat, rpg-toolkit#2036).
-func (m *activationMachine) drivenStep(
-	cast *Participants, mon core.Entity, condition dnd5eEvents.ConditionBehavior,
-) Step {
-	return Gather{
-		name: fmt.Sprintf("driven %s for %s", m.ability.String(), m.member),
-		run: func(ctx context.Context, bus events.EventBus) (next Step, err error) {
-			collector, err := newNamedActivationEffectCollector(ctx, bus, cast)
-			if err != nil {
-				return nil, fmt.Errorf("driven %s for %q: collect effects: %w",
-					m.ability.String(), m.member, err)
-			}
-			defer func() {
-				if closeErr := collector.Close(ctx); closeErr != nil {
-					next = nil
-					err = errors.Join(err,
-						fmt.Errorf("driven %s for %q: close effect collector: %w",
-							m.ability.String(), m.member, closeErr))
-				}
-			}()
-
-			landing := preparedCondition{
-				declaration: combatActions.ConditionApplication{Ref: *condition.Ref()},
-				behavior:    condition,
-			}
-			if _, err := publishCondition(
-				ctx, bus, cast, landing, mon, dnd5eEvents.ConditionSourceCombatAbility,
-			); err != nil {
-				return nil, fmt.Errorf("driven %s for %q: %w", m.ability.String(), m.member, err)
-			}
-
-			return Done{Outcome: ActivationOutcome{
-				Ability: m.ability.String(),
-				Effects: collector.Effects(),
-			}}, nil
-		},
-	}
-}
-
 // memberEntity finds one member of the cast as an entity, character or monster.
 //
 // Help is the only one of the seven that takes a target, and it aids an ally —
@@ -942,23 +607,6 @@ func memberEntity(cast *Participants, id string) (core.Entity, error) {
 // cast before anything is published or paid for, which is the same reason the
 // activation path looks its actor up here.
 func (m *activationMachine) startCast(cast *Participants) (Step, error) {
-	recipients := make([]core.Entity, len(m.cast.conditions))
-	for index, delivery := range m.cast.conditions {
-		if delivery.pending != nil {
-			built, err := delivery.pending.build(cast, delivery.recipientID)
-			if err != nil {
-				return nil, err
-			}
-			m.cast.conditions[index].condition = built
-		}
-		recipient, err := cast.entity(delivery.recipientID)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s delivers to %q: %w",
-				ErrBadActivation, m.cast.source.String(), delivery.recipientID, err)
-		}
-		recipients[index] = recipient
-	}
-
 	noEffect := ""
 	if m.cast.stabilization != nil {
 		if err := m.cast.stabilization.prepare(cast); err != nil {
@@ -972,7 +620,7 @@ func (m *activationMachine) startCast(cast *Participants) (Step, error) {
 			return nil, err
 		}
 	}
-	return m.deliverCast(cast, recipients, noEffect), nil
+	return m.deliverCast(cast, noEffect), nil
 }
 
 // deliverCast applies what the cast delivers, inside the collector every
@@ -980,22 +628,13 @@ func (m *activationMachine) startCast(cast *Participants) (Step, error) {
 // Instantaneous stabilization contributes its authoritative returned fact
 // directly; it does not manufacture a healing or death-save event.
 //
-// ONE Gather for the whole delivery, not one per condition, and the collector
-// is the reason: it is opened and closed around the publishes, so the effects
-// it captures are this cast's in publication order. A Gather per condition
-// would give each its own collector and split one cast's record across several.
-//
-// # The source says a spell did it, and the condition says which one
-//
-// [dnd5eEvents.ConditionSourceSpell] is the KIND, and it is all the event
-// carries: WHICH spell travels with the condition itself, as the source ref it
-// was built with. That is the split raging already makes between "a feature
-// applied this" and "the feature was Rage".
-func (m *activationMachine) deliverCast(cast *Participants, recipients []core.Entity, noEffect string) Step {
+// The collector is opened and closed around the delivery, so the effects it
+// captures are this cast's in publication order.
+func (m *activationMachine) deliverCast(cast *Participants, noEffect string) Step {
 	return Gather{
 		name: fmt.Sprintf("cast %s for %s", m.cast.source.String(), m.member),
 		run: func(ctx context.Context, bus events.EventBus) (next Step, err error) {
-			collector, collectErr := newNamedActivationEffectCollector(ctx, bus, cast)
+			collector, collectErr := newActivationEffectCollector(ctx, bus)
 			if collectErr != nil {
 				return nil, fmt.Errorf("cast %s for %q: collect effects: %w",
 					m.cast.source.String(), m.member, collectErr)
@@ -1020,15 +659,6 @@ func (m *activationMachine) deliverCast(cast *Participants, recipients []core.En
 					return nil, err
 				}
 				collector.append(fact)
-			}
-
-			for index, delivery := range m.cast.conditions {
-				if _, publishErr := publishCondition(
-					ctx, bus, cast, delivery.condition, recipients[index], m.cast.publishedAs(),
-				); publishErr != nil {
-					return nil, fmt.Errorf("cast %s for %q: %w",
-						m.cast.source.String(), m.member, publishErr)
-				}
 			}
 
 			return Done{Outcome: ActivationOutcome{

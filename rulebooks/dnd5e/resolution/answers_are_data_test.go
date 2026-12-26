@@ -74,6 +74,16 @@ func TestEntriesReturnAnswersNotSheets(t *testing.T) {
 	}
 }
 
+// allowedRuntimeFields are the fields this walk does not go into, and the
+// reason each is safe anyway, keyed by the field path the walk reports.
+var allowedRuntimeFields = map[string]string{
+	// monster.Data's game to read its statuses in (monster.Data.ReadStatusesIn):
+	// unexported, so a caller can neither read it nor encode it (JSON skips
+	// it), runtime only and never set on a sheet this package hands back —
+	// a dirty monster is its sheet's ToData, which does not carry it.
+	"DirtyMonsters.statusGame": "runtime only, unexported, never serialized",
+}
+
 // allowedInterfaceFields are the interface-typed fields this walk may not see
 // through, and the reason each is safe anyway. Keyed by the field path the walk
 // reports.
@@ -81,6 +91,11 @@ func TestEntriesReturnAnswersNotSheets(t *testing.T) {
 // Every entry is a promise a human made and the compiler cannot keep, so each
 // one says what it is resting on.
 var allowedInterfaceFields = map[string]string{
+	// A projection's refused attack carries the error a strike with it is
+	// refused with: today only a *status.UseConflict (wrapped), whose fields
+	// are the conflicting statuses' titles and dice, strings the player
+	// reads. An error, never a sheet.
+	"Unavailable.Reason": "a refused attack's error: a status.UseConflict's titles; words, not a sheet",
 	// A creature's machine (mind/machine) rides the world it stands in: its
 	// recipe's bag, a guard's compared value and a set act's value are the
 	// machine's SCALARS — bool, int or string, refused otherwise when the
@@ -104,14 +119,56 @@ var allowedInterfaceFields = map[string]string{
 	"World.Reserve.Recipe.Bag":                                                             "mind/machine scalar: bool, int or string; world data, not a sheet",
 	"World.Reserve.Recipe.States.Transitions.When.Fact.Value":                              "mind/machine scalar: bool, int or string; world data, not a sheet",
 	"World.Reserve.Recipe.States.Transitions.Do.Set.Value":                                 "mind/machine scalar: bool, int or string; world data, not a sheet",
-	"DirtyMonsters.Actions.Cast.Attack.OnHit.Save.DC":                                      "sealed in saves; same declarative DC as a direct attack rider",
-	"DirtyCharacters.Actions.Cast.Attack.OnHit.Save.DC":                                    "sealed in saves; same declarative DC as a direct attack rider",
-	"Actions.Effect.Condition.Save.DC":                                                     "sealed in saves; and always absent: an effect on its user is not saved against (actions.EffectProfile.Validate refuses a Save)",
-	"DirtyMonsters.Actions.Effect.Condition.Save.DC":                                       "sealed in saves; and always absent: an effect on its user is not saved against (actions.EffectProfile.Validate refuses a Save)",
+	// A site's status grant (encounter.StatusGrant) carries what its giving
+	// fills the status's holes with: today place, the region a relocating
+	// status sets its holder down in. The encounter refuses a value JSON
+	// cannot write and carries it unread (C1).
+	"World.Members.Options.Grants.Consequence.ApplyStatus.With": "a site's status grant's With (encounter.StatusGrant): the holes its giving fills by name, today place, a region id; the encounter refuses a value JSON cannot write and carries it unread; world data, not a sheet",
+	"World.Members.Outcomes.ApplyStatus.With":                   "a site's status grant's With (encounter.StatusGrant): the holes its giving fills by name, today place, a region id; the encounter refuses a value JSON cannot write and carries it unread; world data, not a sheet",
+	"World.Members.RoleOutcomes.ApplyStatus.With":               "a site's status grant's With (encounter.StatusGrant): the holes its giving fills by name, today place, a region id; the encounter refuses a value JSON cannot write and carries it unread; world data, not a sheet",
+	"World.Reserve.Options.Grants.Consequence.ApplyStatus.With": "a site's status grant's With (encounter.StatusGrant): the holes its giving fills by name, today place, a region id; the encounter refuses a value JSON cannot write and carries it unread; world data, not a sheet",
+	"World.Reserve.Outcomes.ApplyStatus.With":                   "a site's status grant's With (encounter.StatusGrant): the holes its giving fills by name, today place, a region id; the encounter refuses a value JSON cannot write and carries it unread; world data, not a sheet",
+	"World.Reserve.RoleOutcomes.ApplyStatus.With":               "a site's status grant's With (encounter.StatusGrant): the holes its giving fills by name, today place, a region id; the encounter refuses a value JSON cannot write and carries it unread; world data, not a sheet",
+	// A description's status givings (actions.StatusGiving) carry the
+	// numbers and words the description knows, read back as JSON values.
+	"Actions.Attack.OnHitStatuses.With":                      "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Cast.Attack.OnHitStatuses.With":                 "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Cast.Effects.Status.With":                       "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Cast.Area.Place.Status.With":                    "a cast place's status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Cast.Effects.WithByOption":                      "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Cast.Concentrating.With":                        "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Cast.Lasting.With":                              "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Effect.Status.With":                             "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Attack.OnHitStatuses.With":        "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Cast.Attack.OnHitStatuses.With":   "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Cast.Effects.Status.With":         "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Cast.Area.Place.Status.With":      "a cast place's status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Cast.Effects.WithByOption":        "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Cast.Concentrating.With":          "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Cast.Lasting.With":                "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyMonsters.Actions.Effect.Status.With":               "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyCharacters.Actions.Attack.OnHitStatuses.With":      "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyCharacters.Actions.Cast.Attack.OnHitStatuses.With": "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyCharacters.Actions.Cast.Effects.Status.With":       "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyCharacters.Actions.Cast.Effects.WithByOption":      "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyCharacters.Actions.Cast.Concentrating.With":        "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyCharacters.Actions.Cast.Lasting.With":              "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"DirtyCharacters.Actions.Effect.Status.With":             "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
+	"Actions.Effect.Condition.Save.DC":                       "sealed in saves; and always absent: an effect on its user is not saved against (actions.EffectProfile.Validate refuses a Save)",
+	"DirtyMonsters.Actions.Effect.Condition.Save.DC":         "sealed in saves; and always absent: an effect on its user is not saved against (actions.EffectProfile.Validate refuses a Save)",
 	// Preflight's refusal causes are prose — they exist to be read by a person
 	// deciding which offer row is dead and why. A sheet smuggled behind an
 	// error would have to survive the entry's own construction, and Preflight
 	// builds these from attachAll's returned error and nothing else.
+	// A saved status's filled holes are the JSON values its author's words
+	// take (status.Data.With: strings, numbers, lists and objects as JSON
+	// decodes them); the status package fills them into the status's text
+	// and Decode refuses anything else when the status is given or loaded.
+	// Reached through a dirty RECORD going back to be persisted.
+	"DirtyCharacters.Statuses.With": "status hole values as JSON decodes them; a record, not an answer",
+	"DirtyMonsters.Statuses.With":   "status hole values as JSON decodes them; a record, not an answer",
+	"DirtyPlaces.Statuses.With":     "status hole values as JSON decodes them; a place's record, not an answer",
+
 	"Unreadable.Reason": "refusal causes are prose, built only from attachAll's error",
 
 	// A monster's saving-throw DC is a SEALED interface in the saves package:
@@ -120,8 +177,8 @@ var allowedInterfaceFields = map[string]string{
 	// package that holds no sheets. Reached through DirtyMonsters, which is a
 	// RECORD going back to be persisted: records crossing outward is the shape
 	// R3 asks for, not what D11 forbids.
-	"DirtyMonsters.Actions.Attack.OnHit.Save.DC":   "sealed in saves; reached through a record, not an answer",
-	"DirtyCharacters.Actions.Attack.OnHit.Save.DC": "sealed in saves; reached through a record, not an answer",
+	"DirtyMonsters.Actions.Attack.OnHitSave.DC":      "sealed in saves; reached through a record, not an answer",
+	"DirtyMonsters.Actions.Cast.Attack.OnHitSave.DC": "sealed in saves; reached through a record, not an answer",
 
 	// A cast's gate holds the same sealed DC, reached the same way: the cast
 	// profile is a second arm on the same Definition, so a definition sitting
@@ -132,9 +189,9 @@ var allowedInterfaceFields = map[string]string{
 	// ProjectCharacter answers every attack definition the character can make,
 	// the way a monster's Actions do. The same sealed saves DC sits behind the
 	// same Definition, and a definition is declarative data that holds no sheet.
-	"Actions.Attack.OnHit.Save.DC":      "sealed in saves; a projected definition is the same declarative data a monster carries",
-	"Actions.Cast.Attack.OnHit.Save.DC": "sealed in saves; a projected definition is the same declarative data a monster carries",
-	"Actions.Cast.Save.DC":              "sealed in saves; a projected definition is the same declarative data a monster carries",
+	"Actions.Cast.Save.DC":             "sealed in saves; a projected definition is the same declarative data a monster carries",
+	"Actions.Attack.OnHitSave.DC":      "sealed in saves; an on-hit save is the same declarative gate as an on-hit rider's",
+	"Actions.Cast.Attack.OnHitSave.DC": "sealed in saves; an on-hit save is the same declarative gate as an on-hit rider's",
 
 	// Resolve's outcome is a SEALED interface: isOutcome() is unexported, so
 	// only this package can implement it. That does not make it invisible, it
@@ -194,10 +251,12 @@ var outcomeTypes = []reflect.Type{
 	reflect.TypeOf(ActivationOutcome{}),
 	reflect.TypeOf(BoundaryOutcome{}),
 	reflect.TypeOf(CastOutcome{}),
+	reflect.TypeOf(ClosePlaceOutcome{}),
 	reflect.TypeOf(ContestOutcome{}),
 	reflect.TypeOf(ObeyOutcome{}),
 	reflect.TypeOf(GiveStatusOutcome{}),
 	reflect.TypeOf(SequenceOutcome{}),
+	reflect.TypeOf(StandUpOutcome{}),
 	reflect.TypeOf(StrikeOutcome{}),
 }
 
@@ -307,7 +366,11 @@ func serializableTypesIn(t reflect.Type, onPath map[reflect.Type]bool, path []st
 		var found []string
 		for i := 0; i < t.NumField(); i++ {
 			field := t.Field(i)
-			found = append(found, serializableTypesIn(field.Type, onPath, append(path, field.Name))...)
+			at := append(path, field.Name)
+			if _, ok := allowedRuntimeFields[pathOf(at)]; ok {
+				continue
+			}
+			found = append(found, serializableTypesIn(field.Type, onPath, at)...)
 		}
 
 		return found

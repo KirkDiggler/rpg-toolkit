@@ -13,7 +13,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -22,7 +21,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -31,6 +29,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -95,7 +94,7 @@ func (s *HoldOutSuite) camp() *encounter.Encounter {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -121,9 +120,6 @@ func (s *HoldOutSuite) turn(enc *encounter.Encounter) {
 
 // rogue is a level-1 rogue carrying Sneak Attack, as the sheet persists it.
 func (s *HoldOutSuite) rogue() *character.Data {
-	sneak, err := conditions.NewSneakAttackCondition(conditions.SneakAttackInput{MemberID: holdOutRogue}).ToJSON()
-	s.Require().NoError(err)
-
 	return &character.Data{
 		ID: holdOutRogue, PlayerID: "player-rogue", Name: "Rook", Level: 1, ClassID: classes.Rogue, RaceID: races.Human,
 		AbilityScores: shared.AbilityScores{
@@ -131,7 +127,7 @@ func (s *HoldOutSuite) rogue() *character.Data {
 			abilities.INT: 10, abilities.WIS: 12, abilities.CHA: 10,
 		},
 		HitPoints: 10, MaxHitPoints: 10, ProficiencyBonus: 2,
-		Conditions: []json.RawMessage{sneak},
+		Statuses: []status.Data{{ID: "sneak_attack"}},
 	}
 }
 
@@ -151,9 +147,7 @@ func (s *HoldOutSuite) ally() *character.Data {
 // raider is a wolf carrying Pack Tactics, as the sheet persists it.
 func (s *HoldOutSuite) raider(id string) *monster.Data {
 	data := monsters.NewWolf(id).ToData()
-	pack, err := conditions.PackTactics(id).ToJSON()
-	s.Require().NoError(err)
-	data.Conditions = append(data.Conditions, pack)
+	data.Statuses = append(data.Statuses, status.Data{ID: "pack_tactics"})
 
 	return data
 }
@@ -198,7 +192,7 @@ func bite() combatActions.Definition {
 
 // resolve runs one strike on the given world with the whole camp in the cast.
 func (s *HoldOutSuite) resolve(world encounter.EncounterData, strike *StrikeInput) StrikeOutcome {
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: world,
 		Participants: []Participant{
 			{Character: s.rogue()}, {Character: s.ally()},
@@ -210,7 +204,7 @@ func (s *HoldOutSuite) resolve(world encounter.EncounterData, strike *StrikeInpu
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Driver:        passDriver{},
 			Roller:        strike.Roller,
@@ -228,7 +222,7 @@ func (s *HoldOutSuite) resolve(world encounter.EncounterData, strike *StrikeInpu
 // sneakAttackFired reports whether the outcome carries Sneak Attack's damage.
 func sneakAttackFired(outcome StrikeOutcome) bool {
 	for _, component := range outcome.DamageComponents {
-		if component.Roll.Source.Ref != nil && component.Roll.Source.Ref.String() == refs.Conditions.SneakAttack().String() {
+		if component.Roll.Source.Ref != nil && component.Roll.Source.Ref.String() == status.RefOf("sneak_attack").String() {
 			return true
 		}
 	}
@@ -239,8 +233,15 @@ func sneakAttackFired(outcome StrikeOutcome) bool {
 // packTacticsFired reports whether the attack folded with Pack Tactics'
 // advantage.
 func packTacticsFired(outcome StrikeOutcome) bool {
-	for _, source := range outcome.Folded.AdvantageSources {
-		if source.SourceRef != nil && source.SourceRef.String() == refs.MonsterTraits.PackTactics().String() {
+	if outcome.Calculation == nil || len(outcome.Calculation.Components) == 0 {
+		return false
+	}
+	die := outcome.Calculation.Components[0].Dice
+	if die == nil || die.Keep == nil {
+		return false
+	}
+	for _, granted := range die.Keep.Granted {
+		if granted.Ref != nil && granted.Ref.String() == status.RefOf("pack_tactics").String() {
 			return true
 		}
 	}
@@ -317,7 +318,7 @@ func (s *HoldOutSuite) TestPackTacticsCountsARaiderAsAnAllyBeforeAndAfterTheFlip
 		s.Require().NotNil(die.Keep)
 		s.Equal(dnd5eEvents.KeepAdvantage, die.Keep.Rule)
 		s.Require().Len(die.Keep.Granted, 1)
-		s.Equal(refs.MonsterTraits.PackTactics().String(), die.Keep.Granted[0].Ref.String())
+		s.Equal(status.RefOf("pack_tactics").String(), die.Keep.Granted[0].Ref.String())
 		s.NotEmpty(die.Keep.Granted[0].SourceID, "a rule nobody brought is refused before the roll")
 		s.Len(die.KeptIndices, 1)
 		s.Empty(roller.script, "%v", roller.calls)

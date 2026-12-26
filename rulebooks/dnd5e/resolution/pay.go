@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // PayInput is one cost charged to one character or monster, with no machine.
@@ -29,6 +30,12 @@ type PayInput struct {
 	// whoever keeps up a status or spell on the payer (the cleric whose Bless
 	// the payer carries) must stand here, or the status has no live owner and
 	// the payment is refused (ErrBadParticipant). [CanPay] takes the same.
+	//
+	// There is no NotHandedIn beside it, as there is on every door that can
+	// end a link ([Input.NotHandedIn]): a payment spends the sheet's slots
+	// and pools and the Budget ([combat.Pay]), never a status's own counts,
+	// and asks the statuses nothing, so no status ends in it and no reach is
+	// released.
 	Others []Participant
 
 	// Cost is the price, compiled above this package exactly as the door's.
@@ -40,6 +47,11 @@ type PayInput struct {
 	// [Input.Budget]: an item's or a game's own count. Nil pays from the sheet
 	// alone.
 	Budget combat.PoolSource
+
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]).
+	Game *status.Game
 }
 
 // PayOutput is what a payment changed.
@@ -75,11 +87,10 @@ func Pay(ctx context.Context, in *PayInput) (*PayOutput, error) {
 	if err := in.Cost.validate(); err != nil {
 		return nil, err
 	}
-
 	surf := newSurface(events.NewEventBus())
 	// The same attach every roll of a skill starts from: the payer, and
 	// whoever is handed in beside them.
-	attached, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others)
+	attached, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others, in.Game, nil, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -110,7 +110,7 @@ func (s *EquipTestSuite) TestAStowWithTheActionSpentIsUnaffordableAndReturnsNoRe
 	before, err := json.Marshal(input)
 	s.Require().NoError(err)
 
-	out, err := Equip(s.ctx, &EquipInput{
+	out, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 		Character: input, Slot: character.SlotMainHand, Fight: eqThisTurn(),
 	})
 
@@ -125,7 +125,7 @@ func (s *EquipTestSuite) TestAStowWithTheActionSpentIsUnaffordableAndReturnsNoRe
 // §3 done-when: a costed stow pays exactly the profile — one action, and the
 // object interaction untouched.
 func (s *EquipTestSuite) TestACostedStowPaysExactlyOneAction() {
-	out, err := Equip(s.ctx, &EquipInput{
+	out, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 		Character: s.inFight(character.EquipmentSlots{character.SlotMainHand: eqLongsword}, 1),
 		Slot:      character.SlotMainHand,
 		Fight:     eqThisTurn(),
@@ -152,7 +152,7 @@ func (s *EquipTestSuite) TestACostedStowPaysExactlyOneAction() {
 // §3 done-when: a costed draw pays exactly the profile — one object
 // interaction, and the action untouched.
 func (s *EquipTestSuite) TestACostedDrawPaysExactlyOneInteraction() {
-	out, err := Equip(s.ctx, &EquipInput{
+	out, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 		Character: s.inFight(character.EquipmentSlots{}, 1),
 		Slot:      character.SlotMainHand,
 		ItemID:    eqLongsword,
@@ -177,7 +177,7 @@ func (s *EquipTestSuite) TestACostedDrawPaysExactlyOneInteraction() {
 // A swap is both, charged together: the stow's action and the draw's
 // interaction.
 func (s *EquipTestSuite) TestACostedSwapPaysTheActionAndTheInteraction() {
-	out, err := Equip(s.ctx, &EquipInput{
+	out, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 		Character: s.inFight(character.EquipmentSlots{character.SlotMainHand: eqHandaxe}, 1),
 		Slot:      character.SlotMainHand,
 		ItemID:    eqLongsword,
@@ -197,7 +197,7 @@ func (s *EquipTestSuite) TestACostedSwapPaysTheActionAndTheInteraction() {
 // The door readies the sheet for the fight's turn BEFORE it prices: a bank
 // spent on an earlier turn is full again, so the stow is affordable.
 func (s *EquipTestSuite) TestAnEarlierTurnsSpentBankIsRefreshedBeforeThePrice() {
-	out, err := Equip(s.ctx, &EquipInput{
+	out, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 		Character: s.inFight(character.EquipmentSlots{character.SlotMainHand: eqLongsword}, 0),
 		Slot:      character.SlotMainHand,
 		Fight:     &Turn{Number: equipTurn + 1, Speed: 30},
@@ -213,7 +213,7 @@ func (s *EquipTestSuite) TestAnEarlierTurnsSpentBankIsRefreshedBeforeThePrice() 
 // its own name, not as a malformed request; the same change in free roam is
 // legal.
 func (s *EquipTestSuite) TestArmourInAFightIsRefusedUnderItsOwnName() {
-	out, err := Equip(s.ctx, &EquipInput{
+	out, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 		Character: s.inFight(character.EquipmentSlots{}, 1),
 		Slot:      character.SlotArmor,
 		ItemID:    eqChainMail,
@@ -224,7 +224,7 @@ func (s *EquipTestSuite) TestArmourInAFightIsRefusedUnderItsOwnName() {
 	s.Require().NotErrorIs(err, ErrCannotPay)
 	s.Require().Nil(out)
 
-	roam, err := Equip(s.ctx, &EquipInput{
+	roam, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 		Character: s.fighter(character.EquipmentSlots{}),
 		Slot:      character.SlotArmor,
 		ItemID:    eqChainMail,
@@ -239,7 +239,7 @@ func (s *EquipTestSuite) TestArmourInAFightIsRefusedUnderItsOwnName() {
 // Free roam is charged nothing and still applies: no price, no economy
 // invented, and the hands named for the beats.
 func (s *EquipTestSuite) TestFreeRoamChargesNothingAndApplies() {
-	out, err := Equip(s.ctx, &EquipInput{
+	out, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 		Character: s.fighter(character.EquipmentSlots{character.SlotMainHand: eqHandaxe}),
 		Slot:      character.SlotMainHand,
 		ItemID:    eqLongsword,
@@ -256,7 +256,7 @@ func (s *EquipTestSuite) TestFreeRoamChargesNothingAndApplies() {
 // Free roam, even with the stored action spent: nothing is priced, so nothing
 // can be unaffordable.
 func (s *EquipTestSuite) TestFreeRoamIgnoresASpentBank() {
-	out, err := Equip(s.ctx, &EquipInput{
+	out, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 		Character: s.inFight(character.EquipmentSlots{character.SlotMainHand: eqLongsword}, 0),
 		Slot:      character.SlotMainHand,
 	})
@@ -322,13 +322,13 @@ func (s *EquipTestSuite) TestFreeRoamNamesTheSameHandsAsTheFightsPrice() {
 
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
-			fight, err := Equip(s.ctx, &EquipInput{
+			fight, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 				Character: s.inFight(tc.hands, 2),
 				Slot:      tc.slot, ItemID: tc.itemID, Fight: eqThisTurn(),
 			})
 			s.Require().NoError(err)
 
-			roam, err := Equip(s.ctx, &EquipInput{
+			roam, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 				Character: s.fighter(tc.hands),
 				Slot:      tc.slot, ItemID: tc.itemID,
 			})
@@ -351,19 +351,19 @@ func (s *EquipTestSuite) TestRequestsTheSheetCannotMakeAreBadEquip() {
 	})
 
 	s.Run("no character", func() {
-		out, err := Equip(s.ctx, &EquipInput{Slot: character.SlotMainHand})
+		out, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(), Slot: character.SlotMainHand})
 		s.Require().ErrorIs(err, ErrBadParticipant)
 		s.Require().Nil(out)
 	})
 
 	s.Run("no slot", func() {
-		out, err := Equip(s.ctx, &EquipInput{Character: s.fighter(character.EquipmentSlots{})})
+		out, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(), Character: s.fighter(character.EquipmentSlots{})})
 		s.Require().ErrorIs(err, ErrBadEquip)
 		s.Require().Nil(out)
 	})
 
 	s.Run("an item not carried, free roam", func() {
-		out, err := Equip(s.ctx, &EquipInput{
+		out, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 			Character: s.fighter(character.EquipmentSlots{}),
 			Slot:      character.SlotMainHand, ItemID: "rapier",
 		})
@@ -372,7 +372,7 @@ func (s *EquipTestSuite) TestRequestsTheSheetCannotMakeAreBadEquip() {
 	})
 
 	s.Run("an item not carried, in a fight", func() {
-		out, err := Equip(s.ctx, &EquipInput{
+		out, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 			Character: s.inFight(character.EquipmentSlots{}, 1),
 			Slot:      character.SlotMainHand, ItemID: "rapier", Fight: eqThisTurn(),
 		})
@@ -385,7 +385,7 @@ func (s *EquipTestSuite) TestRequestsTheSheetCannotMakeAreBadEquip() {
 // The first act of a fight can be an equip: a sheet with no stored economy
 // starts the turn, and the draw costs the turn's object interaction.
 func (s *EquipTestSuite) TestAFirstActDrawStartsTheTurnAndCostsTheInteraction() {
-	out, err := Equip(s.ctx, &EquipInput{
+	out, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 		Character: s.fighter(character.EquipmentSlots{}),
 		Slot:      character.SlotMainHand, ItemID: eqLongsword, Fight: eqThisTurn(),
 	})
@@ -406,14 +406,14 @@ func (s *EquipTestSuite) TestAFirstActDrawStartsTheTurnAndCostsTheInteraction() 
 // The moves are full refs in the plan's order, and the output names the slot: a shield is armour, and a
 // two-hander drawn over two held items stows both from the hands they held.
 func (s *EquipTestSuite) TestMovesNameTheSlotAndTheFullRef() {
-	shieldOn, err := Equip(s.ctx, &EquipInput{
+	shieldOn, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 		Character: s.fighter(character.EquipmentSlots{}),
 		Slot:      character.SlotOffHand, ItemID: eqShield,
 	})
 	s.Require().NoError(err)
 	s.Equal([]string{"dnd5e:armor:shield"}, shieldOn.Drawn)
 
-	twoHanded, err := Equip(s.ctx, &EquipInput{
+	twoHanded, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 		Character: s.inFight(character.EquipmentSlots{
 			character.SlotMainHand: eqLongsword, character.SlotOffHand: eqHandaxe,
 		}, 3),
@@ -431,7 +431,7 @@ func (s *EquipTestSuite) TestMovesNameTheSlotAndTheFullRef() {
 func (s *EquipTestSuite) TestTheReturnedRecordIsIndependent() {
 	input := s.fighter(character.EquipmentSlots{character.SlotMainHand: eqHandaxe})
 
-	out, err := Equip(s.ctx, &EquipInput{
+	out, err := Equip(s.ctx, &EquipInput{Game: rulebookGame(),
 		Character: input, Slot: character.SlotMainHand, ItemID: eqLongsword,
 	})
 	s.Require().NoError(err)
