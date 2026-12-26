@@ -838,3 +838,11 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   link. True Strike gives no `spell_lasting`: `true_strike` counts its
   caster's two turn ends itself (`turn_ends`, expired at the last) and,
   outside a fight, goes after one round (a one-round `OutsideFight` count).
+- **A sheet read out of play follows the sheet's one rule.**
+  `Game.ReadSheetOf(saved, facts)` is `RulebookSheet` over a given game: a
+  held status that cannot play there loads inert and its row says why
+  (`StatusRow.Inert`), so a world status gone from the list never refuses
+  the read. `RulebookSheet` is it over `RulebookGame` with the fail-closed
+  check first. A character's `HeldStatusView` now reads over the game set by
+  `ReadStatusesIn`, as `StatusLimits` and `StatusView` already did, and over
+  the rulebook alone (failing closed, `ErrNotInGame`) only when none is set.

@@ -80,6 +80,20 @@ func (s *MonsterStatusLimitsSuite) TestWithNoGameASiteStatusFailsClosed() {
 	s.Zero(m.SlotsLeft(coreCombat.ActionStandard))
 }
 
+// Read over a game whose list lacks it (the rulebook's alone), a world
+// status loads inert, gone from the world's list: it takes nothing away and
+// nothing fails, the rule the character's reads follow.
+func (s *MonsterStatusLimitsSuite) TestInAGameLackingItASiteStatusIsInert() {
+	m := s.wolf("asleep", "feasted")
+	m.ReadStatusesIn(status.RulebookGame())
+	limits, err := m.StatusLimits()
+	s.Require().NoError(err)
+	s.Empty(limits.Cannot[status.CanAct])
+	s.Empty(limits.MaxHitPoints)
+	s.Equal(1, m.SlotsLeft(coreCombat.ActionStandard))
+	s.Equal(11, m.GetMaxHitPoints())
+}
+
 func (s *MonsterStatusLimitsSuite) TestRulebookStatusesAloneAreTheSameWithOrWithoutAGame() {
 	for _, game := range []*status.Game{nil, s.game} {
 		m := s.wolf("pack_tactics")

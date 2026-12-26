@@ -599,19 +599,17 @@ func rulebookOnly(saved []Data) error {
 	return nil
 }
 
-// RulebookSheet is a sheet read out of play, where there is no game: saved
-// loaded over [RulebookGame], then [ReadSheet] with facts and [View]. A
-// sheet never holds a game; a host that shows a character outside a game
-// (its character view, its armor class line) calls this with the sheet's
-// saved statuses and its facts. It fails closed on a saved status the
-// rulebook does not have (a world's, which only a game with its list can
-// read), naming
-// it, and on whatever [Game.LoadHeld] or ReadSheet refuses.
-func RulebookSheet(saved []Data, facts SheetFacts) (SheetRead, []StatusRow, error) {
-	if err := rulebookOnly(saved); err != nil {
-		return SheetRead{}, nil, err
-	}
-	held, err := RulebookGame().LoadHeld(saved)
+// ReadSheetOf is a sheet read over g: saved loaded over g
+// ([Game.LoadHeld]), then [ReadSheet] with facts and [View]. A held status
+// that is not the rulebook's and cannot play in g (gone from the world's
+// list, changed, broken or clashing) loads inert: it answers nothing and
+// its row says why ([StatusRow].Inert), so one stale status never refuses
+// the read. It fails on whatever LoadHeld or ReadSheet refuses (a rulebook
+// status that does not load, an answer that Depends). A host that shows a
+// character it holds a game for (its world's) reads it here; with no game
+// at all, [RulebookSheet].
+func (g *Game) ReadSheetOf(saved []Data, facts SheetFacts) (SheetRead, []StatusRow, error) {
+	held, err := g.LoadHeld(saved)
 	if err != nil {
 		return SheetRead{}, nil, err
 	}
@@ -620,4 +618,18 @@ func RulebookSheet(saved []Data, facts SheetFacts) (SheetRead, []StatusRow, erro
 		return SheetRead{}, nil, err
 	}
 	return read, View(held), nil
+}
+
+// RulebookSheet is a sheet read out of play, where no game was handed:
+// [Game.ReadSheetOf] over [RulebookGame]. It fails closed on a saved
+// status the rulebook does not have (a world's, which only a game with its
+// list can read), wrapping [ErrNotInGame] and naming it, as
+// [RulebookLimits] does: with no game there is no world's list to say
+// whether it is a world status or stale. It fails too on whatever
+// ReadSheetOf refuses.
+func RulebookSheet(saved []Data, facts SheetFacts) (SheetRead, []StatusRow, error) {
+	if err := rulebookOnly(saved); err != nil {
+		return SheetRead{}, nil, err
+	}
+	return RulebookGame().ReadSheetOf(saved, facts)
 }

@@ -10,8 +10,13 @@ import (
 // ReadStatusesIn gives the live character the game its statuses were
 // given in, so the sheet can answer for them itself: whether it may act,
 // move, notice and speak ([Character.CannotAct] and the rest), and so its
-// action slots ([Character.SlotsLeft]), and its maximum hit points. A
-// site's status (asleep, say) only that game can read.
+// action slots ([Character.SlotsLeft]), its maximum hit points
+// ([Character.StatusView]) and its held statuses' rows
+// ([Character.HeldStatusView]). A site's status (asleep, say) only that
+// game can read. A host reading a sheet outside a session call sets it
+// too: the game of the world the character plays in, or the rulebook's
+// ([status.RulebookGame]) when it has none, so a world status reads inert
+// rather than failing.
 //
 // The host that loads the sheet for play sets it, right after the load
 // and before anything asks the sheet: the session, from the game it holds
