@@ -101,7 +101,7 @@ func (s keptRun) given(t *testing.T, reader string) []string {
 			Result struct{ Name, Kind, Detail string }
 		}
 		beat.decode(t, &payload)
-		if payload.Result.Name == "Held" && payload.Result.Kind == string(encounter.ResultConditionApplied) {
+		if payload.Result.Name == "Held" && payload.Result.Kind == string(encounter.ResultStatusGiven) {
 			row := payload.Actor
 			if payload.Result.Detail != "" {
 				row += ": " + payload.Result.Detail
@@ -466,7 +466,7 @@ func (s keptRun) ended(t *testing.T, reader string) []string {
 	require.NoError(t, err)
 	var members []string
 	for _, act := range out.Acts {
-		if state, ok := act.Body.(session.StateChange); ok && state.Condition != nil && state.Condition.Name == "Held" {
+		if state, ok := act.Body.(session.StateChange); ok && state.Status != nil && state.Status.Name == "Held" {
 			members = append(members, state.Party.ID)
 		}
 	}

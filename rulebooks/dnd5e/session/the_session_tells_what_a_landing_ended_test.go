@@ -92,13 +92,13 @@ func (s *statusScene) tellsAfter(viewer string, from int) []statusTell {
 		switch body := act.Body.(type) {
 		case session.ActivateAct:
 			for _, r := range body.Results {
-				if r.Kind == string(encounter.ResultConditionApplied) {
+				if r.Kind == string(encounter.ResultStatusGiven) {
 					out = append(out, statusTell{Holder: r.Target.ID, Name: r.Name})
 				}
 			}
 		case session.StateChange:
-			if body.Change == session.StateConditionRemoved && body.Condition != nil {
-				out = append(out, statusTell{Holder: body.Party.ID, Name: body.Condition.Name, Ended: true, Reason: body.Condition.Reason})
+			if body.Change == session.StateStatusEnded && body.Status != nil {
+				out = append(out, statusTell{Holder: body.Party.ID, Name: body.Status.Name, Ended: true, Reason: body.Status.Reason})
 			}
 		}
 	}
@@ -119,9 +119,9 @@ func (s *statusScene) storyTellsAfter(viewer string, afterSeq uint64) []statusTe
 		name, _ := result["name"].(string)
 		reason, _ := result["reason"].(string)
 		switch kind {
-		case string(encounter.ResultConditionApplied):
+		case string(encounter.ResultStatusGiven):
 			out = append(out, statusTell{Holder: holder, Name: name})
-		case string(encounter.ResultConditionRemoved):
+		case string(encounter.ResultStatusEnded):
 			out = append(out, statusTell{Holder: holder, Name: name, Ended: true, Reason: reason})
 		}
 	}

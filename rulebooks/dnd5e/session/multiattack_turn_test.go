@@ -7,11 +7,8 @@ import (
 	"context"
 	"encoding/json"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -448,10 +445,6 @@ func (s *MonsterTurnTestSuite) bossBreaksTheFightersAreaWith(wrath bool, roller 
 		raw, err := json.Marshal(features.WrathOfTheStormData{Ref: refs.Features.WrathOfTheStorm(), ID: "wrath", Name: "Wrath of the Storm", CharacterID: fighter.ID})
 		s.Require().NoError(err)
 		fighter.Features = append(fighter.Features, raw)
-		if fighter.Resources == nil {
-			fighter.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{}
-		}
-		fighter.Resources[resources.WrathOfTheStorm] = character.RecoverableResourceData{Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
 		// The DC the legacy path works out for this sheet (8 + 2 + WIS 12).
 		fighter.Statuses = append(fighter.Statuses, withSaveDC(domainReaction(s.T(), classes.TempestDomain, 16), 11)...)
 	}

@@ -264,7 +264,7 @@ func (s *SheetSeamSuite) TestAnUnreadableSheetIsRefusedAsCorrupt() {
 	// raging given without the damage bonus its effect reads: a status the
 	// game knows but cannot load.
 	s.chars.byID["alice"].Statuses = append(s.chars.byID["alice"].Statuses,
-		status.Data{ID: refs.Conditions.Raging().ID, With: map[string]any{status.GiverHole: "alice"}})
+		status.Data{ID: refs.Statuses.Raging().ID, With: map[string]any{status.GiverHole: "alice"}})
 
 	_, err := s.seam.Sight([]encounter.MemberID{"alice"})
 	s.ErrorIs(err, ErrBadCharacter)
@@ -308,7 +308,7 @@ func (s *SheetSeamSuite) TestAGoblinMayDisengageAsABonusAction() {
 	s.placeMonster("wolf-1", refs.Monsters.Wolf().String())
 
 	s.Equal(encounter.ActivationIdentity{
-		Ref:  status.RefOf(refs.MonsterTraits.NimbleEscape().ID).String(),
+		Ref:  status.RefOf(refs.Statuses.NimbleEscape().ID).String(),
 		Name: "Nimble Escape",
 	}, s.sheetOf("gob-1").BonusDisengage, "the status's title, which is what the story says")
 
@@ -324,7 +324,7 @@ func (s *SheetSeamSuite) TestAnUnreadableStatBlockIsRefusedNotAnsweredZero() {
 	s.placeMonster("gob-1", refs.Monsters.Goblin().String())
 	block := &s.data.NPCs[len(s.data.NPCs)-1]
 	block.Statuses = append(block.Statuses, status.Data{
-		ID: refs.Conditions.Raging().ID, With: map[string]any{status.GiverHole: "gob-1"},
+		ID: refs.Statuses.Raging().ID, With: map[string]any{status.GiverHole: "gob-1"},
 	})
 
 	_, err := s.seam.Sheets([]encounter.MemberID{"gob-1"})

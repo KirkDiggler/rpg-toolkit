@@ -67,12 +67,12 @@ func antidoteRows(t *testing.T, s *statusScene, want ...string) {
 		for _, beat := range beatsNamed(storyBeats(t, s.mgr, s.run, reader), encounter.BeatActivationResult) {
 			r, _ := beat.Fields["result"].(map[string]any)
 			switch {
-			case r["name"] == poisonName && r["kind"] == string(encounter.ResultConditionApplied):
+			case r["name"] == poisonName && r["kind"] == string(encounter.ResultStatusGiven):
 				rows = append(rows, poisonGiven)
-			case r["name"] == poisonName && r["kind"] == string(encounter.ResultConditionRemoved):
+			case r["name"] == poisonName && r["kind"] == string(encounter.ResultStatusEnded):
 				reason, _ := r["reason"].(string)
 				rows = append(rows, "Poisoned ended ("+reason+")")
-			case r["name"] == antidoteName && r["kind"] == string(encounter.ResultConditionApplied):
+			case r["name"] == antidoteName && r["kind"] == string(encounter.ResultStatusGiven):
 				row := "Antidote given"
 				if r["detail"] == "starts over" {
 					row += " (starts over)"

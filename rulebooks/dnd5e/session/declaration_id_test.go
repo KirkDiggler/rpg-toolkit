@@ -15,7 +15,6 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 )
 
@@ -197,35 +196,23 @@ func TestDeclarationIDNilVsEmptySpendProfileNormalization(t *testing.T) {
 }
 
 func TestDeclarationIDEmbeddedRawJSONCanonicalization(t *testing.T) {
-	base := goldenAttackDefinition()
-
-	// Two equivalent condition-parameter blobs written with different key
-	// order. The canonicalizer normalizes object key order, so the IDs agree.
-	// Each variant is deep-copied from the base fixture so the shared Attack
-	// pointer is not aliased across the two mutations.
-	defA := base.Clone()
-	defA.Attack.OnHit = []combatActions.ConditionApplication{{
-		Ref:        *refs.Conditions.Prone(),
-		Parameters: json.RawMessage(`{"duration":1,"level":2}`),
-		Save:       saves.NewSaveGate(abilities.STR, 11),
-	}}
-	defB := base.Clone()
-	defB.Attack.OnHit = []combatActions.ConditionApplication{{
-		Ref:        *refs.Conditions.Prone(),
-		Parameters: json.RawMessage(`{"level":2,"duration":1}`),
-		Save:       saves.NewSaveGate(abilities.STR, 11),
-	}}
-
+	// Two equivalent variant blobs written with different key order. The
+	// canonicalizer normalizes object key order, so the IDs agree. Driven at
+	// the variant door: no definition carries raw JSON since the on-hit
+	// condition rider (and its raw Parameters) left the rulebook.
 	in := declarationIDInput{
 		Session: "session-1", Member: "fighter-1",
 		Verb: VerbAttack, Slot: SlotAction,
 	}
-	idA, err := declarationID(withAttack(in, &defA))
+	idA, err := declarationIDWithVariant(in, json.RawMessage(`{"duration":1,"level":2}`))
 	require.NoError(t, err)
-	idB, err := declarationID(withAttack(in, &defB))
+	idB, err := declarationIDWithVariant(in, json.RawMessage(`{"level":2,"duration":1}`))
 	require.NoError(t, err)
 	require.Equal(t, idA, idB,
 		"embedded raw JSON with different key order must canonicalize to the same selector ID")
+	idC, err := declarationIDWithVariant(in, json.RawMessage(`{"level":3,"duration":1}`))
+	require.NoError(t, err)
+	require.NotEqual(t, idA, idC, "control: a different value is a different selector")
 }
 
 func TestDeclarationIDChangedProfileChangesID(t *testing.T) {
@@ -320,40 +307,24 @@ func TestDeclarationIDRejectsUnvalidatedAttackDefinition(t *testing.T) {
 }
 
 func TestDeclarationIDRejectsMalformedEmbeddedRawJSON(t *testing.T) {
-	def := goldenAttackDefinition()
-	def.Attack.OnHit = []combatActions.ConditionApplication{{
-		Ref:        *refs.Conditions.Prone(),
-		Parameters: json.RawMessage(`{"duration":1,`), // malformed
-		Save:       saves.NewSaveGate(abilities.STR, 11),
-	}}
-	// Definition.Validate rejects malformed Parameters before serialization.
-	_, err := declarationID(declarationIDInput{
+	_, err := declarationIDWithVariant(declarationIDInput{
 		Session: "session-1", Member: "fighter-1",
-		Verb: VerbAttack, Slot: SlotAction, Attack: &def,
-	})
+		Verb: VerbAttack, Slot: SlotAction,
+	}, json.RawMessage(`{"duration":1,`)) // malformed
 	require.Error(t, err)
 }
 
 func TestDeclarationIDRejectsNonRFCNumber(t *testing.T) {
-	// A SpendProfile amount is an int and always RFC 8785-interoperable, so the
-	// canonicalizer itself is the guard that fails on a non-interoperable
-	// number. We exercise it by feeding a variant whose embedded raw JSON
-	// carries a number outside RFC 8785's exact integer range; the
-	// canonicalizer must reject it rather than approximate.
-	def := goldenAttackDefinition()
-	def.Attack.OnHit = []combatActions.ConditionApplication{{
-		Ref:        *refs.Conditions.Prone(),
-		Parameters: json.RawMessage(`{"overflow":1e999}`),
-		Save:       saves.NewSaveGate(abilities.STR, 11),
-	}}
-	// json.Valid accepts 1e999, so Definition.Validate does not catch it; the
-	// canonicalizer is the guard that fails closed.
-	require.True(t, json.Valid(def.Attack.OnHit[0].Parameters))
+	// The canonicalizer itself is the guard that fails on a
+	// non-interoperable number: a variant carrying a number outside RFC
+	// 8785's exact integer range must fail rather than approximate.
+	variant := json.RawMessage(`{"overflow":1e999}`)
+	require.True(t, json.Valid(variant), "json.Valid accepts 1e999, so only the canonicalizer can catch it")
 
-	_, err := declarationID(declarationIDInput{
+	_, err := declarationIDWithVariant(declarationIDInput{
 		Session: "session-1", Member: "fighter-1",
-		Verb: VerbAttack, Slot: SlotAction, Attack: &def,
-	})
+		Verb: VerbAttack, Slot: SlotAction,
+	}, variant)
 	require.Error(t, err, "a number outside RFC 8785's exact range must fail rather than approximate")
 }
 
@@ -408,27 +379,14 @@ func TestCompiledOfferCollisionDuplicateIDFailClosed(t *testing.T) {
 	})
 
 	t.Run("RFC8785-equivalent map order is recurrence, not collision", func(t *testing.T) {
-		left := goldenAttackDefinition()
-		left.Attack.OnHit = []combatActions.ConditionApplication{{
-			Ref: *refs.Conditions.Prone(), Parameters: json.RawMessage(`{"first":1,"second":2}`),
-			Save: saves.NewSaveGate(abilities.STR, 11),
-		}}
-		right := left.Clone()
-		right.Attack.OnHit[0].Parameters = json.RawMessage(`{"second":2,"first":1}`)
-
-		leftID, err := declarationID(declarationIDInput{
-			Session: "session-1", Member: "fighter-1", Verb: VerbAttack, Slot: SlotAction, Attack: &left,
-		})
+		in := declarationIDInput{Session: "session-1", Member: "fighter-1", Verb: VerbAttack, Slot: SlotAction}
+		leftVariant := json.RawMessage(`{"first":1,"second":2}`)
+		rightVariant := json.RawMessage(`{"second":2,"first":1}`)
+		leftID, err := declarationIDWithVariant(in, leftVariant)
 		require.NoError(t, err)
-		rightID, err := declarationID(declarationIDInput{
-			Session: "session-1", Member: "fighter-1", Verb: VerbAttack, Slot: SlotAction, Attack: &right,
-		})
+		rightID, err := declarationIDWithVariant(in, rightVariant)
 		require.NoError(t, err)
 		require.Equal(t, leftID, rightID, "RFC8785 canonical selectors are equal")
-		leftVariant, err := selectorVariant(VerbAttack, &left, nil, "", "")
-		require.NoError(t, err)
-		rightVariant, err := selectorVariant(VerbAttack, &right, nil, "", "")
-		require.NoError(t, err)
 		require.NotEqual(t, string(leftVariant), string(rightVariant),
 			"the fixture must reach equality with different raw object order")
 

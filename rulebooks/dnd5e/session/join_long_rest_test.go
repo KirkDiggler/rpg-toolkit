@@ -559,9 +559,9 @@ func (s *JoinLongRestTestSuite) assertCompleteRest(got *character.Data) {
 	holds := func(id string) bool {
 		return slices.ContainsFunc(got.Statuses, func(d status.Data) bool { return d.ID == id })
 	}
-	s.True(holds(refs.Conditions.OpportunityAttack().ID),
+	s.True(holds(refs.Statuses.OpportunityAttack().ID),
 		"the reactor is retained across a long rest, still held by its holder")
-	s.False(holds(refs.Conditions.Prone().ID), "temporary statuses are removed")
+	s.False(holds(refs.Statuses.Prone().ID), "temporary statuses are removed")
 }
 
 func spentJoinFighter(t *testing.T, id string) *character.Data {
@@ -576,7 +576,7 @@ func spentJoinFighter(t *testing.T, id string) *character.Data {
 	// The sheet holds the opportunity attack (a reaction a rest keeps) and
 	// Prone (a status a rest ends), as statuses.
 	held := withFreeStatuses(&character.Data{ID: id}).Statuses
-	held = append(held, session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Prone().ID})...)
+	held = append(held, session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Prone().ID})...)
 
 	return &character.Data{
 		ID: id, PlayerID: "player-" + id, Name: "Spent Fighter",
@@ -613,7 +613,7 @@ func memberDownJoinWorld() scene {
 // unloadableRage is the rulebook's raging status given without the damage
 // bonus its effect reads: a status the game knows but cannot load.
 func unloadableRage(id string) status.Data {
-	return status.Data{ID: refs.Conditions.Raging().ID, With: map[string]any{status.GiverHole: id}}
+	return status.Data{ID: refs.Statuses.Raging().ID, With: map[string]any{status.GiverHole: id}}
 }
 
 func TestJoinLongRestSuite(t *testing.T) {

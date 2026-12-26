@@ -63,7 +63,7 @@ func castOutcome(
 		}
 		results := make([]encounter.ActivationResult, 0, len(target.Applied))
 		for _, applied := range target.Applied {
-			if applied.Kind == resolution.ImposedConditionRemoved {
+			if applied.Kind == resolution.ImposedStatusEnded {
 				// An ending, told after the cast's own record ([removalsCarriedBy]),
 				// and a replacement, a restart told as nothing.
 				continue
@@ -212,18 +212,18 @@ func imposedResult(
 			Ref: imposed.Ref.String(), Name: imposed.Description,
 			Stabilization: stabilizationDetail(imposed.Stabilization),
 		}, nil
-	case resolution.ImposedCondition:
+	case resolution.ImposedStatusGiven:
 		if imposed.Ref == nil {
 			return encounter.ActivationResult{}, fmt.Errorf(
-				"%w: cast delivered a condition with no ref", ErrInvalidWorld)
+				"%w: cast gave a status with no ref", ErrInvalidWorld)
 		}
 		if imposed.Address.Holder != imposed.RecipientID ||
 			imposed.Address.Status != imposed.Ref.ID {
 			return encounter.ActivationResult{}, fmt.Errorf(
-				"%w: cast delivered a condition with a mismatched address", ErrInvalidWorld)
+				"%w: cast gave a status with a mismatched address", ErrInvalidWorld)
 		}
 		return encounter.ActivationResult{
-			Kind:    encounter.ResultConditionApplied,
+			Kind:    encounter.ResultStatusGiven,
 			Address: encounterAddressOf(imposed.Address),
 			Name:    imposed.Description,
 			Detail:  imposed.Detail,

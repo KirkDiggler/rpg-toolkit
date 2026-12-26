@@ -104,13 +104,13 @@ func (s *StatusesOnlyRunSuite) stepAttack() {
 func (s *StatusesOnlyRunSuite) TestAJoinedSheetShowsItsStatusRows() {
 	s.launch()
 	carol := strikeFixtureFighter("carol")
-	carol.Statuses = []status.Data{{ID: refs.Conditions.MartialArts().ID}}
+	carol.Statuses = []status.Data{{ID: refs.Statuses.MartialArts().ID}}
 	s.chars.byID["carol"] = carol
 
 	out, err := s.mgr.Join(s.ctx, &JoinInput{Session: "sess", Member: "carol", Position: spatial.Position{X: 1, Y: 2}})
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Character)
 	s.Require().Len(out.Character.Statuses, 1)
-	s.Equal(status.RefOf(refs.Conditions.MartialArts().ID).String(), out.Character.Statuses[0].Ref)
+	s.Equal(status.RefOf(refs.Statuses.MartialArts().ID).String(), out.Character.Statuses[0].Ref)
 	s.NotEmpty(out.Character.Statuses[0].Title)
 }

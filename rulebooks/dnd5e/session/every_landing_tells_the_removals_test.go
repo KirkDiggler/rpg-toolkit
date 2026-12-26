@@ -37,7 +37,7 @@ func removalsInStory(t *testing.T, s *runWalkScene, member string, afterSeq uint
 	var out []removalTold
 	for _, b := range beatsNamed(storyBeatsAfter(t, s.mgr, "sess", member, afterSeq), encounter.BeatActivationResult) {
 		result, _ := b.Fields["result"].(map[string]any)
-		if kind, _ := result["kind"].(string); kind != string(encounter.ResultConditionRemoved) {
+		if kind, _ := result["kind"].(string); kind != string(encounter.ResultStatusEnded) {
 			continue
 		}
 		holder, _ := b.Fields["actor"].(string)

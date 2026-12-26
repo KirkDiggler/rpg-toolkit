@@ -305,14 +305,14 @@ func (s *BurningPitSuite) removedFrom(member string) []string {
 		raw, err := json.Marshal(a.Body)
 		s.Require().NoError(err)
 		var body struct {
-			Party     struct{ ID string }
-			Change    string
-			Condition *struct{ Ref, Reason string }
+			Party  struct{ ID string }
+			Change string
+			Status *struct{ Ref, Reason string }
 		}
 		s.Require().NoError(json.Unmarshal(raw, &body))
-		if body.Change == "condition_removed" && body.Party.ID == member && body.Condition != nil &&
-			body.Condition.Ref == status.RefOf("burning").String() {
-			out = append(out, body.Condition.Reason)
+		if body.Change == "status_ended" && body.Party.ID == member && body.Status != nil &&
+			body.Status.Ref == status.RefOf("burning").String() {
+			out = append(out, body.Status.Reason)
 		}
 	}
 	return out

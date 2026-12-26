@@ -53,7 +53,7 @@ func (s *PostRollWindowSuite) inspire(member string) {
 	stored, err := s.characters.GetCharacter(ctx, member)
 	s.Require().NoError(err)
 	stored.Statuses = append(stored.Statuses, session.GivenStatusesForTest(classes.StatusRef{
-		ID:   refs.Conditions.Inspired().ID,
+		ID:   refs.Statuses.Inspired().ID,
 		With: map[string]any{status.GiverHole: "bob", "die": "1d6"},
 	})...)
 	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
@@ -64,7 +64,7 @@ func (s *PostRollWindowSuite) holdsTheDie(member string) bool {
 	stored, err := s.characters.GetCharacter(context.Background(), member)
 	s.Require().NoError(err)
 	return slices.ContainsFunc(stored.Statuses, func(held status.Data) bool {
-		return held.ID == refs.Conditions.Inspired().ID
+		return held.ID == refs.Statuses.Inspired().ID
 	})
 }
 
@@ -211,7 +211,7 @@ func (s *PostRollWindowSuite) TestTheBeatCarriesTheNumbersAndNotTheAC() {
 	s.Equal(float64(out.Total), window["total"])
 	offer, ok := window["offer"].(map[string]any)
 	s.Require().True(ok)
-	s.Equal(status.RefOf(refs.Conditions.Inspired().ID).String(), offer["ref"])
+	s.Equal(status.RefOf(refs.Statuses.Inspired().ID).String(), offer["ref"])
 	s.Equal("Bardic Inspiration", offer["name"])
 	_, leaked := window["against"]
 	s.False(leaked)
@@ -252,7 +252,7 @@ func (s *PostRollWindowSuite) TestTheDockIsToldWhatItMayDo() {
 	s.True(row.Available)
 	s.Require().NotNil(row.Reaction)
 	s.Equal("Bardic Inspiration", row.Reaction.Name, "the server authors the label")
-	s.Equal(status.RefOf(refs.Conditions.Inspired().ID).String(), row.Reaction.Ref)
+	s.Equal(status.RefOf(refs.Statuses.Inspired().ID).String(), row.Reaction.Ref)
 	s.Equal(session.TargetNone, row.TargetKind, "there is no step and nobody to aim at")
 	s.Empty(row.Candidates)
 	s.Equal(session.SlotNone, row.Slot, "answering costs no reaction")
@@ -289,7 +289,7 @@ func (s *PostRollWindowSuite) TestSpendingFinishesTheSwingWithTheDieOnIt() {
 	s.Require().Len(components, 3)
 	inspiration := components[2].(map[string]any)
 	source := inspiration["source"].(map[string]any)
-	s.Equal(status.RefOf(refs.Conditions.Inspired().ID).String(), source["ref"],
+	s.Equal(status.RefOf(refs.Statuses.Inspired().ID).String(), source["ref"],
 		"the offered die keeps the provider-authored source identity")
 
 	s.False(s.holdsTheDie("alice"), "the die is spent when it is TAKEN")

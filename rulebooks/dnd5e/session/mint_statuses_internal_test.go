@@ -55,7 +55,7 @@ func (s *MintStatusesSuite) TestAMintedMonsterHoldsTheOpportunityAttack() {
 	goblin, err := instantiate("gob-1", refs.Monsters.Goblin().String(), nil, nil)
 	s.Require().NoError(err)
 
-	s.Equal(1, s.countOf(goblin.Statuses, refs.Conditions.OpportunityAttack().ID))
+	s.Equal(1, s.countOf(goblin.Statuses, refs.Statuses.OpportunityAttack().ID))
 }
 
 // TestASpawnedSkeletonHoldsItsTraitsAsStatuses: the catalog's statuses come
@@ -68,10 +68,10 @@ func (s *MintStatusesSuite) TestASpawnedSkeletonHoldsItsTraitsAsStatuses() {
 
 	from := status.OriginOfRef(refs.Monsters.Skeleton()).String()
 	s.Equal([]status.Data{
-		{ID: refs.MonsterTraits.Vulnerability().ID, With: map[string]any{"type": "bludgeoning", status.FromHole: from}},
-		{ID: refs.MonsterTraits.Immunity().ID, With: map[string]any{"type": "poison", status.FromHole: from}},
+		{ID: refs.Statuses.Vulnerability().ID, With: map[string]any{"type": "bludgeoning", status.FromHole: from}},
+		{ID: refs.Statuses.Immunity().ID, With: map[string]any{"type": "poison", status.FromHole: from}},
 		{ID: status.DarkvisionID, With: map[string]any{status.NumberFeet: 60, status.FromHole: from}},
-		{ID: refs.Conditions.OpportunityAttack().ID, With: map[string]any{status.FromHole: from}},
+		{ID: refs.Statuses.OpportunityAttack().ID, With: map[string]any{status.FromHole: from}},
 	}, skeleton.Statuses)
 }
 
@@ -81,7 +81,7 @@ func (s *MintStatusesSuite) TestATemplateMonsterHoldsTheOpportunityAttack() {
 	guard, err := instantiate("guard-1", "dnd5e:monsters:guard", nil, &castleGuard)
 	s.Require().NoError(err)
 
-	s.Equal([]string{refs.Conditions.OpportunityAttack().ID}, ids(guard.Statuses))
+	s.Equal([]string{refs.Statuses.OpportunityAttack().ID}, ids(guard.Statuses))
 }
 
 // TestTheMintedStatusesLoadOnTheSessionsGame: what the mint saved loads on a
@@ -108,7 +108,7 @@ func (s *MintStatusesSuite) TestTheMintedStatusesLoadOnTheSessionsGame() {
 // monster and the status.
 func (s *MintStatusesSuite) TestAStatusTheGameCannotLoadIsRefusedByName() {
 	err := refuseUnloadableStatuses(refs.Monsters.Skeleton().String(), status.RulebookGame(),
-		[]status.Data{{ID: refs.Conditions.OpportunityAttack().ID}, {ID: "marched-to-the-cells"}})
+		[]status.Data{{ID: refs.Statuses.OpportunityAttack().ID}, {ID: "marched-to-the-cells"}})
 
 	s.Require().ErrorIs(err, ErrUnknownContent)
 	s.Contains(err.Error(), refs.Monsters.Skeleton().String())
@@ -143,7 +143,7 @@ func (s *MintStatusesSuite) TestALaunchSavesTheMonstersStatuses() {
 	}
 	s.Require().NotNil(saved, "the skeleton is saved with the session")
 	s.Equal([]string{
-		refs.MonsterTraits.Vulnerability().ID, refs.MonsterTraits.Immunity().ID, status.DarkvisionID,
-		refs.Conditions.OpportunityAttack().ID,
+		refs.Statuses.Vulnerability().ID, refs.Statuses.Immunity().ID, status.DarkvisionID,
+		refs.Statuses.OpportunityAttack().ID,
 	}, ids(saved.Statuses))
 }

@@ -147,7 +147,7 @@ func (s *ForcedStepSuite) takeStep(step encounter.MoveStep) []string {
 func (s *ForcedStepSuite) TestAStepSomebodyChoseStillProvokes() {
 	s.Contains(
 		s.takeStep(encounter.MoveStep{Mover: "fighter", From: s.fighterAt, To: s.awayAt}),
-		status.RefOf(refs.Conditions.OpportunityAttack().ID).String(),
+		status.RefOf(refs.Statuses.OpportunityAttack().ID).String(),
 		"a walk out of reach is what an opportunity attack is for",
 	)
 }
@@ -174,7 +174,7 @@ func (s *ForcedStepSuite) TestACompelledStepStillProvokes() {
 			Mover: "fighter", From: s.fighterAt, To: s.awayAt,
 			Cause: thunderwaveCause(), Kind: encounter.MoveCompelled,
 		}),
-		status.RefOf(refs.Conditions.OpportunityAttack().ID).String(),
+		status.RefOf(refs.Statuses.OpportunityAttack().ID).String(),
 		"a compelled walk out of reach provokes",
 	)
 }

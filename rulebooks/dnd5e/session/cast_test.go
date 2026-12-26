@@ -382,7 +382,7 @@ func (s *CastSuite) TestCanonicalTargetsCastBaneAndLegacyConflictIsRejectedBefor
 	results := s.beats(encounter.BeatActivationResult)
 	s.Require().Len(results, 1)
 	applied := resultOf(s.T(), results[0])
-	s.Equal(encounter.ResultConditionApplied, applied.Kind)
+	s.Equal(encounter.ResultStatusGiven, applied.Kind)
 	s.Equal("bard", applied.Giver, "the giving names its giver")
 
 	before := s.dice.next
@@ -492,7 +492,7 @@ func (s *CastSuite) TestBaneAffectsTheTargetsNextAttackWithSourceQualifiedSubtra
 	var bane *session.RollComponent
 	for i := range attack.Calculation.Components {
 		component := &attack.Calculation.Components[i]
-		if component.Source.Ref == status.RefOf(refs.Conditions.Baned().ID).String() {
+		if component.Source.Ref == status.RefOf(refs.Statuses.Baned().ID).String() {
 			bane = component
 			break
 		}
@@ -799,7 +799,7 @@ type activationResult struct {
 	Target      string                         `json:"target"`
 	Ref         string                         `json:"ref"`
 	Name        string                         `json:"name"`
-	SourceID    string                         `json:"source_id"`
+	Link        string                         `json:"link"`
 	Giver       string                         `json:"giver"`
 	Detail      *string                        `json:"detail"`
 	DamageType  session.DamageType             `json:"damage_type"`
@@ -848,10 +848,10 @@ func (s *CastSuite) TestTrueStrikeIsACastBeatAndAConditionOnTheCaster() {
 	s.Equal([]string{"skeleton"}, cast.Targets, "the creature it was pointed at is on the beat")
 
 	result := resultOf(s.T(), events[1])
-	s.Equal(encounter.ResultConditionApplied, result.Kind)
+	s.Equal(encounter.ResultStatusGiven, result.Kind)
 	s.Equal("bard", result.Target,
 		"True Strike's advantage is the CASTER's, keyed to the creature named")
-	s.Equal(status.RefOf(refs.Conditions.TrueStrike().ID).String(), result.Ref, "told by its status ref")
+	s.Equal(status.RefOf(refs.Statuses.TrueStrike().ID).String(), result.Ref, "told by its status ref")
 }
 
 // TestAFailedSaveAgainstViciousMockeryDeliversBothHalves is the gated half: the
@@ -893,10 +893,10 @@ func (s *CastSuite) TestAFailedSaveAgainstViciousMockeryDeliversBothHalves() {
 		"the 1d4 face reaches the client, not only its total")
 
 	rider := resultOf(s.T(), results[1])
-	s.Equal(encounter.ResultConditionApplied, rider.Kind)
+	s.Equal(encounter.ResultStatusGiven, rider.Kind)
 	s.Equal("skeleton", rider.Target,
 		"Vicious Mockery's disadvantage is the TARGET's")
-	s.Equal(status.RefOf(refs.Conditions.ViciousMockery().ID).String(), rider.Ref, "told by its status ref")
+	s.Equal(status.RefOf(refs.Statuses.ViciousMockery().ID).String(), rider.Ref, "told by its status ref")
 
 	s.Less(s.storedSkeleton(), before, "the psychic damage reached the stored sheet")
 }
@@ -1631,7 +1631,7 @@ func (s *CastSuite) TestFaerieFirePreviewSavePaymentAndPersistedCondition() {
 			for _, beat := range s.beats(encounter.BeatActivationResult) {
 				body := resultOf(s.T(), beat)
 				s.NotEqual(encounter.ResultDamageApplied, body.Kind)
-				if body.Kind == encounter.ResultConditionApplied && body.Ref == status.RefOf(refs.Conditions.FaerieFire().ID).String() {
+				if body.Kind == encounter.ResultStatusGiven && body.Ref == status.RefOf(refs.Statuses.FaerieFire().ID).String() {
 					found = true
 					s.Equal("skeleton", body.Target)
 					s.Equal("bard", body.Giver, "the giving names its giver")

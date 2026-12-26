@@ -34,7 +34,7 @@ import (
 // holds it on statuses: the inspired status, given by bard-1.
 func inspiredStatus() []status.Data {
 	return session.GivenStatusesForTest(classes.StatusRef{
-		ID:   refs.Conditions.Inspired().ID,
+		ID:   refs.Statuses.Inspired().ID,
 		With: map[string]any{status.GiverHole: "bard-1", "die": "1d6"},
 	})
 }

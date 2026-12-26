@@ -58,23 +58,23 @@ func (s *StatusSightingSuite) TestASightingCarriesWhatItsStatusWasGivenWith() {
 		{ID: "helped", Link: "help-1", With: map[string]any{status.GiverHole: "player"}},
 	}}}
 
-	got, err := s.seam.Conditions([]encounter.MemberID{"player", "goblin"})
+	got, err := s.seam.HeldStatuses([]encounter.MemberID{"player", "goblin"})
 	s.Require().NoError(err)
 
-	s.Equal(map[encounter.MemberID]*encounter.ConditionSet{
-		"player": {Conditions: []encounter.SeenCondition{
-			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:blessed", SourceID: "bless-1"}},
+	s.Equal(map[encounter.MemberID]*encounter.StatusSet{
+		"player": {Statuses: []encounter.SeenStatus{
+			{StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:blessed", Link: "bless-1"}},
 			{
-				ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:vulnerability"},
-				Given:        s.givenKey(map[string]any{"type": "slashing"}),
+				StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:vulnerability"},
+				Given:     s.givenKey(map[string]any{"type": "slashing"}),
 			},
 		}},
-		"goblin": {Conditions: []encounter.SeenCondition{{
-			ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:helped", SourceID: "help-1"},
-			Given:        s.givenKey(map[string]any{status.GiverHole: "player"}),
+		"goblin": {Statuses: []encounter.SeenStatus{{
+			StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:helped", Link: "help-1"},
+			Given:     s.givenKey(map[string]any{status.GiverHole: "player"}),
 		}}},
 	}, got)
-	s.NotEmpty(got["player"].Conditions[1].Given, "a status given with something says what")
+	s.NotEmpty(got["player"].Statuses[1].Given, "a status given with something says what")
 }
 
 // TestAChangedGivingIsAChangedSighting: the same status under the same link,
@@ -85,17 +85,17 @@ func (s *StatusSightingSuite) TestAChangedGivingIsAChangedSighting() {
 	s.chars.byID["player"] = &character.Data{ID: "player", Statuses: []status.Data{
 		{ID: "vulnerability", Link: "curse-1", With: map[string]any{"type": "fire"}},
 	}}
-	before, err := s.seam.Conditions([]encounter.MemberID{"player"})
+	before, err := s.seam.HeldStatuses([]encounter.MemberID{"player"})
 	s.Require().NoError(err)
-	again, err := s.seam.Conditions([]encounter.MemberID{"player"})
+	again, err := s.seam.HeldStatuses([]encounter.MemberID{"player"})
 	s.Require().NoError(err)
 	s.Equal(conditionFingerprint(before["player"]), conditionFingerprint(again["player"]))
 
 	s.chars.byID["player"].Statuses[0].With = map[string]any{"type": "cold"}
-	after, err := s.seam.Conditions([]encounter.MemberID{"player"})
+	after, err := s.seam.HeldStatuses([]encounter.MemberID{"player"})
 	s.Require().NoError(err)
 
-	s.Equal(before["player"].Conditions[0].ConditionKey, after["player"].Conditions[0].ConditionKey,
+	s.Equal(before["player"].Statuses[0].StatusKey, after["player"].Statuses[0].StatusKey,
 		"the same status under the same link")
 	s.NotEqual(conditionFingerprint(before["player"]), conditionFingerprint(after["player"]),
 		"given again with different values is a changed sighting")

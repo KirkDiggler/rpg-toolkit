@@ -15,7 +15,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
@@ -181,7 +180,7 @@ func TestRenderFactsBranchesTheAffordScenesDoNotReach(t *testing.T) {
 			Save: &combatActions.SaveFact{OnSuccess: "quartered"}}}, nil)
 		require.ErrorIs(t, err, ErrBadInformation, "an outcome with no word is refused, not guessed")
 		_, err = renderFacts(combatActions.BaseFacts{Cast: &combatActions.CastFacts{
-			Effects: []combatActions.EffectFact{{Ref: core.Ref{Module: "dnd5e", Type: "conditions", ID: "prone"}}}}}, nil)
+			Effects: []combatActions.EffectFact{{}}}}, nil)
 		require.ErrorIs(t, err, ErrUnknownContent, "an effect that gives no status has no words to name it by")
 		_, err = renderFacts(combatActions.BaseFacts{Cast: &combatActions.CastFacts{
 			Effects: []combatActions.EffectFact{{Recipient: combatActions.CastRecipientTarget}}}}, []string{"nowhere"})
@@ -242,12 +241,11 @@ func TestAttachInformationFailsClosed(t *testing.T) {
 	}})
 	require.ErrorIs(t, err, ErrBadInformation)
 
-	uncatalogued := core.Ref{Module: "dnd5e", Type: "conditions", ID: "nowhere"}
 	spell := combatActions.Definition{
 		Ref: *refs.Spells.Bane(), Name: "Bane",
 		Cast: &combatActions.CastProfile{
 			RangeFeet: 30, Target: combatActions.CastTargetOneCreature, MinTargets: 1, MaxTargets: 1,
-			Effects: []combatActions.CastEffect{{Recipient: combatActions.CastRecipientTarget, Ref: uncatalogued}},
+			Effects: []combatActions.CastEffect{{Recipient: combatActions.CastRecipientTarget, Status: &combatActions.StatusGiving{ID: "nowhere"}}},
 		},
 	}
 	err = attachInformation(&attachInformationInput{Offers: []compiledOffer{
@@ -322,7 +320,6 @@ func TestRenderSaveComparesSavesConstants(t *testing.T) {
 // cannot produce: a refusal, and a fact naming a condition the display
 // catalogue does not hold.
 func TestAffordFailsClosedOnInformation(t *testing.T) {
-	uncatalogued := core.Ref{Module: "dnd5e", Type: "conditions", ID: "nowhere"}
 	for _, tc := range []struct {
 		name     string
 		describe func(*combatActions.DescribeInput) (*combatActions.DescribeOutput, error)
@@ -340,7 +337,7 @@ func TestAffordFailsClosedOnInformation(t *testing.T) {
 			describe: func(*combatActions.DescribeInput) (*combatActions.DescribeOutput, error) {
 				return &combatActions.DescribeOutput{Facts: combatActions.BaseFacts{Cast: &combatActions.CastFacts{
 					Targets: combatActions.TargetsFact{Rule: combatActions.CastTargetOneCreature, Min: 1, Max: 1},
-					Effects: []combatActions.EffectFact{{Ref: uncatalogued, Recipient: combatActions.CastRecipientTarget}},
+					Effects: []combatActions.EffectFact{{Status: "nowhere", Recipient: combatActions.CastRecipientTarget}},
 				}}}, nil
 			},
 			want: ErrUnknownContent,

@@ -138,7 +138,7 @@ func (s *CastSuite) requireDieSpent(told []witnessed, taken bool) {
 	s.Equal(want, countBeats(told, activatedBy("resistance")), "the die's take is told once, or not at all")
 	removed := countBeats(told, func(b witnessed) bool {
 		result, _ := b.Fields["result"].(map[string]any)
-		return resultKind("condition-removed")(b) && result["ref"] == status.RefOf("resistance").String()
+		return resultKind("status-ended")(b) && result["ref"] == status.RefOf("resistance").String()
 	})
 	s.Equal(want, removed, "the spent die is told gone once")
 	held := slices.ContainsFunc(s.characters.byID["aaron"].Statuses, func(d status.Data) bool { return d.ID == "resistance" })

@@ -182,7 +182,7 @@ func (s *EffectRowsSuite) candidate(declaration session.Declaration, member stri
 // the cast's link.
 func (s *EffectRowsSuite) blessedBy(source string) status.Data {
 	s.T().Helper()
-	blessed := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Blessed().ID,
+	blessed := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Blessed().ID,
 		With: map[string]any{status.GiverHole: source}})[0]
 	blessed.Link = "bless-1"
 	return blessed
@@ -191,7 +191,7 @@ func (s *EffectRowsSuite) blessedBy(source string) status.Data {
 // inspiredBy is a Bardic Inspiration d6 on a member, given by source.
 func (s *EffectRowsSuite) inspiredBy(source string) status.Data {
 	s.T().Helper()
-	return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Inspired().ID,
+	return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Inspired().ID,
 		With: map[string]any{status.GiverHole: source, "die": "1d6"}})[0]
 }
 
@@ -488,7 +488,7 @@ func (s *EffectRowsSuite) TestSpellAttackCastCarriesBlessRow() {
 // attacks. The swing is still offered, and its row says so: Sanctuary would
 // end, with the rulebook's description, never dropped.
 func (s *EffectRowsSuite) TestUnansweringEffectShownUnavailable() {
-	ward := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Sanctuary().ID,
+	ward := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Sanctuary().ID,
 		With: map[string]any{status.GiverHole: erAlly, status.NumberCasterSaveDC: 13}})
 	s.cave(s.fighter(ward...))
 

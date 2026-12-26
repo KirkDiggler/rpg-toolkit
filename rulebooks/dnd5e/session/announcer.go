@@ -286,7 +286,7 @@ func boundaryLanding(
 }
 
 // tellEnded tells each removal through the encounter's own verb, the same
-// condition-removed entry a rest's ending is told as, to the same audience.
+// status-ended entry a rest's ending is told as, to the same audience.
 // [Manager.land] calls it after the record step and any saves, for a boundary
 // as for any interaction. It tells nothing when nothing ended or when the run has closed: a
 // landing whose own record step closed the run tells no ending after it, and

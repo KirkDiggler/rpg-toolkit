@@ -408,7 +408,7 @@ func dwarfCharacterRecord(id string, hp int) *character.Data {
 // commandedStatus is what a landed Command leaves on a sheet: the commanded
 // status, given by caster with its word.
 func commandedStatus(caster, word string) status.Data {
-	return status.Data{ID: refs.Conditions.Commanded().ID, With: map[string]any{status.GiverHole: caster, "word": word, "turn_ends": 1}}
+	return status.Data{ID: refs.Statuses.Commanded().ID, With: map[string]any{status.GiverHole: caster, "word": word, "turn_ends": 1}}
 }
 
 // TestACommandedMemberIsDrivenWhoeverTheyAre is the seam's half of design
@@ -530,7 +530,7 @@ func TestAnUnreadableConditionIsNotACompulsion(t *testing.T) {
 // "has conditions at all".
 func TestAnUncommandedSheetIsUntouched(t *testing.T) {
 	raging := dwarfCharacterRecord("fighter", 10)
-	raging.Statuses = append(raging.Statuses, status.Data{ID: refs.Conditions.Dodging().ID})
+	raging.Statuses = append(raging.Statuses, status.Data{ID: refs.Statuses.Dodging().ID})
 
 	seam := standingSeam{
 		ctx: context.Background(),

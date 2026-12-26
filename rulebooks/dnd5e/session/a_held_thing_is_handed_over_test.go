@@ -306,7 +306,7 @@ func TestAWaitingVerdictCannotLandOnceTheGuardLosesTheKey(t *testing.T) {
 func (s *handScene) holdsDie(member string) bool {
 	s.t.Helper()
 	held := heldOf(s.t, s.mgr, "sess", member)
-	return rowOf(held.Rows, refs.Conditions.Guided().ID)
+	return rowOf(held.Rows, refs.Statuses.Guided().ID)
 }
 
 // worldRound is the world's own clock.

@@ -54,7 +54,7 @@ func (s *CastSuite) TestAWardEndsWithTheClericWhoLeft() {
 	exited[0].decode(s.T(), &body)
 	var offWarded []string
 	for _, removed := range body.Ended {
-		if removed.Kind == encounter.ResultConditionRemoved && removed.Target == "warded" {
+		if removed.Kind == encounter.ResultStatusEnded && removed.Target == "warded" {
 			offWarded = append(offWarded, removed.Ref)
 		}
 	}

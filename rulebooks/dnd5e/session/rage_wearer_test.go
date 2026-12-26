@@ -177,9 +177,9 @@ func TestTheWearerRagesThroughTheDoor(t *testing.T) {
 	require.Equal(t, encounter.BeatActivationResult, events[1].Beat)
 	result := resultOf(t, events[1])
 	require.Equal(t, "alice", result.Actor)
-	require.Equal(t, encounter.ResultConditionApplied, result.Kind)
+	require.Equal(t, encounter.ResultStatusGiven, result.Kind)
 	require.Equal(t, "alice", result.Target)
-	require.Equal(t, statusRef(refs.Conditions.Raging().ID), result.Ref, "told by its status ref")
+	require.Equal(t, statusRef(refs.Statuses.Raging().ID), result.Ref, "told by its status ref")
 	require.Equal(t, "Raging", result.Name)
 }
 

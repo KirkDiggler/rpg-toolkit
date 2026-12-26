@@ -264,7 +264,7 @@ func (s *RestSuite) TestTheRestBeatTellsWhatItRefilledAndWhatItEnded() {
 		endedRefs = append(endedRefs, removed.Ref)
 		s.Equal("bob", removed.Target)
 	}
-	s.Contains(endedRefs, status.RefOf(refs.Conditions.Dodging().ID).String(), "the rest took dodging off bob")
+	s.Contains(endedRefs, status.RefOf(refs.Statuses.Dodging().ID).String(), "the rest took dodging off bob")
 }
 
 // TestARefusedSecondResterLeavesTheFirstUnwritten: every rester resolves
@@ -294,7 +294,7 @@ func (s *RestSuite) TestARefusedSecondResterLeavesTheFirstUnwritten() {
 // link, alice's blessed under the same link, given by bob.
 func (s *RestSuite) blessing(bob, alice *character.Data) {
 	bob.Statuses = append(bob.Statuses, blessConcentration()...)
-	blessed := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Blessed().ID, With: map[string]any{status.GiverHole: "bob"}})
+	blessed := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Blessed().ID, With: map[string]any{status.GiverHole: "bob"}})
 	blessed[0].Link = "bless-1"
 	blessed[0].With[status.LinkHole] = "bless-1"
 	alice.Statuses = append(alice.Statuses, blessed...)
@@ -307,14 +307,14 @@ func (s *RestSuite) TestARestEndsAHoldOnAnotherMemberAndSavesTheirSheet() {
 	alice, bob := armedFighter("alice"), withHitDice(armedFighter("bob"), 1)
 	s.blessing(bob, alice)
 	s.start(freeRoamDuelWorld(), alice, bob)
-	s.Require().True(s.holds("alice", refs.Conditions.Blessed().String()), "alice starts blessed")
+	s.Require().True(s.holds("alice", refs.Statuses.Blessed().String()), "alice starts blessed")
 
 	out, err := s.mgr.Rest(context.Background(), &session.RestInput{
 		Session: "sess", Kind: session.RestShort, Resters: []session.Rester{{Member: "bob"}},
 	})
 	s.Require().NoError(err)
 
-	s.False(s.holds("alice", refs.Conditions.Blessed().String()), "the Bless came off alice's sheet")
+	s.False(s.holds("alice", refs.Statuses.Blessed().String()), "the Bless came off alice's sheet")
 	s.Contains(out.Saved.Written, "character:alice")
 	beat := s.restedTo("alice")
 	s.Require().Len(beat, 1)
@@ -323,7 +323,7 @@ func (s *RestSuite) TestARestEndsAHoldOnAnotherMemberAndSavesTheirSheet() {
 	for _, r := range beat[0].ConcentrationEnded[0].Removed {
 		removed = append(removed, r.Target+":"+r.Ref)
 	}
-	s.Contains(removed, "alice:"+status.RefOf(refs.Conditions.Blessed().ID).String(), "the removal is told on bob's rest beat, by its status ref")
+	s.Contains(removed, "alice:"+status.RefOf(refs.Statuses.Blessed().ID).String(), "the removal is told on bob's rest beat, by its status ref")
 }
 
 // holds reports whether a member's stored sheet holds the status a
@@ -331,7 +331,7 @@ func (s *RestSuite) TestARestEndsAHoldOnAnotherMemberAndSavesTheirSheet() {
 // its own id).
 func (s *RestSuite) holds(member, ref string) bool {
 	return slices.ContainsFunc(s.stored(member).Statuses, func(d status.Data) bool {
-		return (&core.Ref{Module: refs.Module, Type: refs.TypeConditions, ID: d.ID}).String() == ref
+		return (&core.Ref{Module: refs.Module, Type: refs.TypeStatuses, ID: d.ID}).String() == ref
 	})
 }
 
@@ -379,7 +379,7 @@ func (s *RestSuite) TestAnAreaClosesAfterTheRestIsTold() {
 			Result *restRemoval `json:"result"`
 		}
 		beat.decode(s.T(), &body)
-		if body.Result == nil || body.Result.Kind != string(encounter.ResultConditionRemoved) {
+		if body.Result == nil || body.Result.Kind != string(encounter.ResultStatusEnded) {
 			return ""
 		}
 		return body.Result.Target

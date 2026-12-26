@@ -54,7 +54,7 @@ func TestOneImposedMoveBecomesARoutedTurnNamingTheCompulsion(t *testing.T) {
 	require.Equal(t, encounter.Routed{
 		Policy: encounter.MoveToward,
 		Anchor: "bard",
-		Cause:  *refs.Conditions.Commanded(),
+		Cause:  *refs.Statuses.Commanded(),
 		Kind:   encounter.MoveCompelled,
 	}, intent, "the anchor and the policy come from the word; the cause is what gave it; the walk is compelled")
 
@@ -71,8 +71,8 @@ func TestOneImposedMoveBecomesARoutedTurnNamingTheCompulsion(t *testing.T) {
 // turn has nothing further to spend.
 func TestAWordThatImposesNoMoveEndsTheTurn(t *testing.T) {
 	intent, err := compelledIntent("skeleton", []resolution.ImposedEffect{{
-		Kind: resolution.ImposedCondition, RecipientID: "skeleton",
-		Ref: refs.Conditions.Prone(),
+		Kind: resolution.ImposedStatusGiven, RecipientID: "skeleton",
+		Ref: refs.Statuses.Prone(),
 	}})
 	require.NoError(t, err)
 	require.Equal(t, encounter.Pass{}, intent)
@@ -99,8 +99,8 @@ func TestAnEffectKindThisSeamWasNeverTaughtIsRefused(t *testing.T) {
 	require.Contains(t, err.Error(), "teleport", "the refusal names what it could not translate")
 
 	for _, kind := range []resolution.ImposedEffectKind{
-		resolution.ImposedCondition,
-		resolution.ImposedConditionRemoved,
+		resolution.ImposedStatusGiven,
+		resolution.ImposedStatusEnded,
 		resolution.ImposedDamage,
 	} {
 		t.Run(string(kind), func(t *testing.T) {
@@ -158,13 +158,13 @@ func TestATranslationThisSeamCannotMakeIsRefused(t *testing.T) {
 func TestAHostsOwnRoutedCrossesTheSeam(t *testing.T) {
 	intent, err := routedToEncounter("skeleton", Routed{
 		Policy: MoveAway, Anchor: "fighter",
-		Cause: refs.Conditions.Commanded().String(),
+		Cause: refs.Statuses.Commanded().String(),
 	})
 	require.NoError(t, err)
 	require.Equal(t, encounter.Routed{
 		Policy: encounter.MoveAway,
 		Anchor: "fighter",
-		Cause:  *refs.Conditions.Commanded(),
+		Cause:  *refs.Statuses.Commanded(),
 	}, intent, "a host's own Routed is own (zero kind), whatever cause it names: a cause never decides the kind")
 }
 

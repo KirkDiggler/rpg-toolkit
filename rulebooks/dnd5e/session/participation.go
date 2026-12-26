@@ -254,6 +254,6 @@ func projectDeathSaveProgress(in *character.DeathSaveProgress) *DeathSaveProgres
 // compelledHeld is whether a sheet holds a compulsion: the commanded status
 // among its statuses ([status.Find], by id, loading nothing).
 func compelledHeld(statuses []status.Data) bool {
-	_, held := status.Find(statuses, refs.Conditions.Commanded().ID)
+	_, held := status.Find(statuses, refs.Statuses.Commanded().ID)
 	return held
 }

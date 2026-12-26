@@ -551,7 +551,7 @@ func (s *DeathTestSuite) TestAKillingAttackReportsTheNestedBoundarySaveFailure()
 	alice := armedFighter("alice")
 	alice.ClassID = classes.Barbarian
 	alice.Levels = syntheticLevels(classes.Barbarian, 3)
-	rage := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Raging().ID,
+	rage := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Raging().ID,
 		With: map[string]any{status.GiverHole: "alice", "damage_bonus": 2}})
 
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
@@ -612,7 +612,7 @@ func (s *DeathTestSuite) TestAKillingAttackReportsTheNestedBoundarySaveFailure()
 	afterAlice, getErr := s.characters.GetCharacter(context.Background(), "alice")
 	s.Require().NoError(getErr)
 	s.NotNil(afterAlice.ActionEconomy, "the earlier paid-sheet write remains durable")
-	s.True(slices.ContainsFunc(afterAlice.Statuses, func(d status.Data) bool { return d.ID == refs.Conditions.Raging().ID }),
+	s.True(slices.ContainsFunc(afterAlice.Statuses, func(d status.Data) bool { return d.ID == refs.Statuses.Raging().ID }),
 		"the newer combat-end removal failed, matching the report's Failed identity")
 }
 
@@ -870,7 +870,7 @@ func (s *DeathTestSuite) TestAMemberWithNoSheetIsRefusedNotWalkedPast() {
 			Sheets:        encStandStill{},
 			Sight:         encEveryoneSees{},
 			Equipment:     encNoHandsObserved{},
-			Conditions:    encNoHandsObserved{},
+			HeldStatuses:  encNoHandsObserved{},
 			Initiative:    encOrderAsGiven{},
 			Driver:        encPassDriver{},
 			Participation: encEveryoneStanding{},

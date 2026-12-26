@@ -167,10 +167,10 @@ func (encNoHandsObserved) Equipment(
 
 // Conditions answers "nothing to observe" for every member asked, for the same
 // reason Equipment does: this fixture has no sheets to report from.
-func (encNoHandsObserved) Conditions(
+func (encNoHandsObserved) HeldStatuses(
 	members []encounter.MemberID,
-) (map[encounter.MemberID]*encounter.ConditionSet, error) {
-	out := make(map[encounter.MemberID]*encounter.ConditionSet, len(members))
+) (map[encounter.MemberID]*encounter.StatusSet, error) {
+	out := make(map[encounter.MemberID]*encounter.StatusSet, len(members))
 	for _, id := range members {
 		out[id] = nil
 	}
@@ -178,8 +178,8 @@ func (encNoHandsObserved) Conditions(
 }
 
 var (
-	_ encounter.Equipment  = encNoHandsObserved{}
-	_ encounter.Conditions = encNoHandsObserved{}
+	_ encounter.Equipment    = encNoHandsObserved{}
+	_ encounter.HeldStatuses = encNoHandsObserved{}
 )
 
 // blockingProps is occludingProps' opposite number: cells a creature cannot be

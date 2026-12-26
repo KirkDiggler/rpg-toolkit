@@ -6,9 +6,12 @@ package session_test
 import (
 	"context"
 
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -131,4 +134,78 @@ func (s *CastSuite) TestAGivingWithOnlyAHolderToAimAtIsRefusedWholeOnStatuses() 
 			s.Equal(economy, s.characters.byID["cleric"].ActionEconomy, "no action spent")
 		})
 	}
+}
+
+// TestASanctuaryOnCooldownIsOfferedRefusedAndSpendsNothing: Sanctuary leaves
+// its recipient the cooldown (sanctuary_immune) that blocks another
+// Sanctuary, and [status.Game.RefusesGiving] reads that block before
+// anything is paid. Once the ally holds it, the ally is offered unavailable
+// in the cooldown's words while the cleric is still a target; cast at the
+// ally anyway, it is that refusal, wrapping resolution.ErrSecondGivingRefused,
+// with nothing spent: no bonus action, no slot, no status, no cast told.
+func (s *CastSuite) TestASanctuaryOnCooldownIsOfferedRefusedAndSpendsNothing() {
+	const words = "cannot receive another Sanctuary yet"
+	s.liveFromLaunch()
+	s.member = "cleric"
+	cleric := castingCleric()
+	cleric.KnownSpells = []string{refs.Spells.Sanctuary().String()}
+	cleric.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
+		resources.SpellSlotLevel1: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
+	}
+	s.sceneWithAllies(cleric, []*character.Data{secondGivingCleric("aaron")}, 2)
+
+	ctx := context.Background()
+	_, err := s.mgr.Cast(ctx, &session.CastInput{
+		Session: "sess", Member: "cleric", DeclarationID: s.castRow(spells.Sanctuary).ID, Target: "aaron",
+	})
+	s.Require().NoError(err, "the first Sanctuary lands")
+	s.backToTheClerics()
+	_, cooling := status.Find(s.characters.byID["aaron"].Statuses, "sanctuary_immune")
+	s.Require().True(cooling, "control: the ally holds Sanctuary's cooldown")
+
+	row := s.castRow(spells.Sanctuary)
+	s.True(row.Available, "the cleric is still a target")
+	held, found := castCandidate(s.T(), row, "aaron")
+	s.Require().True(found)
+	s.False(held.Available, "the ally on cooldown is offered refused")
+	s.Require().NotNil(held.Why)
+	s.Equal(words, held.Why.Text)
+	self, found := castCandidate(s.T(), row, "cleric")
+	s.Require().True(found)
+	s.True(self.Available, "the cleric holds no cooldown")
+
+	before := s.characters.byID["cleric"]
+	economy, slots := before.ActionEconomy, before.Resources[resources.SpellSlotLevel1]
+	allyStatuses := len(s.characters.byID["aaron"].Statuses)
+	casts := len(s.beats(encounter.BeatCast))
+	_, err = s.mgr.Cast(ctx, &session.CastInput{
+		Session: "sess", Member: "cleric", DeclarationID: row.ID, Target: "aaron",
+	})
+	var refused *session.CannotActivateError
+	s.Require().ErrorAs(err, &refused, "a refusal, not a fault")
+	s.Equal(words, refused.Reason)
+	s.ErrorIs(err, resolution.ErrSecondGivingRefused)
+	after := s.characters.byID["cleric"]
+	s.Equal(economy, after.ActionEconomy, "no bonus action spent")
+	s.Equal(slots, after.Resources[resources.SpellSlotLevel1], "no slot spent")
+	s.Len(s.characters.byID["aaron"].Statuses, allyStatuses, "nothing given")
+	s.Len(s.beats(encounter.BeatCast), casts, "no cast told")
+}
+
+// backToTheClerics ends turns until it is the cleric's again.
+func (s *CastSuite) backToTheClerics() {
+	s.T().Helper()
+	ctx := context.Background()
+	for i := 0; i < 6; i++ {
+		turn, err := s.mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "cleric"})
+		s.Require().NoError(err)
+		if i > 0 && turn.Active == "cleric" {
+			return
+		}
+		_, err = s.mgr.EndTurn(ctx, &session.EndTurnInput{
+			Session: "sess", Member: turn.Active, DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", turn.Active),
+		})
+		s.Require().NoError(err)
+	}
+	s.Require().Fail("the cleric's turn never came back")
 }

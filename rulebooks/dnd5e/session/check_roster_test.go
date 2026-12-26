@@ -82,7 +82,7 @@ func (s *waitingCheckBase) clericCastsGuidanceOn(target string) {
 		Session: "sess", Member: "cleric", DeclarationID: cast.ID, Target: target,
 	})
 	s.Require().NoError(err, "the cleric casts Guidance on %s", target)
-	s.Require().True(s.holds(target, refs.Conditions.Guided()), "precondition: the cast gave %s the die", target)
+	s.Require().True(s.holds(target, refs.Statuses.Guided()), "precondition: the cast gave %s the die", target)
 	s.Require().True(s.keepsTheCast(), "precondition: the cleric's sheet holds the cast")
 }
 
@@ -145,7 +145,7 @@ func (s *CastKeptCheckSuite) TestAfterTheSpendTheCastIsOverOnTheClericsStoredShe
 
 	s.answerAs("alice", session.Take(""))
 
-	s.False(s.holds("alice", refs.Conditions.Guided()), "the die is gone from the fighter")
+	s.False(s.holds("alice", refs.Statuses.Guided()), "the die is gone from the fighter")
 	s.False(s.keepsTheCast(), "the cast is over and the cleric is not concentrating")
 }
 
@@ -157,7 +157,7 @@ func (s *CastKeptCheckSuite) TestKeepingTheDieLeavesTheCastStandingAndTheDieOffe
 
 	s.answerAs("alice", session.Decline())
 
-	s.True(s.holds("alice", refs.Conditions.Guided()))
+	s.True(s.holds("alice", refs.Statuses.Guided()))
 	s.True(s.keepsTheCast())
 	s.theClericActs()
 	out, err := s.appeal("alice")
@@ -176,7 +176,7 @@ func (s *CastKeptCheckSuite) TestWalkingAwayWhileAskedLeavesTheCastStandingAndTh
 
 	s.Empty(s.asked("alice"))
 	s.Equal("declined", s.closedBeats("alice")[0].Fields["answer"])
-	s.True(s.holds("alice", refs.Conditions.Guided()))
+	s.True(s.holds("alice", refs.Statuses.Guided()))
 	s.True(s.keepsTheCast())
 	s.theClericActs()
 	s.bothLeave()
@@ -194,8 +194,8 @@ func (s *CastKeptCheckSuite) TestTwoDiceInTurnLeaveTheRunSound() {
 	s.Require().Equal("Bardic Inspiration", s.asked("alice"))
 	s.answerAs("alice", session.Take(""))
 
-	s.False(s.holds("alice", refs.Conditions.Guided()))
-	s.False(s.holds("alice", refs.Conditions.Inspired()))
+	s.False(s.holds("alice", refs.Statuses.Guided()))
+	s.False(s.holds("alice", refs.Statuses.Inspired()))
 	s.False(s.keepsTheCast())
 	s.theClericActs()
 	s.bothLeave()
@@ -211,7 +211,7 @@ func (s *CastKeptCheckSuite) TestTheClericLeavingWhileTheQuestionStandsLetsTheFi
 	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "cleric"})
 	s.Require().NoError(err, "the cleric leaves")
 	s.Require().Equal("Guidance", s.asked("alice"), "precondition: the question still stands")
-	s.Require().False(s.holds("alice", refs.Conditions.Guided()), "precondition: leaving ended the cast and the die")
+	s.Require().False(s.holds("alice", refs.Statuses.Guided()), "precondition: leaving ended the cast and the die")
 
 	s.answerAs("alice", session.Take(""))
 
@@ -246,7 +246,7 @@ func (s *CastKeptCheckSuite) TestAnUnlockSpendingAClericsDieLeavesTheRunSound() 
 
 	s.answerAs("alice", session.Take(""))
 
-	s.False(s.holds("alice", refs.Conditions.Guided()))
+	s.False(s.holds("alice", refs.Statuses.Guided()))
 	s.False(s.keepsTheCast())
 	s.Require().NoError(s.step("cleric", 3, 0), "the cleric moves")
 	s.bothLeave()

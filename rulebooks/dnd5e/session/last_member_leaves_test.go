@@ -47,7 +47,7 @@ func (s *ClosedRunSuite) TestTheLastMemberLeavingWhileAskedClosesTheRunWithoutAn
 	_, err = mgr.LoadWorldForTest(context.Background(), "sess")
 	s.Require().NoError(err, "the closed run's stored form loads")
 	s.True(s.noSeat("alice"))
-	s.False(s.holds("alice", refs.Conditions.Guided()))
+	s.False(s.holds("alice", refs.Statuses.Guided()))
 }
 
 // A member leaving while asked leaves exactly one record of her question

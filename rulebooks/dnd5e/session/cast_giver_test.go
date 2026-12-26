@@ -36,7 +36,7 @@ func (s *CastSuite) statusResults(recipient string) []session.ActivationResult {
 			continue
 		}
 		for _, r := range body.Results {
-			if r.Kind == string(encounter.ResultConditionApplied) {
+			if r.Kind == string(encounter.ResultStatusGiven) {
 				out = append(out, r)
 			}
 		}
@@ -64,7 +64,7 @@ func (s *CastSuite) TestACastsStatusResultNamesItsCaster() {
 	s.Require().Len(results, 1, "one Bane landed on the skeleton")
 	baned := results[0]
 	s.Equal("skeleton", baned.Target.ID)
-	s.Equal(status.RefOf(refs.Conditions.Baned().ID).String(), baned.Ref)
+	s.Equal(status.RefOf(refs.Statuses.Baned().ID).String(), baned.Ref)
 	s.Equal("bard", baned.Giver, "the caster is who gave it")
 	s.True(strings.HasPrefix(baned.Link, "cast:"), "the link is the cast's record, kept apart: %q", baned.Link)
 	s.NotEqual(baned.Giver, baned.Link)
@@ -106,11 +106,11 @@ func (s *CastSuite) TestAnEndedCastsStatusNamesItsCaster() {
 	s.Require().NoError(err)
 	_, err = s.mgr.Rest(ctx, &session.RestInput{Session: "sess", Kind: session.RestShort, Resters: []session.Rester{{Member: "bard"}}})
 	s.Require().NoError(err)
-	var lifted []*session.ConditionLifted
+	var lifted []*session.StatusEnded
 	for _, act := range s.stream.published {
-		if change, ok := act.Body.(session.StateChange); ok && act.Recipient == "bard" && change.Condition != nil &&
-			change.Condition.Ref == status.RefOf(refs.Conditions.Baned().ID).String() {
-			lifted = append(lifted, change.Condition)
+		if change, ok := act.Body.(session.StateChange); ok && act.Recipient == "bard" && change.Status != nil &&
+			change.Status.Ref == status.RefOf(refs.Statuses.Baned().ID).String() {
+			lifted = append(lifted, change.Status)
 		}
 	}
 	s.Require().NotEmpty(lifted, "the Bane's end is told")

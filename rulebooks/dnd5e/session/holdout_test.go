@@ -312,7 +312,7 @@ func (s *HoldOutSessionSuite) roster() map[string]session.PublicMember {
 		Capabilities: encounter.Capabilities{
 			Sight:         encEveryoneSees{},
 			Equipment:     encNoHandsObserved{},
-			Conditions:    encNoHandsObserved{},
+			HeldStatuses:  encNoHandsObserved{},
 			Sheets:        encStandStill{},
 			Participation: encEveryoneStanding{},
 			Initiative:    encOrderAsGiven{},

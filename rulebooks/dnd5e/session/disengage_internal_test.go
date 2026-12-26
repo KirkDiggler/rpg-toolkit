@@ -127,7 +127,7 @@ func (s *DisengageSeamSuite) TestDisengageRefusesAStrangerAndAPlayer() {
 func disengagingStatuses(saved []status.Data) int {
 	count := 0
 	for _, d := range saved {
-		if d.ID == refs.Conditions.Disengaging().ID {
+		if d.ID == refs.Statuses.Disengaging().ID {
 			count++
 		}
 	}

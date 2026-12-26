@@ -56,7 +56,7 @@ func (s *DepartSuite) SetupTest() {
 		}},
 		status.Data{ID: status.SpellLastingID, Link: blessLink, With: map[string]any{status.LinkHole: blessLink, status.NumberRounds: 10}})
 	for _, target := range []*character.Data{alice, carol} {
-		blessed := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Blessed().ID,
+		blessed := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Blessed().ID,
 			With: map[string]any{status.GiverHole: "bob", status.LinkHole: blessLink}})
 		for i := range blessed {
 			blessed[i].Link = blessLink
@@ -127,17 +127,17 @@ func (s *DepartSuite) liftedFor(recipient string) []string {
 			continue
 		}
 		change, ok := act.Body.(session.StateChange)
-		if !ok || change.Change != session.StateConditionRemoved {
+		if !ok || change.Change != session.StateStatusEnded {
 			continue
 		}
-		s.Require().NotNil(change.Condition)
-		out = append(out, change.Party.ID+":"+change.Condition.Ref)
+		s.Require().NotNil(change.Status)
+		out = append(out, change.Party.ID+":"+change.Status.Ref)
 	}
 	return out
 }
 
 func (s *DepartSuite) TestATargetLeavesAndTheHoldCarriesOnForTheOthers() {
-	blessed := status.RefOf(refs.Conditions.Blessed().ID).String()
+	blessed := status.RefOf(refs.Statuses.Blessed().ID).String()
 
 	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.Require().NoError(err)
@@ -154,7 +154,7 @@ func (s *DepartSuite) TestATargetLeavesAndTheHoldCarriesOnForTheOthers() {
 }
 
 func (s *DepartSuite) TestACasterLeavesAndTheHoldEndsForEveryTarget() {
-	blessed := status.RefOf(refs.Conditions.Blessed().ID).String()
+	blessed := status.RefOf(refs.Statuses.Blessed().ID).String()
 
 	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 	s.Require().NoError(err)
@@ -168,7 +168,7 @@ func (s *DepartSuite) TestACasterLeavesAndTheHoldEndsForEveryTarget() {
 }
 
 func (s *DepartSuite) TestEndTakesEveryHoldWithTheParty() {
-	blessed := status.RefOf(refs.Conditions.Blessed().ID).String()
+	blessed := status.RefOf(refs.Statuses.Blessed().ID).String()
 
 	_, err := s.mgr.End(context.Background(), &session.EndInput{Session: "sess", Ending: "withdrawn"})
 	s.Require().NoError(err)
@@ -190,7 +190,7 @@ func (s *DepartSuite) TestARefusedEndingWritesNoDeparture() {
 	s.Require().ErrorIs(err, session.ErrNoEnding)
 
 	s.Equal(saves, s.characters.saves, "no sheet written")
-	blessed := status.RefOf(refs.Conditions.Blessed().ID).String()
+	blessed := status.RefOf(refs.Statuses.Blessed().ID).String()
 	s.True(s.holds("alice", blessed))
 	s.True(s.holds("carol", blessed))
 	s.Equal([]string{"alice", "carol"}, s.holdTargets(), "bob's hold is untouched")

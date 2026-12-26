@@ -183,8 +183,8 @@ func (s *SiteStatusesLiveSuite) TestASiteStatusGivenTwiceFollowsItsAgain() {
 	s.True(again.answer.StartedOver, "and starts it over, as its again says")
 	s.Require().NotNil(again.landing, "a started-over giving lands")
 	s.Require().Len(again.landing.told, 1)
-	s.Equal(&encounter.ConditionAddress{MemberID: "alice", ConditionKey: encounter.ConditionKey{
-		ConditionRef: status.RefOf("renewed").String(), SourceID: statusApplicationID("sess", "renewed", "alice", "cook"),
+	s.Equal(&encounter.StatusAddress{MemberID: "alice", StatusKey: encounter.StatusKey{
+		StatusRef: status.RefOf("renewed").String(), Link: statusApplicationID("sess", "renewed", "alice", "cook"),
 	}}, again.landing.told[0].Address, "told at the address the rules name")
 	s.Len(s.held("renewed"), 1, "still one holding")
 	s.Equal(statusApplicationID("sess", "renewed", "alice", "cook"), s.held("renewed")[0].Link)

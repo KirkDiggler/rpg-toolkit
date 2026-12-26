@@ -95,7 +95,7 @@ func TestRuleTwoResumedWalkKeepsItsOrigin(t *testing.T) {
 		f.beat(tag, map[string]any{
 			"beat": encounter.OutcomeStruck, "actor": "bob", "targets": []string{"alice"},
 			"roll": 15, "total": 20, "against": 12,
-			"reaction": map[string]string{"ref": "dnd5e:conditions:opportunity_attack", "name": "Opportunity Attack"},
+			"reaction": map[string]string{"ref": "dnd5e:statuses:opportunity_attack", "name": "Opportunity Attack"},
 		}),
 		saveEntry(f, tag, "con", 10, SpellRef{Ref: "site:statuses:dazed", Name: "Dazed"}),
 		f.step(tag, "alice", cell(2, 0)),

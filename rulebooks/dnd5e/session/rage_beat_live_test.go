@@ -33,6 +33,6 @@ func TestALiveAbilitysOwnStatusRidesItsBeat(t *testing.T) {
 	rageEvents := activationEvents(t, scene.since(t, "bob"))
 	rageResult := resultOf(t, rageEvents[1])
 	require.Equal(t, "alice", rageResult.Actor)
-	require.Equal(t, encounter.ResultConditionApplied, rageResult.Kind, "the beat's result is the Raging the ability gave")
+	require.Equal(t, encounter.ResultStatusGiven, rageResult.Kind, "the beat's result is the Raging the ability gave")
 	require.Equal(t, "alice", rageResult.Target)
 }

@@ -49,7 +49,7 @@ func (s *statusScene) toldAbout(member string, afterSeq uint64) []string {
 			out = append(out, fmt.Sprintf("concentration_ended %s %s %s", body.Caster, body.Spell.Name, body.Reason))
 		case encounter.BeatActivationResult:
 			result, _ := b.Fields["result"].(map[string]any)
-			if kind, _ := result["kind"].(string); kind == string(encounter.ResultConditionRemoved) {
+			if kind, _ := result["kind"].(string); kind == string(encounter.ResultStatusEnded) {
 				out = append(out, fmt.Sprintf("removed %v %v %v", result["target"], result["name"], result["reason"]))
 			}
 		case string(encounter.OutcomeMissed):

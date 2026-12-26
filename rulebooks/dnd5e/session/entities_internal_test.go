@@ -49,7 +49,7 @@ func TestProjectCharacterFoldsFromTheRecord(t *testing.T) {
 		},
 		HitPoints: 9, MaxHitPoints: 9,
 		EquipmentSlots: character.EquipmentSlots{},
-		Statuses: []status.Data{{ID: refs.Conditions.UnarmoredDefense().ID,
+		Statuses: []status.Data{{ID: refs.Statuses.UnarmoredDefense().ID,
 			With: map[string]any{"mod": "wis_mod", "with_shield": "no", status.FromHole: "ref:dnd5e:classes:monk"}}},
 	}
 

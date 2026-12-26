@@ -51,7 +51,7 @@ import (
 // that application: ignored answers are skipped whole; a restart is told,
 // runs its when-given pieces and replaces the count at the keeper.
 //
-// The encounter tells each given receiver at their own condition address.
+// The encounter tells each given receiver at their own status address.
 // The giver's coordinator is not a received benefit. This seam passes facts
 // to the encounter, including each piece, and never selects an audience.
 //
@@ -123,13 +123,13 @@ func statusOriginOf(from encounter.StatusOrigin) status.Origin {
 	}
 }
 
-// ConditionNames is the rulebook's readable conditions, id to the name players
+// RulebookStatusNames is the rulebook's readable statuses, id to the name players
 // see, for a host to pass as dungeonspec.LoadInput.Conditions and
 // readback.OfInput.Conditions beside its senders (rpg-project#1654). A plain
 // map, which those fields take as they are. A host that fills nothing here
 // still cannot let a site status take a condition's id: [CheckContent], which
 // every launch asks, refuses it.
-func ConditionNames() map[string]string {
+func RulebookStatusNames() map[string]string {
 	statuses := rulebookStatuses()
 	out := make(map[string]string, len(statuses))
 	for id, st := range statuses {
@@ -1037,7 +1037,7 @@ func (m *Manager) refuseThingStatusAhead(
 // who holds held (their sheet's statuses), before anything is paid, when the
 // session's game says a second giving of it is refused
 // ([status.Game.RefusesGiving]), in the rules' words, as a held-status
-// refusal ([CannotActivateError]). A member read over conditions (held
+// refusal ([CannotActivateError]). A member who holds no statuses (held
 // empty) is answered by the rules' own refusal of the row instead.
 //
 // Errors: the refusal; the game's failure to read the status.

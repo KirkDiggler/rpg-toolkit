@@ -49,19 +49,19 @@ func (s *ConditionSeamSuite) TestConditionSeamReportsSheets() {
 		{ID: "vulnerability"}, {ID: "dodging", Link: "goblin-dodge"}, {ID: "opportunity_attack"},
 	}}}
 
-	got, err := s.seam.Conditions([]encounter.MemberID{"player", "goblin", "door", "ghost", "unsheeted"})
+	got, err := s.seam.HeldStatuses([]encounter.MemberID{"player", "goblin", "door", "ghost", "unsheeted"})
 	s.Require().NoError(err)
 
-	s.Equal(map[encounter.MemberID]*encounter.ConditionSet{
-		"player": {Conditions: []encounter.SeenCondition{
-			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:prone"}},
-			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:faerie_fire", SourceID: "cleric-ff"}},
-			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:opportunity_attack"}},
+	s.Equal(map[encounter.MemberID]*encounter.StatusSet{
+		"player": {Statuses: []encounter.SeenStatus{
+			{StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:prone"}},
+			{StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:faerie_fire", Link: "cleric-ff"}},
+			{StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:opportunity_attack"}},
 		}},
-		"goblin": {Conditions: []encounter.SeenCondition{
-			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:vulnerability"}},
-			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:dodging", SourceID: "goblin-dodge"}},
-			{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:statuses:opportunity_attack"}},
+		"goblin": {Statuses: []encounter.SeenStatus{
+			{StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:vulnerability"}},
+			{StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:dodging", Link: "goblin-dodge"}},
+			{StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:opportunity_attack"}},
 		}},
 		"door":      nil,
 		"ghost":     nil,
@@ -76,18 +76,18 @@ func (s *ConditionSeamSuite) TestConditionSeamReportsSheets() {
 func (s *ConditionSeamSuite) TestASheetHoldingNothingIsSeenHoldingNothing() {
 	s.chars.byID["player"] = &character.Data{ID: "player"}
 
-	got, err := s.seam.Conditions([]encounter.MemberID{"player"})
+	got, err := s.seam.HeldStatuses([]encounter.MemberID{"player"})
 	s.Require().NoError(err)
 
 	s.Require().NotNil(got["player"], "a sheet was read: an observation, not an absence")
-	s.Empty(got["player"].Conditions, "the reader does not add what the sheet does not say")
+	s.Empty(got["player"].Statuses, "the reader does not add what the sheet does not say")
 }
 
 func (s *ConditionSeamSuite) TestAnswersOnlyForWhoWasAsked() {
 	s.chars.byID["player"] = &character.Data{ID: "player"}
 	s.chars.byID["stranger"] = &character.Data{ID: "stranger"}
 
-	got, err := s.seam.Conditions([]encounter.MemberID{"player"})
+	got, err := s.seam.HeldStatuses([]encounter.MemberID{"player"})
 	s.Require().NoError(err)
 
 	s.Contains(got, encounter.MemberID("player"))
@@ -96,7 +96,7 @@ func (s *ConditionSeamSuite) TestAnswersOnlyForWhoWasAsked() {
 }
 
 func (s *ConditionSeamSuite) TestAMemberWithNoRosterKindIsRefused() {
-	_, err := s.seam.Conditions([]encounter.MemberID{"nobody"})
+	_, err := s.seam.HeldStatuses([]encounter.MemberID{"nobody"})
 	s.ErrorIs(err, ErrInvalidSession)
 }
 
@@ -108,7 +108,7 @@ func (s *ConditionSeamSuite) TestAnUnwritableStatusMakesTheMemberUnknown() {
 		{ID: "prone"}, {ID: "vulnerability", With: map[string]any{"type": math.Inf(1)}},
 	}}
 
-	got, err := s.seam.Conditions([]encounter.MemberID{"player"})
+	got, err := s.seam.HeldStatuses([]encounter.MemberID{"player"})
 	s.Require().NoError(err, "the seam reports unknown; refusing the sheet is the strict loaders' job")
 
 	s.Contains(got, encounter.MemberID("player"))

@@ -79,7 +79,7 @@ func (s *MoverSeamSuite) inCombat(id string, reactions int) {
 func (s *MoverSeamSuite) disengaging(id string) {
 	stored, err := s.characters.GetCharacter(context.Background(), id)
 	s.Require().NoError(err)
-	stored.Statuses = append(stored.Statuses, session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Disengaging().ID, With: map[string]any{status.GiverHole: id}})...)
+	stored.Statuses = append(stored.Statuses, session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Disengaging().ID, With: map[string]any{status.GiverHole: id}})...)
 	s.Require().NoError(s.characters.SaveCharacter(context.Background(), stored))
 }
 
@@ -133,7 +133,7 @@ func (s *MoverSeamSuite) reactionBeats(mgr *session.Manager, member string) []re
 
 // oaStatusRef is the opportunity attack as statuses name it, by its status
 // ref: how a live run offers and tells it.
-func oaStatusRef() string { return status.RefOf(refs.Conditions.OpportunityAttack().ID).String() }
+func oaStatusRef() string { return status.RefOf(refs.Statuses.OpportunityAttack().ID).String() }
 
 // duel starts the standard scene: one fighter and one skeleton standing next to
 // each other in an open tomb, in a fight, with the fighter holding a reaction.
@@ -191,7 +191,7 @@ func (s *MoverSeamSuite) TestAMonsterLeavingTheFightersReachAsksTheFighter() {
 	}
 	s.Require().NotNil(asked, "the fighter is asked whether she swings")
 	s.Require().NotNil(asked.Reaction)
-	s.Equal(status.RefOf(refs.Conditions.OpportunityAttack().ID).String(), asked.Reaction.Ref)
+	s.Equal(status.RefOf(refs.Statuses.OpportunityAttack().ID).String(), asked.Reaction.Ref)
 	s.Equal([]session.TargetCandidate{{Member: "skel-1", Available: true}}, asked.Candidates)
 
 	where, err := mgr.Where(ctx, &session.WhereInput{Session: "sess", Member: "skel-1"})
@@ -237,7 +237,7 @@ func (s *MoverSeamSuite) TestANimbleGoblinLeavingTheFightersReachAsksNobody() {
 			var body activatedBeat
 			beat.decode(s.T(), &body)
 			s.Equal("gob-1", body.Actor)
-			s.Equal(status.RefOf(refs.MonsterTraits.NimbleEscape().ID).String(), body.Ability.Ref, "told by its status ref")
+			s.Equal(status.RefOf(refs.Statuses.NimbleEscape().ID).String(), body.Ability.Ref, "told by its status ref")
 			s.Equal("Nimble Escape", body.Ability.Name)
 			s.Empty(body.Target)
 		case encounter.BeatMoved:
@@ -302,9 +302,9 @@ func (s *MoverSeamSuite) TestANimbleGoblinStopsDisengagingAtItsTurnEnd() {
 			held = append(held, d.ID)
 		}
 	}
-	s.Contains(held, refs.MonsterTraits.NimbleEscape().ID, "the trait stays on the stat block")
-	s.Contains(held, refs.Conditions.OpportunityAttack().ID, "and so do its free reactions")
-	s.NotContains(held, refs.Conditions.Disengaging().ID, "Disengaging ended with its turn")
+	s.Contains(held, refs.Statuses.NimbleEscape().ID, "the trait stays on the stat block")
+	s.Contains(held, refs.Statuses.OpportunityAttack().ID, "and so do its free reactions")
+	s.NotContains(held, refs.Statuses.Disengaging().ID, "Disengaging ended with its turn")
 }
 
 // TestTheFighterLeavingAMonstersReachTakesTheBite is the same rule read from
@@ -326,7 +326,7 @@ func (s *MoverSeamSuite) TestTheFighterLeavingAMonstersReachTakesTheBite() {
 	s.Require().Len(beats, 1)
 	s.Equal("skel-1", beats[0].Actor, "the skeleton swings")
 	s.Equal([]string{"fighter"}, beats[0].Targets)
-	s.Equal(status.RefOf(refs.Conditions.OpportunityAttack().ID).String(), beats[0].Reaction.Ref)
+	s.Equal(status.RefOf(refs.Statuses.OpportunityAttack().ID).String(), beats[0].Reaction.Ref)
 }
 
 // TestADisengagingMoverProvokesNothing proves the design's claim that Disengage

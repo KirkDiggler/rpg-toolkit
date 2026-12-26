@@ -516,7 +516,7 @@ func (s *RestSuite) cloudEndsTold(recipient string) []string {
 	var out []string
 	for _, beat := range beatsNamed(s.toldSince(recipient), encounter.BeatActivationResult) {
 		removed := resultOf(s.T(), beat)
-		if removed.Kind == encounter.ResultConditionRemoved && removed.Ref == refs.Spells.FogCloud().String() &&
+		if removed.Kind == encounter.ResultStatusEnded && removed.Ref == refs.Spells.FogCloud().String() &&
 			removed.Target == recipient {
 			out = append(out, removed.Reason)
 		}

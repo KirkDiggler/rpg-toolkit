@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -12,6 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -21,7 +21,6 @@ func (s *CastSuite) flareSheet() *character.Data {
 	raw, err := json.Marshal(features.WardingFlareData{Ref: refs.Features.WardingFlare(), ID: "warding_flare", Name: "Warding Flare", CharacterID: sheet.ID})
 	s.Require().NoError(err)
 	sheet.Features = append(sheet.Features, raw)
-	sheet.Resources[resources.WardingFlare] = character.RecoverableResourceData{Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
 	sheet.Statuses = append(sheet.Statuses, domainReaction(s.T(), classes.LightDomain, 16)...)
 	return sheet
 }
@@ -70,6 +69,9 @@ func (s *CastSuite) TestFlareMonsterTurnReloadResumesWithoutRepeatingAttack() {
 			row := s.flareReaction()
 			s.Empty(row.Options, "Warding Flare offers no choices: it is taken with a bare take")
 			s.Equal("Warding Flare", row.Reaction.Name)
+			s.Equal(status.RefOf(refs.Features.WardingFlare().ID).String(), row.Reaction.Ref, "the offer is the held status's")
+			s.Equal("ref", row.Reaction.OriginKind, "and says where the status came from: the feature")
+			s.Equal(refs.Features.WardingFlare().String(), row.Reaction.OriginID)
 			in := &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Decline()}
 			if spend {
 				in.Answer = session.Take("")

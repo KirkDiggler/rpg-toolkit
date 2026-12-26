@@ -136,7 +136,7 @@ func TestPostRollWindowCarriesProseAcrossReload(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	ref := status.RefOf(refs.Conditions.Inspired().ID).String()
+	ref := status.RefOf(refs.Statuses.Inspired().ID).String()
 	before := windowRow(t, s.mgr, "bard", ref)
 	// The inspired status's own offer words: its die serves an ability
 	// check as well as an attack roll.
@@ -158,7 +158,7 @@ func TestDoorCheckOfferWindowCarriesProseAcrossReload(t *testing.T) {
 	s.guide()
 	require.True(t, s.tryLock(mgr).Paused, "precondition: the unlock stopped to ask")
 
-	ref := status.RefOf(refs.Conditions.Guided().ID).String()
+	ref := status.RefOf(refs.Statuses.Guided().ID).String()
 	before := windowRow(t, mgr, "alice", ref)
 	requireWindowProse(t, before, "After seeing the roll, add the die to this ability check. It is spent only when you take it.", 0)
 
@@ -204,7 +204,7 @@ func TestSocialCheckOfferWindowCarriesProseAcrossReload(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, out.Paused, "precondition: the line stopped to ask")
 
-	ref := status.RefOf(refs.Conditions.Guided().ID).String()
+	ref := status.RefOf(refs.Statuses.Guided().ID).String()
 	before := windowRow(t, mgr, "alice", ref)
 	requireWindowProse(t, before, "After seeing the roll, add the die to this ability check. It is spent only when you take it.", 0)
 

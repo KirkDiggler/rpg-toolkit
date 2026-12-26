@@ -170,5 +170,5 @@ func authoredRefusals(world map[string]json.RawMessage, authored []status.Author
 // content check says it in these, once).
 func rulebookIDRefusal(id, path string) StatusRefusal {
 	return StatusRefusal{StatusID: id, Path: path,
-		Message: fmt.Sprintf("`%s` is a condition of the rules; a site's own status needs another id", id)}
+		Message: fmt.Sprintf("`%s` is a status of the rules; a site's own status needs another id", id)}
 }

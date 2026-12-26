@@ -167,13 +167,13 @@ func coffeeRows(t *testing.T, s *statusScene, want ...string) {
 				continue
 			}
 			switch r["kind"] {
-			case string(encounter.ResultConditionApplied):
+			case string(encounter.ResultStatusGiven):
 				row := name + " given"
 				if r["detail"] == "starts over" {
 					row += " (starts over)"
 				}
 				rows = append(rows, row)
-			case string(encounter.ResultConditionRemoved):
+			case string(encounter.ResultStatusEnded):
 				rows = append(rows, fmt.Sprintf("%s ended (%s)", name, r["reason"]))
 			}
 		}

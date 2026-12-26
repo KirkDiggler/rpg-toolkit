@@ -75,7 +75,7 @@ func (s *statusScene) toldGiven(member string) []given {
 	var out []given
 	for _, b := range beatsNamed(storyBeats(s.t, s.mgr, s.run, member), encounter.BeatActivationResult) {
 		result, _ := b.Fields["result"].(map[string]any)
-		if kind, _ := result["kind"].(string); kind != string(encounter.ResultConditionApplied) {
+		if kind, _ := result["kind"].(string); kind != string(encounter.ResultStatusGiven) {
 			continue
 		}
 		holder, _ := b.Fields["actor"].(string)
@@ -106,7 +106,7 @@ func (s *statusScene) recordGiven() []recordedGiven {
 			} `json:"result"`
 		}
 		require.NoError(s.t, json.Unmarshal(e.Fields, &body))
-		if body.Result.Kind != string(encounter.ResultConditionApplied) {
+		if body.Result.Kind != string(encounter.ResultStatusGiven) {
 			continue
 		}
 		out = append(out, recordedGiven{

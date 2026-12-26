@@ -169,7 +169,7 @@ func (s *ConcentrationBreakSuite) saves() []savedBeat {
 // reaches 5 and loses the spell.
 func (s *ConcentrationBreakSuite) TestOneBlowIsOneTrain() {
 	held := []status.Address{{
-		Holder: "alice", Status: refs.Conditions.BladeWard().ID,
+		Holder: "alice", Status: refs.Statuses.BladeWard().ID,
 	}}
 	s.scene(held, 18, 5, 3)
 
@@ -272,7 +272,7 @@ func (s *ConcentrationBreakSuite) TestTheCheckIsTheRulebooksArithmeticAndNotThis
 // a player watching an effect come off their sheet is owed the effect's name,
 // and the spell that held it is already on the break beat one line above.
 func (s *ConcentrationBreakSuite) TestTheStrippedEffectIsNamedByTheRulebook() {
-	s.scene([]status.Address{{Holder: "alice", Status: refs.Conditions.BladeWard().ID}}, 18, 5, 3)
+	s.scene([]status.Address{{Holder: "alice", Status: refs.Statuses.BladeWard().ID}}, 18, 5, 3)
 
 	_, err := s.swing()
 	s.Require().NoError(err)
@@ -290,12 +290,12 @@ func (s *ConcentrationBreakSuite) TestTheStrippedEffectIsNamedByTheRulebook() {
 	}
 	beats[0].decode(s.T(), &body)
 	removed := body.Result
-	s.Equal(string(encounter.ResultConditionRemoved), removed.Kind,
-		"a stripped child is a condition-removed result and nothing else")
+	s.Equal(string(encounter.ResultStatusEnded), removed.Kind,
+		"a stripped child is a status-ended result and nothing else")
 
 	s.Equal("alice", removed.Target,
 		"the effect came off the sheet it was sitting on, which is not the caster's")
-	s.Equal(status.RefOf(refs.Conditions.BladeWard().ID).String(), removed.Ref)
+	s.Equal(status.RefOf(refs.Statuses.BladeWard().ID).String(), removed.Ref)
 	s.NotEmpty(removed.Name,
 		"the rulebook named it, and a nameless removal is a line a client cannot write")
 	s.Equal(string(status.ReasonConcentrationBroken), removed.Reason,

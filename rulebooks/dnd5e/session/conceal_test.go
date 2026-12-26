@@ -364,7 +364,7 @@ func (s *ConcealSuite) startBounded(world scene, cast ...*character.Data) {
 			Sheets:        encStandStill{},
 			Sight:         encEveryoneSees{},
 			Equipment:     encNoHandsObserved{},
-			Conditions:    encNoHandsObserved{},
+			HeldStatuses:  encNoHandsObserved{},
 			Initiative:    encOrderAsGiven{},
 			Driver:        encPassDriver{},
 			Participation: encEveryoneStanding{},
@@ -1517,7 +1517,7 @@ func (s *ConcealSuite) TestAGuidanceDieHeldDuringADiscoveryIsKept() {
 	after, err := s.characters.GetCharacter(ctx, "alice")
 	s.Require().NoError(err)
 	kept := slices.ContainsFunc(after.Statuses, func(held status.Data) bool {
-		return held.ID == refs.Conditions.Guided().ID
+		return held.ID == refs.Statuses.Guided().ID
 	})
 	s.True(kept, "declining costs nothing: the die is still held")
 	offered, err := s.mgr.Afford(ctx, &session.AffordInput{Session: "sess", Member: "alice"})

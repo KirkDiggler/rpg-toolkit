@@ -61,7 +61,7 @@ func rowOf(rows []session.StatusRow, id string) bool {
 }
 
 // statusIDOf is the status a rulebook condition ref names: the rulebook
-// gives each one the condition's own id (refs.Conditions.Dodging() is the
+// gives each one the condition's own id (refs.Statuses.Dodging() is the
 // status "dodging"), as creation gives a domain reaction the feature's.
 func statusIDOf(ref string) string {
 	if parsed, err := core.ParseString(ref); err == nil {
@@ -111,7 +111,7 @@ type compulsion struct {
 // left.
 func commandedIn(saved []status.Data, member string) (*compulsion, bool) {
 	for _, d := range saved {
-		if d.ID != refs.Conditions.Commanded().ID {
+		if d.ID != refs.Statuses.Commanded().ID {
 			continue
 		}
 		word, _ := d.With[spells.CommandWordParameter].(string)
@@ -126,7 +126,7 @@ func commandedIn(saved []status.Data, member string) (*compulsion, bool) {
 func commandsIn(saved []status.Data) int {
 	n := 0
 	for _, d := range saved {
-		if d.ID == refs.Conditions.Commanded().ID {
+		if d.ID == refs.Statuses.Commanded().ID {
 			n++
 		}
 	}

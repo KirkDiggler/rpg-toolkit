@@ -42,5 +42,5 @@ func TestABlessedPlayerCanTurnADie(t *testing.T) {
 func holdsBless(t *testing.T, s *tableScene, member string) bool {
 	t.Helper()
 	held := heldOf(t, s.mgr, "sess", member)
-	return rowOf(held.Rows, refs.Conditions.Blessed().ID)
+	return rowOf(held.Rows, refs.Statuses.Blessed().ID)
 }

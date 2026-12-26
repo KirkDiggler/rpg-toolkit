@@ -68,7 +68,7 @@ func recordedStatus(t *testing.T, mgr *session.Manager, holder string) [][]strin
 			} `json:"result"`
 		}
 		require.NoError(t, json.Unmarshal(e.Fields, &body))
-		if body.Result.Kind == string(encounter.ResultConditionApplied) && body.Actor == holder {
+		if body.Result.Kind == string(encounter.ResultStatusGiven) && body.Actor == holder {
 			told := slices.Clone(e.Audience)
 			slices.Sort(told)
 			out = append(out, told)

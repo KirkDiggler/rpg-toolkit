@@ -4,17 +4,18 @@
 package session
 
 import (
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 )
 
 // isEnding is the one decision of which carried removals are endings: a
-// removal is an ending unless its reason is [resolution.ConditionReplacedReason],
+// removal is an ending unless its reason is [generic.Replaced],
 // a second instance replacing the first, which is a restart and is told as
 // nothing. Every path that tells a carried removal asks it, for an ability's
 // effect ([removalsOf]) and for an imposed effect ([removalsImposed]) alike.
 func isEnding(reason string) bool {
-	return reason != resolution.ConditionReplacedReason
+	return reason != string(generic.Replaced)
 }
 
 // removalsImposed is the removals among imposed effects that are endings, told
@@ -23,11 +24,11 @@ func isEnding(reason string) bool {
 func removalsImposed(imposed []resolution.ImposedEffect) []encounter.ActivationResult {
 	var ended []encounter.ActivationResult
 	for _, effect := range imposed {
-		if effect.Kind != resolution.ImposedConditionRemoved || !isEnding(effect.Reason) {
+		if effect.Kind != resolution.ImposedStatusEnded || !isEnding(effect.Reason) {
 			continue
 		}
 		ended = append(ended, encounter.ActivationResult{
-			Kind:    encounter.ResultConditionRemoved,
+			Kind:    encounter.ResultStatusEnded,
 			Address: encounterAddressOf(effect.Address),
 			Name:    effect.Name, Reason: effect.Reason,
 			Giver: effect.GiverID, Given: effect.Given,
@@ -43,7 +44,7 @@ func removalsImposed(imposed []resolution.ImposedEffect) []encounter.ActivationR
 func removalsOf(effects []resolution.ActivationEffect) []encounter.ActivationResult {
 	var ended []encounter.ActivationResult
 	for _, result := range activationResults(effects) {
-		if result.Kind == encounter.ResultConditionRemoved && isEnding(result.Reason) {
+		if result.Kind == encounter.ResultStatusEnded && isEnding(result.Reason) {
 			ended = append(ended, result)
 		}
 	}

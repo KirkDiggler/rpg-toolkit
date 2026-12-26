@@ -46,7 +46,7 @@ func (s *CastKeptCheckSuite) TestAFirstAdmissionRestOverAnotherMembersCastLeaves
 
 	s.relaunch()
 
-	s.False(s.holds("alice", refs.Conditions.Guided()), "the rest ended the die")
+	s.False(s.holds("alice", refs.Statuses.Guided()), "the rest ended the die")
 	s.False(s.keepsTheCast(), "and the cast that kept it up")
 	_, err := s.mgr.Move(context.Background(), &session.MoveInput{
 		Session: "two", Member: "cleric", Path: []spatial.Position{hexCell(3, 2)},
@@ -65,7 +65,7 @@ func (s *CastKeptCheckSuite) TestEquippingUnderAnotherMembersCastLeavesBothSheet
 	_, err := s.mgr.Unequip(context.Background(), &session.UnequipInput{Character: "alice", Slot: string(character.SlotMainHand)})
 	s.Require().NoError(err, "alice puts her weapon away under the cleric's cast")
 
-	s.True(s.holds("alice", refs.Conditions.Guided()), "equipping ends only what equipment granted")
+	s.True(s.holds("alice", refs.Statuses.Guided()), "equipping ends only what equipment granted")
 	s.True(s.keepsTheCast())
 	s.theClericActs()
 	s.bothLeave()
@@ -84,7 +84,7 @@ func (s *CastKeptCheckSuite) TestAMemberKeepingACastUpCanEquip() {
 	})
 	s.Require().NoError(err, "the cleric draws a mace while her cast stands")
 
-	s.True(s.holds("alice", refs.Conditions.Guided()), "equipping ends nothing the cast keeps up")
+	s.True(s.holds("alice", refs.Statuses.Guided()), "equipping ends nothing the cast keeps up")
 	s.True(s.keepsTheCast())
 	s.Require().NoError(s.step("alice", 3, 1), "the member the cast is on acts")
 	s.bothLeave()

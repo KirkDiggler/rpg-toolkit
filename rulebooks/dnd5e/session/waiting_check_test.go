@@ -213,7 +213,7 @@ func (s *waitingCheckBase) spokeBeats(member string) []witnessed {
 func (s *waitingCheckBase) holdsTheDie(id string) bool {
 	stored, err := s.characters.GetCharacter(context.Background(), id)
 	s.Require().NoError(err)
-	return slices.ContainsFunc(stored.Statuses, func(d status.Data) bool { return d.ID == refs.Conditions.Guided().ID })
+	return slices.ContainsFunc(stored.Statuses, func(d status.Data) bool { return d.ID == refs.Statuses.Guided().ID })
 }
 
 // 1. Another member plays on.

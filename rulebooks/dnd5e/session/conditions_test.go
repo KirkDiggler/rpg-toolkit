@@ -88,7 +88,7 @@ func (s *ConditionsTestSuite) managerOverStores(
 // seen, so a rage rebuilt from scratch, holding none of that, is told apart.
 func ragingDwarfOnStatuses(id string) *character.Data {
 	data := dwarfCharacter(id)
-	raging := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Raging().ID,
+	raging := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Raging().ID,
 		With: map[string]any{status.GiverHole: id, "damage_bonus": 2}})
 	raging[0].Marks = []string{rageGrace}
 	data.Statuses = append(data.Statuses, raging...)
@@ -159,7 +159,7 @@ func (s *ConditionsTestSuite) TestAVerbLeavesTheCharacterStoreUntouched() {
 		// change. The sheet names its opportunity attack from creation, so
 		// attach records nothing new: everything else the sheet held must
 		// come back byte for byte.
-		s.True(slices.ContainsFunc(before.Statuses, func(d status.Data) bool { return d.ID == refs.Conditions.OpportunityAttack().ID }),
+		s.True(slices.ContainsFunc(before.Statuses, func(d status.Data) bool { return d.ID == refs.Statuses.OpportunityAttack().ID }),
 			"the seeded sheet holds the opportunity attack itself")
 		after.ActionEconomy = before.ActionEconomy
 		after.UpdatedAt = before.UpdatedAt
@@ -200,7 +200,7 @@ func (s *ConditionsTestSuite) TestTheRageSurvivesTheFightAndARestart() {
 
 	stored, ok := characters.byID["alice"]
 	s.Require().True(ok)
-	at := slices.IndexFunc(stored.Statuses, func(d status.Data) bool { return d.ID == refs.Conditions.Raging().ID })
+	at := slices.IndexFunc(stored.Statuses, func(d status.Data) bool { return d.ID == refs.Statuses.Raging().ID })
 	s.Require().GreaterOrEqual(at, 0, "she is still raging on the far side")
 	got := stored.Statuses[at]
 	s.Equal([]string{rageGrace}, got.Marks, "the rage remembers what it has seen")

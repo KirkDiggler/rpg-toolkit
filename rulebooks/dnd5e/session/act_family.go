@@ -123,7 +123,7 @@ func familyOf(beat string) (Family, bool) {
 
 // piecesOf is what one entry contributes to its recipient's acts: usually one
 // piece, none for a record-only beat, and one more state piece per
-// concentration or condition a rest, a departure or an ending lifted.
+// concentration or status a rest, a departure or an ending ended.
 func piecesOf(recipient, tag string, payload []byte) []piece {
 	beat := peekBeat(payload)
 	if recordOnly[beat] {
@@ -438,6 +438,13 @@ type outcomeFields struct {
 type modifierSource struct {
 	SourceRef string `json:"source_ref"`
 	SourceID  string `json:"source_id"`
+	Origin    string `json:"origin"`
+}
+
+// influence is src as a roll influence of kind.
+func (src modifierSource) influence(kind InfluenceKind) RollInfluence {
+	originKind, originID := originParts(src.Origin)
+	return RollInfluence{Kind: kind, SourceRef: src.SourceRef, SourceID: src.SourceID, OriginKind: originKind, OriginID: originID}
 }
 
 // attackInfluences are a swing's retired advantage and disadvantage source
@@ -445,10 +452,10 @@ type modifierSource struct {
 func attackInfluences(p outcomeFields) []RollInfluence {
 	var out []RollInfluence
 	for _, src := range p.AdvantageSources {
-		out = append(out, RollInfluence{Kind: InfluenceAdvantage, SourceRef: src.SourceRef, SourceID: src.SourceID})
+		out = append(out, src.influence(InfluenceAdvantage))
 	}
 	for _, src := range p.DisadvantageSources {
-		out = append(out, RollInfluence{Kind: InfluenceDisadvantage, SourceRef: src.SourceRef, SourceID: src.SourceID})
+		out = append(out, src.influence(InfluenceDisadvantage))
 	}
 	return out
 }
@@ -732,7 +739,7 @@ type resultFields struct {
 	Target        string          `json:"target"`
 	Ref           string          `json:"ref"`
 	Name          string          `json:"name"`
-	SourceID      string          `json:"source_id"`
+	Link          string          `json:"link"`
 	Giver         string          `json:"giver"`
 	Amount        int             `json:"amount"`
 	Requested     int             `json:"requested"`
@@ -758,15 +765,15 @@ type resultFields struct {
 	} `json:"stabilization"`
 }
 
-// removal is a condition-removed result as a state entry.
+// removal is a status-ended result as a state entry.
 func (r resultFields) removal() StateChange {
 	return StateChange{
-		Party: member(r.Target), Change: StateConditionRemoved,
-		Condition: &ConditionLifted{Ref: r.Ref, Name: r.Name, Giver: r.Giver, Link: r.SourceID, Reason: r.Reason},
+		Party: member(r.Target), Change: StateStatusEnded,
+		Status: &StatusEnded{Ref: r.Ref, Name: r.Name, Giver: r.Giver, Link: r.Link, Reason: r.Reason},
 	}
 }
 
-// activationResultPiece is one result. A removed condition is a state entry;
+// activationResultPiece is one result. An ended status is a state entry;
 // every other result folds into the open activation.
 func activationResultPiece(payload []byte) ([]piece, error) {
 	var p struct {
@@ -777,11 +784,11 @@ func activationResultPiece(payload []byte) ([]piece, error) {
 		return nil, err
 	}
 	r := p.Result
-	if r.Kind == string(encounter.ResultConditionRemoved) {
+	if r.Kind == string(encounter.ResultStatusEnded) {
 		return one(statePiece(r.removal()))
 	}
 	result := ActivationResult{
-		Kind: r.Kind, Target: member(r.Target), Ref: r.Ref, Name: r.Name, Giver: r.Giver, Link: r.SourceID,
+		Kind: r.Kind, Target: member(r.Target), Ref: r.Ref, Name: r.Name, Giver: r.Giver, Link: r.Link,
 		Amount: r.Amount, Requested: r.Requested, DamageType: r.DamageType, Detail: r.Detail,
 		Description: r.Description, Moved: r.Moved, StoppedBy: r.StoppedBy,
 	}
@@ -1115,7 +1122,7 @@ func (k *dimmedKeys) dimmed() *Dimmed {
 }
 
 // restedPieces is a rest, then a state entry for each concentration it ended
-// and each condition it lifted.
+// and each status it ended.
 func restedPieces(payload []byte) ([]piece, error) {
 	var p struct {
 		Member             string            `json:"member"`
@@ -1368,7 +1375,7 @@ func cellsLearned(payload []byte) (*CellsLearned, error) {
 }
 
 // clockPieces is the table's bookkeeping, plus a state entry for each
-// condition a departure or an ending lifted.
+// status a departure or an ending ended.
 //
 //nolint:gocyclo // one arm per clock beat
 func clockPieces(beat string, payload []byte) ([]piece, error) {
@@ -1477,7 +1484,7 @@ func clockPieces(beat string, payload []byte) ([]piece, error) {
 		w := &WindowOpened{Member: member(p.Member), From: p.From, To: p.To}
 		for _, o := range p.Windows {
 			w.Windows = append(w.Windows, WindowOffer{
-				Audience: member(o.Audience), Reaction: ReactionRef{Ref: o.Reaction.Ref, Name: o.Reaction.Name},
+				Audience: member(o.Audience), Reaction: o.Reaction.identity(),
 			})
 		}
 		entry.Mark, entry.Window = ClockWindowOpened, w
@@ -1489,7 +1496,7 @@ func clockPieces(beat string, payload []byte) ([]piece, error) {
 		entry.Mark = ClockRollWindowOpened
 		entry.RollWindow = &RollWindowOpened{
 			PresentationID: p.PresentationID, Audience: member(p.Audience),
-			Offer: ReactionRef{Ref: p.Offer.Ref, Name: p.Offer.Name}, Roll: roll,
+			Offer: p.Offer.identity(), Roll: roll,
 		}
 	case encounter.BeatWakeCut:
 		// The writer cuts only when it drops at least one beat, so a cut
@@ -1505,7 +1512,7 @@ func clockPieces(beat string, payload []byte) ([]piece, error) {
 	return append([]piece{{family: FamilyClock, body: entry}}, lifted...), nil
 }
 
-// removals are conditions lifted from one holder, each a state entry.
+// removals are statuses ended on one holder, each a state entry.
 func removals(holder string, ended []resultFields) []piece {
 	var out []piece
 	for _, r := range ended {

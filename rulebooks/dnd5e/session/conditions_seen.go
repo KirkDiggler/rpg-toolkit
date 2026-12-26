@@ -15,7 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// What everyone is holding, in the sense of conditions: the third fact of a
+// What everyone is holding, in the sense of statuses: the third fact of a
 // sighting after position and hands (rpg-project#520, ruling R16).
 //
 // It is answered where the sheets are, by the same seam that answers hands,
@@ -25,11 +25,11 @@ import (
 // refresh and never reads it live. Every condition a member holds is reported;
 // nothing is filtered as imperceptible (R16).
 
-// COMPILE-TIME PROOF that the seam answers the composition's Conditions
+// COMPILE-TIME PROOF that the seam answers the composition's HeldStatuses
 // capability, which an encounter requires beside Equipment.
-var _ encounter.Conditions = equipmentSeam{}
+var _ encounter.HeldStatuses = equipmentSeam{}
 
-// Conditions reports which conditions each of the given members holds, as the
+// HeldStatuses reports which statuses each of the given members holds, as the
 // (ref, source) address each one names itself by, in persisted sheet order.
 //
 // ONLY ABOUT WHO WAS ASKED, for the reason [equipmentSeam.Equipment] gives.
@@ -55,20 +55,20 @@ var _ encounter.Conditions = equipmentSeam{}
 // read beside those, asked during sight refreshes, so it neither repeats that
 // refusal nor lists the rest, which would claim the unreadable one is known
 // to be absent.
-func (s equipmentSeam) Conditions(
+func (s equipmentSeam) HeldStatuses(
 	members []encounter.MemberID,
-) (map[encounter.MemberID]*encounter.ConditionSet, error) {
-	out := make(map[encounter.MemberID]*encounter.ConditionSet, len(members))
+) (map[encounter.MemberID]*encounter.StatusSet, error) {
+	out := make(map[encounter.MemberID]*encounter.StatusSet, len(members))
 
 	for _, id := range members {
 		name := string(id)
 		kind, ok := s.kinds[name]
 		if !ok {
 			return nil, fmt.Errorf(
-				"conditions member %q has no roster kind: %w", name, ErrInvalidSession)
+				"held statuses member %q has no roster kind: %w", name, ErrInvalidSession)
 		}
 
-		var set *encounter.ConditionSet
+		var set *encounter.StatusSet
 		switch kind {
 		case encounter.KindWorld:
 			out[id] = nil
@@ -92,7 +92,7 @@ func (s equipmentSeam) Conditions(
 			set = seenStatuses(data.Statuses)
 		default:
 			return nil, fmt.Errorf(
-				"conditions member %q has unknown roster kind %q: %w", name, kind, ErrInvalidSession)
+				"statuses member %q has unknown roster kind %q: %w", name, kind, ErrInvalidSession)
 		}
 		out[id] = set
 	}
@@ -101,7 +101,7 @@ func (s equipmentSeam) Conditions(
 }
 
 // COMPILE-TIME PROOF that the seam answers the encounter's optional question
-// beside Conditions. The encounter asks it by a type assertion on the value
+// beside HeldStatuses. The encounter asks it by a type assertion on the value
 // installed as the conditions seam, so it must be a method of THIS type.
 var _ encounter.StatusShows = equipmentSeam{}
 
@@ -238,16 +238,16 @@ func (s equipmentSeam) statusGame() (*status.Game, error) {
 // it again. The set is non-nil even when empty: a sheet was read. A status
 // whose with cannot be written is unknown: the member's holdings are
 // reported nil.
-func seenStatuses(statuses []status.Data) *encounter.ConditionSet {
-	set := &encounter.ConditionSet{Conditions: make([]encounter.SeenCondition, 0, len(statuses))}
+func seenStatuses(statuses []status.Data) *encounter.StatusSet {
+	set := &encounter.StatusSet{Statuses: make([]encounter.SeenStatus, 0, len(statuses))}
 	for _, held := range statuses {
 		given, err := status.GivenKey(held.With)
 		if err != nil {
 			return nil
 		}
-		set.Conditions = append(set.Conditions, encounter.SeenCondition{
-			ConditionKey: encounter.ConditionKey{ConditionRef: status.RefOf(held.ID).String(), SourceID: held.Link},
-			Given:        given,
+		set.Statuses = append(set.Statuses, encounter.SeenStatus{
+			StatusKey: encounter.StatusKey{StatusRef: status.RefOf(held.ID).String(), Link: held.Link},
+			Given:     given,
 		})
 	}
 	return set
@@ -256,15 +256,15 @@ func seenStatuses(statuses []status.Data) *encounter.ConditionSet {
 // conditionFingerprint is one member's holdings as a comparable string: its
 // sorted addresses with what each was given with, so a status given again
 // with different values is a changed holding, or a marker no address can
-// spell when nothing was observed. Named apart from [encounter.ConditionKey], which is ONE held
+// spell when nothing was observed. Named apart from [encounter.StatusKey], which is ONE held
 // address; this is a member's whole set, flattened for comparison only.
-func conditionFingerprint(set *encounter.ConditionSet) string {
+func conditionFingerprint(set *encounter.StatusSet) string {
 	if set == nil {
 		return "\x00unobserved"
 	}
-	parts := make([]string, 0, len(set.Conditions))
-	for _, held := range set.Conditions {
-		parts = append(parts, held.ConditionRef+"\x1f"+held.SourceID+"\x1f"+held.Given)
+	parts := make([]string, 0, len(set.Statuses))
+	for _, held := range set.Statuses {
+		parts = append(parts, held.StatusRef+"\x1f"+held.Link+"\x1f"+held.Given)
 	}
 	sort.Strings(parts)
 	return strings.Join(parts, "\x1e")
@@ -317,7 +317,7 @@ func (m *Manager) recheckChangedConditions(scope *writeScope) error {
 
 	roster, err := scope.enc.Members()
 	if err != nil {
-		return fmt.Errorf("condition freshness: %w", translate(err))
+		return fmt.Errorf("status freshness: %w", translate(err))
 	}
 	asked := make([]encounter.MemberID, 0, len(touched))
 	for _, member := range roster {
@@ -328,7 +328,7 @@ func (m *Manager) recheckChangedConditions(scope *writeScope) error {
 	if len(asked) == 0 {
 		return nil
 	}
-	truth, err := equipmentBeside(scope.standing).Conditions(asked)
+	truth, err := equipmentBeside(scope.standing).HeldStatuses(asked)
 	if err != nil {
 		return err
 	}
@@ -340,14 +340,14 @@ func (m *Manager) recheckChangedConditions(scope *writeScope) error {
 		}
 		observed, err := scope.enc.ObservedContext(&encounter.ViewInput{Member: observer.ID})
 		if err != nil {
-			return fmt.Errorf("condition freshness for %q: %w", observer.ID, translate(err))
+			return fmt.Errorf("status freshness for %q: %w", observer.ID, translate(err))
 		}
 		for _, seen := range observed.Members {
 			now, isTouched := truth[seen.ID]
-			if !isTouched || seen.Conditions == nil || stale[seen.ID] {
+			if !isTouched || seen.Statuses == nil || stale[seen.ID] {
 				continue
 			}
-			if conditionFingerprint(seen.Conditions) != conditionFingerprint(now) {
+			if conditionFingerprint(seen.Statuses) != conditionFingerprint(now) {
 				stale[seen.ID] = true
 			}
 		}
@@ -364,7 +364,7 @@ func (m *Manager) recheckChangedConditions(scope *writeScope) error {
 		if errors.Is(err, encounter.ErrClosed) {
 			return nil
 		}
-		return fmt.Errorf("condition freshness: %w", translate(err))
+		return fmt.Errorf("status freshness: %w", translate(err))
 	}
 	return nil
 }

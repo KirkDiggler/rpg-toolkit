@@ -208,7 +208,7 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 			Statuses: reads.statuses,
 			// The rulebook conditions it holds, READ by the same word but not
 			// told as statuses (rpg-project#1654).
-			HeldConditions: reads.heldConditions,
+			HeldStatuses: reads.heldConditions,
 			// Nobody's zone is a character's (design R9, R14), so it states
 			// no arc; zero is the encounter's no-arc, all-round answer.
 			WatchArc: 0,
@@ -248,7 +248,7 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 			CannotAct:         reads.cannotAct,
 			CannotNotice:      reads.cannotNotice,
 			Statuses:          reads.statuses,
-			HeldConditions:    reads.heldConditions,
+			HeldStatuses:      reads.heldConditions,
 			SpeedFeet:         held.monster.Speed.Walk,
 			Actions:           memberActionsOf(held.monster.Actions),
 			Targeting:         held.monster.Targeting.String(),
@@ -388,7 +388,7 @@ func monsterHeldReads(ctx context.Context, id string, record *monster.Data, game
 // Refuses a trait the rules have no status for ([ErrUnknownContent]) rather
 // than telling a nameless beat.
 func bonusDisengageOf(block *monster.Data) (encounter.ActivationIdentity, error) {
-	trait := refs.MonsterTraits.NimbleEscape()
+	trait := refs.Statuses.NimbleEscape()
 	if _, held := status.Find(block.Statuses, trait.ID); !held {
 		return encounter.ActivationIdentity{}, nil
 	}

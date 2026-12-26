@@ -35,7 +35,7 @@ func (s *BonusDisengageStatusesSuite) SetupTest() {
 func (s *BonusDisengageStatusesSuite) TestAGoblinHoldingNimbleEscapeIsReadFromItsStatus() {
 	block, err := instantiate("gob-1", refs.Monsters.Goblin().String(), nil, nil)
 	s.Require().NoError(err)
-	trait := refs.MonsterTraits.NimbleEscape().ID
+	trait := refs.Statuses.NimbleEscape().ID
 	_, held := status.Find(block.Statuses, trait)
 	s.Require().True(held, "precondition: the mint gives the trait as a status")
 

@@ -15,6 +15,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -314,6 +315,13 @@ func eventsSourceFrom(source encounter.RollSource) (dnd5eEvents.RollSource, erro
 			return out, err
 		}
 		out.Ref = ref
+	}
+	if source.Origin != "" {
+		origin, err := status.ParseOrigin(source.Origin)
+		if err != nil {
+			return out, err
+		}
+		out.Origin = origin
 	}
 
 	return out, nil

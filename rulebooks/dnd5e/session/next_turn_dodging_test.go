@@ -30,7 +30,7 @@ func (s *nextTurnScene) dodge(member string) {
 func (s *nextTurnScene) dodging(member string) bool {
 	s.t.Helper()
 	held := heldOf(s.t, s.mgr, s.run, member)
-	return rowOf(held.Rows, refs.Conditions.Dodging().ID)
+	return rowOf(held.Rows, refs.Statuses.Dodging().ID)
 }
 
 // D1, beside R1: taken outside a fight, Dodging ends at the next world
@@ -45,7 +45,7 @@ func TestNextTurnDodgingD1OutsideAFightEndsAtOneWait(t *testing.T) {
 	require.True(t, s.dodging("alice"), "the round the Dodge spent does not end it")
 	lapses := s.encs.byID[s.run].Lapses
 	require.Len(t, lapses, 1, "one count, for Dodging's wait")
-	require.Equal(t, refs.Conditions.Dodging().ID, lapses[0].Status, "its label is the status id")
+	require.Equal(t, refs.Statuses.Dodging().ID, lapses[0].Status, "its label is the status id")
 	require.Equal(t, "activation:sess:dodge:alice", lapses[0].Application, "under the Dodge activation's link")
 	require.Equal(t, "next turn", lapses[0].Count, "the status's own count name")
 	require.EqualValues(t, start+1, lapses[0].At)

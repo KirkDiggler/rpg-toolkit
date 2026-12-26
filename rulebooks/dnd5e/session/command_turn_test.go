@@ -222,7 +222,7 @@ func (s *CommandTurnSuite) story(member string) []storyBeat {
 	return out
 }
 
-// appliedSources is the giver named by every condition-applied beat for one
+// appliedSources is the giver named by every status-given beat for one
 // status, in the order they were recorded — who the fight says put it there.
 func (s *CommandTurnSuite) appliedSources(ref string) []string {
 	s.T().Helper()
@@ -236,7 +236,7 @@ func (s *CommandTurnSuite) appliedSources(ref string) []string {
 			} `json:"result"`
 		}
 		entry.decode(s.T(), &beat)
-		if beat.Result == nil || beat.Result.Kind != "condition-applied" || beat.Result.Ref != status.RefOf(statusIDOf(ref)).String() {
+		if beat.Result == nil || beat.Result.Kind != "status-given" || beat.Result.Ref != status.RefOf(statusIDOf(ref)).String() {
 			continue
 		}
 		out = append(out, beat.Result.Giver)
@@ -252,7 +252,7 @@ func (s *CommandTurnSuite) walkedCells(member string) int {
 	for _, beat := range s.story("bard") {
 		if beat.Beat == "moved" && beat.Member == member {
 			walked++
-			s.Equal(refs.Conditions.Commanded().String(), beat.Cause,
+			s.Equal(refs.Statuses.Commanded().String(), beat.Cause,
 				"a creature that did not choose to walk must not be narrated as though it had")
 		}
 	}
@@ -385,7 +385,7 @@ func (s *CommandTurnSuite) TestFleeWalksTheCreatureAwayAndEndsTheTurn() {
 	s.Positive(s.walkedCells("skeleton"))
 }
 
-// commandedResult is the result of a condition-applied beat, as written.
+// commandedResult is the result of a status-given beat, as written.
 type commandedResult struct {
 	Kind   string `json:"kind"`
 	Target string `json:"target"`
@@ -393,12 +393,12 @@ type commandedResult struct {
 	Detail string `json:"detail"`
 }
 
-// commandedBeat is the bard's copy of the condition-applied beat that names
+// commandedBeat is the bard's copy of the status-given beat that names
 // the Commanded ref, selected by what it says and never by position, with
 // the result exactly as the beat carries it.
 func (s *CommandTurnSuite) commandedBeat() (commandedResult, json.RawMessage) {
 	s.T().Helper()
-	want := status.RefOf(refs.Conditions.Commanded().ID).String()
+	want := status.RefOf(refs.Statuses.Commanded().ID).String()
 	for _, entry := range beatsNamed(storyBeats(s.T(), s.mgr, "sess", "bard"), encounter.BeatActivationResult) {
 		var beat struct {
 			Result json.RawMessage `json:"result"`
@@ -408,16 +408,16 @@ func (s *CommandTurnSuite) commandedBeat() (commandedResult, json.RawMessage) {
 		if len(beat.Result) == 0 || json.Unmarshal(beat.Result, &result) != nil {
 			continue
 		}
-		if result.Kind == string(encounter.ResultConditionApplied) && result.Ref == want {
+		if result.Kind == string(encounter.ResultStatusGiven) && result.Ref == want {
 			return result, beat.Result
 		}
 	}
-	s.Require().FailNow("no Commanded condition-applied beat reached the bard")
+	s.Require().FailNow("no Commanded status-given beat reached the bard")
 	return commandedResult{}, nil
 }
 
 // TestACommandBeatCarriesTheWord proves the word the caster chose reaches the
-// condition-applied beat as its detail, and the written result names it.
+// status-given beat as its detail, and the written result names it.
 func (s *CommandTurnSuite) TestACommandBeatCarriesTheWord() {
 	for _, word := range []string{spells.CommandWordGrovel, spells.CommandWordApproach} {
 		s.Run(word, func() {
@@ -446,7 +446,7 @@ func (s *CommandTurnSuite) TestGrovelLeavesTheCreatureProneAndTheTurnEnds() {
 	s.Require().NoError(s.endTurn("bard"))
 
 	s.Empty(s.viewsOf("skeleton"))
-	s.True(s.holdsRef("skeleton", refs.Conditions.Prone().String()),
+	s.True(s.holdsRef("skeleton", refs.Statuses.Prone().String()),
 		"a grovelling creature is prone on the sheet a later verb reads")
 	s.Equal(before, s.where("skeleton"), "falling down is not walking")
 	s.Zero(s.walkedCells("skeleton"))
@@ -571,7 +571,7 @@ func (s *CommandTurnSuite) TestADefeatedCommandedCreatureTakesNoCompelledTurn() 
 
 	_, err := s.command("skeleton", spells.CommandWordGrovel)
 	s.Require().NoError(err)
-	s.Require().True(s.holdsRef("skeleton", refs.Conditions.Commanded().String()),
+	s.Require().True(s.holdsRef("skeleton", refs.Statuses.Commanded().String()),
 		"the order landed before the creature fell")
 
 	for i := range s.sessions.byID["sess"].NPCs {
@@ -581,7 +581,7 @@ func (s *CommandTurnSuite) TestADefeatedCommandedCreatureTakesNoCompelledTurn() 
 	}
 
 	s.Require().NoError(s.endTurn("bard"))
-	s.False(s.holdsRef("skeleton", refs.Conditions.Prone().String()),
+	s.False(s.holdsRef("skeleton", refs.Statuses.Prone().String()),
 		"the word was never obeyed: a Prone here would be Obey having run for a removed member")
 	s.Equal(before, s.where("skeleton"), "a felled creature obeys nothing")
 	s.Zero(s.walkedCells("skeleton"))
@@ -610,7 +610,7 @@ func (s *CommandTurnSuite) TestADyingCommandedPlayerGetsTheirDeathSaveTurn() {
 
 	_, err := s.command("fighter", spells.CommandWordGrovel)
 	s.Require().NoError(err)
-	s.Require().True(s.holdsRef("fighter", refs.Conditions.Commanded().String()))
+	s.Require().True(s.holdsRef("fighter", refs.Statuses.Commanded().String()))
 
 	s.characters.byID["fighter"].HitPoints = 0
 	s.Require().NoError(s.endTurn("bard"))
@@ -622,7 +622,7 @@ func (s *CommandTurnSuite) TestADyingCommandedPlayerGetsTheirDeathSaveTurn() {
 	s.Equal("fighter", turn.Active,
 		"the clock rests on him: this turn is his death save, not somebody else's order")
 
-	s.False(s.holdsRef("fighter", refs.Conditions.Prone().String()),
+	s.False(s.holdsRef("fighter", refs.Statuses.Prone().String()),
 		"the word was never obeyed; a Prone here would be a body grovelling instead of saving")
 	s.Equal(before, s.where("fighter"))
 	s.Zero(s.walkedCells("fighter"))
@@ -661,7 +661,7 @@ func (s *CommandTurnSuite) TestACompelledWalkThatProvokesHoldsTheTurnAndResumesO
 	for _, beat := range s.story("bard") {
 		if beat.Beat == "window_opened" {
 			windows++
-			s.Equal(refs.Conditions.Commanded().String(), beat.Cause,
+			s.Equal(refs.Statuses.Commanded().String(), beat.Cause,
 				"the player being asked is told what sent the creature past them")
 		}
 	}
@@ -746,10 +746,14 @@ func (r *runsOnce) Act(view session.MonsterView) (session.TurnIntent, error) {
 // and the beats carry the brain's own cause rather than the compulsion's,
 // which is what proves all three fields crossed rather than being supplied by
 // the compelled path.
+// brainsOwnCause is the host brain's own cause for why it ran, a ref the
+// composition carries unread, so any ref proves it crossed.
+const brainsOwnCause = "dnd5e:causes:the-skeletons-own-fear"
+
 func (s *CommandTurnSuite) TestAHostDriversRoutedReachesTheCompositionThroughTheSeam() {
 	brain := &runsOnce{
 		member: "skeleton", anchor: "bard",
-		cause: refs.Conditions.Frightened().String(),
+		cause: brainsOwnCause,
 	}
 	s.behind = brain
 	s.scene(
@@ -770,7 +774,7 @@ func (s *CommandTurnSuite) TestAHostDriversRoutedReachesTheCompositionThroughThe
 	for _, beat := range s.story("bard") {
 		if beat.Beat == "moved" && beat.Member == "skeleton" {
 			walked++
-			s.Equal(refs.Conditions.Frightened().String(), beat.Cause,
+			s.Equal(brainsOwnCause, beat.Cause,
 				"the driver's own cause crossed, not the compulsion's")
 		}
 	}
@@ -796,7 +800,7 @@ func (s *CommandTurnSuite) TestTheAppliedBeatNamesWhoSpoke() {
 	_, err := s.command("skeleton", spells.CommandWordApproach)
 	s.Require().NoError(err)
 
-	s.Equal([]string{"bard"}, s.appliedSources(refs.Conditions.Commanded().String()),
+	s.Equal([]string{"bard"}, s.appliedSources(refs.Statuses.Commanded().String()),
 		"the caster, not the spell and not the target")
 }
 
@@ -833,12 +837,12 @@ func (s *CommandTurnSuite) TestTwoCastersCommandsBothStandAndTheFirstIsObeyed() 
 	commanded := s.commandsOn("skeleton")
 	s.Equal(2, commanded,
 		"nothing removes another caster's spell: both orders stand, each on its own clock")
-	s.Equal([]string{"bard", "cleric"}, s.appliedSources(refs.Conditions.Commanded().String()),
+	s.Equal([]string{"bard", "cleric"}, s.appliedSources(refs.Statuses.Commanded().String()),
 		"and the log names both, in the order they were spoken")
 
 	s.Require().NoError(s.endTurn("cleric"))
 
-	s.True(s.holdsRef("skeleton", refs.Conditions.Prone().String()),
+	s.True(s.holdsRef("skeleton", refs.Statuses.Prone().String()),
 		"the order that got there first is the one obeyed")
 	s.Equal(before, s.where("skeleton"),
 		"and the cleric's later Approach did not also run: grovelling is not walking")

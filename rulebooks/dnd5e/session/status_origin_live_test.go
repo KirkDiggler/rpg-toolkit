@@ -170,7 +170,7 @@ func TestRagesStatusRecordsRage(t *testing.T) {
 	scene := rageGiving(t)
 
 	require.Equal(t, status.OriginOfRef(refs.Features.Rage()),
-		originOf(t, scene.characters.byID["alice"].Statuses, refs.Conditions.Raging().ID))
+		originOf(t, scene.characters.byID["alice"].Statuses, refs.Statuses.Raging().ID))
 }
 
 // StateOriginLiveSuite is the guard who marches a seen member to the cells
@@ -243,7 +243,7 @@ func TestNoStatusOnTheStatusesPathRecordsItself(t *testing.T) {
 			[]string{worldBulls}, thing.stored("alice").Statuses},
 		{"a creature's line, beside it", nil, []string{"bulls-strength"}, thing.stored("bob").Statuses},
 		{"an ability", sweptStatuses(rage.characters, rage.sessions, "sess"),
-			[]string{refs.Conditions.Raging().ID}, rage.characters.byID["alice"].Statuses},
+			[]string{refs.Statuses.Raging().ID}, rage.characters.byID["alice"].Statuses},
 		{"a table's game", sweptStatuses(table.chars, table.sess, "sess"),
 			[]string{"tipsy"}, table.chars.byID["alice"].Statuses},
 		{"a creature's state", sweptStatuses(state.characters, state.sessions, "sess"),

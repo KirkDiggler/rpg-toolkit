@@ -681,6 +681,7 @@ func rollSourceFor(source dnd5eEvents.RollSource) encounter.RollSource {
 	}
 	return encounter.RollSource{
 		Ref: ref, Name: source.Name, Label: source.Label, SourceID: source.SourceID,
+		Origin: originText(source.Origin),
 	}
 }
 
@@ -745,6 +746,7 @@ func encounterRollSourcesFor(sources []dnd5eEvents.RollSource) []encounter.RollS
 	for i, source := range sources {
 		mapped[i] = encounter.RollSource{
 			Name: source.Name, Label: source.Label, SourceID: source.SourceID,
+			Origin: originText(source.Origin),
 		}
 		if source.Ref != nil {
 			mapped[i].Ref = source.Ref.String()
@@ -767,6 +769,16 @@ func sessionDiceKeepFor(keep *encounter.DiceKeep) *DiceKeep {
 	}
 }
 
+// sessionRollSourceOf is one recorded source as the host is handed it, its
+// origin as kind and id ([originParts]).
+func sessionRollSourceOf(source encounter.RollSource) RollSource {
+	kind, id := originParts(source.Origin)
+	return RollSource{
+		Ref: source.Ref, Name: source.Name, Label: source.Label, SourceID: source.SourceID,
+		OriginKind: kind, OriginID: id,
+	}
+}
+
 func sessionRollSourcesFor(sources []encounter.RollSource) []RollSource {
 	if len(sources) == 0 {
 		return nil
@@ -774,9 +786,7 @@ func sessionRollSourcesFor(sources []encounter.RollSource) []RollSource {
 
 	mapped := make([]RollSource, len(sources))
 	for i, source := range sources {
-		mapped[i] = RollSource{
-			Ref: source.Ref, Name: source.Name, Label: source.Label, SourceID: source.SourceID,
-		}
+		mapped[i] = sessionRollSourceOf(source)
 	}
 	return mapped
 }
@@ -838,11 +848,8 @@ func sessionRollComponentFor(component encounter.RollComponent) RollComponent {
 		modifier = &value
 	}
 	return RollComponent{
-		Source: RollSource{
-			Ref: component.Source.Ref, Name: component.Source.Name,
-			Label: component.Source.Label, SourceID: component.Source.SourceID,
-		},
-		Dice: diceTraceFromEncounter(component.Dice), Modifier: modifier,
+		Source: sessionRollSourceOf(component.Source),
+		Dice:   diceTraceFromEncounter(component.Dice), Modifier: modifier,
 		SubtractDice: component.SubtractDice,
 	}
 }
@@ -863,10 +870,7 @@ func diceTraceFromEncounter(trace *encounter.DiceTrace) *DiceTrace {
 		for i, reroll := range trace.Rerolls {
 			clone.Rerolls[i] = DiceReroll{
 				DieIndex: reroll.DieIndex, Before: reroll.Before, After: reroll.After,
-				Source: RollSource{
-					Ref: reroll.Source.Ref, Name: reroll.Source.Name,
-					Label: reroll.Source.Label, SourceID: reroll.Source.SourceID,
-				},
+				Source: sessionRollSourceOf(reroll.Source),
 			}
 		}
 	}

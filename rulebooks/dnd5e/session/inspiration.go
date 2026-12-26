@@ -148,5 +148,5 @@ func (m *Manager) holdsInspiration(ctx context.Context, member string, game *sta
 	}
 	// The game says whether a second die is refused, and in what words
 	// ([status.Game.RefusesGiving]): the session reads, it never rules.
-	return game.RefusesGiving(data.Statuses, refs.Conditions.Inspired().ID)
+	return game.RefusesGiving(data.Statuses, refs.Statuses.Inspired().ID)
 }

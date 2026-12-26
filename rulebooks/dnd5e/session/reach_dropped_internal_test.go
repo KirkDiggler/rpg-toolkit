@@ -52,7 +52,7 @@ func TestACheckAnswerSpendingASheetlessMonstersDieDropsTheReachAndLogsIt(t *test
 		Monsters: []dungeonspec.MonsterPlacement{monsterAt("ogre", refs.Monsters.Goblin().String(), 5, 3)},
 	})
 	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
-	guided := givenStatuses([]classes.StatusRef{{ID: refs.Conditions.Guided().ID, With: map[string]any{status.GiverHole: "ogre"}}})[0]
+	guided := givenStatuses([]classes.StatusRef{{ID: refs.Statuses.Guided().ID, With: map[string]any{status.GiverHole: "ogre"}}})[0]
 	guided.Link = "guide-1"
 	characters.byID["alice"].Statuses = append(characters.byID["alice"].Statuses, guided)
 

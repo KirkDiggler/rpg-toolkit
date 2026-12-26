@@ -11,7 +11,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -222,7 +221,6 @@ func (s *PreviewRowsSuite) TestExecutionPathsNeverAttachInformationOnStatuses() 
 // TestAffordFailsClosedOnInformationOnStatuses is
 // TestAffordFailsClosedOnInformation on the statuses path.
 func (s *PreviewRowsSuite) TestAffordFailsClosedOnInformationOnStatuses() {
-	uncatalogued := core.Ref{Module: "dnd5e", Type: "conditions", ID: "nowhere"}
 	for _, tc := range []struct {
 		name     string
 		describe func(*combatActions.DescribeInput) (*combatActions.DescribeOutput, error)
@@ -240,7 +238,7 @@ func (s *PreviewRowsSuite) TestAffordFailsClosedOnInformationOnStatuses() {
 			describe: func(*combatActions.DescribeInput) (*combatActions.DescribeOutput, error) {
 				return &combatActions.DescribeOutput{Facts: combatActions.BaseFacts{Cast: &combatActions.CastFacts{
 					Targets: combatActions.TargetsFact{Rule: combatActions.CastTargetOneCreature, Min: 1, Max: 1},
-					Effects: []combatActions.EffectFact{{Ref: uncatalogued, Recipient: combatActions.CastRecipientTarget}},
+					Effects: []combatActions.EffectFact{{Status: "nowhere", Recipient: combatActions.CastRecipientTarget}},
 				}}}, nil
 			},
 			want: ErrUnknownContent,

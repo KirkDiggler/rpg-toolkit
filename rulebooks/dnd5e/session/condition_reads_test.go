@@ -5,7 +5,7 @@ package session_test
 
 // condition_reads_test.go is THE SESSION FILLS WHAT THE `status` WORD READS OF
 // A RULEBOOK CONDITION (rpg-project#1654, ruling 37): READING IS NOT TELLING.
-// The sheet seam fills [encounter.SheetFacts.HeldConditions], which a guard's
+// The sheet seam fills [encounter.SheetFacts.HeldStatuses], which a guard's
 // `status:<id>` and a row's `status` condition read (proved on the encounter
 // side with this field); the statuses a member is told it holds
 // ([encounter.SheetFacts.Statuses]) stay the site's alone.
@@ -35,20 +35,20 @@ func (s *disScene) factsOf(member string) encounter.SheetFacts {
 // condition kept up by the cleric's concentration; it is read, not told.
 func TestACreatureBlessedByAnotherMemberReadsBlessed(t *testing.T) {
 	s := newDisScene(t, session.Pass{})
-	require.NotContains(t, s.factsOf("alice").HeldConditions, "blessed", "positive first: unblessed, she does not read it")
+	require.NotContains(t, s.factsOf("alice").HeldStatuses, "blessed", "positive first: unblessed, she does not read it")
 
 	blessed, carol := blessedSheets(t, "alice")
 	s.chars.byID["alice"], s.chars.byID["carol"] = blessed, carol
 	facts := s.factsOf("alice")
-	require.Contains(t, facts.HeldConditions, "blessed", "blessed, she reads it")
+	require.Contains(t, facts.HeldStatuses, "blessed", "blessed, she reads it")
 	require.Empty(t, facts.Statuses, "but she is not TOLD it as a site status")
-	require.NotContains(t, s.factsOf("bob").HeldConditions, "blessed", "bob beside her is not blessed")
+	require.NotContains(t, s.factsOf("bob").HeldStatuses, "blessed", "bob beside her is not blessed")
 
 	// The blessing ends (the stored sheet is the unblessed one again: a rest
 	// through the Rest door needs the cleric in the run, which this small
 	// scene does not seat). The read follows the sheet, never a memory.
 	s.chars.byID["alice"] = talkingFighter("alice")
-	require.NotContains(t, s.factsOf("alice").HeldConditions, "blessed", "once it ends, she reads it no more")
+	require.NotContains(t, s.factsOf("alice").HeldStatuses, "blessed", "once it ends, she reads it no more")
 }
 
 // A CONDITION EVERYONE CARRIES IS READ AS HELD, once: opportunity_attack is
@@ -57,12 +57,12 @@ func TestAnEverydayConditionIsReadOnceAndNotTold(t *testing.T) {
 	s := newDisScene(t, session.Pass{})
 	facts := s.factsOf("alice")
 	count := 0
-	for _, id := range facts.HeldConditions {
+	for _, id := range facts.HeldStatuses {
 		if id == "opportunity_attack" {
 			count++
 		}
 	}
-	require.Equal(t, 1, count, "held once: %v", facts.HeldConditions)
+	require.Equal(t, 1, count, "held once: %v", facts.HeldStatuses)
 	require.Empty(t, facts.Statuses, "the told list is the site's alone")
 }
 
@@ -72,14 +72,14 @@ func TestASiteStatusIsStillToldByItsSiteIdBesideTheConditions(t *testing.T) {
 	s.say("alice", "curse-me")
 	facts := s.factsOf("alice")
 	require.Equal(t, []string{"cursed"}, facts.Statuses)
-	require.NotContains(t, facts.HeldConditions, "linked-effects")
-	require.NotContains(t, facts.HeldConditions, "cursed")
+	require.NotContains(t, facts.HeldStatuses, "linked-effects")
+	require.NotContains(t, facts.HeldStatuses, "cursed")
 }
 
 // THE NAMES A HOST PASSES are a read of the registry, and move nothing for a
 // site that reads none.
 func TestTheNamesAHostPassesMoveNothingForASiteThatReadsNone(t *testing.T) {
-	names := session.ConditionNames()
+	names := session.RulebookStatusNames()
 	require.Equal(t, "Blessed", names["blessed"])
 	require.NotContains(t, names, "linked-effects")
 
@@ -125,17 +125,17 @@ func TestASiteStatusWithAConditionsIdIsRefusedAtTheSessionsContentCheck(t *testi
 	require.NoError(t, err)
 	require.Equal(t, []session.StatusRefusal{{
 		StatusID: "blessed", Path: "statuses.blessed",
-		Message: "`blessed` is a condition of the rules; a site's own status needs another id",
+		Message: "`blessed` is a status of the rules; a site's own status needs another id",
 	}}, out.Refusals)
 }
 
 // THE MONSTER READ, through the same path: a creature of the site holds what
 // the rulebook gives every combatant, and a site status given to it, and reads
-// both. (Mutant, run: monsterHeldReads leaving HeldConditions unfilled fails
+// both. (Mutant, run: monsterHeldReads leaving HeldStatuses unfilled fails
 // this.)
 func TestAMonstersConditionsAreReadToo(t *testing.T) {
 	s := newDisScene(t, session.Pass{})
 	facts := s.factsOf("guard-1")
-	require.Contains(t, facts.HeldConditions, "opportunity_attack", "a monster holds the free reaction every combatant has: %v", facts.HeldConditions)
+	require.Contains(t, facts.HeldStatuses, "opportunity_attack", "a monster holds the free reaction every combatant has: %v", facts.HeldStatuses)
 	require.Empty(t, facts.Statuses, "and is told no site status")
 }

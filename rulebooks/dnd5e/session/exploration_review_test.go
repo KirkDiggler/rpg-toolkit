@@ -54,7 +54,7 @@ func (s *AutomaticDiscoverySDKSuite) TestJoinDiscoveryUsesTheRestedRecordRatherT
 			_, err = mgr.Join(ctx, &session.JoinInput{Session: "run", Member: "bob", Position: position})
 			s.Require().NoError(err)
 			s.False(slices.ContainsFunc(characters.byID["bob"].Statuses, func(held status.Data) bool {
-				return held.ID == refs.Conditions.Raging().ID
+				return held.ID == refs.Statuses.Raging().ID
 			}), "first admission actually removed the old rage")
 			if rageAfterJoin {
 				s.Zero(dice.calls)

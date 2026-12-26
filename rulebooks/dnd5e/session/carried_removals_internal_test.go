@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
@@ -24,20 +26,20 @@ func address(source string) status.Address {
 
 func TestAnAbilitysReplacedRemovalIsNotToldAsAnEnding(t *testing.T) {
 	ended := removalsOf([]resolution.ActivationEffect{
-		{Kind: resolution.EffectConditionRemoved, Name: "Elusive", Reason: "given_disengaging", Address: address("a")},
-		{Kind: resolution.EffectConditionRemoved, Name: "Disengaging", Reason: resolution.ConditionReplacedReason, Address: address("b")},
+		{Kind: resolution.EffectStatusEnded, Name: "Elusive", Reason: "given_disengaging", Address: address("a")},
+		{Kind: resolution.EffectStatusEnded, Name: "Disengaging", Reason: string(generic.Replaced), Address: address("b")},
 	})
 
 	require.Len(t, ended, 1, "the ending is told and the restart is not")
-	require.Equal(t, encounter.ResultConditionRemoved, ended[0].Kind)
+	require.Equal(t, encounter.ResultStatusEnded, ended[0].Kind)
 	require.Equal(t, "Elusive", ended[0].Name)
 	require.Equal(t, "given_disengaging", ended[0].Reason)
 }
 
 func TestAnImposedReplacedRemovalIsNotToldAsAnEnding(t *testing.T) {
 	ended := removalsImposed([]resolution.ImposedEffect{
-		{Kind: resolution.ImposedConditionRemoved, Name: "Warded", Reason: "given_blade_ward", Address: address("a")},
-		{Kind: resolution.ImposedConditionRemoved, Name: "Blade Ward", Reason: resolution.ConditionReplacedReason, Address: address("b")},
+		{Kind: resolution.ImposedStatusEnded, Name: "Warded", Reason: "given_blade_ward", Address: address("a")},
+		{Kind: resolution.ImposedStatusEnded, Name: "Blade Ward", Reason: string(generic.Replaced), Address: address("b")},
 	})
 
 	require.Len(t, ended, 1, "the ending is told and the restart is not")
@@ -52,8 +54,8 @@ func TestAnImposedReplacedRemovalIsNotToldAsAnEnding(t *testing.T) {
 // repeat) is told with none.
 func TestTheGiverAndGivenTravelBesideTheAddress(t *testing.T) {
 	results := activationResults([]resolution.ActivationEffect{
-		{Kind: resolution.EffectConditionApplied, Name: "Elusive", Address: address("a"), GiverID: "cook", Given: `{"giver":"cook"}`},
-		{Kind: resolution.EffectConditionRemoved, Name: "Elusive", Reason: "rested", Address: address("a"), GiverID: "cook", Given: `{"giver":"cook"}`},
+		{Kind: resolution.EffectStatusGiven, Name: "Elusive", Address: address("a"), GiverID: "cook", Given: `{"giver":"cook"}`},
+		{Kind: resolution.EffectStatusEnded, Name: "Elusive", Reason: "rested", Address: address("a"), GiverID: "cook", Given: `{"giver":"cook"}`},
 	})
 	require.Len(t, results, 2)
 	for _, result := range results {
@@ -62,15 +64,15 @@ func TestTheGiverAndGivenTravelBesideTheAddress(t *testing.T) {
 	}
 
 	ended := removalsImposed([]resolution.ImposedEffect{
-		{Kind: resolution.ImposedConditionRemoved, Name: "Warded", Reason: "damaged", Address: address("a"), GiverID: "cook", Given: `{"giver":"cook"}`},
-		{Kind: resolution.ImposedConditionRemoved, Name: "Warded", Reason: "damaged", Address: address("a"), GiverID: "maid", Given: `{"giver":"maid"}`},
+		{Kind: resolution.ImposedStatusEnded, Name: "Warded", Reason: "damaged", Address: address("a"), GiverID: "cook", Given: `{"giver":"cook"}`},
+		{Kind: resolution.ImposedStatusEnded, Name: "Warded", Reason: "damaged", Address: address("a"), GiverID: "maid", Given: `{"giver":"maid"}`},
 	})
 	require.Len(t, ended, 2)
 	require.Equal(t, []string{"cook", "maid"}, []string{ended[0].Giver, ended[1].Giver})
 	require.NotEqual(t, ended[0].Given, ended[1].Given, "two copies' endings are told apart")
 
 	applied, err := imposedResult(resolution.ImposedEffect{
-		Kind: resolution.ImposedCondition, RecipientID: "goblin", Ref: refs.Conditions.Disengaging(), Address: address("a"), GiverID: "cook",
+		Kind: resolution.ImposedStatusGiven, RecipientID: "goblin", Ref: refs.Statuses.Disengaging(), Address: address("a"), GiverID: "cook",
 	}, SpellRef{})
 	require.NoError(t, err)
 	require.Equal(t, "cook", applied.Giver)

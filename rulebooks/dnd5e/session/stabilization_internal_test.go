@@ -126,7 +126,7 @@ func (s *StabilizationSessionSuite) TestCompiledProfilePersistsAndDeliversReplay
 					Participation: scope.standing,
 					Sight:         aggregateRecordEveryoneSees{},
 					Equipment:     encNoHandsObserved{},
-					Conditions:    encNoHandsObserved{},
+					HeldStatuses:  encNoHandsObserved{},
 					Sheets:        sheetsBeside(scope.standing),
 					Actors:        resolution.Actors,
 				},

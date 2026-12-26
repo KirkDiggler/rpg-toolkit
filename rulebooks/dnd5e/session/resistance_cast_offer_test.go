@@ -77,7 +77,7 @@ func (s *CastSuite) TestBaneOnAResistantTargetStopsAndAsks() {
 	s.True(row.Available)
 	s.Require().NotNil(row.Reaction)
 	s.Equal("Resistance", row.Reaction.Name)
-	s.Equal(status.RefOf(refs.Conditions.Resistance().ID).String(), row.Reaction.Ref, "offered by its status ref")
+	s.Equal(status.RefOf(refs.Statuses.Resistance().ID).String(), row.Reaction.Ref, "offered by its status ref")
 	s.Equal(session.TargetNone, row.TargetKind)
 	s.Equal(session.SlotNone, row.Slot, "answering costs no reaction")
 
@@ -136,7 +136,7 @@ func (s *CastSuite) TestSpendingFinishesTheCastWithTheDieOnIt() {
 	stored, err := s.characters.GetCharacter(context.Background(), "fighter")
 	s.Require().NoError(err)
 	for _, held := range stored.Statuses {
-		s.NotEqual(refs.Conditions.Resistance().ID, held.ID, "the die is spent when it is TAKEN")
+		s.NotEqual(refs.Statuses.Resistance().ID, held.ID, "the die is spent when it is TAKEN")
 	}
 }
 
@@ -218,7 +218,7 @@ func (s *CastSuite) TestKeepingFinishesTheCastWithoutIt() {
 
 	stored, err := s.characters.GetCharacter(context.Background(), "fighter")
 	s.Require().NoError(err)
-	found := slices.ContainsFunc(stored.Statuses, func(d status.Data) bool { return d.ID == refs.Conditions.Resistance().ID })
+	found := slices.ContainsFunc(stored.Statuses, func(d status.Data) bool { return d.ID == refs.Statuses.Resistance().ID })
 	s.True(found, "declining costs nothing")
 }
 

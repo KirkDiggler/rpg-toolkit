@@ -163,7 +163,7 @@ func (s *TwoGiversSuite) TestEachCopyIsToldWithItsGiverGivenAndEnded() {
 	s.Require().NoError(r.speak())
 	s.Require().NoError(r.speakTo("other-cook"))
 
-	applied := s.toldOf(r, encounter.ResultConditionApplied)
+	applied := s.toldOf(r, encounter.ResultStatusGiven)
 	s.Require().Len(applied, 2, "each giving is told")
 	s.Equal([]string{"cook", "other-cook"}, []string{applied[0].Giver, applied[1].Giver}, "each names its giver, not a link")
 	s.NotEmpty(applied[0].Given)
@@ -178,8 +178,8 @@ func (s *TwoGiversSuite) TestEachCopyIsToldWithItsGiverGivenAndEnded() {
 	ended := s.restedEnded(r)
 	s.Require().Len(ended, 2, "each copy's end is told")
 	s.ElementsMatch(applied, []toldHeld{
-		{Kind: string(encounter.ResultConditionApplied), Giver: ended[0].Giver, Given: ended[0].Given},
-		{Kind: string(encounter.ResultConditionApplied), Giver: ended[1].Giver, Given: ended[1].Given},
+		{Kind: string(encounter.ResultStatusGiven), Giver: ended[0].Giver, Given: ended[0].Given},
+		{Kind: string(encounter.ResultStatusGiven), Giver: ended[1].Giver, Given: ended[1].Given},
 	}, "each ending names the giver and given of the copy it ended")
 }
 
@@ -192,14 +192,14 @@ func (s *TwoGiversSuite) TestEachCopyEndedByAHitIsToldApart() {
 	r := twoGiversRunOf(s.T(), definition)
 	s.Require().NoError(r.speak())
 	s.Require().NoError(r.speakTo("other-cook"))
-	applied := s.toldOf(r, encounter.ResultConditionApplied)
+	applied := s.toldOf(r, encounter.ResultStatusGiven)
 	s.Require().Len(applied, 2)
 
 	r.characters.byID["bob"].AbilityScores[abilities.STR] = 18
 	r.strike(s.T(), "bob", "alice")
 	s.Require().Equal(0, r.held(s.T(), "alice"), "positive: the hit ended both copies")
 
-	ended := s.toldOf(r, encounter.ResultConditionRemoved)
+	ended := s.toldOf(r, encounter.ResultStatusEnded)
 	s.Require().Len(ended, 2, "each copy's end is told")
 	s.Equal([]string{"cook", "other-cook"}, []string{ended[0].Giver, ended[1].Giver}, "each ending names its copy's giver")
 	s.Equal([]string{applied[0].Given, applied[1].Given}, []string{ended[0].Given, ended[1].Given},

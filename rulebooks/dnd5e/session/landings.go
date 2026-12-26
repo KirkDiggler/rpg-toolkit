@@ -261,7 +261,7 @@ func (m *Manager) stepLanding(
 	for _, pause := range pauses {
 		windows = append(windows, encounter.PausedWindow{
 			Audience: encounter.MemberID(pause.Ask.Audience),
-			Reaction: encounter.ReactionIdentity{Ref: pause.Ask.Offer.Ref.String(), Name: pause.Ask.Offer.Name},
+			Reaction: encounter.ReactionIdentity{Ref: pause.Ask.Offer.Ref.String(), Name: pause.Ask.Offer.Name, Origin: originText(pause.Ask.Offer.Origin)},
 		})
 	}
 	if len(pauses) > 0 {
@@ -298,11 +298,11 @@ func stepRecord(moved resolution.MovementOutcome) (func(*encounter.Encounter, co
 			}
 			continue
 		}
-		if reaction.ConditionName == "" {
+		if reaction.StatusName == "" {
 			// The composition refuses a reaction identity with no name, and
 			// inventing one from the ref would ship whatever the id spells.
 			return nil, fmt.Errorf("move: reactor %q reacted with %q: %w: no display name",
-				reaction.ReactorID, reaction.ConditionRef, ErrInvalidWorld)
+				reaction.ReactorID, reaction.StatusRef, ErrInvalidWorld)
 		}
 		// NO PRESENTATION TOKEN: a reaction is a roll the server took inside
 		// somebody else's step, so no client simulated its die.
@@ -313,7 +313,7 @@ func stepRecord(moved resolution.MovementOutcome) (func(*encounter.Encounter, co
 		)
 		// What the beat was taken AS — the only thing that explains why a
 		// fighter dealt damage on a skeleton's turn.
-		beat.Reaction = &encounter.ReactionIdentity{Ref: reaction.ConditionRef, Name: reaction.ConditionName}
+		beat.Reaction = &encounter.ReactionIdentity{Ref: reaction.StatusRef, Name: reaction.StatusName}
 		units = append(units, encounter.TrainUnit{Outcome: beat})
 	}
 	return func(enc *encounter.Encounter, _ concentration) error {
@@ -368,7 +368,7 @@ func openWindow(
 		return nil, err
 	}
 	ask := pause.Ask
-	offer := encounter.ReactionIdentity{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name}
+	offer := encounter.ReactionIdentity{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name, Origin: originText(ask.Offer.Origin)}
 	switch {
 	case story.Kind == storyAttack && pause.Kind == resolution.PausePostRoll && !statusOffer(pause):
 		// The presentation id the declaring client has been correlating its
@@ -576,7 +576,7 @@ func (m *Manager) askNextOffer(
 		opened, err := scope.enc.RecordRollWindow(&encounter.RollWindowInput{
 			Has:         has,
 			Audience:    encounter.MemberID(ask.Audience),
-			Offer:       encounter.ReactionIdentity{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name},
+			Offer:       encounter.ReactionIdentity{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name, Origin: originText(ask.Offer.Origin)},
 			Roll:        ask.Roll,
 			Total:       ask.Total,
 			Calculation: rollCalculationFor(ask.Calculation),

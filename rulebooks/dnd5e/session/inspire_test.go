@@ -269,5 +269,5 @@ func (s *InspireSuite) countBeat(mgr *session.Manager, kind string) int {
 // sheet's condition.
 func (s *InspireSuite) carriesTheDie(mgr *session.Manager, member string) bool {
 	held := heldOf(s.T(), mgr, "sess", member)
-	return rowOf(held.Rows, refs.Conditions.Inspired().ID)
+	return rowOf(held.Rows, refs.Statuses.Inspired().ID)
 }

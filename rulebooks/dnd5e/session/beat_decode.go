@@ -218,7 +218,7 @@ func decodeRollSource(raw json.RawMessage) (RollSource, bool) {
 	}
 	for key := range fields {
 		switch key {
-		case "ref", "name", "label", "source_id":
+		case "ref", "name", "label", "source_id", "origin":
 		default:
 			return RollSource{}, false
 		}
@@ -255,6 +255,19 @@ func decodeRollSource(raw json.RawMessage) (RollSource, bool) {
 		if json.Unmarshal(sourceIDRaw, &source.SourceID) != nil {
 			return RollSource{}, false
 		}
+	}
+	// What a held status's fact came from, as the rulebook recorded it: a
+	// present origin that is not an origin's text is a corrupted record.
+	if originRaw, originPresent := fields["origin"]; originPresent {
+		var text string
+		if json.Unmarshal(originRaw, &text) != nil {
+			return RollSource{}, false
+		}
+		kind, id, ok := decodeOrigin(text)
+		if !ok {
+			return RollSource{}, false
+		}
+		source.OriginKind, source.OriginID = kind, id
 	}
 	return source, true
 }
@@ -462,10 +475,7 @@ func rollComponentTotal(component RollComponent) int {
 // arithmetic lives in exactly one module instead of a copy here.
 func validationComponentFor(component RollComponent) encounter.RollComponent {
 	return encounter.RollComponent{
-		Source: encounter.RollSource{
-			Ref: component.Source.Ref, Name: component.Source.Name, Label: component.Source.Label,
-			SourceID: component.Source.SourceID,
-		},
+		Source:       validationRollSourceFor(component.Source),
 		Dice:         validationDiceTraceFor(component.Dice),
 		Modifier:     cloneInt(component.Modifier),
 		SubtractDice: component.SubtractDice,
@@ -508,10 +518,7 @@ func validationDiceTraceFor(trace *DiceTrace) *encounter.DiceTrace {
 		for i, reroll := range trace.Rerolls {
 			clone.Rerolls[i] = encounter.DiceReroll{
 				DieIndex: reroll.DieIndex, Before: reroll.Before, After: reroll.After,
-				Source: encounter.RollSource{
-					Ref: reroll.Source.Ref, Name: reroll.Source.Name, Label: reroll.Source.Label,
-					SourceID: reroll.Source.SourceID,
-				},
+				Source: validationRollSourceFor(reroll.Source),
 			}
 		}
 	}
@@ -539,6 +546,7 @@ func validationDiceKeepFor(keep *DiceKeep) *encounter.DiceKeep {
 func validationRollSourceFor(source RollSource) encounter.RollSource {
 	return encounter.RollSource{
 		Ref: source.Ref, Name: source.Name, Label: source.Label, SourceID: source.SourceID,
+		Origin: originTextOf(source.OriginKind, source.OriginID),
 	}
 }
 
@@ -568,8 +576,15 @@ func (a beatAttack) toRef() AttackRef {
 // as (encounter's Record) — the key that has been on every reaction beat since
 // rung 2 and that nothing read.
 type beatReaction struct {
-	Ref  string `json:"ref"`
-	Name string `json:"name"`
+	Ref    string `json:"ref"`
+	Name   string `json:"name"`
+	Origin string `json:"origin"`
+}
+
+// identity is r as a reaction's identity, its origin as kind and id.
+func (r beatReaction) identity() ReactionRef {
+	kind, id := originParts(r.Origin)
+	return ReactionRef{Ref: r.Ref, Name: r.Name, OriginKind: kind, OriginID: id}
 }
 
 // toRef converts a decoded reaction identity, reporting false for a present
@@ -582,7 +597,8 @@ func (r *beatReaction) toRef() (*ReactionRef, bool) {
 	if r.Ref == "" || r.Name == "" {
 		return nil, false
 	}
-	return &ReactionRef{Ref: r.Ref, Name: r.Name}, true
+	identity := r.identity()
+	return &identity, true
 }
 
 // toSequence converts a decoded sequence identity with toRef's discipline: nil

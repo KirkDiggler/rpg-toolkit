@@ -81,7 +81,7 @@ func (s *EffectRowsSuite) seatOnGoblin(goblin string, d status.Data) {
 // faerieFire is Faerie Fire's outline as the ally's cast gives it.
 func (s *EffectRowsSuite) faerieFire() status.Data {
 	s.T().Helper()
-	return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.FaerieFire().ID,
+	return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.FaerieFire().ID,
 		With: map[string]any{status.GiverHole: erAlly}})[0]
 }
 

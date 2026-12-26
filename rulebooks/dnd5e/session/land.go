@@ -141,10 +141,10 @@ func withoutBroken(ended []encounter.ActivationResult, told concentration) []enc
 // never under a status by that id, so its giving is no status given and its
 // ending no status ended, and neither is ever told as one.
 func bookkeepingRecord(r encounter.ActivationResult) bool {
-	if (r.Kind != encounter.ResultConditionRemoved && r.Kind != encounter.ResultConditionApplied) || r.Address == nil {
+	if (r.Kind != encounter.ResultStatusEnded && r.Kind != encounter.ResultStatusGiven) || r.Address == nil {
 		return false
 	}
-	ref, err := core.ParseString(r.Address.ConditionRef)
+	ref, err := core.ParseString(r.Address.StatusRef)
 	if err != nil || ref.Type != status.RefType {
 		return false
 	}

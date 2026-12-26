@@ -769,7 +769,7 @@ func (s *ReactWindowSuite) TestAStaleWindowIsRefused() {
 	for name, rewrite := range map[string]func([]byte) []byte{
 		"pre-envelope pending_attack": func([]byte) []byte {
 			return []byte(`{"kind":"pending_attack","audience":"fighter","attacker":"skel-1","target":"fighter",` +
-				`"offer":{"ref":"dnd5e:conditions:opportunity_attack","name":"Opportunity Attack"},"frozen":"e30="}`)
+				`"offer":{"ref":"dnd5e:statuses:opportunity_attack","name":"Opportunity Attack"},"frozen":"e30="}`)
 		},
 		"version 0": func(raw []byte) []byte {
 			var window map[string]any

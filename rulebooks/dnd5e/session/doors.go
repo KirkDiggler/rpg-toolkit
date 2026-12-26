@@ -537,10 +537,10 @@ func (m *Manager) poseUnlockWindow(
 		return nil, err
 	}
 
-	offer := ReactionRef{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name}
+	offer := reactionRefOf(ask.Offer)
 	opened, err := scope.enc.RecordRollWindow(&encounter.RollWindowInput{
 		Audience: encounter.MemberID(ask.Audience),
-		Offer:    encounter.ReactionIdentity{Ref: offer.Ref, Name: offer.Name},
+		Offer:    encounter.ReactionIdentity{Ref: offer.Ref, Name: offer.Name, Origin: originTextOf(offer.OriginKind, offer.OriginID)},
 		Roll:     ask.Roll,
 		Total:    ask.Total,
 		// The beat that asks shows the whole roll, not the one face the two

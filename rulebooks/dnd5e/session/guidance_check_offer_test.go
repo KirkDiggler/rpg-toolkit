@@ -60,7 +60,7 @@ func (s *GuidedUnlockSuite) holdsTheDie() bool {
 	stored, err := s.characters.GetCharacter(context.Background(), "alice")
 	s.Require().NoError(err)
 	return slices.ContainsFunc(stored.Statuses, func(held status.Data) bool {
-		return held.ID == refs.Conditions.Guided().ID
+		return held.ID == refs.Statuses.Guided().ID
 	})
 }
 
@@ -148,7 +148,7 @@ func (s *GuidedUnlockSuite) TestTheDockOffersTheGuidanceRow() {
 	s.True(row.Available)
 	s.Require().NotNil(row.Reaction)
 	s.Equal("Guidance", row.Reaction.Name, "the server authors the label")
-	s.Equal(status.RefOf(refs.Conditions.Guided().ID).String(), row.Reaction.Ref)
+	s.Equal(status.RefOf(refs.Statuses.Guided().ID).String(), row.Reaction.Ref)
 	s.Equal(session.TargetNone, row.TargetKind, "there is no step and nobody to aim at")
 	s.Empty(row.Candidates)
 	s.Equal(session.SlotNone, row.Slot, "answering costs no reaction")

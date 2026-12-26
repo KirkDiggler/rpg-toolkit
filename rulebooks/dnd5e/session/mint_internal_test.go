@@ -27,7 +27,7 @@ func TestAMintedMonsterStoresItsFreeReactions(t *testing.T) {
 
 	once := 0
 	for _, held := range skeleton.Statuses {
-		if held.ID == refs.Conditions.OpportunityAttack().ID {
+		if held.ID == refs.Statuses.OpportunityAttack().ID {
 			once++
 		}
 	}
@@ -71,13 +71,13 @@ func TestAMintedMonsterIsSeenHoldingItsFreeReactions(t *testing.T) {
 		}),
 	})
 
-	got, err := seam.Conditions([]encounter.MemberID{"skel-1"})
+	got, err := seam.HeldStatuses([]encounter.MemberID{"skel-1"})
 	require.NoError(t, err)
 
 	require.NotNil(t, got["skel-1"])
-	refsSeen := make([]string, 0, len(got["skel-1"].Conditions))
-	for _, seen := range got["skel-1"].Conditions {
-		refsSeen = append(refsSeen, seen.ConditionRef)
+	refsSeen := make([]string, 0, len(got["skel-1"].Statuses))
+	for _, seen := range got["skel-1"].Statuses {
+		refsSeen = append(refsSeen, seen.StatusRef)
 	}
-	require.Contains(t, refsSeen, status.RefOf(refs.Conditions.OpportunityAttack().ID).String())
+	require.Contains(t, refsSeen, status.RefOf(refs.Statuses.OpportunityAttack().ID).String())
 }

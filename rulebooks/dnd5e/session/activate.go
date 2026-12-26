@@ -485,7 +485,7 @@ func recordActivation(
 	var given, givenEnded []encounter.ActivationResult
 	if thingApplication != "" {
 		results, given = splitResults(results, func(r encounter.ActivationResult) bool {
-			return r.Kind == encounter.ResultConditionApplied && r.Address != nil && r.Address.SourceID == thingApplication
+			return r.Kind == encounter.ResultStatusGiven && r.Address != nil && r.Address.Link == thingApplication
 		})
 		given = withoutBookkeeping(given)
 		if startedOver {
@@ -563,7 +563,7 @@ func activationResults(effects []resolution.ActivationEffect) []encounter.Activa
 			result.Stabilization = stabilizationDetail(effect.Stabilization)
 		}
 		switch result.Kind {
-		case encounter.ResultConditionApplied, encounter.ResultConditionRemoved:
+		case encounter.ResultStatusGiven, encounter.ResultStatusEnded:
 			result.Address = encounterAddressOf(effect.Address)
 			// Who gave it and what with travel beside the address, as the
 			// rules report them; neither is read out of a link.

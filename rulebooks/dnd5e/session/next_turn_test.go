@@ -131,7 +131,7 @@ func (s *nextTurnScene) endingRows(reader string) []nextTurnEnding {
 	var got []nextTurnEnding
 	for _, beat := range beatsNamed(storyBeats(s.t, s.mgr, s.run, reader), encounter.BeatActivationResult) {
 		r, _ := beat.Fields["result"].(map[string]any)
-		if r["kind"] != string(encounter.ResultConditionRemoved) {
+		if r["kind"] != string(encounter.ResultStatusEnded) {
 			continue
 		}
 		holder, _ := beat.Fields["actor"].(string)

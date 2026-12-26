@@ -187,7 +187,7 @@ func (s *ActFoldSuite) TestWalkActsDistinguishWalkRoutAndPush() {
 	acts := foldActs("sess", "fighter", ownStory([]record.Entry{
 		s.beat(walkAct, map[string]any{"beat": encounter.BeatMoved, "member": "goblin", "position": cell(7, 2)}),
 		s.beat(routAct, map[string]any{"beat": encounter.BeatMoved, "member": "goblin", "position": cell(8, 2), "cause": "dnd5e:spells:dissonant-whispers", "kind": "compelled"}),
-		s.beat(commandAct, map[string]any{"beat": encounter.BeatMoved, "member": "goblin", "position": cell(9, 2), "cause": "dnd5e:conditions:commanded", "kind": "compelled"}),
+		s.beat(commandAct, map[string]any{"beat": encounter.BeatMoved, "member": "goblin", "position": cell(9, 2), "cause": "dnd5e:statuses:commanded", "kind": "compelled"}),
 		s.beat(pushAct, map[string]any{"beat": encounter.BeatMoved, "member": "goblin", "position": cell(10, 2), "cause": "dnd5e:spells:thunderwave", "kind": "displaced", "forced": true}),
 	}))
 	s.Require().Len(acts, 4)
@@ -204,7 +204,7 @@ func (s *ActFoldSuite) TestWalkActsDistinguishWalkRoutAndPush() {
 	s.Equal("dnd5e:spells:dissonant-whispers", rout.Cause)
 	s.Equal(MoveCompelled, command.Kind)
 	s.False(command.Forced)
-	s.Equal("dnd5e:conditions:commanded", command.Cause)
+	s.Equal("dnd5e:statuses:commanded", command.Cause)
 	s.Equal(MoveDisplaced, push.Kind)
 	s.True(push.Forced)
 	s.Equal("dnd5e:spells:thunderwave", push.Cause)
@@ -417,7 +417,7 @@ func (s *ActFoldSuite) TestRollFromCalculation() {
 // one of the roll's dice, and the expression counts the die that counted.
 func (s *ActFoldSuite) TestRollKeepsOnlyTheKeptFaces() {
 	calculation := json.RawMessage(`{"components":[
-		{"source":{"ref":"dnd5e:weapons:longsword","name":"Longsword","source_id":"alice"},"dice":{"notation":"2d20","die_size":20,"original_rolls":[7,15],"final_rolls":[7,15],"kept_indices":[1],"keep":{"rule":"advantage","granted":[{"ref":"dnd5e:conditions:helped","name":"Helped","source_id":"bob"}]},"subtotal":15}},
+		{"source":{"ref":"dnd5e:weapons:longsword","name":"Longsword","source_id":"alice"},"dice":{"notation":"2d20","die_size":20,"original_rolls":[7,15],"final_rolls":[7,15],"kept_indices":[1],"keep":{"rule":"advantage","granted":[{"ref":"dnd5e:statuses:helped","name":"Helped","source_id":"bob"}]},"subtotal":15}},
 		{"source":{"ref":"dnd5e:abilities:str","name":"STR"},"modifier":3},
 		{"source":{"ref":"dnd5e:proficiency:proficiency","name":"proficiency"},"modifier":2}
 	],"total":20}`)
@@ -486,8 +486,8 @@ func (s *ActFoldSuite) TestRollCarriesAdvantageSources() {
 		"beat": string(encounter.OutcomeStruck), "actor": "fighter", "targets": []string{"gate-1"},
 		"roll": 15, "total": 20, "against": 16, "amount": 6,
 		"attack":               map[string]string{"ref": "dnd5e:weapons:longsword", "name": "Longsword", "damage_type": "slashing"},
-		"advantage_sources":    []map[string]string{{"source_ref": "dnd5e:conditions:hidden", "source_id": "fighter"}},
-		"disadvantage_sources": []map[string]string{{"source_ref": "dnd5e:conditions:frightened"}},
+		"advantage_sources":    []map[string]string{{"source_ref": "dnd5e:statuses:hidden", "source_id": "fighter"}},
+		"disadvantage_sources": []map[string]string{{"source_ref": "dnd5e:statuses:frightened"}},
 	})
 	acts := foldActs("sess", "fighter", ownStory([]record.Entry{swing}))
 	s.Require().Len(acts, 1)
@@ -495,18 +495,18 @@ func (s *ActFoldSuite) TestRollCarriesAdvantageSources() {
 	s.Require().True(ok)
 	s.Require().NotNil(attack.Roll)
 	s.Equal([]RollInfluence{
-		{Kind: InfluenceAdvantage, SourceRef: "dnd5e:conditions:hidden", SourceID: "fighter"},
-		{Kind: InfluenceDisadvantage, SourceRef: "dnd5e:conditions:frightened"},
+		{Kind: InfluenceAdvantage, SourceRef: "dnd5e:statuses:hidden", SourceID: "fighter"},
+		{Kind: InfluenceDisadvantage, SourceRef: "dnd5e:statuses:frightened"},
 	}, attack.Roll.Influences)
 
 	calc := json.RawMessage(`{"components":[
-		{"source":{"ref":"dnd5e:weapons:longsword","name":"Longsword","source_id":"alice"},"dice":{"notation":"2d20","die_size":20,"original_rolls":[7,15],"final_rolls":[7,15],"kept_indices":[1],"keep":{"rule":"advantage","granted":[{"ref":"dnd5e:conditions:helped","name":"Helped","source_id":"bob"}]},"subtotal":15}},
+		{"source":{"ref":"dnd5e:weapons:longsword","name":"Longsword","source_id":"alice"},"dice":{"notation":"2d20","die_size":20,"original_rolls":[7,15],"final_rolls":[7,15],"kept_indices":[1],"keep":{"rule":"advantage","granted":[{"ref":"dnd5e:statuses:helped","name":"Helped","source_id":"bob"}]},"subtotal":15}},
 		{"source":{"ref":"dnd5e:abilities:str","name":"STR"},"modifier":3},
 		{"source":{"ref":"dnd5e:proficiency:proficiency","name":"proficiency"},"modifier":2}
 	],"total":20}`)
 	roll, err := rollOf(calc, []int{15}, 20, intp(16), boolp(true))
 	s.Require().NoError(err)
-	s.Equal([]RollInfluence{{Kind: InfluenceAdvantage, SourceRef: "dnd5e:conditions:helped", SourceID: "bob", Name: "Helped"}}, roll.Influences)
+	s.Equal([]RollInfluence{{Kind: InfluenceAdvantage, SourceRef: "dnd5e:statuses:helped", SourceID: "bob", Name: "Helped"}}, roll.Influences)
 }
 
 // keepCalc is a d20 attack calculation whose pool carries the given keep JSON
@@ -527,20 +527,20 @@ func keepCalc(faces, kept, keep string, subtotal int) json.RawMessage {
 // cancellation as for advantage, and each influence keeps its source's name.
 func (s *ActFoldSuite) TestRollInfluencesComeFromTheKeep() {
 	disadvantage := keepCalc(`[7,15]`, `[0]`,
-		`{"rule":"disadvantage","imposed":[{"ref":"dnd5e:conditions:prone","name":"Prone","source_id":"alice"}]}`, 7)
+		`{"rule":"disadvantage","imposed":[{"ref":"dnd5e:statuses:prone","name":"Prone","source_id":"alice"}]}`, 7)
 	roll, err := rollOf(disadvantage, nil, 10, intp(16), boolp(false))
 	s.Require().NoError(err)
 	s.Equal([]RollInfluence{
-		{Kind: InfluenceDisadvantage, SourceRef: "dnd5e:conditions:prone", SourceID: "alice", Name: "Prone"},
+		{Kind: InfluenceDisadvantage, SourceRef: "dnd5e:statuses:prone", SourceID: "alice", Name: "Prone"},
 	}, roll.Influences)
 
 	cancelled := keepCalc(`[11]`, ``,
-		`{"rule":"cancelled","granted":[{"ref":"dnd5e:conditions:helped","name":"Helped","source_id":"bob"}],"imposed":[{"ref":"dnd5e:conditions:prone","name":"Prone","source_id":"alice"}]}`, 11)
+		`{"rule":"cancelled","granted":[{"ref":"dnd5e:statuses:helped","name":"Helped","source_id":"bob"}],"imposed":[{"ref":"dnd5e:statuses:prone","name":"Prone","source_id":"alice"}]}`, 11)
 	roll, err = rollOf(cancelled, nil, 14, intp(16), boolp(false))
 	s.Require().NoError(err)
 	s.Equal([]RollInfluence{
-		{Kind: InfluenceAdvantage, SourceRef: "dnd5e:conditions:helped", SourceID: "bob", Name: "Helped"},
-		{Kind: InfluenceDisadvantage, SourceRef: "dnd5e:conditions:prone", SourceID: "alice", Name: "Prone"},
+		{Kind: InfluenceAdvantage, SourceRef: "dnd5e:statuses:helped", SourceID: "bob", Name: "Helped"},
+		{Kind: InfluenceDisadvantage, SourceRef: "dnd5e:statuses:prone", SourceID: "alice", Name: "Prone"},
 	}, roll.Influences, "a cancellation names both sides, as the keep does")
 }
 
@@ -551,13 +551,13 @@ func (s *ActFoldSuite) TestRollInfluencesComeFromTheKeep() {
 func (s *ActFoldSuite) TestTheKeepWinsOverRetiredSourceKeys() {
 	var calc map[string]any
 	s.Require().NoError(json.Unmarshal(keepCalc(`[7,15]`, `[1]`,
-		`{"rule":"advantage","granted":[{"ref":"dnd5e:conditions:helped","name":"Helped","source_id":"bob"}]}`, 15), &calc))
+		`{"rule":"advantage","granted":[{"ref":"dnd5e:statuses:helped","name":"Helped","source_id":"bob"}]}`, 15), &calc))
 	swing := s.beat("attack:01HZZZZZZZZZZZZZZZZZZZKEEP", map[string]any{
 		"beat": string(encounter.OutcomeStruck), "actor": "alice", "targets": []string{"gate-1"},
 		"roll": 15, "total": 18, "against": 16, "amount": 6, "calculation": calc,
 		"attack":               map[string]string{"ref": "dnd5e:weapons:longsword", "name": "Longsword", "damage_type": "slashing"},
-		"advantage_sources":    []map[string]string{{"source_ref": "dnd5e:conditions:hidden", "source_id": "alice"}},
-		"disadvantage_sources": []map[string]string{{"source_ref": "dnd5e:conditions:frightened"}},
+		"advantage_sources":    []map[string]string{{"source_ref": "dnd5e:statuses:hidden", "source_id": "alice"}},
+		"disadvantage_sources": []map[string]string{{"source_ref": "dnd5e:statuses:frightened"}},
 	})
 	acts := foldActs("sess", "alice", ownStory([]record.Entry{swing}))
 	s.Require().Len(acts, 1)
@@ -566,7 +566,7 @@ func (s *ActFoldSuite) TestTheKeepWinsOverRetiredSourceKeys() {
 	s.Require().True(ok)
 	s.Require().NotNil(attack.Roll)
 	s.Equal([]RollInfluence{
-		{Kind: InfluenceAdvantage, SourceRef: "dnd5e:conditions:helped", SourceID: "bob", Name: "Helped"},
+		{Kind: InfluenceAdvantage, SourceRef: "dnd5e:statuses:helped", SourceID: "bob", Name: "Helped"},
 	}, attack.Roll.Influences)
 }
 
@@ -604,7 +604,7 @@ func (s *ActFoldSuite) TestRollTermCountsTheFacesThatCounted() {
 	}, roll.Terms)
 
 	advantage := keepCalc(`[7,15]`, `[1]`,
-		`{"rule":"advantage","granted":[{"ref":"dnd5e:conditions:helped","name":"Helped","source_id":"bob"}]}`, 15)
+		`{"rule":"advantage","granted":[{"ref":"dnd5e:statuses:helped","name":"Helped","source_id":"bob"}]}`, 15)
 	roll, err = rollOf(advantage, nil, 18, intp(16), boolp(true))
 	s.Require().NoError(err)
 	s.Require().Len(roll.Terms, 1)
@@ -642,7 +642,7 @@ func (s *ActFoldSuite) TestRollKeepsTheRerollRecord() {
 // and only the kept face counted. Mutant: returning the pool as Faces fails.
 func (s *ActFoldSuite) TestRollKeptIndicesWithAdvantage() {
 	advantage := keepCalc(`[7,15]`, `[1]`,
-		`{"rule":"advantage","granted":[{"ref":"dnd5e:conditions:helped","name":"Helped","source_id":"bob"}]}`, 15)
+		`{"rule":"advantage","granted":[{"ref":"dnd5e:statuses:helped","name":"Helped","source_id":"bob"}]}`, 15)
 	roll, err := rollOf(advantage, nil, 18, intp(16), boolp(true))
 	s.Require().NoError(err)
 	s.Require().Len(roll.Terms, 1)
@@ -655,12 +655,12 @@ func (s *ActFoldSuite) TestRollKeptIndicesWithAdvantage() {
 	// Each influence's source arrives whole, label included, on both sides
 	// of a cancelled keep.
 	cancelled := keepCalc(`[9]`, ``,
-		`{"rule":"cancelled","granted":[{"ref":"dnd5e:conditions:helped","name":"Helped","label":"help","source_id":"bob"}],"imposed":[{"ref":"dnd5e:conditions:prone","name":"Prone","label":"condition","source_id":"alice"}]}`, 9)
+		`{"rule":"cancelled","granted":[{"ref":"dnd5e:statuses:helped","name":"Helped","label":"help","source_id":"bob"}],"imposed":[{"ref":"dnd5e:statuses:prone","name":"Prone","label":"condition","source_id":"alice"}]}`, 9)
 	roll, err = rollOf(cancelled, nil, 12, intp(16), boolp(false))
 	s.Require().NoError(err)
 	s.Equal([]RollInfluence{
-		{Kind: InfluenceAdvantage, SourceRef: "dnd5e:conditions:helped", SourceID: "bob", Name: "Helped", SourceLabel: "help"},
-		{Kind: InfluenceDisadvantage, SourceRef: "dnd5e:conditions:prone", SourceID: "alice", Name: "Prone", SourceLabel: "condition"},
+		{Kind: InfluenceAdvantage, SourceRef: "dnd5e:statuses:helped", SourceID: "bob", Name: "Helped", SourceLabel: "help"},
+		{Kind: InfluenceDisadvantage, SourceRef: "dnd5e:statuses:prone", SourceID: "alice", Name: "Prone", SourceLabel: "condition"},
 	}, roll.Influences)
 }
 
@@ -765,7 +765,7 @@ func (s *ActFoldSuite) TestCastActivationCarriesItsSpell() {
 		}),
 		s.beat(cast, map[string]any{
 			"beat": encounter.BeatActivationResult, "actor": "cultist",
-			"result": map[string]any{"kind": "condition-applied", "target": "fighter", "ref": "dnd5e:conditions:baned", "name": "Baned", "source_id": "cultist"},
+			"result": map[string]any{"kind": "status-given", "target": "fighter", "ref": "dnd5e:statuses:baned", "name": "Baned", "source_id": "cultist"},
 		}),
 	}
 
@@ -796,14 +796,14 @@ func (s *ActFoldSuite) TestCastActivationCarriesItsSpell() {
 	s.Equal(AbilityRef{Ref: "dnd5e:spells:bane", Name: "Bane"}, activate.Ability)
 	s.Equal(Party{Kind: PartyMember, ID: "cultist"}, activate.By)
 	s.Require().Len(activate.Results, 1)
-	s.Equal("dnd5e:conditions:baned", activate.Results[0].Ref)
+	s.Equal("dnd5e:statuses:baned", activate.Results[0].Ref)
 	s.Equal("Baned", activate.Results[0].Name)
 }
 
 // TestStateEntriesNameTheirSource is rpg-toolkit#2100's sweep: the other
 // state entries a cast or an activation leaves already name what they came
-// from. A concentration's end names its spell, and a lifted condition names
-// itself by ref and name.
+// from. A concentration's end names its spell, and an ended status names
+// itself by ref and name, who gave it and its link.
 func (s *ActFoldSuite) TestStateEntriesNameTheirSource() {
 	entries := []record.Entry{
 		s.beat("cast:01HZZZZZZZZZZZZZZZZZZZCONC", map[string]any{
@@ -812,7 +812,7 @@ func (s *ActFoldSuite) TestStateEntriesNameTheirSource() {
 		}),
 		s.beat("activate:01HZZZZZZZZZZZZZZZZZZZLIFT", map[string]any{
 			"beat": encounter.BeatActivationResult, "actor": "cleric",
-			"result": map[string]any{"kind": "condition-removed", "target": "fighter", "ref": "dnd5e:conditions:baned", "name": "Baned", "source_id": "cultist", "reason": "ended"},
+			"result": map[string]any{"kind": "status-ended", "target": "fighter", "ref": "dnd5e:statuses:baned", "name": "Baned", "giver": "cultist", "link": "cast:01HZZZZZZZZZZZZZZZZZZZBANE/application/0", "reason": "ended"},
 		}),
 	}
 
@@ -826,9 +826,11 @@ func (s *ActFoldSuite) TestStateEntriesNameTheirSource() {
 
 	lifted, ok := acts[1].Body.(StateChange)
 	s.Require().True(ok, "%T", acts[1].Body)
-	s.Require().NotNil(lifted.Condition)
-	s.Equal("dnd5e:conditions:baned", lifted.Condition.Ref)
-	s.Equal("Baned", lifted.Condition.Name)
+	s.Require().NotNil(lifted.Status)
+	s.Equal("dnd5e:statuses:baned", lifted.Status.Ref)
+	s.Equal("Baned", lifted.Status.Name)
+	s.Equal("cultist", lifted.Status.Giver, "who gave it")
+	s.Equal("cast:01HZZZZZZZZZZZZZZZZZZZBANE/application/0", lifted.Status.Link, "and the record it was held under")
 }
 
 // TestFoldATableBeatIsNoAct is rpg-project#674's "record only, never the act

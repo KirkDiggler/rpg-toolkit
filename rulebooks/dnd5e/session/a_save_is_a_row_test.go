@@ -11,13 +11,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -77,8 +74,8 @@ func saveActLines(acts []session.Act, boundary bool) []string {
 		case session.SaveResult:
 			lines = append(lines, saveLine(body.Saver.ID, body.Ability, body.Source.Name, &body.Roll))
 		case session.StateChange:
-			if body.Change == session.StateConditionRemoved {
-				lines = append(lines, fmt.Sprintf("removed %s %s %s", body.Party.ID, body.Condition.Name, body.Condition.Reason))
+			if body.Change == session.StateStatusEnded {
+				lines = append(lines, fmt.Sprintf("removed %s %s %s", body.Party.ID, body.Status.Name, body.Status.Reason))
 			}
 			if body.Change == session.StateConcentrationEnded {
 				lines = append(lines, fmt.Sprintf("concentration_ended %s %s %s", body.Party.ID,
@@ -256,9 +253,6 @@ func TestAbilitySaveStaysInItsRow(t *testing.T) {
 	})
 	require.NoError(t, err)
 	alice.Features = append(alice.Features, wrath)
-	alice.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-		resources.WrathOfTheStorm: {Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest},
-	}
 	alice.Statuses = append(alice.Statuses, withSaveDC(domainReaction(t, classes.TempestDomain, 16), 11)...)
 	s := newTurnsEndScene(t, session.Driver(), alice, fighter("bob", 40), fighter("carol", 40))
 	s.hideBehindTheCornerWall("carol")

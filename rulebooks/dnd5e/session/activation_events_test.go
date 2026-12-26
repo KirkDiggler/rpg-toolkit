@@ -239,11 +239,11 @@ func TestRageAndDashActivationResultVariants(t *testing.T) {
 	rageEvents := activationEvents(t, scene.since(t, "bob"))
 	rageResult := resultOf(t, rageEvents[1])
 	require.Equal(t, "alice", rageResult.Actor)
-	require.Equal(t, encounter.ResultConditionApplied, rageResult.Kind)
+	require.Equal(t, encounter.ResultStatusGiven, rageResult.Kind)
 	require.Equal(t, "alice", rageResult.Target)
-	require.Equal(t, status.RefOf(refs.Conditions.Raging().ID).String(), rageResult.Ref, "told by its status ref")
+	require.Equal(t, status.RefOf(refs.Statuses.Raging().ID).String(), rageResult.Ref, "told by its status ref")
 	require.Equal(t, "Raging", rageResult.Name)
-	require.Equal(t, "status:sess:raging:alice:alice", rageResult.SourceID, "the address names the giving's link, giver-named")
+	require.Equal(t, "status:sess:raging:alice:alice", rageResult.Link, "the address names the giving's link, giver-named")
 	require.Nil(t, rageResult.Detail)
 
 	scene.marks["bob"] = lastSeq(storyBeats(t, scene.mgr, "sess", "bob"))
@@ -397,7 +397,7 @@ func TestActivationRecordFailureReportsTheDurableSheetAndDropsTheEncounterScope(
 		Encounters: encounters, Characters: innerCharacters,
 	})
 	require.NoError(t, err)
-	require.Contains(t, storedConditionRefs(t, reader, "sess", innerCharacters, "alice"), refs.Conditions.Raging().String(),
+	require.Contains(t, storedConditionRefs(t, reader, "sess", innerCharacters, "alice"), refs.Statuses.Raging().String(),
 		"the mechanical condition write remains durable and must be reported")
 }
 
@@ -470,7 +470,7 @@ func TestActivationDissolveReportsNestedBoundarySaveFailure(t *testing.T) {
 		"one aggregate can truthfully have an older write and newer failure")
 
 	storedAlice := storedSheet(t, innerCharacters, "alice")
-	require.Contains(t, storedConditionRefs(t, mgr, "sess", innerCharacters, "alice"), refs.Conditions.Raging().String(),
+	require.Contains(t, storedConditionRefs(t, mgr, "sess", innerCharacters, "alice"), refs.Statuses.Raging().String(),
 		"the initial activation condition is durable; combat-end removal was not")
 	require.Equal(t, 1, storedAlice.Resources[resources.RageCharges].Current,
 		"the initial activation resource spend is durable")

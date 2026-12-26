@@ -143,7 +143,7 @@ func (s *CastSuite) TestAFailedWardStopsTheCastOnStatuses() {
 			s.NotNil(beat.Fields["calculation"], "the failed save carries its dice")
 			s.Less(slices.IndexFunc(told, func(b witnessed) bool { return b.Beat == encounter.BeatCast }),
 				slices.IndexFunc(told, func(b witnessed) bool { return b.Beat == encounter.BeatCastWarded }))
-			s.Zero(countBeats(told, resultKind("condition-applied")), "Bane lands on nobody")
+			s.Zero(countBeats(told, resultKind("status-given")), "Bane lands on nobody")
 			s.False(s.holdsStatus("bard", status.ConcentratingID), "nothing is held up for a spell that reached nobody")
 			s.Equal(slot-1, s.characters.byID["bard"].Resources[resources.SpellSlotLevel1].Current, "the lost spell's slot is spent")
 		})

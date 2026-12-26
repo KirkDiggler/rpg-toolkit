@@ -331,7 +331,7 @@ func reactDeclaration(session, member string, window interrupt.Window) (Declarat
 		return Declaration{}, err
 	}
 	offer := w.Pause.Ask.Offer
-	ref := offer.Ref.String()
+	reaction := reactionRefOf(offer)
 
 	slot := SlotNone
 	cost := []CostComponent{}
@@ -357,7 +357,7 @@ func reactDeclaration(session, member string, window interrupt.Window) (Declarat
 		Slot:        slot,
 		Available:   true,
 		ID:          id,
-		Reaction:    &ReactionRef{Ref: ref, Name: offer.Name},
+		Reaction:    &reaction,
 		TargetKind:  TargetNone,
 		Candidates:  []TargetCandidate{},
 		Options:     options,

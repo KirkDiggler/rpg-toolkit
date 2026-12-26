@@ -10,13 +10,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -95,9 +92,6 @@ func answerWrathHit(t *testing.T, daze bool) (*statusScene, map[string]string) {
 	})
 	require.NoError(t, err)
 	alice.Features = append(alice.Features, raw)
-	alice.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-		resources.WrathOfTheStorm: {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
-	}
 	alice.Statuses = append(alice.Statuses, withSaveDC(domainReaction(t, classes.TempestDomain, 10), 11)...)
 	s := newTurnsEndScene(t, session.Pass{}, alice, fighter("bob", 40), fighter("carol", 40))
 	if daze {

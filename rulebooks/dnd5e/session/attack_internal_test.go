@@ -126,7 +126,7 @@ func TestRecordProjectsSelectedStrikeDetail(t *testing.T) {
 						Rerolls: []dnd5eEvents.DiceReroll{{
 							DieIndex: 0, Before: 2, After: 4,
 							Source: dnd5eEvents.RollSource{
-								Ref:   refs.Conditions.FightingStyleGreatWeaponFighting(),
+								Ref:   refs.Statuses.FightingStyleGreatWeaponFighting(),
 								Name:  "Great Weapon Fighting",
 								Label: "reroll",
 							},
@@ -139,9 +139,9 @@ func TestRecordProjectsSelectedStrikeDetail(t *testing.T) {
 				Properties: []damage.Property{damage.AddsAttackAbilityModifier}, IsCritical: true,
 			},
 			{
-				Source: dnd5eEvents.DamageSourceMonsterTrait,
+				Source: dnd5eEvents.DamageSourceStatus,
 				Roll: dnd5eEvents.RollComponent{
-					Source:   dnd5eEvents.RollSource{Ref: refs.MonsterTraits.Immunity(), Name: "Immunity", Label: "immune"},
+					Source:   dnd5eEvents.RollSource{Ref: refs.Statuses.Immunity(), Name: "Immunity", Label: "immune"},
 					Modifier: &immune,
 				},
 				DamageType: damage.Slashing,
@@ -149,10 +149,10 @@ func TestRecordProjectsSelectedStrikeDetail(t *testing.T) {
 		},
 		Folded: dnd5eEvents.AttackChainEvent{
 			AdvantageSources: []dnd5eEvents.AttackModifierSource{
-				{SourceRef: refs.Conditions.Hidden(), SourceID: "alice", Reason: "Hidden"},
+				{SourceRef: refs.Statuses.Hidden(), SourceID: "alice", Reason: "Hidden"},
 			},
 			DisadvantageSources: []dnd5eEvents.AttackModifierSource{
-				{SourceRef: refs.Conditions.Dodging(), SourceID: "bob", Reason: "Dodging"},
+				{SourceRef: refs.Statuses.Dodging(), SourceID: "bob", Reason: "Dodging"},
 			},
 		},
 	}
@@ -171,7 +171,7 @@ func TestRecordProjectsSelectedStrikeDetail(t *testing.T) {
 			Sheets:        encStandStill{},
 			Sight:         aggregateRecordEveryoneSees{},
 			Equipment:     encNoHandsObserved{},
-			Conditions:    encNoHandsObserved{},
+			HeldStatuses:  encNoHandsObserved{},
 			Participation: aggregateRecordEveryoneStanding{},
 			Initiative:    aggregateRecordOrderAsGiven{},
 			Driver:        passDriver{},
@@ -204,9 +204,9 @@ func TestRecordProjectsSelectedStrikeDetail(t *testing.T) {
 			`"damage_components":[`+
 			`{"source":"weapon","roll":{"source":{"ref":"dnd5e:weapons:longsword","name":"Longsword","source_id":"alice"},`+
 			`"dice":{"notation":"d8","die_size":8,"original_rolls":[2],"final_rolls":[4],`+
-			`"rerolls":[{"die_index":0,"before":2,"after":4,"source":{"ref":"dnd5e:conditions:fighting_style_great_weapon_fighting","name":"Great Weapon Fighting","label":"reroll"}}],"subtotal":4},"modifier":0},`+
+			`"rerolls":[{"die_index":0,"before":2,"after":4,"source":{"ref":"dnd5e:statuses:fighting_style_great_weapon_fighting","name":"Great Weapon Fighting","label":"reroll"}}],"subtotal":4},"modifier":0},`+
 			`"damage_type":"slashing"},`+
-			`{"source":"monster_trait","roll":{"source":{"ref":"dnd5e:monster_traits:immunity","name":"Immunity","label":"immune"},"modifier":-4},"damage_type":"slashing"}],`+
+			`{"source":"status","roll":{"source":{"ref":"dnd5e:statuses:immunity","name":"Immunity","label":"immune"},"modifier":-4},"damage_type":"slashing"}],`+
 			`"presentation_id":"roll-abc"}`,
 		payload,
 	)
@@ -238,7 +238,7 @@ func TestRecordDamageComponentsCloneEveryRollFact(t *testing.T) {
 					Rerolls: []dnd5eEvents.DiceReroll{{
 						DieIndex: 0, Before: 2, After: 5,
 						Source: dnd5eEvents.RollSource{
-							Ref:   refs.Conditions.FightingStyleGreatWeaponFighting(),
+							Ref:   refs.Statuses.FightingStyleGreatWeaponFighting(),
 							Name:  "Great Weapon Fighting",
 							Label: "reroll",
 						},
@@ -251,9 +251,9 @@ func TestRecordDamageComponentsCloneEveryRollFact(t *testing.T) {
 			DamageType: damage.Slashing,
 		},
 		{
-			Source: dnd5eEvents.DamageSourceMonsterTrait,
+			Source: dnd5eEvents.DamageSourceStatus,
 			Roll: dnd5eEvents.RollComponent{
-				Source:   dnd5eEvents.RollSource{Ref: refs.MonsterTraits.Immunity(), Name: "Immunity", Label: "immune"},
+				Source:   dnd5eEvents.RollSource{Ref: refs.Statuses.Immunity(), Name: "Immunity", Label: "immune"},
 				Modifier: &immune,
 			},
 			DamageType: damage.Slashing,
@@ -280,15 +280,15 @@ func TestRecordDamageComponentsCloneEveryRollFact(t *testing.T) {
 	require.Equal(t, encounter.DiceReroll{
 		DieIndex: 0, Before: 2, After: 5,
 		Source: encounter.RollSource{
-			Ref:  "dnd5e:conditions:fighting_style_great_weapon_fighting",
+			Ref:  "dnd5e:statuses:fighting_style_great_weapon_fighting",
 			Name: "Great Weapon Fighting", Label: "reroll",
 		},
 	}, weapon.Roll.Dice.Rerolls[0])
 
 	trait := out[1]
-	require.Equal(t, "monster_trait", trait.Source)
+	require.Equal(t, "status", trait.Source)
 	require.Nil(t, trait.Roll.Dice, "a target's answer rolls nothing")
-	require.Equal(t, "dnd5e:monster_traits:immunity", trait.Roll.Source.Ref)
+	require.Equal(t, "dnd5e:statuses:immunity", trait.Roll.Source.Ref)
 	require.Equal(t, "immune", trait.Roll.Source.Label, "the answer is told by its labelled line")
 	require.NotNil(t, trait.Roll.Modifier)
 	require.Equal(t, -4, *trait.Roll.Modifier, "and the line carries the change it made")

@@ -21,7 +21,7 @@ import (
 // beat that tells a client to look again, and the held rows the refreshed
 // testimony yields (held_effects_test.go).
 
-const dodging = "dnd5e:conditions:dodging"
+const dodging = "dnd5e:statuses:dodging"
 
 // dodge has alice take the Dodge action.
 func dodge(t *testing.T, mgr *session.Manager) {

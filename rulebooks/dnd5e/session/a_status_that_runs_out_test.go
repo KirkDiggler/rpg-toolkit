@@ -61,14 +61,14 @@ func newRunsOutScene(t *testing.T, driver session.TurnDriver, sheets ...*charact
 
 // lifted is every condition-removed entry the member was told, by the status's
 // name, naming who held it: the one reader of what ended.
-func (s *statusScene) lifted(member, holder, name string) []session.ConditionLifted {
+func (s *statusScene) lifted(member, holder, name string) []session.StatusEnded {
 	s.t.Helper()
-	var out []session.ConditionLifted
+	var out []session.StatusEnded
 	for _, f := range where[session.StateChange](s.acts.of(member), func(c session.StateChange) bool {
-		return c.Change == session.StateConditionRemoved && c.Condition != nil &&
-			c.Condition.Name == name && c.Party.ID == holder
+		return c.Change == session.StateStatusEnded && c.Status != nil &&
+			c.Status.Name == name && c.Party.ID == holder
 	}) {
-		out = append(out, *f.body.Condition)
+		out = append(out, *f.body.Status)
 	}
 	return out
 }
@@ -154,13 +154,13 @@ func TestAStatusThatEndsAtTheHoldersNextTurnIsToldOnceAtThatTurn(t *testing.T) {
 
 // everLifted is every condition-removed entry the member was told, whoever
 // held it and whatever it was: the one reader of "was anything told as ended".
-func (s *statusScene) everLifted(member string) []session.ConditionLifted {
+func (s *statusScene) everLifted(member string) []session.StatusEnded {
 	s.t.Helper()
-	var out []session.ConditionLifted
+	var out []session.StatusEnded
 	for _, f := range where[session.StateChange](s.acts.of(member), func(c session.StateChange) bool {
-		return c.Change == session.StateConditionRemoved && c.Condition != nil
+		return c.Change == session.StateStatusEnded && c.Status != nil
 	}) {
-		out = append(out, *f.body.Condition)
+		out = append(out, *f.body.Status)
 	}
 	return out
 }
@@ -175,7 +175,7 @@ func (s *statusScene) toldEnded(member string) []string {
 	var out []string
 	for _, b := range beatsNamed(storyBeats(s.t, s.mgr, s.run, member), encounter.BeatActivationResult) {
 		result, _ := b.Fields["result"].(map[string]any)
-		if kind, _ := result["kind"].(string); kind != string(encounter.ResultConditionRemoved) {
+		if kind, _ := result["kind"].(string); kind != string(encounter.ResultStatusEnded) {
 			continue
 		}
 		actor, _ := b.Fields["actor"].(string)

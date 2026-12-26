@@ -52,7 +52,7 @@ func (s *SheetReadsStatusesSuite) SetupTest() {
 }
 
 // inspiredStatus is a held Bardic Inspiration d6, the rulebook's status.
-var inspiredStatus = status.Data{ID: refs.Conditions.Inspired().ID, With: map[string]any{"die": "1d6"}}
+var inspiredStatus = status.Data{ID: refs.Statuses.Inspired().ID, With: map[string]any{"die": "1d6"}}
 
 // fighter is alice, holding saved and no condition.
 func (s *SheetReadsStatusesSuite) fighter(saved ...status.Data) *character.Data {
@@ -70,7 +70,7 @@ func (s *SheetReadsStatusesSuite) TestHeldConditionsAndStatusesSplitByOwner() {
 	_, reads, err := characterHeldReads(s.ctx, "alice", alice, s.game)
 	s.Require().NoError(err)
 	s.Equal([]string{"held", "warmed-up"}, reads.statuses)
-	s.Equal([]string{refs.Conditions.Inspired().ID}, reads.heldConditions)
+	s.Equal([]string{refs.Statuses.Inspired().ID}, reads.heldConditions)
 	s.Equal([]string{"Held"}, reads.cannotMove)
 	s.Empty(reads.cannotSpeak)
 }
@@ -109,7 +109,7 @@ func (s *SheetReadsStatusesSuite) TestTheSheetsStatusRowsCarryStatusRefs() {
 	s.Require().Len(rows, 2)
 	s.Equal("dnd5e:statuses:warmed-up", rows[0].Ref)
 	s.Equal("Warmed up", rows[0].Title)
-	s.Equal(status.RefOf(refs.Conditions.Inspired().ID).String(), rows[1].Ref)
+	s.Equal(status.RefOf(refs.Statuses.Inspired().ID).String(), rows[1].Ref)
 }
 
 // TestAnUnknownFactIsLeftUnsaid: a monster's sheet does not know whether it
@@ -131,10 +131,10 @@ func (s *SheetReadsStatusesSuite) TestAnUnknownFactIsLeftUnsaid() {
 // among a sheet's statuses, and a commanded one compels.
 func (s *SheetReadsStatusesSuite) TestAnInspiredAllyIsFoundAmongItsStatuses() {
 	inspired := s.fighter(inspiredStatus)
-	_, held := status.Find(inspired.Statuses, refs.Conditions.Inspired().ID)
+	_, held := status.Find(inspired.Statuses, refs.Statuses.Inspired().ID)
 	s.True(held)
 
-	commanded := []status.Data{{ID: refs.Conditions.Commanded().ID, With: map[string]any{"giver": "cleric-1", "word": "flee"}}}
+	commanded := []status.Data{{ID: refs.Statuses.Commanded().ID, With: map[string]any{"giver": "cleric-1", "word": "flee"}}}
 	s.True(compelledHeld(commanded))
 	s.False(compelledHeld(nil))
 }
@@ -142,7 +142,7 @@ func (s *SheetReadsStatusesSuite) TestAnInspiredAllyIsFoundAmongItsStatuses() {
 // TestACommandedSheetObeysItsStatusesWord: the compulsion is the word and the
 // caster the commanded status was given.
 func (s *SheetReadsStatusesSuite) TestACommandedSheetObeysItsStatusesWord() {
-	alice := s.fighter(status.Data{ID: refs.Conditions.Commanded().ID,
+	alice := s.fighter(status.Data{ID: refs.Statuses.Commanded().ID,
 		With: map[string]any{"giver": "cleric-1", "word": "flee", status.NumberTurnEnds: 1}})
 	sheet, err := character.Load(s.ctx, alice)
 	s.Require().NoError(err)

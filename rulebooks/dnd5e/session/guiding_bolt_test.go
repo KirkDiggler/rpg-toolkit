@@ -76,9 +76,9 @@ func (s *CastSuite) TestGuidingBoltPublicCastAndStoryReplay() {
 					} `json:"result"`
 				}
 				events[2].decode(s.T(), &result)
-				s.Equal(encounter.ResultConditionApplied, result.Result.Kind)
+				s.Equal(encounter.ResultStatusGiven, result.Result.Kind)
 				s.Equal("skeleton", result.Result.Target)
-				s.Equal(status.RefOf(refs.Conditions.GuidingBolt().ID).String(), result.Result.Ref, "told by its status ref")
+				s.Equal(status.RefOf(refs.Statuses.GuidingBolt().ID).String(), result.Result.Ref, "told by its status ref")
 				s.Equal(beforeHP-4, s.storedSkeleton())
 			} else {
 				s.Empty(sighted, "a miss lights nothing, so nobody looks again")

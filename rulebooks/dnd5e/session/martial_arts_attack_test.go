@@ -38,7 +38,7 @@ func quarterstaffMonk(t *testing.T, id string) *character.Data {
 	}
 	// Held as a finalized monk holds it: the martial_arts status, no
 	// condition blob.
-	monk.Statuses = append(monk.Statuses, status.Data{ID: refs.Conditions.MartialArts().ID})
+	monk.Statuses = append(monk.Statuses, status.Data{ID: refs.Statuses.MartialArts().ID})
 	return monk
 }
 
@@ -56,7 +56,7 @@ func TestChangedMartialArtsEligibilityMakesTheBonusSelectorStale(t *testing.T) {
 	)
 
 	characters.byID["alice"].Statuses = slices.DeleteFunc(characters.byID["alice"].Statuses,
-		func(d status.Data) bool { return d.ID == refs.Conditions.MartialArts().ID })
+		func(d status.Data) bool { return d.ID == refs.Statuses.MartialArts().ID })
 	_, err = mgr.Attack(context.Background(), &session.AttackInput{
 		Session: "sess", Attacker: "alice", Target: "skeleton", DeclarationID: bonus.ID,
 	})

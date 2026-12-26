@@ -42,10 +42,10 @@ func addressedGivingToTell(name string, g encounter.GrantedStatus, answer resolu
 // encounterAddressOf is the encounter's address of a status the rules
 // address ([status.Address]): the holder as the member, the status's ref
 // text as the condition ref, and the link as the source id.
-func encounterAddressOf(a status.Address) *encounter.ConditionAddress {
-	return &encounter.ConditionAddress{
-		MemberID:     encounter.MemberID(a.Holder),
-		ConditionKey: encounter.ConditionKey{ConditionRef: status.RefOf(a.Status).String(), SourceID: a.Link},
+func encounterAddressOf(a status.Address) *encounter.StatusAddress {
+	return &encounter.StatusAddress{
+		MemberID:  encounter.MemberID(a.Holder),
+		StatusKey: encounter.StatusKey{StatusRef: status.RefOf(a.Status).String(), Link: a.Link},
 	}
 }
 
@@ -56,9 +56,9 @@ func encounterAddressOf(a status.Address) *encounter.ConditionAddress {
 // With no delivery there (a giving started over in place), the giver is the
 // giving's own source and nothing is said of what it was given with: Given
 // is never invented.
-func givingTold(source string, address encounter.ConditionAddress, effects []resolution.ImposedEffect) (giver, given string) {
+func givingTold(source string, address encounter.StatusAddress, effects []resolution.ImposedEffect) (giver, given string) {
 	for _, effect := range effects {
-		if effect.Kind == resolution.ImposedCondition && *encounterAddressOf(effect.Address) == address {
+		if effect.Kind == resolution.ImposedStatusGiven && *encounterAddressOf(effect.Address) == address {
 			return effect.GiverID, effect.Given
 		}
 	}
@@ -70,7 +70,7 @@ func givingResult(name string, g encounter.GrantedStatus, startedOver bool) (*en
 	if name == "" {
 		return nil, fmt.Errorf("status %q for %q has no name to tell, and its id is never told", g.Grant.ID, g.Member)
 	}
-	result := &encounter.ActivationResult{Kind: encounter.ResultConditionApplied, Name: name}
+	result := &encounter.ActivationResult{Kind: encounter.ResultStatusGiven, Name: name}
 	if startedOver {
 		result.Detail = startsOverDetail
 	}

@@ -31,7 +31,7 @@ func TestAnInspiredBlobIsADie(t *testing.T) {
 
 	why, held, err := m.holdsInspiration(context.Background(), "ally", game)
 	require.NoError(t, err)
-	require.True(t, held, refs.Conditions.Inspired().String())
+	require.True(t, held, refs.Statuses.Inspired().String())
 	require.Equal(t, "already inspired", why, "in the status's own words")
 }
 
@@ -54,7 +54,7 @@ func inspirationAllies(t *testing.T, repo CharacterRepository) ([]targetPrefligh
 			Sheets:        encStandStill{},
 			Sight:         encStatedSight{},
 			Equipment:     encNoHandsObserved{},
-			Conditions:    encNoHandsObserved{},
+			HeldStatuses:  encNoHandsObserved{},
 			Initiative:    walkOrderAsGiven{},
 			Driver:        passDriver{},
 			Participation: walkEveryoneStanding{},

@@ -23,8 +23,8 @@ import (
 func TestAnAbilitysRecordLeavesTheRemovalToTheBreakThatTellsIt(t *testing.T) {
 	address := status.Address{Holder: "orc", Status: "linked-effects", Link: "status:orc:song"}
 	effects := []resolution.ActivationEffect{
-		{Kind: resolution.EffectConditionRemoved, Name: "Song", Address: address, Reason: "given_dodging"},
-		{Kind: resolution.EffectConditionApplied, Name: "Dodging", Address: status.Address{Holder: "orc", Status: "dodging"}},
+		{Kind: resolution.EffectStatusEnded, Name: "Song", Address: address, Reason: "given_dodging"},
+		{Kind: resolution.EffectStatusGiven, Name: "Dodging", Address: status.Address{Holder: "orc", Status: "dodging"}},
 	}
 	ability := encounter.ActivationIdentity{Ref: "dnd5e:combat_abilities:dodge", Name: "Dodge"}
 	plain := activationInput("orc", "", ability, activationResults(effects), nil, concentration{})
@@ -33,8 +33,8 @@ func TestAnAbilitysRecordLeavesTheRemovalToTheBreakThatTellsIt(t *testing.T) {
 	broken := concentration{Breaks: []encounter.ConcentrationBreak{{
 		Caster: "orc", Reason: "given_dodging",
 		Removed: []encounter.ActivationResult{{
-			Kind: encounter.ResultConditionRemoved, Name: "Song", Reason: "given_dodging",
-			Address: &encounter.ConditionAddress{MemberID: "orc", ConditionKey: encounter.ConditionKey{ConditionRef: status.RefOf(address.Status).String(), SourceID: address.Link}},
+			Kind: encounter.ResultStatusEnded, Name: "Song", Reason: "given_dodging",
+			Address: &encounter.StatusAddress{MemberID: "orc", StatusKey: encounter.StatusKey{StatusRef: status.RefOf(address.Status).String(), Link: address.Link}},
 		}},
 	}}}
 	got := activationInput("orc", "", ability, activationResults(effects), nil, broken)

@@ -454,7 +454,7 @@ func (s *CastSuite) TestAGuidingBoltWhoseHitPausesForWrathTellsOneCast() {
 			continue
 		}
 		given++
-		s.Equal(encounter.ResultConditionApplied, result.Kind, "told as a status given")
+		s.Equal(encounter.ResultStatusGiven, result.Kind, "told as a status given")
 		s.Equal("cleric", result.Target)
 		s.Equal("aaron", result.Actor)
 		s.Greater(beat.Seq, casts[0].Seq, "after the cast beat it follows")

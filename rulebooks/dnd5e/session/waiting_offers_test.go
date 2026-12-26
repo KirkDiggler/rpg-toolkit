@@ -106,8 +106,8 @@ func (s *WaitingOffersSuite) TestATakenFirstDieThatStillFailsAsksTheSecondOnAShe
 	s.answerAs("alice", session.Take(""))
 
 	s.Equal("Bardic Inspiration", s.asked("alice"), "6 + 1 + 1 is 8, short of 9")
-	s.False(s.holds("alice", refs.Conditions.Guided()), "the taken die is spent on the stored sheet")
-	s.True(s.holds("alice", refs.Conditions.Inspired()), "the die not yet taken is kept")
+	s.False(s.holds("alice", refs.Statuses.Guided()), "the taken die is spent on the stored sheet")
+	s.True(s.holds("alice", refs.Statuses.Inspired()), "the die not yet taken is kept")
 }
 
 // 2. Each question has its own record and its own close.
@@ -184,8 +184,8 @@ func (s *WaitingOffersSuite) TestAKeptRollDeclinesTheRemainingOfferAndSpendsNoDi
 	spoke := s.spokeBeats("alice")
 	s.Require().Len(spoke, 1)
 	s.Equal(false, spoke[0].Fields["beaten"], "the plain roll: 6 + 1")
-	s.True(s.holds("alice", refs.Conditions.Guided()))
-	s.True(s.holds("alice", refs.Conditions.Inspired()), "no die was spent")
+	s.True(s.holds("alice", refs.Statuses.Guided()))
+	s.True(s.holds("alice", refs.Statuses.Inspired()), "no die was spent")
 	closed := s.closedBeats("alice")
 	s.Require().Len(closed, 2, "both windows are closed")
 	s.NotEqual(closed[0].Fields["window"], closed[1].Fields["window"])
@@ -205,8 +205,8 @@ func (s *WaitingOffersSuite) TestAFirstDieThatPassesTheCheckAsksNothingMore() {
 	spoke := s.spokeBeats("alice")
 	s.Require().Len(spoke, 1)
 	s.Equal(true, spoke[0].Fields["beaten"])
-	s.False(s.holds("alice", refs.Conditions.Guided()), "the taken die is spent")
-	s.True(s.holds("alice", refs.Conditions.Inspired()), "the second die was never asked and never spent")
+	s.False(s.holds("alice", refs.Statuses.Guided()), "the taken die is spent")
+	s.True(s.holds("alice", refs.Statuses.Inspired()), "the second die was never asked and never spent")
 }
 
 // 5b. Both dice taken, each its own question, land one verdict.
@@ -222,8 +222,8 @@ func (s *WaitingOffersSuite) TestTakingBothDiceLandsOneVerdictWithBothAdded() {
 	spoke := s.spokeBeats("alice")
 	s.Require().Len(spoke, 1)
 	s.Equal(true, spoke[0].Fields["beaten"], "6 + 1 + 1 + 1 is 9, meeting the DC")
-	s.False(s.holds("alice", refs.Conditions.Guided()))
-	s.False(s.holds("alice", refs.Conditions.Inspired()))
+	s.False(s.holds("alice", refs.Statuses.Guided()))
+	s.False(s.holds("alice", refs.Statuses.Inspired()))
 }
 
 // 6. A single offer is unchanged.
@@ -238,7 +238,7 @@ func (s *WaitingOffersSuite) TestASingleOfferIsAskedOnceAndLands() {
 	s.Empty(s.asked("alice"))
 	s.Len(s.spokeBeats("alice"), 1)
 	s.Len(s.closedBeats("alice"), 1)
-	s.True(s.holds("alice", refs.Conditions.Guided()))
+	s.True(s.holds("alice", refs.Statuses.Guided()))
 }
 
 // 7. The order of two offers is the order of the conditions on the sheet.
@@ -265,9 +265,9 @@ func (s *WaitingOffersSuite) TestTheConditionGrantedFirstIsAskedFirst() {
 func offeredDie(which string) []status.Data {
 	switch which {
 	case "guided":
-		return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Guided().ID, With: map[string]any{status.GiverHole: "cleric-1"}})
+		return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Guided().ID, With: map[string]any{status.GiverHole: "cleric-1"}})
 	case "inspired":
-		return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Inspired().ID, With: map[string]any{status.GiverHole: "bard-1", "die": "1d6"}})
+		return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Inspired().ID, With: map[string]any{status.GiverHole: "bard-1", "die": "1d6"}})
 	}
 	panic("no offered die " + which)
 }

@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -28,7 +27,6 @@ func (s *CastSuite) tempestSheet() *character.Data {
 	raw, err := json.Marshal(features.WrathOfTheStormData{Ref: refs.Features.WrathOfTheStorm(), ID: "wrath", Name: "Wrath of the Storm", CharacterID: sheet.ID})
 	s.Require().NoError(err)
 	sheet.Features = append(sheet.Features, raw)
-	sheet.Resources[resources.WrathOfTheStorm] = character.RecoverableResourceData{Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
 	sheet.Statuses = append(sheet.Statuses, domainReaction(s.T(), classes.TempestDomain, 16)...)
 	return sheet
 }
@@ -53,7 +51,7 @@ func (s *CastSuite) TestFogCloudPublicCastPersistsWithoutDamageOrDice() {
 	results := s.beats(encounter.BeatActivationResult)
 	s.Require().NotEmpty(results)
 	result := resultOf(s.T(), results[0])
-	s.Equal(encounter.ResultConditionApplied, result.Kind)
+	s.Equal(encounter.ResultStatusGiven, result.Kind)
 	// The membership beat is told under the area's ref, the spell's
 	// (rpg-project#1932: a place holds a status; no membership condition).
 	s.Equal(refs.Spells.FogCloud().String(), result.Ref)
@@ -65,14 +63,14 @@ func (s *CastSuite) TestFogCloudPublicCastPersistsWithoutDamageOrDice() {
 	s.recordsNoFog("cleric", "membership is the encounter's answer; no sheet records it (rpg-project#539 R7)")
 }
 
-// recordsNoFog asserts member's stored sheet holds no status for the fog: not
-// the place's own fog_cloud, and no in_fog membership label. Membership is
-// the encounter's answer (rpg-project#539 R7); the place holds the status.
+// recordsNoFog asserts member's stored sheet holds no status for the fog:
+// not the place's own fog_cloud (the rulebook has no in-fog membership
+// status to hold). Membership is the encounter's answer (rpg-project#539
+// R7); the place holds the status.
 func (s *CastSuite) recordsNoFog(member, why string) {
 	s.T().Helper()
 	for _, held := range s.characters.byID[member].Statuses {
 		s.NotEqual(status.FogCloudID, held.ID, why)
-		s.NotEqual(refs.Conditions.InFog().ID, held.ID, why)
 	}
 }
 
@@ -91,10 +89,10 @@ func (s *CastSuite) TestFogMembershipFollowsPublicMovement() {
 		count := 0
 		for _, beat := range s.beats(encounter.BeatActivationResult) {
 			body := resultOf(s.T(), beat)
-			if applied && body.Kind == encounter.ResultConditionApplied && body.Target == "cleric" {
+			if applied && body.Kind == encounter.ResultStatusGiven && body.Target == "cleric" {
 				count++
 			}
-			if !applied && body.Kind == encounter.ResultConditionRemoved && body.Target == "cleric" {
+			if !applied && body.Kind == encounter.ResultStatusEnded && body.Target == "cleric" {
 				count++
 			}
 		}
@@ -115,10 +113,11 @@ func (s *CastSuite) TestFogMembershipFollowsPublicMovement() {
 	s.Require().Len(results, 2, "one entry and one exit, without duplicate reload narration")
 	entered := resultOf(s.T(), results[0])
 	left := resultOf(s.T(), results[1])
-	s.Require().Equal(encounter.ResultConditionApplied, entered.Kind)
-	s.Require().Equal(encounter.ResultConditionRemoved, left.Kind)
+	s.Require().Equal(encounter.ResultStatusGiven, entered.Kind)
+	s.Require().Equal(encounter.ResultStatusEnded, left.Kind)
 	s.Equal("cleric", entered.Target)
-	s.Equal(entered.SourceID, left.SourceID)
+	s.Require().NotEmpty(entered.Link, "the entry names its link")
+	s.Equal(entered.Link, left.Link)
 	s.Equal("left area", left.Reason)
 	s.reloadHealingScene()
 	s.Equal(results, s.beats(encounter.BeatActivationResult))
@@ -260,7 +259,7 @@ func (s *CastSuite) areaEndedFor(target string) func(witnessed) bool {
 	}
 	return func(beat witnessed) bool {
 		removed := resultOf(s.T(), beat)
-		return removed.Kind == encounter.ResultConditionRemoved && removed.Target == target && removed.Reason == reason
+		return removed.Kind == encounter.ResultStatusEnded && removed.Target == target && removed.Reason == reason
 	}
 }
 
@@ -336,7 +335,6 @@ func (s *CastSuite) flareFogScene(wrath bool) {
 		raw, err := json.Marshal(features.WrathOfTheStormData{Ref: refs.Features.WrathOfTheStorm(), ID: "wrath", Name: "Wrath of the Storm", CharacterID: sheet.ID})
 		s.Require().NoError(err)
 		sheet.Features = append(sheet.Features, raw)
-		sheet.Resources[resources.WrathOfTheStorm] = character.RecoverableResourceData{Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
 		sheet.Statuses = append(sheet.Statuses, domainReaction(s.T(), classes.TempestDomain, 16)...)
 	}
 	// The skeleton's attack 15 and damage 2, then the cleric's concentration
@@ -411,13 +409,9 @@ func (s *CastSuite) sceneWithSecondSkeleton(sheet *character.Data, cells int, ro
 	s.from = lastSeq(storyBeats(s.T(), mgr, "sess", sheet.ID))
 }
 
-// spendWrath empties a sheet's Wrath of the Storm pool, both as the legacy
-// path reads it (the resource) and as statuses read it (the status's uses);
-// each path reads only its own.
+// spendWrath empties a sheet's Wrath of the Storm pool: the held status's
+// uses, the one count there is.
 func spendWrath(sheet *character.Data) {
-	pool := sheet.Resources[resources.WrathOfTheStorm]
-	pool.Current = 0
-	sheet.Resources[resources.WrathOfTheStorm] = pool
 	for i := range sheet.Statuses {
 		if sheet.Statuses[i].ID == "wrath_of_the_storm" && sheet.Statuses[i].Have != nil {
 			sheet.Statuses[i].Have["uses"] = 0

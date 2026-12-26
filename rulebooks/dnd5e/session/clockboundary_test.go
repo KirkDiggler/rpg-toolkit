@@ -138,7 +138,7 @@ func (s *ClockBoundaryTestSuite) held(id, ref string) *status.Data {
 // dodgingStatus is member taking the Dodge action: the dodging status, given
 // by them.
 func dodgingStatus(member string) status.Data {
-	return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Dodging().ID,
+	return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Dodging().ID,
 		With: map[string]any{status.GiverHole: member}})[0]
 }
 
@@ -146,7 +146,7 @@ func dodgingStatus(member string) status.Data {
 // gives it, holding the grace a rage is taken with (its first turn end is
 // not checked for combat activity).
 func startedRage(member string) status.Data {
-	raging := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Raging().ID,
+	raging := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Raging().ID,
 		With: map[string]any{status.GiverHole: member, "damage_bonus": 2}})[0]
 	raging.Marks = []string{rageGrace}
 	return raging
@@ -166,14 +166,14 @@ const sneakAttackOnce = "once sneak attack"
 // and HER turn start is what removes it.
 func (s *ClockBoundaryTestSuite) TestDodgeLapsesWhenItsOwnersTurnComesAround() {
 	mgr := s.fight(dodgingStatus("alice"))
-	s.Require().NotNil(s.held("alice", refs.Conditions.Dodging().String()), "alice starts the fight dodging")
+	s.Require().NotNil(s.held("alice", refs.Statuses.Dodging().String()), "alice starts the fight dodging")
 
 	s.endTurn(mgr, "alice")
-	s.Require().NotNil(s.held("alice", refs.Conditions.Dodging().String()),
+	s.Require().NotNil(s.held("alice", refs.Statuses.Dodging().String()),
 		"and is STILL dodging through bob's turn — that is the whole rule")
 
 	s.endTurn(mgr, "bob")
-	s.Nil(s.held("alice", refs.Conditions.Dodging().String()),
+	s.Nil(s.held("alice", refs.Statuses.Dodging().String()),
 		"alice's own turn starting is what ends it")
 }
 
@@ -183,13 +183,13 @@ func (s *ClockBoundaryTestSuite) TestDodgeLapsesWhenItsOwnersTurnComesAround() {
 // condition, so this asserts on the STORED BLOB rather than on presence:
 // the condition is meant to survive, with its memory cleared.
 func (s *ClockBoundaryTestSuite) TestSneakAttackForgetsItsDiceWhenTheTurnEnds() {
-	used := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.SneakAttack().ID})[0]
+	used := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.SneakAttack().ID})[0]
 	used.Marks = []string{sneakAttackOnce}
 	mgr := s.fightAs(classes.Rogue, used)
 
 	s.endTurn(mgr, "alice")
 
-	stored := s.held("alice", refs.Conditions.SneakAttack().String())
+	stored := s.held("alice", refs.Statuses.SneakAttack().String())
 	s.Require().NotNil(stored, "the status survives; only its memory of this turn is cleared")
 	s.NotContains(stored.Marks, sneakAttackOnce, "a rogue sneak attacks once per TURN, not once per fight")
 }
@@ -214,11 +214,11 @@ func (s *ClockBoundaryTestSuite) TestSneakAttackForgetsItsDiceWhenTheTurnEnds() 
 // the condition's own unit test.
 func (s *ClockBoundaryTestSuite) TestRageLapsesWhenTheBarbarianDidNothing() {
 	mgr := s.fightAs(classes.Barbarian, startedRage("alice"))
-	s.Require().NotNil(s.held("alice", refs.Conditions.Raging().String()), "alice starts raging")
+	s.Require().NotNil(s.held("alice", refs.Statuses.Raging().String()), "alice starts raging")
 
 	// Alice's own turn ends: graced, and anchored to the round the clock says.
 	s.endTurn(mgr, "alice")
-	s.Require().NotNil(s.held("alice", refs.Conditions.Raging().String()),
+	s.Require().NotNil(s.held("alice", refs.Statuses.Raging().String()),
 		"the turn a rage started is not checked — it survives its own activation turn ending")
 
 	// Round the order back to alice so she gets a SECOND turn end, this one
@@ -226,7 +226,7 @@ func (s *ClockBoundaryTestSuite) TestRageLapsesWhenTheBarbarianDidNothing() {
 	s.endTurn(mgr, "bob")
 	s.endTurn(mgr, "alice")
 
-	s.Nil(s.held("alice", refs.Conditions.Raging().String()),
+	s.Nil(s.held("alice", refs.Statuses.Raging().String()),
 		"a barbarian who neither swung nor was hit stops raging when their NEXT turn ends")
 }
 
@@ -257,9 +257,9 @@ func (s *ClockBoundaryTestSuite) TestOneAdvanceReachesEveryoneAndEachDecidesForI
 
 	s.endTurn(mgr, "alice")
 
-	s.NotNil(s.held("alice", refs.Conditions.Dodging().String()),
+	s.NotNil(s.held("alice", refs.Statuses.Dodging().String()),
 		"alice's dodge survives her turn ENDING — dodging lapses at its owner's turn start")
-	s.Nil(s.held("bob", refs.Conditions.Dodging().String()),
+	s.Nil(s.held("bob", refs.Statuses.Dodging().String()),
 		"and bob's ends on the very same announcement, because his turn is the one that STARTED")
 }
 
@@ -460,11 +460,11 @@ func (s *ClockBoundaryTestSuite) enrage(id string) {
 // only thing that raises the boundary now, which is what this test drives.
 func (s *ClockBoundaryTestSuite) TestRageEndsWhenTheFightDoes() {
 	mgr := s.fightAs(classes.Barbarian, startedRage("alice"))
-	s.Require().NotNil(s.held("alice", refs.Conditions.Raging().String()), "alice starts the fight raging")
+	s.Require().NotNil(s.held("alice", refs.Statuses.Raging().String()), "alice starts the fight raging")
 
 	s.dissolve(mgr, "alice")
 
-	s.Nil(s.held("alice", refs.Conditions.Raging().String()),
+	s.Nil(s.held("alice", refs.Statuses.Raging().String()),
 		"the fight ending is what ends the rage — no turn ended in this test at all")
 }
 
@@ -481,11 +481,11 @@ func (s *ClockBoundaryTestSuite) TestRageEndsWhenTheFightDoes() {
 func (s *ClockBoundaryTestSuite) TestTheFightEndsForMembersTheCallerNeverNamed() {
 	mgr := s.fight()
 	s.enrage("bob")
-	s.Require().NotNil(s.held("bob", refs.Conditions.Raging().String()), "bob starts the fight raging")
+	s.Require().NotNil(s.held("bob", refs.Statuses.Raging().String()), "bob starts the fight raging")
 
 	s.dissolve(mgr, "alice")
 
-	s.Nil(s.held("bob", refs.Conditions.Raging().String()),
+	s.Nil(s.held("bob", refs.Statuses.Raging().String()),
 		"bob was in the fight and was never named — his rage ends with everyone else's")
 }
 
@@ -523,6 +523,6 @@ func (s *ClockBoundaryTestSuite) TestTheEconomyClearDoesNotUndoTheBoundary() {
 	after, err := s.characters.GetCharacter(s.ctx, "bob")
 	s.Require().NoError(err)
 	s.Nil(after.ActionEconomy, "leaving a fight puts the action economy out")
-	s.False(slices.ContainsFunc(after.Statuses, func(held status.Data) bool { return held.ID == refs.Conditions.Raging().ID }),
+	s.False(slices.ContainsFunc(after.Statuses, func(held status.Data) bool { return held.ID == refs.Statuses.Raging().ID }),
 		"and the boundary's removal survived the write that came after it")
 }

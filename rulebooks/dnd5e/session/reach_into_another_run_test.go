@@ -32,7 +32,7 @@ import (
 // blessedFromOutside gives holder zed's Bless copy under link bless-1, and
 // gives zed the concentration that keeps it up: zed is outside the run.
 func blessedFromOutside(holder, zed *character.Data) {
-	blessed := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Blessed().ID,
+	blessed := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Blessed().ID,
 		With: map[string]any{status.GiverHole: zed.ID}})[0]
 	blessed.Link = "bless-1"
 	holder.Statuses = append(holder.Statuses, blessed)

@@ -50,7 +50,7 @@ func storedConditionRefs(t *testing.T, mgr *session.Manager, run string, chars *
 	// (statusIDOf), so each held status answers as that condition's ref.
 	out := make([]string, 0, len(held.Saved))
 	for _, saved := range held.Saved {
-		out = append(out, (&core.Ref{Module: refs.Module, Type: refs.TypeConditions, ID: saved.ID}).String())
+		out = append(out, (&core.Ref{Module: refs.Module, Type: refs.TypeStatuses, ID: saved.ID}).String())
 	}
 	return out
 }
@@ -74,7 +74,7 @@ func TestRagingSurvivesTheRoundTripToStorage(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "dnd5e:features:rage", out.Ability)
 	require.Contains(t, out.Saved.Written, "character:alice")
-	require.Contains(t, storedConditionRefs(t, mgr, "sess", chars, "alice"), "dnd5e:conditions:raging")
+	require.Contains(t, storedConditionRefs(t, mgr, "sess", chars, "alice"), "dnd5e:statuses:raging")
 }
 
 // The charge and the bonus action come off the STORED sheet too, from the same
@@ -109,7 +109,7 @@ func TestDodgingSurvivesTheRoundTripToStorage(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	require.Contains(t, storedConditionRefs(t, mgr, "sess", chars, "alice"), "dnd5e:conditions:dodging")
+	require.Contains(t, storedConditionRefs(t, mgr, "sess", chars, "alice"), "dnd5e:statuses:dodging")
 	require.Equal(t, 0, storedSheet(t, chars, "alice").ActionEconomy.ActionsRemaining)
 }
 
@@ -177,7 +177,7 @@ func TestAnUnavailableAbilityCannotBeActivated(t *testing.T) {
 	require.ErrorIs(t, err, session.ErrStaleDeclaration)
 	// AND NOTHING MOVED. A refusal that had already spent the bonus action
 	// would be the worst of both.
-	require.NotContains(t, storedConditionRefs(t, mgr, "sess", chars, "alice"), "dnd5e:conditions:raging")
+	require.NotContains(t, storedConditionRefs(t, mgr, "sess", chars, "alice"), "dnd5e:statuses:raging")
 }
 
 func TestActivateRefusesANilInput(t *testing.T) {
@@ -253,7 +253,7 @@ func TestADownedMemberCannotActivate(t *testing.T) {
 	})
 
 	require.ErrorIs(t, err, session.ErrDowned)
-	require.NotContains(t, storedConditionRefs(t, mgr, "sess", chars, "alice"), "dnd5e:conditions:raging")
+	require.NotContains(t, storedConditionRefs(t, mgr, "sess", chars, "alice"), "dnd5e:statuses:raging")
 }
 
 // A MEMBER CANNOT ACTIVATE ON SOMEBODY ELSE'S TURN, and this is the one that
@@ -284,7 +284,7 @@ func TestActivatingOnSomebodyElsesTurnIsRefused(t *testing.T) {
 	})
 
 	require.ErrorIs(t, err, session.ErrNotYourTurn)
-	require.NotContains(t, storedConditionRefs(t, mgr, "sess", chars, idle), "dnd5e:conditions:raging")
+	require.NotContains(t, storedConditionRefs(t, mgr, "sess", chars, idle), "dnd5e:statuses:raging")
 }
 
 // A monster is IN the roster and still cannot declare: its abilities are

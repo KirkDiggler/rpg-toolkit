@@ -195,11 +195,11 @@ func TestAStatusThatEndsAtARestIsToldOnceByItsOwnName(t *testing.T) {
 
 	require.Zero(t, s.holds("alice", bullsName), "ended at the rest (the reader that showed it held)")
 	lifted := where[session.StateChange](s.acts.of("alice"), func(c session.StateChange) bool {
-		return c.Change == session.StateConditionRemoved
+		return c.Change == session.StateStatusEnded
 	})
 	require.Len(t, lifted, 1, "one condition lifted, told once")
-	require.NotNil(t, lifted[0].body.Condition)
-	require.Equal(t, bullsName, lifted[0].body.Condition.Name, "by its own name")
+	require.NotNil(t, lifted[0].body.Status)
+	require.Equal(t, bullsName, lifted[0].body.Status.Name, "by its own name")
 	require.Equal(t, "alice", lifted[0].body.Party.ID, "to the one who held it")
-	require.Equal(t, "rested", lifted[0].body.Condition.Reason, "with the reason the rest gives")
+	require.Equal(t, "rested", lifted[0].body.Status.Reason, "with the reason the rest gives")
 }

@@ -48,7 +48,7 @@ func (s *CastSuite) TestBlessKnownDyingAndStabilizedRecipientsPersistWithConcent
 			applied := 0
 			for _, event := range s.beats(encounter.BeatActivationResult) {
 				body := resultOf(s.T(), event)
-				if body.Kind != encounter.ResultConditionApplied {
+				if body.Kind != encounter.ResultStatusGiven {
 					continue
 				}
 				applied++

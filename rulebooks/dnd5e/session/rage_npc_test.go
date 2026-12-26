@@ -150,10 +150,10 @@ func TestTheLieutenantRagesOnHisFirstTurnAndStillFights(t *testing.T) {
 	results := by(turn, "lieutenant", encounter.BeatActivationResult)
 	require.Len(t, results, 1)
 	result := resultOf(t, results[0])
-	require.Equal(t, encounter.ResultConditionApplied, result.Kind)
+	require.Equal(t, encounter.ResultStatusGiven, result.Kind)
 	require.Equal(t, "lieutenant", result.Target)
 	// The raging status's ref, as every held status is named on statuses.
-	require.Equal(t, status.RefOf(refs.Conditions.Raging().ID).String(), result.Ref)
+	require.Equal(t, status.RefOf(refs.Statuses.Raging().ID).String(), result.Ref)
 	require.Equal(t, "Raging", result.Name)
 
 	sheet := s.sheet("lieutenant")
@@ -184,7 +184,7 @@ func TestThePlayerIsToldTheLieutenantsRageAsAPlayersIs(t *testing.T) {
 	require.Equal(t, "Rage", told[0].Ability.Name)
 	require.Equal(t, session.Party{}, told[0].Target)
 	require.Len(t, told[0].Results, 1)
-	require.Equal(t, string(encounter.ResultConditionApplied), told[0].Results[0].Kind)
+	require.Equal(t, string(encounter.ResultStatusGiven), told[0].Results[0].Kind)
 	require.Equal(t, session.Party{Kind: session.PartyMember, ID: "lieutenant"}, told[0].Results[0].Target)
 	require.Equal(t, "Raging", told[0].Results[0].Name)
 	t.Logf("sent to her: %+v", told[0])
@@ -237,9 +237,9 @@ func TestTheRagingLieutenantsHitCarriesTheRagingStatusDamage(t *testing.T) {
 
 	var raging []int
 	for _, c := range struck.Components {
-		// The component is still worded "condition"; its ref is the raging
+		// The component is worded "status", and its ref is the raging
 		// status's.
-		if c.Source == "condition" && c.Roll.Source.Ref == status.RefOf(refs.Conditions.Raging().ID).String() {
+		if c.Source == "status" && c.Roll.Source.Ref == status.RefOf(refs.Statuses.Raging().ID).String() {
 			require.Equal(t, "lieutenant", c.Roll.Source.SourceID)
 			raging = append(raging, c.Roll.Modifier)
 		}

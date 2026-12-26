@@ -47,8 +47,8 @@ func ragingStatusOf(t *testing.T, mgr *session.Manager, member string) *ragingSt
 	t.Helper()
 	held := heldOf(t, mgr, "sess", member)
 	for _, row := range held.Rows {
-		if row.Ref == status.RefOf(refs.Conditions.Raging().ID).String() {
-			found := &ragingStatus{Ref: refs.Conditions.Raging().String()}
+		if row.Ref == status.RefOf(refs.Statuses.Raging().ID).String() {
+			found := &ragingStatus{Ref: refs.Statuses.Raging().String()}
 			found.Origin.EntityID = row.Giver
 			found.Origin.Ref = strings.TrimPrefix(row.From, "ref:")
 			return found
@@ -87,9 +87,9 @@ func TestABarbarianRagesThroughTheDoor(t *testing.T) {
 	require.Equal(t, encounter.BeatActivationResult, events[1].Beat)
 	result := resultOf(t, events[1])
 	require.Equal(t, "alice", result.Actor)
-	require.Equal(t, encounter.ResultConditionApplied, result.Kind)
+	require.Equal(t, encounter.ResultStatusGiven, result.Kind)
 	require.Equal(t, "alice", result.Target)
-	require.Equal(t, status.RefOf(refs.Conditions.Raging().ID).String(), result.Ref, "told by its status ref")
+	require.Equal(t, status.RefOf(refs.Statuses.Raging().ID).String(), result.Ref, "told by its status ref")
 	require.Equal(t, "Raging", result.Name)
 }
 

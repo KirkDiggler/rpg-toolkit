@@ -70,7 +70,7 @@ func TestAbsentCandidateKeepsItsRowAndThePanel(t *testing.T) {
 			Sheets:        encStandStill{},
 			Sight:         shortSight{"alice": 1},
 			Equipment:     encNoHandsObserved{},
-			Conditions:    encNoHandsObserved{},
+			HeldStatuses:  encNoHandsObserved{},
 			Participation: aggregateRecordEveryoneStanding{},
 			Initiative:    aggregateRecordOrderAsGiven{},
 			Driver:        passDriver{},
@@ -101,7 +101,7 @@ func TestAbsentCandidateKeepsItsRowAndThePanel(t *testing.T) {
 			{Type: shared.EquipmentTypeWeapon, ID: string(weapons.Shortsword), Quantity: 1},
 		},
 		EquipmentSlots: character.EquipmentSlots{character.SlotMainHand: string(weapons.Shortsword)},
-		Statuses:       givenStatuses([]classes.StatusRef{{ID: refs.Conditions.SneakAttack().ID}}),
+		Statuses:       givenStatuses([]classes.StatusRef{{ID: refs.Statuses.SneakAttack().ID}}),
 	}, status.RulebookGame())
 	require.NoError(t, err)
 	definition, err := character.AssembleAttack(sheet, &character.AssembleAttackInput{Slot: character.SlotMainHand})
@@ -122,7 +122,7 @@ func TestAbsentCandidateKeepsItsRowAndThePanel(t *testing.T) {
 	require.Len(t, declaration.StatusRows, 1)
 	sneak := declaration.StatusRows[0]
 	require.Equal(t, "alice", sneak.Holder)
-	require.Equal(t, status.RefOf(refs.Conditions.SneakAttack().ID).String(), sneak.Ref)
+	require.Equal(t, status.RefOf(refs.Statuses.SneakAttack().ID).String(), sneak.Ref)
 	require.Equal(t, "Sneak Attack", sneak.Title)
 	require.Equal(t, EffectDepends, sneak.State)
 	require.Equal(t, "+1d6", sneak.Does)

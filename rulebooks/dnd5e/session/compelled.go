@@ -213,7 +213,7 @@ func (d compelledDriver) obey(
 		Member:      string(member),
 		CasterID:    commanded.caster,
 		Word:        commanded.word,
-		Source:      *refs.Conditions.Commanded(),
+		Source:      *refs.Statuses.Commanded(),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("compelled turn %q: %w", member, translateResolution(err))
@@ -254,14 +254,14 @@ func (d compelledDriver) obey(
 var alreadySpent = map[resolution.ImposedEffectKind]bool{
 	// Grovel's prone, applied on the interaction's own bus and saved before
 	// this is reached.
-	resolution.ImposedCondition: true,
+	resolution.ImposedStatusGiven: true,
 
 	// The same word landing on a creature that is already prone: Grovel
 	// inherits the same-ref replacement rule rather than restating it, so the
 	// old instance's removal rides back beside the new one. That removal is a
 	// replaced record at the same address, a restart and not an ending, so it
 	// is not told as one.
-	resolution.ImposedConditionRemoved: true,
+	resolution.ImposedStatusEnded: true,
 
 	// No word deals damage today. It is listed because a word that did would
 	// still be asking nothing of the turn — the sheet has already taken it —
@@ -333,7 +333,7 @@ func compelledIntent(
 	return encounter.Routed{
 		Policy: policy,
 		Anchor: encounter.MemberID(move.AnchorID),
-		Cause:  *refs.Conditions.Commanded(),
+		Cause:  *refs.Statuses.Commanded(),
 		// THE ONE ROUTED INTENT THAT IS COMPELLED: the creature's own legs,
 		// under the caster's word (rpg-project#825, design R1). Every other
 		// Routed this package builds (routedToEncounter) is the creature's own.

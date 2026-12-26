@@ -241,7 +241,7 @@ func (s *LandSuite) TestScaleInBatchCannotWriteBackAnEndedBenefit() {
 		}
 		var body struct{ Result resultFields }
 		s.Require().NoError(json.Unmarshal(e.Payload, &body))
-		if body.Result.Kind == string(encounter.ResultConditionRemoved) && body.Result.Name == "Drunk" {
+		if body.Result.Kind == string(encounter.ResultStatusEnded) && body.Result.Name == "Drunk" {
 			reasons[body.Result.Target] = append(reasons[body.Result.Target], body.Result.Reason)
 		}
 	}

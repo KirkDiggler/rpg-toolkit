@@ -1236,6 +1236,15 @@ type RollSource struct {
 	// SourceID is the entity responsible for this contribution, when the
 	// provider qualifies it. Subtractive dice require one.
 	SourceID string `json:"source_id,omitempty"`
+
+	// OriginKind and OriginID are, for a fact a held status contributed,
+	// what that status's giving recorded it came from: the kind ("ref",
+	// "prop", "member", "table", "place") and its id verbatim
+	// ("dnd5e:spells:divine-favor", "altar"). Ref still names the status;
+	// these say where it came from, two strings so no reader parses one.
+	// Both empty when none was recorded or the fact is not a status's.
+	OriginKind string `json:"origin_kind,omitempty"`
+	OriginID   string `json:"origin_id,omitempty"`
 }
 
 // DiceReroll records one ordered replacement of a die face and its source.
@@ -2118,14 +2127,20 @@ type AttackRef struct {
 // [WindowOpenedBody], so the offer, the swing and the story all name the same
 // thing.
 type ReactionRef struct {
-	// Ref is the full ref of the condition or feature that reacted —
-	// "dnd5e:conditions:opportunity_attack". An OPEN set, so a string, for
+	// Ref is the full ref of the held status that reacted —
+	// "dnd5e:statuses:opportunity_attack". An OPEN set, so a string, for
 	// [AttackRef.Ref]'s reason.
 	Ref string `json:"ref"`
 
 	// Name is the display name for Ref — "Opportunity Attack". Authored
 	// beside the ref, never derived from it by a reader.
 	Name string `json:"name"`
+
+	// OriginKind and OriginID are what the reacting status's giving recorded
+	// it came from (the feature that gave Warding Flare), as
+	// [RollSource.OriginKind] says; both empty when none was recorded.
+	OriginKind string `json:"origin_kind,omitempty"`
+	OriginID   string `json:"origin_id,omitempty"`
 }
 
 // SequenceRef names the multiattack a swing was performed inside, as

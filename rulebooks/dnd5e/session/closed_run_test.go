@@ -44,7 +44,7 @@ func (s *waitingCheckBase) theRunCloses() {
 func (s *ClosedRunSuite) TestARunThatClosesByAnEndingKeepsNoCastOnEitherSheet() {
 	s.theRunCloses()
 
-	s.False(s.holds("alice", refs.Conditions.Guided()), "the fighter carries no Guided")
+	s.False(s.holds("alice", refs.Statuses.Guided()), "the fighter carries no Guided")
 	s.False(s.keepsTheCast(), "the cleric holds no cast and is not concentrating")
 }
 
@@ -75,7 +75,7 @@ func (s *ClosedRunSuite) TestThePartyLaunchesAgainAfterTheRunClosed() {
 	_, err := hostLaunch(s.mgr, context.Background(), sceneInput(two))
 
 	s.Require().NoError(err, "the party is launched again")
-	s.False(s.holds("alice", refs.Conditions.Guided()))
+	s.False(s.holds("alice", refs.Statuses.Guided()))
 	s.False(s.keepsTheCast())
 }
 
@@ -87,6 +87,6 @@ func (s *ClosedRunSuite) TestTheMemberACastIsOnLeavesWithoutTheDieOnTheirStoredS
 	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.Require().NoError(err)
 
-	s.False(s.holds("alice", refs.Conditions.Guided()), "the die left with her")
+	s.False(s.holds("alice", refs.Statuses.Guided()), "the die left with her")
 	s.False(s.keepsTheCast(), "and the cast, whose only target she was, is over")
 }

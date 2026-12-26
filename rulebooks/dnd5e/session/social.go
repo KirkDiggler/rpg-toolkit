@@ -552,7 +552,7 @@ func (m *Manager) poseSocialWindow(
 		return nil, err
 	}
 
-	offer := ReactionRef{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name}
+	offer := reactionRefOf(ask.Offer)
 	story := windowStory{Kind: storyCheck, Target: in.Target, Prop: in.Prop, Verb: verb, Option: in.OptionID}
 
 	// THE ENCOUNTER KEEPS WHAT THE ROLL IS FOR (rpg-project#989): recording
@@ -568,7 +568,7 @@ func (m *Manager) poseSocialWindow(
 	opened, err := scope.enc.RecordRollWindow(&encounter.RollWindowInput{
 		Has:      has,
 		Audience: encounter.MemberID(ask.Audience),
-		Offer:    encounter.ReactionIdentity{Ref: offer.Ref, Name: offer.Name},
+		Offer:    encounter.ReactionIdentity{Ref: offer.Ref, Name: offer.Name, Origin: originTextOf(offer.OriginKind, offer.OriginID)},
 		Roll:     ask.Roll,
 		Total:    ask.Total,
 		// The beat that asks shows the whole roll, not the one face the two

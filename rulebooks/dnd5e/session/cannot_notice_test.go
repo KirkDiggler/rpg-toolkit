@@ -355,7 +355,7 @@ func TestCannotNoticePlayerKeepsOnlyOwnSightAndReadsBySharing(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, slices.ContainsFunc(acts.Acts, func(a session.Act) bool {
 				state, ok := a.Body.(session.StateChange)
-				return ok && state.Party.ID == "alice" && state.Condition != nil && state.Condition.Name == "Unnoticing"
+				return ok && state.Party.ID == "alice" && state.Status != nil && state.Status.Name == "Unnoticing"
 			}), "Alice still reads her own status ending")
 			before = s.mark("alice")
 			require.NoError(t, s.say("bob", "guard", "chat"))

@@ -179,7 +179,7 @@ func TestAffordBaneDescribedWithZeroEffects(t *testing.T) {
 	require.NotNil(t, row.Information)
 	require.Equal(t, spellDescription(t, spells.Bane), row.Information.Description)
 
-	baned := rulebookStatus(t, refs.Conditions.Baned().ID)
+	baned := rulebookStatus(t, refs.Statuses.Baned().ID)
 	require.NotEmpty(t, baned.Detail, "precondition: the rulebook explains Baned")
 	require.Equal(t, []session.ActionInformationDetail{
 		detail("Save", "CHA save · DC 13 · success: negated"),
@@ -392,7 +392,7 @@ func TestTheOpportunityRowReadsTheOffersProse(t *testing.T) {
 	require.Equal(t, oaStatusRef(), row.Reaction.Ref, "offered by its status ref")
 	require.Equal(t, session.TargetMember, row.TargetKind, "precondition: this is the opportunity pause")
 
-	display := rulebookStatus(t, refs.Conditions.OpportunityAttack().ID)
+	display := rulebookStatus(t, refs.Statuses.OpportunityAttack().ID)
 	require.NotEmpty(t, display.Detail, "precondition: the status authored its detail")
 	require.NotNil(t, row.Information)
 	require.Equal(t, display.Detail, row.Information.Description)
