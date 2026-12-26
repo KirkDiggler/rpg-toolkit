@@ -154,6 +154,7 @@ func (s *GiveStatusStatusesTestSuite) TestAGivingOfAGoneOrBrokenWorldStatusIsRef
 		s.scenes.game = s.scenes.worldGameOf(string(written), map[string]string{worldDazed: brokenBlock})
 		_, err = s.give(GiveStatusInput{Member: heroID, StatusID: worldDazed, ApplicationID: "dazed-1", Chosen: chosen}, s.party(nil)...)
 		s.Require().ErrorIs(err, ErrBadAction)
+		s.Require().ErrorIs(err, status.ErrBroken)
 		s.ErrorContains(err, "fly: not a change")
 	}
 }
@@ -216,6 +217,8 @@ func (s *EffectGiveRoundsTestSuite) TestAThingNamingAGoneOrBrokenWorldStatusIsRe
 			s.ErrorContains(err, c.want)
 			if name == "gone" {
 				s.ErrorIs(err, status.ErrNotInGame)
+			} else {
+				s.ErrorIs(err, status.ErrBroken)
 			}
 			s.Nil(out)
 		})
