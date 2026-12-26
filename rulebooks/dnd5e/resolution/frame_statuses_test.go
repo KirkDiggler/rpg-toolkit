@@ -42,7 +42,7 @@ func (s *WalkTestSuite) TestAFrameOnStatusesListsWhatTheCourierHolds() {
 		Machine:      probe,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: s.roller, Actors: Actors,
 		},
 	})
@@ -50,11 +50,11 @@ func (s *WalkTestSuite) TestAFrameOnStatusesListsWhatTheCourierHolds() {
 	s.Require().True(probe.on, "the call is on the statuses path")
 	s.Require().Len(probe.held, 1)
 
-	held := probe.held[0].Conditions
+	held := probe.held[0].Statuses
 	for _, d := range armor.Statuses {
 		given, err := status.GivenKey(d.With)
 		s.Require().NoError(err)
-		s.Contains(held, contributions.HeldCondition{Ref: status.RefOf(d.ID).String(), SourceID: d.Link, Given: given})
+		s.Contains(held, contributions.HeldStatus{Ref: status.RefOf(d.ID).String(), SourceID: d.Link, Given: given})
 	}
 	frame := contributions.Frame{Actor: walkSkeletonID, Target: contributions.Unknown[string](),
 		Action: contributions.ActionFacts{Roll: contributions.Known(contributions.RollKindAttack)}, Held: probe.held}

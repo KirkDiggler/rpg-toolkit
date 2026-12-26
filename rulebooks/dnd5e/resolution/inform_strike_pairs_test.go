@@ -40,7 +40,7 @@ func (s *PreviewTestSuite) rowAndSwing(
 		Machine:      NewStrike(&StrikeInput{AttackerID: informRogue, TargetID: target, Definition: definition, Roller: roller}),
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: sight,
-			Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{},
+			Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{},
 			Driver: passDriver{}, Roller: roller, Actors: Actors,
 		},
 	}, newSurface(events.NewEventBus()))

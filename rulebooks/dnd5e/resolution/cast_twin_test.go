@@ -68,7 +68,7 @@ func (s *CastTwinTestSuite) resolveIn(
 			Sight:         everyoneSeesTheWholeMap{},
 			Roller:        roller,
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},

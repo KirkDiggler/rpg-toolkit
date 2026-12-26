@@ -83,7 +83,7 @@ func (s *BoundaryStatusesTestSuite) TestALapseIsToldAsARemovalByItsTitle() {
 	s.Require().NoError(err)
 	ended := s.outcomeOf(out).Ended
 	s.Require().Len(ended, 1)
-	s.Equal(encounter.ResultConditionRemoved, ended[0].Kind)
+	s.Equal(encounter.ResultStatusEnded, ended[0].Kind)
 	s.Equal("Staggered", ended[0].Name)
 	s.Equal(string(status.ReasonExpired), ended[0].Reason)
 }

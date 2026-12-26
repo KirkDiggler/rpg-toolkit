@@ -42,7 +42,7 @@ func (s *MovementTestSuite) TestAReactionThatSwingsIsBilledOnce() {
 	s.Require().Len(moved.Reactions, 1, "the swing is the thing being billed")
 
 	s.Equal(reactorReactions-1, reactionsLeft(out, heroID), "one swing, exactly one reaction, off the reactor's meter")
-	s.Equal(status.RefOf("opportunity_attack").String(), moved.Reactions[0].ConditionRef,
+	s.Equal(status.RefOf("opportunity_attack").String(), moved.Reactions[0].StatusRef,
 		"the reaction names its source, which the bill no longer carries")
 }
 
@@ -57,7 +57,7 @@ func (s *MovementTestSuite) TestATriggeredReactionSwingsWithinTheSameInteraction
 	got := moved.Reactions[0]
 	s.Equal(heroID, got.ReactorID)
 	s.Equal(wolfID, got.Against, "the reaction answers the mover")
-	s.Equal(status.RefOf("opportunity_attack").String(), got.ConditionRef)
+	s.Equal(status.RefOf("opportunity_attack").String(), got.StatusRef)
 	s.Equal(heroID, got.Struck.AttackerID, "the strike really ran; this is its outcome")
 	s.Equal(wolfID, got.Struck.TargetID)
 	s.Positive(got.Struck.Total, "a strike that never rolled is not a strike")

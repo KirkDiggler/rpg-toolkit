@@ -207,14 +207,14 @@ func (s *GiveStatusStatusesTestSuite) TestABrokenKeepersConcentrationEndsEachRec
 	vigil := status.RefOf("vigil").String()
 	told := map[string]int{}
 	for _, e := range out.Ended {
-		s.NotEqual(status.RefOf("vigil"+status.KeptSuffix).String(), e.Address.ConditionRef, "the record is bookkeeping")
-		if e.Address.ConditionRef == vigil {
+		s.NotEqual(status.RefOf("vigil"+status.KeptSuffix).String(), e.Address.StatusRef, "the record is bookkeeping")
+		if e.Address.StatusRef == vigil {
 			told[string(e.Address.MemberID)]++
 		}
 	}
 	for _, e := range out.ConcentrationBreaks[0].Removed {
-		s.NotEqual(status.RefOf("vigil"+status.KeptSuffix).String(), e.Address.ConditionRef, "the record is bookkeeping")
-		if e.Address.ConditionRef == vigil {
+		s.NotEqual(status.RefOf("vigil"+status.KeptSuffix).String(), e.Address.StatusRef, "the record is bookkeeping")
+		if e.Address.StatusRef == vigil {
 			told[string(e.Address.MemberID)]++
 		}
 	}

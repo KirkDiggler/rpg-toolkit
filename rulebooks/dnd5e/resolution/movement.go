@@ -149,13 +149,13 @@ type ReactionOutcome struct {
 	AttackRef  core.Ref
 	AttackName string
 	DamageType string
-	// ReactorID is who reacted, ConditionRef is what let them — the reaction's
-	// source, which the bill no longer carries — ConditionName its display
+	// ReactorID is who reacted, StatusRef is what let them — the reaction's
+	// source, which the bill no longer carries — StatusName its display
 	// name, and Against is who they reacted to.
-	ReactorID     string
-	ConditionRef  string
-	ConditionName string
-	Against       string
+	ReactorID  string
+	StatusRef  string
+	StatusName string
+	Against    string
 
 	// Struck is what the reaction's attack produced. A reaction that found no
 	// attack to swing does not appear in the outcome at all, so this is always

@@ -66,22 +66,22 @@ func (s *PreviewTestSuite) SetupTest() {
 // status id ([status.RefOf]), under the given link: a member it does not name
 // has nothing to observe. It is read at each sight refresh, so a change to it
 // is seen at the next and not before.
-type previewSeen map[encounter.MemberID][]encounter.SeenCondition
+type previewSeen map[encounter.MemberID][]encounter.SeenStatus
 
-func (m previewSeen) Conditions(members []encounter.MemberID) (map[encounter.MemberID]*encounter.ConditionSet, error) {
-	out := make(map[encounter.MemberID]*encounter.ConditionSet, len(members))
+func (m previewSeen) HeldStatuses(members []encounter.MemberID) (map[encounter.MemberID]*encounter.StatusSet, error) {
+	out := make(map[encounter.MemberID]*encounter.StatusSet, len(members))
 	for _, id := range members {
 		out[id] = nil
 		if keys, ok := m[id]; ok {
-			out[id] = &encounter.ConditionSet{Conditions: append([]encounter.SeenCondition{}, keys...)}
+			out[id] = &encounter.StatusSet{Statuses: append([]encounter.SeenStatus{}, keys...)}
 		}
 	}
 	return out, nil
 }
 
 // seenStatus is the key a sighting carries for status id under link.
-func previewSeenStatus(id, link string) encounter.SeenCondition {
-	return encounter.SeenCondition{ConditionKey: encounter.ConditionKey{ConditionRef: status.RefOf(id).String(), SourceID: link}}
+func previewSeenStatus(id, link string) encounter.SeenStatus {
+	return encounter.SeenStatus{StatusKey: encounter.StatusKey{StatusRef: status.RefOf(id).String(), Link: link}}
 }
 
 // scene seats the rogue beside goblin one, the lone goblin two well away and,
@@ -127,7 +127,7 @@ func (s *PreviewTestSuite) sceneWithHands(
 			Participation: everyoneParticipates{},
 			Sight:         sight,
 			Equipment:     hands,
-			Conditions:    seen,
+			HeldStatuses:  seen,
 			Sheets:        standStillSheets{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -512,12 +512,12 @@ func (s *PreviewTestSuite) TestEveryInformIsOnStatuses() {
 // one depending row naming why, as any status the game no longer knows;
 // the preview is not refused for it.
 func (s *PreviewTestSuite) TestAConditionHeldOrSeenIsNoStatus() {
-	legacy := savedWithConditions(s.T(), s.rogueData(), legacyBlob(refs.Conditions.SneakAttack()))
+	legacy := savedWithConditions(s.T(), s.rogueData(), legacyBlob(refs.Statuses.SneakAttack()))
 	_, err := character.Load(s.ctx, legacy)
 	s.Require().ErrorIs(err, character.ErrHoldsCondition, "a condition-holding actor never reaches the preview")
 	s.ErrorContains(err, "sneak_attack")
 
-	oldSighting := previewSeen{informGoblin1: {{ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:prone"}}}}
+	oldSighting := previewSeen{informGoblin1: {{StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:prone"}}}}
 	out, err := s.tryInform(s.scene(everyoneSeesTheWholeMap{}, false, oldSighting), s.armed(), informGoblin1)
 	s.Require().NoError(err, "a sighting the game cannot give is a row, not a refusal")
 	held := out.StatusRowsHeldByTarget[informGoblin1]
@@ -560,7 +560,7 @@ func (s *PreviewTestSuite) TestAProtectorNearLeavesTheModeUnsettled() {
 }
 
 // TestASightingCarryingWhatWasGivenGivesItAgain: a sighting row carries
-// what its status was given with ([encounter.SeenCondition] Given, as
+// what its status was given with ([encounter.SeenStatus] Given, as
 // [status.GivenKey] writes it), and the preview gives the seen status again
 // with that, under the row's source as its link. A seen vulnerability whose
 // row says nothing depends (its damage type was filled at its giving); one
@@ -609,7 +609,7 @@ func (s *PreviewTestSuite) TestASightingOfAStatusTheGameNoLongerHasIsShownAsNoLo
 // id seen under two links are two rows, and two seen with no link (given
 // differently, neither readable) are told apart by where each was seen.
 func (s *PreviewTestSuite) TestEachUnreadSightingIsItsOwnRow() {
-	unreadable := func(given string) encounter.SeenCondition {
+	unreadable := func(given string) encounter.SeenStatus {
 		row := previewSeenStatus("immunity", "")
 		row.Given = given
 		return row

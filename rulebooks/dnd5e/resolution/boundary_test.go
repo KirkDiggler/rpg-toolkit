@@ -83,7 +83,7 @@ func (s *BoundaryTestSuite) runBoundary(crossed []encounter.Boundary) (*Output, 
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -108,7 +108,7 @@ func (s *BoundaryTestSuite) world() encounter.EncounterData {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -229,7 +229,7 @@ func (s *BoundaryTestSuite) TestTheInputIsCopied() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -327,7 +327,7 @@ func (s *BoundaryTestSuite) TestColdCombatantCanReactBeforeFirstTurnAndOnlyOwner
 	run := func(subject string, round int, combatTurns map[string]int) {
 		machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{{Kind: encounter.TurnStarted, Subject: encounter.MemberID(subject), Round: round}}, CombatTurns: combatTurns})
 		s.Require().NoError(err)
-		out, err := Resolve(s.ctx, &Input{Game: rulebookGame(), World: s.world(), Participants: []Participant{{Character: sheet}}, Machine: machine, Capabilities: encounter.Capabilities{Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors}})
+		out, err := Resolve(s.ctx, &Input{Game: rulebookGame(), World: s.world(), Participants: []Participant{{Character: sheet}}, Machine: machine, Capabilities: encounter.Capabilities{Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors}})
 		s.Require().NoError(err)
 		for _, dirty := range out.DirtyCharacters {
 			if dirty.ID == string(heroID) {

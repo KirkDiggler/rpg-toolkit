@@ -90,7 +90,7 @@ func (s *GiveStatusStatusesTestSuite) TestAKeptHoldsBreakRemovesNoBookkeepingRec
 	s.Require().Len(hushed.Resolved.ConcentrationBreaks, 1)
 	var removed [][2]string
 	for _, r := range hushed.Resolved.ConcentrationBreaks[0].Removed {
-		removed = append(removed, [2]string{string(r.Address.MemberID), r.Address.ConditionRef})
+		removed = append(removed, [2]string{string(r.Address.MemberID), r.Address.StatusRef})
 	}
 	s.Equal([][2]string{{heroID, status.RefOf("guarded").String()}}, removed,
 		"the receiver's Guarded comes off; the keeper's record is not a removal")

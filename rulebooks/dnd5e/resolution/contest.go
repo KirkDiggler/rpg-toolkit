@@ -22,19 +22,16 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// ContestInput describes what somebody may save against: a condition, damage,
-// or both. At least one of the two must be declared.
+// ContestInput describes what somebody may save against: statuses, damage,
+// a removal, or several. At least one must be declared.
 type ContestInput struct {
-	Gate        *saves.SaveGate
-	SaverID     string
-	Application combatActions.ConditionApplication
+	Gate    *saves.SaveGate
+	SaverID string
 
 	// Statuses are what a failed save gives the saver, in order, as a
 	// strike's hit gives its OnHitStatuses ([contestMachine.statusGive]):
 	// the rulebook's by id with their With. The instigator is the giver and
-	// the contest's effect the origin. A condition Application is refused
-	// beside a game's statuses ([ErrStatusesUnheard]); these are what a
-	// contest gives instead.
+	// the contest's effect the origin.
 	Statuses []combatActions.StatusGiving
 
 	// Damage is what a failed save costs the saver, declared the same way an
@@ -74,7 +71,7 @@ type ContestInput struct {
 	// It is how a check produces a strip rather than an application, and it is
 	// the shape a concentration break takes. Nil is the common case and the
 	// whole of today's behaviour.
-	Removal *ConditionRemoval
+	Removal *StatusEnding
 
 	// Move is the contest's FOURTH consequence: the saver is moved against
 	// their will, which is the only consequence this package describes rather
@@ -103,8 +100,8 @@ type ContestInput struct {
 type ImposedEffectKind string
 
 const (
-	// ImposedStatus is a held status the contest put on the saver.
-	ImposedStatus ImposedEffectKind = "status"
+	// ImposedStatusGiven is a held status the contest gave the saver.
+	ImposedStatusGiven ImposedEffectKind = "status-given"
 
 	// ImposedDamage is damage the contest landed on the saver.
 	ImposedDamage ImposedEffectKind = "damage"
@@ -114,12 +111,12 @@ const (
 	// ImposedStabilized is instantaneous stabilization without HP recovery.
 	ImposedStabilized ImposedEffectKind = "stabilized"
 
-	// ImposedStatusRemoved is a held status the contest took OFF somebody.
+	// ImposedStatusEnded is a held status the contest ended on somebody.
 	//
 	// A kind of its own rather than an application with an empty payload,
 	// because "this landed" and "this came off" are opposite facts and a reader
 	// that had to infer which from a nil field would be inferring a rule.
-	ImposedStatusRemoved ImposedEffectKind = "status-removed"
+	ImposedStatusEnded ImposedEffectKind = "status-ended"
 
 	// ImposedMove is a move the contest forced on the saver: a shove, a slide,
 	// a creature sent running.
@@ -204,7 +201,7 @@ type ImposedEffect struct {
 	// Address is the exact source-qualified identity for condition consequences.
 	Address status.Address
 
-	// GiverID is who gave the status an [ImposedStatus] names, beside
+	// GiverID is who gave the status an [ImposedStatusGiven] names, beside
 	// its Address: on the statuses path the address's source is the
 	// giving's link ("cast:<act>/application/0"), so the giver travels on
 	// its own and a reader tells who did it without parsing a link. It is
@@ -213,21 +210,21 @@ type ImposedEffect struct {
 	// source already names the giver.
 	GiverID string
 
-	// Given is what the status an [ImposedStatus] names was given with
+	// Given is what the status an [ImposedStatusGiven] names was given with
 	// ([status.GivenKey]), beside its Address: the text a sighting row
 	// carries, which tells two copies one holder holds at one address apart.
 	// Empty when nothing was given, and on the legacy condition path.
 	Given string
 
 	// Name is the display name of the condition that came off, and Reason is
-	// the raw reason the removal carried, for an [ImposedStatusRemoved]. They
+	// the raw reason the removal carried, for an [ImposedStatusEnded]. They
 	// are what [ImposedEffect.Description] is written from, as a field of their
 	// own so that nobody takes the sentence apart. Empty for every other kind:
 	// an applied condition is named by Ref and the registry.
 	Name   string
 	Reason string
 
-	// Detail is the instance's own detail for an ImposedStatus, read
+	// Detail is the instance's own detail for an ImposedStatusGiven, read
 	// through conditions.InstanceDetailOf. Empty for every other kind.
 	Detail string
 
@@ -378,11 +375,6 @@ func supportedSaveAbility(ability abilities.Ability) bool {
 		return false
 	}
 }
-
-// ConditionReplacedReason is why a condition came off when a second instance
-// landed at its address. It travels on the removal so a subscriber can tell a
-// replacement from an expiry, a dispel, or a concentration break.
-const ConditionReplacedReason = "replaced"
 
 // halvedBySaveLabel is what the halving component calls itself on the roll
 // trace. A player reading the damage breakdown sees the dice, then this line,
@@ -869,10 +861,10 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 		// worked.
 		//
 		// A removal counts, which is the same widening slice two made for
-		// damage: Application may be nil when the contest declares one of the
-		// other two consequences.
+		// damage: Statuses may be empty when the contest declares one of the
+		// other consequences.
 		return nil, fmt.Errorf(
-			"%w: a contest must declare a condition, damage, or a removal", ErrBadAction)
+			"%w: a contest must declare a status, damage, or a removal", ErrBadAction)
 	}
 	if m.in.Removal != nil {
 		if err := validateRemoval(m.in.Removal); err != nil {
@@ -1139,7 +1131,7 @@ func (m *contestMachine) resolve(ability abilities.Ability, dc int, save SaveOut
 // Fail closed: a contest whose failure strips an empty owner address would ask
 // somebody to roll and then quietly do nothing, which is exactly the
 // affordance-with-nothing-behind-it this stack keeps finding.
-func validateRemoval(removal *ConditionRemoval) error {
+func validateRemoval(removal *StatusEnding) error {
 	if removal.Owner.Holder == "" || removal.Owner.Status == "" {
 		return fmt.Errorf("%w: a contest removal must name the owner it ends", ErrBadAction)
 	}
@@ -1154,7 +1146,7 @@ func validateRemoval(removal *ConditionRemoval) error {
 // three resolved by the caller.
 func removedEffect(address status.Address, name, reason, description string) ImposedEffect {
 	return ImposedEffect{
-		Kind:        ImposedStatusRemoved,
+		Kind:        ImposedStatusEnded,
 		Ref:         status.RefOf(address.Status),
 		Name:        name,
 		Reason:      reason,

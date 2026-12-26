@@ -219,7 +219,7 @@ func (s *PlacesTestSuite) input(world encounter.EncounterData, places []Place, c
 	return &Input{World: world, Participants: cast, Places: places, Game: s.game,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
 		}}
 }

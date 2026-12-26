@@ -17,7 +17,7 @@ func aRemovalOf(t *testing.T, effects []ImposedEffect) ImposedEffect {
 	t.Helper()
 	var found []ImposedEffect
 	for _, effect := range effects {
-		if effect.Kind == ImposedStatusRemoved {
+		if effect.Kind == ImposedStatusEnded {
 			found = append(found, effect)
 		}
 	}

@@ -6,7 +6,6 @@ package resolution
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -19,7 +18,6 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -188,7 +186,7 @@ func baneWorld(t *testing.T, targetX float64) encounter.EncounterData {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -246,7 +244,6 @@ func (s *CastActionTestSuite) TestTheCastBranchRefusesWhatItCannotDeliver() {
 		definition.Cast.Target = combatActions.CastTargetSelf
 		definition.Cast.MinTargets = 0
 		definition.Cast.MaxTargets = 0
-		definition.Cast.Effects[0].CounterpartKey = ""
 		definition.Cast.Effects[0].CounterpartHole = ""
 
 		_, err := NewAction(&ActionInput{Definition: definition, AttackerID: bardID, TargetIDs: []string{heroID}})
@@ -263,13 +260,21 @@ func (s *CastActionTestSuite) TestTheCastBranchRefusesWhatItCannotDeliver() {
 		s.Require().Contains(err.Error(), "delivers to its caster")
 	})
 
-	s.Run("a gated cast with two conditions", func() {
+	s.Run("a gated cast with two effects", func() {
 		definition := *spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.ViciousMockery, SpellSaveDC: spellSaveDC})
 		definition.Cast.Effects = append(definition.Cast.Effects, definition.Cast.Effects[0])
 
 		_, err := NewAction(&ActionInput{Definition: definition, AttackerID: bardID, TargetIDs: []string{heroID}})
 		s.Require().ErrorIs(err, ErrBadAction)
 		s.Require().Contains(err.Error(), "a contest delivers one")
+	})
+
+	s.Run("a gated cast whose effect gives no status", func() {
+		definition := *spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.ViciousMockery, SpellSaveDC: spellSaveDC})
+		definition.Cast.Effects = []combatActions.CastEffect{{Recipient: combatActions.CastRecipientTarget}}
+
+		_, err := NewAction(&ActionInput{Definition: definition, AttackerID: bardID, TargetIDs: []string{heroID}})
+		s.Require().ErrorIs(err, ErrBadAction)
 	})
 
 	s.Run("undefended damage", func() {
@@ -283,55 +288,47 @@ func (s *CastActionTestSuite) TestTheCastBranchRefusesWhatItCannotDeliver() {
 
 }
 
-// The counterpart binding is content's key, not a convention: the two cantrips
-// spell it differently and the writer is told which by the profile.
-func (s *CastActionTestSuite) TestTheCounterpartKeyIsWrittenWhereContentSaid() {
-	forEach := []struct {
-		name          string
-		effect        combatActions.CastEffect
-		counterpartID string
-		wantKey       string
-	}{
-		{
-			"true strike names the target", combatActions.CastEffect{
-				Recipient: combatActions.CastRecipientCaster, Ref: *refs.Conditions.TrueStrike(),
-				CounterpartKey: spells.TrueStrikeTargetParameter,
-			}, heroID, spells.TrueStrikeTargetParameter,
-		},
-		{
-			"vicious mockery names the caster", combatActions.CastEffect{
-				Recipient: combatActions.CastRecipientTarget, Ref: *refs.Conditions.ViciousMockery(),
-				CounterpartKey: spells.ViciousMockeryCasterParameter,
-			}, bardID, spells.ViciousMockeryCasterParameter,
-		},
-	}
-
-	for _, tc := range forEach {
-		s.Run(tc.name, func() {
-			bound, err := bindCounterpart(tc.effect, tc.counterpartID)
-			s.Require().NoError(err)
-
-			var fields map[string]string
-			s.Require().NoError(json.Unmarshal(bound, &fields))
-			s.Require().Equal(map[string]string{tc.wantKey: tc.counterpartID}, fields)
-		})
-	}
-
-	s.Run("an effect that binds nothing keeps its parameters", func() {
-		bound, err := bindCounterpart(combatActions.CastEffect{
-			Ref: *refs.Conditions.TrueStrike(), Parameters: json.RawMessage(`{"kept":true}`),
-		}, "")
-		s.Require().NoError(err)
-		s.Require().JSONEq(`{"kept":true}`, string(bound))
+// gatedGiving is the status a gated cast of definition at the hero gives on
+// a failed save, as its contest holds it ([newGatedCast]).
+func (s *CastActionTestSuite) gatedGiving(definition *combatActions.Definition, option string) combatActions.StatusGiving {
+	machine, err := NewAction(&ActionInput{
+		ApplicationID: testApplicationID(s.T()), Definition: *definition, AttackerID: bardID,
+		TargetIDs: []string{heroID}, Option: option, Roller: facedRoller{d20: 1, other: psychicFace},
 	})
+	s.Require().NoError(err)
+	contest, ok := machine.(*castMachine).targets[0].inner.(*contestMachine)
+	s.Require().True(ok, "a gate is a contest")
+	s.Require().Len(contest.in.Statuses, 1, "the one effect is the contest's one giving")
+	return contest.in.Statuses[0]
+}
 
-	s.Run("a binding with no counterpart is refused", func() {
-		_, err := bindCounterpart(combatActions.CastEffect{
-			Ref: *refs.Conditions.TrueStrike(), CounterpartKey: spells.TrueStrikeTargetParameter,
-		}, "")
-		s.Require().Error(err)
-		s.Require().Contains(err.Error(), "the cast's other party")
-	})
+// TestAGatedCastsEffectIsAStatusGivingWithTheChosenWord: Command's one
+// effect is given on a failed save as the commanded status, its With the
+// effect's own with the chosen word's added (WithByOption), each word its
+// own. Catches: the option's With dropped, or one word's written for
+// another.
+func (s *CastActionTestSuite) TestAGatedCastsEffectIsAStatusGivingWithTheChosenWord() {
+	effect := commandDefinition().Cast.Effects[0]
+	for _, word := range []string{spells.CommandWordFlee, spells.CommandWordGrovel} {
+		giving := s.gatedGiving(commandDefinition(), word)
+		s.Equal(effect.Status.ID, giving.ID, word)
+		for k, v := range effect.WithByOption[word] {
+			s.Equal(v, giving.With[k], "%s writes its own %s", word, k)
+		}
+		for k, v := range effect.Status.With {
+			s.Equal(v, giving.With[k], "%s keeps the effect's own %s", word, k)
+		}
+	}
+}
+
+// TestAGatedCastsCounterpartHoleNamesTheCaster: an effect that names a
+// CounterpartHole has the caster written there on the contest's giving,
+// the caster being the saver's other party. Catches: the hole left empty.
+func (s *CastActionTestSuite) TestAGatedCastsCounterpartHoleNamesTheCaster() {
+	definition := commandDefinition()
+	definition.Cast.Effects[0].CounterpartHole = "caster"
+	giving := s.gatedGiving(definition, spells.CommandWordFlee)
+	s.Equal(bardID, giving.With["caster"])
 }
 
 // commandDefinition is Command as content compiles it: a WIS gate, a menu of
@@ -383,18 +380,4 @@ func (s *CastActionTestSuite) TestACastIsRefusedForAChoiceItsProfileDoesNotOffer
 			s.Zero(roller.calls, "a choice the profile cannot answer for is refused before any die")
 		})
 	}
-}
-
-// The option key, like the counterpart key, is content's own: an effect that
-// names none keeps exactly the parameters it was authored with.
-func (s *CastActionTestSuite) TestTheOptionKeyIsWrittenWhereContentSaidAndNowhereElse() {
-	s.Run("an effect that reads no option is untouched", func() {
-		mockery := combatActions.CastEffect{
-			Recipient: combatActions.CastRecipientTarget, Ref: *refs.Conditions.ViciousMockery(),
-			CounterpartKey: spells.ViciousMockeryCasterParameter,
-		}
-		bound, err := bindCast(mockery, bardID, spells.CommandWordFlee)
-		s.Require().NoError(err)
-		s.JSONEq(fmt.Sprintf(`{%q:%q}`, spells.ViciousMockeryCasterParameter, bardID), string(bound))
-	})
 }

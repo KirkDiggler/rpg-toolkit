@@ -117,7 +117,7 @@ func (s *WalkTestSuite) walkScene(seen previewSeen) *encounter.Encounter {
 		Endings: []encounter.EndingInput{{Key: "done", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: seen,
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: seen,
 			Sheets: standStillSheets{},
 			Actors: encounter.Actors{Striker: noAttacksExpected{}, Mover: encounter.RefusingMover{}, Announcer: quietAnnouncer{}},
 		},
@@ -143,8 +143,8 @@ func statusComponents(components []dnd5eEvents.DamageComponent) map[string][]int
 // sighted is the sighting rows the host reports for saved: each status by
 // its ref under its link, carrying what it was given with as
 // [status.GivenKey] writes it.
-func (s *WalkTestSuite) sighted(saved []status.Data) []encounter.SeenCondition {
-	var out []encounter.SeenCondition
+func (s *WalkTestSuite) sighted(saved []status.Data) []encounter.SeenStatus {
+	var out []encounter.SeenStatus
 	for _, d := range saved {
 		row := previewSeenStatus(d.ID, d.Link)
 		key, err := status.GivenKey(d.With)
@@ -236,7 +236,7 @@ func (s *WalkTestSuite) TestAFinalizedFighterStrikesACatalogSkeleton() {
 		}),
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: s.roller, Actors: Actors,
 		},
 	})

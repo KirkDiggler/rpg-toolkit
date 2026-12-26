@@ -58,7 +58,7 @@ func (s *CastStatusTestSuite) twinDodge(party []Participant) (*Output, []Activat
 	s.Require().True(ok, "Dodge is an activation, got %T", out.Outcome)
 	var removed []ActivationEffect
 	for _, effect := range activated.Effects {
-		if effect.Kind == EffectStatusRemoved {
+		if effect.Kind == EffectStatusEnded {
 			removed = append(removed, effect)
 		}
 	}
@@ -89,7 +89,7 @@ func (s *CastStatusTestSuite) TestTwinAnEndingInsideAnActivationIsToldOnce() {
 	s.Equal(1, told, "the ending is told once across the activation's effects and Output.Ended")
 	if len(removed) == 0 {
 		s.T().Skip("FINDING: on the statuses path Dodge's ending of wary is told in Output.Ended " +
-			"(Name \"Wary\", Reason \"given\"), not in the activation's own effects (EffectStatusRemoved, " +
+			"(Name \"Wary\", Reason \"given\"), not in the activation's own effects (EffectStatusEnded, " +
 			"Reason \"given_dodging\") as the legacy activation tells it")
 	}
 	s.Require().Len(removed, 1, "the activation tells the ending once in its own effects")
@@ -138,7 +138,7 @@ func (s *CastStatusTestSuite) TestTwinAnActivationAnImposedEffectAndEndedNameOne
 func (s *CastStatusTestSuite) imposedNamesAlike(hit *Output) {
 	machine := NewContest(&ContestInput{
 		Gate: mockeryGate(), SaverID: courierClericID, Cause: mockedCause(), Roller: facedRoller{d20: straightRoll, other: psychicFace},
-		Removal: &ConditionRemoval{Owner: status.Address{Holder: courierClericID, Status: "wary-both"}, Reason: "damaged"},
+		Removal: &StatusEnding{Owner: status.Address{Holder: courierClericID, Status: "wary-both"}, Reason: "damaged"},
 	})
 	contested, err := s.scenes.resolve(machine, s.twinClericHolds("wary-both")...)
 	if err != nil {

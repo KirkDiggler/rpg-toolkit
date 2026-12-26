@@ -122,7 +122,7 @@ type informationFrameInput struct {
 	Observed         *encounter.ObservedContextOutput
 	Attack           *combatActions.AttackProfile
 	Target           string
-	ActorHeld        []contributions.HeldCondition
+	ActorHeld        []contributions.HeldStatus
 	ActorClassLevels contributions.ClassLevels
 }
 
@@ -188,19 +188,19 @@ func informationFrame(in *informationFrameInput) (*informationFrameOutput, error
 		frame.Target = contributions.Known(in.Target)
 	}
 	frame.Held = append(frame.Held, contributions.MemberHeld{
-		Member: observer, Conditions: append([]contributions.HeldCondition{}, in.ActorHeld...),
+		Member: observer, Statuses: append([]contributions.HeldStatus{}, in.ActorHeld...),
 	})
 	sighted := make(map[string]bool, len(in.Observed.Members))
 	for _, member := range in.Observed.Members {
 		sighted[string(member.ID)] = true
-		if member.Conditions == nil {
+		if member.Statuses == nil {
 			continue
 		}
-		held := make([]contributions.HeldCondition, 0, len(member.Conditions.Conditions))
-		for _, seen := range member.Conditions.Conditions {
-			held = append(held, contributions.HeldCondition{Ref: seen.ConditionRef, SourceID: seen.SourceID, Given: seen.Given})
+		held := make([]contributions.HeldStatus, 0, len(member.Statuses.Statuses))
+		for _, seen := range member.Statuses.Statuses {
+			held = append(held, contributions.HeldStatus{Ref: seen.StatusRef, SourceID: seen.Link, Given: seen.Given})
 		}
-		frame.Held = append(frame.Held, contributions.MemberHeld{Member: string(member.ID), Conditions: held})
+		frame.Held = append(frame.Held, contributions.MemberHeld{Member: string(member.ID), Statuses: held})
 	}
 	for _, observed := range in.Observed.Pairs {
 		pair := contributions.PairFacts{
@@ -397,11 +397,11 @@ func castHeld(cast *Participants, members []string) ([]contributions.MemberHeld,
 		if err != nil {
 			return nil, fmt.Errorf("frame: %q: %w", id, err)
 		}
-		conditions, err := sheetHeld(id, statuses)
+		statusesHeld, err := sheetHeld(id, statuses)
 		if err != nil {
 			return nil, err
 		}
-		held = append(held, contributions.MemberHeld{Member: id, Conditions: conditions})
+		held = append(held, contributions.MemberHeld{Member: id, Statuses: statusesHeld})
 	}
 	return held, nil
 }
@@ -415,14 +415,14 @@ func castHeld(cast *Participants, members []string) ([]contributions.MemberHeld,
 // frames and a seam answering sightings agree on what a member holds.
 //
 // Errors: a status whose With [status.GivenKey] cannot write.
-func sheetHeld(member string, statuses []status.Data) ([]contributions.HeldCondition, error) {
-	held := make([]contributions.HeldCondition, 0, len(statuses))
+func sheetHeld(member string, statuses []status.Data) ([]contributions.HeldStatus, error) {
+	held := make([]contributions.HeldStatus, 0, len(statuses))
 	for i, d := range statuses {
 		given, err := status.GivenKey(d.With)
 		if err != nil {
 			return nil, fmt.Errorf("what %q holds: status %d (%s): %w", member, i, d.ID, err)
 		}
-		held = append(held, contributions.HeldCondition{Ref: status.RefOf(d.ID).String(), SourceID: d.Link, Given: given})
+		held = append(held, contributions.HeldStatus{Ref: status.RefOf(d.ID).String(), SourceID: d.Link, Given: given})
 	}
 	return held, nil
 }

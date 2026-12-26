@@ -89,7 +89,7 @@ func (s *MovementTestSuite) world() encounter.EncounterData {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -158,7 +158,7 @@ func (s *MovementTestSuite) input(machine Machine, reactors ...string) *Input {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,

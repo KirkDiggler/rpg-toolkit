@@ -117,7 +117,7 @@ func (s *ActivationTestSuite) statusCapabilities() encounter.Capabilities {
 		Participation: everyoneParticipates{},
 		Sight:         everyoneSeesTheWholeMap{},
 		Equipment:     noHandsAreObserved{},
-		Conditions:    noHandsAreObserved{},
+		HeldStatuses:  noHandsAreObserved{},
 		Sheets:        noSheetsAsked{},
 		Roller:        dice.NewRoller(),
 		Actors:        Actors,

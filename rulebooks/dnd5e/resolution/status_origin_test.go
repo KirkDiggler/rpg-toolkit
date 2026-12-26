@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
@@ -216,12 +217,16 @@ func (s *DamageCourierTestSuite) TestAStatusSaveNamesWhatItsAskerCameFrom() {
 }
 
 // TestTheStatusKindsAreToldInTheStatusWord: what a contest imposes and an
-// activation gives are held statuses, and the host reads them by these
-// words; the deleted vocabulary ("condition", "condition-removed",
-// "condition-applied") is not spoken. Catches: a kind told in the old word.
+// activation gives are held statuses, told by the stack's one pair of
+// words, the root's own verbs: a status is given, and it ends. The
+// deleted vocabulary ("condition", "condition-removed",
+// "condition-applied") and the interim words ("status", "status-applied",
+// "status-removed") are not spoken. Catches: a kind told in another word.
 func TestTheStatusKindsAreToldInTheStatusWord(t *testing.T) {
-	require.Equal(t, ImposedEffectKind("status"), ImposedStatus)
-	require.Equal(t, ImposedEffectKind("status-removed"), ImposedStatusRemoved)
-	require.Equal(t, ActivationEffectKind("status-applied"), EffectStatusApplied)
-	require.Equal(t, ActivationEffectKind("status-removed"), EffectStatusRemoved)
+	require.Equal(t, ImposedEffectKind("status-given"), ImposedStatusGiven)
+	require.Equal(t, ImposedEffectKind("status-ended"), ImposedStatusEnded)
+	require.Equal(t, ActivationEffectKind("status-given"), EffectStatusGiven)
+	require.Equal(t, ActivationEffectKind("status-ended"), EffectStatusEnded)
+	require.Equal(t, string(encounter.ResultStatusGiven), string(EffectStatusGiven), "the courier's words are the encounter's")
+	require.Equal(t, string(encounter.ResultStatusEnded), string(EffectStatusEnded), "the courier's words are the encounter's")
 }

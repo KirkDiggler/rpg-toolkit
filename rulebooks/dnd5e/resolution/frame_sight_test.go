@@ -63,7 +63,7 @@ func (s *FrameTestSuite) TestTheStrikesSightReadsBothDirections() {
 				Machine: NewStrike(&StrikeInput{AttackerID: holdOutRogue, TargetID: holdOutScout, Definition: dagger(), Roller: roller}),
 				Capabilities: encounter.Capabilities{
 					Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: tc.blind,
-					Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{},
+					Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{},
 					Driver: passDriver{}, Roller: roller, Actors: Actors,
 				},
 			}, newSurface(events.NewEventBus()))
@@ -105,7 +105,7 @@ func (s *FrameTestSuite) TestAMemberWithNoFactionIsNoSideToTheRowAndTheStrike() 
 		Endings: []encounter.EndingInput{{Key: "done", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{},
 			Actors: encounter.Actors{Striker: noAttacksExpected{}, Mover: encounter.RefusingMover{}, Announcer: quietAnnouncer{}},
 		},
@@ -145,7 +145,7 @@ func (s *FrameTestSuite) TestAMemberWithNoFactionIsNoSideToTheRowAndTheStrike() 
 		Machine: NewStrike(&StrikeInput{AttackerID: holdOutRogue, TargetID: holdOutScout, Definition: dagger(), Roller: roller}),
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
-			Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{},
+			Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{},
 			Driver: passDriver{}, Roller: roller, Actors: Actors,
 		},
 	}, newSurface(events.NewEventBus()))

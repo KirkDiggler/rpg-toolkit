@@ -63,7 +63,7 @@ func (s *ShortRestTestSuite) TestAOneMinuteHoldEndsAndIsNamed() {
 	removedFrom := make([]encounter.MemberID, 0, len(held.Removed))
 	for _, removed := range held.Removed {
 		s.Require().NotNil(removed.Address)
-		s.Equal(status.RefOf("baned").String(), removed.Address.ConditionRef)
+		s.Equal(status.RefOf("baned").String(), removed.Address.StatusRef)
 		removedFrom = append(removedFrom, removed.Address.MemberID)
 	}
 	s.ElementsMatch([]encounter.MemberID{shortResterID, restAllyID}, removedFrom)

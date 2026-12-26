@@ -176,7 +176,7 @@ func (m *obeyMachine) statusGrovel(cast *Participants) (Step, error) {
 
 // proneStatus is the rulebook's prone, as Grovel gives it on the statuses
 // path.
-var proneStatus = refs.Conditions.Prone().ID
+var proneStatus = refs.Statuses.Prone().ID
 
 // newObey validates the order and refuses a word nothing can obey, before any
 // interaction is opened.

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"maps"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -28,21 +27,17 @@ import (
 // is [ContestInput.Removal], a held status named by its address (member,
 // status ref, link), ended with the removal's reason the way any ending
 // is ([courier.leave]): recorded, its link told, and told in the call's
-// endings. A condition Application, or a removal naming a condition, is
-// refused before anything is rolled.
+// endings. A removal naming anything but a status is refused before
+// anything is rolled.
 
 // statusPreflight refuses what a contest over statuses does not deliver:
-// a condition Application, a removal naming anything but a status, and a
-// giving the statuses path does not carry ([statusGivingCarried]).
+// a removal naming anything but a status, and a giving the statuses path
+// does not carry ([statusGivingCarried]).
 //
-// Errors: a condition or a condition removal ([ErrStatusesUnheard]); a
+// Errors: a removal naming anything but a status ([ErrStatusesUnheard]); a
 // giving for rounds ([ErrBadAction]).
 func (m *contestMachine) statusPreflight(cast *Participants) error {
 	in := m.in
-	if in.Application.Ref != (core.Ref{}) {
-		return fmt.Errorf("%w: a contest over statuses gives Statuses; the condition %s is not carried",
-			ErrStatusesUnheard, in.Application.Ref.String())
-	}
 	refuse := func(what string) error {
 		return fmt.Errorf("%w: %s on the statuses path: %s is not carried yet", ErrBadAction, m.effectName(), what)
 	}
@@ -103,7 +98,7 @@ func (m *contestMachine) statusAtStake() ImposedEffect {
 		g := m.in.Statuses[0]
 		ref := status.RefOf(g.ID)
 		return ImposedEffect{
-			Kind: ImposedStatus, Ref: ref, Description: c.titleGiven(g.ID, g.With),
+			Kind: ImposedStatusGiven, Ref: ref, Description: c.titleGiven(g.ID, g.With),
 			RecipientID: m.in.SaverID,
 			Address:     status.Address{Holder: m.in.SaverID, Status: g.ID},
 		}

@@ -62,7 +62,7 @@ func (s *ActivateStatusTestSuite) resolve(machine Machine, roller dice.Roller, c
 		World: s.scenes.world(), Participants: cast, Machine: machine, Game: s.scenes.game, Cost: cost,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: roller, Actors: Actors,
 		},
 	})
@@ -104,7 +104,6 @@ func (s *ActivateStatusTestSuite) TestDodgeDisengageAndHideGiveTheirStatusAndNoC
 			outcome, ok := out.Outcome.(ActivationOutcome)
 			s.Require().True(ok)
 			s.Contains(appliedRefs(outcome), status.RefOf(want).String(), "the outcome tells the status given")
-			s.NotContains(appliedRefs(outcome), refs.Conditions.Dodging().String(), "and no condition")
 		})
 	}
 }
@@ -240,7 +239,7 @@ func (s *ActivateStatusTestSuite) TestRageNamesItsLink() {
 func appliedRefs(outcome ActivationOutcome) []string {
 	var got []string
 	for _, e := range outcome.Effects {
-		if e.Kind == EffectStatusApplied {
+		if e.Kind == EffectStatusGiven {
 			got = append(got, e.Ref)
 		}
 	}

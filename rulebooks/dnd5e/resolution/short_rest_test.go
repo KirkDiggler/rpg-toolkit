@@ -181,7 +181,7 @@ func (s *ShortRestTestSuite) TestACombatScopedConditionEndsAndIsNamed() {
 	s.Require().NoError(err)
 
 	s.Require().Len(out.Ended, 1)
-	s.Equal(status.RefOf("prone").String(), out.Ended[0].Address.ConditionRef)
+	s.Equal(status.RefOf("prone").String(), out.Ended[0].Address.StatusRef)
 	s.Empty(out.Character.Statuses)
 }
 
@@ -195,8 +195,8 @@ func (s *ShortRestTestSuite) TestAnUntilRestEffectEndsAndIsNamed() {
 	s.Require().NoError(err)
 
 	s.Require().Len(out.Ended, 1)
-	s.Equal(encounter.ResultConditionRemoved, out.Ended[0].Kind)
-	s.Equal(status.RefOf("inspired").String(), out.Ended[0].Address.ConditionRef)
+	s.Equal(encounter.ResultStatusEnded, out.Ended[0].Kind)
+	s.Equal(status.RefOf("inspired").String(), out.Ended[0].Address.StatusRef)
 	s.Empty(out.ConcentrationBreaks)
 	s.Empty(out.Character.Statuses)
 }

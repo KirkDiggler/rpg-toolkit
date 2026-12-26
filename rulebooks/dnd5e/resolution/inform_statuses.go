@@ -122,7 +122,7 @@ type preview struct {
 // sightedGiven is what a sighting row says its status was given with: the
 // saved [status.Data] With as [status.GivenKey] writes it (link left out,
 // the row's source carries it), "" when it was given with nothing.
-func sightedGiven(seen encounter.SeenCondition) string { return seen.Given }
+func sightedGiven(seen encounter.SeenStatus) string { return seen.Given }
 
 // seenHeld is what one sighted member was seen holding: the statuses given
 // again from the game, whether its holdings are known at all, and a
@@ -154,7 +154,7 @@ func newPreview(in *InformAttackInput) (*preview, error) {
 		if id == actor {
 			continue
 		}
-		got, err := p.seenHolding(id, member.Conditions)
+		got, err := p.seenHolding(id, member.Statuses)
 		if err != nil {
 			return nil, err
 		}
@@ -176,19 +176,19 @@ func newPreview(in *InformAttackInput) (*preview, error) {
 // It is only reached with a game ([informOnStatuses]). A sighting naming
 // what the game does not have is one depending row, as any status the
 // game no longer knows ([status.WhyNoLongerKnown]).
-func (p *preview) seenHolding(member string, sighting *encounter.ConditionSet) (seenHeld, error) {
+func (p *preview) seenHolding(member string, sighting *encounter.StatusSet) (seenHeld, error) {
 	if sighting == nil {
 		return seenHeld{}, nil
 	}
 	out := seenHeld{known: true}
 	prefix := status.RefOf("").String()
 	rulebook := status.Rulebook() // built once per sighting, not once per key
-	for at, key := range sighting.Conditions {
-		id, _ := strings.CutPrefix(key.ConditionRef, prefix)
+	for at, key := range sighting.Statuses {
+		id, _ := strings.CutPrefix(key.StatusRef, prefix)
 		title, holder := status.TitleOf(rulebook, id), p.cast.nameOf(member)
 		refused := func(why string) {
 			out.refused = append(out.refused, status.UnreadRow(&status.UnreadInput{
-				Who: member, Status: id, Link: key.SourceID, At: at, Title: title, Why: why,
+				Who: member, Status: id, Link: key.Link, At: at, Title: title, Why: why,
 			}))
 		}
 		if !p.in.Game.Has(id) {
@@ -212,7 +212,7 @@ func (p *preview) seenHolding(member string, sighting *encounter.ConditionSet) (
 			continue
 		}
 		st := given.Status
-		st.Link = key.SourceID
+		st.Link = key.Link
 		out.held = append(out.held, st)
 	}
 	return out, nil

@@ -119,8 +119,6 @@ var allowedInterfaceFields = map[string]string{
 	"World.Reserve.Recipe.Bag":                                                             "mind/machine scalar: bool, int or string; world data, not a sheet",
 	"World.Reserve.Recipe.States.Transitions.When.Fact.Value":                              "mind/machine scalar: bool, int or string; world data, not a sheet",
 	"World.Reserve.Recipe.States.Transitions.Do.Set.Value":                                 "mind/machine scalar: bool, int or string; world data, not a sheet",
-	"DirtyMonsters.Actions.Cast.Attack.OnHit.Save.DC":                                      "sealed in saves; same declarative DC as a direct attack rider",
-	"DirtyCharacters.Actions.Cast.Attack.OnHit.Save.DC":                                    "sealed in saves; same declarative DC as a direct attack rider",
 	// A description's status givings (actions.StatusGiving) carry the
 	// numbers and words the description knows, read back as JSON values.
 	"Actions.Attack.OnHitStatuses.With":                      "a status giving's With: numbers and strings the description wrote (actions.StatusGiving keeps whole numbers as int); data, not a sheet",
@@ -169,8 +167,6 @@ var allowedInterfaceFields = map[string]string{
 	// package that holds no sheets. Reached through DirtyMonsters, which is a
 	// RECORD going back to be persisted: records crossing outward is the shape
 	// R3 asks for, not what D11 forbids.
-	"DirtyMonsters.Actions.Attack.OnHit.Save.DC":     "sealed in saves; reached through a record, not an answer",
-	"DirtyCharacters.Actions.Attack.OnHit.Save.DC":   "sealed in saves; reached through a record, not an answer",
 	"DirtyMonsters.Actions.Attack.OnHitSave.DC":      "sealed in saves; reached through a record, not an answer",
 	"DirtyMonsters.Actions.Cast.Attack.OnHitSave.DC": "sealed in saves; reached through a record, not an answer",
 
@@ -183,11 +179,9 @@ var allowedInterfaceFields = map[string]string{
 	// ProjectCharacter answers every attack definition the character can make,
 	// the way a monster's Actions do. The same sealed saves DC sits behind the
 	// same Definition, and a definition is declarative data that holds no sheet.
-	"Actions.Attack.OnHit.Save.DC":      "sealed in saves; a projected definition is the same declarative data a monster carries",
-	"Actions.Cast.Attack.OnHit.Save.DC": "sealed in saves; a projected definition is the same declarative data a monster carries",
-	"Actions.Cast.Save.DC":              "sealed in saves; a projected definition is the same declarative data a monster carries",
-	"Actions.Attack.OnHitSave.DC":       "sealed in saves; an on-hit save is the same declarative gate as an on-hit rider's",
-	"Actions.Cast.Attack.OnHitSave.DC":  "sealed in saves; an on-hit save is the same declarative gate as an on-hit rider's",
+	"Actions.Cast.Save.DC":             "sealed in saves; a projected definition is the same declarative data a monster carries",
+	"Actions.Attack.OnHitSave.DC":      "sealed in saves; an on-hit save is the same declarative gate as an on-hit rider's",
+	"Actions.Cast.Attack.OnHitSave.DC": "sealed in saves; an on-hit save is the same declarative gate as an on-hit rider's",
 
 	// Resolve's outcome is a SEALED interface: isOutcome() is unexported, so
 	// only this package can implement it. That does not make it invisible, it

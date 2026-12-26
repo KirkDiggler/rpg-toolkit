@@ -58,7 +58,7 @@ func (s *ActivationTwinTestSuite) resolve(
 		World: world, Participants: cast, Machine: machine, Game: s.scenes.game, Cost: cost,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: roller, Actors: Actors,
 		},
 	}))
@@ -237,7 +237,7 @@ func (s *ActivationTwinTestSuite) TestADrivenMonsterDisengageLandsDisengagingOnI
 	s.Equal(drivenDisengage().Ability.String(), got.Ability)
 	s.Empty(got.GrantedCapacity, "Disengage banks nothing")
 	s.Require().Len(got.Effects, 1)
-	s.Equal(EffectStatusApplied, got.Effects[0].Kind)
+	s.Equal(EffectStatusGiven, got.Effects[0].Kind)
 	s.Equal(goblinID, got.Effects[0].TargetID)
 	s.Equal(status.RefOf("disengaging").String(), got.Effects[0].Ref)
 }
@@ -267,6 +267,6 @@ func (s *ActivationTwinTestSuite) TestASecondDrivenDisengageReplacesTheFirst() {
 	s.Require().True(ok)
 	s.True(got.StartedOver, "the replacement is told: the giving started over")
 	s.Require().Len(got.Effects, 1, "the outcome tells the one given; the removal is told as its ending")
-	s.Equal(EffectStatusApplied, got.Effects[0].Kind)
+	s.Equal(EffectStatusGiven, got.Effects[0].Kind)
 	s.Equal(status.RefOf("disengaging").String(), got.Effects[0].Ref)
 }

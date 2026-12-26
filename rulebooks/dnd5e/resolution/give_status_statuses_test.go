@@ -74,7 +74,7 @@ func (s *GiveStatusStatusesTestSuite) give(in GiveStatusInput, cast ...Participa
 		World: s.scenes.world(), Participants: cast, Game: s.scenes.game,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
 		},
 	}
@@ -92,7 +92,7 @@ func (s *GiveStatusStatusesTestSuite) giveFromNothing(in GiveStatusInput, cast .
 		World: s.scenes.world(), Participants: cast, Game: s.scenes.game,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
 		},
 	}

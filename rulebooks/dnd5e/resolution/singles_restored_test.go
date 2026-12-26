@@ -66,7 +66,7 @@ func statusProtectionWorld(t *testing.T, placeProtector bool) encounter.Encounte
 		Endings: []encounter.EndingInput{{Key: "done", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{},
 			Actors: encounter.Actors{Striker: noAttacksExpected{}, Mover: encounter.RefusingMover{}, Announcer: quietAnnouncer{}},
 		},
@@ -85,7 +85,7 @@ func wolfBitesBesideStatusProtector(t *testing.T, placeProtector bool, roller *a
 		Machine:      NewStrike(&StrikeInput{AttackerID: wolfID, TargetID: heroID, Definition: validMeleeDefinition(), Roller: roller}),
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
 		},
 	})
@@ -133,7 +133,7 @@ func TestAPlacedProtectorBesideTheTargetImposesDisadvantage(t *testing.T) {
 		Machine:      machine,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
 		},
 	})
@@ -226,7 +226,7 @@ func (s *ProjectionTestSuite) TestCompetingAbilityOffersAreThePlayersChoice() {
 		Machine:      NewStrike(&StrikeInput{AttackerID: heroID, TargetID: wolfID, Definition: club, Roller: roller}),
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
-			Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{},
+			Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{},
 			Driver: passDriver{}, Roller: roller, Actors: Actors,
 		},
 	})
@@ -314,7 +314,7 @@ func (s *ProjectionTestSuite) TestTheListedReasonIsTheStrikesRefusal() {
 		Machine:      NewStrike(&StrikeInput{AttackerID: heroID, TargetID: wolfID, Definition: club, Roller: roller}),
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
-			Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{},
+			Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{},
 			Driver: passDriver{}, Roller: roller, Actors: Actors,
 		},
 	})
@@ -353,7 +353,7 @@ func TestResolveBindsOneRollerToTheMachineAndTheStatus(t *testing.T) {
 		Machine:      NewStrike(&StrikeInput{AttackerID: heroID, TargetID: wolfID, Definition: greatswordDefinition(), Roller: roller}),
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
-			Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{},
+			Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{},
 			Driver: passDriver{}, Roller: roller, Actors: Actors,
 		},
 	})

@@ -24,21 +24,21 @@ type SaveToTell struct {
 	Gates bool
 }
 
-// ConditionRemoval is a contest's THIRD consequence: the hold that ends when
-// the save fails.
+// StatusEnding is a contest's THIRD consequence: the held status that ends
+// when the save fails.
 //
 // # It names the OWNER and nothing else
 //
-// The children are the owner's to strip. A concentrating condition receiving a
-// removal addressed to itself takes its own children off, with the reason that
+// The children are the owner's to strip. A concentrating status receiving an
+// ending addressed to itself takes its own children off, with the reason that
 // arrived, and publishes ONE ended fact naming every address that came off. So
 // a delivery that published the children too would strip them before the owner
 // received the removal, and the fact would come out naming none of them — the record
 // would say a spell ended and took nothing with it.
 //
 // One publisher per fact, and the owner is the publisher of its own strip.
-type ConditionRemoval struct {
-	// Owner is the condition that asked for the check and ends with a failure.
+type StatusEnding struct {
+	// Owner is the held status that asked for the check and ends with a failure.
 	Owner status.Address
 
 	// Reason is why, carried onto the removal fact and through it onto

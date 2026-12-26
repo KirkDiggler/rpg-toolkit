@@ -58,7 +58,7 @@ func (s *PlacesTestSuite) alone(out any, character Participant, others []Partici
 func endedOf(ended []encounter.ActivationResult) [][3]string {
 	var got [][3]string
 	for _, e := range ended {
-		got = append(got, [3]string{string(e.Address.MemberID), e.Address.ConditionRef, e.Reason})
+		got = append(got, [3]string{string(e.Address.MemberID), e.Address.StatusRef, e.Reason})
 	}
 	return got
 }

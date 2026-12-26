@@ -62,7 +62,7 @@ func resolveHeroAttack(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),

@@ -308,14 +308,13 @@ func (m *castMachine) statusCheckTarget(ctx context.Context, cast *Participants,
 }
 
 // statusStrikeDefinition is the definition an attack cast's strike runs on
-// this path: the spell's attack with no rider of its own (no OnHit, no
-// OnHitStatuses, no OnHitSave), because the cast gives the hit's statuses
-// itself and the strike gives only what its own definition carries, so the
-// two never both give and the legacy conditions are never put
-// on a statuses door.
+// this path: the spell's attack with no rider of its own (no OnHitStatuses,
+// no OnHitSave), because the cast gives the hit's statuses itself and the
+// strike gives only what its own definition carries, so the two never both
+// give.
 func (m *castMachine) statusStrikeDefinition() combatActions.Definition {
 	attack := m.profile.Attack.Clone()
-	attack.OnHit, attack.OnHitStatuses, attack.OnHitSave = nil, nil, nil
+	attack.OnHitStatuses, attack.OnHitSave = nil, nil
 	cast := m.profile.Clone()
 	cast.Attack = &attack
 	return combatActions.Definition{Ref: m.spell, Name: m.spellName, Cast: &cast}
@@ -901,7 +900,7 @@ func (m *castMachine) statusApplied(mark int) []ImposedEffect {
 // effects: the status's ref and title, the recipient, its address
 // (member, ref, link) and its giver beside the address. A copy a giving
 // replaced is told just ahead of it, as a removal with the reason
-// [ConditionReplacedReason] ([givenRecord.Replaced]), as the record reads
+// [generic.Replaced] ([givenRecord.Replaced]), as the record reads
 // the rules: the old copy came off, then the new one went on.
 func appliedStatuses(c *courier, mark int) []ImposedEffect {
 	var applied []ImposedEffect
@@ -912,11 +911,11 @@ func appliedStatuses(c *courier, mark int) []ImposedEffect {
 		ref := status.RefOf(g.Status)
 		for _, r := range g.Replaced {
 			address := status.Address{Holder: r.Holder, Status: g.Status, Link: r.Gone.Link}
-			applied = append(applied, removedEffect(address, r.Title, ConditionReplacedReason,
+			applied = append(applied, removedEffect(address, r.Title, string(generic.Replaced),
 				fmt.Sprintf("%s replaced by a newer instance", r.Title)))
 		}
 		applied = append(applied, ImposedEffect{
-			Kind: ImposedStatus, Ref: ref, Description: c.givenTitle(g),
+			Kind: ImposedStatusGiven, Ref: ref, Description: c.givenTitle(g),
 			Detail:      c.instanceDetail(g),
 			RecipientID: g.Holder,
 			Address:     status.Address{Holder: g.Holder, Status: g.Status, Link: g.Link},

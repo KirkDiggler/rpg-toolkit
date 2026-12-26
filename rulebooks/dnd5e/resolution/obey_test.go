@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -59,7 +61,7 @@ func (s *ObeyTestSuite) interaction(fixtures *ContestDamageTestSuite, participan
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -67,7 +69,7 @@ func (s *ObeyTestSuite) interaction(fixtures *ContestDamageTestSuite, participan
 	}
 }
 
-func commandedRef() core.Ref { return *refs.Conditions.Commanded() }
+func commandedRef() core.Ref { return *refs.Statuses.Commanded() }
 
 // A WALKING WORD DESCRIBES AND MOVES NOBODY, exactly as a shove does. The
 // policy and the anchor are the whole of what the rules say; which cells those
@@ -94,7 +96,7 @@ func (s *ObeyTestSuite) TestAWalkingWordDescribesTheWalkAndWalksNobody() {
 			moved := out.Effects[0]
 			s.Equal(ImposedMove, moved.Kind)
 			s.Equal(heroID, moved.RecipientID)
-			s.Equal(refs.Conditions.Commanded(), moved.Ref, "the compulsion is what caused it")
+			s.Equal(refs.Statuses.Commanded(), moved.Ref, "the compulsion is what caused it")
 			s.Require().NotNil(moved.Move)
 			s.Equal(tc.policy, moved.Move.Policy)
 			s.Equal(bardID, moved.Move.AnchorID, "measured from whoever gave the order")
@@ -129,7 +131,7 @@ func (s *ObeyTestSuite) TestGrovelPutsTheCreatureProne() {
 	outcome, ok := out.Outcome.(ObeyOutcome)
 	s.Require().True(ok, "an obeyed word produces an ObeyOutcome")
 	s.Require().Len(outcome.Effects, 1)
-	s.Equal(ImposedStatus, outcome.Effects[0].Kind)
+	s.Equal(ImposedStatusGiven, outcome.Effects[0].Kind)
 	s.Equal(status.RefOf("prone").String(), outcome.Effects[0].Ref.String())
 	s.Equal(heroID, outcome.Effects[0].RecipientID)
 
@@ -162,13 +164,13 @@ func (s *ObeyTestSuite) TestGrovellingWhileAlreadyProneLeavesOneProne() {
 	})
 	s.Require().NoError(err)
 
-	s.Equal([]ImposedEffectKind{ImposedStatusRemoved, ImposedStatus}, kindsOf(out.Effects),
+	s.Equal([]ImposedEffectKind{ImposedStatusEnded, ImposedStatusGiven}, kindsOf(out.Effects),
 		"the one they were carrying comes off before the new one lands")
 	removed := out.Effects[0]
 	s.Require().NotNil(removed.Ref)
 	s.Equal(status.RefOf("prone").String(), removed.Ref.String())
 	s.Equal("Prone", removed.Name, "the removal names the status by its title")
-	s.Equal(ConditionReplacedReason, removed.Reason, "and says it was replaced")
+	s.Equal(string(generic.Replaced), removed.Reason, "and says it was replaced")
 	s.Equal(heroID, removed.RecipientID)
 	s.Equal(1, s.countProne(fixtures.sheet(out.Resolved, heroID).Statuses))
 }

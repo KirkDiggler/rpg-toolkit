@@ -52,7 +52,7 @@ func (s *FrameTestSuite) TestInformAndExecutionAgreeOnSneakAttackAtRogueThree() 
 		Machine: NewStrike(&StrikeInput{AttackerID: holdOutRogue, TargetID: holdOutScout, Definition: dagger(), Roller: roller}),
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
-			Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{},
+			Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{},
 			Driver: passDriver{}, Roller: roller, Actors: Actors,
 		},
 	}, newSurface(events.NewEventBus()))

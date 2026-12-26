@@ -56,10 +56,10 @@ func (s *StrikeCourierTestSuite) TestAHitWithAFailedSaveGivesProne() {
 	o, out := s.strikeAt(in, s.three(nil, nil, nil)...)
 	s.True(o.Hit)
 	s.Equal(6, o.Damage, "the damage is dealt before the save")
-	s.Require().Len(o.Conditions, 1)
-	told := o.Conditions[0]
+	s.Require().Len(o.Statuses, 1)
+	told := o.Statuses[0]
 	s.Equal(*status.RefOf("prone"), told.Ref)
-	s.True(told.Applied)
+	s.True(told.Given)
 	s.Require().NotNil(told.Contest, "the save is told where the rider's contest is")
 	s.False(told.Contest.Succeeded)
 	s.Equal(11, told.Contest.DC)
@@ -78,11 +78,11 @@ func (s *StrikeCourierTestSuite) TestAHitWithAMadeSaveGivesNothing() {
 	s.roll(15, 3, 19)
 	o, out := s.strikeAt(in, s.three(nil, nil, nil)...)
 	s.True(o.Hit)
-	s.Require().Len(o.Conditions, 1)
-	s.False(o.Conditions[0].Applied)
-	s.Empty(o.Conditions[0].Imposed)
-	s.Require().NotNil(o.Conditions[0].Contest)
-	s.True(o.Conditions[0].Contest.Succeeded)
+	s.Require().Len(o.Statuses, 1)
+	s.False(o.Statuses[0].Given)
+	s.Empty(o.Statuses[0].Imposed)
+	s.Require().NotNil(o.Statuses[0].Contest)
+	s.True(o.Statuses[0].Contest.Succeeded)
 	s.NotContains(heldIDs(out, allyID), "prone")
 }
 
@@ -92,7 +92,7 @@ func (s *StrikeCourierTestSuite) TestAMissThrowsNoSave() {
 	s.roll(2, 19)
 	o, out := s.strikeAt(in, s.three(nil, nil, nil)...)
 	s.False(o.Hit)
-	s.Empty(o.Conditions)
+	s.Empty(o.Statuses)
 	s.Equal([]int{19}, s.roller.faces, "only the attack's die was thrown")
 	s.NotContains(heldIDs(out, allyID), "prone")
 }
@@ -102,9 +102,9 @@ func (s *StrikeCourierTestSuite) TestAnUngatedOnHitStatusIsGivenByTheAttacker() 
 	in.Definition = gives("prone", nil)
 	s.roll(15, 3)
 	o, out := s.strikeAt(in, s.three(nil, nil, nil)...)
-	s.Require().Len(o.Conditions, 1)
-	s.True(o.Conditions[0].Applied)
-	s.Nil(o.Conditions[0].Contest, "no save, no contest")
+	s.Require().Len(o.Statuses, 1)
+	s.True(o.Statuses[0].Given)
+	s.Nil(o.Statuses[0].Contest, "no save, no contest")
 	i := slices.IndexFunc(statusesOf(out, allyID), func(d status.Data) bool { return d.ID == "prone" })
 	s.Require().GreaterOrEqual(i, 0, "the ally lies prone")
 	s.Equal(heroID, statusesOf(out, allyID)[i].With[status.GiverHole], "the attacker gave it")
@@ -118,9 +118,9 @@ func (s *StrikeCourierTestSuite) TestAGivingTheTargetStopsIsToldAsNotApplied() {
 	s.roll(15, 3)
 	o, out := s.strikeAt(in, s.three(nil, immune, nil)...)
 	s.True(o.Hit)
-	s.Require().Len(o.Conditions, 1)
-	s.False(o.Conditions[0].Applied, "the immunity stopped the giving")
-	s.Empty(o.Conditions[0].Imposed)
+	s.Require().Len(o.Statuses, 1)
+	s.False(o.Statuses[0].Given, "the immunity stopped the giving")
+	s.Empty(o.Statuses[0].Imposed)
 	s.NotContains(heldIDs(out, allyID), "sanctuary")
 }
 
@@ -149,13 +149,13 @@ func (s *StrikeCourierTestSuite) TestAnOnHitSavePausesAtAnOfferAndTheResumeGives
 			again, err := s.run(m, s.member(heroID), s.sheetFrom(out, allyID), s.member(courierClericID))
 			s.Require().NoError(err)
 			o := s.outcomeOf(again)
-			s.Require().Len(o.Conditions, 1)
-			s.Require().NotNil(o.Conditions[0].Contest)
-			s.False(o.Conditions[0].Contest.Succeeded, "a 2 with a d4 of 1 still fails DC 11")
+			s.Require().Len(o.Statuses, 1)
+			s.Require().NotNil(o.Statuses[0].Contest)
+			s.False(o.Statuses[0].Contest.Succeeded, "a 2 with a d4 of 1 still fails DC 11")
 			s.Equal(6, o.Damage, "the hit told once, on the resume")
 			s.Contains(heldIDs(again, allyID), "prone")
 			s.Equal(wounded, hitPointsOf(again, allyID), "the damage is not dealt again")
-			totals[name] = o.Conditions[0].Contest.Save.Result.Total
+			totals[name] = o.Statuses[0].Contest.Save.Result.Total
 		})
 	}
 	s.Equal(out.Posed.Ask.Total, totals["declined"], "declined, the frozen die stands")
@@ -173,7 +173,6 @@ func (s *StrikeCourierTestSuite) TestACastsStrikeGivesNothingOfItsOwn() {
 	stripped := m.statusStrikeDefinition()
 	s.Empty(stripped.Cast.Attack.OnHitStatuses)
 	s.Nil(stripped.Cast.Attack.OnHitSave)
-	s.Empty(stripped.Cast.Attack.OnHit)
 }
 
 // TestAnOnHitGivingThePathDoesNotCarryIsRefusedBeforeAnythingIsHeard: a

@@ -90,7 +90,7 @@ func (s *InformAttackTestSuite) scene(sight encounter.Sight, withFighter bool) *
 			Participation: everyoneParticipates{},
 			Sight:         sight,
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        standStillSheets{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},

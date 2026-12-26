@@ -43,7 +43,7 @@ func (s *BoundaryStatusesTestSuite) TestAKeptRecordsEndingTellsItsReceiversItsRe
 	s.Require().NoError(err)
 	reasons := map[string]string{}
 	for _, e := range out.Ended {
-		reasons[string(e.Address.MemberID)+" "+e.Address.ConditionRef] = e.Reason
+		reasons[string(e.Address.MemberID)+" "+e.Address.StatusRef] = e.Reason
 	}
 	s.Equal("ended", reasons[heroID+" "+ref("watch")], "an effect's End is told ended")
 }

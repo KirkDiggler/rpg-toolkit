@@ -33,17 +33,17 @@ func (s *GiveStatusStatusesTestSuite) TestAGrovelEndsAStatusThatEndsWhenProneIsG
 		World: s.scenes.world(), Participants: s.party(bowed.Resolved), Game: s.scenes.game,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
 		},
-	}, Member: heroID, CasterID: courierClericID, Word: wordGrovel, Source: *refs.Conditions.Commanded()})
+	}, Member: heroID, CasterID: courierClericID, Word: wordGrovel, Source: *refs.Statuses.Commanded()})
 	s.Require().NoError(err)
 
 	held := links(statusesOf(out.Resolved, heroID))
 	s.Contains(held, "prone", "she is prone, as a status")
 	s.NotContains(held, "bowed", "Bowed ended when prone was given")
 	s.Require().Len(out.Effects, 1)
-	s.Equal(ImposedStatus, out.Effects[0].Kind)
+	s.Equal(ImposedStatusGiven, out.Effects[0].Kind)
 	s.Equal(status.RefOf("prone").String(), out.Effects[0].Ref.String())
 	s.Require().Len(out.Resolved.ConcentrationBreaks, 1, "her hold's break is told once")
 	brk := out.Resolved.ConcentrationBreaks[0]

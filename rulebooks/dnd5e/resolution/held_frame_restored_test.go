@@ -32,7 +32,7 @@ func TestStrikeFailsWhenSightCannotBeAnswered(t *testing.T) {
 			Roller: roller}),
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: failingSight{},
-			Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{},
+			Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{},
 			Driver: passDriver{}, Roller: roller, Actors: Actors,
 		},
 	}, newSurface(events.NewEventBus()))

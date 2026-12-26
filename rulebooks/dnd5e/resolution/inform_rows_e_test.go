@@ -38,7 +38,7 @@ func (s *PreviewTestSuite) TestASanctuaryHeldByTheTargetIsARow() {
 	known := previewSeenStatus("sanctuary", "")
 	known.Given = fmt.Sprintf(`{%q:"cleric-1",%q:13}`, status.GiverHole, status.NumberCasterSaveDC)
 	for name, tc := range map[string]struct {
-		seen  encounter.SeenCondition
+		seen  encounter.SeenStatus
 		state generic.State
 		does  string
 	}{

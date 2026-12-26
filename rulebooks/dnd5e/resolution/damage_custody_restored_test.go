@@ -32,7 +32,7 @@ import (
 func custodyCapabilities() encounter.Capabilities {
 	return encounter.Capabilities{
 		Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
-		Driver: passDriver{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+		Driver: passDriver{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 		Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
 	}
 }

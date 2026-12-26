@@ -31,7 +31,7 @@ func (s *FrameTestSuite) resolveHelpedCamp(strike *StrikeInput) (*Output, error)
 		Machine: NewStrike(strike),
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
-			Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{},
+			Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{},
 			Driver: passDriver{}, Roller: strike.Roller, Actors: Actors,
 		},
 	}, newSurface(events.NewEventBus()))
@@ -51,7 +51,7 @@ func (s *FrameTestSuite) TestMonkUnarmedHitRollsItsDamageDieOnce() {
 		Machine:      NewStrike(&StrikeInput{AttackerID: heroID, TargetID: wolfID, Definition: definition, Roller: roller}),
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
-			Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{},
+			Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{},
 			Driver: passDriver{}, Roller: roller, Actors: Actors,
 		},
 	})
@@ -90,7 +90,7 @@ func (s *FrameTestSuite) TestCancelledAdvantageIsKnownFalseInTheExecutionFrame()
 	out, err := s.resolveHelpedCamp(&StrikeInput{
 		AttackerID: holdOutRogue, TargetID: holdOutChief, Definition: dagger(), Roller: roller,
 		Imposed: []dnd5eEvents.AttackModifierSource{{
-			SourceRef: refs.Conditions.Prone(), SourceID: holdOutRogue, Reason: "imposed for the test",
+			SourceRef: refs.Statuses.Prone(), SourceID: holdOutRogue, Reason: "imposed for the test",
 		}},
 	})
 	s.Require().NoError(err)

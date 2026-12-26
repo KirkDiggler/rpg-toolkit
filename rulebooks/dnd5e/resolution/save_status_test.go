@@ -13,7 +13,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -374,18 +373,6 @@ func (s *SaveCourierTestSuite) TestAContestHearsTheSaversStatusesAndNotTheInstig
 	s.Require().Len(outcome.Imposed, 1)
 	s.Equal(ImposedDamage, outcome.Imposed[0].Kind)
 	s.Equal(4, outcome.Imposed[0].Amount, "2d8 at 4 each is 8, halved by the saver's rage")
-}
-
-func (s *SaveCourierTestSuite) TestAContestOverStatusesRefusesACondition() {
-	machine := NewContest(&ContestInput{
-		Gate:        mockeryGate(),
-		SaverID:     heroID,
-		Application: combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()},
-		Roller:      &d20Script{d20s: []int{3}},
-	})
-	out, err := s.h.resolve(machine, s.h.member(heroID, status.Data{ID: "blessed"}))
-	s.Require().ErrorIs(err, ErrStatusesUnheard)
-	s.Nil(out)
 }
 
 // TestABystandersStatusChangesNoSave: what another creature holds is not

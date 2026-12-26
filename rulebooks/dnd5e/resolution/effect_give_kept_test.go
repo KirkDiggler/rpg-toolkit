@@ -111,7 +111,7 @@ func (s *EffectGiveRoundsTestSuite) TestAThingsKeptStatusIsAppliedOnceToItsUser(
 	s.Require().True(ok)
 	var applied []string
 	for _, e := range outcome.Effects {
-		if e.Kind == EffectStatusApplied {
+		if e.Kind == EffectStatusGiven {
 			applied = append(applied, e.TargetID+" "+e.Ref)
 		}
 	}

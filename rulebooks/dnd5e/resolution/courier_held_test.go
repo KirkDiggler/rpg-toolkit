@@ -82,7 +82,7 @@ func (s *CourierHeldTestSuite) resolve(machine Machine, game *status.Game, cast 
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -140,9 +140,9 @@ func (s *CourierHeldTestSuite) TestNoGameIsRefusedWhenStatusesAreHeld() {
 // ([character.ErrHoldsCondition]), naming the holder and the
 // blob's ref.
 func (s *CourierHeldTestSuite) TestACallWithAConditionBlobIsRefused() {
-	legacy := savedWithConditions(s.T(), s.hero(), legacyBlob(refs.Conditions.SneakAttack()))
+	legacy := savedWithConditions(s.T(), s.hero(), legacyBlob(refs.Statuses.SneakAttack()))
 	_, err := s.resolve(&heldProbe{}, s.game, Participant{Character: legacy})
 	s.Require().ErrorIs(err, character.ErrHoldsCondition, "the root's strict load refuses it first")
 	s.ErrorContains(err, heroID)
-	s.ErrorContains(err, refs.Conditions.SneakAttack().String())
+	s.ErrorContains(err, refs.Statuses.SneakAttack().String())
 }

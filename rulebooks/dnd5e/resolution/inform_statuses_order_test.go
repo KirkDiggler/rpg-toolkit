@@ -68,7 +68,7 @@ func (s *PreviewTestSuite) TestTheTargetsOfferLeavesTheModeUnsettled() {
 		s.given("helped", "help-1", map[string]any{status.GiverHole: informFighter}),
 		s.given("keen", "", nil),
 	)
-	seenHolding := func(held ...encounter.SeenCondition) *InformAttackOutput {
+	seenHolding := func(held ...encounter.SeenStatus) *InformAttackOutput {
 		return s.inform(s.scene(everyoneSeesTheWholeMap{}, true, previewSeen{
 			informGoblin1: held, informGoblin2: {}, informFighter: {},
 		}), actor, informGoblin1)

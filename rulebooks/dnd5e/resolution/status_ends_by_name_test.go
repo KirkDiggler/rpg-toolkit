@@ -22,5 +22,5 @@ func (s *GiveStatusTestSuite) TestRageEndingAtARestIsToldAsItWas() {
 
 	s.Require().Len(out.Ended, 1)
 	s.Equal("Raging", out.Ended[0].Name)
-	s.Equal(status.RefOf("raging").String(), out.Ended[0].Address.ConditionRef)
+	s.Equal(status.RefOf("raging").String(), out.Ended[0].Address.StatusRef)
 }

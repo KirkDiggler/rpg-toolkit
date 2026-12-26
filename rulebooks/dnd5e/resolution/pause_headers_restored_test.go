@@ -65,7 +65,7 @@ func strikeAtTheStorm(t *testing.T, machine Machine) *Output {
 		Machine:      machine,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
-			Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Driver: passDriver{},
+			Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Driver: passDriver{},
 			Roller: dice.NewRoller(), Actors: Actors,
 		},
 	}, newSurface(events.NewEventBus()))

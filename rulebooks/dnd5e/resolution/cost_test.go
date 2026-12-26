@@ -21,7 +21,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
@@ -150,7 +149,7 @@ func (s *CostTestSuite) world() encounter.EncounterData {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -235,7 +234,7 @@ func (s *CostTestSuite) swing(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -262,7 +261,7 @@ func (s *CostTestSuite) declare(hero *character.Data, cost *Cost) (*Output, erro
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -300,7 +299,7 @@ func (s *CostTestSuite) TestStartFailurePaysNothing() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -342,10 +341,9 @@ func (s *CostTestSuite) TestAnActorWhoCannotPayPreflightsButNeverExecutes() {
 	s.Require().Contains(err.Error(), string(combat.CapacityAttack), "and what they were short of")
 }
 
-// A recurring on-hit gate is structurally valid shared data, but an on-hit
-// condition rider is not carried on the statuses path (a hit gives
-// OnHitStatuses). Strike must refuse it during its own Start, before the
-// door spends or any attack phase can mutate a participant.
+// A recurring on-hit save is refused by the declaration (an on-hit save is
+// made once). Strike must refuse it during its own Start, before the door
+// spends or any attack phase can mutate a participant.
 func (s *CostTestSuite) TestARecurringOnHitGateFailsBeforePaymentDiceOrMutation() {
 	hero := s.hero(s.economy(1, bankedAttacks))
 	definition, err := character.AssembleAttack(s.load(hero), &character.AssembleAttackInput{
@@ -355,10 +353,8 @@ func (s *CostTestSuite) TestARecurringOnHitGateFailsBeforePaymentDiceOrMutation(
 
 	gate := saves.NewSaveGate(abilities.STR, 11)
 	gate.Recurrence = saves.RecurrenceEndOfTurn
-	definition.Attack.OnHit = append(definition.Attack.OnHit, combatActions.ConditionApplication{
-		Ref:  *refs.Conditions.Prone(),
-		Save: gate,
-	})
+	definition.Attack.OnHitStatuses = append(definition.Attack.OnHitStatuses, combatActions.StatusGiving{ID: "prone"})
+	definition.Attack.OnHitSave = gate
 
 	roller := &actionRoller{singles: []int{15}, damage: [][]int{{4}}}
 	machine := NewStrike(&StrikeInput{
@@ -388,37 +384,30 @@ func (s *CostTestSuite) TestARecurringOnHitGateFailsBeforePaymentDiceOrMutation(
 			Sight:         everyoneSeesTheWholeMap{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
 	})
 
-	s.Require().ErrorIs(err, ErrStatusesUnheard)
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.Require().ErrorContains(err, "must be made once")
 	s.Require().Nil(out)
 	s.Zero(roller.calls, "outer strike preflight refuses before attack or damage dice")
 	s.Zero(applyDamageCalls, "outer strike preflight refuses before target application")
 
-	s.Require().NotNil(machine.cast)
-	loadedHero, ok := machine.cast.Character(heroID)
-	s.Require().True(ok)
-	s.Equal(bankedAttacks, loadedHero.CapacityLeft(combat.CapacityAttack),
-		"outer strike preflight refuses before payment")
-	loadedWolf, ok := machine.cast.Monster(wolfID)
-	s.Require().True(ok)
-	s.Equal(wolf.HitPoints, loadedWolf.ToData().HitPoints,
-		"outer strike preflight leaves the target unchanged")
+	s.Nil(machine.cast, "refused by the declaration before the cast is even loaded: nothing paid, nothing touched")
 }
 
-// HALF OF A RIDER MEANS NOTHING, and the refusal lands at the DECLARATION
+// HALF OF A STATUS MEANS NOTHING, and the refusal lands at the DECLARATION
 // rather than at this module's gate check.
 //
-// An on-hit rider IS a condition: a save that "halves" it would have to produce
-// a smaller prone, which is not a thing. ConditionApplication.Validate refuses
-// that combination, and Strike.Start runs Definition.Validate before it ever
-// reaches its own refusal of a condition rider — so a Half rider cannot get
-// that far, even when the machine is built directly as this does, skipping
-// the door. That is why this asserts the declaration's reason.
+// An on-hit save gates statuses: a save that "halves" one would have to give
+// a smaller prone, which is not a thing. The attack's declaration refuses
+// that combination, and Strike.Start runs Definition.Validate first — so a
+// Half save cannot get further, even when the machine is built directly as
+// this does, skipping the door. That is why this asserts the declaration's
+// reason.
 func (s *CostTestSuite) TestAHalfOnHitRiderFailsBeforePaymentDiceOrMutation() {
 	hero := s.hero(s.economy(1, bankedAttacks))
 	definition, err := character.AssembleAttack(s.load(hero), &character.AssembleAttackInput{
@@ -428,10 +417,8 @@ func (s *CostTestSuite) TestAHalfOnHitRiderFailsBeforePaymentDiceOrMutation() {
 
 	gate := saves.NewSaveGate(abilities.STR, 11)
 	gate.OnSuccess = saves.Half
-	definition.Attack.OnHit = append(definition.Attack.OnHit, combatActions.ConditionApplication{
-		Ref:  *refs.Conditions.Prone(),
-		Save: gate,
-	})
+	definition.Attack.OnHitStatuses = append(definition.Attack.OnHitStatuses, combatActions.StatusGiving{ID: "prone"})
+	definition.Attack.OnHitSave = gate
 
 	roller := &actionRoller{singles: []int{15}, damage: [][]int{{4}}}
 	machine := NewStrike(&StrikeInput{
@@ -454,14 +441,14 @@ func (s *CostTestSuite) TestAHalfOnHitRiderFailsBeforePaymentDiceOrMutation() {
 			Sight:         everyoneSeesTheWholeMap{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
 	})
 
 	s.Require().ErrorIs(err, ErrBadAction)
-	s.Require().Contains(err.Error(), "must negate the condition on success",
+	s.Require().Contains(err.Error(), "must negate the statuses on success",
 		"and the reason names what half had nothing to halve")
 	s.Require().Nil(out)
 	s.Zero(roller.calls, "the preflight refuses before attack or damage dice")
@@ -685,7 +672,7 @@ func (s *CostTestSuite) TestAMalformedCostIsRefusedBeforeTheWorldIsLoaded() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,

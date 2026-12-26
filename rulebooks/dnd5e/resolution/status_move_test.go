@@ -72,7 +72,7 @@ func (s *MoveStatusTestSuite) member(id string, saved ...status.Data) Participan
 func (s *MoveStatusTestSuite) capabilities() encounter.Capabilities {
 	return encounter.Capabilities{
 		Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-		Sight: s.sight, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+		Sight: s.sight, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 		Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
 	}
 }
@@ -89,7 +89,7 @@ func (s *MoveStatusTestSuite) stepWorld() encounter.EncounterData {
 		Endings: []encounter.EndingInput{{Key: "done", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{},
 			Actors: encounter.Actors{Striker: noAttacksExpected{}, Mover: encounter.RefusingMover{}, Announcer: quietAnnouncer{}},
 		},
@@ -158,8 +158,8 @@ func (s *MoveStatusTestSuite) TestLeavingReachOffersTheOpportunityAttack() {
 	got := moved.Reactions[0]
 	s.Equal(allyID, got.ReactorID)
 	s.Equal(heroID, got.Against)
-	s.Equal(status.RefOf("opportunity_attack").String(), got.ConditionRef)
-	s.Equal("Opportunity Attack", got.ConditionName)
+	s.Equal(status.RefOf("opportunity_attack").String(), got.StatusRef)
+	s.Equal("Opportunity Attack", got.StatusName)
 	s.Equal(allyID, got.Struck.AttackerID, "the strike ran")
 	s.Equal(heroID, got.Struck.TargetID)
 	s.Positive(got.Struck.Total)
@@ -314,7 +314,7 @@ func (s *MoveStatusTestSuite) TestStandingUpEndsProne() {
 	s.Equal(StandUpOutcome{Member: heroID}, out.Outcome)
 	s.Require().Len(out.Ended, 1)
 	s.Equal(encounter.MemberID(heroID), out.Ended[0].Address.MemberID)
-	s.Equal(status.RefOf("prone").String(), out.Ended[0].Address.ConditionRef)
+	s.Equal(status.RefOf("prone").String(), out.Ended[0].Address.StatusRef)
 	s.Equal(string(status.ReasonStoodUp), out.Ended[0].Reason)
 	for _, ch := range out.DirtyCharacters {
 		if ch.ID == heroID {

@@ -162,7 +162,7 @@ type givenRecord struct {
 	// Replaced are the copies this giving replaced and the holder holds
 	// again in their place ([courier.renew]): no ending of the call's
 	// ([courier.endedResults]), they are told beside the giving, ahead of
-	// it, with the reason [ConditionReplacedReason] ([appliedStatuses]).
+	// it, with the reason [generic.Replaced] ([appliedStatuses]).
 	Replaced []goneRecord
 }
 
@@ -835,11 +835,11 @@ func (c *courier) placesEnded() []PlaceEnded {
 func (g goneRecord) removal() encounter.ActivationResult {
 	giver, given := g.removedGiving()
 	return encounter.ActivationResult{
-		Kind: encounter.ResultConditionRemoved,
-		Address: &encounter.ConditionAddress{
+		Kind: encounter.ResultStatusEnded,
+		Address: &encounter.StatusAddress{
 			MemberID: encounter.MemberID(g.Holder),
-			ConditionKey: encounter.ConditionKey{
-				ConditionRef: status.RefOf(g.Gone.Status).String(), SourceID: g.Gone.Link,
+			StatusKey: encounter.StatusKey{
+				StatusRef: status.RefOf(g.Gone.Status).String(), Link: g.Gone.Link,
 			},
 		},
 		Name:   g.Title,

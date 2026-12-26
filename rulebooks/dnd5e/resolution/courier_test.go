@@ -161,7 +161,7 @@ func (s *courierScenes) world() encounter.EncounterData {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -192,7 +192,7 @@ func (s *courierScenes) resolveWith(machine Machine, roller dice.Roller, cast ..
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        roller,
 			Actors:        Actors,
@@ -249,7 +249,7 @@ func breakRemoved(out *Output) [][3]string {
 	var got [][3]string
 	for _, b := range out.ConcentrationBreaks {
 		for _, e := range b.Removed {
-			got = append(got, [3]string{string(e.Address.MemberID), e.Address.ConditionRef, e.Reason})
+			got = append(got, [3]string{string(e.Address.MemberID), e.Address.StatusRef, e.Reason})
 		}
 	}
 	return got
@@ -259,7 +259,7 @@ func breakRemoved(out *Output) [][3]string {
 // reason.
 func endedHas(out *Output, member, ref string) bool {
 	for _, e := range out.Ended {
-		if string(e.Address.MemberID) == member && e.Address.ConditionRef == ref {
+		if string(e.Address.MemberID) == member && e.Address.StatusRef == ref {
 			return true
 		}
 	}
@@ -269,7 +269,7 @@ func endedHas(out *Output, member, ref string) bool {
 func endedReasons(out *Output) [][3]string {
 	var got [][3]string
 	for _, e := range out.Ended {
-		got = append(got, [3]string{string(e.Address.MemberID), e.Address.ConditionRef, e.Reason})
+		got = append(got, [3]string{string(e.Address.MemberID), e.Address.StatusRef, e.Reason})
 	}
 	return got
 }
@@ -428,7 +428,7 @@ func (s *CourierTestSuite) TestEndEveryone() {
 	ref := status.RefOf("bound").String()
 	s.Equal([][3]string{{allyID, ref, "ended"}, {courierClericID, ref, "ended"}, {heroID, ref, "ended"}}, endedReasons(out))
 	s.Equal([]status.Data{{ID: "ender"}}, statusesOf(out, heroID))
-	s.Equal("L", out.Ended[0].Address.SourceID, "the link is the ended address's source")
+	s.Equal("L", out.Ended[0].Address.Link, "the link is the ended address's source")
 }
 
 func (s *CourierTestSuite) TestAResultFiresAtTheStatusThatAsked() {

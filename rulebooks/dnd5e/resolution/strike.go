@@ -111,8 +111,8 @@ type StrikeOutcome struct {
 	// a multiplier factor. Empty on a miss.
 	DamageComponents []dnd5eEvents.DamageComponent
 
-	// Conditions records each declared on-hit application in declaration order.
-	Conditions []ConditionOutcome
+	// Statuses records each on-hit status giving in declaration order.
+	Statuses []OnHitStatusOutcome `json:"statuses,omitempty"`
 
 	// Continued marks the half of a strike reported after a post-hit pause:
 	// AttackerID and TargetID are set, with what came after the hit (the
@@ -134,13 +134,13 @@ type StrikeOutcome struct {
 	Warded *WardOutcome
 }
 
-// ConditionOutcome records whether one declared on-hit condition landed.
-type ConditionOutcome struct {
+// OnHitStatusOutcome records whether one on-hit status giving was given.
+type OnHitStatusOutcome struct {
 	// Imposed preserves authoritative application and replacement addresses.
 	Imposed []ImposedEffect `json:"imposed,omitempty"`
 	Ref     core.Ref        `json:"ref"`
 	Contest *ContestOutcome `json:"contest,omitempty"`
-	Applied bool            `json:"applied"`
+	Given   bool            `json:"given"`
 }
 
 func (StrikeOutcome) isOutcome() {}
@@ -291,7 +291,7 @@ func (m *strikeMachine) reported() StrikeOutcome {
 	out := m.outcome
 	if m.status != nil && m.status.continued {
 		out = StrikeOutcome{Continued: true, AttackerID: m.outcome.AttackerID, TargetID: m.outcome.TargetID,
-			Conditions: m.outcome.Conditions}
+			Statuses: m.outcome.Statuses}
 	}
 	out.Folded.Frame = contributions.Frame{}
 	if m.cast != nil && m.cast.courier != nil {

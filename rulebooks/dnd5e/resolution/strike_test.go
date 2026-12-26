@@ -20,7 +20,6 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -77,7 +76,7 @@ func actionWorld(t *testing.T, targetX float64) encounter.EncounterData {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -120,7 +119,7 @@ func resolveActionDefinition(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),
@@ -148,7 +147,7 @@ func resolveActionDefinitionAgainstMonster(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -174,7 +173,7 @@ func resolveActionDefinitionAgainstMonster(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),
@@ -209,7 +208,7 @@ func TestAttackRequiresItsRollerDuringPurePreflight(t *testing.T) {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),
@@ -241,7 +240,7 @@ func TestBaneAttackUsesOneSelectedContributionAndRecordsCalculation(t *testing.T
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
@@ -277,7 +276,7 @@ func TestBaneWithAdvantageRollsTwoD20FacesAndOneD4(t *testing.T) {
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
@@ -380,25 +379,13 @@ func TestConditionDeclarationsApplyInOrder(t *testing.T) {
 
 	require.NoError(t, err)
 	outcome := out.Outcome.(StrikeOutcome)
-	require.Len(t, outcome.Conditions, 2)
-	require.Equal(t, status.RefOf("prone"), &outcome.Conditions[0].Ref)
-	require.True(t, outcome.Conditions[0].Applied)
-	require.Nil(t, outcome.Conditions[0].Contest)
-	require.Equal(t, status.RefOf("disengaging"), &outcome.Conditions[1].Ref)
-	require.True(t, outcome.Conditions[1].Applied)
-	require.Nil(t, outcome.Conditions[1].Contest)
-}
-
-func TestAConditionRiderIsRefusedOnStatuses(t *testing.T) {
-	definition := validMeleeDefinition()
-	definition.Attack.OnHit = []combatActions.ConditionApplication{{Ref: *refs.Conditions.Prone()}}
-	roller := &actionRoller{singles: []int{20}, damage: [][]int{{3}}}
-
-	out, err := resolveActionDefinition(t, definition, 2, roller)
-
-	require.ErrorIs(t, err, ErrStatusesUnheard, "a condition rider would put a condition blob on a cast holding statuses")
-	require.Nil(t, out)
-	require.Zero(t, roller.calls, "refused before a die is rolled")
+	require.Len(t, outcome.Statuses, 2)
+	require.Equal(t, status.RefOf("prone"), &outcome.Statuses[0].Ref)
+	require.True(t, outcome.Statuses[0].Given)
+	require.Nil(t, outcome.Statuses[0].Contest)
+	require.Equal(t, status.RefOf("disengaging"), &outcome.Statuses[1].Ref)
+	require.True(t, outcome.Statuses[1].Given)
+	require.Nil(t, outcome.Statuses[1].Contest)
 }
 
 func TestConditionOnlyAttackSkipsDamageAndStillApplies(t *testing.T) {
@@ -412,8 +399,8 @@ func TestConditionOnlyAttackSkipsDamageAndStillApplies(t *testing.T) {
 	require.NoError(t, err)
 	outcome := out.Outcome.(StrikeOutcome)
 	require.Zero(t, outcome.Damage)
-	require.Len(t, outcome.Conditions, 1)
-	require.True(t, outcome.Conditions[0].Applied)
+	require.Len(t, outcome.Statuses, 1)
+	require.True(t, outcome.Statuses[0].Given)
 }
 
 func TestAutomaticConditionPersistsOnAMonsterTarget(t *testing.T) {
@@ -425,8 +412,8 @@ func TestAutomaticConditionPersistsOnAMonsterTarget(t *testing.T) {
 
 	require.NoError(t, err)
 	outcome := out.Outcome.(StrikeOutcome)
-	require.Len(t, outcome.Conditions, 1)
-	require.True(t, outcome.Conditions[0].Applied)
+	require.Len(t, outcome.Statuses, 1)
+	require.True(t, outcome.Statuses[0].Given)
 	require.Len(t, out.DirtyMonsters, 1)
 	require.Equal(t, secondWolfID, out.DirtyMonsters[0].ID)
 	// What was written back is the status this strike gave, last, and no
@@ -612,7 +599,7 @@ func resolveStrikeAgainstDeathSaveTarget(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),

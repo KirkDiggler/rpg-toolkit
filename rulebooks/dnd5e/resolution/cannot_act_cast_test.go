@@ -41,7 +41,7 @@ func (s *CastStatusTestSuite) castPriced(app string, cast ...Participant) (*Outp
 		Cost: &Cost{PayerID: courierClericID, Profile: d.Cost, SpellTurn: "turn-1"},
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
 		},
 	})

@@ -32,16 +32,16 @@ func (s *FrameTestSuite) TestInformationFrameHeldFromSightingsOnly() {
 		Observed: &encounter.ObservedContextOutput{
 			Observer: holdOutRogue,
 			Members: []encounter.ObservedContextMember{
-				{ID: holdOutScout, Conditions: &encounter.ConditionSet{Conditions: []encounter.SeenCondition{
-					{ConditionKey: encounter.ConditionKey{ConditionRef: refs.Conditions.FaerieFire().String(), SourceID: heldCaster}},
+				{ID: holdOutScout, Statuses: &encounter.StatusSet{Statuses: []encounter.SeenStatus{
+					{StatusKey: encounter.StatusKey{StatusRef: refs.Statuses.FaerieFire().String(), Link: heldCaster}},
 				}}},
 				{ID: holdOutChief},
-				{ID: holdOutAlly, Conditions: &encounter.ConditionSet{}},
+				{ID: holdOutAlly, Statuses: &encounter.StatusSet{}},
 			},
 		},
 		Attack:           dagger().Attack,
 		Target:           holdOutScout,
-		ActorHeld:        []contributions.HeldCondition{{Ref: refs.Conditions.Prone().String()}},
+		ActorHeld:        []contributions.HeldStatus{{Ref: refs.Statuses.Prone().String()}},
 		ActorClassLevels: contributions.KnownClassLevels(),
 	})
 	s.Require().NoError(err)
@@ -49,7 +49,7 @@ func (s *FrameTestSuite) TestInformationFrameHeldFromSightingsOnly() {
 
 	scout, known := frame.HeldBy(holdOutScout)
 	s.True(known, "a sighting that observed conditions lists its member")
-	s.Equal([]contributions.HeldCondition{{Ref: refs.Conditions.FaerieFire().String(), SourceID: heldCaster}}, scout)
+	s.Equal([]contributions.HeldStatus{{Ref: refs.Statuses.FaerieFire().String(), SourceID: heldCaster}}, scout)
 
 	_, known = frame.HeldBy(holdOutChief)
 	s.False(known, "a sighting that observed no conditions is unknown, not empty")
@@ -63,7 +63,7 @@ func (s *FrameTestSuite) TestInformationFrameHeldFromSightingsOnly() {
 
 	actor, known := frame.HeldBy(holdOutRogue)
 	s.True(known, "the actor's own holdings are known from its own sheet")
-	s.Equal([]contributions.HeldCondition{{Ref: refs.Conditions.Prone().String()}}, actor)
+	s.Equal([]contributions.HeldStatus{{Ref: refs.Statuses.Prone().String()}}, actor)
 }
 
 func (s *FrameTestSuite) TestInformationFrameSeesOnlyObserverToSighted() {

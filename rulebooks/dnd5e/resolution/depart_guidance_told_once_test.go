@@ -30,13 +30,13 @@ func (s *CastStatusTestSuite) TestGuidanceEndsWithOneReasonWhoeverLeaves() {
 			s.Require().NoError(err)
 			reasons := map[string]bool{}
 			for _, e := range left.Ended {
-				if string(e.Address.MemberID) == heroID && e.Address.ConditionRef == ref("guided") {
+				if string(e.Address.MemberID) == heroID && e.Address.StatusRef == ref("guided") {
 					reasons[e.Reason] = true
 				}
 			}
 			s.Require().Len(left.ConcentrationBreaks, 1)
 			for _, e := range left.ConcentrationBreaks[0].Removed {
-				if string(e.Address.MemberID) == heroID && e.Address.ConditionRef == ref("guided") {
+				if string(e.Address.MemberID) == heroID && e.Address.StatusRef == ref("guided") {
 					reasons[e.Reason] = true
 				}
 			}

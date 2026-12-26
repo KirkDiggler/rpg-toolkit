@@ -23,7 +23,7 @@ func rowIDs(rows []status.Row) []string {
 // Dexterity saves). The untargeted list shows both as not bearing, saying
 // what they do and to what; a candidate's list is the swing's alone.
 func (s *PreviewTestSuite) TestWhatDodgingCarriesBeyondTheSwingIsShownWithNoTargetOnly() {
-	dodging := refs.Conditions.Dodging().ID
+	dodging := refs.Statuses.Dodging().ID
 	actor := s.rogue(s.given(dodging, "", nil))
 	out := s.inform(s.scene(everyoneSeesTheWholeMap{}, false, nil), actor, informGoblin1)
 

@@ -72,7 +72,7 @@ func (s *ContestDamageTestSuite) hurtHolding(game *status.Game, held status.Data
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
 			Sight: everyoneSeesTheWholeMap{}, Roller: roller, Equipment: noHandsAreObserved{},
-			Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Actors: Actors,
+			HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Actors: Actors,
 		},
 	})
 	s.Require().NoError(err)

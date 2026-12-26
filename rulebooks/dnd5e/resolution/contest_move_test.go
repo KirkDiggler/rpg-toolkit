@@ -292,7 +292,7 @@ func (s *ContestMoveTestSuite) resolveOnBus(
 			Sight:         everyoneSeesTheWholeMap{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},

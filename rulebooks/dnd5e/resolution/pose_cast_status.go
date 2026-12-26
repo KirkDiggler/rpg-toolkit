@@ -253,7 +253,7 @@ func frozenCastLink(m *castMachine, f frozenCastStatus) error {
 	}
 	for _, t := range f.Outcome.Targets {
 		for _, a := range t.Applied {
-			if a.Kind == ImposedStatus && a.Address.Link != f.Link {
+			if a.Kind == ImposedStatusGiven && a.Address.Link != f.Link {
 				return fmt.Errorf("%w: the cast landed %s under link %q and was frozen under %q",
 					ErrBadFrozen, a.Address.Status, a.Address.Link, f.Link)
 			}

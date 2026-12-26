@@ -77,7 +77,7 @@ func (s *TargetStepTestSuite) strike(
 			Sight:         everyoneSeesTheWholeMap{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
@@ -190,7 +190,7 @@ func (s *TargetStepTestSuite) TestAMadeSaveHalvesBeforeTheResistance() {
 	lines, total := s.shapeOf(fold.dealt(outcome).Components)
 	s.Equal([]traceLine{
 		{Role: "dealt", DamageType: damage.Slashing, Amount: 9},
-		{Role: halvedBySaveLabel, Rule: refs.Conditions.Prone().String(), DamageType: damage.Slashing, Amount: -5},
+		{Role: halvedBySaveLabel, Rule: refs.Statuses.Prone().String(), DamageType: damage.Slashing, Amount: -5},
 		{Role: "resisted", Rule: status.RefOf("raging").String(), DamageType: damage.Slashing, Amount: -2},
 	}, lines)
 	s.Equal(2, total)
@@ -253,7 +253,7 @@ func (s *TargetStepTestSuite) incomingHandler(
 func resistance() dnd5eEvents.DamageMultiplier {
 	return dnd5eEvents.DamageMultiplier{
 		Category:   dnd5eEvents.DamageSourceStatus,
-		Source:     dnd5eEvents.RollSource{Ref: refs.Conditions.Raging(), Name: "Raging", SourceID: heroID},
+		Source:     dnd5eEvents.RollSource{Ref: refs.Statuses.Raging(), Name: "Raging", SourceID: heroID},
 		DamageType: damage.Slashing,
 		Factor:     dnd5eEvents.DamageFactorResistance,
 	}
@@ -263,7 +263,7 @@ func resistance() dnd5eEvents.DamageMultiplier {
 func reduction(amount int) dnd5eEvents.DamageReduction {
 	return dnd5eEvents.DamageReduction{
 		Category:   dnd5eEvents.DamageSourceStatus,
-		Source:     dnd5eEvents.RollSource{Ref: refs.Conditions.Raging(), Name: "Raging", SourceID: heroID},
+		Source:     dnd5eEvents.RollSource{Ref: refs.Statuses.Raging(), Name: "Raging", SourceID: heroID},
 		DamageType: damage.Slashing,
 		Modifier:   amount,
 	}
@@ -298,7 +298,7 @@ func (s *TargetStepTestSuite) TestAReductionFloorsItsTypeAtZero() {
 	s.Require().NoError(err)
 
 	lines, total := s.shapeOf(received.Trace)
-	raging := refs.Conditions.Raging().String()
+	raging := refs.Statuses.Raging().String()
 	s.Equal([]traceLine{
 		{Role: "dealt", DamageType: damage.Slashing, Amount: 6},
 		{Role: reducedLabel, Rule: raging, DamageType: damage.Slashing, Amount: -10},
@@ -323,7 +323,7 @@ func (s *TargetStepTestSuite) TestAReductionIsALineOfItsOwn() {
 	lines, total := s.shapeOf(received.Trace)
 	s.Equal([]traceLine{
 		{Role: "dealt", DamageType: damage.Slashing, Amount: 6},
-		{Role: reducedLabel, Rule: refs.Conditions.Raging().String(), DamageType: damage.Slashing, Amount: -2},
+		{Role: reducedLabel, Rule: refs.Statuses.Raging().String(), DamageType: damage.Slashing, Amount: -2},
 	}, lines)
 	s.Equal(4, total)
 	s.Equal(4, received.Applied.TotalDamage)

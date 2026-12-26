@@ -35,7 +35,7 @@ func fogCloudArea(casterID string) encounter.SightAreaData {
 func (s *ConcentrationTestSuite) noSheetHoldsTheFog(out *Output) {
 	s.T().Helper()
 	s.Require().NotEmpty(out.DirtyCharacters, "the caster's sheet comes back")
-	fog := []string{status.FogCloudID, refs.Conditions.InFog().ID}
+	fog := []string{status.FogCloudID, "in_fog"} // in_fog: the retired membership id, which no ref names any more
 	for _, data := range out.DirtyCharacters {
 		for _, held := range data.Statuses {
 			s.NotContains(fog, held.ID, "%s records no fog: the place holds it", data.ID)
@@ -77,7 +77,7 @@ func (s *ConcentrationTestSuite) TestAFogCloudReportsOneOpenedAreaAndWritesNoShe
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,

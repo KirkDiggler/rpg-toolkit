@@ -74,7 +74,7 @@ func (s *CastActionTestSuite) TestStabilizationDeliveryAndRefusal() {
 			definition := stabilizationDefinition()
 			machine, err := NewAction(&ActionInput{Definition: definition, AttackerID: bardID, TargetIDs: []string{targetID}, Roller: roll})
 			s.Require().NoError(err)
-			out, err := Resolve(s.ctx, &Input{Game: rulebookGame(), World: world, Participants: participants, Machine: machine, Cost: castCost(), Capabilities: encounter.Capabilities{Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Roller: roll, Actors: Actors}})
+			out, err := Resolve(s.ctx, &Input{Game: rulebookGame(), World: world, Participants: participants, Machine: machine, Cost: castCost(), Capabilities: encounter.Capabilities{Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Roller: roll, Actors: Actors}})
 			after, marshalErr := json.Marshal(participants)
 			s.Require().NoError(marshalErr)
 			s.JSONEq(string(before), string(after), "the caller's persisted inputs remain untouched")

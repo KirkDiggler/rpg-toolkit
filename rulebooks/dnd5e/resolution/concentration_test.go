@@ -94,7 +94,7 @@ func (s *ConcentrationTestSuite) strike(
 			Sight:         everyoneSeesTheWholeMap{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
@@ -150,7 +150,7 @@ func (s *ConcentrationTestSuite) resolveCast(
 			Sight:         everyoneSeesTheWholeMap{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
@@ -194,7 +194,7 @@ func TestTheMirrorCarriesTheKeepRecord(t *testing.T) {
 		Ref: refs.Spells.SacredFlame(), Name: "Sacred Flame", SourceID: "bard-1",
 	}
 	poisoned := dnd5eEvents.RollSource{
-		Ref: refs.Conditions.Poisoned(), Name: "Poisoned", Label: "condition", SourceID: "bard-1",
+		Ref: refs.Statuses.Poisoned(), Name: "Poisoned", Label: "condition", SourceID: "bard-1",
 	}
 	modifier := 2
 	calculation := dnd5eEvents.NewRollCalculation([]dnd5eEvents.RollComponent{
@@ -223,7 +223,7 @@ func TestTheMirrorCarriesTheKeepRecord(t *testing.T) {
 	require.Equal(t, encounter.KeepDisadvantage, keep.Rule)
 	require.Len(t, keep.Imposed, 1)
 	require.Equal(t, "Poisoned", keep.Imposed[0].Name)
-	require.Equal(t, refs.Conditions.Poisoned().String(), keep.Imposed[0].Ref,
+	require.Equal(t, refs.Statuses.Poisoned().String(), keep.Imposed[0].Ref,
 		"the ref crosses as its canonical string, like every other ref here")
 	require.Equal(t, "condition", keep.Imposed[0].Label)
 	require.Equal(t, "bard-1", keep.Imposed[0].SourceID)

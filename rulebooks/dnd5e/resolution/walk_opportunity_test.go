@@ -58,7 +58,7 @@ func (s *WalkTestSuite) TestAFinalizedFightersOpportunityAttackIsOfferedAndResol
 		Machine:      machine,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: s.roller, Actors: Actors,
 		},
 	})
@@ -73,7 +73,7 @@ func (s *WalkTestSuite) TestAFinalizedFightersOpportunityAttackIsOfferedAndResol
 	got := moved.Reactions[0]
 	s.Equal(walkFighterID, got.ReactorID)
 	s.Equal(walkSkeletonID, got.Against)
-	s.Equal(status.RefOf("opportunity_attack").String(), got.ConditionRef)
+	s.Equal(status.RefOf("opportunity_attack").String(), got.StatusRef)
 	s.True(got.Struck.Hit)
 	s.Equal(20, got.Struck.Damage, "(5 + 3 + 2) doubled by the skeleton's vulnerability")
 

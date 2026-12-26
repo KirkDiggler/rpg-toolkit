@@ -4,20 +4,17 @@
 package resolution
 
 import (
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 )
 
-// statusOnlyBladeWard is Blade Ward as the flipped root declares it: its
-// one effect gives the blade_ward status and names no condition.
+// statusOnlyBladeWard is Blade Ward as the root declares it: its one
+// effect gives the blade_ward status (a cast effect gives only a status).
 func (s *CastStatusTestSuite) statusOnlyBladeWard() *ActionInput {
 	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.BladeWard, SpellSaveDC: castStatusDC, SpellAttackBonus: 5})
 	s.Require().NotNil(d)
 	s.Require().Len(d.Cast.Effects, 1)
 	s.Require().NotNil(d.Cast.Effects[0].Status)
-	e := &d.Cast.Effects[0]
-	e.Ref, e.Parameters, e.SaveDCKey, e.OptionKey, e.CounterpartKey = core.Ref{}, nil, "", "", ""
 	return &ActionInput{ApplicationID: "ward-1", Definition: *d, AttackerID: courierClericID, Roller: dice.NewRoller()}
 }
 

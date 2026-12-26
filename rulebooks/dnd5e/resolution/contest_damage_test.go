@@ -117,7 +117,7 @@ func psychic() []damage.Damage {
 func mockedCause() dnd5eEvents.SaveCause {
 	return dnd5eEvents.SaveCause{
 		Trigger:      dnd5eEvents.SaveTriggerSpell,
-		EffectRef:    refs.Conditions.Prone(),
+		EffectRef:    refs.Statuses.Prone(),
 		InstigatorID: bardID,
 	}
 }
@@ -213,7 +213,7 @@ func (s *ContestDamageTestSuite) worldWith(extra ...encounter.MemberInput) encou
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -278,7 +278,7 @@ func (s *ContestDamageTestSuite) resolve(
 			Sight:         everyoneSeesTheWholeMap{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
@@ -332,7 +332,7 @@ func (s *ContestDamageTestSuite) TestAFailedSaveDeliversDamageAndThenTheConditio
 		"the faces travel, so a record can show the 1d4 rather than only its total")
 	s.Require().Equal(psychicFace, outcome.Imposed[0].Components[0].Roll.Dice.Subtotal)
 
-	s.Require().Equal(ImposedStatus, outcome.Imposed[1].Kind, "then the condition")
+	s.Require().Equal(ImposedStatusGiven, outcome.Imposed[1].Kind, "then the condition")
 	s.Require().Equal(status.RefOf("prone").String(), outcome.Imposed[1].Ref.String())
 
 	sheet := s.sheet(out, heroID)
@@ -445,7 +445,7 @@ func (s *ContestDamageTestSuite) TestAConditionOnlyContestIsUnchanged() {
 	outcome := s.outcome(out)
 	s.Require().False(outcome.Succeeded)
 	s.Require().Len(outcome.Imposed, 1)
-	s.Require().Equal(ImposedStatus, outcome.Imposed[0].Kind)
+	s.Require().Equal(ImposedStatusGiven, outcome.Imposed[0].Kind)
 	s.Require().Equal(status.RefOf("prone").String(), outcome.Imposed[0].Ref.String())
 	s.Require().Zero(outcome.Imposed[0].Amount, "a condition has no amount to report")
 	s.Require().Nil(outcome.Imposed[0].Components)
@@ -530,7 +530,7 @@ func (s *ContestDamageTestSuite) TestAContestDeclaringNeitherHalfIsRefused() {
 	}), nil, nil)
 
 	s.Require().ErrorIs(err, ErrBadAction)
-	s.Require().Contains(err.Error(), "condition, damage, or a removal")
+	s.Require().Contains(err.Error(), "status, damage, or a removal")
 }
 
 // Malformed damage is refused during pure preflight, so a priced cast whose

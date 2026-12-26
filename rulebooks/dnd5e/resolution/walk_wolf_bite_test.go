@@ -38,7 +38,7 @@ func (s *WalkTestSuite) TestTheCatalogWolfsBiteKnocksAFailedSaverProne() {
 				}),
 				Capabilities: encounter.Capabilities{
 					Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-					Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+					Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 					Sheets: noSheetsAsked{}, Roller: s.roller, Actors: Actors,
 				},
 			})
@@ -50,12 +50,12 @@ func (s *WalkTestSuite) TestTheCatalogWolfsBiteKnocksAFailedSaverProne() {
 			s.Require().True(ok)
 			s.True(o.Hit)
 			s.Equal(9, o.Damage, "3 + 4 + 2")
-			s.Require().Len(o.Conditions, 1)
-			s.Require().NotNil(o.Conditions[0].Contest)
-			s.Equal(11, o.Conditions[0].Contest.DC)
-			s.Equal(abilities.STR, o.Conditions[0].Contest.Ability)
-			s.Equal(!tc.prone, o.Conditions[0].Contest.Succeeded)
-			s.Equal(tc.prone, o.Conditions[0].Applied)
+			s.Require().Len(o.Statuses, 1)
+			s.Require().NotNil(o.Statuses[0].Contest)
+			s.Equal(11, o.Statuses[0].Contest.DC)
+			s.Equal(abilities.STR, o.Statuses[0].Contest.Ability)
+			s.Equal(!tc.prone, o.Statuses[0].Contest.Succeeded)
+			s.Equal(tc.prone, o.Statuses[0].Given)
 
 			held := statusesOf(out, walkFighterID)
 			_, prone := status.Find(held, "prone")

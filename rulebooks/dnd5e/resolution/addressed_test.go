@@ -17,7 +17,7 @@ import (
 
 // conditionAddressType is the member address every ending and removal
 // carries.
-var conditionAddressType = reflect.TypeOf(encounter.ConditionAddress{})
+var conditionAddressType = reflect.TypeOf(encounter.StatusAddress{})
 
 // strangersAddressed is every member-addressed ending or removal on out
 // (any output: its outcome, its acts, its concentration breaks' Removed,
@@ -71,7 +71,7 @@ func walkAddressed(v reflect.Value, path string, members map[string]bool, seen m
 		}
 	case reflect.Struct:
 		if v.Type() == conditionAddressType {
-			if id := string(v.Interface().(encounter.ConditionAddress).MemberID); id != "" && !members[id] {
+			if id := string(v.Interface().(encounter.StatusAddress).MemberID); id != "" && !members[id] {
 				*problems = append(*problems, fmt.Sprintf("%s: addressed to %q, who is no participant", path, id))
 			}
 			return

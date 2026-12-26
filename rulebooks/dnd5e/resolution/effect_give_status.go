@@ -145,7 +145,7 @@ func givenEffects(c *courier, mark int) []ActivationEffect {
 		}
 		ref := status.RefOf(g.Status).String()
 		out = append(out, ActivationEffect{
-			Kind: EffectStatusApplied, TargetID: g.Holder, Ref: ref,
+			Kind: EffectStatusGiven, TargetID: g.Holder, Ref: ref,
 			Name:    c.givenTitle(g),
 			Detail:  c.instanceDetail(g),
 			Address: status.Address{Holder: g.Holder, Status: g.Status, Link: g.Link},

@@ -28,10 +28,10 @@ import (
 // ([castMachine.statusStrikeDefinition]) and gives the hit's statuses
 // itself ([castMachine.statusStruck]), so one place gives, never both.
 //
-// The record: each status is one [ConditionOutcome] on the strike's
+// The record: each status is one [OnHitStatusOutcome] on the strike's
 // outcome, where the legacy rider's contest is told. A gated save is told
 // once, on the first, as a [ContestOutcome] with what the hit gave as its
-// Imposed. A giving the target's statuses stopped is told with Applied
+// Imposed. A giving the target's statuses stopped is told with Given
 // false and nothing imposed.
 
 // strikeOnHitSave is the target's save against what the hit gives.
@@ -39,17 +39,10 @@ const strikeOnHitSave strikePhase = "on_hit_save"
 
 // statusOnHitCarried refuses, before anything is heard, an on-hit giving
 // this path does not carry ([statusGivingCarried]): one given for a count
-// of rounds, which would need a link to lapse by and a strike names none. A condition rider (OnHit) is refused
-// too: it would put a condition blob on a cast that holds statuses, and a
-// hit gives OnHitStatuses instead.
+// of rounds, which would need a link to lapse by and a strike names none.
 //
-// Errors: a condition rider ([ErrStatusesUnheard]); [ErrBadAction] naming
-// the attack and the giving.
+// Errors: [ErrBadAction] naming the attack and the giving.
 func (m *strikeMachine) statusOnHitCarried() error {
-	if len(m.attack.OnHit) > 0 {
-		return fmt.Errorf("%w: %s on the statuses path gives OnHitStatuses; the condition rider %s is not carried",
-			ErrStatusesUnheard, m.in.Definition.Ref.String(), m.attack.OnHit[0].Ref.String())
-	}
 	refuse := func(what string) error {
 		return fmt.Errorf("%w: %s on the statuses path: %s is not carried yet", ErrBadAction, m.in.Definition.Ref.String(), what)
 	}
@@ -140,9 +133,9 @@ func (m *strikeMachine) statusGiveOnHit(ctx context.Context, t *pendingTest) (St
 	at := courierEvent{Holder: m.in.AttackerID, Parts: m.statusParts(), Event: generic.Event{
 		Subject: status.Hit, Facts: generic.Facts{status.FacetBy: by, status.FacetAttacker: generic.Value(m.in.AttackerID)},
 	}}
-	first := len(m.outcome.Conditions)
+	first := len(m.outcome.Statuses)
 	for _, g := range m.attack.OnHitStatuses {
-		told := ConditionOutcome{Ref: *status.RefOf(g.ID)}
+		told := OnHitStatusOutcome{Ref: *status.RefOf(g.ID)}
 		if contest == nil || !contest.Succeeded {
 			mark := len(c.given)
 			apply := status.Apply{Status: g.ID, To: m.in.TargetID, With: maps.Clone(g.With)}
@@ -150,15 +143,15 @@ func (m *strikeMachine) statusGiveOnHit(ctx context.Context, t *pendingTest) (St
 				return nil, err
 			}
 			told.Imposed = appliedStatuses(c, mark)
-			told.Applied = len(told.Imposed) > 0
+			told.Given = len(told.Imposed) > 0
 		}
-		m.outcome.Conditions = append(m.outcome.Conditions, told)
+		m.outcome.Statuses = append(m.outcome.Statuses, told)
 	}
 	if contest != nil {
-		for _, told := range m.outcome.Conditions[first:] {
+		for _, told := range m.outcome.Statuses[first:] {
 			contest.Imposed = append(contest.Imposed, told.Imposed...)
 		}
-		m.outcome.Conditions[first].Contest = contest
+		m.outcome.Statuses[first].Contest = contest
 	}
 	return Done{Outcome: m.reported()}, nil
 }

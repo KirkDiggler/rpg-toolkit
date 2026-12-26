@@ -129,11 +129,11 @@ const (
 	// EffectStabilized records an instantaneous character stabilization.
 	EffectStabilized ActivationEffectKind = "stabilized"
 
-	// EffectStatusApplied is a held status given to a target.
-	EffectStatusApplied ActivationEffectKind = "status-applied"
+	// EffectStatusGiven is a held status given to a target.
+	EffectStatusGiven ActivationEffectKind = "status-given"
 
-	// EffectStatusRemoved is a held status that ended on a target.
-	EffectStatusRemoved ActivationEffectKind = "status-removed"
+	// EffectStatusEnded is a held status that ended on a target.
+	EffectStatusEnded ActivationEffectKind = "status-ended"
 
 	// EffectCapacityGranted is capacity banked by an ability, such as Dash's movement.
 	EffectCapacityGranted ActivationEffectKind = "capacity-granted"
@@ -148,17 +148,17 @@ type ActivationEffect struct {
 	Name     string
 	Address  status.Address
 
-	// GiverID is who gave the status an [EffectStatusApplied] names,
+	// GiverID is who gave the status an [EffectStatusGiven] names,
 	// beside its Address, as [ImposedEffect.GiverID] says: the giver the
 	// status was given with, empty when nothing gave it and on the legacy
 	// condition path.
 	GiverID string
 
-	// Given is what the status an [EffectStatusApplied] names was given
+	// Given is what the status an [EffectStatusGiven] names was given
 	// with, beside its Address, as [ImposedEffect.Given] says.
 	Given string
 
-	// Detail is the given status's own detail for EffectStatusApplied.
+	// Detail is the given status's own detail for EffectStatusGiven.
 	Detail string
 
 	// Stabilization is the authoritative result for EffectStabilized.

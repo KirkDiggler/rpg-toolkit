@@ -429,7 +429,7 @@ func (s *CastStatusTestSuite) TestABrokenConcentrationClosesItsCastersArea() {
 			}),
 			Capabilities: encounter.Capabilities{
 				Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-				Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+				Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 				Sheets: noSheetsAsked{}, Roller: roller, Actors: Actors,
 			},
 		})

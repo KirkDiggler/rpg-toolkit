@@ -61,7 +61,7 @@ func (s *CastStatusTestSuite) TestAFailedConcentrationSaveIsABreakInTheRecord() 
 	s.Equal(1, broke.Save.Roll)
 	s.Require().Len(broke.Removed, 1)
 	s.Equal(encounter.MemberID(heroID), broke.Removed[0].Address.MemberID)
-	s.Equal(ref("blessed"), broke.Removed[0].Address.ConditionRef)
+	s.Equal(ref("blessed"), broke.Removed[0].Address.StatusRef)
 	s.Equal(string(status.ReasonConcentrationBroken), broke.Removed[0].Reason, "the blessing's own reason, not the break's")
 	s.Empty(out.Saved, "the concentration save is told once, on its break")
 	s.False(endedHas(out, heroID, ref("blessed")), "what came off is told once, under the break, not on Ended as well")
@@ -101,7 +101,7 @@ func (s *CastStatusTestSuite) TestARestEndsTheHoldWithTheRestsWord() {
 	s.Require().Len(broke.Removed, 1)
 	s.Equal(encounter.MemberID(heroID), broke.Removed[0].Address.MemberID)
 	for _, e := range out.Ended {
-		s.False(string(e.Address.MemberID) == heroID && e.Address.ConditionRef == ref("blessed"),
+		s.False(string(e.Address.MemberID) == heroID && e.Address.StatusRef == ref("blessed"),
 			"the blessing is told once, under the break, not in the rest's Ended as well")
 	}
 }

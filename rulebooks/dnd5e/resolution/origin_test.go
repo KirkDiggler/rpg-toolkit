@@ -171,12 +171,12 @@ func (s *GiveStatusStatusesTestSuite) TestATablesStatusComesFromTheTable() {
 // TestACompelledWordsStatusComesFromTheCompulsion: grovel puts the hero
 // prone, recording the compulsion that ordered it.
 func (s *GiveStatusStatusesTestSuite) TestACompelledWordsStatusComesFromTheCompulsion() {
-	commanded := *refs.Conditions.Commanded()
+	commanded := *refs.Statuses.Commanded()
 	out, err := Obey(s.ctx, &ObeyInput{Interaction: &Input{
 		World: s.scenes.world(), Participants: s.party(nil), Game: s.scenes.game,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
 		},
 	}, Member: heroID, CasterID: courierClericID, Word: wordGrovel, Source: commanded})

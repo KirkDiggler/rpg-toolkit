@@ -77,7 +77,7 @@ func (s *GiveStatusStatusesTestSuite) requireAddress(
 	s.Equal(want, outcome.Receivers[i].Address)
 	if fresh {
 		s.True(slices.ContainsFunc(out.Effects, func(e ImposedEffect) bool {
-			return e.Kind == ImposedStatus && e.RecipientID == member && e.Address == want
+			return e.Kind == ImposedStatusGiven && e.RecipientID == member && e.Address == want
 		}), "a fresh giving reports this record in Effects: %+v", out.Effects)
 	}
 	return want

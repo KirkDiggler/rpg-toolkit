@@ -120,7 +120,7 @@ func boundaryEnded(out *Output) [][3]string {
 	boundary, _ := out.Outcome.(BoundaryOutcome)
 	var got [][3]string
 	for _, e := range boundary.Ended {
-		got = append(got, [3]string{string(e.Address.MemberID), e.Address.ConditionRef, e.Reason})
+		got = append(got, [3]string{string(e.Address.MemberID), e.Address.StatusRef, e.Reason})
 	}
 	return got
 }
@@ -290,7 +290,7 @@ func (s *BoundaryStatusesTestSuite) TestARestEndsWhatEndsOnARest() {
 	s.Require().NoError(err)
 	s.Empty(short.Character.Statuses)
 	s.Require().Len(short.Ended, 1)
-	s.Equal(ref("raging"), short.Ended[0].Address.ConditionRef)
+	s.Equal(ref("raging"), short.Ended[0].Address.StatusRef)
 	s.Equal(string(status.ReasonRested), short.Ended[0].Reason)
 	s.Empty(short.DirtyCharacters, "somebody else's rest leaves their rage")
 }

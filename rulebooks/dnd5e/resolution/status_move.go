@@ -379,11 +379,11 @@ func (st *statusMove) swingWith(machine Machine, swings []pendingSwing, then swi
 func (st *statusMove) reactionOf(one pendingSwing, definition combatActions.Definition, struck StrikeOutcome) ReactionOutcome {
 	return ReactionOutcome{
 		AttackRef: definition.Ref, AttackName: definition.Name, DamageType: movementDamageType(definition),
-		ReactorID:     one.reactor,
-		ConditionRef:  status.RefOf(one.by.Status).String(),
-		ConditionName: st.m.cast.courier.titleOf(one.by),
-		Against:       one.target,
-		Struck:        struck,
+		ReactorID:  one.reactor,
+		StatusRef:  status.RefOf(one.by.Status).String(),
+		StatusName: st.m.cast.courier.titleOf(one.by),
+		Against:    one.target,
+		Struck:     struck,
 	}
 }
 

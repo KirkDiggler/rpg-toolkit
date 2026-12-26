@@ -84,7 +84,7 @@ func (s *OfferSettlesFirstTestSuite) frailWolfStrikesHero(hero *character.Data, 
 		World:        actionWorld(s.T(), 2),
 		Participants: []Participant{{Monster: wolf}, {Character: hero}},
 		Machine:      machine,
-		Capabilities: encounter.Capabilities{Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, Conditions: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Driver: passDriver{}, Roller: dice.NewRoller(), Actors: Actors},
+		Capabilities: encounter.Capabilities{Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{}, Driver: passDriver{}, Roller: dice.NewRoller(), Actors: Actors},
 	}, newSurface(events.NewEventBus()))
 }
 

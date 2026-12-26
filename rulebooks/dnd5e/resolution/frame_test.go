@@ -62,7 +62,7 @@ func (s *FrameTestSuite) resolveCamp(bus events.EventBus, strike *StrikeInput) (
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Driver:        passDriver{},
 			Roller:        strike.Roller,

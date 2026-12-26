@@ -2,9 +2,9 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -540,11 +540,14 @@ func checkCastOption(profile *combatActions.CastProfile, ref core.Ref, option st
 
 // newGatedCast is a save and what failing it costs, which is exactly
 // [NewContest]. The saver is the creature the cast named; the damage and the
-// condition are the profile's, handed over as the contest's two consequences.
+// status are the profile's, handed over as the contest's consequences: the
+// one effect's status is given on a failed save as an entry of
+// [ContestInput.Statuses], with the caster in its CounterpartHole and the
+// chosen option's With added, as the cast door gives it.
 //
-// # One condition, on the saver
+// # One status, on the saver
 //
-// The contest's scope is one saver, one gate, one condition and one damage set,
+// The contest's scope is one saver, one gate, one status and one damage set,
 // so a profile declaring more than one effect, or one that lands on the caster,
 // is REFUSED rather than half-delivered. Neither exists in content today and
 // both are real shapes — a spell that damages its target and buffs its caster
@@ -556,7 +559,7 @@ func newGatedCast(
 ) (Machine, error) {
 	profile := definition.Cast
 
-	var application combatActions.ConditionApplication
+	var givings []combatActions.StatusGiving
 	switch len(profile.Effects) {
 	case 0:
 	case 1:
@@ -566,28 +569,24 @@ func newGatedCast(
 				"%w: %s contests a save and delivers to its caster, which no contest can do",
 				ErrBadAction, definition.Ref.String())
 		}
-		if effect.SaveDCKey != "" {
-			// The DC is bound from the caster's sheet when the cast starts, and
-			// only the gateless delivery does that today. A contested effect
-			// that keeps a DC arrives with its own customer; until then it is
-			// refused rather than imposed without the number it declared.
-			return nil, fmt.Errorf("%w: %s keeps the caster's save DC on a contested effect, which no contest binds yet",
-				ErrBadAction, definition.Ref.String())
+		giving := effect.Status.Clone()
+		if giving.With == nil {
+			giving.With = map[string]any{}
 		}
-		parameters, err := bindCast(effect, casterID, option)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s: %w", ErrBadAction, definition.Ref.String(), err)
+		maps.Copy(giving.With, effect.WithByOption[option])
+		if effect.CounterpartHole != "" {
+			giving.With[effect.CounterpartHole] = casterID
 		}
-		application = combatActions.ConditionApplication{Ref: effect.Ref, Parameters: parameters}
+		givings = []combatActions.StatusGiving{giving}
 	default:
-		return nil, fmt.Errorf("%w: %s declares %d conditions on one save, and a contest delivers one",
+		return nil, fmt.Errorf("%w: %s declares %d effects on one save, and a contest delivers one",
 			ErrBadAction, definition.Ref.String(), len(profile.Effects))
 	}
 
 	return NewContest(&ContestInput{
 		Gate:            profile.Save,
 		SaverID:         targetID,
-		Application:     application,
+		Statuses:        givings,
 		Damage:          profile.Damage,
 		DamageIfInjured: profile.DamageIfInjured,
 		Move:            directiveFor(profile.Move, casterID),
@@ -661,96 +660,6 @@ func newGatelessCast(definition combatActions.Definition, casterID, targetID str
 		TargetID: targetID,
 		cast:     prepared,
 	})
-}
-
-// bindCounterpart writes the cast's OTHER party into the parameter the effect
-// names, and hands back the condition's complete configuration.
-//
-// The key is DECLARED by content rather than conventional here, because the two
-// conditions this slice ships spell it differently and mean different things by
-// it: True Strike is keyed to the target its advantage is good against, Vicious
-// Mockery records the bard who imposed it. Both factories refuse a config
-// without it, so a binding this function skipped would fail at build time
-// rather than resolving into a condition bound to nobody.
-func bindCounterpart(effect combatActions.CastEffect, counterpartID string) (json.RawMessage, error) {
-	if effect.CounterpartKey == "" {
-		return append(json.RawMessage(nil), effect.Parameters...), nil
-	}
-	if counterpartID == "" {
-		return nil, fmt.Errorf("condition %s binds %q to the cast's other party, and there is none",
-			effect.Ref.String(), effect.CounterpartKey)
-	}
-
-	return writeParameter(effect.Ref, effect.Parameters, effect.CounterpartKey, counterpartID)
-}
-
-// bindCast writes BOTH of a cast's bindings onto one configuration: the other
-// party first, then the word the caller chose.
-//
-// Chained rather than computed side by side, because the two land on the same
-// object. Each binding reading the effect's own parameters would hand back a
-// configuration carrying one of them and not the other, and the factories
-// refuse a config missing either — so the binding that was made would be
-// refused as the binding that was not.
-func bindCast(effect combatActions.CastEffect, counterpartID, option string) (json.RawMessage, error) {
-	bound, err := bindCounterpart(effect, counterpartID)
-	if err != nil {
-		return nil, err
-	}
-
-	return bindOption(effect, bound, option)
-}
-
-// bindOption writes the CHOSEN WORD into the parameter the effect names, the
-// way bindCounterpart writes the other party into its own.
-//
-// It takes the parameters rather than reading the effect's, because it is the
-// second of two bindings onto one object — see bindCast, which is the only
-// caller and the reason this signature differs from its sibling's.
-//
-// An effect that names a key and receives nothing is REFUSED rather than bound
-// to the empty string. The menu was checked at the cast door against the
-// profile, so arriving here with no choice means a door was skipped, and a
-// compulsion carrying no word is an order the driver cannot read.
-func bindOption(
-	effect combatActions.CastEffect, parameters json.RawMessage, option string,
-) (json.RawMessage, error) {
-	if effect.OptionKey == "" {
-		return parameters, nil
-	}
-	if option == "" {
-		return nil, fmt.Errorf("condition %s binds %q to the cast's chosen option, and there is none",
-			effect.Ref.String(), effect.OptionKey)
-	}
-
-	return writeParameter(effect.Ref, parameters, effect.OptionKey, option)
-}
-
-// writeParameter puts one value — an id, a word, a DC — under one key in a
-// condition's configuration and hands the whole object back.
-//
-// The parameters it is given may already carry a binding, so it re-reads them
-// rather than starting from the effect: what comes back is everything content
-// authored plus everything the engine has bound so far.
-func writeParameter(ref core.Ref, parameters json.RawMessage, key string, value any) (json.RawMessage, error) {
-	fields := map[string]json.RawMessage{}
-	if len(parameters) > 0 {
-		if err := json.Unmarshal(parameters, &fields); err != nil {
-			return nil, fmt.Errorf("condition %s parameters are not an object: %w", ref.String(), err)
-		}
-	}
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return nil, fmt.Errorf("condition %s %s %v: %w", ref.String(), key, value, err)
-	}
-	fields[key] = encoded
-
-	bound, err := json.Marshal(fields)
-	if err != nil {
-		return nil, fmt.Errorf("condition %s parameters: %w", ref.String(), err)
-	}
-
-	return bound, nil
 }
 
 // newAttackCast delegates a cast's attack delivery to the ordinary strike path.

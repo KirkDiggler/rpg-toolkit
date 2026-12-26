@@ -4,6 +4,7 @@
 package resolution
 
 import (
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -15,7 +16,7 @@ func removing(st, reason string, roll int) Machine {
 	return NewContest(&ContestInput{
 		Gate: mockeryGate(), SaverID: heroID, Cause: mockedCause(), SourceName: mockeryName,
 		Roller:  facedRoller{d20: roll, other: psychicFace},
-		Removal: &ConditionRemoval{Owner: status.Address{Holder: heroID, Status: st}, Reason: reason},
+		Removal: &StatusEnding{Owner: status.Address{Holder: heroID, Status: st}, Reason: reason},
 	})
 }
 
@@ -30,7 +31,7 @@ func (s *ContestDamageTestSuite) TestAContestGivesItsStatusesFromItsEffect() {
 	s.Require().False(outcome.Succeeded)
 	s.Require().Len(outcome.Imposed, 1)
 	given := outcome.Imposed[0]
-	s.Equal(ImposedStatus, given.Kind)
+	s.Equal(ImposedStatusGiven, given.Kind)
 	s.Equal(status.RefOf("prone").String(), given.Ref.String())
 	s.Equal(heroID, given.RecipientID)
 	s.Equal(heroID, given.Address.Holder)
@@ -97,13 +98,13 @@ func (s *ContestDamageTestSuite) TestAFailedSaveEndsTheStatusItsRemovalNames() {
 	outcome := s.outcome(out)
 	s.Require().False(outcome.Succeeded)
 	s.Require().Len(outcome.Imposed, 1)
-	s.Equal(ImposedStatusRemoved, outcome.Imposed[0].Kind)
+	s.Equal(ImposedStatusEnded, outcome.Imposed[0].Kind)
 	s.Equal("damaged", outcome.Imposed[0].Reason)
 	s.Equal("dodging", outcome.Imposed[0].Address.Status)
 
 	s.Require().Len(out.Ended, 1, "the ending is told once")
-	s.Equal(encounter.ResultConditionRemoved, out.Ended[0].Kind)
-	s.Equal(status.RefOf("dodging").String(), out.Ended[0].Address.ConditionRef)
+	s.Equal(encounter.ResultStatusEnded, out.Ended[0].Kind)
+	s.Equal(status.RefOf("dodging").String(), out.Ended[0].Address.StatusRef)
 	s.Equal("damaged", out.Ended[0].Reason)
 	s.Equal(outcome.Imposed[0].Name, out.Ended[0].Name, "named alike")
 
@@ -146,11 +147,11 @@ func (s *ContestDamageTestSuite) TestAReplacedCopyIsToldReplaced() {
 
 	imposed := s.outcome(out).Imposed
 	s.Require().Len(imposed, 2)
-	s.Equal(ImposedStatusRemoved, imposed[0].Kind, "the old copy comes off first")
-	s.Equal(ConditionReplacedReason, imposed[0].Reason)
+	s.Equal(ImposedStatusEnded, imposed[0].Kind, "the old copy comes off first")
+	s.Equal(string(generic.Replaced), imposed[0].Reason)
 	s.Equal("prone", imposed[0].Address.Status)
 	s.Equal("Prone", imposed[0].Name)
-	s.Equal(ImposedStatus, imposed[1].Kind, "then the new one goes on")
+	s.Equal(ImposedStatusGiven, imposed[1].Kind, "then the new one goes on")
 	s.Empty(out.Ended, "the saver held prone throughout")
 	s.Len(s.sheet(out, heroID).Statuses, 1, "and holds one copy")
 }

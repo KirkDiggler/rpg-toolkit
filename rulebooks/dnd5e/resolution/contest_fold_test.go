@@ -14,7 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -115,7 +114,7 @@ func (s *ContestFoldTestSuite) resolveErr(machine Machine, participants ...Parti
 			Sight:         everyoneSeesTheWholeMap{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
@@ -243,13 +242,12 @@ func (s *ContestFoldTestSuite) TestContestDamageWithNoInstigatorIsRefusedAtTheDo
 	cause := mockedCause()
 	cause.InstigatorID = ""
 	machine := NewContest(&ContestInput{
-		Gate:        mockeryGate(),
-		SaverID:     heroID,
-		Application: combatActions.ConditionApplication{},
-		Damage:      psychic(),
-		SourceName:  mockeryName,
-		Cause:       cause,
-		Roller:      facedRoller{d20: straightRoll, other: psychicFace},
+		Gate:       mockeryGate(),
+		SaverID:    heroID,
+		Damage:     psychic(),
+		SourceName: mockeryName,
+		Cause:      cause,
+		Roller:     facedRoller{d20: straightRoll, other: psychicFace},
 	})
 
 	_, err := s.resolveErr(machine,
@@ -280,13 +278,13 @@ func (s *ContestFoldTestSuite) TestAMultiplierLineNamesTheFactorThatWasApplied()
 		Multipliers: []dnd5eEvents.DamageMultiplier{
 			{
 				Category:   dnd5eEvents.DamageSourceStatus,
-				Source:     dnd5eEvents.RollSource{Ref: refs.Conditions.Raging(), Name: "Raging", SourceID: heroID},
+				Source:     dnd5eEvents.RollSource{Ref: refs.Statuses.Raging(), Name: "Raging", SourceID: heroID},
 				DamageType: damage.Bludgeoning,
 				Factor:     dnd5eEvents.DamageFactorResistance,
 			},
 			{
 				Category:   dnd5eEvents.DamageSourceStatus,
-				Source:     dnd5eEvents.RollSource{Ref: refs.MonsterTraits.Immunity(), Name: "Immunity", SourceID: wolfID},
+				Source:     dnd5eEvents.RollSource{Ref: refs.Statuses.Immunity(), Name: "Immunity", SourceID: wolfID},
 				DamageType: damage.Bludgeoning,
 				Factor:     dnd5eEvents.DamageFactorImmunity,
 			},
@@ -298,7 +296,7 @@ func (s *ContestFoldTestSuite) TestAMultiplierLineNamesTheFactorThatWasApplied()
 
 	line := trace[1]
 	s.Equal("immune", line.Roll.Source.Label, "immunity is what the settlement applied")
-	s.Equal(refs.MonsterTraits.Immunity().String(), line.Roll.Source.Ref.String())
+	s.Equal(refs.Statuses.Immunity().String(), line.Roll.Source.Ref.String())
 	s.Require().NotNil(line.Roll.Modifier)
 	s.Equal(-1, *line.Roll.Modifier)
 	s.Nil(line.Multiplier, "a raw multiplier never leaves resolution")
