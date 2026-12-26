@@ -590,7 +590,7 @@ func experienceSubjects(subjects []MemberID, detail *ExperienceDetail) []MemberI
 // required, and any dice trace present is replayed for structural and
 // arithmetic consistency. The multiplier's MEANING is never interpreted here.
 type DamageComponent struct {
-	// Source is the damage category — "weapon", "monster_trait" — in the
+	// Source is the damage category — "weapon", "status" — in the
 	// rulebook's own words, carried through like DamageType below.
 	Source string `json:"source"`
 
