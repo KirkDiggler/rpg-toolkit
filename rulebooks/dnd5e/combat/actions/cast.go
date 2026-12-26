@@ -90,10 +90,6 @@ type CastProfile struct {
 	// belong to the attack profile, so a miss cannot deliver either.
 	Attack *AttackProfile `json:"attack,omitempty"`
 
-	// RecipientBlockedBy names conditions that prevent this cast from reaching
-	// a recipient. The restriction is checked before payment, for any caster.
-	RecipientBlockedBy []core.Ref `json:"recipient_blocked_by,omitempty"`
-
 	// Casting classifies the spell for same-turn casting rules independently
 	// of its price. Nil means unclassified, never an assumed action cantrip.
 	// Compiled spell content always supplies it; older hand-built profiles may
@@ -512,7 +508,6 @@ func (p CastProfile) Clone() CastProfile {
 		clone.Healing = &declaration
 	}
 	clone.HealingExcludes = append([]string(nil), p.HealingExcludes...)
-	clone.RecipientBlockedBy = append([]core.Ref(nil), p.RecipientBlockedBy...)
 	if p.Save != nil {
 		save := *p.Save
 		save.Abilities = append([]abilities.Ability(nil), p.Save.Abilities...)
@@ -699,28 +694,6 @@ func (e CastEffect) Clone() CastEffect {
 		}
 	}
 	return clone
-}
-
-// AllowsRecipient reports the content-authored eligibility of a stored sheet.
-// Unreadable condition data is an error, never permission to cast.
-func (p CastProfile) AllowsRecipient(stored []json.RawMessage) (bool, error) {
-	if len(p.RecipientBlockedBy) == 0 {
-		return true, nil
-	}
-	for _, blob := range stored {
-		var condition struct {
-			Ref core.Ref `json:"ref"`
-		}
-		if err := json.Unmarshal(blob, &condition); err != nil {
-			return false, fmt.Errorf("read cast recipient condition: %w", err)
-		}
-		for _, blocked := range p.RecipientBlockedBy {
-			if condition.Ref.String() == blocked.String() {
-				return false, nil
-			}
-		}
-	}
-	return true, nil
 }
 
 func (p CastProfile) validateOptions() error {

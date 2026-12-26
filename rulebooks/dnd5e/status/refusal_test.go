@@ -100,3 +100,53 @@ func (s *RefusesGivingSuite) TestAgainOfReadsEachOfTheFour() {
 	_, err = status.RulebookGame().AgainOf("no-such")
 	s.Error(err)
 }
+
+// immune is a creature's saved statuses holding the cooldown Sanctuary
+// leaves, as a cast gives it.
+func (s *RefusesGivingSuite) immune() []status.Data {
+	data, err := status.ToData(given(s.T(), status.RulebookGame(), "sanctuary_immune", map[string]any{"giver": "cleric-a"}))
+	s.Require().NoError(err)
+	return []status.Data{data}
+}
+
+// A held status that stops a giving refuses it before anything is paid,
+// as the old cast's RecipientBlockedBy did: sanctuary_immune stops a
+// sanctuary, in the cooldown's words.
+func (s *RefusesGivingSuite) TestAHeldStatusThatStopsTheGivingRefusesIt() {
+	words, refused, err := status.RulebookGame().RefusesGiving(s.immune(), "sanctuary")
+	s.Require().NoError(err)
+	s.True(refused)
+	s.Equal("cannot receive another Sanctuary yet", words)
+}
+
+// The cooldown refuses another of itself in the same words: its again is
+// "refused".
+func (s *RefusesGivingSuite) TestTheCooldownRefusesItselfInTheSameWords() {
+	words, refused, err := status.RulebookGame().RefusesGiving(s.immune(), "sanctuary_immune")
+	s.Require().NoError(err)
+	s.True(refused)
+	s.Equal("cannot receive another Sanctuary yet", words)
+}
+
+// The cooldown stops only a sanctuary: another giving to its holder is
+// not refused.
+func (s *RefusesGivingSuite) TestTheCooldownRefusesOnlyWhatItStops() {
+	_, refused, err := status.RulebookGame().RefusesGiving(s.immune(), "blessed")
+	s.Require().NoError(err)
+	s.False(refused)
+}
+
+// A creature without the cooldown is not refused a sanctuary.
+func (s *RefusesGivingSuite) TestNoCooldownNoRefusal() {
+	_, refused, err := status.RulebookGame().RefusesGiving([]status.Data{{ID: "dodging"}}, "sanctuary")
+	s.Require().NoError(err)
+	s.False(refused)
+}
+
+// A held status that could stop the giving and does not load is an
+// error: not knowing is not "not refused".
+func (s *RefusesGivingSuite) TestAStopperThatDoesNotLoadIsAnError() {
+	_, _, err := status.RulebookGame().RefusesGiving([]status.Data{{ID: "sanctuary_immune", Have: map[string]int{"nonsense": 1}}}, "sanctuary")
+	s.Require().Error(err)
+	s.Contains(err.Error(), "sanctuary_immune")
+}

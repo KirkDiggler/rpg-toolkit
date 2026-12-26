@@ -146,7 +146,6 @@ func (s *CastContentSuite) TestSanctuaryDeclaresTouchBonusActionAndOwnedConcentr
 	s.Equal("sanctuary_immune", d.Cast.Effects[1].Status.ID)
 	s.Equal(actions.CastRecipientTarget, d.Cast.Effects[1].Recipient)
 	s.True(d.Cast.Effects[1].IndependentDuration)
-	s.Empty(d.Cast.RecipientBlockedBy, "the immunity status refuses the next sanctuary itself")
 	s.Equal(actions.CastRecipientTarget, d.Cast.Effects[0].Recipient)
 	s.Equal("sanctuary", d.Cast.Effects[0].Status.ID)
 	s.Equal(13, d.Cast.Effects[0].Status.With[status.NumberCasterSaveDC], "the ward records the caster's DC when it lands")

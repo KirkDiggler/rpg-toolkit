@@ -853,3 +853,19 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   gains `Origin status.Origin`, what the status's giving recorded it came
   from (`OriginOf(st)`), zero when none. Nothing maps a status to a spell
   or feature, and nothing chooses between the two.
+- A held status that stops a giving refuses it before payment.
+  `Game.RefusesGiving(held, id)` refuses a giving of `id` when the status's
+  again is "refused" and one is held (as before), or when a held status,
+  asked `Given` with `FacetStatus` `id` alone, answers a `Stop`, in the
+  stopping status's words. `sanctuary_immune` refuses a sanctuary as
+  "cannot receive another Sanctuary yet", so a cast at a creature under the
+  cooldown is refused whole before anything is paid.
+  `features.RefuseHeldStatuses` asks the same rule whether or not the user
+  holds the status it gives. `CastProfile.RecipientBlockedBy` and
+  `AllowsRecipient` are gone: there is one door. A Stop whose When needs
+  the giver does not refuse here, and still stops the giving where it is
+  given.
+- The root's words for a held status's category say "status": `combat.ACSourceStatus`
+  ("status") replaces `ACSourceCondition`, `combat.StageStatuses`
+  ("statuses") replaces `StageConditions`, and `dnd5e.EntityTypeCondition`
+  is gone, used by nothing.

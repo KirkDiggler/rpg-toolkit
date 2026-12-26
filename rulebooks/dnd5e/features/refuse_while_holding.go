@@ -78,13 +78,15 @@ type RefuseHeldStatusesInput struct {
 }
 
 // RefuseHeldStatuses is the rulebook's rule for using a description that
-// gives its user a status (its Effect, to itself) while the user already
-// holds that status: refused when the status's own again says a second
-// giving is refused ([status.Game.RefusesGiving]), in the status's words. A
+// gives its user a status (its Effect, to itself) the user's statuses
+// refuse ([status.Game.RefusesGiving]): refused when the user already
+// holds that status and its own again says a second giving is refused, or
+// when a status the user holds stops the giving, in the refusing status's
+// words. A
 // thing's status is a world status, so the game must be the one the user
 // plays, with the world's list. A
-// description that gives its user no status, a user who does not hold it,
-// and a status whose second giving is a giving, are not refused. The
+// description that gives its user no status, and a giving nothing the user
+// holds refuses, are not refused. The
 // refusal is CodeConflictingState and its whole text is the reason
 // ("already raging").
 //
@@ -98,9 +100,6 @@ func RefuseHeldStatuses(in *RefuseHeldStatusesInput) error {
 	}
 	effect := in.Definition.Effect
 	if effect == nil || effect.To != actions.EffectSelf || effect.Status == nil {
-		return nil
-	}
-	if _, held := status.Find(in.Statuses, effect.Status.ID); !held {
 		return nil
 	}
 	game := in.Game

@@ -217,7 +217,6 @@ func (s *CastGivesStatusesSuite) TestNothingACastGivesIsACondition() {
 				gives = append(gives, status.Data{ID: effect.Status.ID})
 			}
 		}
-		s.Empty(profile.RecipientBlockedBy, "%s: a status refuses its own recipients", id)
 		for _, giving := range []*actions.StatusGiving{profile.Concentrating, profile.Lasting} {
 			if giving != nil {
 				gives = append(gives, status.Data{ID: giving.ID})
@@ -275,9 +274,8 @@ func (s *CastGivesStatusesSuite) TestTrueStrikeGivesItsTurnEndsOnItsStatus() {
 // giving: the courier asks RefusesGiving of each effect's status against
 // that effect's recipient, before anything is paid, so no effect needs
 // marking as the main one. Over the catalogue, the statuses that can
-// refuse are Guidance's and Resistance's dice and Sanctuary's immunity
-// (which RecipientBlockedBy already refuses); every other effect's status
-// is given again.
+// refuse are Guidance's and Resistance's dice and Sanctuary's immunity;
+// every other effect's status is given again.
 func (s *CastGivesStatusesSuite) TestTheStatusesACastCanBeRefusedOn() {
 	game := status.RulebookGame()
 	refusing := map[string]bool{}
@@ -301,4 +299,38 @@ func (s *CastGivesStatusesSuite) TestTheStatusesACastCanBeRefusedOn() {
 		}
 	}
 	s.Equal(map[string]bool{"guided": true, "resistance": true, "sanctuary_immune": true}, refusing)
+}
+
+// A sanctuary cast at a creature still under its cooldown is refused
+// whole before anything is paid, as RecipientBlockedBy once refused it:
+// every giving the cast makes to its target is refused by what the target
+// holds ([status.Game.RefusesGiving]), the ward by the cooldown that stops
+// it and the cooldown by its own again, in the cooldown's words. A target
+// without the cooldown is refused nothing.
+func (s *CastGivesStatusesSuite) TestASanctuaryAtAnImmuneTargetIsRefusedBeforePayment() {
+	game := status.RulebookGame()
+	cooldown, err := game.Give(&status.GiveInput{ID: "sanctuary_immune", With: map[string]any{"giver": "cleric-a"}})
+	s.Require().NoError(err)
+	saved, err := status.ToData(cooldown.Status)
+	s.Require().NoError(err)
+	immune := []status.Data{saved}
+
+	definition := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.Sanctuary, SpellSaveDC: 13})
+	s.Require().NotNil(definition)
+	var givings []string
+	for _, effect := range definition.Cast.Effects {
+		if effect.Recipient != actions.CastRecipientTarget || effect.Status == nil {
+			continue
+		}
+		givings = append(givings, effect.Status.ID)
+		words, refused, err := game.RefusesGiving(immune, effect.Status.ID)
+		s.Require().NoError(err, effect.Status.ID)
+		s.True(refused, "%s is refused to an immune target", effect.Status.ID)
+		s.Equal("cannot receive another Sanctuary yet", words)
+
+		_, refused, err = game.RefusesGiving(nil, effect.Status.ID)
+		s.Require().NoError(err)
+		s.False(refused, "%s is not refused to a target without the cooldown", effect.Status.ID)
+	}
+	s.ElementsMatch([]string{"sanctuary", "sanctuary_immune"}, givings, "the ward and its cooldown")
 }

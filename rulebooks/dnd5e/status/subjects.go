@@ -109,8 +109,9 @@ const (
 	// from landing, and then Given is not heard at all, so a giving that is
 	// stopped changes nothing the holder holds (no ending on Given fires,
 	// such as a recast's). Only a giving that lands is heard, before the
-	// status is taken. This is the old cast's RecipientBlockedBy, which
-	// refused the cast before anything was given.
+	// status is taken. A door asks the same Stop before anything is paid
+	// through [Game.RefusesGiving], which refuses the giving in the
+	// stopping status's words; this is the old cast's RecipientBlockedBy.
 	Given effects.Subject = "given"
 	// LinkEnded is a status that shares a link with one the holder holds
 	// leaving someone, with the facts FacetLink and FacetLeft.

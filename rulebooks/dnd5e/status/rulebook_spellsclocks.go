@@ -304,10 +304,12 @@ var spellsclocksSanctuary = Status{
 // lasts twenty of the holder's own turn ends, the fight, or a rest.
 //
 // Not RAW: the cooldown is the table's own ruling (conditions/
-// sanctuary_immune.go SanctuaryImmuneTurnEnds). The old block was the
-// cast's RecipientBlockedBy, checked before the ward was given; here it is
-// a Stop on Given, so the courier must give the ward before the immunity
-// that comes with it.
+// sanctuary_immune.go SanctuaryImmuneTurnEnds). The block is a Stop on
+// Given, so the courier must give the ward before the immunity that comes
+// with it. The same Stop is what [Game.RefusesGiving] reads before
+// anything is paid, so a cast at a creature holding it is refused whole,
+// in its words ("cannot receive another Sanctuary yet"), as the old cast's
+// RecipientBlockedBy refused it.
 var spellsclocksSanctuaryImmune = Status{
 	Name:   "sanctuary_immune",
 	Title:  "Sanctuary Immune",
