@@ -364,7 +364,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	declared := intelRecords(s.Intel, concealments, add)
 	things := &heldThings{props: roomProps(gp), arrives: propsThatArrive(gp), by: map[string]string{}}
 	g.intelIDs, g.regionIDs = declared, regionIDsOf(s)
-	g.placeIDs = placeIDsIn(roomPlaceWords(s.Places))
+	g.areaIDs = areaIDsIn(roomAreaWords(s.Areas))
 	g.statusIDs = statusesDeclared(s.Statuses, s.conditions, add)
 	items := customItemsDeclared(s.CustomItems, g.statusIDs, add)
 	for i, m := range g.members.all {
@@ -413,7 +413,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	// name are all in hand by the time one is read (rpg-project#488,
 	// single_room_gameplay.go).
 	exits := singleRoomExits(s.Exits, g)
-	roomPlaces(s, add)
+	roomAreas(s, add)
 	g.dispositions()
 	// THE PROP ORDERS AND THE ARRIVALS (rpg-project#488,
 	// single_room_gameplay.go). Here rather than in the loop above because
@@ -448,8 +448,8 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	doorBindingValues(gp, g, add)
 	// AND THE PLACES' NAMES: a state's own, then, every line and state judged,
 	// a place nothing opens.
-	g.statePlaces(s.BehaviorDefinitions)
-	g.placesOpenedCheck(roomPlaceWords(s.Places))
+	g.stateAreas(s.BehaviorDefinitions)
+	g.areasOpenedCheck(roomAreaWords(s.Areas))
 }
 
 // sortedBindingIDs orders the orders blocks' ids, for [sortedKeys]' reason.

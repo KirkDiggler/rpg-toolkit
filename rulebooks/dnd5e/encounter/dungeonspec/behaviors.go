@@ -827,7 +827,7 @@ func stateOutcomesOf(
 		return nil
 	}
 	out := make(map[string][]encounter.Consequence, len(definition.Outcomes))
-	const gives = "a state's consequence is `give: { topic, to: itself, about: the_one_named }`, `apply_status: { status, to, until }`, `open_place: <place>` or `close_place: <place>`"
+	const gives = "a state's consequence is `give: { topic, to: itself, about: the_one_named }`, `apply_status: { status, to, until }`, `open_area: <area>` or `close_area: <area>`"
 	for _, state := range sortedKeys(definition.Outcomes) {
 		at := "behaviorDefinitions." + key + ".outcomes." + state
 		if _, declared := recipe.States[state]; !declared {
@@ -861,10 +861,10 @@ func stateOutcomesOf(
 					out[state] = append(out[state], encounter.Consequence{ApplyStatus: statusGrantOf(grant)})
 				}
 				continue
-			case c.OpenPlace != "" || c.ClosePlace != "":
+			case c.OpenArea != "" || c.CloseArea != "":
 				// WHETHER THE PLACE IS LISTED is the grammar's question, at
-				// this path ([grammar.statePlaces]); here it is lowered.
-				out[state] = append(out[state], encounter.Consequence{OpenPlace: c.OpenPlace, ClosePlace: c.ClosePlace})
+				// this path ([grammar.stateAreas]); here it is lowered.
+				out[state] = append(out[state], encounter.Consequence{OpenPlace: c.OpenArea, ClosePlace: c.CloseArea})
 				continue
 			case c.Give == nil:
 				add(itemAt, gives)

@@ -392,12 +392,12 @@ type grammar struct {
 	// name it does not have.
 	regionIDs map[string]bool
 	intelIDs  map[string]bool
-	// placeIDs is what a row's `open_place:` and `close_place:` may name
+	// areaIDs is what a row's `open_area:` and `close_area:` may name
 	// (places.go): the site's places, set before the lines are judged.
-	// placesOpened is every place a row or a state opens, gathered as they
-	// are judged, for [grammar.placesOpenedCheck].
-	placeIDs     map[string]bool
-	placesOpened map[string]bool
+	// areasOpened is every area a row or a state opens, gathered as they
+	// are judged, for [grammar.areasOpenedCheck].
+	areaIDs     map[string]bool
+	areasOpened map[string]bool
 	// statusIDs is what a row's `apply_status:` may name (rpg-project#1024):
 	// the site's declared statuses. Nil is none declared, and every
 	// `apply_status:` is refused — a status the site does not carry cannot
@@ -1020,20 +1020,20 @@ func untilDefects(at string, u *StatusUntilSpec, add errSink) {
 // its regions and intel records ([grammar.regionIDs], [grammar.intelIDs]).
 func (g *grammar) rowPassage(at string, row AnswerSpec, isProp bool) {
 	grants := 0
-	for _, set := range []bool{row.Give != nil, row.Tells != "", row.Relocate != nil, row.ApplyStatus != nil, row.OpenPlace != "", row.ClosePlace != ""} {
+	for _, set := range []bool{row.Give != nil, row.Tells != "", row.Relocate != nil, row.ApplyStatus != nil, row.OpenArea != "", row.CloseArea != ""} {
 		if set {
 			grants++
 		}
 	}
 	if grants > 1 {
-		g.fail(at, "a row grants one thing: `give`, `tells`, `relocate`, `apply_status`, `open_place` or `close_place`, not two")
+		g.fail(at, "a row grants one thing: `give`, `tells`, `relocate`, `apply_status`, `open_area` or `close_area`, not two")
 		return
 	}
 	if row.ApplyStatus != nil {
 		g.applyStatus(at+".apply_status", *row.ApplyStatus, isProp)
 	}
-	g.placeNamed(at+".open_place", row.OpenPlace, true)
-	g.placeNamed(at+".close_place", row.ClosePlace, false)
+	g.areaNamed(at+".open_area", row.OpenArea, true)
+	g.areaNamed(at+".close_area", row.CloseArea, false)
 	if row.Tells != "" && g.intelIDs != nil && !g.intelIDs[row.Tells] {
 		g.fail(at+".tells", "%q is not an intel record of this site", row.Tells)
 	}
@@ -1096,11 +1096,11 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 		if entry.ApplyStatus != nil {
 			g.fail(at+".apply_status", "apply_status is only on a line's success or failure row: a table row grants nothing")
 		}
-		if entry.OpenPlace != "" {
-			g.fail(at+".open_place", "open_place is only on a line's success or failure row: a table row grants nothing")
+		if entry.OpenArea != "" {
+			g.fail(at+".open_area", "open_area is only on a line's success or failure row: a table row grants nothing")
 		}
-		if entry.ClosePlace != "" {
-			g.fail(at+".close_place", "close_place is only on a line's success or failure row: a table row grants nothing")
+		if entry.CloseArea != "" {
+			g.fail(at+".close_area", "close_area is only on a line's success or failure row: a table row grants nothing")
 		}
 	}
 	// `activate` IS ONE WORD (rpg-project#1131). Its shape (a string) was
@@ -1166,7 +1166,7 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 	// A line's row that reveals or relocates does something
 	// (rpg-project#958), with or without words.
 	case len(words) == 0 && entry.Say == "" && entry.Tells == "" && entry.Relocate == nil && entry.ApplyStatus == nil && entry.Stated == nil &&
-		entry.OpenPlace == "" && entry.ClosePlace == "":
+		entry.OpenArea == "" && entry.CloseArea == "":
 		// A STATED ROW'S ANSWER IS ITS SENDER'S: whether it does anything is the
 		// sender's to say, at the compile.
 		g.fail(at, "this entry does nothing and says nothing (line %d)", entry.Line)

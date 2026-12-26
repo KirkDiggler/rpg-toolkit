@@ -28,8 +28,8 @@ import (
 // the file, spelled out once. It is the [dungeonspec.Spec] shape in the order
 // an author reads a list, which is alphabetical and not authored order: the
 // offer is a vocabulary, not a template.
-const theRootKeys = "they are dispositions, doors, endings, exits, factions, intel, key, name, " +
-	"orientation, place, places, regions, scenarios, scenery, start, version, void, walls"
+const theRootKeys = "they are areas, dispositions, doors, endings, exits, factions, intel, key, name, " +
+	"orientation, place, regions, scenarios, scenery, start, version, void, walls"
 
 // loadDefects runs one edited camp through Load and returns every defect,
 // failing the scene if the file was accepted or refused with anything but a

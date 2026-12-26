@@ -560,9 +560,9 @@ func Compile(spec *Spec) (Compiled, error) {
 	}
 
 	// THE PLACES, after the regions a `region:` place takes its cells from.
-	field.Places = placeInputsOf(placeWordsOf(spec.Places), func(i int) []spatial.Position {
+	field.Places = placeInputsOf(areaWordsOf(spec.Areas), func(i int) []spatial.Position {
 		var cells []spatial.Position
-		for _, row := range spec.Places[i].Cells {
+		for _, row := range spec.Areas[i].Cells {
 			for _, at := range row {
 				cells = append(cells, authored(at))
 			}
@@ -1380,10 +1380,10 @@ func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses
 					}
 				case row.ApplyStatus != nil:
 					c.ApplyStatus = statusGrantOf(*row.ApplyStatus)
-				case row.OpenPlace != "":
-					c.OpenPlace = row.OpenPlace
-				case row.ClosePlace != "":
-					c.ClosePlace = row.ClosePlace
+				case row.OpenArea != "":
+					c.OpenPlace = row.OpenArea
+				case row.CloseArea != "":
+					c.ClosePlace = row.CloseArea
 				default:
 					continue
 				}

@@ -130,10 +130,10 @@ type SingleRoomSpec struct {
 	// entrance is also its way out says so in one line.
 	Exits []RoomExit `yaml:"exits,omitempty" json:"exits,omitempty"`
 
-	// Places are the stretches of floor that hold a status while they stand
-	// (places.go), the v2 root's own key ([Spec.Places]) with its cells
+	// Areas are the stretches of floor that hold a status while they stand
+	// (areas.go), the v2 root's own key ([Spec.Areas]) with its cells
 	// written as a region's. Optional; absent means none.
-	Places []RoomPlaceSpec `yaml:"places,omitempty" json:"places,omitempty"`
+	Areas []RoomAreaSpec `yaml:"areas,omitempty" json:"areas,omitempty"`
 
 	// Endings are the ways this room's run can end, in authored order — the
 	// v2 root's own key ([Spec.Endings], [EndingSpec]) reaching this dialect

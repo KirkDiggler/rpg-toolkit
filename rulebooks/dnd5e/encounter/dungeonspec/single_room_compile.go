@@ -400,11 +400,11 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 	// AND THE PARTY'S SHARING DIAL (rpg-project#935), for the interactions'
 	// reason: the run's setting, carried so the host passes it unread.
 	field.Sharing = sharingOf(spec)
-	// AND THE PLACES (places.go), the regions' cells in hand for a `region:`
+	// AND THE AREAS (areas.go), the regions' cells in hand for a `region:`
 	// place and a written one turned into this field's frame.
-	field.Places = placeInputsOf(roomPlaceWords(spec.Places), func(i int) []spatial.Position {
+	field.Places = placeInputsOf(roomAreaWords(spec.Areas), func(i int) []spatial.Position {
 		var cells []spatial.Position
-		for _, c := range ExpandRows(spec.Places[i].Cells, fmt.Sprintf("places[%d].cells", i), func(string, string) {}) {
+		for _, c := range ExpandRows(spec.Areas[i].Cells, fmt.Sprintf("areas[%d].cells", i), func(string, string) {}) {
 			cells = append(cells, axialOffset(c, o))
 		}
 		return cells

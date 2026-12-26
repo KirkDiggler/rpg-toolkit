@@ -208,8 +208,8 @@ func TestAConcealmentIsRefusedForWhatItCannotBe(t *testing.T) {
 func TestTheUnknownKeyRefusalOffersConcealments(t *testing.T) {
 	errs := refusals(t, v4With("concealmets:\n  vault: { checks: [] }", ""))
 	requireExactDefect(t, errs, "concealmets",
-		`"concealmets" is not a key this build reads: they are behaviorDefinitions, bundles, concealments, conversations, customItems, dispositions, endings, `+
-			"exits, factions, gameTables, games, intel, interactions, key, party, places, play, room, scenarios, statuses, tables, templates, version")
+		`"concealmets" is not a key this build reads: they are areas, behaviorDefinitions, bundles, concealments, conversations, customItems, dispositions, endings, `+
+			"exits, factions, gameTables, games, intel, interactions, key, party, play, room, scenarios, statuses, tables, templates, version")
 }
 
 // TestADoorIsHiddenByBelongingRatherThanByAFlag is where the retired

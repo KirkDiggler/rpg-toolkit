@@ -176,7 +176,7 @@ func TestARowTakes_IsRefusedWhereItCannotBeMet(t *testing.T) {
 			listed("              - { item: toy-soldier }\n              - { item: toy-soldier }\n"), "conversations.the-toll.lines[3].success[0].take[1]",
 			"a row takes the item \"toy-soldier\" once"},
 		"two grants on one row beside a take": {soldierRow, "          - say: Thanks.\n            take: { item: toy-soldier }\n            give: { coins: 1 cp, to: speaker }\n            tells: nothing\n",
-			"conversations.the-toll.lines[0].success[0]", "a row grants one thing: `give`, `tells`, `relocate`, `apply_status`, `open_place` or `close_place`, not two"},
+			"conversations.the-toll.lines[0].success[0]", "a row grants one thing: `give`, `tells`, `relocate`, `apply_status`, `open_area` or `close_area`, not two"},
 		"a line that takes what it requires not having": {"      - id: hand-over-soldier\n        say: Here is the toy soldier you asked for.\n",
 			"      - id: hand-over-soldier\n        say: Here is the toy soldier you asked for.\n        requires:\n          - not: { has: { item: toy-soldier } }\n",
 			soldier(0), "this line takes \"toy-soldier\" and requires not having it: nobody could ever be offered it"},
