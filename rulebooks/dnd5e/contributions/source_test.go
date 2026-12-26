@@ -1,11 +1,13 @@
 package contributions_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -45,4 +47,36 @@ func (s *sourceSuite) TestUnresolvedDiceAndKindAliases() {
 	s.Equal(value, described[0])
 	s.Equal(dndevents.RollKindAttack, contributions.RollKindAttack)
 	s.Equal(dndevents.RollKindSavingThrow, contributions.RollKindSavingThrow)
+}
+
+// A status's fact carries what its giving recorded it came from beside the
+// status's own ref; cloning keeps it, and a source with none recorded has
+// the zero Origin.
+func (s *sourceSuite) TestAStatusSourceCarriesItsOrigin() {
+	bless := status.OriginOfRef(&core.Ref{Module: "dnd5e", Type: "spells", ID: "bless"})
+	original := contributions.Source{
+		Ref: status.RefOf("blessed"), Name: "Blessed", SourceID: "cleric-1", Origin: bless,
+	}
+	cloned := dndevents.CloneRollSource(original)
+	s.Equal(bless, cloned.Origin)
+	s.Equal(status.RefOf("blessed"), cloned.Ref, "the ref stays the status")
+	s.Equal("ref:dnd5e:spells:bless", cloned.Origin.String())
+
+	none := contributions.Source{Ref: status.RefOf("raging"), Name: "Raging", SourceID: "barbarian-1"}
+	s.True(none.Origin.IsZero(), "none recorded")
+	s.Equal(dndevents.DamageSourceType("status"), dndevents.DamageSourceStatus, "a status's damage line's kind")
+}
+
+// Encoded, a source with no origin is as it was before Origin, and one with
+// an origin carries it.
+func (s *sourceSuite) TestAnAbsentOriginIsLeftOutOfTheEncoding() {
+	raw, err := json.Marshal(contributions.Source{Name: "Raging", SourceID: "b"})
+	s.Require().NoError(err)
+	s.JSONEq(`{"Ref":null,"Name":"Raging","Label":"","SourceID":"b"}`, string(raw))
+	raw, err = json.Marshal(contributions.Source{Name: "Blessed", Origin: status.OriginOfMember("cleric-1")})
+	s.Require().NoError(err)
+	s.JSONEq(`{"Ref":null,"Name":"Blessed","Label":"","SourceID":"","Origin":{"Kind":"member","ID":"cleric-1"}}`, string(raw))
+	var back contributions.Source
+	s.Require().NoError(json.Unmarshal(raw, &back))
+	s.Equal(status.OriginOfMember("cleric-1"), back.Origin)
 }

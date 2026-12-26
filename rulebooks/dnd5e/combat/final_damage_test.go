@@ -41,7 +41,7 @@ func flat(amount int, t damage.Type) dnd5eEvents.DamageComponent {
 // rule, on one damage type.
 func resist(t damage.Type) dnd5eEvents.DamageMultiplier {
 	return dnd5eEvents.DamageMultiplier{
-		Category:   dnd5eEvents.DamageSourceCondition,
+		Category:   dnd5eEvents.DamageSourceStatus,
 		Source:     dnd5eEvents.RollSource{Ref: refs.Conditions.Raging(), Name: "Raging", SourceID: "defender-1"},
 		DamageType: t,
 		Factor:     dnd5eEvents.DamageFactorResistance,
@@ -50,7 +50,7 @@ func resist(t damage.Type) dnd5eEvents.DamageMultiplier {
 
 func vulnerable(t damage.Type) dnd5eEvents.DamageMultiplier {
 	return dnd5eEvents.DamageMultiplier{
-		Category:   dnd5eEvents.DamageSourceMonsterTrait,
+		Category:   dnd5eEvents.DamageSourceStatus,
 		Source:     dnd5eEvents.RollSource{Ref: refs.MonsterTraits.Vulnerability(), Name: "Vulnerability", SourceID: "defender-1"},
 		DamageType: t,
 		Factor:     dnd5eEvents.DamageFactorVulnerability,
@@ -59,7 +59,7 @@ func vulnerable(t damage.Type) dnd5eEvents.DamageMultiplier {
 
 func immune(t damage.Type) dnd5eEvents.DamageMultiplier {
 	return dnd5eEvents.DamageMultiplier{
-		Category:   dnd5eEvents.DamageSourceMonsterTrait,
+		Category:   dnd5eEvents.DamageSourceStatus,
 		Source:     dnd5eEvents.RollSource{Ref: refs.MonsterTraits.Immunity(), Name: "Immunity", SourceID: "defender-1"},
 		DamageType: t,
 		Factor:     dnd5eEvents.DamageFactorImmunity,

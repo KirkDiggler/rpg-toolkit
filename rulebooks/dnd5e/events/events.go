@@ -26,13 +26,16 @@ type DamageSourceType string
 
 // Damage source category constants
 const (
-	DamageSourceWeapon       DamageSourceType = "weapon"        // Damage from a weapon
-	DamageSourceAbility      DamageSourceType = "ability"       // Damage from ability modifier
-	DamageSourceCondition    DamageSourceType = "condition"     // Damage from an active condition (rage, etc.)
-	DamageSourceFeature      DamageSourceType = "feature"       // Damage from a class/racial feature
-	DamageSourceSpell        DamageSourceType = "spell"         // Damage from a spell
-	DamageSourceItem         DamageSourceType = "item"          // Damage from a magic item
-	DamageSourceMonsterTrait DamageSourceType = "monster_trait" // Modifier from monster trait (vulnerability, etc.)
+	DamageSourceWeapon  DamageSourceType = "weapon"  // Damage from a weapon
+	DamageSourceAbility DamageSourceType = "ability" // Damage from ability modifier
+	DamageSourceFeature DamageSourceType = "feature" // Damage from a class/racial feature
+	DamageSourceSpell   DamageSourceType = "spell"   // Damage from a spell
+	DamageSourceItem    DamageSourceType = "item"    // Damage from a magic item
+	// DamageSourceStatus is damage, or a change to damage, from a held
+	// status: raging's bonus, a trait's immunity, a place's burning. The
+	// component's Roll.Source names the status (its Ref) and what the
+	// status's giving recorded it came from (its Origin).
+	DamageSourceStatus DamageSourceType = "status"
 )
 
 // =============================================================================
@@ -48,7 +51,7 @@ const (
 // provided the component and what its dice did, while these fields describe
 // what the damage is and how it lands.
 type DamageComponent struct {
-	Source DamageSourceType // Category: weapon, ability, condition, etc.
+	Source DamageSourceType // Category: weapon, ability, status, etc.
 
 	// Roll carries who provided this component's roll facts and what they
 	// were. Roll.Dice records the pool as rolled — original faces, ordered

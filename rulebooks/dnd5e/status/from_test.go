@@ -132,3 +132,19 @@ func (s *FromSuite) TestParseOriginReadsWhatStringWrites() {
 		s.Equal(o, back)
 	}
 }
+
+// A held status's origin, as a host puts it on a roll term the status
+// contributes: what its giving recorded (a spell's ref, a place), and the
+// zero Origin when it recorded none.
+func (s *FromSuite) TestOriginOfReadsTheHeldCopy() {
+	for _, from := range []status.Origin{status.OriginOfRef(blessSpell), status.OriginOfPlace("the-mad-king/kitchen-fire")} {
+		out, err := status.RulebookGame().Give(&status.GiveInput{ID: "blessed", With: map[string]any{
+			status.GiverHole: "kathy", status.FromHole: from.String(),
+		}})
+		s.Require().NoError(err)
+		s.Equal(from, status.OriginOf(out.Status))
+	}
+	out, err := status.RulebookGame().Give(&status.GiveInput{ID: "blessed", With: map[string]any{status.GiverHole: "kathy"}})
+	s.Require().NoError(err)
+	s.True(status.OriginOf(out.Status).IsZero(), "none recorded")
+}

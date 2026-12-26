@@ -846,3 +846,10 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   check first. A character's `HeldStatusView` now reads over the game set by
   `ReadStatusesIn`, as `StatusLimits` and `StatusView` already did, and over
   the rulebook alone (failing closed, `ErrNotInGame`) only when none is set.
+- **A roll's source says "status" and carries its origin.** A term a held
+  status contributes is of kind `events.DamageSourceStatus` (`"status"`);
+  `DamageSourceCondition` and `DamageSourceMonsterTrait` are gone. Its
+  `contributions.Source` (`events.RollSource`) keeps `Ref` as the status and
+  gains `Origin status.Origin`, what the status's giving recorded it came
+  from (`OriginOf(st)`), zero when none. Nothing maps a status to a spell
+  or feature, and nothing chooses between the two.

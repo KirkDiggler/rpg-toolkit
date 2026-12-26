@@ -202,6 +202,19 @@ func SourceOf(st Status, holder string) string {
 	return holder
 }
 
+// OriginOf is what the held status st came from, as its giving recorded it
+// ([FromHole]): the zero Origin when it recorded none. A host puts it on a
+// roll term st contributes (the source's Origin) beside st's own ref. A held
+// status's record always reads, since [Game.Give] refuses a giving whose
+// "from" is not an origin; one that does not read is the zero Origin.
+func OriginOf(st Status) Origin {
+	o, _, err := fromOf(st.Given)
+	if err != nil {
+		return Origin{}
+	}
+	return o
+}
+
 // ErrNothingGiven is a giving that left out something only a giving
 // supplies: one of the status's holes ("$giver", "$ward"), the count a
 // resource is sized by, a number an effect reads only from its giving, or
