@@ -52,12 +52,6 @@ func (s *OnHitSaveSuite) TestASaveGatingNoStatusIsRefused() {
 	s.Require().ErrorContains(bite.Validate(), "on-hit save gates no on-hit status")
 }
 
-func (s *OnHitSaveSuite) TestASaveBesideAnOnHitConditionIsRefused() {
-	bite := s.bite()
-	bite.OnHit = []combatActions.ConditionApplication{{Ref: condition("prone")}}
-	s.Require().ErrorContains(bite.Validate(), "on-hit save cannot sit beside an on-hit condition")
-}
-
 func (s *OnHitSaveSuite) TestASaveOfTwoAbilitiesIsRefused() {
 	bite := s.bite()
 	bite.OnHitSave.Abilities = []abilities.Ability{abilities.STR, abilities.DEX}

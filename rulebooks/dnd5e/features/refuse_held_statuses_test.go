@@ -84,7 +84,8 @@ func (s *RefuseHeldStatusesSuite) TestAThingsStatusTheGameDoesNotHaveCannotBeAns
 	d := givingTo(actions.EffectSelf, actions.StatusGiving{ID: "bulls-strength"})
 	err := RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: []status.Data{{ID: "bulls-strength"}}})
 	s.Require().Error(err, "not knowing is not \"not refused\"")
-	s.Equal(rpgerr.CodeInvalidArgument, rpgerr.GetCode(err))
+	s.True(errors.Is(err, status.ErrNotInGame))
+	s.Equal(`status: no status called "bulls-strength" on the world's list`, err.Error())
 }
 
 func (s *RefuseHeldStatusesSuite) TestAWorldStatusInTheGameSaysItsOwnAgain() {
@@ -108,8 +109,9 @@ func (s *RefuseHeldStatusesSuite) TestADescriptionGivingNoStatusIsNotRefused() {
 func (s *RefuseHeldStatusesSuite) TestAStatusTheGameDoesNotHaveCannotBeTold() {
 	d := givingTo(actions.EffectSelf, actions.StatusGiving{ID: "site_glow"})
 	err := RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: []status.Data{{ID: "site_glow"}}})
-	s.Require().Error(err)
-	s.Equal(rpgerr.CodeInvalidArgument, rpgerr.GetCode(err), "not knowing is not 'not refused'")
+	s.Require().Error(err, "not knowing is not 'not refused'")
+	s.True(errors.Is(err, status.ErrNotInGame))
+	s.Equal(`status: no status called "site_glow" on the world's list`, err.Error())
 }
 
 // A thing whose world status is gone from the list is refused before
@@ -121,8 +123,21 @@ func (s *RefuseHeldStatusesSuite) TestAGoneWorldStatusIsNotInTheGame() {
 		err := RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: held, Game: bullsGame(s, "refused")})
 		s.Require().Error(err)
 		s.True(errors.Is(err, status.ErrNotInGame))
-		s.Contains(err.Error(), `no status called "toughened" on the world's list`)
+		s.Equal(`status: no status called "toughened" on the world's list`, err.Error(), "the world list's words, no prefix")
 	}
+}
+
+// A world status that does not read keeps the machinery's words and
+// CodeInvalidArgument: the game has it, and cannot say.
+func (s *RefuseHeldStatusesSuite) TestAWorldStatusThatDoesNotReadCannotBeTold() {
+	game, err := status.RulebookGame().WithWorld(map[string]json.RawMessage{"broken": json.RawMessage(`{"name":"Broken","again":"sometimes"}`)})
+	s.Require().NoError(err)
+	d := givingTo(actions.EffectSelf, actions.StatusGiving{ID: "broken"})
+	err = RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Game: game})
+	s.Require().Error(err)
+	s.False(errors.Is(err, status.ErrNotInGame))
+	s.Equal(rpgerr.CodeInvalidArgument, rpgerr.GetCode(err))
+	s.Contains(err.Error(), `cannot tell whether a second giving of "broken" is refused`)
 }
 
 func (s *RefuseHeldStatusesSuite) TestNoInputIsRefused() {

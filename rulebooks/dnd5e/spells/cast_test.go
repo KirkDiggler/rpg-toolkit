@@ -766,7 +766,6 @@ func (s *CastContentSuite) TestGuidingBoltDeclaresSpellAttackAndOnHitLight() {
 	s.Nil(a.Weapon)
 	s.Nil(a.Ability)
 	s.Equal([]damage.Damage{{Dice: "4d6", Type: damage.Radiant}}, a.Damage)
-	s.Empty(a.OnHit)
 	s.Require().Len(a.OnHitStatuses, 1)
 	s.Equal("guiding_bolt", a.OnHitStatuses[0].ID)
 }
@@ -790,7 +789,6 @@ func (s *CastContentSuite) TestInflictWoundsDeclaresTouchSpellAttack() {
 	s.Nil(a.Weapon)
 	s.Nil(a.Ability)
 	s.Equal([]damage.Damage{{Dice: "3d10", Type: damage.Necrotic}}, a.Damage)
-	s.Empty(a.OnHit)
 }
 
 func (s *CastContentSuite) TestShieldOfFaithDeclaresBonusActionAndOwnedProtection() {

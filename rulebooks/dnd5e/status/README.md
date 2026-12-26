@@ -895,3 +895,11 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   `exhaustion`. `combat/actions.ConditionApplication` keeps its
   "dnd5e:conditions:<id>" ref as the one remaining true-condition path;
   nothing in the rulebook declares one.
+- The old on-hit condition rider is gone: `combat/actions.ConditionApplication`
+  and `AttackProfile.OnHit` (json `on_hit`) are removed, with the
+  `OnHitSave`-beside-`OnHit` refusal. A hit gives statuses through
+  `OnHitStatuses`, gated by `OnHitSave` (the wolf's prone).
+  `features.RefuseHeldStatuses` passes a status the game does not have
+  through as it is (`ErrNotInGame`, "no status called … on the world's
+  list"); a status that does not read keeps its "cannot tell" words and
+  CodeInvalidArgument.

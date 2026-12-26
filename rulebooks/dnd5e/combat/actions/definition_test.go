@@ -51,10 +51,8 @@ func validDefinition() combatActions.Definition {
 func TestDefinitionRoundTrip(t *testing.T) {
 	original := validDefinition()
 	original.Attack.IsOffHandAttack = true
-	original.Attack.OnHit = []combatActions.ConditionApplication{{
-		Ref:  condition("prone"),
-		Save: saves.NewSaveGate(abilities.STR, 11),
-	}}
+	original.Attack.OnHitStatuses = []combatActions.StatusGiving{{ID: "prone"}}
+	original.Attack.OnHitSave = saves.NewSaveGate(abilities.STR, 11)
 
 	raw, err := json.Marshal(original)
 	require.NoError(t, err)
@@ -182,11 +180,8 @@ func TestDefinitionCloneDoesNotAliasNestedData(t *testing.T) {
 		Requires: map[combat.CapacityType]int{combat.CapacityAttack: 1},
 	}
 	original.Attack.Weapon.OffHandWeaponRef = refs.Weapons.Dagger()
-	original.Attack.OnHit = []combatActions.ConditionApplication{{
-		Ref:        condition("prone"),
-		Parameters: json.RawMessage(`{"duration":1}`),
-		Save:       saves.NewSaveGate(abilities.STR, 11),
-	}}
+	original.Attack.OnHitStatuses = []combatActions.StatusGiving{{ID: "prone", With: map[string]any{"duration": 1}}}
+	original.Attack.OnHitSave = saves.NewSaveGate(abilities.STR, 11)
 
 	clone := original.Clone()
 	clone.Attack.IsOffHandAttack = false
@@ -199,9 +194,9 @@ func TestDefinitionCloneDoesNotAliasNestedData(t *testing.T) {
 	clone.Attack.Weapon.Ref.ID = "rapier"
 	clone.Attack.Weapon.OffHandWeaponRef.ID = "club"
 	clone.Attack.Damage[0].Properties[0] = damage.DoesNotCrit
-	clone.Attack.OnHit[0].Ref.ID = "stunned"
-	clone.Attack.OnHit[0].Parameters[0] = '['
-	clone.Attack.OnHit[0].Save.Abilities[0] = abilities.DEX
+	clone.Attack.OnHitStatuses[0].ID = "blinded"
+	clone.Attack.OnHitStatuses[0].With["duration"] = 2
+	clone.Attack.OnHitSave.Abilities[0] = abilities.DEX
 
 	assert.True(t, original.Attack.IsOffHandAttack)
 	assert.Equal(t, 1, original.Cost.Slots[coreCombat.ActionStandard])
@@ -213,9 +208,9 @@ func TestDefinitionCloneDoesNotAliasNestedData(t *testing.T) {
 	assert.Equal(t, "longsword", original.Attack.Weapon.Ref.ID)
 	assert.Equal(t, "dagger", original.Attack.Weapon.OffHandWeaponRef.ID)
 	assert.Equal(t, damage.AddsAttackAbilityModifier, original.Attack.Damage[0].Properties[0])
-	assert.Equal(t, "prone", original.Attack.OnHit[0].Ref.ID)
-	assert.JSONEq(t, `{"duration":1}`, string(original.Attack.OnHit[0].Parameters))
-	assert.Equal(t, abilities.STR, original.Attack.OnHit[0].Save.Abilities[0])
+	assert.Equal(t, "prone", original.Attack.OnHitStatuses[0].ID)
+	assert.Equal(t, 1, original.Attack.OnHitStatuses[0].With["duration"])
+	assert.Equal(t, abilities.STR, original.Attack.OnHitSave.Abilities[0])
 }
 
 // onlyItsPrice is the shape Action Surge takes: no profile, a price that

@@ -28,7 +28,6 @@ func (s *WolfSaveGateSuite) TestTheWolfDeclaresItsKnockdown() {
 	definitions := NewWolf("wolf-1").Actions()
 	s.Require().Len(definitions, 1)
 	s.Require().NotNil(definitions[0].Attack)
-	s.Empty(definitions[0].Attack.OnHit, "the knockdown is a status, not a condition")
 	s.Equal([]combatActions.StatusGiving{{ID: "prone"}}, definitions[0].Attack.OnHitStatuses)
 
 	gate := definitions[0].Attack.OnHitSave
@@ -50,7 +49,6 @@ func (s *WolfSaveGateSuite) TestTheDeclarationSurvivesSerialization() {
 
 	definitions := loaded.Actions()
 	s.Require().Len(definitions, 1)
-	s.Empty(definitions[0].Attack.OnHit)
 	s.Equal([]combatActions.StatusGiving{{ID: "prone"}}, definitions[0].Attack.OnHitStatuses)
 	s.Equal(saves.NewSaveGate(abilities.STR, 11), definitions[0].Attack.OnHitSave)
 }

@@ -129,7 +129,7 @@ func (s *InformationSuite) TestOnHitOnlyStatesNoDamage() {
 	definition.Description = ""
 	definition.Attack.Damage = nil
 	definition.Attack.Ability = nil
-	definition.Attack.OnHit = []actions.ConditionApplication{{Ref: core.Ref{Module: "dnd5e", Type: "conditions", ID: "prone"}}}
+	definition.Attack.OnHitStatuses = []actions.StatusGiving{{ID: "prone"}}
 	out := s.describe(definition)
 	s.Empty(out.Description)
 	s.Empty(out.Facts.Damage)

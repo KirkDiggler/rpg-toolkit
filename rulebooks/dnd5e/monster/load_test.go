@@ -10,7 +10,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
@@ -103,37 +102,6 @@ func (s *PureLoadTestSuite) TestActionsReturnsDeepClones() {
 	s.Equal("1d6", fresh[0].Attack.Damage[0].Dice)
 	s.Equal("shortsword", fresh[0].Ref.ID)
 	s.Equal(s.sheet().Actions, m.ToData().Actions)
-}
-
-func (s *PureLoadTestSuite) TestAddActionRejectsInvalidOpaqueConditionParameters() {
-	m, err := Load(s.ctx, &Data{
-		ID:           "bad-action-monster",
-		Name:         "Bad Action Monster",
-		HitPoints:    5,
-		MaxHitPoints: 5,
-		ArmorClass:   10,
-	})
-	s.Require().NoError(err)
-
-	err = m.AddAction(combatActions.Definition{
-		Ref:  *refs.Weapons.Shortsword(),
-		Name: "Bad Shortsword",
-		Attack: &combatActions.AttackProfile{
-			Category:    combatActions.AttackCategoryWeapon,
-			Delivery:    combatActions.AttackDelivery{Melee: &combatActions.MeleeDelivery{ReachFeet: 5}},
-			AttackBonus: 4,
-			Damage:      []damage.Damage{{Dice: "1d6", Type: damage.Piercing}},
-			OnHit: []combatActions.ConditionApplication{{
-				Ref:        core.Ref{Module: "dnd5e", Type: "conditions", ID: "prone"},
-				Parameters: json.RawMessage(`{"duration":`),
-			}},
-		},
-	})
-
-	s.Require().Error(err)
-	s.Contains(err.Error(), "invalid monster action")
-	s.Contains(err.Error(), "parameters")
-	s.Empty(m.Actions())
 }
 
 func (s *PureLoadTestSuite) TestLegacyLoadDropsTheConditions() {

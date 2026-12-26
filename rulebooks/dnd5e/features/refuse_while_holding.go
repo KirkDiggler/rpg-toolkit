@@ -4,6 +4,7 @@
 package features
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -111,10 +112,16 @@ func RefuseHeldStatuses(in *RefuseHeldStatusesInput) error {
 
 // refusedGiving is [status.Game.RefusesGiving] as a feature's refusal:
 // CodeConflictingState in the status's words, nil when not refused, and
-// CodeInvalidArgument when the game cannot say.
+// CodeInvalidArgument when the game cannot say. A status the game does not
+// have ([status.ErrNotInGame]) is passed through as it is, in the world
+// list's words, as [status.Game.Give] refuses it: the player reads "no
+// status called … on the world's list", not the machinery.
 func refusedGiving(game *status.Game, held []status.Data, id string) error {
 	words, refused, err := game.RefusesGiving(held, id)
-	if err != nil {
+	switch {
+	case errors.Is(err, status.ErrNotInGame):
+		return err
+	case err != nil:
 		return rpgerr.WrapWithCode(err, rpgerr.CodeInvalidArgument, fmt.Sprintf("cannot tell whether a second giving of %q is refused", id))
 	}
 	if refused {

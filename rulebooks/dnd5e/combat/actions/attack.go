@@ -1,7 +1,6 @@
 package actions
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -13,9 +12,10 @@ import (
 
 const (
 	dnd5eModule = "dnd5e"
-	// conditionType is the ref type a [ConditionApplication] names: the one
-	// remaining true-condition path. refs no longer mints it (refs.Statuses
-	// is "statuses"), and nothing in the rulebook declares a condition rider.
+	// conditionType is the ref type a [CastEffect]'s condition half names:
+	// the one remaining true-condition path. refs no longer mints it
+	// (refs.Statuses is "statuses"), and no cast in the catalogue declares a
+	// condition half.
 	conditionType = "conditions"
 )
 
@@ -41,9 +41,8 @@ type AttackProfile struct {
 	// one of two light melee weapons. It is action semantics, not merely the
 	// physical equipment slot holding the weapon. Resolution consumes this
 	// declaration under rpg-toolkit#1348; producers never execute it here.
-	IsOffHandAttack bool                   `json:"off_hand_attack,omitempty"`
-	Damage          []damage.Damage        `json:"damage,omitempty"`
-	OnHit           []ConditionApplication `json:"on_hit,omitempty"`
+	IsOffHandAttack bool            `json:"off_hand_attack,omitempty"`
+	Damage          []damage.Damage `json:"damage,omitempty"`
 	// OnHitStatuses are the statuses a hit gives its target, in order: the
 	// rulebook's by id with their With (guiding bolt's glow), or an author's.
 	// Who gave it is filled by whoever gives it.
@@ -53,9 +52,8 @@ type AttackProfile struct {
 	// wolf's bite: STR 11 or prone). The order is the hit, then the save, then
 	// the giving: a made save gives nothing, a failed one gives every status
 	// in OnHitStatuses, and a miss asks for no save. The attacker is the giver
-	// of whatever is given. It gates statuses only, so it is refused beside
-	// OnHit (a condition rider carries its own ConditionApplication.Save), and
-	// it is one ability, negated on a success, made once.
+	// of whatever is given. It is one ability, negated on a success, made
+	// once.
 	OnHitSave *saves.SaveGate `json:"on_hit_save,omitempty"`
 }
 
@@ -86,8 +84,8 @@ func (p AttackProfile) Validate() error {
 			return fmt.Errorf("two-weapon bonus attack requires melee delivery")
 		}
 	}
-	if len(p.Damage) == 0 && len(p.OnHit) == 0 && len(p.OnHitStatuses) == 0 {
-		return fmt.Errorf("attack must declare damage or an on-hit condition or status")
+	if len(p.Damage) == 0 && len(p.OnHitStatuses) == 0 {
+		return fmt.Errorf("attack must declare damage or an on-hit status")
 	}
 	if len(p.Damage) > 0 {
 		if err := damage.Validate(p.Damage); err != nil {
@@ -114,11 +112,6 @@ func (p AttackProfile) Validate() error {
 		}
 	}
 
-	for index, application := range p.OnHit {
-		if err := application.Validate(); err != nil {
-			return fmt.Errorf("on-hit condition %d is invalid: %w", index, err)
-		}
-	}
 	for index, giving := range p.OnHitStatuses {
 		if err := giving.validate(); err != nil {
 			return fmt.Errorf("on-hit status %d is invalid: %w", index, err)
@@ -135,15 +128,13 @@ func (p AttackProfile) Validate() error {
 
 // validateOnHitSave reports whether an attack's OnHitSave is one the
 // declaration can carry: it gates statuses the hit gives (OnHitStatuses
-// non-empty, no OnHit beside it), with one ability, negated on a success,
+// non-empty), with one ability, negated on a success,
 // made once, and the gate itself valid.
 func validateOnHitSave(p AttackProfile) error {
 	gate := p.OnHitSave
 	switch {
 	case len(p.OnHitStatuses) == 0:
 		return fmt.Errorf("on-hit save gates no on-hit status")
-	case len(p.OnHit) > 0:
-		return fmt.Errorf("on-hit save cannot sit beside an on-hit condition")
 	case len(gate.Abilities) != 1:
 		return fmt.Errorf("on-hit save must name exactly one ability, got %d", len(gate.Abilities))
 	case gate.OnSuccess != saves.Negated:
@@ -177,12 +168,6 @@ func (p AttackProfile) Clone() AttackProfile {
 		copy(clone.Damage, p.Damage)
 		for index := range p.Damage {
 			clone.Damage[index].Properties = append([]damage.Property(nil), p.Damage[index].Properties...)
-		}
-	}
-	if p.OnHit != nil {
-		clone.OnHit = make([]ConditionApplication, len(p.OnHit))
-		for index, application := range p.OnHit {
-			clone.OnHit[index] = application.Clone()
 		}
 	}
 	if p.OnHitStatuses != nil {
@@ -295,57 +280,6 @@ func (d AttackDelivery) clone() AttackDelivery {
 	if d.Ranged != nil {
 		ranged := *d.Ranged
 		clone.Ranged = &ranged
-	}
-	return clone
-}
-
-// ConditionApplication declares one condition to build and apply after an
-// attack hits. Parameters remain opaque to this package.
-//
-// It is the one remaining true-condition path, a "dnd5e:conditions:<id>"
-// ref. Nothing in the rulebook declares one: a hit gives statuses through
-// [AttackProfile.OnHitStatuses], save-gated by OnHitSave (the wolf's
-// prone), and the courier refuses an OnHit it is handed.
-type ConditionApplication struct {
-	// CounterpartKey binds the attacker ID into the condition parameters.
-	CounterpartKey string          `json:"counterpart_key,omitempty"`
-	Ref            core.Ref        `json:"ref"`
-	Parameters     json.RawMessage `json:"parameters,omitempty"`
-	Save           *saves.SaveGate `json:"save,omitempty"`
-}
-
-// Validate reports whether the declaration names a D&D 5e condition and uses
-// negation-on-success semantics for any save gate.
-func (a ConditionApplication) Validate() error {
-	if err := a.Ref.IsValid(); err != nil {
-		return fmt.Errorf("condition ref is invalid: %w", err)
-	}
-	if a.Ref.Module != dnd5eModule || a.Ref.Type != conditionType {
-		return fmt.Errorf("condition ref must use %s:%s, got %s", dnd5eModule, conditionType, a.Ref.String())
-	}
-	if len(a.Parameters) > 0 && !json.Valid(a.Parameters) {
-		return fmt.Errorf("condition parameters must be valid JSON")
-	}
-	if a.Save != nil {
-		if a.Save.OnSuccess != saves.Negated {
-			return fmt.Errorf("condition save must negate the condition on success")
-		}
-		if err := a.Save.Validate(); err != nil {
-			return fmt.Errorf("condition save is invalid: %w", err)
-		}
-	}
-	return nil
-}
-
-// Clone returns a deep copy of the declaration's opaque parameters and save
-// ability list.
-func (a ConditionApplication) Clone() ConditionApplication {
-	clone := a
-	clone.Parameters = append(json.RawMessage(nil), a.Parameters...)
-	if a.Save != nil {
-		save := *a.Save
-		save.Abilities = append([]abilities.Ability(nil), a.Save.Abilities...)
-		clone.Save = &save
 	}
 	return clone
 }

@@ -69,7 +69,6 @@ func (s *WolfTestSuite) TestBiteIsACompleteSharedDefinition() {
 	s.Equal(&combatActions.MeleeDelivery{ReachFeet: 5}, bite.Attack.Delivery.Melee)
 	s.Equal(4, bite.Attack.AttackBonus)
 	s.Equal([]damage.Damage{{Dice: "2d4", Type: damage.Piercing, FlatBonus: 2}}, bite.Attack.Damage)
-	s.Empty(bite.Attack.OnHit, "the bite gives no condition")
 	s.Equal([]combatActions.StatusGiving{{ID: "prone"}}, bite.Attack.OnHitStatuses)
 	s.Equal(saves.NewSaveGate(abilities.STR, 11), bite.Attack.OnHitSave)
 	s.Require().NoError(bite.Attack.Validate())
