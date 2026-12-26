@@ -674,7 +674,7 @@ func downAt(cast *Participants, member string) bool {
 // was made on.
 func (c *courier) askOf(by heldSource, chooser string, e generic.Event) Ask {
 	ask := Ask{Audience: chooser, Offer: Offer{
-		Ref: *status.RefOf(by.Status), Name: c.titleOf(by), SourceID: c.sourceOf(by),
+		Ref: *status.RefOf(by.Status), Origin: c.recordedOrigin(by), Name: c.titleOf(by), SourceID: c.sourceOf(by),
 	}, Roll: e.Numbers[statusNumberRoll]}
 	for _, st := range c.heldBy(by.Holder) {
 		if st.Name == by.Status && st.Link == by.Link {
@@ -722,7 +722,7 @@ func (c *courier) answer(ctx context.Context, by heldSource, offer status.Offer,
 	facts[status.FacetChoice] = pick(yes, status.Yes, status.No)
 	if yes && !c.selfTold(by, chooser, facts) {
 		taken := &TakenOffer{
-			By: chooser, Ref: status.RefOf(by.Status).String(), Name: c.titleOf(by), For: string(offer.For),
+			By: chooser, Ref: status.RefOf(by.Status).String(), Origin: c.recordedOrigin(by), Name: c.titleOf(by), For: string(offer.For),
 			Label: offerLabel(offer), Target: c.yesTarget(by, facts, at.Parts),
 			Spent: cloneCost(offer.Costs),
 		}

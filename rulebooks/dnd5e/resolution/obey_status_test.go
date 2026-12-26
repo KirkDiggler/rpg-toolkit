@@ -43,7 +43,7 @@ func (s *GiveStatusStatusesTestSuite) TestAGrovelEndsAStatusThatEndsWhenProneIsG
 	s.Contains(held, "prone", "she is prone, as a status")
 	s.NotContains(held, "bowed", "Bowed ended when prone was given")
 	s.Require().Len(out.Effects, 1)
-	s.Equal(ImposedCondition, out.Effects[0].Kind)
+	s.Equal(ImposedStatus, out.Effects[0].Kind)
 	s.Equal(status.RefOf("prone").String(), out.Effects[0].Ref.String())
 	s.Require().Len(out.Resolved.ConcentrationBreaks, 1, "her hold's break is told once")
 	brk := out.Resolved.ConcentrationBreaks[0]

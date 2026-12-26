@@ -162,12 +162,11 @@ func (c *courier) rollSources(srcs []heldSource) []dnd5eEvents.RollSource {
 }
 
 // testModeLabel is the role a held status plays as a source of a save's or
-// a check's advantage or disadvantage: "condition", the kind word the
-// legacy path gave every condition there ([dnd5eEvents.SaveModifierSource]
-// and [dnd5eEvents.CheckModifierSource] SourceType, which their RollSource
-// carries as Label). A held status is what a condition was, and a log
-// prints the word beside the source's name.
-const testModeLabel = "condition"
+// a check's advantage or disadvantage: "status", the word the root's
+// damage kind uses for the same thing ([dnd5eEvents.DamageSourceStatus]),
+// carried as the RollSource's Label, which a log prints beside the
+// source's name. The legacy word, "condition", is deleted vocabulary.
+const testModeLabel = string(dnd5eEvents.DamageSourceStatus)
 
 // labelled is srcs, each labelled label.
 func labelled(srcs []dnd5eEvents.RollSource, label string) []dnd5eEvents.RollSource {
@@ -177,11 +176,34 @@ func labelled(srcs []dnd5eEvents.RollSource, label string) []dnd5eEvents.RollSou
 	return srcs
 }
 
-// rollSource is the held status src as a roll's source: its ref, its title
-// and who it names as its source ([courier.sourceOf]): the Bless whose d4
-// lands on bob's save names carol, who cast it.
+// rollSource is the held status src as a roll's source: its ref (the
+// status, always), its title, who it names as its source
+// ([courier.sourceOf]) and what it came from as its giving recorded it
+// ([courier.recordedOrigin]): the Bless whose d4 lands on bob's save names carol,
+// who cast it, and the spell.
 func (c *courier) rollSource(src heldSource) dnd5eEvents.RollSource {
-	return dnd5eEvents.RollSource{Ref: status.RefOf(src.Status), Name: c.nameOf(src), SourceID: c.sourceOf(src)}
+	return dnd5eEvents.RollSource{Ref: status.RefOf(src.Status), Name: c.nameOf(src), SourceID: c.sourceOf(src), Origin: c.recordedOrigin(src)}
+}
+
+// recordedOrigin is what the held status src came from, as its giving recorded
+// it ([status.OriginOf]): the zero Origin when it recorded none, never
+// mapped from the status's id. It is read as its holder holds it, or, when
+// it ended in this call, as it was saved when it ended ([goneRecord.Saved]),
+// as [courier.sourceOf] reads the giver.
+func (c *courier) recordedOrigin(src heldSource) status.Origin {
+	if st, ok := c.heldStatus(src); ok {
+		return status.OriginOf(st)
+	}
+	for i := len(c.gone) - 1; i >= 0; i-- {
+		g := c.gone[i]
+		if g.Holder == src.Holder && g.Gone.Status == src.Status && g.Gone.Link == src.Link && g.Saved != nil {
+			if o, _, err := status.FromOf(*g.Saved); err == nil {
+				return o
+			}
+			return status.Origin{}
+		}
+	}
+	return status.Origin{}
 }
 
 // sourceOf is who the held status src names as the source of what it
@@ -219,7 +241,7 @@ func (c *courier) nameOf(src heldSource) string {
 // contributionSource is the held status src as a dice contribution's
 // source.
 func (c *courier) contributionSource(src heldSource) contributions.Source {
-	return contributions.Source{Ref: status.RefOf(src.Status), Name: c.nameOf(src), SourceID: c.sourceOf(src)}
+	return contributions.Source{Ref: status.RefOf(src.Status), Name: c.nameOf(src), SourceID: c.sourceOf(src), Origin: c.recordedOrigin(src)}
 }
 
 // titleOf is src's title: as its holder holds it, or, when it ended in this

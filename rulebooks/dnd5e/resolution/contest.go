@@ -103,8 +103,8 @@ type ContestInput struct {
 type ImposedEffectKind string
 
 const (
-	// ImposedCondition is a condition the contest put on the saver.
-	ImposedCondition ImposedEffectKind = "condition"
+	// ImposedStatus is a held status the contest put on the saver.
+	ImposedStatus ImposedEffectKind = "status"
 
 	// ImposedDamage is damage the contest landed on the saver.
 	ImposedDamage ImposedEffectKind = "damage"
@@ -114,12 +114,12 @@ const (
 	// ImposedStabilized is instantaneous stabilization without HP recovery.
 	ImposedStabilized ImposedEffectKind = "stabilized"
 
-	// ImposedConditionRemoved is a condition the contest took OFF somebody.
+	// ImposedStatusRemoved is a held status the contest took OFF somebody.
 	//
 	// A kind of its own rather than an application with an empty payload,
 	// because "this landed" and "this came off" are opposite facts and a reader
 	// that had to infer which from a nil field would be inferring a rule.
-	ImposedConditionRemoved ImposedEffectKind = "condition-removed"
+	ImposedStatusRemoved ImposedEffectKind = "status-removed"
 
 	// ImposedMove is a move the contest forced on the saver: a shove, a slide,
 	// a creature sent running.
@@ -204,7 +204,7 @@ type ImposedEffect struct {
 	// Address is the exact source-qualified identity for condition consequences.
 	Address status.Address
 
-	// GiverID is who gave the status an [ImposedCondition] names, beside
+	// GiverID is who gave the status an [ImposedStatus] names, beside
 	// its Address: on the statuses path the address's source is the
 	// giving's link ("cast:<act>/application/0"), so the giver travels on
 	// its own and a reader tells who did it without parsing a link. It is
@@ -213,21 +213,21 @@ type ImposedEffect struct {
 	// source already names the giver.
 	GiverID string
 
-	// Given is what the status an [ImposedCondition] names was given with
+	// Given is what the status an [ImposedStatus] names was given with
 	// ([status.GivenKey]), beside its Address: the text a sighting row
 	// carries, which tells two copies one holder holds at one address apart.
 	// Empty when nothing was given, and on the legacy condition path.
 	Given string
 
 	// Name is the display name of the condition that came off, and Reason is
-	// the raw reason the removal carried, for an [ImposedConditionRemoved]. They
+	// the raw reason the removal carried, for an [ImposedStatusRemoved]. They
 	// are what [ImposedEffect.Description] is written from, as a field of their
 	// own so that nobody takes the sentence apart. Empty for every other kind:
 	// an applied condition is named by Ref and the registry.
 	Name   string
 	Reason string
 
-	// Detail is the instance's own detail for an ImposedCondition, read
+	// Detail is the instance's own detail for an ImposedStatus, read
 	// through conditions.InstanceDetailOf. Empty for every other kind.
 	Detail string
 
@@ -1154,7 +1154,7 @@ func validateRemoval(removal *ConditionRemoval) error {
 // three resolved by the caller.
 func removedEffect(address status.Address, name, reason, description string) ImposedEffect {
 	return ImposedEffect{
-		Kind:        ImposedConditionRemoved,
+		Kind:        ImposedStatusRemoved,
 		Ref:         status.RefOf(address.Status),
 		Name:        name,
 		Reason:      reason,

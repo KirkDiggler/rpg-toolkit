@@ -338,7 +338,7 @@ func dimmingSource(place string, held status.Held) (dnd5eEvents.RollSource, erro
 			return dnd5eEvents.RollSource{}, fmt.Errorf("%w: %s's %s: %w", ErrBadCheck, place, st.Name, err)
 		}
 		if alone.Dimmed[place] {
-			return dnd5eEvents.RollSource{Ref: status.RefOf(st.Name), Name: st.Title, SourceID: place}, nil
+			return dnd5eEvents.RollSource{Ref: status.RefOf(st.Name), Name: st.Title, SourceID: place, Origin: status.OriginOf(st)}, nil
 		}
 	}
 	return dnd5eEvents.RollSource{}, fmt.Errorf("%w: %q dims what is in it, and no status it holds does", ErrBadStep, place)

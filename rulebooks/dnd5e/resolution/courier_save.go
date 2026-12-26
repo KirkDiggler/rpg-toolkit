@@ -203,6 +203,6 @@ func (c *courier) statusSaveInput(s sourced, saver string, parts map[string][]st
 	}
 	return &doorSave{
 		Saver: saver, Ability: ability, DC: step.DC, Parts: parts, By: &by,
-		Source: dnd5eEvents.RollSource{Ref: status.RefOf(s.Status), Name: c.titleOf(by), SourceID: source},
+		Source: dnd5eEvents.RollSource{Ref: status.RefOf(s.Status), Name: c.titleOf(by), SourceID: source, Origin: c.recordedOrigin(by)},
 	}, nil
 }

@@ -103,7 +103,7 @@ func (m *contestMachine) statusAtStake() ImposedEffect {
 		g := m.in.Statuses[0]
 		ref := status.RefOf(g.ID)
 		return ImposedEffect{
-			Kind: ImposedCondition, Ref: ref, Description: c.titleGiven(g.ID, g.With),
+			Kind: ImposedStatus, Ref: ref, Description: c.titleGiven(g.ID, g.With),
 			RecipientID: m.in.SaverID,
 			Address:     status.Address{Holder: m.in.SaverID, Status: g.ID},
 		}

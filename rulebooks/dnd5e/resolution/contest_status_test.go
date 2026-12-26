@@ -30,7 +30,7 @@ func (s *ContestDamageTestSuite) TestAContestGivesItsStatusesFromItsEffect() {
 	s.Require().False(outcome.Succeeded)
 	s.Require().Len(outcome.Imposed, 1)
 	given := outcome.Imposed[0]
-	s.Equal(ImposedCondition, given.Kind)
+	s.Equal(ImposedStatus, given.Kind)
 	s.Equal(status.RefOf("prone").String(), given.Ref.String())
 	s.Equal(heroID, given.RecipientID)
 	s.Equal(heroID, given.Address.Holder)
@@ -97,7 +97,7 @@ func (s *ContestDamageTestSuite) TestAFailedSaveEndsTheStatusItsRemovalNames() {
 	outcome := s.outcome(out)
 	s.Require().False(outcome.Succeeded)
 	s.Require().Len(outcome.Imposed, 1)
-	s.Equal(ImposedConditionRemoved, outcome.Imposed[0].Kind)
+	s.Equal(ImposedStatusRemoved, outcome.Imposed[0].Kind)
 	s.Equal("damaged", outcome.Imposed[0].Reason)
 	s.Equal("dodging", outcome.Imposed[0].Address.Status)
 
@@ -146,11 +146,11 @@ func (s *ContestDamageTestSuite) TestAReplacedCopyIsToldReplaced() {
 
 	imposed := s.outcome(out).Imposed
 	s.Require().Len(imposed, 2)
-	s.Equal(ImposedConditionRemoved, imposed[0].Kind, "the old copy comes off first")
+	s.Equal(ImposedStatusRemoved, imposed[0].Kind, "the old copy comes off first")
 	s.Equal(ConditionReplacedReason, imposed[0].Reason)
 	s.Equal("prone", imposed[0].Address.Status)
 	s.Equal("Prone", imposed[0].Name)
-	s.Equal(ImposedCondition, imposed[1].Kind, "then the new one goes on")
+	s.Equal(ImposedStatus, imposed[1].Kind, "then the new one goes on")
 	s.Empty(out.Ended, "the saver held prone throughout")
 	s.Len(s.sheet(out, heroID).Statuses, 1, "and holds one copy")
 }

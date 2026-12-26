@@ -332,7 +332,7 @@ func (s *ContestDamageTestSuite) TestAFailedSaveDeliversDamageAndThenTheConditio
 		"the faces travel, so a record can show the 1d4 rather than only its total")
 	s.Require().Equal(psychicFace, outcome.Imposed[0].Components[0].Roll.Dice.Subtotal)
 
-	s.Require().Equal(ImposedCondition, outcome.Imposed[1].Kind, "then the condition")
+	s.Require().Equal(ImposedStatus, outcome.Imposed[1].Kind, "then the condition")
 	s.Require().Equal(status.RefOf("prone").String(), outcome.Imposed[1].Ref.String())
 
 	sheet := s.sheet(out, heroID)
@@ -445,7 +445,7 @@ func (s *ContestDamageTestSuite) TestAConditionOnlyContestIsUnchanged() {
 	outcome := s.outcome(out)
 	s.Require().False(outcome.Succeeded)
 	s.Require().Len(outcome.Imposed, 1)
-	s.Require().Equal(ImposedCondition, outcome.Imposed[0].Kind)
+	s.Require().Equal(ImposedStatus, outcome.Imposed[0].Kind)
 	s.Require().Equal(status.RefOf("prone").String(), outcome.Imposed[0].Ref.String())
 	s.Require().Zero(outcome.Imposed[0].Amount, "a condition has no amount to report")
 	s.Require().Nil(outcome.Imposed[0].Components)

@@ -134,7 +134,7 @@ func TestTwoWeaponFightingStyleRestoresPositiveOffHandDamage(t *testing.T) {
 	outcome := out.Outcome.(StrikeOutcome)
 	require.Equal(t, 7, outcome.Damage)
 	require.Len(t, outcome.DamageComponents, 2)
-	require.Equal(t, dnd5eEvents.DamageSourceCondition, outcome.DamageComponents[1].Source, "a status names its bonus a condition's")
+	require.Equal(t, dnd5eEvents.DamageSourceStatus, outcome.DamageComponents[1].Source, "a status names its bonus a status's")
 	require.Equal(t, status.RefOf("fighting_style_two_weapon_fighting").String(),
 		outcome.DamageComponents[1].Roll.Source.Ref.String())
 	require.Equal(t, "Two-Weapon Fighting", outcome.DamageComponents[1].Roll.Source.Name)

@@ -97,6 +97,9 @@ type TakenOffer struct {
 	// Ref is the offering status's ref; Name its title.
 	Ref  string
 	Name string
+	// Origin is what the offering status came from, as its giving recorded
+	// it ([status.OriginOf]); the zero Origin when none was recorded.
+	Origin status.Origin
 	// For is the choice taken: the offer's For ("wrath of the storm:
 	// lightning"), the option a chooser names among several.
 	For string

@@ -240,7 +240,7 @@ func (s *ActivateStatusTestSuite) TestRageNamesItsLink() {
 func appliedRefs(outcome ActivationOutcome) []string {
 	var got []string
 	for _, e := range outcome.Effects {
-		if e.Kind == EffectConditionApplied {
+		if e.Kind == EffectStatusApplied {
 			got = append(got, e.Ref)
 		}
 	}

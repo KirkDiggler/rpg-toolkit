@@ -100,6 +100,6 @@ func (s *StrikeCourierTestSuite) TestAVulnerabilityIsAMonsterTraitNamedByItsCase
 	s.Require().NotEmpty(found, "the doubling is a line of its own")
 	for _, c := range found {
 		s.Equal("Vulnerability", c.Roll.Source.Name)
-		s.Equal(dnd5eEvents.DamageSourceMonsterTrait, c.Source)
+		s.Equal(dnd5eEvents.DamageSourceStatus, c.Source)
 	}
 }

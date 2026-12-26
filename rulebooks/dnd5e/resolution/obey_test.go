@@ -129,7 +129,7 @@ func (s *ObeyTestSuite) TestGrovelPutsTheCreatureProne() {
 	outcome, ok := out.Outcome.(ObeyOutcome)
 	s.Require().True(ok, "an obeyed word produces an ObeyOutcome")
 	s.Require().Len(outcome.Effects, 1)
-	s.Equal(ImposedCondition, outcome.Effects[0].Kind)
+	s.Equal(ImposedStatus, outcome.Effects[0].Kind)
 	s.Equal(status.RefOf("prone").String(), outcome.Effects[0].Ref.String())
 	s.Equal(heroID, outcome.Effects[0].RecipientID)
 
@@ -162,7 +162,7 @@ func (s *ObeyTestSuite) TestGrovellingWhileAlreadyProneLeavesOneProne() {
 	})
 	s.Require().NoError(err)
 
-	s.Equal([]ImposedEffectKind{ImposedConditionRemoved, ImposedCondition}, kindsOf(out.Effects),
+	s.Equal([]ImposedEffectKind{ImposedStatusRemoved, ImposedStatus}, kindsOf(out.Effects),
 		"the one they were carrying comes off before the new one lands")
 	removed := out.Effects[0]
 	s.Require().NotNil(removed.Ref)

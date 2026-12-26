@@ -70,7 +70,7 @@ func (s *ActivateStatusTestSuite) TestHelpIsToldWithTheHelperAsItsGiver() {
 	s.Require().True(ok)
 	var applied []ActivationEffect
 	for _, e := range outcome.Effects {
-		if e.Kind == EffectConditionApplied {
+		if e.Kind == EffectStatusApplied {
 			applied = append(applied, e)
 		}
 	}

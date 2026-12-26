@@ -279,13 +279,13 @@ func (s *ContestFoldTestSuite) TestAMultiplierLineNamesTheFactorThatWasApplied()
 		Dealt: dealt,
 		Multipliers: []dnd5eEvents.DamageMultiplier{
 			{
-				Category:   dnd5eEvents.DamageSourceCondition,
+				Category:   dnd5eEvents.DamageSourceStatus,
 				Source:     dnd5eEvents.RollSource{Ref: refs.Conditions.Raging(), Name: "Raging", SourceID: heroID},
 				DamageType: damage.Bludgeoning,
 				Factor:     dnd5eEvents.DamageFactorResistance,
 			},
 			{
-				Category:   dnd5eEvents.DamageSourceMonsterTrait,
+				Category:   dnd5eEvents.DamageSourceStatus,
 				Source:     dnd5eEvents.RollSource{Ref: refs.MonsterTraits.Immunity(), Name: "Immunity", SourceID: wolfID},
 				DamageType: damage.Bludgeoning,
 				Factor:     dnd5eEvents.DamageFactorImmunity,

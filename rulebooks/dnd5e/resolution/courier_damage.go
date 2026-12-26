@@ -226,7 +226,7 @@ func (c *courier) dealStatusDamage(ctx context.Context, sb *statusBlow, to strin
 	src := c.rollSource(from)
 	src.SourceID = c.dealerOf(from)
 	component := dnd5eEvents.DamageComponent{
-		Source: sourceCategory(src), Roll: dnd5eEvents.RollComponent{Source: src}, DamageType: damage.Type(step.Type),
+		Source: dnd5eEvents.DamageSourceStatus, Roll: dnd5eEvents.RollComponent{Source: src}, DamageType: damage.Type(step.Type),
 	}
 	if step.Dice != "" {
 		trace, err := c.rollDice(ctx, step.Dice, false)

@@ -123,9 +123,15 @@ type Ask struct {
 // AttackRollOffer) stay the chains' own shapes; the machine converts at the
 // pause.
 type Offer struct {
-	// Ref names what is offering — the condition or feature that made the
-	// offer. It is the offer's source, carried so a host can name it.
+	// Ref names what is offering: the status that made the offer, always.
+	// It is the offer's source, carried so a host can name it.
 	Ref core.Ref `json:"ref"`
+
+	// Origin is what the offering status came from, as its giving recorded
+	// it ([status.OriginOf]): the feature that gave Warding Flare, the
+	// spell that gave Guidance. The zero Origin when none was recorded;
+	// never mapped from Ref.
+	Origin status.Origin `json:"origin,omitzero"`
 
 	// Name is the offerer's display name.
 	Name string `json:"name"`

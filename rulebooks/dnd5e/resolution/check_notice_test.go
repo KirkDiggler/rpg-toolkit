@@ -194,6 +194,7 @@ func (s *CheckNoticeTestSuite) TestAPassiveNoticeInThinSmokeIsFiveLower() {
 	s.False(out.Dimmed.Disadvantage)
 	s.Equal("Thin smoke", out.Dimmed.Source.Name)
 	s.Equal(hazeID, out.Dimmed.Source.SourceID)
+	s.Equal(status.OriginOfPlace(hazeID), out.Dimmed.Source.Origin, "the haze's origin as its giving recorded it")
 
 	plain := s.sneaks()
 	s.Equal(15, plain.Applied.DC, "outside the haze the passive DC stands")

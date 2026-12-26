@@ -252,7 +252,7 @@ func (s *TargetStepTestSuite) incomingHandler(
 // resistance is a resistance to slashing from Rage.
 func resistance() dnd5eEvents.DamageMultiplier {
 	return dnd5eEvents.DamageMultiplier{
-		Category:   dnd5eEvents.DamageSourceCondition,
+		Category:   dnd5eEvents.DamageSourceStatus,
 		Source:     dnd5eEvents.RollSource{Ref: refs.Conditions.Raging(), Name: "Raging", SourceID: heroID},
 		DamageType: damage.Slashing,
 		Factor:     dnd5eEvents.DamageFactorResistance,
@@ -262,7 +262,7 @@ func resistance() dnd5eEvents.DamageMultiplier {
 // reduction is a fixed reduction to slashing.
 func reduction(amount int) dnd5eEvents.DamageReduction {
 	return dnd5eEvents.DamageReduction{
-		Category:   dnd5eEvents.DamageSourceCondition,
+		Category:   dnd5eEvents.DamageSourceStatus,
 		Source:     dnd5eEvents.RollSource{Ref: refs.Conditions.Raging(), Name: "Raging", SourceID: heroID},
 		DamageType: damage.Slashing,
 		Modifier:   amount,
