@@ -11,6 +11,8 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -59,8 +61,21 @@ func (s *CastStatusTestSuite) SetupTest() {
 func (s *CastStatusTestSuite) castIn(
 	spell spells.Spell, app string, targets []string, option string, roller dice.Roller, cast ...Participant,
 ) (*Output, error) {
+	return s.castDefined(s.definition(spell), app, targets, option, roller, cast...)
+}
+
+// definition is spell's cast content as the cleric casts it, for a test
+// to change before [CastStatusTestSuite.castDefined] casts it.
+func (s *CastStatusTestSuite) definition(spell spells.Spell) *combatActions.Definition {
 	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spell, SpellSaveDC: castStatusDC, SpellAttackBonus: 5})
 	s.Require().NotNil(d, "%s has cast content", spell)
+	return d
+}
+
+// castDefined is castIn with the content d given whole.
+func (s *CastStatusTestSuite) castDefined(
+	d *combatActions.Definition, app string, targets []string, option string, roller dice.Roller, cast ...Participant,
+) (*Output, error) {
 	machine, err := NewAction(&ActionInput{
 		ApplicationID: app, Definition: *d, AttackerID: courierClericID,
 		TargetIDs: targets, Option: option, Roller: roller, StaleTargetPolicy: StaleTargetRefuse,
@@ -262,6 +277,8 @@ func (s *CastStatusTestSuite) TestCommandGivesEachWord() {
 			out, err := s.castIn(spells.Command, "command-1", []string{heroID}, word, facedRoller{d20: 2, other: 1}, s.party(nil)...)
 			s.Require().NoError(err)
 			s.Equal(word, s.with(out, heroID, "commanded")[spells.CommandWordParameter])
+			s.EqualValues(spells.CommandTurnEnds, s.with(out, heroID, "commanded")[status.NumberTurnEnds],
+				"the effect's own with stands beside the word's")
 			s.Equal("command-1", links(statusesOf(out, heroID))["commanded"])
 			var details []string
 			for _, t := range s.castOf(out).Targets {
@@ -514,4 +531,60 @@ func (s *CastStatusTestSuite) TestAResistanceTakenOnASaveIsTold() {
 	for _, act := range cast(decliningChooser{}).Acts {
 		s.Nil(act.Taken, "a declined offer is no act")
 	}
+}
+
+// TestTheCastDoorRefusesWhatItCannotDeliver: content the statuses path
+// does not carry is refused at the door, before anything is charged or
+// rolled, each in words that say what content got wrong
+// ([castMachine.statusCarried]). Catches: a refusal dropped, so the door
+// widens to content no customer has (a save's status landing on the
+// caster, or a second status riding one save).
+func (s *CastStatusTestSuite) TestTheCastDoorRefusesWhatItCannotDeliver() {
+	for _, tc := range []struct {
+		name   string
+		spell  spells.Spell
+		option string
+		change func(*combatActions.Definition)
+		words  string
+	}{
+		{"a save's status delivered to its caster", spells.Command, spells.CommandWordFlee, func(d *combatActions.Definition) {
+			d.Cast.Effects[0].Recipient = combatActions.CastRecipientCaster
+		}, "contests a save and delivers to its caster, which no contest can do"},
+		{"two effects on one save", spells.Command, spells.CommandWordFlee, func(d *combatActions.Definition) {
+			d.Cast.Effects = append(d.Cast.Effects, d.Cast.Effects[0])
+		}, "declares 2 effects on one save, and a contest delivers one"},
+		{"a save's effect that gives no status", spells.Command, spells.CommandWordFlee, func(d *combatActions.Definition) {
+			d.Cast.Effects = []combatActions.CastEffect{{Recipient: combatActions.CastRecipientTarget}}
+		}, ""},
+		{"undefended damage", spells.TrueStrike, "", func(d *combatActions.Definition) {
+			d.Cast.Damage = []damage.Damage{{Dice: "1d4", Type: damage.Psychic}}
+		}, "deals damage with no save"},
+	} {
+		s.Run(tc.name, func() {
+			d := s.definition(tc.spell)
+			tc.change(d)
+			roller := &countingCastRoller{}
+			out, err := s.castDefined(d, "refused", []string{heroID}, tc.option, roller, s.party(nil)...)
+			s.Require().ErrorIs(err, ErrBadAction)
+			s.Contains(err.Error(), tc.words)
+			s.Nil(out, "nothing is charged, given or told")
+			s.Zero(roller.calls, "nothing is rolled")
+		})
+	}
+}
+
+// TestASavesCounterpartHoleNamesTheCaster: an effect given on a failed
+// save that names a CounterpartHole has the caster written there, the
+// caster being the saver's other party. Command's save carries True
+// Strike's status to the saver, its target hole the counterpart. Catches:
+// the hole left empty, or the saver written into its own hole.
+func (s *CastStatusTestSuite) TestASavesCounterpartHoleNamesTheCaster() {
+	d := s.definition(spells.Command)
+	effect := s.definition(spells.TrueStrike).Cast.Effects[0]
+	s.Require().Equal(spells.TrueStrikeTargetHole, effect.CounterpartHole)
+	effect.Recipient = combatActions.CastRecipientTarget
+	d.Cast.Effects, d.Cast.Options = []combatActions.CastEffect{effect}, nil
+	out, err := s.castDefined(d, "command-1", []string{heroID}, "", facedRoller{d20: 2, other: 1}, s.party(nil)...)
+	s.Require().NoError(err)
+	s.Equal(courierClericID, s.with(out, heroID, "true_strike")[spells.TrueStrikeTargetHole])
 }

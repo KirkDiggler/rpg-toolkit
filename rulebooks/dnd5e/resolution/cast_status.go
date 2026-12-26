@@ -220,6 +220,15 @@ func (m *castMachine) statusCarried() error {
 		return fmt.Errorf("%w: healing requires a roller", ErrBadAction)
 	case p.Save != nil && len(p.Save.Abilities) != 1:
 		return refuse("a save of more than one ability")
+	case p.Save != nil && len(p.Effects) > 1:
+		// A save's scope is one saver, one gate, one status: more than one
+		// effect on one save is refused rather than half-delivered.
+		return fmt.Errorf("%w: %s declares %d effects on one save, and a contest delivers one",
+			ErrBadAction, m.spell.String(), len(p.Effects))
+	case p.Save != nil && len(p.Effects) == 1 && p.Effects[0].Recipient != combatActions.CastRecipientTarget:
+		// What a failed save gives lands on the saver, never the caster.
+		return fmt.Errorf("%w: %s contests a save and delivers to its caster, which no contest can do",
+			ErrBadAction, m.spell.String())
 	}
 	for _, pools := range [][]damage.Damage{p.Damage, p.DamageIfInjured} {
 		if len(pools) == 0 {

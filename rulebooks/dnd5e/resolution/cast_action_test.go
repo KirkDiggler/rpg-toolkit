@@ -16,7 +16,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
@@ -199,28 +198,6 @@ func baneWorld(t *testing.T, targetX float64) encounter.EncounterData {
 	return enc.ToData()
 }
 
-// NewAction reads the arm, and nothing below it reads a spell id. Two profiles
-// from the same content table pick two different machines.
-func (s *CastActionTestSuite) TestTheProfileArmPicksTheMachine() {
-	gated, err := NewAction(&ActionInput{
-		Definition: *spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.ViciousMockery, SpellSaveDC: spellSaveDC}),
-		AttackerID: bardID, TargetIDs: []string{heroID}, Roller: facedRoller{d20: straightRoll, other: psychicFace},
-	})
-	s.Require().NoError(err)
-	s.Require().IsType(&castMachine{}, gated)
-	s.Require().IsType(&contestMachine{}, gated.(*castMachine).targets[0].inner,
-		"a gate is a save, and a save is a contest")
-
-	gateless, err := NewAction(&ActionInput{
-		ApplicationID: testApplicationID(s.T()),
-		Definition:    *spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.TrueStrike, SpellSaveDC: spellSaveDC}),
-		AttackerID:    bardID, TargetIDs: []string{heroID},
-	})
-	s.Require().NoError(err)
-	s.Require().IsType(&castMachine{}, gateless)
-	s.Require().IsType(&activationMachine{}, gateless.(*castMachine).targets[0].inner, "no gate is a delivery")
-}
-
 // Every refusal the cast branch makes, and each says what content got wrong.
 func (s *CastActionTestSuite) TestTheCastBranchRefusesWhatItCannotDeliver() {
 	trueStrike := func() combatActions.Definition {
@@ -251,84 +228,6 @@ func (s *CastActionTestSuite) TestTheCastBranchRefusesWhatItCannotDeliver() {
 		s.Require().Contains(err.Error(), "requires 0..0 targets")
 	})
 
-	s.Run("a gated cast delivering to its caster", func() {
-		definition := *spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.ViciousMockery, SpellSaveDC: spellSaveDC})
-		definition.Cast.Effects[0].Recipient = combatActions.CastRecipientCaster
-
-		_, err := NewAction(&ActionInput{Definition: definition, AttackerID: bardID, TargetIDs: []string{heroID}})
-		s.Require().ErrorIs(err, ErrBadAction)
-		s.Require().Contains(err.Error(), "delivers to its caster")
-	})
-
-	s.Run("a gated cast with two effects", func() {
-		definition := *spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.ViciousMockery, SpellSaveDC: spellSaveDC})
-		definition.Cast.Effects = append(definition.Cast.Effects, definition.Cast.Effects[0])
-
-		_, err := NewAction(&ActionInput{Definition: definition, AttackerID: bardID, TargetIDs: []string{heroID}})
-		s.Require().ErrorIs(err, ErrBadAction)
-		s.Require().Contains(err.Error(), "a contest delivers one")
-	})
-
-	s.Run("a gated cast whose effect gives no status", func() {
-		definition := *spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.ViciousMockery, SpellSaveDC: spellSaveDC})
-		definition.Cast.Effects = []combatActions.CastEffect{{Recipient: combatActions.CastRecipientTarget}}
-
-		_, err := NewAction(&ActionInput{Definition: definition, AttackerID: bardID, TargetIDs: []string{heroID}})
-		s.Require().ErrorIs(err, ErrBadAction)
-	})
-
-	s.Run("undefended damage", func() {
-		definition := trueStrike()
-		definition.Cast.Damage = []damage.Damage{{Dice: "1d4", Type: damage.Psychic}}
-
-		_, err := NewAction(&ActionInput{Definition: definition, AttackerID: bardID, TargetIDs: []string{heroID}})
-		s.Require().ErrorIs(err, ErrBadAction)
-		s.Require().Contains(err.Error(), "deals damage with no save")
-	})
-
-}
-
-// gatedGiving is the status a gated cast of definition at the hero gives on
-// a failed save, as its contest holds it ([newGatedCast]).
-func (s *CastActionTestSuite) gatedGiving(definition *combatActions.Definition, option string) combatActions.StatusGiving {
-	machine, err := NewAction(&ActionInput{
-		ApplicationID: testApplicationID(s.T()), Definition: *definition, AttackerID: bardID,
-		TargetIDs: []string{heroID}, Option: option, Roller: facedRoller{d20: 1, other: psychicFace},
-	})
-	s.Require().NoError(err)
-	contest, ok := machine.(*castMachine).targets[0].inner.(*contestMachine)
-	s.Require().True(ok, "a gate is a contest")
-	s.Require().Len(contest.in.Statuses, 1, "the one effect is the contest's one giving")
-	return contest.in.Statuses[0]
-}
-
-// TestAGatedCastsEffectIsAStatusGivingWithTheChosenWord: Command's one
-// effect is given on a failed save as the commanded status, its With the
-// effect's own with the chosen word's added (WithByOption), each word its
-// own. Catches: the option's With dropped, or one word's written for
-// another.
-func (s *CastActionTestSuite) TestAGatedCastsEffectIsAStatusGivingWithTheChosenWord() {
-	effect := commandDefinition().Cast.Effects[0]
-	for _, word := range []string{spells.CommandWordFlee, spells.CommandWordGrovel} {
-		giving := s.gatedGiving(commandDefinition(), word)
-		s.Equal(effect.Status.ID, giving.ID, word)
-		for k, v := range effect.WithByOption[word] {
-			s.Equal(v, giving.With[k], "%s writes its own %s", word, k)
-		}
-		for k, v := range effect.Status.With {
-			s.Equal(v, giving.With[k], "%s keeps the effect's own %s", word, k)
-		}
-	}
-}
-
-// TestAGatedCastsCounterpartHoleNamesTheCaster: an effect that names a
-// CounterpartHole has the caster written there on the contest's giving,
-// the caster being the saver's other party. Catches: the hole left empty.
-func (s *CastActionTestSuite) TestAGatedCastsCounterpartHoleNamesTheCaster() {
-	definition := commandDefinition()
-	definition.Cast.Effects[0].CounterpartHole = "caster"
-	giving := s.gatedGiving(definition, spells.CommandWordFlee)
-	s.Equal(bardID, giving.With["caster"])
 }
 
 // commandDefinition is Command as content compiles it: a WIS gate, a menu of

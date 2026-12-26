@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -13,7 +12,6 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -236,12 +234,6 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		profile.Move = move
 	}
 
-	cause := dnd5eEvents.SaveCause{
-		Trigger:      dnd5eEvents.SaveTriggerSpell,
-		EffectRef:    &definition.Ref,
-		InstigatorID: casterID,
-	}
-
 	// A self-targeted cast resolves against ONE recipient and that recipient is
 	// the caster, so the loop below runs once over the caster's own id.
 	//
@@ -277,20 +269,7 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		targetIDs = []string{casterID}
 	}
 	for _, targetID := range targetIDs {
-		var inner Machine
-		var err error
-		switch {
-		case profile.Attack != nil:
-			inner = newAttackCast(definition, casterID, targetID, in.Roller, in.Chooser)
-		case profile.Save != nil:
-			inner, err = newGatedCast(definition, casterID, targetID, in.Option, cause, in.Roller)
-		default:
-			inner, err = newGatelessCast(definition, casterID, targetID, in.Roller)
-		}
-		if err != nil {
-			return nil, err
-		}
-		entries = append(entries, castTargetMachine{targetID: targetID, inner: inner})
+		entries = append(entries, castTargetMachine{targetID: targetID})
 	}
 
 	maintained := profile.Maintained()
@@ -359,25 +338,12 @@ type CastOutcome struct {
 
 func (CastOutcome) isOutcome() {}
 
-// castMachine is one cast wrapped around its ordered target machines. It
-// preflights the whole list, then runs each already-started machine in order.
-//
-// # Preflight still happens before the door
-//
-// Start runs every inner machine's Start itself, rather than letting the driver
-// do it when each Request is reached. That ordering is the whole point: a cast
-// naming a recipient who is not in the interaction, or content that cannot be
-// delivered, must be refused while [Resolve] is still in pure preflight — after
-// the door, the bard has paid for a cast that cannot run.
-//
-// # A cast can pause inside one target
-//
-// The existing cast continuation freezes the target cursor, declaration and
-// application identity. Earlier deliveries stay on their own sheets; unresolved
-// recipients remain pending on the coordinator, not in a second membership list.
+// castTargetMachine is one recipient of a cast, in caller order: the cast
+// door ([castMachine.statusStart]) preflights the whole list before the
+// door charges, then reaches each in order, and a pause freezes the cursor
+// over this list so earlier deliveries stay on their own sheets.
 type castTargetMachine struct {
 	targetID string
-	inner    Machine
 }
 
 type castMachine struct {
@@ -398,10 +364,9 @@ type castMachine struct {
 	cast          *Participants
 	outcome       CastOutcome
 
-	// roller rolls the Sanctuary ward save a hostile target's own condition
-	// may force. The cast's own damage/save machinery keeps its roller inside
-	// each castTargetMachine's inner machine; this is resolveTarget's own
-	// copy for the ward check it runs BEFORE that inner machine.
+	// roller rolls the cast's dice on the statuses path: its save, damage
+	// and healing, and the Sanctuary ward save a hostile target's own status
+	// may force before the spell reaches it.
 	roller dice.Roller
 
 	// derivedTargets records that this cast's recipients were worked out from a
@@ -538,66 +503,6 @@ func checkCastOption(profile *combatActions.CastProfile, ref core.Ref, option st
 	return nil
 }
 
-// newGatedCast is a save and what failing it costs, which is exactly
-// [NewContest]. The saver is the creature the cast named; the damage and the
-// status are the profile's, handed over as the contest's consequences: the
-// one effect's status is given on a failed save as an entry of
-// [ContestInput.Statuses], with the caster in its CounterpartHole and the
-// chosen option's With added, as the cast door gives it.
-//
-// # One status, on the saver
-//
-// The contest's scope is one saver, one gate, one status and one damage set,
-// so a profile declaring more than one effect, or one that lands on the caster,
-// is REFUSED rather than half-delivered. Neither exists in content today and
-// both are real shapes — a spell that damages its target and buffs its caster
-// on the same failed save arrives with its own customer, and it will widen the
-// contest rather than being smuggled through this branch.
-func newGatedCast(
-	definition combatActions.Definition, casterID, targetID, option string,
-	cause dnd5eEvents.SaveCause, roller dice.Roller,
-) (Machine, error) {
-	profile := definition.Cast
-
-	var givings []combatActions.StatusGiving
-	switch len(profile.Effects) {
-	case 0:
-	case 1:
-		effect := profile.Effects[0]
-		if effect.Recipient != combatActions.CastRecipientTarget {
-			return nil, fmt.Errorf(
-				"%w: %s contests a save and delivers to its caster, which no contest can do",
-				ErrBadAction, definition.Ref.String())
-		}
-		giving := effect.Status.Clone()
-		if giving.With == nil {
-			giving.With = map[string]any{}
-		}
-		maps.Copy(giving.With, effect.WithByOption[option])
-		if effect.CounterpartHole != "" {
-			giving.With[effect.CounterpartHole] = casterID
-		}
-		givings = []combatActions.StatusGiving{giving}
-	default:
-		return nil, fmt.Errorf("%w: %s declares %d effects on one save, and a contest delivers one",
-			ErrBadAction, definition.Ref.String(), len(profile.Effects))
-	}
-
-	return NewContest(&ContestInput{
-		Gate:            profile.Save,
-		SaverID:         targetID,
-		Statuses:        givings,
-		Damage:          profile.Damage,
-		DamageIfInjured: profile.DamageIfInjured,
-		Move:            directiveFor(profile.Move, casterID),
-		// The compiled definition is the provenance pair: its ref names the
-		// spell and its name is what the player reads on the roll.
-		SourceName: definition.Name,
-		Cause:      cause,
-		Roller:     roller,
-	}), nil
-}
-
 // directiveFor turns content's declaration into the contest's directive by
 // adding the one thing content cannot know: who the move is measured from.
 //
@@ -623,43 +528,6 @@ func directiveFor(declared *combatActions.CastMove, casterID string) *MoveDirect
 		Pays:     declared.Pays,
 		Provokes: declared.Provokes,
 	}
-}
-
-// newGatelessCast is a delivery, not a resolution. Nobody resists it, so there
-// is nothing to roll and no policy to apply: its healing or stabilization is
-// delivered by the activation machine's cast arm; a status it gives is the
-// statuses path's ([castMachine.statusStart]).
-//
-// Damage with no gate is refused. Undefended damage is a real shape (a magic
-// missile has one) and it is not this one: every consequence in this slice is
-// either contested or a condition, and a branch that silently dropped a
-// declared damage pool would be the affordance-with-nothing-behind-it this
-// stack keeps finding.
-func newGatelessCast(definition combatActions.Definition, casterID, targetID string, roller dice.Roller) (Machine, error) {
-	profile := definition.Cast
-	if len(profile.Damage) > 0 {
-		return nil, fmt.Errorf("%w: %s deals damage with no save, which this module cannot yet deliver",
-			ErrBadAction, definition.Ref.String())
-	}
-
-	prepared := &preparedCast{source: definition.Ref}
-	if profile.Stabilize {
-		prepared.stabilization = &preparedStabilization{targetID: targetID, source: definition.Ref, name: definition.Name}
-	}
-	if profile.Healing != nil {
-		if roller == nil {
-			return nil, fmt.Errorf("%w: healing requires a roller", ErrBadAction)
-		}
-		ref := definition.Ref
-		prepared.healing = &preparedHealing{declaration: profile.Healing.Clone(), targetID: targetID,
-			source:   dnd5eEvents.RollSource{Ref: &ref, Name: definition.Name, SourceID: casterID},
-			excludes: append([]string(nil), profile.HealingExcludes...), roller: roller}
-	}
-	return NewActivation(&ActivationInput{
-		MemberID: casterID,
-		TargetID: targetID,
-		cast:     prepared,
-	})
 }
 
 // newAttackCast delegates a cast's attack delivery to the ordinary strike path.
