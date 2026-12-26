@@ -50,7 +50,8 @@ func (s *WorldOfSuite) worldOf(mgr *session.Manager, character string) *session.
 
 // read is the host's read of member's stored sheet over the list it was
 // given: the root's game of the rulebook and that list, set on the sheet,
-// and the row for the world's status.
+// and the sheet's own row for the world's status ([character.Character.HeldStatusView],
+// the read a host makes).
 func (s *WorldOfSuite) read(member string, list map[string]json.RawMessage) status.StatusRow {
 	s.T().Helper()
 	game, err := status.RulebookGame().WithWorld(list)
@@ -60,9 +61,9 @@ func (s *WorldOfSuite) read(member string, list map[string]json.RawMessage) stat
 	sheet.ReadStatusesIn(game)
 	_, err = sheet.StatusLimits()
 	s.Require().NoError(err, "the sheet reads in the game it is given")
-	held, err := game.LoadHeld(sheet.Statuses())
-	s.Require().NoError(err)
-	for _, row := range status.View(held) {
+	view, err := sheet.HeldStatusView(&character.HeldStatusViewInput{})
+	s.Require().NoError(err, "the sheet's rows read in the game it is given")
+	for _, row := range view.Statuses {
 		if row.Ref.ID == worldBulls {
 			return row
 		}
@@ -93,6 +94,8 @@ func (s *WorldOfSuite) TestTheSheetNeedsTheGameItIsGiven() {
 	s.Require().NoError(err)
 	_, err = sheet.StatusLimits()
 	s.Require().ErrorIs(err, status.ErrNotInGame, "control: over the rulebook alone it fails closed")
+	_, err = sheet.HeldStatusView(&character.HeldStatusViewInput{})
+	s.Require().ErrorIs(err, status.ErrNotInGame, "and so do the sheet's rows")
 }
 
 // Catches a gone run read as an error, or as some other run's list: a seat
