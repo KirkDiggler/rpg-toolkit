@@ -48,10 +48,10 @@ const (
 	// pitUnderTheSeats is the pit under both seats.
 	pitUnderTheSeats = "{ r: 11, q: [[-5, -4]] }"
 	pitLever         = "          - id: pull\n            do: You pull the lever.\n            seen: pulls a lever\n" +
-		"            success:\n              - { say: Smoke pours out., open_place: smoke }\n" +
+		"            success:\n              - { say: Smoke pours out., open_area: smoke }\n" +
 		"          - id: search\n"
 	pitDouse = "      - id: douse\n        say: Douse that fire.\n        success:\n" +
-		"          - { say: As you wish., close_place: pit }\n      - id: hand-key\n"
+		"          - { say: As you wish., close_area: pit }\n      - id: hand-key\n"
 	// startingHP is a talking fighter's hit points.
 	startingHP = 28
 )
@@ -59,7 +59,7 @@ const (
 // pitPlaces is the site's places, the pit on cells, with more of the pit's
 // words (", until: ...") after its own.
 func pitPlaces(cells, more string) string {
-	return pitStatus + "\nplaces:\n" +
+	return pitStatus + "\nareas:\n" +
 		"  - { id: pit, name: Pit, cells: [" + cells + "], holds: burning, opens: launch" + more + " }\n" +
 		"  - { id: smoke, name: Smoke, cells: [{ r: 8, q: [[0, 1]] }], holds: fog_cloud, opens: named }\n" +
 		"\nroom:\n"
@@ -224,7 +224,7 @@ func (s *BurningPitSuite) TestATurnStartInAFightBurnsAndOffersNoReaction() {
 	s.Equal(1, wrath.Have["uses"], "the fire offers no reaction and spends no use")
 }
 
-// Catches a lever's open_place or a line's close_place that misses the
+// Catches a lever's open_area or a line's close_area that misses the
 // place, or a closed pit that still burns after a restart.
 func (s *BurningPitSuite) TestALeverOpensTheSmokeAndALineDousesThePitAcrossARestart() {
 	s.launch(pitOnTheRow, false)
@@ -318,7 +318,7 @@ func (s *BurningPitSuite) removedFrom(member string) []string {
 	return out
 }
 
-// Catches a place closed for the wrong reason: a row's `close_place` is
+// Catches a place closed for the wrong reason: a row's `close_area` is
 // told "closed" ([resolution.PlaceClosedByRow]), the place's own count
 // running out is told "expired" ([resolution.PlaceCountRanOut]), to who
 // stood in it.

@@ -19,7 +19,7 @@ import (
 // places_content.go is the content check's part for a site's places
 // (rpg-project#1932, B4). The session judges only what needs the game: which
 // statuses exist, and which are a place's ([status.Game.ForPlaces]). The
-// footprint, the opens word, the count and every open_place/close_place
+// footprint, the opens word, the count and every open_area/close_area
 // naming a listed place are dungeonspec's, refused at compile.
 
 // placesGame is the game a site's places are checked against: the rulebook,
@@ -90,9 +90,9 @@ func creatureGivings(dungeon *dungeonspec.Compiled, game *status.Game) []creatur
 }
 
 // placeRefusals is every refusal a site's places draw from the game, each at
-// its path: a place holding a status the game lacks (`places[i].holds`); a
+// its path: a place holding a status the game lacks (`areas[i].holds`); a
 // place holding a creature's status, one that is not a place's
-// (`places[i].holds`); and a place's status given to a creature by a row, a
+// (`areas[i].holds`); and a place's status given to a creature by a row, a
 // state, a table game or a thing (where it is given, [creatureGiving]). A
 // status the game has but cannot read (a world entry that does not
 // compile) is the world's check's to refuse, and is not refused twice here.
@@ -105,7 +105,7 @@ func placeRefusals(dungeon *dungeonspec.Compiled, world map[string]json.RawMessa
 	}
 	var out []StatusRefusal
 	for i, place := range dungeon.Field.Places {
-		at := fmt.Sprintf("places[%d].holds", i)
+		at := fmt.Sprintf("areas[%d].holds", i)
 		if !game.Has(place.Holds) {
 			out = append(out, StatusRefusal{StatusID: place.Holds, Path: at, Message: fmt.Sprintf(
 				"place %q holds %q, and there is no status named %q in the rulebook or the world list", place.ID, place.Holds, place.Holds)})
@@ -131,7 +131,7 @@ func placeRefusals(dungeon *dungeonspec.Compiled, world map[string]json.RawMessa
 		}
 		out = append(out, StatusRefusal{StatusID: given.id, Path: given.at, Message: fmt.Sprintf(
 			"%q is a place's status (it takes sight away or acts on who stands in it); a creature is never "+
-				"given one: hold it in a place under `places:`", given.id)})
+				"given one: hold it in a place under `areas:`", given.id)})
 	}
 	return out, nil
 }

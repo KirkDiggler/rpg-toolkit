@@ -65,5 +65,5 @@ func (s *CheckPlacesSuite) TestASitesSmokeHeldByAPlaceAndGivenByNobodyPasses() {
 func smokeGiven(path string) session.StatusRefusal {
 	return session.StatusRefusal{StatusID: "smoke", Path: path,
 		Message: `"smoke" is a place's status (it takes sight away or acts on who stands in it); ` +
-			"a creature is never given one: hold it in a place under `places:`"}
+			"a creature is never given one: hold it in a place under `areas:`"}
 }

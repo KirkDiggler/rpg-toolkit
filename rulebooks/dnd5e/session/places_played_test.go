@@ -33,15 +33,15 @@ type PlacesPlayedSuite struct {
 func TestPlacesPlayedSuite(t *testing.T) { suite.Run(t, new(PlacesPlayedSuite)) }
 
 const (
-	placesWritten = "\nplaces:\n" +
+	placesWritten = "\nareas:\n" +
 		"  - { id: smoke, name: Smoke, cells: [{ r: 12, q: [[-9, -8]] }], holds: fog_cloud, opens: launch }\n" +
 		"  - { id: cloud, name: Cloud, cells: [{ r: 8, q: [[0, 1]] }], holds: fog_cloud, opens: named, until: { rounds: 2 } }\n" +
 		"\nroom:\n"
 	leverWritten = "          - id: pull\n            do: You pull the lever.\n            seen: pulls a lever\n" +
-		"            success:\n              - { say: Smoke pours out., open_place: cloud }\n" +
+		"            success:\n              - { say: Smoke pours out., open_area: cloud }\n" +
 		"          - id: search\n"
 	clearWritten = "      - id: clear-air\n        say: Clear the air.\n        success:\n" +
-		"          - { say: As you wish., close_place: cloud }\n      - id: hand-key\n"
+		"          - { say: As you wish., close_area: cloud }\n      - id: hand-key\n"
 )
 
 func (s *PlacesPlayedSuite) SetupTest() {
@@ -111,7 +111,7 @@ func (s *PlacesPlayedSuite) TestASmokeOpenAtLaunchHoldsItsStatusAndIsShown() {
 	s.NotContains(s.areas(), "Cloud", "the cloud is named, not standing")
 }
 
-// Catches a lever's open_place or a line's close_place that changes only one
+// Catches a lever's open_area or a line's close_area that changes only one
 // of the place's two owners, or a place that does not survive a restart.
 func (s *PlacesPlayedSuite) TestALeverOpensTheCloudAndALineClosesItAcrossARestart() {
 	s.pull()

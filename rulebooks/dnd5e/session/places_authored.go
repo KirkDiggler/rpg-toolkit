@@ -14,7 +14,7 @@ import (
 )
 
 // places_authored.go: an author's places (rpg-project#1932, B3). A site's
-// `places:` are the encounter's (where each is, whether it stands) and the
+// `areas:` are the encounter's (where each is, whether it stands) and the
 // courier's (what it holds and what that does); the session carries each
 // change to both, the courier first. A place's own `until` is armed on the
 // encounter as a member's count is, and the world's rounds reach the places
@@ -148,7 +148,7 @@ func (m *Manager) giveLaunchPlaces(ctx context.Context, scope *writeScope, place
 // closePlace takes an authored place down for why: every status it holds
 // is ended through the courier ([resolution.ClosePlace]), landed, and then
 // the encounter closes it, telling who stood in it. why is
-// [resolution.PlaceClosedByRow] for a row's or a state's `close_place`
+// [resolution.PlaceClosedByRow] for a row's or a state's `close_area`
 // (told "closed") or [resolution.PlaceCountRanOut] for the place's own
 // count (told "expired"). What the place gave its occupants ends as its own
 // words say. A place not standing is an answer, not an error.

@@ -30,7 +30,7 @@ func (s *CheckPlacesSuite) placesSite(file, places string, pairs ...string) []by
 	raw, err := os.ReadFile("testdata/" + file)
 	s.Require().NoError(err)
 	if places != "" {
-		raw = replaceOnce(s.T(), raw, "\nroom:\n", "\nplaces:\n"+places+"\nroom:\n")
+		raw = replaceOnce(s.T(), raw, "\nroom:\n", "\nareas:\n"+places+"\nroom:\n")
 	}
 	for i := 0; i+1 < len(pairs); i += 2 {
 		raw = replaceOnce(s.T(), raw, pairs[i], pairs[i+1])
@@ -62,7 +62,7 @@ func (s *CheckPlacesSuite) TestAPlaceHoldingAStatusTheGameLacksIsRefused() {
 		"  - { id: smoke, region: hall, holds: fog_cloud, opens: launch }\n"+
 			"  - { id: pit, region: hall, holds: burning, opens: launch }\n")
 	s.Equal([]session.StatusRefusal{{
-		StatusID: "burning", Path: "places[1].holds",
+		StatusID: "burning", Path: "areas[1].holds",
 		Message: `place "pit" holds "burning", and there is no status named "burning" in the rulebook or the world list`,
 	}}, s.check(raw))
 }
@@ -71,7 +71,7 @@ func (s *CheckPlacesSuite) TestAPlaceHoldingAStatusTheGameLacksIsRefused() {
 func (s *CheckPlacesSuite) TestAPlaceHoldingACreaturesStatusIsRefused() {
 	raw := s.placesSite(guardSite, "  - { id: cells, region: hall, holds: marched-to-the-cells, opens: launch }\n")
 	s.Equal([]session.StatusRefusal{{
-		StatusID: "marched-to-the-cells", Path: "places[0].holds",
+		StatusID: "marched-to-the-cells", Path: "areas[0].holds",
 		Message: `place "cells" holds "marched-to-the-cells", a status a creature is under; a place holds only ` +
 			`a status that takes sight away or acts on who stands in it (occupants, obscures)`,
 	}}, s.check(raw))
