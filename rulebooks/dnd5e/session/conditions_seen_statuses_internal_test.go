@@ -1,0 +1,102 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package session
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// StatusSightingSuite holds the conditions seam's answer on the statuses
+// path (session-plan P4): a sheet read from its statuses is seen holding
+// them, each with what it was given with.
+type StatusSightingSuite struct {
+	suite.Suite
+	data  *SessionData
+	chars *equipmentCharacters
+	seam  equipmentSeam
+}
+
+func TestStatusSightingSuite(t *testing.T) { suite.Run(t, new(StatusSightingSuite)) }
+
+func (s *StatusSightingSuite) SetupTest() {
+	s.data = &SessionData{}
+	s.chars = &equipmentCharacters{byID: map[string]*character.Data{}}
+	s.seam = equipmentBeside(standingSeam{
+		ctx: context.Background(), sheets: storeOf(s.chars), data: s.data,
+		kinds: map[string]encounter.MemberKind{"player": encounter.KindPlayer, "goblin": encounter.KindMonster},
+		facts: newSheetFactsMemo(func(context.Context, *SessionData) (*status.Game, error) {
+			return status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
+		}),
+	})
+}
+
+// givenKey is with as a sighting spells it.
+func (s *StatusSightingSuite) givenKey(with map[string]any) string {
+	key, err := status.GivenKey(with)
+	s.Require().NoError(err)
+	return key
+}
+
+// TestASightingCarriesWhatItsStatusWasGivenWith: each held status is seen as
+// its ref, its link as the source, and what it was given with as
+// [status.GivenKey] writes it, in sheet order, for a player and a monster.
+func (s *StatusSightingSuite) TestASightingCarriesWhatItsStatusWasGivenWith() {
+	s.chars.byID["player"] = &character.Data{ID: "player", Statuses: []status.Data{
+		{ID: "blessed", Link: "bless-1"},
+		{ID: "vulnerability", With: map[string]any{"type": "slashing"}},
+	}}
+	s.data.NPCs = []monster.Data{{ID: "goblin", Statuses: []status.Data{
+		{ID: "helped", Link: "help-1", With: map[string]any{status.GiverHole: "player"}},
+	}}}
+
+	got, err := s.seam.HeldStatuses([]encounter.MemberID{"player", "goblin"})
+	s.Require().NoError(err)
+
+	s.Equal(map[encounter.MemberID]*encounter.StatusSet{
+		"player": {Statuses: []encounter.SeenStatus{
+			{StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:blessed", Link: "bless-1"}},
+			{
+				StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:vulnerability"},
+				Given:     s.givenKey(map[string]any{"type": "slashing"}),
+			},
+		}},
+		"goblin": {Statuses: []encounter.SeenStatus{{
+			StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:helped", Link: "help-1"},
+			Given:     s.givenKey(map[string]any{status.GiverHole: "player"}),
+		}}},
+	}, got)
+	s.NotEmpty(got["player"].Statuses[1].Given, "a status given with something says what")
+}
+
+// TestAChangedGivingIsAChangedSighting: the same status under the same link,
+// given again with different values, fingerprints differently, so a watcher
+// who saw the first giving is re-looked; the same giving fingerprints the
+// same.
+func (s *StatusSightingSuite) TestAChangedGivingIsAChangedSighting() {
+	s.chars.byID["player"] = &character.Data{ID: "player", Statuses: []status.Data{
+		{ID: "vulnerability", Link: "curse-1", With: map[string]any{"type": "fire"}},
+	}}
+	before, err := s.seam.HeldStatuses([]encounter.MemberID{"player"})
+	s.Require().NoError(err)
+	again, err := s.seam.HeldStatuses([]encounter.MemberID{"player"})
+	s.Require().NoError(err)
+	s.Equal(conditionFingerprint(before["player"]), conditionFingerprint(again["player"]))
+
+	s.chars.byID["player"].Statuses[0].With = map[string]any{"type": "cold"}
+	after, err := s.seam.HeldStatuses([]encounter.MemberID{"player"})
+	s.Require().NoError(err)
+
+	s.Equal(before["player"].Statuses[0].StatusKey, after["player"].Statuses[0].StatusKey,
+		"the same status under the same link")
+	s.NotEqual(conditionFingerprint(before["player"]), conditionFingerprint(after["player"]),
+		"given again with different values is a changed sighting")
+}

@@ -64,8 +64,10 @@ func (s *SessionLockSuite) TestOverlappingMovesBothSurviveWithoutLostUpdates() {
 	var resumeOnce sync.Once
 	resume := func() { resumeOnce.Do(func() { close(worlds.resume) }) }
 	defer resume()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
-		Sessions: newFakeSessions(), Encounters: worlds, Characters: testCharacters(),
+	characters := testCharacters()
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+		Sessions: sessions, Encounters: worlds, Characters: characters,
 		Dice: testDice{}, PresentationIDs: testPresentationIDs{},
 		TurnDriver: session.Pass{}, Locker: locker,
 	})
@@ -74,6 +76,7 @@ func (s *SessionLockSuite) TestOverlappingMovesBothSurviveWithoutLostUpdates() {
 	world.Session = "run"
 	world.Party = append(world.Party, sceneSeat{ID: "bob", At: authoredOf(spatial.Position{X: 2, Y: 2})})
 	launchScene(s.T(), mgr, world)
+	lookAgainLive(s.T(), mgr, characters, sessions, world.Session)
 
 	worlds.pause = true
 	locker.requests = make(chan struct{}, 2)

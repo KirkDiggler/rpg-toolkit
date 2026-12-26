@@ -18,6 +18,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -437,16 +438,15 @@ type Declaration struct {
 	// legality.
 	Footprint *Footprint `json:"footprint,omitempty"`
 
-	// Effects lists every effect bearing on this declaration's action, each
-	// with the rulebook's answer when no target is chosen (rpg-project#520).
-	// Answers that change by target ride [TargetCandidate.Effects].
-	//
-	// Present only on a compiled Attack and on a compiled Cast that makes a
-	// spell attack — an unavailable one included, because availability and
-	// applicability are independent. Empty on every other declaration, on a
-	// blocker, off turn and while a window is frozen. Rows never grant or
-	// refuse the action and are not selector material.
-	Effects []EffectRow `json:"effects,omitempty"`
+	// StatusRows are the actor's own statuses' answers to the action with no
+	// target chosen (rpg-project#520, session-plan P5); a candidate's that
+	// differ ride [TargetCandidate.StatusRows]. Present only on a compiled
+	// Attack and on a compiled Cast that makes a spell attack — an
+	// unavailable one included, because availability and applicability are
+	// independent. Empty on every other declaration, on a blocker, off turn
+	// and while a window is frozen. Rows never grant or refuse the action
+	// and are not selector material.
+	StatusRows []StatusPreviewRow `json:"status_rows,omitempty"`
 
 	// Information is what the action IS, for the card a player reads before
 	// committing: its owner's prose and its base facts rendered as label and
@@ -694,7 +694,11 @@ func (m *Manager) Afford(ctx context.Context, in *AffordInput) (*AffordOutput, e
 	if world {
 		verbs = []Verb{VerbAttack, VerbActivate, VerbCast}
 	}
-	actor := m.loadActorSheet(ctx, in.Member)
+	game, err := m.statusesGame(ctx, data)
+	if err != nil {
+		return nil, fmt.Errorf("afford: %w", err)
+	}
+	actor := m.loadActorSheet(ctx, in.Member, game)
 	offers, err := m.compileOffersFor(ctx, enc, data, in.Session, in.Member, clock, actor, verbs...)
 	if err != nil {
 		return nil, fmt.Errorf("afford: %w", err)
@@ -704,7 +708,7 @@ func (m *Manager) Afford(ctx context.Context, in *AffordInput) (*AffordOutput, e
 	// of compileOffersFor attaches them, so a row can describe an action but
 	// never refuse, alter or select one. The sheet is the one compiled from.
 	if err := attachEffects(&attachEffectsInput{
-		Encounter: enc, Member: in.Member, Actor: actor.sheet, Offers: offers,
+		Encounter: enc, Member: in.Member, Actor: actor.sheet, Offers: offers, Game: game,
 	}); err != nil {
 		return nil, fmt.Errorf("afford: %w", err)
 	}
@@ -727,12 +731,22 @@ func (m *Manager) Afford(ctx context.Context, in *AffordInput) (*AffordOutput, e
 	}
 	kind := ClockTurn
 	if world {
-		speak, err := m.speakRowOnTheWorldClock(ctx, enc, data, in.Session, in.Member, actor.sheet)
-		if err != nil {
-			return nil, fmt.Errorf("afford: %w", err)
-		}
-		declarations = append(declarations, speak...)
 		kind = ClockWorld
+		if actor.err != nil {
+			// The sheet that cannot be read blocks Speak as it blocks every
+			// other verb: the menu reads the speaker's own sight, which
+			// would fail the panel at the very read the blocker answers.
+			declarations = append(declarations, describedBlocker(VerbSpeak, TargetMember, Shortfall{
+				Reason: ShortfallUnreadable,
+				Text:   fmt.Errorf("member %q: %w: %v", in.Member, ErrBadCharacter, actor.err).Error(),
+			}))
+		} else {
+			speak, err := m.speakRowOnTheWorldClock(ctx, enc, data, in.Session, in.Member, actor.sheet)
+			if err != nil {
+				return nil, fmt.Errorf("afford: %w", err)
+			}
+			declarations = append(declarations, speak...)
+		}
 	}
 	sortDeclarations(declarations)
 	preview, err := previewCastAim(enc, in.Member, in.CastAim, offers)
@@ -813,7 +827,7 @@ func heldShortfall(refusal error) Shortfall {
 // when that slot is actually short; a definition with its action intact and
 // its pool exhausted therefore reports labelled charges rather than a
 // misleading action shortfall.
-func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _ Slot) payShortfall {
+func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, game *status.Game) payShortfall {
 	if profile == nil {
 		return payShortfall{Shortfall: Shortfall{Reason: ShortfallNoBudget, Text: "action cannot be paid for"}}
 	}
@@ -828,7 +842,7 @@ func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _
 	} {
 		needed := profile.Slots[entry.slotKey]
 		if left := sheet.SlotsLeft(entry.slotKey); left < needed {
-			if refusal := wordActShortfall(sheet); refusal != nil {
+			if refusal := wordActShortfall(sheet, game); refusal != nil {
 				return payShortfall{Shortfall: heldShortfall(refusal), refusal: refusal}
 			}
 			return payShortfall{Shortfall: slotShortfall(sheet, entry.slotKey, entry.currency, needed)}
@@ -839,7 +853,7 @@ func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _
 		amount := profile.Capacity[key]
 		if left := sheet.CapacityLeft(key); left < amount {
 			if combat.IsActionBankedCapacity(key) {
-				if refusal := wordActShortfall(sheet); refusal != nil {
+				if refusal := wordActShortfall(sheet, game); refusal != nil {
 					return payShortfall{Shortfall: heldShortfall(refusal), refusal: refusal}
 				}
 			}
@@ -880,7 +894,7 @@ func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _
 	}
 	for _, key := range slices.Sorted(maps.Keys(profile.Requires)) {
 		if combat.IsActionBankedCapacity(key) && sheet.CapacityLeft(key) < profile.Requires[key] {
-			if refusal := wordActShortfall(sheet); refusal != nil {
+			if refusal := wordActShortfall(sheet, game); refusal != nil {
 				return payShortfall{Shortfall: heldShortfall(refusal), refusal: refusal}
 			}
 		}
@@ -1006,11 +1020,15 @@ func (m *Manager) speakRowOnTheWorldClock(
 	ctx context.Context, enc *encounter.Encounter, data *SessionData, session, member string, sheet *character.Character,
 ) ([]Declaration, error) {
 	// WHAT THE SPEAKER HAS (rpg-project#1448), as the turn clock's menu reads it.
-	has, err := hasKeys(ctx, m.sheetsFor(nil), enc, data.Dungeon, member)
+	game, err := m.statusesGame(ctx, data)
 	if err != nil {
 		return nil, err
 	}
-	menu, err := readSpeakMenu(ctx, enc, data, member, has)
+	has, err := hasKeys(ctx, m.sheetsFor(nil), enc, data.Dungeon, member, game)
+	if err != nil {
+		return nil, err
+	}
+	menu, err := m.readSpeakMenu(ctx, enc, data, member, has, game)
 	if err != nil {
 		return nil, err
 	}
@@ -1023,7 +1041,7 @@ func (m *Manager) speakRowOnTheWorldClock(
 	if sheet != nil && slices.ContainsFunc(menu.lines, func(line speakLine) bool { return line.option.Checked() }) {
 		// The world clock charges no turn slot, but the encounter still
 		// refuses checked options when their actor cannot act.
-		if refusal := wordActShortfall(sheet); refusal != nil {
+		if refusal := wordActShortfall(sheet, menu.game); refusal != nil {
 			why := heldShortfall(refusal)
 			checkedHold = &why
 		}

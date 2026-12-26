@@ -9,12 +9,10 @@ import (
 	"sort"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/initiative"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Roller is the host's source of randomness. Required.
@@ -77,14 +75,23 @@ func (m *Manager) initiativeFor(sheets sheetSeam) initiativeSeam {
 // answers zero speed. A member the verb holds no sheet for is refused by
 // [sheetSeam.sheetOf], never answered with no modifiers: zero is a real
 // modifier.
+//
+// A sheet is loaded with the game
+// ([playCharacter], [playMonster]), and its own answer carries each held
+// status's flat bonus, one contribution per status under the status's ref
+// and title: the session adds nothing beside it, so a bonus is counted once.
 func (s initiativeSeam) initiativeModifiers(id encounter.MemberID) ([]initiative.Modifier, error) {
 	held, err := s.sheets.sheetOf(id)
 	if err != nil {
 		return nil, err
 	}
+	game, err := standingSeam(s.sheets).statusGame()
+	if err != nil {
+		return nil, err
+	}
 	switch {
 	case held.character != nil:
-		sheet, err := character.Load(s.sheets.ctx, held.character)
+		sheet, err := playCharacter(s.sheets.ctx, held.character, game)
 		if err != nil {
 			return nil, err
 		}
@@ -94,7 +101,7 @@ func (s initiativeSeam) initiativeModifiers(id encounter.MemberID) ([]initiative
 		}
 		return modifiersFor(answer.Contributions), nil
 	case held.monster != nil:
-		sheet, err := monstertraits.LoadMonster(s.sheets.ctx, held.monster)
+		sheet, err := playMonster(s.sheets.ctx, held.monster, game)
 		if err != nil {
 			return nil, err
 		}
@@ -110,7 +117,7 @@ func (s initiativeSeam) initiativeModifiers(id encounter.MemberID) ([]initiative
 
 // modifiersFor turns a sheet's initiative contributions into the modifiers the
 // rulebook's roll takes, one each, in order.
-func modifiersFor(contributions []conditions.InitiativeContribution) []initiative.Modifier {
+func modifiersFor(contributions []status.InitiativeContribution) []initiative.Modifier {
 	modifiers := make([]initiative.Modifier, 0, len(contributions))
 	for _, c := range contributions {
 		modifiers = append(modifiers, initiative.Modifier{

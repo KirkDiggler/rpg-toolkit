@@ -38,8 +38,7 @@ func newRunsOutScene(t *testing.T, driver session.TurnDriver, sheets ...*charact
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: driver, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
@@ -52,23 +51,24 @@ func newRunsOutScene(t *testing.T, driver session.TurnDriver, sheets ...*charact
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "runs-out-site", Dungeon: &s.compiled, Party: party,
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
+		Session: s.run, DungeonKey: "runs-out-site", Dungeon: withWorld(&s.compiled, worldFile(runsOutSitePath)), Party: party,
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, s.chars, s.sess, s.run)
 	return s
 }
 
 // lifted is every condition-removed entry the member was told, by the status's
 // name, naming who held it: the one reader of what ended.
-func (s *statusScene) lifted(member, holder, name string) []session.ConditionLifted {
+func (s *statusScene) lifted(member, holder, name string) []session.StatusEnded {
 	s.t.Helper()
-	var out []session.ConditionLifted
+	var out []session.StatusEnded
 	for _, f := range where[session.StateChange](s.acts.of(member), func(c session.StateChange) bool {
-		return c.Change == session.StateConditionRemoved && c.Condition != nil &&
-			c.Condition.Name == name && c.Party.ID == holder
+		return c.Change == session.StateStatusEnded && c.Status != nil &&
+			c.Status.Name == name && c.Party.ID == holder
 	}) {
-		out = append(out, *f.body.Condition)
+		out = append(out, *f.body.Status)
 	}
 	return out
 }
@@ -98,7 +98,8 @@ func TestAStatusThatRunsOutAfterItsRoundsIsToldOnceByNameWithItsReason(t *testin
 	told := s.lifted("alice", "alice", bullsName)
 	require.Len(t, told, 1, "told exactly once")
 	require.Equal(t, bullsName, told[0].Name, "by its own name")
-	require.Equal(t, "rounds_passed", told[0].Reason, "with the reason the rules give")
+	require.Equal(t, endsRoundsPassed.reason(t, s.mgr, s.run, "alice"), told[0].Reason, "with the reason the rules give")
+	endsRoundsPassed.requireCount(t, s.mgr, s.encs, s.run, "alice", "bulls-strength")
 }
 
 // Test 2. A status a fight's end ends: given by a line, a fight started and
@@ -153,13 +154,13 @@ func TestAStatusThatEndsAtTheHoldersNextTurnIsToldOnceAtThatTurn(t *testing.T) {
 
 // everLifted is every condition-removed entry the member was told, whoever
 // held it and whatever it was: the one reader of "was anything told as ended".
-func (s *statusScene) everLifted(member string) []session.ConditionLifted {
+func (s *statusScene) everLifted(member string) []session.StatusEnded {
 	s.t.Helper()
-	var out []session.ConditionLifted
+	var out []session.StatusEnded
 	for _, f := range where[session.StateChange](s.acts.of(member), func(c session.StateChange) bool {
-		return c.Change == session.StateConditionRemoved && c.Condition != nil
+		return c.Change == session.StateStatusEnded && c.Status != nil
 	}) {
-		out = append(out, *f.body.Condition)
+		out = append(out, *f.body.Status)
 	}
 	return out
 }
@@ -174,7 +175,7 @@ func (s *statusScene) toldEnded(member string) []string {
 	var out []string
 	for _, b := range beatsNamed(storyBeats(s.t, s.mgr, s.run, member), encounter.BeatActivationResult) {
 		result, _ := b.Fields["result"].(map[string]any)
-		if kind, _ := result["kind"].(string); kind != string(encounter.ResultConditionRemoved) {
+		if kind, _ := result["kind"].(string); kind != string(encounter.ResultStatusEnded) {
 			continue
 		}
 		actor, _ := b.Fields["actor"].(string)
@@ -240,7 +241,8 @@ func TestAStatusEndedAtABoundaryIsNotToldAgainAtTheNextRest(t *testing.T) {
 	s.wait("alice")
 	before := s.lifted("alice", "alice", bullsName)
 	require.Len(t, before, 1, "the boundary told it once")
-	require.Equal(t, "rounds_passed", before[0].Reason)
+	require.Equal(t, endsRoundsPassed.reason(t, s.mgr, s.run, "alice"), before[0].Reason)
+	endsRoundsPassed.requireCount(t, s.mgr, s.encs, s.run, "alice", "bulls-strength")
 
 	s.shortRest("alice")
 
@@ -252,7 +254,7 @@ func TestAStatusEndedAtABoundaryIsNotToldAgainAtTheNextRest(t *testing.T) {
 
 	again := s.lifted("alice", "alice", bullsName)
 	require.Len(t, again, 2, "a rest that ends a held status tells that one, once")
-	require.Equal(t, []string{"rounds_passed", "rested"}, []string{again[0].Reason, again[1].Reason})
+	require.Equal(t, []string{endsRoundsPassed.reason(t, s.mgr, s.run, "alice"), "rested"}, []string{again[0].Reason, again[1].Reason})
 }
 
 // Test 6. A turn passing in a fight that ends nothing authored tells no

@@ -1236,6 +1236,15 @@ type RollSource struct {
 	// SourceID is the entity responsible for this contribution, when the
 	// provider qualifies it. Subtractive dice require one.
 	SourceID string `json:"source_id,omitempty"`
+
+	// OriginKind and OriginID are, for a fact a held status contributed,
+	// what that status's giving recorded it came from: the kind ("ref",
+	// "prop", "member", "table", "place") and its id verbatim
+	// ("dnd5e:spells:divine-favor", "altar"). Ref still names the status;
+	// these say where it came from, two strings so no reader parses one.
+	// Both empty when none was recorded or the fact is not a status's.
+	OriginKind string `json:"origin_kind,omitempty"`
+	OriginID   string `json:"origin_id,omitempty"`
 }
 
 // DiceReroll records one ordered replacement of a die face and its source.
@@ -1749,6 +1758,114 @@ type CharacterState struct {
 
 	// ProficiencyBonus is the character's proficiency bonus.
 	ProficiencyBonus int `json:"proficiency_bonus"`
+
+	// Statuses are the rows the sheet shows for the statuses the character
+	// holds, one per status in the order held (the rulebook's view of them,
+	// status.View). Empty until session reads sheets from statuses
+	// (session-plan P3), and while the character holds none.
+	Statuses []StatusRow `json:"statuses,omitempty"`
+}
+
+// StatusRow is one line a sheet shows for one status its holder holds. Every
+// string is the rulebook's own; this seam names no status and authors no
+// text. A twin of the rulebook's row rather than the row itself (S2).
+type StatusRow struct {
+	// Ref is the status's reference, "dnd5e:statuses:<id>", for the
+	// rulebook's statuses and a site's alike.
+	Ref string `json:"ref"`
+
+	// Title is what a player is shown for the status: its title, or its id
+	// when it has none.
+	Title string `json:"title"`
+
+	// Detail is the status's longer words, empty when it has none.
+	Detail string `json:"detail,omitempty"`
+
+	// Giver is who gave the status, empty when the giving named nobody.
+	Giver string `json:"giver,omitempty"`
+
+	// From is what the status came from, in the rules' origin text
+	// "<kind>:<id>" (rpg-project#1932): "ref:site:items:bulls-tonic" for a
+	// thing, "prop:the-mad-king/cooks-ledger" for a prop's line,
+	// "member:cook" for a creature's line or state, "ref:dnd5e:features:rage"
+	// for an ability. Empty when the giving recorded none.
+	From string `json:"from,omitempty"`
+
+	// Inert is why the status plays no part, as a word, when it is the
+	// world's and loaded inert (rpg-project#1932): "gone" (its entry left
+	// the world's list), "changed" (its entry no longer fits what it was
+	// saved with), "broken" (its entry does not compile). It is held, as
+	// saved, and does nothing; Title is its id and Detail the reason's
+	// words. Empty for a status that plays.
+	Inert string `json:"inert,omitempty"`
+
+	// Have is what each of the status's resources has left, by resource
+	// name; nil when it has none.
+	Have map[string]int `json:"have,omitempty"`
+
+	// Does is what the status's effects do, one entry per effect that does
+	// something, as "<effect>: <words>".
+	Does []string `json:"does,omitempty"`
+}
+
+// StatusPreviewRow is one status's answer to an action a declaration offers,
+// as the actor knows it: what the status would do to the action, and whether
+// it applies. Every string is the rulebook's own (S2).
+//
+// ROWS NEVER GRANT OR REFUSE: a declaration's Available and Why are decided
+// without them, execution never reads them, and they are not selector
+// material.
+type StatusPreviewRow struct {
+	// ID names the row: one copy of a status's one effect, or its ending,
+	// as the rulebook names it. Opaque; unique within one list, and the
+	// same row reads under the same ID on the declaration and a candidate.
+	ID string `json:"id"`
+
+	// Holder is the member who holds the status.
+	Holder string `json:"holder"`
+
+	// Ref is the status's reference, "dnd5e:statuses:<id>".
+	Ref string `json:"ref"`
+
+	// Title is what a player is shown for the status.
+	Title string `json:"title"`
+
+	// Detail is the status's own description, in the rulebook's words.
+	Detail string `json:"detail,omitempty"`
+
+	// State is the status's answer: applies, does not apply, depends on a
+	// fact the actor does not know, or does not bear on this action.
+	State EffectState `json:"state"`
+
+	// Does is what the status would do, in the rulebook's words, joined by
+	// ", ".
+	Does string `json:"does,omitempty"`
+
+	// To is what Does is done to, in the rulebook's words ("the attack
+	// roll", "damage"); empty when the rulebook names nothing.
+	To string `json:"to,omitempty"`
+
+	// Participation says whether the effect joins the action as it is taken
+	// or is a choice the player makes after (Bardic Inspiration).
+	Participation EffectParticipation `json:"participation"`
+
+	// Why is the rulebook's reason for State.
+	Why string `json:"why,omitempty"`
+
+	// FromKind is what kind of thing the status came from, as the status
+	// records it ([status.OriginKind]: "ref", "prop", "member", "table" or
+	// "place"); empty when it records none.
+	FromKind string `json:"from_kind,omitempty"`
+
+	// FromID is what the status came from, of FromKind ([status.Origin]):
+	// a ref's text ("dnd5e:spells:bless"), a prop's, member's, table's or
+	// place's id, verbatim; empty when it records none.
+	FromID string `json:"from_id,omitempty"`
+
+	// Giver is who gave the copy, by id (the member whose cast it is: the
+	// ally's Bless, the cleric's light), as a sheet's [StatusRow.Giver]
+	// says it; empty when its giving named nobody.
+	Giver string `json:"giver,omitempty"`
 }
 
 // MonsterState is what a spawned NPC reports about itself.
@@ -2010,14 +2127,20 @@ type AttackRef struct {
 // [WindowOpenedBody], so the offer, the swing and the story all name the same
 // thing.
 type ReactionRef struct {
-	// Ref is the full ref of the condition or feature that reacted —
-	// "dnd5e:conditions:opportunity_attack". An OPEN set, so a string, for
+	// Ref is the full ref of the held status that reacted —
+	// "dnd5e:statuses:opportunity_attack". An OPEN set, so a string, for
 	// [AttackRef.Ref]'s reason.
 	Ref string `json:"ref"`
 
 	// Name is the display name for Ref — "Opportunity Attack". Authored
 	// beside the ref, never derived from it by a reader.
 	Name string `json:"name"`
+
+	// OriginKind and OriginID are what the reacting status's giving recorded
+	// it came from (the feature that gave Warding Flare), as
+	// [RollSource.OriginKind] says; both empty when none was recorded.
+	OriginKind string `json:"origin_kind,omitempty"`
+	OriginID   string `json:"origin_id,omitempty"`
 }
 
 // SequenceRef names the multiattack a swing was performed inside, as
@@ -2125,6 +2248,14 @@ const (
 	// Held; you cannot move." — naming what holds them. The verb refuses it
 	// as [ErrCannotMove].
 	ShortfallHeld ShortfallReason = "held"
+
+	// ShortfallNotInThisWorld is a thing's row whose status this world does
+	// not have (rpg-project#1932): a thing names its status by id and the
+	// world's list owns it, so a thing carried into a world whose list lacks
+	// it has nothing to give there. [Shortfall.Status] names the status's
+	// id, and a client words the row itself ("this does nothing here"); Text
+	// keeps the rules' sentence. Echoing the row is [ErrStaleDeclaration].
+	ShortfallNotInThisWorld ShortfallReason = "not_in_this_world"
 )
 
 // Currency names which of a turn's budgets a NO_BUDGET shortfall ran out
@@ -2188,6 +2319,10 @@ type Shortfall struct {
 	// Left is how much is left. Meaningful for NoBudget; zero otherwise —
 	// and a real zero, which is the usual case.
 	Left int `json:"left,omitempty"`
+
+	// Status is the status's id, set for NotInThisWorld: the status the
+	// thing names and this world's list lacks. Empty for every other reason.
+	Status string `json:"status,omitempty"`
 
 	// Text is the refusal in the SDK's own words — "action: 1 needed, 0
 	// left", "movement: 20 ft needed, 15 ft left", "not your turn", "no
@@ -2280,21 +2415,23 @@ type TargetCandidate struct {
 	// declaration's Why.
 	Why *Shortfall `json:"why,omitempty"`
 
-	// Effects are this target's answers that differ from the declaration's
-	// rows, each replacing the row with the same ID (rpg-project#520). Empty
-	// when every row reads as declared for this target. They never change
-	// Available.
-	Effects []TargetEffect `json:"effects,omitempty"`
+	// StatusRows are the actor's own statuses' answers with this candidate
+	// as the target that read differently from the declaration's rows
+	// (session-plan P5), each under the same ID as the row it differs
+	// from. Empty when every row reads as declared for this target, and on
+	// every declaration but an attack's. They never change Available.
+	StatusRows []StatusPreviewRow `json:"status_rows,omitempty"`
 
-	// HeldEffects are the effects THIS TARGET holds that bear on the
-	// declaration's action, as full rows (rpg-project#520, R18): Faerie Fire
-	// on a goblin, Dodging on a duelist. They are never joined with the
-	// declaration's rows or with Effects, and each ID ("target:" + ref, plus
-	// "@" + source) never equals a declaration row's. Empty when the target
-	// holds nothing that bears, or when what it holds is not known — the
-	// actor has not sighted it holding anything. They never change
-	// Available.
-	HeldEffects []EffectRow `json:"held_effects,omitempty"`
+	// HeldStatusRows are the answers of the statuses the actor SAW this
+	// candidate hold, to being attacked (session-plan P5). Empty when the
+	// actor saw it hold none, and until session reads them.
+	HeldStatusRows []StatusPreviewRow `json:"held_status_rows,omitempty"`
+
+	// OthersStatusRows are the answers of the statuses the actor saw anyone
+	// else hold that hear this candidate attacked, a protector's, each
+	// naming its holder (session-plan P5). Empty when there are none, and
+	// until session reads them.
+	OthersStatusRows []StatusPreviewRow `json:"others_status_rows,omitempty"`
 
 	// Approach is the cell the attacker's own walk THIS TURN ends on within
 	// the weapon's reach of this candidate, and in sight of it

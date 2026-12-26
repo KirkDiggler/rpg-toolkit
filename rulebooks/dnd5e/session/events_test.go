@@ -40,8 +40,8 @@ func (s *EventsTestSuite) SetupTest() {
 	s.encounters = newFakeEncounters()
 	s.characters = testCharacters()
 	s.stream = &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters, Acts: s.stream,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters, Acts: session.Told(s.stream),
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
@@ -64,6 +64,7 @@ func twoRoomParty() scene {
 
 func (s *EventsTestSuite) start() {
 	launchScene(s.T(), s.mgr, twoRoomParty())
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	s.stream.published = nil // setup beats predate any client
 }
 
@@ -142,14 +143,16 @@ func (s *EventsTestSuite) TestActsAreAddressed() {
 // nothing looks missing.
 func (s *EventsTestSuite) TestNothingIsPublishedWhenTheSaveFails() {
 	encounters := &failingEncounters{fakeEncounters: newFakeEncounters()}
+	sessions, characters := newFakeSessions(), testCharacters()
 	stream := &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: newFakeSessions(), Encounters: encounters, Characters: testCharacters(), Acts: stream,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+		Sessions: sessions, Encounters: encounters, Characters: characters, Acts: session.Told(stream),
 	})
 	s.Require().NoError(err)
 
 	ctx := context.Background()
 	launchScene(s.T(), mgr, twoRoomParty())
+	lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 	encounters.saveErr = errBroken
 	stream.published = nil
 
@@ -168,14 +171,15 @@ func (s *EventsTestSuite) TestNothingIsPublishedWhenTheSaveFails() {
 // error the host has to interpret. The record is the truth, so clients
 // self-heal by catching up after the last act id they hold.
 func (s *EventsTestSuite) TestDeliveryFailureDoesNotFailTheVerb() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
-		Acts: &failingStream{err: errBroken},
+		Acts: session.Told(&failingStream{err: errBroken}),
 	})
 	s.Require().NoError(err)
 
 	ctx := context.Background()
 	launchScene(s.T(), mgr, twoRoomParty())
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	out, err := mgr.Move(ctx, &session.MoveInput{
 		Session: "sess", Member: "alice", Path: []spatial.Position{{X: 2, Y: 1}},
@@ -194,13 +198,14 @@ func (s *EventsTestSuite) TestDeliveryFailureDoesNotFailTheVerb() {
 // succeeds, so the report says nothing failed — which is true: the acts were
 // handed to a stream that chose to drop them.
 func (s *EventsTestSuite) TestDiscardingActsIsNotFailing() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters, Acts: session.DiscardActs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters, Acts: session.Told(session.DiscardActs{}),
 	})
 	s.Require().NoError(err)
 
 	ctx := context.Background()
 	launchScene(s.T(), mgr, twoRoomParty())
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	out, err := mgr.Move(ctx, &session.MoveInput{
 		Session: "sess", Member: "alice", Path: []spatial.Position{{X: 2, Y: 1}},
@@ -247,12 +252,13 @@ func (s *EventsTestSuite) TestDeliveryFailureNamesEachRefusingStream() {
 	}
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
-			sessions, encounters := newFakeSessions(), newFakeEncounters()
-			mgr, err := session.NewManager(&session.Config{Record: tc.record, Acts: tc.acts, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-				Sessions: sessions, Encounters: encounters, Characters: testCharacters(),
+			sessions, encounters, characters := newFakeSessions(), newFakeEncounters(), testCharacters()
+			mgr, err := newTestManager(&session.Config{Record: tc.record, Acts: session.Told(tc.acts), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+				Sessions: sessions, Encounters: encounters, Characters: characters,
 			})
 			s.Require().NoError(err)
 			launchScene(s.T(), mgr, twoRoomParty())
+			lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 
 			out, err := mgr.Move(context.Background(), &session.MoveInput{
 				Session: "sess", Member: "alice", Path: []spatial.Position{{X: 2, Y: 1}},

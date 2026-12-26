@@ -59,15 +59,16 @@ func keepMoves(t *testing.T, stream session.ActStream, n int, watch *session.Act
 	t.Helper()
 	compiled := garrisonKeep(t)
 	ctx := context.Background()
-	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	characters := newFakeCharacters(talkingFighter("alice"))
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &castleDice{d20s: []int{10}}, TurnDriver: session.Driver(),
-		Sessions: newFakeSessions(), Encounters: jsonEncounters{newFakeEncounters()}, Characters: newFakeCharacters(talkingFighter("alice")),
+		Sessions: sessions, Encounters: jsonEncounters{newFakeEncounters()}, Characters: characters,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := mgr.Launch(ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}}); err != nil {
+	if _, err := hostLaunch(mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}}); err != nil {
 		t.Fatal(err)
 	}
 	at := aliceAt(ctx, t, mgr)

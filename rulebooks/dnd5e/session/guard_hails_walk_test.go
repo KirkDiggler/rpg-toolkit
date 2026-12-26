@@ -59,7 +59,7 @@ func (s *GuardHailsWalkSuite) manager() *session.Manager {
 	for i := range faces {
 		faces[i] = 20
 	}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.live, Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.live), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &d20Script{faces: faces},
 		TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -145,7 +145,7 @@ const (
 
 func (s *GuardHailsWalkSuite) TestTheGuardHails() {
 	mgr := s.manager()
-	_, err := mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: []string{"alice", "bob"}})
+	_, err := hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: []string{"alice", "bob"}})
 	s.Require().NoError(err, "the site launches")
 
 	// The cells, as the engine measures them from the captain.

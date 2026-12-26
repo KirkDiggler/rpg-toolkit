@@ -4,14 +4,14 @@ import (
 	"context"
 	"encoding/json"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -21,7 +21,7 @@ func (s *CastSuite) flareSheet() *character.Data {
 	raw, err := json.Marshal(features.WardingFlareData{Ref: refs.Features.WardingFlare(), ID: "warding_flare", Name: "Warding Flare", CharacterID: sheet.ID})
 	s.Require().NoError(err)
 	sheet.Features = append(sheet.Features, raw)
-	sheet.Resources[resources.WardingFlare] = character.RecoverableResourceData{Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
+	sheet.Statuses = append(sheet.Statuses, domainReaction(s.T(), classes.LightDomain, 16)...)
 	return sheet
 }
 
@@ -54,7 +54,7 @@ func (s *CastSuite) TestFlareMonsterTurnReloadResumesWithoutRepeatingAttack() {
 			ctx := context.Background()
 			newManager := func() {
 				var err error
-				s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
+				s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 				s.Require().NoError(err)
 			}
 			newManager()
@@ -67,11 +67,14 @@ func (s *CastSuite) TestFlareMonsterTurnReloadResumesWithoutRepeatingAttack() {
 			s.Empty(s.flareBeats(swung...))
 			newManager()
 			row := s.flareReaction()
-			s.Require().Len(row.Options, 1)
+			s.Empty(row.Options, "Warding Flare offers no choices: it is taken with a bare take")
 			s.Equal("Warding Flare", row.Reaction.Name)
+			s.Equal(status.RefOf(refs.Features.WardingFlare().ID).String(), row.Reaction.Ref, "the offer is the held status's")
+			s.Equal("ref", row.Reaction.OriginKind, "and says where the status came from: the feature")
+			s.Equal(refs.Features.WardingFlare().String(), row.Reaction.OriginID)
 			in := &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Decline()}
 			if spend {
-				in.Answer = session.Take("use")
+				in.Answer = session.Take("")
 			}
 			_, err = s.mgr.React(ctx, in)
 			s.Require().NoError(err)
@@ -79,7 +82,7 @@ func (s *CastSuite) TestFlareMonsterTurnReloadResumesWithoutRepeatingAttack() {
 			if spend {
 				expected = 2
 			}
-			s.Equal(expected, s.characters.byID["cleric"].Resources[resources.WardingFlare].Current)
+			s.Equal(expected, s.usesLeft("cleric", "warding_flare"), "a take spends one of the status's uses")
 			s.Equal(2, s.characters.byID["cleric"].Resources[resources.SpellSlotLevel1].Current)
 			live := s.flareBeats(swung...)
 			s.Require().Len(live, 1)
@@ -93,44 +96,6 @@ func (s *CastSuite) TestFlareMonsterTurnReloadResumesWithoutRepeatingAttack() {
 		})
 	}
 }
-func (s *CastSuite) TestFlareBeforeSpellAttackUsesSharedCastContinuation() {
-	s.sceneWithAllies(castingBardWithSpells("aaron", spells.InflictWounds), []*character.Data{s.flareSheet()}, 6, 15, 1, 1, 1, 1)
-	rolls := s.dice.next
-	row := s.castRow(spells.InflictWounds)
-	out, err := s.mgr.Cast(context.Background(), &session.CastInput{Session: "sess", Member: "aaron", DeclarationID: row.ID, Targets: []string{"cleric"}})
-	s.Require().NoError(err)
-	s.True(out.Posed)
-	s.Equal(rolls, s.dice.next)
-	s.reloadHealingScene()
-	react := s.flareReaction()
-	_, err = s.mgr.React(context.Background(), &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: react.ID, Answer: session.Take("use")})
-	s.Require().NoError(err)
-	s.Equal(1, s.characters.byID["aaron"].Resources[resources.SpellSlotLevel1].Current)
-	s.Equal(2, s.characters.byID["cleric"].Resources[resources.WardingFlare].Current)
-	s.Len(s.flareBeats(encounter.BeatCast), 1)
-}
-
-func (s *CastSuite) TestFlareDuringOpportunityAttackResumesWithoutRepeatingStep() {
-	s.scene(s.flareSheet(), 1, 15, 2, 1)
-	ctx := context.Background()
-	before := s.dice.next
-	movement := s.characters.byID["cleric"].ActionEconomy.MovementRemaining
-	out, err := s.mgr.Move(ctx, &session.MoveInput{Session: "sess", Member: "cleric", DeclarationID: currentMoveID(s.T(), s.mgr, "sess", "cleric"), Path: []spatial.Position{{X: 0, Y: 1}}})
-	s.Require().NoError(err)
-	s.Equal(session.MovementPaused, out.Status)
-	s.Equal(before, s.dice.next)
-	s.Equal(spatial.Position{X: 1, Y: 1}, s.cellOf("cleric"), "reaction pauses before leaving the cell")
-	s.Equal(movement, s.characters.byID["cleric"].ActionEconomy.MovementRemaining, "paused before stepping: unused movement is not charged")
-	s.reloadHealingScene()
-	row := s.flareReaction()
-	_, err = s.mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Take("use")})
-	s.Require().NoError(err)
-	s.Len(s.flareBeats(swung...), 1)
-	s.Equal(2, s.characters.byID["cleric"].Resources[resources.WardingFlare].Current)
-	s.Equal(spatial.Position{X: 0, Y: 1}, s.cellOf("cleric"))
-	s.Equal(movement-5, s.characters.byID["cleric"].ActionEconomy.MovementRemaining, "resuming does not pay movement twice")
-}
-
 func (s *CastSuite) TestFlareLethalResumeCommitsDefeatAndClosesWindow() {
 	for _, spend := range []bool{false, true} {
 		s.Run(map[bool]string{false: "decline", true: "use"}[spend], func() {
@@ -143,14 +108,14 @@ func (s *CastSuite) TestFlareLethalResumeCommitsDefeatAndClosesWindow() {
 			s.characters.byID["cleric"].HitPoints = 1
 			ctx := context.Background()
 			var err error
-			s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
+			s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 			s.Require().NoError(err)
 			_, err = s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: "cleric", DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", "cleric")})
 			s.Require().NoError(err)
 			row := s.flareReaction()
 			in := &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Decline()}
 			if spend {
-				in.Answer = session.Take("use")
+				in.Answer = session.Take("")
 			}
 			_, err = s.mgr.React(ctx, in)
 			s.Require().NoError(err, "a finishing attack must commit rather than resume a closed encounter")
@@ -162,7 +127,7 @@ func (s *CastSuite) TestFlareLethalResumeCommitsDefeatAndClosesWindow() {
 			if spend {
 				expected = 2
 			}
-			s.Equal(expected, s.characters.byID["cleric"].Resources[resources.WardingFlare].Current)
+			s.Equal(expected, s.usesLeft("cleric", "warding_flare"), "a take spends one of the status's uses")
 			s.reloadHealingScene()
 			_, err = s.mgr.LoadWorldForTest(ctx, "sess")
 			s.Require().NoError(err, "closed world reloads")

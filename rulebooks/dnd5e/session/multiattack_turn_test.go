@@ -7,17 +7,16 @@ import (
 	"context"
 	"encoding/json"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // firstInReach takes the first action it can reach an opposed player with,
@@ -109,6 +108,7 @@ func (s *MonsterTurnTestSuite) TestAGoblinBossMultiattackIsTwoBeatsInOneTurn() {
 
 	launched := launchScene(s.T(), mgr, bossBesideFighter())
 	s.Require().NotEmpty(launched.Formed)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	before := len(s.storyBeats(mgr, "fighter"))
 	out, err := mgr.EndTurn(ctx, &session.EndTurnInput{
@@ -167,6 +167,7 @@ func (s *MonsterTurnTestSuite) TestAMultiattackSpendsTheTurnsOneAttack() {
 	mgr := s.tombManager(firstInReach{}, testDice{})
 
 	launchScene(s.T(), mgr, bossBesideFighter())
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	// firstInReach asks to attack on every view it is given, so a turn loop
 	// that granted a sequence a fresh attack each time would swing forever.
@@ -199,14 +200,16 @@ func (s *MonsterTurnTestSuite) TestASequenceStopsWhenTheTargetGoesDown() {
 	// asserting nothing.
 	frail.HitPoints, frail.MaxHitPoints = 6, 6
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	characters := newFakeCharacters(frail)
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: firstInReach{},
 		Sessions: s.sessions, Encounters: s.encounters,
-		Characters: newFakeCharacters(frail),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 
 	launchScene(s.T(), mgr, bossBesideFighter())
+	lookAgainLive(s.T(), mgr, characters, s.sessions, "sess")
 
 	before := len(s.storyBeats(mgr, "fighter"))
 	_, err = mgr.EndTurn(ctx, &session.EndTurnInput{
@@ -250,25 +253,39 @@ func indexOf(beats []string, kind string) int {
 	return 0
 }
 
+// trueStrikeOn is True Strike's own status on its caster under the cast's
+// link "ts-1", against target, for turnEnds of the caster's turn ends.
+func trueStrikeOn(caster, target string, turnEnds int) status.Data {
+	held := session.GivenStatusesForTest(classes.StatusRef{ID: "true_strike", With: map[string]any{
+		status.GiverHole: caster, status.LinkHole: "ts-1", spells.TrueStrikeTargetHole: target, status.NumberTurnEnds: turnEnds,
+	}})[0]
+	held.Link = "ts-1"
+	return held
+}
+
 // holdSpellAfterJoin puts a concentration hold on a sheet that is already
 // seated, and it has to happen AFTER the launch: the launch's first-admission
 // long rest rewrites the sheet in the character store, and a hold authored
 // before it is simply gone by the time anybody swings (the rest also refreshes
 // hit points to maximum, which is the same trap one floor down).
 //
-// Only the hold, no child — a passed check strips nothing, so a child would
-// be scenery.
+// The concentration and True Strike's own status under its link, which keeps
+// the spell's clock (True Strike keeps no spell_lasting); a passed check
+// strips nothing.
 func (s *MonsterTurnTestSuite) holdSpellAfterJoin(chars *fakeCharacters, id string) {
 	s.T().Helper()
 
 	seated, err := chars.GetCharacter(context.Background(), id)
 	s.Require().NoError(err)
 
-	hold := fixtureHold(s.T(), holdFixtureInput{Member: id, Source: refs.Spells.TrueStrike().String(), Name: "True Strike", Turns: spells.TrueStrikeTurnEnds})
-	blob, err := hold.ToJSON()
-	s.Require().NoError(err)
-
-	seated.Conditions = append(seated.Conditions, json.RawMessage(blob))
+	// Concentrating on True Strike as its casting gives it, under the
+	// cast's link, beside True Strike's own status.
+	seated.Statuses = append(seated.Statuses,
+		status.Data{ID: status.ConcentratingID, Link: "ts-1", With: map[string]any{
+			status.LinkHole: "ts-1", "ability": "con",
+			status.ConcentratingSpellRef: refs.Spells.TrueStrike().String(), status.ConcentratingSpellName: "True Strike",
+		}},
+		trueStrikeOn(id, "goblin-boss-1", spells.TrueStrikeTurnEnds))
 	s.Require().NoError(chars.SaveCharacter(context.Background(), seated))
 }
 
@@ -285,7 +302,7 @@ func (s *MonsterTurnTestSuite) TestEachSwingsConcentrationCheckLandsBehindItsOwn
 	ctx := context.Background()
 
 	chars := newFakeCharacters(armedFighter("fighter"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: firstInReach{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: chars,
@@ -293,6 +310,7 @@ func (s *MonsterTurnTestSuite) TestEachSwingsConcentrationCheckLandsBehindItsOwn
 	s.Require().NoError(err)
 
 	launchScene(s.T(), mgr, bossBesideFighter())
+	lookAgainLive(s.T(), mgr, chars, s.sessions, "sess")
 	s.holdSpellAfterJoin(chars, "fighter")
 
 	before := len(s.storyBeats(mgr, "fighter"))
@@ -427,19 +445,18 @@ func (s *MonsterTurnTestSuite) bossBreaksTheFightersAreaWith(wrath bool, roller 
 		raw, err := json.Marshal(features.WrathOfTheStormData{Ref: refs.Features.WrathOfTheStorm(), ID: "wrath", Name: "Wrath of the Storm", CharacterID: fighter.ID})
 		s.Require().NoError(err)
 		fighter.Features = append(fighter.Features, raw)
-		if fighter.Resources == nil {
-			fighter.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{}
-		}
-		fighter.Resources[resources.WrathOfTheStorm] = character.RecoverableResourceData{Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
+		// The DC the legacy path works out for this sheet (8 + 2 + WIS 12).
+		fighter.Statuses = append(fighter.Statuses, withSaveDC(domainReaction(s.T(), classes.TempestDomain, 16), 11)...)
 	}
 	chars := newFakeCharacters(fighter)
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: roller, TurnDriver: firstInReach{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: chars,
 	})
 	s.Require().NoError(err)
 	launchScene(s.T(), mgr, bossBesideFighter())
+	lookAgainLive(s.T(), mgr, chars, s.sessions, "sess")
 	s.holdSpellAfterJoin(chars, "fighter")
 	// A frail constitution, so testDice's flat 10 fails the check: CON 6 is -2.
 	seated, err := chars.GetCharacter(ctx, "fighter")
@@ -448,7 +465,7 @@ func (s *MonsterTurnTestSuite) bossBreaksTheFightersAreaWith(wrath bool, roller 
 	s.Require().NoError(chars.SaveCharacter(ctx, seated))
 	s.encounters.byID["sess"].SightAreas = append(s.encounters.byID["sess"].SightAreas, encounter.SightAreaData{
 		ID: "cloud", SourceID: "fighter", Name: "Fog Cloud",
-		Center: encounter.PositionData{X: 9, Y: 4}, RadiusFeet: 10,
+		Cells: []encounter.PositionData{{X: 9, Y: 4}},
 	})
 	areas, err := mgr.Areas(ctx, &session.ViewInput{Session: "sess", Member: "fighter"})
 	s.Require().NoError(err)
@@ -520,20 +537,24 @@ func (s *MonsterTurnTestSuite) TestACompletedSequenceTellsOnlyWhatSettledAfterIt
 func (s *MonsterTurnTestSuite) TestATurnBoundaryTellsConcentrationItEnded() {
 	ctx := context.Background()
 	chars := newFakeCharacters(armedFighter("fighter"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: firstInReach{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: chars,
 	})
 	s.Require().NoError(err)
 	launchScene(s.T(), mgr, bossBesideFighter())
+	lookAgainLive(s.T(), mgr, chars, s.sessions, "sess")
 
 	seated, err := chars.GetCharacter(ctx, "fighter")
 	s.Require().NoError(err)
-	hold := fixtureHold(s.T(), holdFixtureInput{Member: "fighter", Source: refs.Spells.TrueStrike().String(), Name: "True Strike", Turns: 1})
-	blob, err := hold.ToJSON()
-	s.Require().NoError(err)
-	seated.Conditions = append(seated.Conditions, json.RawMessage(blob))
+	// Concentrating on True Strike for one turn, as its casting gives it.
+	seated.Statuses = append(seated.Statuses,
+		status.Data{ID: status.ConcentratingID, Link: "ts-1", With: map[string]any{
+			status.LinkHole: "ts-1", "ability": "con",
+			status.ConcentratingSpellRef: refs.Spells.TrueStrike().String(), status.ConcentratingSpellName: "True Strike",
+		}},
+		trueStrikeOn("fighter", "goblin-boss-1", 1))
 	s.Require().NoError(chars.SaveCharacter(ctx, seated))
 
 	before := len(s.storyBeats(mgr, "fighter"))

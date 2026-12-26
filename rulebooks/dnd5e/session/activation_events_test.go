@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -40,12 +41,21 @@ func newActivationEventScene(
 	t *testing.T, alice, bob *character.Data,
 ) *activationEventScene {
 	t.Helper()
+	return launchActivationEventScene(t, alice, bob)
+}
+
+// launchActivationEventScene is [newActivationEventScene]: statuses live
+// and every sheet on its statuses.
+func launchActivationEventScene(
+	t *testing.T, alice, bob *character.Data,
+) *activationEventScene {
+	t.Helper()
 
 	es := &activationEventScene{
 		sessions: newFakeSessions(), encounters: newFakeEncounters(),
 		characters: newFakeCharacters(alice, bob), stream: &actCapture{},
 	}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: es.stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(es.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: es.sessions, Encounters: es.encounters,
 		Characters: es.characters,
@@ -69,6 +79,8 @@ func newActivationEventScene(
 
 	ctx := context.Background()
 	launchScene(t, mgr, sc)
+	lookAgainLive(t, mgr, es.characters, es.sessions, "sess")
+	lookAgainOnStatuses(t, mgr, es.characters, es.sessions, "sess")
 
 	turn, err := mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
@@ -227,11 +239,11 @@ func TestRageAndDashActivationResultVariants(t *testing.T) {
 	rageEvents := activationEvents(t, scene.since(t, "bob"))
 	rageResult := resultOf(t, rageEvents[1])
 	require.Equal(t, "alice", rageResult.Actor)
-	require.Equal(t, encounter.ResultConditionApplied, rageResult.Kind)
+	require.Equal(t, encounter.ResultStatusGiven, rageResult.Kind)
 	require.Equal(t, "alice", rageResult.Target)
-	require.Equal(t, refs.Conditions.Raging().String(), rageResult.Ref)
+	require.Equal(t, status.RefOf(refs.Statuses.Raging().ID).String(), rageResult.Ref, "told by its status ref")
 	require.Equal(t, "Raging", rageResult.Name)
-	require.Empty(t, rageResult.SourceID)
+	require.Equal(t, "status:sess:raging:alice:alice", rageResult.Link, "the address names the giving's link, giver-named")
 	require.Nil(t, rageResult.Detail)
 
 	scene.marks["bob"] = lastSeq(storyBeats(t, scene.mgr, "sess", "bob"))
@@ -334,7 +346,7 @@ func TestActivationRecordFailureReportsTheDurableSheetAndDropsTheEncounterScope(
 	innerCharacters := newFakeCharacters(alice)
 	standingErr := errors.New("standing unavailable after character save")
 	characters := &failAfterCharacterSave{inner: innerCharacters, err: standingErr}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions,
 		Encounters: encounters, Characters: characters,
 	})
@@ -351,6 +363,7 @@ func TestActivationRecordFailureReportsTheDurableSheetAndDropsTheEncounterScope(
 	}
 	ctx := context.Background()
 	launchScene(t, mgr, sc)
+	lookAgainLive(t, mgr, characters.inner, sessions, "sess")
 
 	id := activationSelector(t, mgr, "alice", refs.Features.Rage().String())
 	characters.armed = true
@@ -377,7 +390,14 @@ func TestActivationRecordFailureReportsTheDurableSheetAndDropsTheEncounterScope(
 		"the encounter scope whose post-append notice failed must never be committed")
 	require.Equal(t, persistedBefore, encounters.byID[testSession],
 		"the activated/result beats existed only in the discarded write scope")
-	require.Contains(t, storedConditionRefs(t, innerCharacters, "alice"), refs.Conditions.Raging().String(),
+	// The durable sheet is read through a manager over the store as saved:
+	// the configured one refuses reads after the write by design.
+	reader, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions,
+		Encounters: encounters, Characters: innerCharacters,
+	})
+	require.NoError(t, err)
+	require.Contains(t, storedConditionRefs(t, reader, "sess", innerCharacters, "alice"), refs.Statuses.Raging().String(),
 		"the mechanical condition write remains durable and must be reported")
 }
 
@@ -404,7 +424,7 @@ func TestActivationDissolveReportsNestedBoundarySaveFailure(t *testing.T) {
 		err:            errors.Join(boundaryStoreUnavailable, boundaryWriteRefused),
 	}
 	stream := &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions,
 		Encounters: encounters, Characters: characters,
 	})
@@ -413,6 +433,7 @@ func TestActivationDissolveReportsNestedBoundarySaveFailure(t *testing.T) {
 	sc := cryptWorld()
 	sc.Monsters = append(sc.Monsters, monsterAt("skeleton", refs.Monsters.Skeleton().String(), 2, 1))
 	launchScene(t, mgr, sc)
+	lookAgainLive(t, mgr, characters.fakeCharacters, sessions, "sess")
 	for i := range sessions.byID["sess"].NPCs {
 		if sessions.byID["sess"].NPCs[i].ID == "skeleton" {
 			sessions.byID["sess"].NPCs[i].HitPoints = 0
@@ -449,7 +470,7 @@ func TestActivationDissolveReportsNestedBoundarySaveFailure(t *testing.T) {
 		"one aggregate can truthfully have an older write and newer failure")
 
 	storedAlice := storedSheet(t, innerCharacters, "alice")
-	require.Contains(t, storedConditionRefs(t, innerCharacters, "alice"), refs.Conditions.Raging().String(),
+	require.Contains(t, storedConditionRefs(t, mgr, "sess", innerCharacters, "alice"), refs.Statuses.Raging().String(),
 		"the initial activation condition is durable; combat-end removal was not")
 	require.Equal(t, 1, storedAlice.Resources[resources.RageCharges].Current,
 		"the initial activation resource spend is durable")

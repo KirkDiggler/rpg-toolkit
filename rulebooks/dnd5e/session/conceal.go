@@ -7,11 +7,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -104,7 +106,26 @@ func (c checkSeam) ResolveCheck(in *encounter.ResolveCheckInput) (*encounter.Res
 	if in == nil {
 		return nil, fmt.Errorf("resolve check: %w", ErrNilInput)
 	}
-	return c.m.resolveStagedCheck(c.scope, string(in.Member), in.Approaches)
+	return c.m.resolveStagedCheck(c.scope, string(in.Member), in.Approaches, checkNoticeOf(in.Notice))
+}
+
+// checkNoticeOf is the encounter's [encounter.NoticeContext] as the
+// courier's [resolution.CheckNotice], carried field for field and judged
+// there: who notices, whether passively, the places what is noticed stands
+// in, and how far off. Nil (no notice by sight) stays nil. The observer and
+// every place it names are handed in beside it by the one roster and place
+// list a check already carries ([Manager.checkOthers], [placesOf]); one
+// missing is the courier's refusal, never filled in here.
+func checkNoticeOf(notice *encounter.NoticeContext) *resolution.CheckNotice {
+	if notice == nil {
+		return nil
+	}
+	return &resolution.CheckNotice{
+		Observer: string(notice.Observer),
+		Passive:  notice.Passive,
+		In:       slices.Clone(notice.In),
+		Feet:     notice.Feet,
+	}
 }
 
 // ResolveDiscoveryCheck resolves one automatic attempt, made when a member
@@ -145,6 +166,10 @@ func (c checkSeam) ResolveDiscoveryCheck(in *encounter.ResolveCheckInput) (*enco
 type stagedCheckOutcome struct {
 	Verdict *encounter.ResolveCheckOutput
 	Posed   *resolution.Pause
+	// Takes are the offers the check took on its way (a Guidance an unseated
+	// cleric gave at once), in order, for the verb to tell ahead of the
+	// beat the check lands or the window it poses ([recordTakes]).
+	Takes []statusTelling
 }
 
 // resolveStagedCheckPoseable is THE ONE PLACE A CHECK CROSSES TO RESOLUTION
@@ -169,8 +194,13 @@ type stagedCheckOutcome struct {
 // on a posed outcome too, and every other member of the run is handed in
 // ([Manager.checkOthers]) so a cast on another sheet that keeps up the die
 // this check spends is told of it and saved.
+//
+// REACH DROPPED: a seated monster with no stat block is passed over and
+// named to the courier ([reachOf]); a reach the courier lets go of through
+// it is told to the host's log, one Warn line per drop
+// ([Manager.logReachDropped]).
 func (m *Manager) resolveStagedCheckPoseable(
-	scope *writeScope, member string, approaches []encounter.CheckApproach,
+	scope *writeScope, member string, approaches []encounter.CheckApproach, notice *resolution.CheckNotice,
 ) (*stagedCheckOutcome, error) {
 	staged, ok := scope.checks[member]
 	if !ok {
@@ -178,17 +208,28 @@ func (m *Manager) resolveStagedCheckPoseable(
 			member, ErrNoSheet)
 	}
 
-	others, err := m.checkOthers(staged.ctx, scope, member)
+	others, passed, err := m.checkOthers(staged.ctx, scope, member)
+	if err != nil {
+		return nil, err
+	}
+	game, err := scope.game()
 	if err != nil {
 		return nil, err
 	}
 	out, err := resolution.MakeCheck(staged.ctx, &resolution.CheckInput{
-		Character:  staged.data,
-		Others:     others,
-		Approaches: approaches,
-		Roller:     &diceSeam{roller: m.dice},
+		Game:        game,
+		Character:   staged.data,
+		Others:      others,
+		Approaches:  approaches,
+		Roller:      &diceSeam{roller: m.dice},
+		Chooser:     m.statusChooser(scope),
+		Places:      placesOf(scope.data),
+		NotHandedIn: notHandedIn(staged.data, others, placesOf(scope.data), passed),
+		Notice:      notice,
 	})
 	switch {
+	case holderNotHandedIn(err) != nil:
+		return nil, fmt.Errorf("member %q: %w", member, holderNotHandedIn(err))
 	case errors.Is(err, resolution.ErrBadCheck):
 		// A check the rulebook cannot judge — a route naming no rulebook
 		// skill or ability, an empty approach list — is a CONTENT defect:
@@ -203,11 +244,17 @@ func (m *Manager) resolveStagedCheckPoseable(
 		return nil, fmt.Errorf("member %q: check failed: %v", member, err)
 	}
 
+	// EVERY ACT A HELD STATUS ASKED FOR IS LANDED OR REFUSED ([checkActs]):
+	// a check carries out no giving, so only its takes pass.
+	takes, err := checkActs(whenGivenCarried{}, out.Acts)
+	if err != nil {
+		return nil, err
+	}
 	if err := m.saveCheckDirty(staged.ctx, scope, out); err != nil {
 		return nil, err
 	}
 	if out.Posed != nil {
-		return &stagedCheckOutcome{Posed: out.Posed}, nil
+		return &stagedCheckOutcome{Posed: out.Posed, Takes: takes}, nil
 	}
 
 	// THE CALCULATION CROSSES WITH THE VERDICT. This seam used to narrow the
@@ -219,16 +266,37 @@ func (m *Manager) resolveStagedCheckPoseable(
 		Applied:     out.Applied,
 		Total:       out.Result.Total,
 		Calculation: rollCalculationFor(out.Calculation),
-	}}, nil
+		Dimmed:      dimmedFor(out.Dimmed),
+	}, Takes: takes}, nil
+}
+
+// dimmedFor is the courier's [resolution.CheckDimmed] as the encounter's
+// [encounter.Dimmed], field for field: why a noticing was harder. Source is
+// the place's status by its ref ("dnd5e:statuses:thin_smoke"), as a sight
+// area names the status it shows ([SightArea].Ref). Nil (nothing dimmed it)
+// stays nil.
+func dimmedFor(dimmed *resolution.CheckDimmed) *encounter.Dimmed {
+	if dimmed == nil {
+		return nil
+	}
+	return &encounter.Dimmed{
+		Source:       rollSourceFor(dimmed.Source).Ref,
+		Disadvantage: dimmed.Disadvantage,
+		PassiveShift: dimmed.PassiveShift,
+	}
 }
 
 // checkOthers is every other member of the run, loaded fresh at this moment,
 // for a check to attach beside its checker (rpg-project#989): a resolution
 // loads everyone its outcome can touch. It is the roster a rest and a
-// departure hand in ([Manager.othersOf]), with a player whose sheet is absent
-// passed over, as a departure does.
-func (m *Manager) checkOthers(ctx context.Context, scope *writeScope, checker string) ([]resolution.Participant, error) {
-	return m.othersOf(ctx, scope, m.sheetsFor(nil), &pendingSheets{}, checker, true)
+// departure hand in ([Manager.othersOf]).
+//
+// It returns who it passed over beside them ([Manager.othersPassing]), for
+// the check to name to the courier ([reachOf]).
+func (m *Manager) checkOthers(
+	ctx context.Context, scope *writeScope, checker string,
+) ([]resolution.Participant, map[status.Origin]resolution.NotHandedInReason, error) {
+	return m.othersPassing(ctx, scope, m.sheetsFor(nil), &pendingSheets{}, checker)
 }
 
 // saveCheckDirty writes back every sheet a check changed, the checker's and
@@ -249,7 +317,9 @@ func (m *Manager) saveCheckDirty(ctx context.Context, scope *writeScope, out *re
 			scope.walker = data
 		}
 	}
-	return nil
+	// A PLACE THE CHECK CHANGED is stored, and one whose ending emptied it closes its
+	// area (rpg-project#1932).
+	return scope.landPlacesClosing(out.DirtyPlaces, out.PlacesEnded)
 }
 
 // requireCalculation is the PRODUCER HALF of rpg-project#462's carrier rule.
@@ -295,13 +365,19 @@ func requirePosedCalculation(verb, subject string, calculation *dnd5eEvents.Roll
 // answer that costs nothing, rather than spend a die nobody was asked about
 // or refuse the whole check. [Manager.Unlock] uses
 // [resolveStagedCheckPoseable] directly instead, and can pose for real.
+//
+// REACH DROPPED: a seated monster with no stat block is passed over and
+// named to the courier ([reachOf]); a reach the courier lets go of through
+// it is told to the host's log, one Warn line per drop
+// ([Manager.logReachDropped]).
 func (m *Manager) resolveStagedCheck(
-	scope *writeScope, member string, approaches []encounter.CheckApproach,
+	scope *writeScope, member string, approaches []encounter.CheckApproach, notice *resolution.CheckNotice,
 ) (*encounter.ResolveCheckOutput, error) {
-	outcome, err := m.resolveStagedCheckPoseable(scope, member, approaches)
+	outcome, err := m.resolveStagedCheckPoseable(scope, member, approaches, notice)
 	if err != nil {
 		return nil, err
 	}
+	scope.holdTakes(outcome.Takes)
 	if outcome.Verdict != nil {
 		return outcome.Verdict, nil
 	}
@@ -322,29 +398,47 @@ func (m *Manager) declineStagedOffer(
 			member, ErrNoSheet)
 	}
 
-	others, err := m.checkOthers(staged.ctx, scope, member)
+	others, passed, err := m.checkOthers(staged.ctx, scope, member)
+	if err != nil {
+		return nil, err
+	}
+	game, err := scope.game()
 	if err != nil {
 		return nil, err
 	}
 	out, err := resolution.ResumeCheck(staged.ctx, &resolution.CheckResumeInput{
-		Pause:     pause,
-		Answer:    resolution.Decline(),
-		Character: staged.data,
-		Others:    others,
-		Roller:    &diceSeam{roller: m.dice},
+		Game:        game,
+		Pause:       pause,
+		Answer:      resolution.Decline(),
+		Character:   staged.data,
+		Others:      others,
+		Roller:      &diceSeam{roller: m.dice},
+		Chooser:     m.statusChooser(scope),
+		Places:      placesOf(scope.data),
+		NotHandedIn: notHandedIn(staged.data, others, placesOf(scope.data), passed),
 	})
+	if invalid := holderNotHandedIn(err); invalid != nil {
+		return nil, fmt.Errorf("member %q: %w", member, invalid)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("member %q: resume check failed: %v", member, err)
+	}
+	m.logReachDropped("check", out.ReachDropped)
+	takes, err := checkActs(whenGivenCarried{}, out.Acts)
+	if err != nil {
+		return nil, err
 	}
 	if err := m.saveCheckDirty(staged.ctx, scope, out); err != nil {
 		return nil, err
 	}
+	scope.holdTakes(takes)
 
 	return &encounter.ResolveCheckOutput{
 		Beaten:      out.Result.Success,
 		Applied:     out.Applied,
 		Total:       out.Result.Total,
 		Calculation: rollCalculationFor(out.Calculation),
+		Dimmed:      dimmedFor(out.Dimmed),
 	}, nil
 }
 

@@ -43,7 +43,7 @@ func newSelectorFixture(t *testing.T, world scene, order ...string) *selectorFix
 		stream:     &fakeStream{},
 		roller:     &sequenceDice{rolls: []int{15, 5}},
 	}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: f.stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(f.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: f.roller, TurnDriver: session.Pass{}, Sessions: f.sessions, Encounters: f.encounters,
 		Characters: f.characters,
 	})
@@ -51,8 +51,10 @@ func newSelectorFixture(t *testing.T, world scene, order ...string) *selectorFix
 	f.mgr = mgr
 	if len(order) > 0 {
 		launchOnClock(t, mgr, f.encounters, world, order, 0)
+		lookAgainLive(t, mgr, f.characters, f.sessions, "sess")
 	} else {
 		launchScene(t, mgr, world)
+		lookAgainLive(t, mgr, f.characters, f.sessions, "sess")
 	}
 	f.resetMutationCounters()
 	return f
@@ -294,12 +296,13 @@ func TestSuccessfulTurnAttackLoadsActorOnceBeforeExecution(t *testing.T) {
 		compiled:       map[string]int{},
 	}
 	dice := &actorLoadCheckingDice{t: t, characters: characters, rolls: []int{15, 5}}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: characters,
 	})
 	require.NoError(t, err)
 	launchOnClock(t, mgr, encounters, freeRoamDuelWorld(), []string{"alice", "bob"}, 0)
+	lookAgainLive(t, mgr, characters.fakeCharacters, sessions, "sess")
 	id := currentAttackID(t, mgr, "sess", "alice")
 	characters.compiled["alice"] = 0
 	characters.compiled["bob"] = 0

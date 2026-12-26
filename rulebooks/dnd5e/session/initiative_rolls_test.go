@@ -28,11 +28,13 @@ func TestInitiativeRollsSuite(t *testing.T) { suite.Run(t, new(InitiativeRollsSu
 // stream were handed.
 func (s *InitiativeRollsSuite) formed(party []*character.Data, monster dungeonspec.MonsterPlacement, faces ...int) (*fakeRecord, *fakeStream) {
 	rec, stream := &fakeRecord{}, &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: rec, Acts: stream, Seats: newFakeSeats(),
+	characters := newFakeCharacters(party...)
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: rec, Acts: session.Told(stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: faces}, TurnDriver: session.Pass{},
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
-		Characters: newFakeCharacters(party...),
+		Sessions: sessions, Encounters: newFakeEncounters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	seats := make([]sceneSeat, 0, len(party))
@@ -45,6 +47,7 @@ func (s *InitiativeRollsSuite) formed(party []*character.Data, monster dungeonsp
 		Party:    seats,
 		Monsters: []dungeonspec.MonsterPlacement{monster},
 	})
+	lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 	s.Require().Len(launched.Formed, 1, "standing in plain sight starts one fight")
 	return rec, stream
 }

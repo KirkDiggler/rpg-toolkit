@@ -18,6 +18,7 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -90,6 +91,9 @@ type compiledOffer struct {
 	// selector stale — the selector is current; the sheet or the unpicked
 	// offer is what refuses (rpg-project#538).
 	unreadable error
+	// refusedTargets is, by member, each candidate the rules refuse a
+	// second giving to ([targetPreflight].refused); nil when none is.
+	refusedTargets map[string]*CannotActivateError
 }
 
 // targetPreflight is the shared, target-specific gate result for one
@@ -118,6 +122,27 @@ type targetPreflight struct {
 	// reach of an out-of-reach candidate ([approachCandidates]), nil
 	// otherwise.
 	approach *spatial.Position
+	// refused is, for a candidate unavailable because the rules refuse a
+	// second giving to them (a die they already hold), that refusal in the
+	// rules' words: choosing them anyway is answered with it, never as a
+	// stale row ([refusedTargetOf]). Nil otherwise.
+	refused *CannotActivateError
+}
+
+// refusedTargetOf is the refusal the rules gave target as a candidate of
+// the verb's offer selected by id ([targetPreflight].refused), or nil: a
+// row unavailable because its one ally holds what it would give is
+// answered in the rules' words, as the resolution refuses it, not as stale.
+func refusedTargetOf(offers []compiledOffer, verb Verb, id, target string) *CannotActivateError {
+	for i := range offers {
+		if offers[i].verb != verb || offers[i].declaration.ID != id {
+			continue
+		}
+		if refused, ok := offers[i].refusedTargets[target]; ok {
+			return refused
+		}
+	}
+	return nil
 }
 
 // compileOffersFor builds only the requested compiled offers for one member on
@@ -276,13 +301,20 @@ func (m *Manager) compileOffersFor(
 		}
 	}
 
+	// The verb's game: what the member's and the roster's holds are read with
+	// and what resolution is handed.
+	game, err := m.statusesGame(ctx, data)
+	if err != nil {
+		return nil, fmt.Errorf("member %q: %w", member, err)
+	}
+
 	var activations []compiledOffer
 	if requested[VerbActivate] {
 		var err error
 		activations, err = m.buildActivationOffers(
 			ctx, enc, m.standingFor(ctx, data, encounterRosterKinds(roster)),
 			sessionID, member, sheet, roster, positions, holdings,
-			ClockKind(clock.Kind) == ClockTurn,
+			ClockKind(clock.Kind) == ClockTurn, game,
 		)
 		if err != nil {
 			return nil, err
@@ -299,11 +331,11 @@ func (m *Manager) compileOffersFor(
 		// WHAT THE SPEAKER HAS (rpg-project#1448): a line that requires a thing
 		// is listed for who holds it. One sheet read, and none when the run's
 		// lines require nothing.
-		has, err := hasKeys(ctx, m.sheetsFor(nil), enc, data.Dungeon, member)
+		has, err := hasKeys(ctx, m.sheetsFor(nil), enc, data.Dungeon, member, game)
 		if err != nil {
 			return nil, err
 		}
-		menu, err := readSpeakMenu(ctx, enc, data, member, has)
+		menu, err := m.readSpeakMenu(ctx, enc, data, member, has, game)
 		if err != nil {
 			return nil, err
 		}
@@ -329,7 +361,7 @@ func (m *Manager) compileOffersFor(
 		if err != nil {
 			return nil, fmt.Errorf("member %q: %w: %v", member, ErrBadCharacter, err)
 		}
-		resolutionCast, dependencyFailures = m.compileResolutionCast(ctx, data, roster, readied)
+		resolutionCast, dependencyFailures = m.compileResolutionCast(ctx, data, game, roster, readied)
 	}
 
 	var casts []compiledOffer
@@ -337,7 +369,7 @@ func (m *Manager) compileOffersFor(
 		var err error
 		casts, err = m.buildCastOffers(
 			ctx, enc, sessionID, member, spellTurnIdentity(sessionID, data.Encounter, clock), sheet,
-			roster, positions, holdings, resolutionCast, dependencyFailures,
+			roster, positions, holdings, resolutionCast, dependencyFailures, game,
 		)
 		if err != nil {
 			return nil, err
@@ -347,7 +379,7 @@ func (m *Manager) compileOffersFor(
 	var move compiledOffer
 	if requested[VerbMove] {
 		var err error
-		move, err = buildMoveOffer(sessionID, member, sheet)
+		move, err = buildMoveOffer(sessionID, member, sheet, game)
 		if err != nil {
 			return nil, err
 		}
@@ -383,17 +415,22 @@ func (m *Manager) compileOffersFor(
 			Reason: ShortfallUnreadable,
 			Text:   fmt.Errorf("member %q: %w: %v", member, ErrBadAttack, err).Error(),
 		})
-		if errors.Is(err, character.ErrConflictingOffers) {
-			// Two conditions each offer this swing a replacement: the pick is
-			// the player's and none was taken. That is a state to resolve, not
-			// an unreadable sheet, and the text names the competing offers.
-			conflict := fmt.Errorf("member %q: %w: %v", member, ErrConflictingOffers, err)
-			attackBlocker = blockedCompiledOffer(VerbAttack, TargetMember, Shortfall{
-				Reason: ShortfallUnavailable,
-				Text:   conflict.Error(),
-			})
-			attackBlocker.unreadable = conflict
-		}
+		standing := append([]compiledOffer{attackBlocker, move, endTurn}, speaks...)
+		return finishRequestedOffers(requested, append(standing, activations...)...)
+	}
+	// COMPETING STATUSES OVER THE SWING (design ruling R22): two statuses
+	// each change how this weapon attacks and the pick is the player's, so
+	// the actor's projection lists the hand refused with the rulebook's own
+	// words. The same state as two competing offers: Attack alone is
+	// unavailable, naming them, and the verb refuses with
+	// ErrConflictingOffers; Move and End Turn go on.
+	if refused := actor.refusedSwing(character.SlotMainHand); refused != nil {
+		conflict := fmt.Errorf("member %q: %w: %w", member, ErrConflictingOffers, refused)
+		attackBlocker := blockedCompiledOffer(VerbAttack, TargetMember, Shortfall{
+			Reason: ShortfallUnavailable,
+			Text:   conflict.Error(),
+		})
+		attackBlocker.unreadable = conflict
 		standing := append([]compiledOffer{attackBlocker, move, endTurn}, speaks...)
 		return finishRequestedOffers(requested, append(standing, activations...)...)
 	}
@@ -421,7 +458,7 @@ func (m *Manager) compileOffersFor(
 	// participation provider then removes only states it marks ineligible as an
 	// AttackTarget: Dying and Stabilized remain; Dead and Defeated do not. The
 	// executor regenerates this same offer, so it needs no second target rule.
-	candidates, err = filterAttackTargets(ctx, candidates, cast)
+	candidates, err = filterAttackTargets(ctx, candidates, cast, game)
 	if err != nil {
 		return nil, err
 	}
@@ -434,7 +471,7 @@ func (m *Manager) compileOffersFor(
 	mainAttack, err := compileAttackOffer(&compileAttackOfferInput{
 		SessionID: sessionID, Member: member, Sheet: sheet,
 		Definition: definition, Price: price, Candidates: candidates,
-		Cast: cast, DependencyFailures: dependencyFailures,
+		Cast: cast, DependencyFailures: dependencyFailures, Game: game,
 	})
 	if err != nil {
 		return nil, err
@@ -468,7 +505,7 @@ func (m *Manager) compileOffersFor(
 		martialArtsAttack, offerErr := compileAttackOffer(&compileAttackOfferInput{
 			SessionID: sessionID, Member: member, Sheet: sheet,
 			Definition: martialArtsDefinition, Price: martialArtsPrice, Candidates: candidates,
-			Cast: cast, DependencyFailures: dependencyFailures,
+			Cast: cast, DependencyFailures: dependencyFailures, Game: game,
 		})
 		if offerErr != nil {
 			return nil, offerErr
@@ -499,7 +536,7 @@ func (m *Manager) compileOffersFor(
 		offHandAttack, offerErr := compileAttackOffer(&compileAttackOfferInput{
 			SessionID: sessionID, Member: member, Sheet: sheet,
 			Definition: offHandDefinition, Price: offHandPrice, Candidates: candidates,
-			Cast: cast, DependencyFailures: dependencyFailures,
+			Cast: cast, DependencyFailures: dependencyFailures, Game: game,
 		})
 		if offerErr != nil {
 			return nil, offerErr
@@ -524,6 +561,8 @@ type compileAttackOfferInput struct {
 	Candidates         []targetPreflight
 	Cast               []resolution.Participant
 	DependencyFailures []resolutionDependencyFailure
+	// Game is the verb's game, what the attacker's holds are read with.
+	Game *status.Game
 }
 
 // compileAttackOffer applies the shared budget, dependency, candidate,
@@ -536,7 +575,7 @@ func compileAttackOffer(input *compileAttackOfferInput) (compiledOffer, error) {
 	var budgetWhy *Shortfall
 	var budgetRefusal error
 	if !budgetOK {
-		shortfall := shortfallForPay(input.Sheet, definition.Cost, slot)
+		shortfall := shortfallForPay(input.Sheet, definition.Cost, input.Game)
 		budgetWhy, budgetRefusal = &shortfall.Shortfall, shortfall.refusal
 	}
 
@@ -655,18 +694,51 @@ type actorSheet struct {
 	sheet  *character.Character
 	downed bool
 	err    error
+	// unavailable is each attack the actor's statuses refuse as they stand,
+	// by hand, as the actor's projection lists it
+	// ([resolution.ProjectCharacterOutput.Unavailable]): two statuses
+	// competing over how a weapon attacks, the pick the player's.
+	unavailable []resolution.ActionRefusal
 }
 
 // loadActorSheet performs the one strict actor load shared by the downed gate,
 // offer compilation, pricing, and execution. combat.IsDown is evaluated once
 // on that sheet so callers and compileOffersFor reuse one verdict as well as one
-// repository snapshot.
-func (m *Manager) loadActorSheet(ctx context.Context, member string) actorSheet {
-	sheet, err := m.loadAttackSheet(ctx, member)
+// repository snapshot. The sheet reads its statuses over game ([playCharacter]).
+//
+// The actor's projection is asked alongside, over the same record, for the
+// attacks its statuses refuse ([actorSheet.unavailable]); a projection that
+// refuses is the sheet that cannot be read, but for a weapon that will not
+// compile, which blocks Attack alone.
+func (m *Manager) loadActorSheet(ctx context.Context, member string, game *status.Game) actorSheet {
+	record, sheet, err := m.loadAttackRecord(ctx, member, game)
 	if err != nil || sheet == nil {
 		return actorSheet{sheet: sheet, err: err}
 	}
-	return actorSheet{sheet: sheet, downed: combat.IsDown(sheet)}
+	loaded := actorSheet{sheet: sheet, downed: combat.IsDown(sheet)}
+	projected, err := projectCharacter(ctx, member, record, game)
+	switch {
+	case errors.Is(err, ErrBadAttack):
+		// A weapon this build cannot compile blocks Attack alone, which the
+		// offer compiler finds for itself (ErrBadAttack); the rest of the
+		// sheet stands.
+		return loaded
+	case err != nil:
+		return actorSheet{err: err}
+	}
+	loaded.unavailable = projected.Unavailable
+	return loaded
+}
+
+// refusedSwing is the actor's refusal of the attack swung from slot
+// ([actorSheet.unavailable]), or nil when it is not refused.
+func (a actorSheet) refusedSwing(slot character.InventorySlot) error {
+	for _, refused := range a.unavailable {
+		if refused.Slot == slot {
+			return refused.Reason
+		}
+	}
+	return nil
 }
 
 // buildEndTurnOffer builds the compiled EndTurn declaration from the clock
@@ -717,7 +789,9 @@ func (m *Manager) buildDeathSaveOffer(
 // Move has no fixed price until a path is chosen, so Available answers only
 // whether ANY step at all is still possible — one cell, five feet, the
 // smallest unit this grid has — and Remaining is the actual feet left.
-func buildMoveOffer(session, member string, sheet *character.Character) (compiledOffer, error) {
+//
+// What holds the member is read from its statuses ([characterStatuses]).
+func buildMoveOffer(session, member string, sheet *character.Character, game *status.Game) (compiledOffer, error) {
 	id, variant, err := selectorIDFor(session, member, VerbMove, SlotNone, nil, nil, "", "")
 	if err != nil {
 		return compiledOffer{}, err
@@ -734,12 +808,12 @@ func buildMoveOffer(session, member string, sheet *character.Character) (compile
 	// HELD (rpg-project#990): what a held effect takes away is unavailable
 	// whatever the budget says, and says what holds them, in the verb's own
 	// sentence.
-	held, err := sheet.CannotMove()
+	heldBy, err := cannotMoveOf(sheet, game)
 	if err != nil {
 		return compiledOffer{}, fmt.Errorf("move offer %q: %w: %v", member, ErrBadCharacter, err)
 	}
-	if held.CannotMove {
-		refusal := &CannotMoveError{Member: member, HeldBy: held.Sources}
+	if len(heldBy) > 0 {
+		refusal := &CannotMoveError{Member: member, HeldBy: heldBy}
 		why := Shortfall{Reason: ShortfallHeld, Text: refusal.Error()}
 		decl.Why = &why
 		// Selecting it anyway is refused with the hold, not as stale.
@@ -893,7 +967,7 @@ func speakShortfall(
 		why := heldShortfall(speechHold)
 		return speakAvailability{why: &why, refusal: speechHold}
 	case sheet != nil && profile != nil && !combat.CanPay(sheet, profile):
-		why := shortfallForPay(sheet, profile, SlotAction)
+		why := shortfallForPay(sheet, profile, menu.game)
 		return speakAvailability{why: &why.Shortfall, refusal: why.refusal}
 	case len(menu.lines) > 0:
 		return speakAvailability{}
@@ -919,6 +993,9 @@ type speakMenu struct {
 
 	// lines is the menu, in target order and then authored order.
 	lines []speakLine
+
+	// game is the game the speaker's and the creatures' holds are read with.
+	game *status.Game
 }
 
 // speakLine is one (target, option) pair on the menu.
@@ -929,17 +1006,18 @@ type speakLine struct {
 }
 
 // forSpeaker keeps prop options even when the member cannot address a creature.
-// The hold only explains a row if there is nothing left to offer.
+// The hold only explains a row if there is nothing left to offer. What holds
+// the speaker is read from its statuses over the menu's game.
 func (m speakMenu) forSpeaker(sheet *character.Character) (speakMenu, *CannotSpeakError) {
 	if sheet != nil {
-		if held, err := sheet.CannotSpeak(); err == nil && held.CannotSpeak {
-			props := speakMenu{witnesses: m.witnesses}
+		if heldBy, err := cannotSpeakOf(sheet, m.game); err == nil && len(heldBy) > 0 {
+			props := speakMenu{witnesses: m.witnesses, game: m.game}
 			for _, line := range m.lines {
 				if line.prop != "" {
 					props.lines = append(props.lines, line)
 				}
 			}
-			return props, &CannotSpeakError{Member: sheet.GetID(), HeldBy: held.Sources}
+			return props, &CannotSpeakError{Member: sheet.GetID(), HeldBy: heldBy}
 		}
 	}
 	return m, nil
@@ -1006,10 +1084,12 @@ func (m speakMenu) projectInteractRows(checkedHold *Shortfall) []InteractOptionR
 // byPrice splits the menu by what a line costs (rpg-project#785 R5): the
 // plain lines, which roll nothing, and the checked lines, which are the
 // action. Each part keeps every witness (the shortfall's audience arm reads
-// them) and lists as targets only the creatures with a line at its price, in
+// them) and the menu's game (a part's price reads the speaker's holds with
+// it), and lists as targets only the creatures with a line at its price, in
 // the menu's own order.
 func (m speakMenu) byPrice() (plain, checked speakMenu) {
 	plain.witnesses, checked.witnesses = m.witnesses, m.witnesses
+	plain.game, checked.game = m.game, m.game
 	plainBy := map[string]bool{}
 	checkedBy := map[string]bool{}
 	for _, l := range m.lines {
@@ -1069,19 +1149,22 @@ const InteractionReach = 3
 // A CREATURE THE COMPOSITION CANNOT ANSWER FOR FAILS THE READ rather than
 // being skipped: that would mean its sight and its roster disagree about who
 // is in the room, which is a defect to surface, not to paper over.
-func readSpeakMenu(
+func (m *Manager) readSpeakMenu(
 	ctx context.Context, enc *encounter.Encounter, data *SessionData, member string, has []encounter.HasKey,
+	game *status.Game,
 ) (speakMenu, error) {
 	near, props, err := speakUniverse(enc, member)
 	if err != nil {
 		return speakMenu{}, err
 	}
+	// game is the verb's, which a creature's hold is read with.
 	witnesses, err := enc.Witnesses(encounter.MemberID(member))
 	if err != nil {
 		return speakMenu{}, badCostUnlessSheet(translate(err))
 	}
 
 	menu := speakMenu{
+		game:      game,
 		witnesses: make([]string, 0, len(near)),
 		targets:   make([]targetPreflight, 0, len(near)),
 	}
@@ -1116,7 +1199,7 @@ func readSpeakMenu(
 				lines = append(lines, o)
 			}
 		}
-		if len(lines) == 0 || cannotAnswerHint(ctx, data, string(id)) {
+		if len(lines) == 0 || cannotAnswerHint(ctx, data, string(id), game) {
 			continue
 		}
 		menu.targets = append(menu.targets, targetPreflight{member: string(id), available: true})
@@ -1144,12 +1227,12 @@ func readSpeakMenu(
 // Only authored creatures carry lines. The door is the rule; the offer is a
 // hint. If we cannot read this creature's hold, keep its lines in the offer
 // and let the door answer when a line is tried.
-func cannotAnswerHint(ctx context.Context, data *SessionData, id string) bool {
+func cannotAnswerHint(ctx context.Context, data *SessionData, id string, game *status.Game) bool {
 	record, ok := npcSheet(data, id)
 	if !ok {
 		return false
 	}
-	held, err := monsterHeldReads(ctx, id, record)
+	held, err := monsterHeldReads(ctx, id, record, game)
 	return err == nil && len(held.cannotSpeak) != 0
 }
 
@@ -1265,9 +1348,9 @@ func buildTargetPreflight(
 }
 
 func filterAttackTargets(
-	ctx context.Context, candidates []targetPreflight, cast []resolution.Participant,
+	ctx context.Context, candidates []targetPreflight, cast []resolution.Participant, game *status.Game,
 ) ([]targetPreflight, error) {
-	participation, err := resolution.Participation(ctx, &resolution.ParticipationInput{Participants: cast})
+	participation, err := resolution.Participation(ctx, &resolution.ParticipationInput{Participants: cast, Game: game})
 	if err != nil {
 		return nil, fmt.Errorf("attack target participation: %w", translateResolution(err))
 	}
@@ -1525,4 +1608,24 @@ func attackSlotRank(slot Slot) int {
 	default:
 		return 4
 	}
+}
+
+// cannotMoveOf is what takes moving away from the character, by name, in
+// the order held, from its statuses. Empty when it may move.
+func cannotMoveOf(sheet *character.Character, game *status.Game) ([]string, error) {
+	read, err := characterStatuses(sheet, game)
+	if err != nil {
+		return nil, err
+	}
+	return read.heldReads().cannotMove, nil
+}
+
+// cannotSpeakOf is what takes speaking away from the character, by name, in
+// the order held, read as [cannotMoveOf] reads moving.
+func cannotSpeakOf(sheet *character.Character, game *status.Game) ([]string, error) {
+	read, err := characterStatuses(sheet, game)
+	if err != nil {
+		return nil, err
+	}
+	return read.heldReads().cannotSpeak, nil
 }

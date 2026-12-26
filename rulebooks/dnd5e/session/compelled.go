@@ -5,10 +5,9 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"slices"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
@@ -119,74 +118,37 @@ func (d compelledDriver) Act(view encounter.MonsterView) (encounter.Decision, er
 	return encounter.Decision{Intent: intent}, nil
 }
 
-// compulsionOn reads the member's stored conditions and decodes the compulsion
-// if one is there.
-func (d compelledDriver) compulsionOn(
-	member encounter.MemberID,
-) (*conditions.CommandedConditionData, bool, error) {
-	characters, monsters, err := d.scope.standing.recordsFor([]encounter.MemberID{member})
-	if err != nil {
-		return nil, false, fmt.Errorf("compelled turn %q: %w", member, err)
-	}
-	data, held := commandedIn(storedConditionsOf(characters, monsters)[string(member)])
-	return data, held, nil
+// compulsion is the order a compelled turn obeys: the word, and who gave it.
+type compulsion struct {
+	word, caster string
 }
 
-// commandedIn finds the compulsion among a sheet's stored blobs, asking
-// [conditions.DecodeCommanded] ONE BLOB AT A TIME and keeping the FIRST one
-// that answers.
-//
-// # The first applied wins, and a sheet may really hold two
-//
-// The caster is part of the compulsion's identity, so two casters' Commands
-// stand side by side: nothing removes another caster's spell, and each ends on
-// its own clock. One turn cannot obey two words, and the one it obeys is the
-// one that got there FIRST — Kirk's ruling, 2026-09-12, on the precedent the
-// rulebook already sets for a die: DescribeSelectedRollContributions walks the
-// persisted order and takes the OLDEST applicable provider in a stacking group,
-// which is why a second Bane contributes nothing while the first stands. A turn
-// is that question asked of a turn instead of a roll, and answering it the
-// other way would give the engine two rules for "who wins when two spells
-// overlap" depending on what was overlapping.
-//
-// A second Command from the SAME caster never reaches this decision: resolution
-// replaces an existing instance of one address before applying the new one, so
-// the sheet holds one.
-//
-// # The order kept here is this function's own
-//
-// [conditions.DecodeCommanded] answers the same way for a whole list, so the
-// two agree today and neither is deriving its answer from the other. That is
-// worth one sentence rather than a claim of independence: the ruling moved once
-// while this branch was open, and because each call here answers about a SINGLE
-// blob, moving with it was one line — which match the loop keeps — rather than
-// a question about what the reader would do with the rest.
-//
-// # Why one at a time, stated honestly
-//
-// DecodeCommanded reports an unreadable blob anywhere on the sheet, deliberately
-// — its own doc says a sheet whose conditions cannot all be read is a sheet
-// nobody should be deciding turns from. Asked per blob, an unreadable one costs
-// exactly itself, so a corrupt entry cannot hide a real compulsion. Hiding one
-// here is worse than it sounds, because participation has already answered
-// Driven: the driver would find nothing, delegate, and a commanded PLAYER's turn
-// would be taken by the host's monster brain.
-//
-// Resolution's attach refuses a record carrying an unreadable condition one
-// seam earlier, so the leniency is defence in depth, and it is also a DIVERGENCE from the
-// provider's stated judgement, taken on purpose: this module already answers an
-// unreadable sheet by refusing that member's offers rather than the whole read,
-// and [holdsCompulsion] one file over must stay lenient for two tested rulings
-// that predate Command. The two readers have to agree — a member called Driven
-// whose driver found nothing is a turn nobody takes — so they are lenient
-// together or not at all.
-func commandedIn(stored []json.RawMessage) (*conditions.CommandedConditionData, bool) {
-	for _, raw := range stored {
-		if data, held, err := conditions.DecodeCommanded([]json.RawMessage{raw}); err == nil && held {
-			return data, true
-		}
+// compulsionOn reads the member's stored sheet and finds the compulsion if
+// one is there: what its statuses say compels it ([status.ReadSheet]'s
+// Compelled, the first given winning).
+func (d compelledDriver) compulsionOn(member encounter.MemberID) (compulsion, bool, error) {
+	characters, monsters, err := d.scope.standing.recordsFor([]encounter.MemberID{member})
+	if err != nil {
+		return compulsion{}, false, fmt.Errorf("compelled turn %q: %w", member, err)
 	}
-	return nil, false
+	game, err := d.scope.game()
+	if err != nil {
+		return compulsion{}, false, fmt.Errorf("compelled turn %q: %w", member, err)
+	}
+	for _, record := range append(slices.Clone(characters), monsters...) {
+		read, err := participantStatuses(d.ctx, record, game)
+		if err != nil {
+			return compulsion{}, false, fmt.Errorf("compelled turn %q: %w", member, err)
+		}
+		if read == nil {
+			continue
+		}
+		if read.read.Compelled == nil {
+			return compulsion{}, false, nil
+		}
+		return compulsion{word: read.read.Compelled.Word, caster: read.read.Compelled.By}, true, nil
+	}
+	return compulsion{}, false, nil
 }
 
 // obey asks resolution what the word means, on an interaction built exactly as
@@ -216,7 +178,7 @@ func commandedIn(stored []json.RawMessage) (*conditions.CommandedConditionData, 
 // is reported the way a failed swing's is rather than swallowed into a turn
 // that looks like it worked.
 func (d compelledDriver) obey(
-	member encounter.MemberID, commanded *conditions.CommandedConditionData,
+	member encounter.MemberID, commanded compulsion,
 ) (*resolution.ObeyOutput, error) {
 	roster, err := d.scope.enc.Members()
 	if err != nil {
@@ -231,23 +193,27 @@ func (d compelledDriver) obey(
 	// THE VERB'S OWN ENCOUNTER, lent: resolution reads it rather than
 	// loading a second one from its data (rpg-project#753, T12).
 	lent := d.scope.enc
+	interaction, err := d.m.gameInput(d.ctx, d.scope, resolutionAsk{
+		// Machine is deliberately absent: the word is the machine, and
+		// Obey refuses an interaction that already carries one.
+		//
+		// The input carries this verb's compelled driver, this wrapper
+		// included, because resolutionInput is the one builder. That is
+		// safe: resolution never drives a turn. It reads the lent
+		// encounter and calls no encounter verb, so neither
+		// the driver nor the check resolver it carries is ever invoked.
+		Live:         lent,
+		Participants: cast,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("compelled turn %q: %w", member, err)
+	}
 	out, err := resolution.Obey(d.ctx, &resolution.ObeyInput{
-		Interaction: d.m.resolutionInput(d.ctx, d.scope, resolutionAsk{
-			// Machine is deliberately absent: the word is the machine, and
-			// Obey refuses an interaction that already carries one.
-			//
-			// The input carries this verb's compelled driver, this wrapper
-			// included, because resolutionInput is the one builder. That is
-			// safe: resolution never drives a turn. It reads the lent
-			// encounter and calls no encounter verb, so neither
-			// the driver nor the check resolver it carries is ever invoked.
-			Live:         lent,
-			Participants: cast,
-		}),
-		Member:   string(member),
-		CasterID: commanded.CasterID,
-		Word:     commanded.Word,
-		Source:   *refs.Conditions.Commanded(),
+		Interaction: interaction,
+		Member:      string(member),
+		CasterID:    commanded.caster,
+		Word:        commanded.word,
+		Source:      *refs.Statuses.Commanded(),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("compelled turn %q: %w", member, translateResolution(err))
@@ -288,14 +254,14 @@ func (d compelledDriver) obey(
 var alreadySpent = map[resolution.ImposedEffectKind]bool{
 	// Grovel's prone, applied on the interaction's own bus and saved before
 	// this is reached.
-	resolution.ImposedCondition: true,
+	resolution.ImposedStatusGiven: true,
 
 	// The same word landing on a creature that is already prone: Grovel
 	// inherits the same-ref replacement rule rather than restating it, so the
 	// old instance's removal rides back beside the new one. That removal is a
 	// replaced record at the same address, a restart and not an ending, so it
 	// is not told as one.
-	resolution.ImposedConditionRemoved: true,
+	resolution.ImposedStatusEnded: true,
 
 	// No word deals damage today. It is listed because a word that did would
 	// still be asking nothing of the turn — the sheet has already taken it —
@@ -367,7 +333,7 @@ func compelledIntent(
 	return encounter.Routed{
 		Policy: policy,
 		Anchor: encounter.MemberID(move.AnchorID),
-		Cause:  *refs.Conditions.Commanded(),
+		Cause:  *refs.Statuses.Commanded(),
 		// THE ONE ROUTED INTENT THAT IS COMPELLED: the creature's own legs,
 		// under the caster's word (rpg-project#825, design R1). Every other
 		// Routed this package builds (routedToEncounter) is the creature's own.

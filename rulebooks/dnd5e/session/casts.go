@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -65,6 +66,7 @@ func (m *Manager) buildCastOffers(
 	holdings []perception.Holding,
 	participants []resolution.Participant,
 	dependencyFailures []resolutionDependencyFailure,
+	game *status.Game,
 ) ([]compiledOffer, error) {
 	known := append(sheet.KnownCantrips(), sheet.KnownSpells()...)
 	if len(known) == 0 {
@@ -98,7 +100,7 @@ func (m *Manager) buildCastOffers(
 		offer, err := m.compileCastOffer(ctx, &compileCastOfferInput{
 			Encounter: enc, SessionID: session, Member: member, Sheet: sheet, SpellTurn: spellTurn,
 			Definition: *definition, Roster: roster, Positions: positions, Holdings: holdings,
-			Participants: participants, DependencyFailures: dependencyFailures,
+			Participants: participants, DependencyFailures: dependencyFailures, Game: game,
 		})
 		if err != nil {
 			return nil, err
@@ -127,6 +129,9 @@ type compileCastOfferInput struct {
 	Holdings           []perception.Holding
 	Participants       []resolution.Participant
 	DependencyFailures []resolutionDependencyFailure
+	// Game is the session's game of statuses, which the target questions
+	// load the participants' held statuses from.
+	Game *status.Game
 }
 
 // spellTurnIdentity scopes the active turn to its table and world. The active
@@ -157,7 +162,7 @@ func (m *Manager) compileCastOffer(
 	var budgetWhy *Shortfall
 	var budgetRefusal error
 	if !budgetOK {
-		shortfall := shortfallForPay(input.Sheet, definition.Cost, slot)
+		shortfall := shortfallForPay(input.Sheet, definition.Cost, input.Game)
 		if errors.Is(paymentErr, combat.ErrBonusActionSpell) {
 			shortfall = payShortfall{Shortfall: Shortfall{Reason: ShortfallUnavailable, Text: paymentErr.Error()}}
 		} else if combat.CanPay(input.Sheet, definition.Cost) {
@@ -268,7 +273,7 @@ func (m *Manager) compileCastOffer(
 			candidates = append(candidates, targetPreflight{member: input.Member, available: true})
 			sort.Slice(candidates, func(i, j int) bool { return candidates[i].member < candidates[j].member })
 		}
-		candidates, err = filterAttackTargets(ctx, candidates, input.Participants)
+		candidates, err = filterAttackTargets(ctx, candidates, input.Participants, input.Game)
 		if err != nil {
 			return compiledOffer{}, err
 		}
@@ -281,17 +286,8 @@ func (m *Manager) compileCastOffer(
 	// share the same preflight facts and must not share the mutable
 	// annotations, exactly as two Attack variants must not.
 	candidates = cloneTargetPreflights(candidates)
-	if len(profile.RecipientBlockedBy) > 0 {
-		eligibility, err := resolution.CastRecipientEligibility(profile, input.Participants)
-		if err != nil {
-			return compiledOffer{}, translateResolution(err)
-		}
-		for i := range candidates {
-			if !eligibility[candidates[i].member] {
-				candidates[i].available = false
-				candidates[i].why = &Shortfall{Reason: ShortfallUnavailable, Text: "Target cannot receive this spell while its cooldown is active"}
-			}
-		}
+	if err := refuseHeldGivings(candidates, profile, input.Participants, input.Game); err != nil {
+		return compiledOffer{}, err
 	}
 	var dependencyWhy *Shortfall
 	var unreadable error
@@ -345,10 +341,87 @@ func (m *Manager) compileCastOffer(
 			MinTargets: profile.MinTargets, MaxTargets: profile.MaxTargets,
 			Options: castOptions(profile), Cost: cost,
 		},
-		spell: &definition, targets: targets, sheet: input.Sheet,
+		spell: &definition, targets: targets, refusedTargets: refusedTargetsOf(candidates), sheet: input.Sheet,
 		cast: input.Participants, verb: VerbCast, slot: slot, variant: variant,
 		unreadable: unreadable,
 	}, nil
+}
+
+// refuseHeldGivings marks, ahead of the cast, each available candidate the
+// rules refuse every giving the spell would make to it, because the
+// candidate already holds what it gives ([status.Game.RefusesGiving]):
+// "already guided". The candidate is unavailable in the rules' words and
+// keeps the refusal ([targetPreflight].refused), so a cast naming only
+// such holders is refused in those words with nothing spent. The session
+// asks and repeats; the rule, and the cast that names a holder beside one
+// who is not (the holder is skipped), are resolution's.
+//
+// Errors: [status.Game.RefusesGiving]'s.
+func refuseHeldGivings(
+	candidates []targetPreflight, profile *combatActions.CastProfile, cast []resolution.Participant, game *status.Game,
+) error {
+	if game == nil {
+		return nil
+	}
+	var gives []string
+	for _, effect := range profile.Effects {
+		if effect.Recipient == combatActions.CastRecipientTarget && effect.Status.ID != "" {
+			gives = append(gives, effect.Status.ID)
+		}
+	}
+	if len(gives) == 0 {
+		return nil
+	}
+	for i := range candidates {
+		if !candidates[i].available {
+			continue
+		}
+		held, ok := heldStatusesOf(cast, candidates[i].member)
+		if !ok {
+			continue
+		}
+		said := ""
+		refusedAll := true
+		for _, id := range gives {
+			words, refuses, err := game.RefusesGiving(held, id)
+			if err != nil {
+				return fmt.Errorf("cast offer: target %q: %w", candidates[i].member, err)
+			}
+			if !refuses {
+				refusedAll = false
+				break
+			}
+			if said == "" {
+				said = words
+			}
+		}
+		if !refusedAll {
+			continue
+		}
+		why := Shortfall{Reason: ShortfallUnavailable, Text: said}
+		candidates[i].available = false
+		candidates[i].why = &why
+		candidates[i].refused = &CannotActivateError{Reason: said,
+			cause: fmt.Errorf("%w: %s", resolution.ErrSecondGivingRefused, said)}
+	}
+	return nil
+}
+
+// heldStatusesOf is the statuses a member of cast holds, and whether the
+// cast carries its sheet; false for a member the cast does not carry.
+func heldStatusesOf(cast []resolution.Participant, member string) ([]status.Data, bool) {
+	for _, p := range cast {
+		if p.ID() != member {
+			continue
+		}
+		switch {
+		case p.Character != nil:
+			return p.Character.Statuses, true
+		case p.Monster != nil:
+			return p.Monster.Statuses, true
+		}
+	}
+	return nil, false
 }
 
 // castFootprint projects provider-authored area presentation onto the seam's
@@ -484,11 +557,12 @@ func recoveryCandidates(ctx context.Context, input *compileCastOfferInput) ([]ta
 	if err != nil {
 		return nil, err
 	}
-	targets := resolution.HealingTargetsInput{Room: room, CasterID: input.Member, Candidates: ids, Participants: input.Participants}
+	targets := resolution.HealingTargetsInput{Room: room, CasterID: input.Member, Candidates: ids, Participants: input.Participants,
+		Game: input.Game}
 	var answers map[string]bool
 	if input.Definition.Cast.Stabilize {
 		answers, err = resolution.StabilizationTargets(ctx, &resolution.StabilizationTargetsInput{
-			Room: room, CasterID: input.Member, Candidates: ids, Participants: input.Participants,
+			Room: room, CasterID: input.Member, Candidates: ids, Participants: input.Participants, Game: input.Game,
 		})
 	} else if input.Definition.Cast.Target == combatActions.CastTargetTouch {
 		answers, err = resolution.HealingTargets(ctx, &targets)

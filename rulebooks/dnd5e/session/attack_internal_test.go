@@ -126,7 +126,7 @@ func TestRecordProjectsSelectedStrikeDetail(t *testing.T) {
 						Rerolls: []dnd5eEvents.DiceReroll{{
 							DieIndex: 0, Before: 2, After: 4,
 							Source: dnd5eEvents.RollSource{
-								Ref:   refs.Conditions.FightingStyleGreatWeaponFighting(),
+								Ref:   refs.Statuses.FightingStyleGreatWeaponFighting(),
 								Name:  "Great Weapon Fighting",
 								Label: "reroll",
 							},
@@ -139,9 +139,9 @@ func TestRecordProjectsSelectedStrikeDetail(t *testing.T) {
 				Properties: []damage.Property{damage.AddsAttackAbilityModifier}, IsCritical: true,
 			},
 			{
-				Source: dnd5eEvents.DamageSourceMonsterTrait,
+				Source: dnd5eEvents.DamageSourceStatus,
 				Roll: dnd5eEvents.RollComponent{
-					Source:   dnd5eEvents.RollSource{Ref: refs.MonsterTraits.Immunity(), Name: "Immunity", Label: "immune"},
+					Source:   dnd5eEvents.RollSource{Ref: refs.Statuses.Immunity(), Name: "Immunity", Label: "immune"},
 					Modifier: &immune,
 				},
 				DamageType: damage.Slashing,
@@ -149,10 +149,10 @@ func TestRecordProjectsSelectedStrikeDetail(t *testing.T) {
 		},
 		Folded: dnd5eEvents.AttackChainEvent{
 			AdvantageSources: []dnd5eEvents.AttackModifierSource{
-				{SourceRef: refs.Conditions.Hidden(), SourceID: "alice", Reason: "Hidden"},
+				{SourceRef: refs.Statuses.Hidden(), SourceID: "alice", Reason: "Hidden"},
 			},
 			DisadvantageSources: []dnd5eEvents.AttackModifierSource{
-				{SourceRef: refs.Conditions.Dodging(), SourceID: "bob", Reason: "Dodging"},
+				{SourceRef: refs.Statuses.Dodging(), SourceID: "bob", Reason: "Dodging"},
 			},
 		},
 	}
@@ -171,7 +171,7 @@ func TestRecordProjectsSelectedStrikeDetail(t *testing.T) {
 			Sheets:        encStandStill{},
 			Sight:         aggregateRecordEveryoneSees{},
 			Equipment:     encNoHandsObserved{},
-			Conditions:    encNoHandsObserved{},
+			HeldStatuses:  encNoHandsObserved{},
 			Participation: aggregateRecordEveryoneStanding{},
 			Initiative:    aggregateRecordOrderAsGiven{},
 			Driver:        passDriver{},
@@ -204,9 +204,9 @@ func TestRecordProjectsSelectedStrikeDetail(t *testing.T) {
 			`"damage_components":[`+
 			`{"source":"weapon","roll":{"source":{"ref":"dnd5e:weapons:longsword","name":"Longsword","source_id":"alice"},`+
 			`"dice":{"notation":"d8","die_size":8,"original_rolls":[2],"final_rolls":[4],`+
-			`"rerolls":[{"die_index":0,"before":2,"after":4,"source":{"ref":"dnd5e:conditions:fighting_style_great_weapon_fighting","name":"Great Weapon Fighting","label":"reroll"}}],"subtotal":4},"modifier":0},`+
+			`"rerolls":[{"die_index":0,"before":2,"after":4,"source":{"ref":"dnd5e:statuses:fighting_style_great_weapon_fighting","name":"Great Weapon Fighting","label":"reroll"}}],"subtotal":4},"modifier":0},`+
 			`"damage_type":"slashing"},`+
-			`{"source":"monster_trait","roll":{"source":{"ref":"dnd5e:monster_traits:immunity","name":"Immunity","label":"immune"},"modifier":-4},"damage_type":"slashing"}],`+
+			`{"source":"status","roll":{"source":{"ref":"dnd5e:statuses:immunity","name":"Immunity","label":"immune"},"modifier":-4},"damage_type":"slashing"}],`+
 			`"presentation_id":"roll-abc"}`,
 		payload,
 	)
@@ -238,7 +238,7 @@ func TestRecordDamageComponentsCloneEveryRollFact(t *testing.T) {
 					Rerolls: []dnd5eEvents.DiceReroll{{
 						DieIndex: 0, Before: 2, After: 5,
 						Source: dnd5eEvents.RollSource{
-							Ref:   refs.Conditions.FightingStyleGreatWeaponFighting(),
+							Ref:   refs.Statuses.FightingStyleGreatWeaponFighting(),
 							Name:  "Great Weapon Fighting",
 							Label: "reroll",
 						},
@@ -251,9 +251,9 @@ func TestRecordDamageComponentsCloneEveryRollFact(t *testing.T) {
 			DamageType: damage.Slashing,
 		},
 		{
-			Source: dnd5eEvents.DamageSourceMonsterTrait,
+			Source: dnd5eEvents.DamageSourceStatus,
 			Roll: dnd5eEvents.RollComponent{
-				Source:   dnd5eEvents.RollSource{Ref: refs.MonsterTraits.Immunity(), Name: "Immunity", Label: "immune"},
+				Source:   dnd5eEvents.RollSource{Ref: refs.Statuses.Immunity(), Name: "Immunity", Label: "immune"},
 				Modifier: &immune,
 			},
 			DamageType: damage.Slashing,
@@ -280,15 +280,15 @@ func TestRecordDamageComponentsCloneEveryRollFact(t *testing.T) {
 	require.Equal(t, encounter.DiceReroll{
 		DieIndex: 0, Before: 2, After: 5,
 		Source: encounter.RollSource{
-			Ref:  "dnd5e:conditions:fighting_style_great_weapon_fighting",
+			Ref:  "dnd5e:statuses:fighting_style_great_weapon_fighting",
 			Name: "Great Weapon Fighting", Label: "reroll",
 		},
 	}, weapon.Roll.Dice.Rerolls[0])
 
 	trait := out[1]
-	require.Equal(t, "monster_trait", trait.Source)
+	require.Equal(t, "status", trait.Source)
 	require.Nil(t, trait.Roll.Dice, "a target's answer rolls nothing")
-	require.Equal(t, "dnd5e:monster_traits:immunity", trait.Roll.Source.Ref)
+	require.Equal(t, "dnd5e:statuses:immunity", trait.Roll.Source.Ref)
 	require.Equal(t, "immune", trait.Roll.Source.Label, "the answer is told by its labelled line")
 	require.NotNil(t, trait.Roll.Modifier)
 	require.Equal(t, -4, *trait.Roll.Modifier, "and the line carries the change it made")
@@ -518,7 +518,7 @@ func TestMoveRegenerationSkipsAttackTargetPreflight(t *testing.T) {
 		"alice": strikeFixtureFighter("alice"),
 		"bob":   strikeFixtureFighter("bob"),
 	}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{}, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: characters,
 	})
@@ -529,6 +529,7 @@ func TestMoveRegenerationSkipsAttackTargetPreflight(t *testing.T) {
 		Party: []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 2, 1)},
 	}
 	launchScene(t, mgr, sc)
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 	authorTurnClock(t, encounters.byID["sess"], []string{"alice", "bob"}, 0)
 
 	afford, err := mgr.Afford(ctx, &AffordInput{Session: "sess", Member: "alice"})
@@ -573,7 +574,7 @@ func TestInjectedTargetPreflightRefusalChangesAffordAndAttack(t *testing.T) {
 		"bob":   strikeFixtureFighter("bob"),
 	}}
 	roller := &scriptedDice{rolls: []int{17, 4}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: roller, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: characters,
 	})
@@ -584,6 +585,7 @@ func TestInjectedTargetPreflightRefusalChangesAffordAndAttack(t *testing.T) {
 		Party: []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 2, 1)},
 	}
 	launchScene(t, mgr, sc)
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 	authorTurnClock(t, encounters.byID["sess"], []string{"alice", "bob"}, 0)
 
 	injected := Shortfall{Reason: ShortfallTargetOutOfReach, Text: "injected target refusal"}
@@ -664,7 +666,7 @@ func TestAttackVariantsShareOneTargetPreflight(t *testing.T) {
 		"alice": alice,
 		"bob":   strikeFixtureFighter("bob"),
 	}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{}, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: characters,
 	})
@@ -675,6 +677,7 @@ func TestAttackVariantsShareOneTargetPreflight(t *testing.T) {
 		Party: []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 2, 1)},
 	}
 	launchScene(t, mgr, sc)
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 	authorTurnClock(t, encounters.byID["sess"], []string{"alice", "bob"}, 0)
 	// Launch long-rests alice, which restores the action this fixture spent;
 	// the spent economy is written back after it.
@@ -726,6 +729,7 @@ func strikeFixtureFighter(id string) *character.Data {
 			Type: shared.EquipmentTypeWeapon, ID: string(weapons.Longsword), Quantity: 1,
 		}},
 		EquipmentSlots: character.EquipmentSlots{character.SlotMainHand: string(weapons.Longsword)},
+		Statuses:       createdStatuses(classes.Fighter, 3),
 	}
 }
 
@@ -747,7 +751,7 @@ func TestAPersistedMonsterPriceIsPaidFromItsSheetOrRefusedBeforeRolling(t *testi
 	characters := &strikeCharacters{byID: map[string]*character.Data{"fighter": strikeFixtureFighter("fighter")}}
 	roller := &scriptedDice{rolls: []int{17, 4, 17, 4}}
 
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: roller, TurnDriver: Pass{},
 		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
@@ -759,6 +763,7 @@ func TestAPersistedMonsterPriceIsPaidFromItsSheetOrRefusedBeforeRolling(t *testi
 		Monsters: []dungeonspec.MonsterPlacement{monsterAt("skel-1", refs.Monsters.Skeleton().String(), 1, 0)},
 		Endings:  []encounter.EndingInput{{Key: "withdraw", Trigger: encounter.TriggerExternal{}}},
 	})
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 
 	stored, err := sessions.GetSession(ctx, "sess")
 	require.NoError(t, err)

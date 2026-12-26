@@ -5,7 +5,7 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // barbarian_rage_door_test.go plays "a barbarian rages" (rpg-project#1131,
@@ -38,14 +39,19 @@ type ragingStatus struct {
 	} `json:"origin"`
 }
 
-// ragingStatusOf is the raging condition on a stored sheet, or nil.
-func ragingStatusOf(t *testing.T, stored []json.RawMessage) *ragingStatus {
+// ragingStatusOf is the raging status member holds, or nil, read from its
+// held rows: its ref answers as the condition's,
+// who gave it as the origin's entity, and what it came from (the rules'
+// "ref:<ref>" origin text) as the origin's ref.
+func ragingStatusOf(t *testing.T, mgr *session.Manager, member string) *ragingStatus {
 	t.Helper()
-	for _, raw := range stored {
-		var status ragingStatus
-		require.NoError(t, json.Unmarshal(raw, &status))
-		if status.Ref == refs.Conditions.Raging().String() {
-			return &status
+	held := heldOf(t, mgr, "sess", member)
+	for _, row := range held.Rows {
+		if row.Ref == status.RefOf(refs.Statuses.Raging().ID).String() {
+			found := &ragingStatus{Ref: refs.Statuses.Raging().String()}
+			found.Origin.EntityID = row.Giver
+			found.Origin.Ref = strings.TrimPrefix(row.From, "ref:")
+			return found
 		}
 	}
 	return nil
@@ -69,10 +75,10 @@ func TestABarbarianRagesThroughTheDoor(t *testing.T) {
 	require.Equal(t, 1, stored.Resources[resources.RageCharges].Current, "one charge is spent")
 	require.Equal(t, 2, stored.Resources[resources.RageCharges].Maximum)
 
-	status := ragingStatusOf(t, stored.Conditions)
-	require.NotNil(t, status, "her sheet holds the raging status")
-	require.Equal(t, ref, status.Origin.Ref, "its origin is Rage")
-	require.Equal(t, "alice", status.Origin.EntityID, "and her")
+	raging := ragingStatusOf(t, scene.mgr, "alice")
+	require.NotNil(t, raging, "her sheet holds the raging status")
+	require.Equal(t, ref, raging.Origin.Ref, "its origin is Rage")
+	require.Equal(t, "alice", raging.Origin.EntityID, "and her")
 
 	// The beats are the ones TestRageAndDashActivationResultVariants expects:
 	// one activation and its result, adjacent, the result a condition applied.
@@ -81,9 +87,9 @@ func TestABarbarianRagesThroughTheDoor(t *testing.T) {
 	require.Equal(t, encounter.BeatActivationResult, events[1].Beat)
 	result := resultOf(t, events[1])
 	require.Equal(t, "alice", result.Actor)
-	require.Equal(t, encounter.ResultConditionApplied, result.Kind)
+	require.Equal(t, encounter.ResultStatusGiven, result.Kind)
 	require.Equal(t, "alice", result.Target)
-	require.Equal(t, refs.Conditions.Raging().String(), result.Ref)
+	require.Equal(t, status.RefOf(refs.Statuses.Raging().ID).String(), result.Ref, "told by its status ref")
 	require.Equal(t, "Raging", result.Name)
 }
 

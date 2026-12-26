@@ -15,7 +15,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -24,6 +23,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -78,11 +78,9 @@ func spellDescription(t *testing.T, spell spells.Spell) string {
 }
 
 // warhammerBarbarian is EffectRowsSuite's raging barbarian with a warhammer
-// in hand, so one Attack row carries both base facts and an effect row.
+// in hand, so one Attack row carries both base facts and a status row.
 func warhammerBarbarian(t *testing.T) *character.Data {
 	t.Helper()
-	rage, err := ragingForTest("alice").ToJSON()
-	require.NoError(t, err)
 	return &character.Data{
 		ID: "alice", PlayerID: "player-alice", Name: "alice", Level: 1,
 		Levels: syntheticLevels(classes.Barbarian, 1), ClassID: classes.Barbarian, RaceID: races.Human,
@@ -96,7 +94,7 @@ func warhammerBarbarian(t *testing.T) *character.Data {
 			{Type: shared.EquipmentTypeWeapon, ID: string(weapons.Warhammer), Quantity: 1},
 		},
 		EquipmentSlots: character.EquipmentSlots{character.SlotMainHand: string(weapons.Warhammer)},
-		Conditions:     []json.RawMessage{rage},
+		Statuses:       []status.Data{startedRage("alice")},
 	}
 }
 
@@ -133,12 +131,17 @@ func TestAffordWarhammerFactsAboveUnchangedEffects(t *testing.T) {
 			detail("Reach", "5 ft"),
 		}, attack.Information.Details)
 
-		damage := s.rageDamageRow(attack)
-		require.Equal(t, "+2 damage", damage.Benefit)
-		require.Equal(t, "alice", damage.SourceID)
+		damage := s.ragingRow(attack)
+		require.Equal(t, "+2", damage.Does)
+		require.Contains(t, damage.To, "damage", "the old row's \"+2 damage\": the amount and what it applies to")
+		require.Equal(t, "alice", damage.Holder)
 		again := s.mainAttack(s.afford("alice"))
 		require.Equal(t, attack.ID, again.ID, "information rows are not selector material")
-		require.Equal(t, attack.Effects, again.Effects, "reading base information neither mutates nor drops the four effect answers")
+		require.Equal(t, attack.StatusRows, again.StatusRows, "reading base information neither mutates nor drops the status rows")
+		require.Equal(t, attack.Candidates, again.Candidates, "nor the candidates' rows")
+		// The old row named who gave the effect (its SourceID, alice); the
+		// status row names its giver beside its holder.
+		require.Equal(t, "alice", damage.Giver, "alice raged: she gave it")
 	})
 
 	t.Run("off hand", func(t *testing.T) {
@@ -172,22 +175,21 @@ func TestAffordBaneDescribedWithZeroEffects(t *testing.T) {
 	s := castScene(t, castingBardWithSpells("bard", spells.Bane), 2)
 	row := s.castRow(spells.Bane)
 
-	require.Empty(t, row.Effects, "precondition: Bane makes no spell attack, so it carries no effect rows")
+	require.Empty(t, row.StatusRows, "precondition: Bane makes no spell attack, so it carries no status rows")
 	require.NotNil(t, row.Information)
 	require.Equal(t, spellDescription(t, spells.Bane), row.Information.Description)
 
-	baned, known := conditions.DisplayFor(*refs.Conditions.Baned())
-	require.True(t, known)
-	require.NotEmpty(t, baned.Detail, "precondition: the catalogue explains Baned")
+	baned := rulebookStatus(t, refs.Statuses.Baned().ID)
+	require.NotEmpty(t, baned.Detail, "precondition: the rulebook explains Baned")
 	require.Equal(t, []session.ActionInformationDetail{
 		detail("Save", "CHA save · DC 13 · success: negated"),
-		detail("On a failed save", baned.Name),
-		detail(baned.Name, baned.Detail),
+		detail("On a failed save", baned.Title),
+		detail(baned.Title, baned.Detail),
 		detail("Range", "30 ft"),
 		detail("Targets", "1 to 3 creatures"),
 		detail("Concentration", "Required"),
 	}, row.Information.Details)
-	require.Equal(t, "Baned", baned.Name)
+	require.Equal(t, "Baned", baned.Title)
 }
 
 // TestAffordThunderwaveFacts: an area cast whose save halves the damage.
@@ -353,12 +355,7 @@ func TestReactWindowKeepsOfferAndOptionProseAcrossReload(t *testing.T) {
 	s.SetT(t)
 	s.scene(s.tempestSheet(), 1, 15, 2, 1, 4, 5)
 	ctx := context.Background()
-	monsterTurn := func() {
-		var err error
-		s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
-		require.NoError(t, err)
-	}
-	monsterTurn()
+	s.onStatusesDriven(reachlessAttacker{})
 	_, err := s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: "cleric", DeclarationID: currentEndTurnID(t, s.mgr, "sess", "cleric")})
 	require.NoError(t, err)
 
@@ -374,7 +371,7 @@ func TestReactWindowKeepsOfferAndOptionProseAcrossReload(t *testing.T) {
 		require.NotEmpty(t, option.Description, "the offering feature describes %s", option.ID)
 	}
 
-	s.reloadHealingScene()
+	s.reloadOnStatuses(session.Pass{})
 	after := reactRow()
 	require.Equal(t, before.ID, after.ID)
 	require.Equal(t, before.Information, after.Information)
@@ -392,12 +389,11 @@ func TestTheOpportunityRowReadsTheOffersProse(t *testing.T) {
 	s.endTurn(mgr, "fighter")
 	row := s.reactRow(mgr, "fighter")
 	require.NotNil(t, row.Reaction)
-	require.Equal(t, refs.Conditions.OpportunityAttack().String(), row.Reaction.Ref)
+	require.Equal(t, oaStatusRef(), row.Reaction.Ref, "offered by its status ref")
 	require.Equal(t, session.TargetMember, row.TargetKind, "precondition: this is the opportunity pause")
 
-	display, found := conditions.DisplayFor(*refs.Conditions.OpportunityAttack())
-	require.True(t, found)
-	require.NotEmpty(t, display.Detail, "precondition: the condition authored its detail")
+	display := rulebookStatus(t, refs.Statuses.OpportunityAttack().ID)
+	require.NotEmpty(t, display.Detail, "precondition: the status authored its detail")
 	require.NotNil(t, row.Information)
 	require.Equal(t, display.Detail, row.Information.Description)
 }

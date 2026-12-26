@@ -33,14 +33,21 @@ const (
 // newRosterStatusScene launches the site in free roam for the sheets given.
 func newRosterStatusScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	t.Helper()
+	return launchRosterStatusScene(t, sheets...)
+}
+
+// launchRosterStatusScene is [newRosterStatusScene]: statuses live
+// and every sheet on its statuses.
+func launchRosterStatusScene(t *testing.T, sheets ...*character.Data) *statusScene {
+	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
 		acts:        &actCapture{}, d20: &queueDice{},
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
@@ -53,10 +60,11 @@ func newRosterStatusScene(t *testing.T, sheets ...*character.Data) *statusScene 
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "roster-status-site", Dungeon: &s.compiled, Party: party,
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
+		Session: s.run, DungeonKey: "roster-status-site", Dungeon: withWorld(&s.compiled, worldFile(rosterStatusSitePath)), Party: party,
 	})
 	require.NoError(t, err)
+	lookAgainOnStatuses(t, s.mgr, s.chars, s.sess, s.run)
 	return s
 }
 

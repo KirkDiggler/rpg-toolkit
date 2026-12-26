@@ -14,7 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -44,7 +43,7 @@ func levelOneBard(id string, uses int) *character.Data {
 	feature, err := json.Marshal(map[string]any{
 		"ref":  refs.Features.BardicInspiration(),
 		"id":   refs.Features.BardicInspiration().ID,
-		"name": conditions.InspiredName,
+		"name": "Bardic Inspiration",
 	})
 	if err != nil {
 		panic(err)
@@ -82,7 +81,7 @@ func (s *InspireSuite) scene(uses, apart int) *session.Manager {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(levelOneBard("bard", uses), armedFighter("fighter"))
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -144,7 +143,7 @@ func (s *InspireSuite) TestTheOfferIsABonusActionAimedAtAnAlly() {
 	s.Equal(session.VerbActivate, row.Verb)
 	s.Equal(session.SlotBonus, row.Slot, "a bonus action, read off the feature's own shape")
 	s.Equal(session.TargetMember, row.TargetKind)
-	s.Equal(conditions.InspiredName, row.Ability.Name)
+	s.Equal("Bardic Inspiration", row.Ability.Name)
 
 	candidate, found := s.candidateFor(row, "fighter")
 	s.Require().True(found, "the ally is offered")
@@ -201,9 +200,7 @@ func (s *InspireSuite) TestTheGrantSpendsOneUseAndLandsTheDie() {
 	s.Equal(1, s.poolLeft(), "the pool drops by one")
 	s.Equal(refs.Features.BardicInspiration().String(), out.Ability)
 
-	stored, err := s.characters.GetCharacter(context.Background(), "fighter")
-	s.Require().NoError(err)
-	s.True(carriesInspiration(s.T(), stored), "the die is on the ALLY's sheet")
+	s.True(s.carriesTheDie(mgr, "fighter"), "the die is on the ALLY's sheet")
 
 	// And the story says so, as an activation with one condition-applied
 	// result — the beat the shipped Activate path already writes.
@@ -231,6 +228,26 @@ func (s *InspireSuite) TestAnInspiredAllyIsAlreadyInspired() {
 	s.Equal(1, s.poolLeft(), "with nothing further spent")
 }
 
+// TestAnInspiredAllyIsRefusedOnStatuses is R7 on the statuses path: the
+// fighter holds the die, and a second Bardic Inspiration to him is refused
+// in the status's own words, "already inspired", as a refusal (the rules
+// refuse it before the price, [session.CannotActivateError]), with nothing
+// spent: neither a use nor the bard's bonus action.
+func (s *InspireSuite) TestAnInspiredAllyIsRefusedOnStatuses() {
+	mgr := s.scene(2, 1)
+	_, err := s.grant(mgr, "fighter")
+	s.Require().NoError(err)
+	s.Require().True(s.carriesTheDie(mgr, "fighter"), "control: the fighter holds the die")
+	before := s.characters.byID["bard"].ActionEconomy
+
+	_, err = s.grant(mgr, "fighter")
+	var refused *session.CannotActivateError
+	s.Require().ErrorAs(err, &refused, "choosing him anyway is a refusal, not a fault")
+	s.Equal("already inspired", refused.Reason)
+	s.Equal(1, s.poolLeft(), "with no use spent")
+	s.Equal(before, s.characters.byID["bard"].ActionEconomy, "and no bonus action")
+}
+
 // TestTheBardCannotInspireThemselves — RAW, and refused at the door as well as
 // absent from the candidates.
 func (s *InspireSuite) TestTheBardCannotInspireThemselves() {
@@ -245,4 +262,12 @@ func (s *InspireSuite) TestTheBardCannotInspireThemselves() {
 // countBeat counts beats of one kind in the bard's story.
 func (s *InspireSuite) countBeat(mgr *session.Manager, kind string) int {
 	return len(beatsNamed(storyBeats(s.T(), mgr, "sess", "bard"), kind))
+}
+
+// carriesTheDie reads whether member holds a Bardic Inspiration die, as the
+// session reads the member: the inspired status on statuses, else the stored
+// sheet's condition.
+func (s *InspireSuite) carriesTheDie(mgr *session.Manager, member string) bool {
+	held := heldOf(s.T(), mgr, "sess", member)
+	return rowOf(held.Rows, refs.Statuses.Inspired().ID)
 }

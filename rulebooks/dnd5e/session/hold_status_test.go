@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -29,10 +28,10 @@ import (
 const (
 	// heldStatus ends when a fight she is in starts, or with her run.
 	heldStatus = `{"name":"Held","changes":[{"cannot":["move"]}],` +
-		`"maintenance":[{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"ignored"}`
+		`"maintenance":[{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"refused"}`
 	// snaredStatus ends only at a rest, so it can be held inside a fight.
 	snaredStatus = `{"name":"Snared","changes":[{"cannot":["move"]}],` +
-		`"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+		`"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 )
 
 type HoldStatusSuite struct {
@@ -46,7 +45,7 @@ type HoldStatusSuite struct {
 func TestHoldStatusSuite(t *testing.T) { suite.Run(t, new(HoldStatusSuite)) }
 
 func (s *HoldStatusSuite) manager() *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -60,8 +59,8 @@ func (s *HoldStatusSuite) SetupTest() {
 	// A bear's hit points, so the swing that starts the fight does not end it.
 	cook := monsterAt("cook", refs.Monsters.BrownBear().String(), 0, 0)
 	cook.Faction = "kitchen"
-	cook.Options = []encounter.Option{cookLine("hold", "held", heldStatus), cookLine("snare", "snared", snaredStatus),
-		cookLineUntil("hold-3", "held", heldStatus, 3), cookChat()}
+	cook.Options = []encounter.Option{cookLine("hold", "held"), cookLine("snare", "snared"),
+		cookLineUntil("hold-3", "held", 3), cookChat()}
 	sc := ambushWorld(cook)
 	sc.Monsters[0].ID, sc.Monsters[0].MemberID = "a-goblin", "a-goblin"
 	sc.Field.Factions = []encounter.FactionInput{{ID: "kitchen", Mind: "cook"}}
@@ -69,6 +68,7 @@ func (s *HoldStatusSuite) SetupTest() {
 		Between: [2]encounter.FactionID{"kitchen", encounter.FactionParty}, Stance: encounter.StanceNeutral,
 	}}
 	launchScene(s.T(), s.mgr, sc)
+	lookAgainOnStatuses(s.T(), s.mgr, s.characters, s.sessions, "sess")
 }
 
 func (s *HoldStatusSuite) say(option string) {
@@ -96,19 +96,8 @@ func (s *HoldStatusSuite) requireHeld(err error, sentence string) {
 // heldRows counts name among the conditions alice's saved sheet shows, as the
 // host reads it: one status is one row, whatever halves it is stored as.
 func (s *HoldStatusSuite) heldRows(name string) int {
-	stored, err := s.characters.GetCharacter(context.Background(), "alice")
-	s.Require().NoError(err)
-	loaded, err := character.Load(context.Background(), stored)
-	s.Require().NoError(err)
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	s.Require().NoError(err)
-	n := 0
-	for _, condition := range view.View.Conditions {
-		if condition.Name == name {
-			n++
-		}
-	}
-	return n
+	held := heldOf(s.T(), s.mgr, "sess", "alice")
+	return titled(held.Rows, name)
 }
 
 // Catches the sheet fact left unfilled, or the refusal leaking the
@@ -261,8 +250,8 @@ func (s *HoldStatusSuite) TestLeavingTheRunEndsTheHold() {
 }
 
 // cookLineUntil is [cookLine] whose giving is for a number of rounds.
-func cookLineUntil(id, statusID, status string, rounds int) encounter.Option {
-	o := cookLine(id, statusID, status)
+func cookLineUntil(id, statusID string, rounds int) encounter.Option {
+	o := cookLine(id, statusID)
 	o.Grants[0].Consequence.ApplyStatus.Until = &encounter.StatusUntil{Rounds: rounds}
 	return o
 }
@@ -342,11 +331,11 @@ func (s *HoldStatusSuite) TestAFightStillEndsAHoldForRoundsAndItsTimerFiresHarml
 	s.swingAtTheCook()
 	s.Zero(s.heldRows("Held"), "the fight starting freed her")
 	s.endTheFight()
-	before := s.sheetConditions()
+	before := s.sheetStatuses()
 	for range 3 {
 		s.round(s.mgr)
 	}
-	s.Equal(before, s.sheetConditions(), "the timer fired for nothing and changed no sheet")
+	s.Equal(before, s.sheetStatuses(), "the timer fired for nothing and changed no sheet")
 	s.Zero(s.heldRows("Held"))
 }
 
@@ -375,10 +364,10 @@ func (s *HoldStatusSuite) TestALapseForAStatusThatAlreadyEndedChangesNothingAndT
 	s.say("hold-3")
 	s.swingAtTheCook()
 	s.endTheFight()
-	before := s.sheetConditions()
+	before := s.sheetStatuses()
 	for i := range 3 {
 		s.round(s.mgr)
-		s.Equal(before, s.sheetConditions(), "round %d changed a sheet", i+1)
+		s.Equal(before, s.sheetStatuses(), "round %d changed a sheet", i+1)
 	}
 	s.round(s.mgr)
 	s.say("hold")
@@ -390,11 +379,11 @@ func (s *HoldStatusSuite) endTheFight() {
 	s.Require().NoError(err)
 }
 
-// sheetConditions is alice's saved sheet's conditions, as stored.
-func (s *HoldStatusSuite) sheetConditions() string {
+// sheetStatuses is alice's saved sheet's statuses, as stored.
+func (s *HoldStatusSuite) sheetStatuses() string {
 	stored, err := s.characters.GetCharacter(context.Background(), "alice")
 	s.Require().NoError(err)
-	raw, err := json.Marshal(stored.Conditions)
+	raw, err := json.Marshal(stored.Statuses)
 	s.Require().NoError(err)
 	return string(raw)
 }
@@ -408,7 +397,7 @@ func TestCheckContentRefusesNothingForAGoodUntil(t *testing.T) {
 	timed := bytes.Replace(raw, line, []byte("apply_status: { status: held, to: party_in_sight, until: { rounds: 3 } }"), 1)
 	compiled, err := dungeonspec.Load(timed)
 	require.NoError(t, err)
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: castleWorld})
 	require.NoError(t, err)
 	require.Empty(t, checked.Refusals)
 }

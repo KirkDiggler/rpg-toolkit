@@ -5,16 +5,14 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 func keptStatusFacts(t *testing.T, s keptRun, member string) []string {
@@ -24,40 +22,31 @@ func keptStatusFacts(t *testing.T, s keptRun, member string) []string {
 	return facts.Statuses
 }
 
+// heldRole is which of a kept giving's records a sheet holds: the giver's
+// record of it, or the receiver's status.
+type heldRole string
+
+const (
+	keeperRecord   heldRole = "keeper"
+	receiverStatus heldRole = "receiver"
+)
+
 // storedHeldRecords is a test-only observation of the provider's stored
 // shape. The seam under test uses the public facts, not these record roles.
-func storedHeldRecords(t *testing.T, s keptRun, member string) []conditions.LinkedRole {
+func storedHeldRecords(t *testing.T, s keptRun, member string) []heldRole {
 	t.Helper()
-	var blobs []json.RawMessage
-	if member == "cook" {
-		for _, npc := range s.sessions.byID["sess"].NPCs {
-			if npc.ID == member {
-				blobs = npc.Conditions
-				break
-			}
+	// Read from statuses, a kept giving's records are the statuses saved
+	// under its link: the receiver's status, and the giver's record of it
+	// (<id>-kept, [status.KeptSuffix]).
+	held := heldOf(t, s.mgr, "sess", member)
+	var roles []heldRole
+	for _, saved := range held.Saved {
+		switch saved.ID {
+		case "held" + status.KeptSuffix:
+			roles = append(roles, keeperRecord)
+		case "held":
+			roles = append(roles, receiverStatus)
 		}
-	} else {
-		sheet, err := s.characters.GetCharacter(context.Background(), member)
-		require.NoError(t, err)
-		blobs = sheet.Conditions
-	}
-	var roles []conditions.LinkedRole
-	for _, blob := range blobs {
-		record, err := conditions.LoadJSON(blob)
-		require.NoError(t, err)
-		provider, ok := record.(dndevents.ConditionOriginProvider)
-		if !ok {
-			continue
-		}
-		origin := provider.ConditionOrigin()
-		if origin.Ref.String() != "site:statuses:held" {
-			continue
-		}
-		linked, ok := record.(*conditions.LinkedCondition)
-		require.True(t, ok, "the provider stored a linked record")
-		info := linked.LinkedApplicationInfo()
-		t.Logf("%s: ref=%s origin=%+v role=%s carriesParts=%t", member, record.Ref(), origin, info.Role, linked.CarriesParts())
-		roles = append(roles, info.Role)
 	}
 	return roles
 }
@@ -69,12 +58,14 @@ func TestKeptStatusHolderFactsDoNotCountKeeping(t *testing.T) {
 		definition string
 		to         string
 		members    []string
-		roles      []conditions.LinkedRole
+		roles      []heldRole
 	}{
-		{"ordinary receiver control", heldStatus, "speaker", []string{"alice"}, []conditions.LinkedRole{conditions.LinkedCoordinator, conditions.LinkedRecipient}},
-		{"mark holder control", mark, "speaker", []string{"alice"}, []conditions.LinkedRole{conditions.LinkedCoordinator, conditions.LinkedRecipient}},
-		{"kept receivers control", keptDamaged, "party_in_sight", []string{"alice", "bob"}, []conditions.LinkedRole{conditions.LinkedRecipient}},
-		{"keeper also receives control", keptDamaged, "spoken_to", []string{"cook"}, []conditions.LinkedRole{conditions.LinkedCoordinator, conditions.LinkedRecipient}},
+		// The two ordinary controls: an ordinary giving seats the receiver's
+		// status alone (statuses have no coordinator record of their own).
+		{"ordinary receiver control", heldStatus, "speaker", []string{"alice"}, []heldRole{receiverStatus}},
+		{"mark holder control", mark, "speaker", []string{"alice"}, []heldRole{receiverStatus}},
+		{"kept receivers control", keptDamaged, "party_in_sight", []string{"alice", "bob"}, []heldRole{receiverStatus}},
+		{"keeper also receives control", keptDamaged, "spoken_to", []string{"cook"}, []heldRole{keeperRecord, receiverStatus}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := launchKeptRun(t, tc.definition, tc.to, 0)
@@ -93,7 +84,7 @@ func TestKeptStatusHolderFactsDoNotCountKeeping(t *testing.T) {
 		require.Empty(t, keptStatusFacts(t, s, "cook"))
 		require.NoError(t, s.speak())
 		require.Equal(t, []string{"held"}, keptStatusFacts(t, s, "alice"), "the benefit landed")
-		require.Equal(t, []conditions.LinkedRole{conditions.LinkedCoordinator}, storedHeldRecords(t, s, "cook"), "the keeper record really is present")
+		require.Equal(t, []heldRole{keeperRecord}, storedHeldRecords(t, s, "cook"), "the keeper record really is present")
 		require.Empty(t, keptStatusFacts(t, s, "cook"), "keeping is not holding")
 	})
 }
@@ -103,10 +94,10 @@ func TestKeptStatusFactsReopenStoredHolderAndKeeperSheets(t *testing.T) {
 	require.NoError(t, s.speak())
 	// Both stored sheets really carry records. A new manager never saw this
 	// landing and has only the persisted sheets when it answers facts.
-	require.Equal(t, []conditions.LinkedRole{conditions.LinkedRecipient}, storedHeldRecords(t, s, "alice"))
-	require.Equal(t, []conditions.LinkedRole{conditions.LinkedCoordinator}, storedHeldRecords(t, s, "cook"))
-	reopened, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	require.Equal(t, []heldRole{receiverStatus}, storedHeldRecords(t, s, "alice"))
+	require.Equal(t, []heldRole{keeperRecord}, storedHeldRecords(t, s, "cook"))
+	reopened, err := newTestManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: keptDice{},
 		TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})

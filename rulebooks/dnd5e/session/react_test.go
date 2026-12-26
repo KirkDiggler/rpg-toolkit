@@ -69,7 +69,7 @@ func (p *pathWalker) Act(view session.MonsterView) (session.TurnIntent, error) {
 
 // managerWith builds this suite's manager over one turn driver.
 func (s *ReactWindowSuite) managerWith(driver session.TurnDriver) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: driver,
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -128,6 +128,7 @@ func (s *ReactWindowSuite) start(mgr *session.Manager, players []sceneSeat, mons
 	sc.Party = players
 	sc.Monsters = monsters
 	launchScene(s.T(), mgr, sc)
+	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
 	for _, seat := range players {
 		s.inCombat(seat.ID, 1)
 	}
@@ -316,7 +317,7 @@ func (s *ReactWindowSuite) TestTheFighterIsAskedAndHoldsThenIsAskedAndStrikes() 
 	s.Equal(hexCell(5, 0), opened[0].To)
 	s.Require().Len(opened[0].Windows, 1)
 	s.Equal("fighter", opened[0].Windows[0].Audience)
-	s.Equal(oaRef(), opened[0].Windows[0].Reaction.Ref)
+	s.Equal(oaStatusRef(), opened[0].Windows[0].Reaction.Ref)
 	s.Equal(hexCell(4, 0), s.where(mgr, "skel-1"), "the announced step is NOT taken while the question stands")
 
 	// The dock is told, before any click, exactly what it may do.
@@ -325,7 +326,7 @@ func (s *ReactWindowSuite) TestTheFighterIsAskedAndHoldsThenIsAskedAndStrikes() 
 	s.True(row.Available, "every gate a reaction has was passed before the question was worth asking")
 	s.Equal(session.SlotReaction, row.Slot)
 	s.Require().NotNil(row.Reaction)
-	s.Equal(oaRef(), row.Reaction.Ref)
+	s.Equal(oaStatusRef(), row.Reaction.Ref)
 	s.Equal("Opportunity Attack", row.Reaction.Name)
 	s.Equal([]session.TargetCandidate{{Member: "skel-1", Available: true}}, row.Candidates)
 
@@ -358,7 +359,7 @@ func (s *ReactWindowSuite) TestTheFighterIsAskedAndHoldsThenIsAskedAndStrikes() 
 	s.Require().Len(beats, 1, "one swing, at the skeleton she chose")
 	s.Equal("fighter", beats[0].Actor)
 	s.Equal([]string{"skel-2"}, beats[0].Targets)
-	s.Equal(oaRef(), beats[0].Reaction.Ref)
+	s.Equal(oaStatusRef(), beats[0].Reaction.Ref)
 	s.Equal("Opportunity Attack", beats[0].Reaction.Name)
 
 	s.Equal(hexCell(0, 0), s.where(mgr, "skel-2"), "the second skeleton's turn finishes from where it stopped")
@@ -479,7 +480,7 @@ func (s *ReactWindowSuite) TestARestartBetweenTheQuestionAndTheAnswerChangesNoth
 
 	row := s.reactRow(restarted, "fighter")
 	s.Require().NotEmpty(row.ID, "the question survives the restart")
-	s.Equal(oaRef(), row.Reaction.Ref)
+	s.Equal(oaStatusRef(), row.Reaction.Ref)
 
 	_, err := restarted.React(context.Background(), &session.ReactInput{
 		Session: "sess", Member: "fighter", DeclarationID: row.ID, Answer: session.Take(""),
@@ -578,7 +579,7 @@ func (s *ReactWindowSuite) TestAStrikeThatDropsTheMoverHoldsTheRestOfTheWindows(
 // they take says what it was taken AS, so a dock can say why the fighter
 // dealt damage on a skeleton's turn.
 func (s *ReactWindowSuite) TestTheWindowAndTheSwingReachTheFighter() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: &pathWalker{
 			paths:  map[string][]spatial.Position{"skel-1": {hexCell(4, 0), hexCell(5, 0)}},
@@ -598,7 +599,7 @@ func (s *ReactWindowSuite) TestTheWindowAndTheSwingReachTheFighter() {
 	s.Equal(hexCell(4, 0), opened.To)
 	s.Require().Len(opened.Windows, 1)
 	s.Equal("fighter", opened.Windows[0].Audience)
-	s.Equal(oaRef(), opened.Windows[0].Reaction.Ref)
+	s.Equal(oaStatusRef(), opened.Windows[0].Reaction.Ref)
 	s.Equal("Opportunity Attack", opened.Windows[0].Reaction.Name)
 
 	s.react(mgr, "fighter", session.Take(""))
@@ -609,7 +610,7 @@ func (s *ReactWindowSuite) TestTheWindowAndTheSwingReachTheFighter() {
 	var swing reactedBeat
 	swings[len(swings)-1].decode(s.T(), &swing)
 	s.Require().NotNil(swing.Reaction, "and it says what it was taken AS, hit or miss")
-	s.Equal(oaRef(), swing.Reaction.Ref)
+	s.Equal(oaStatusRef(), swing.Reaction.Ref)
 	s.Equal("Opportunity Attack", swing.Reaction.Name)
 }
 
@@ -618,7 +619,7 @@ func (s *ReactWindowSuite) TestTheWindowAndTheSwingReachTheFighter() {
 // that saw a reaction on every swing would label the whole log.
 func (s *ReactWindowSuite) TestAnOrdinarySwingCarriesNoReaction() {
 	ctx := context.Background()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -687,7 +688,7 @@ func (s *ReactWindowSuite) TestAStrikeThatEndsTheFightHoldsTheRestAndCarriesOn()
 	s.Require().Len(beats, 1)
 	s.Equal("fighter", beats[0].Actor)
 	s.Equal([]string{"skel-1"}, beats[0].Targets)
-	s.Equal(oaRef(), beats[0].Reaction.Ref)
+	s.Equal(oaStatusRef(), beats[0].Reaction.Ref)
 
 	// THE FIGHT IS OVER AND THE RUN IS NOT. Both players are back on the world
 	// clock, and a free-roam walk — a change verb, so it passes through the
@@ -722,7 +723,7 @@ func (s *ReactWindowSuite) TestAnOpportunityAttackPausesAndBillsOnTake() {
 	s.Require().Len(beats, 1, "the taken swing is told")
 	s.Equal("fighter", beats[0].Actor)
 	s.Equal([]string{"skel-1"}, beats[0].Targets)
-	s.Equal(oaRef(), beats[0].Reaction.Ref, "told as the reaction it was")
+	s.Equal(oaStatusRef(), beats[0].Reaction.Ref, "told as the reaction it was")
 	s.Equal("Opportunity Attack", beats[0].Reaction.Name)
 	s.Equal(hexCell(3, 0), s.where(mgr, "skel-1"), "the step waits on the second answer (E8)")
 	s.Require().NotEmpty(s.reactRow(mgr, "second").ID, "the second window still stands")
@@ -768,7 +769,7 @@ func (s *ReactWindowSuite) TestAStaleWindowIsRefused() {
 	for name, rewrite := range map[string]func([]byte) []byte{
 		"pre-envelope pending_attack": func([]byte) []byte {
 			return []byte(`{"kind":"pending_attack","audience":"fighter","attacker":"skel-1","target":"fighter",` +
-				`"offer":{"ref":"dnd5e:conditions:opportunity_attack","name":"Opportunity Attack"},"frozen":"e30="}`)
+				`"offer":{"ref":"dnd5e:statuses:opportunity_attack","name":"Opportunity Attack"},"frozen":"e30="}`)
 		},
 		"version 0": func(raw []byte) []byte {
 			var window map[string]any

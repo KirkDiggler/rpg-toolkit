@@ -1,0 +1,20 @@
+# The world's list the site the-gate-of-three-walk.yaml plays in: the words of every status it
+# names (rpg-project#1932: a site names a status and writes none of its words).
+statuses:
+  held:
+    name: Held
+    changes:
+      - cannot: [move]
+    maintenance:
+      - ends_on: relocated
+      - ends_on: fight starts
+      - ends_on: run
+    again: refused
+  marched-to-the-cells:
+    name: Marched to the cells
+    when_given:
+      - fade_out
+      - words: The guards march you to the cells.
+      - rounds: 5
+      - relocate
+      - fade_in

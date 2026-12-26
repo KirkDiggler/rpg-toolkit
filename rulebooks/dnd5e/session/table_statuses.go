@@ -7,10 +7,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -41,7 +41,8 @@ type tableStatuses struct {
 	// taken is what the verb asked and the rules accepted, in order, until the
 	// host gives it.
 	taken []encounter.GrantedStatus
-	// fault is a failure of the verb itself the giver met: a context that ended.
+	// fault is a failure of the verb itself the giver met: a context that
+	// ended, or a status the rules cannot give at all ([tableStatuses.give]).
 	// The table treats any error from Give as a refusal and goes on, so the
 	// giver keeps it, and the host fails the verb on it ([tableStatuses.failure]).
 	fault error
@@ -50,7 +51,6 @@ type tableStatuses struct {
 // The fixed reasons a table's give is refused for.
 const (
 	reasonNotDeclared = "it is not a status this place gives"
-	reasonNotReadable = "its definition is not one the rules accept"
 	reasonNotTaken    = "the rules would not give it to this creature"
 	reasonHeld        = "the creature already holds it"
 	reasonNoKeeper    = "The table has no sheet to keep this status on."
@@ -82,6 +82,13 @@ const (
 // a creature that already holds it, or whom the rules decline it for, is
 // giveNothingApplied; an error is a FAULT (a context that ended, the session's own
 // read of a sheet failing), never a refusal, and the table hands it back.
+//
+// A STATUS THE RULES CANNOT GIVE AT ALL (its world entry broken or gone,
+// [ErrUnknownContent]) is a fault too, never a quiet refusal: the world's list
+// is live, so an entry can break after launch, and the drink that would give it
+// must fail loudly in the rules' own words with nothing spent, as a line's
+// giving does (rpg-project#1932). The giver keeps it and the host fails the verb
+// on it before anything is written ([tableStatuses.failure]).
 func (s *tableStatuses) give(ctx context.Context, in *giveAsk) (giveOutcome, string, error) {
 	// A CONTEXT THAT ENDED IS A FAILURE OF THE VERB: the giver keeps it and the host
 	// fails the verb on it (rpg-toolkit#2898), whatever the table does with a fault.
@@ -99,13 +106,15 @@ func (s *tableStatuses) give(ctx context.Context, in *giveAsk) (giveOutcome, str
 	if err != nil {
 		return giveKept, "", translate(err)
 	}
-	asked, refusal, err := s.m.askStatus(ctx, s.scope, s.table, roster, given, statusFromLine)
+	asked, refusal, err := s.m.askStatus(ctx, s.scope, s.table, roster, given, statusFromTable, status.OriginOfTable(s.table))
 	_, noKeeper := errors.AsType[missingStatusKeeperSheet](refusal)
 	switch {
 	case err != nil:
 		return giveKept, "", err
 	case errors.Is(refusal, ErrUnknownContent):
-		return giveRefused, reasonNotReadable, nil
+		s.fault = refusal
+
+		return giveKept, "", refusal
 	case noKeeper:
 		return giveRefused, reasonNoKeeper, nil
 	case refusal != nil:
@@ -142,23 +151,18 @@ func (s *tableStatuses) failure() error {
 	return s.fault
 }
 
-// declared is the status a site declares under that name: the grant of the one
-// any line, thing or creature state of the run's world gives, read from the
-// encounter the verb works on, with no time of its own (a status given by a
-// game lasts until its own end) and no receiver (the member is the game's).
+// declared is the status a table may give under that name: one the verb's
+// game has (the rulebook's or the world list's, where a site's listed
+// statuses are registered at launch), with no time of its own (a status
+// given by a game lasts until its own end) and no receiver (the member is
+// the game's). A grant carries the id alone; the game owns the words. A game
+// that cannot be built declares nothing.
 func (s *tableStatuses) declared(name string) (encounter.StatusGrant, bool) {
-	var found encounter.StatusGrant
-	var ok bool
-	walkValue(reflect.ValueOf(s.scope.enc.ToData()), reflect.TypeOf(encounter.StatusGrant{}), func(v reflect.Value) {
-		if grant := v.Interface().(encounter.StatusGrant); !ok && grant.ID == name {
-			found, ok = grant, true
-		}
-	})
-	if ok {
-		found.Until, found.To = nil, ""
+	game, err := s.scope.game()
+	if err != nil || game == nil || !game.Has(name) {
+		return encounter.StatusGrant{}, false
 	}
-
-	return found, ok
+	return encounter.StatusGrant{ID: name}, true
 }
 
 // apply gives what the verb asked, once it has returned nil, each as a line's
@@ -171,7 +175,8 @@ func (s *tableStatuses) apply(ctx context.Context) error {
 	taken := s.taken
 	s.taken = nil
 	for _, given := range taken {
-		if _, err := s.m.giveStatusGroup(ctx, s.scope, s.table, []encounter.GrantedStatus{given}, statusFromLine); err != nil {
+		if _, err := s.m.giveStatusGroup(ctx, s.scope, s.table, []encounter.GrantedStatus{given}, statusFromTable,
+			status.OriginOfTable(s.table)); err != nil {
 			return fmt.Errorf("the table's status %q for %q: %w", given.Grant.ID, given.Member, err)
 		}
 	}
@@ -199,7 +204,7 @@ func (m *Manager) tableSeamsFor(scope *writeScope, sheets sheetStore, held *pend
 	checker := m.newTableChecker(scope, sheets, held, dice)
 	door := &tableDoor{scope: scope, sheets: sheets, held: held,
 		others: func(ctx context.Context, payer string) ([]resolution.Participant, error) {
-			return m.othersOf(ctx, scope, sheets, held, payer, true)
+			return m.othersOf(ctx, scope, sheets, held, payer)
 		}}
 	statuses := &tableStatuses{m: m, scope: scope, table: table}
 

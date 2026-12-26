@@ -5,6 +5,7 @@ package session_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -12,10 +13,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -34,11 +36,9 @@ func quarterstaffMonk(t *testing.T, id string) *character.Data {
 	monk.EquipmentSlots = character.EquipmentSlots{
 		character.SlotMainHand: string(weapons.Quarterstaff),
 	}
-	martialArts, err := conditions.NewMartialArtsCondition(conditions.MartialArtsInput{
-		MemberID: id,
-	}).ToJSON()
-	require.NoError(t, err)
-	monk.Conditions = append(monk.Conditions, martialArts)
+	// Held as a finalized monk holds it: the martial_arts status, no
+	// condition blob.
+	monk.Statuses = append(monk.Statuses, status.Data{ID: refs.Statuses.MartialArts().ID})
 	return monk
 }
 
@@ -55,7 +55,8 @@ func TestChangedMartialArtsEligibilityMakesTheBonusSelectorStale(t *testing.T) {
 		t, affordOffHandFight(t, mgr).Declarations, session.SlotBonus,
 	)
 
-	characters.byID["alice"].Conditions = nil
+	characters.byID["alice"].Statuses = slices.DeleteFunc(characters.byID["alice"].Statuses,
+		func(d status.Data) bool { return d.ID == refs.Statuses.MartialArts().ID })
 	_, err = mgr.Attack(context.Background(), &session.AttackInput{
 		Session: "sess", Attacker: "alice", Target: "skeleton", DeclarationID: bonus.ID,
 	})

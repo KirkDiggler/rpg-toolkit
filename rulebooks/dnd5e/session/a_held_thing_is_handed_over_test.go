@@ -20,7 +20,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -60,10 +59,11 @@ func newHandScene(t *testing.T, atTheGate bool, rolls ...int) *handScene {
 	}
 	compiled, err := dungeonspec.Load([]byte(text))
 	require.NoError(t, err)
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "hand-site", Dungeon: &compiled, Party: []string{"alice", "bob", "cleric"},
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, s.repo.fakeCharacters, s.sess, "sess")
 	return s
 }
 
@@ -71,8 +71,7 @@ func newHandScene(t *testing.T, atTheGate bool, rolls ...int) *handScene {
 // restart over the same saved world.
 func (s *handScene) manager() {
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.repo,
 	})
@@ -306,15 +305,8 @@ func TestAWaitingVerdictCannotLandOnceTheGuardLosesTheKey(t *testing.T) {
 // holdsDie is whether the member's stored sheet still carries Guidance.
 func (s *handScene) holdsDie(member string) bool {
 	s.t.Helper()
-	for _, raw := range storedSheet(s.t, s.chars, member).Conditions {
-		var peek struct {
-			Ref *core.Ref `json:"ref"`
-		}
-		if json.Unmarshal(raw, &peek) == nil && peek.Ref != nil && peek.Ref.ID == refs.Conditions.Guided().ID {
-			return true
-		}
-	}
-	return false
+	held := heldOf(s.t, s.mgr, "sess", member)
+	return rowOf(held.Rows, refs.Statuses.Guided().ID)
 }
 
 // worldRound is the world's own clock.

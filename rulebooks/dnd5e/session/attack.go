@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
@@ -15,6 +16,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // AttackInput swings one member at another.
@@ -274,11 +276,16 @@ func (m *Manager) Attack(ctx context.Context, in *AttackInput) (*AttackOutput, e
 	// The path loads the actor strictly ONCE. The downed verdict and every
 	// piece of the regenerated offer are derived from this same snapshot; a
 	// repository cannot answer standing to one gate and downed to compilation.
-	actor := m.loadActorSheet(ctx, in.Attacker)
-	if errors.Is(actor.err, ErrNoCharacter) {
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
+	actor := m.loadActorSheet(ctx, in.Attacker, game)
+	if errors.Is(actor.err, ErrNoCharacter) || errors.Is(actor.err, ErrBadCharacter) {
 		// THE STORE'S ONE ANSWER (rpg-project#542): an attacker the store does
-		// not hold is refused by name, not as a stale offer — re-reading
-		// Afford would answer the same empty sheet forever.
+		// not hold, or holds as a sheet that will not load, is refused by
+		// name, not as a stale offer — re-reading Afford would answer the
+		// same empty sheet forever.
 		return nil, fmt.Errorf("attack: %w", actor.err)
 	}
 	if actor.downed {
@@ -328,7 +335,7 @@ func (m *Manager) Attack(ctx context.Context, in *AttackInput) (*AttackOutput, e
 	// strictly preflighted during compilation. Resolution reconstitutes those
 	// bytes; execution performs no participant repository read after selection.
 	cast := selected.cast
-	machine, err := resolution.NewAction(&resolution.ActionInput{
+	machine, err := m.newAction(scope, &resolution.ActionInput{
 		Definition: definition,
 		AttackerID: in.Attacker,
 		TargetIDs:  []string{in.Target},
@@ -345,12 +352,12 @@ func (m *Manager) Attack(ctx context.Context, in *AttackInput) (*AttackOutput, e
 	// (resolutionInput installs this session's dice), or the swing is resolved
 	// with randomness the host never supplied.
 	lent := scope.enc
-	out, err := resolution.Resolve(ctx, m.resolutionInput(ctx, scope, resolutionAsk{
+	out, err := m.resolve(ctx, scope, resolutionAsk{
 		Live:         lent,
 		Participants: cast,
 		Machine:      machine,
 		Cost:         cost,
-	}))
+	})
 	if err != nil {
 		translated := translateAttack(err)
 		if errors.Is(translated, ErrOutOfReach) {
@@ -369,9 +376,10 @@ func (m *Manager) Attack(ctx context.Context, in *AttackInput) (*AttackOutput, e
 		Kind: storyAttack, Attacker: in.Attacker, Target: in.Target,
 		Definition: definition, PresentationID: presentationID,
 	}
-	if out.Posed != nil && out.Posed.Kind == resolution.PausePostRoll && out.Posed.Ask.Audience != in.Attacker {
+	if out.Posed != nil && out.Posed.Kind == resolution.PausePostRoll && !statusOffer(*out.Posed) && out.Posed.Ask.Audience != in.Attacker {
 		// R5, checked on this side of the seam too: an offer on a d20 is
-		// posed to its roller and to nobody else.
+		// posed to its roller and to nobody else. A held status's offer on
+		// the roll is asked of whoever the status names.
 		return nil, fmt.Errorf("attack: %w: the machine asked %q on %q's roll",
 			ErrInvalidWorld, out.Posed.Ask.Audience, in.Attacker)
 	}
@@ -490,6 +498,23 @@ func translateAttack(err error) error {
 	return translateResolution(err)
 }
 
+// holderNotHandedIn is err as [ErrInvalidSession] naming the holders it
+// misses, when err is the courier's refusal of an ending that must reach a
+// holder the call did not hand in ([resolution.ErrHolderNotHandedIn]); nil
+// otherwise. Every door hands the whole roster and names the sheetless
+// monsters it passed over, so a holder missing here is one the run does not
+// hold (a copy given in another run), or one passed over at a door whose
+// resolution entry cannot be told so: the run's invariant broke, not the
+// request. The courier's account (the status, its
+// link and its giver) rides as text (S2).
+func holderNotHandedIn(err error) error {
+	var missing *resolution.HolderNotHandedInError
+	if !errors.As(err, &missing) {
+		return nil
+	}
+	return fmt.Errorf("%w: holders not handed in: %s: %v", ErrInvalidSession, strings.Join(missing.Missing, ", "), err)
+}
+
 // translateResolution maps the resolution module's sentinels onto this
 // package's own.
 //
@@ -514,6 +539,9 @@ func translateAttack(err error) error {
 // mechanical: sentinels_test.go drives the refusals a caller can produce, and
 // translate_internal_test.go covers every arm below.
 func translateResolution(err error) error {
+	if invalid := holderNotHandedIn(err); invalid != nil {
+		return invalid
+	}
 	// A SHEET THIS PACKAGE COULD NOT READ IS THE CAUSE, whatever resolution
 	// was doing when it asked. The sheet seam (sheets.go) is consulted from
 	// inside a resolution — a cost's witnesses ask every member's sight — and
@@ -531,6 +559,12 @@ func translateResolution(err error) error {
 		return fmt.Errorf("%w: %v", ErrArmorInFight, err)
 	case errors.Is(err, resolution.ErrBadEquip):
 		return fmt.Errorf("%w: %v", ErrBadEquip, err)
+	case errors.Is(err, resolution.ErrCannotAct):
+		// Before ErrCannotPay, which wraps it: a payer a held status says
+		// cannot act is refused for the hold, not for an empty economy. The
+		// payer and the statuses ride along as text; the named refusal is
+		// built where the cast is known (Manager.resolve).
+		return fmt.Errorf("%w: %v", ErrCannotAct, err)
 	case errors.Is(err, resolution.ErrCannotPay):
 		// The PLAYER-FACING one, and the reason it is not folded in with the two
 		// below. An actor who spent what they had is a fact about the game, and
@@ -553,6 +587,12 @@ func translateResolution(err error) error {
 		return fmt.Errorf("%w: %v", ErrCannotActivate, err)
 	case errors.Is(err, resolution.ErrBadActivation):
 		return fmt.Errorf("%w: %v", ErrBadActivation, err)
+	case errors.Is(err, resolution.ErrCannotMove):
+		// The statuses path's "held" (a status the mover holds says it cannot
+		// move): the same refusal the encounter's CannotMoveError is on the
+		// legacy path, which read.go translates. Resolution names the mover
+		// and the statuses in its text only, so the text rides along.
+		return fmt.Errorf("%w: %v", ErrCannotMove, err)
 	case errors.Is(err, resolution.ErrOutOfRange):
 		// A target beyond what the action reaches is out of range on every
 		// verb (rpg-project#539): a cast's or a heal's range, a known creature
@@ -641,6 +681,7 @@ func rollSourceFor(source dnd5eEvents.RollSource) encounter.RollSource {
 	}
 	return encounter.RollSource{
 		Ref: ref, Name: source.Name, Label: source.Label, SourceID: source.SourceID,
+		Origin: originText(source.Origin),
 	}
 }
 
@@ -705,6 +746,7 @@ func encounterRollSourcesFor(sources []dnd5eEvents.RollSource) []encounter.RollS
 	for i, source := range sources {
 		mapped[i] = encounter.RollSource{
 			Name: source.Name, Label: source.Label, SourceID: source.SourceID,
+			Origin: originText(source.Origin),
 		}
 		if source.Ref != nil {
 			mapped[i].Ref = source.Ref.String()
@@ -727,6 +769,16 @@ func sessionDiceKeepFor(keep *encounter.DiceKeep) *DiceKeep {
 	}
 }
 
+// sessionRollSourceOf is one recorded source as the host is handed it, its
+// origin as kind and id ([originParts]).
+func sessionRollSourceOf(source encounter.RollSource) RollSource {
+	kind, id := originParts(source.Origin)
+	return RollSource{
+		Ref: source.Ref, Name: source.Name, Label: source.Label, SourceID: source.SourceID,
+		OriginKind: kind, OriginID: id,
+	}
+}
+
 func sessionRollSourcesFor(sources []encounter.RollSource) []RollSource {
 	if len(sources) == 0 {
 		return nil
@@ -734,9 +786,7 @@ func sessionRollSourcesFor(sources []encounter.RollSource) []RollSource {
 
 	mapped := make([]RollSource, len(sources))
 	for i, source := range sources {
-		mapped[i] = RollSource{
-			Ref: source.Ref, Name: source.Name, Label: source.Label, SourceID: source.SourceID,
-		}
+		mapped[i] = sessionRollSourceOf(source)
 	}
 	return mapped
 }
@@ -798,11 +848,8 @@ func sessionRollComponentFor(component encounter.RollComponent) RollComponent {
 		modifier = &value
 	}
 	return RollComponent{
-		Source: RollSource{
-			Ref: component.Source.Ref, Name: component.Source.Name,
-			Label: component.Source.Label, SourceID: component.Source.SourceID,
-		},
-		Dice: diceTraceFromEncounter(component.Dice), Modifier: modifier,
+		Source: sessionRollSourceOf(component.Source),
+		Dice:   diceTraceFromEncounter(component.Dice), Modifier: modifier,
 		SubtractDice: component.SubtractDice,
 	}
 }
@@ -823,10 +870,7 @@ func diceTraceFromEncounter(trace *encounter.DiceTrace) *DiceTrace {
 		for i, reroll := range trace.Rerolls {
 			clone.Rerolls[i] = DiceReroll{
 				DieIndex: reroll.DieIndex, Before: reroll.Before, After: reroll.After,
-				Source: RollSource{
-					Ref: reroll.Source.Ref, Name: reroll.Source.Name,
-					Label: reroll.Source.Label, SourceID: reroll.Source.SourceID,
-				},
+				Source: sessionRollSourceOf(reroll.Source),
 			}
 		}
 	}
@@ -868,18 +912,39 @@ func recordDamageComponents(in []dnd5eEvents.DamageComponent) []encounter.Damage
 // on a sheet nobody hands over.
 //
 // Load errors keep their inner reason as text so the host sees only this seam's
-// sentinel vocabulary.
-func (m *Manager) loadAttackSheet(ctx context.Context, attacker string) (*character.Character, error) {
+// sentinel vocabulary. The sheet reads its statuses over game ([playCharacter]).
+//
+// ITS OWN STATUSES ARE LOADED HERE TOO, strictly, as part of the one strict
+// load: a status the game will not load is the actor's sheet that cannot be
+// read ([ErrBadCharacter]), so Afford blocks every action but ending the turn
+// with that reason, rather than failing the panel at the first read that
+// meets it (a target's participation, an effect row).
+func (m *Manager) loadAttackSheet(ctx context.Context, attacker string, game *status.Game) (*character.Character, error) {
+	_, sheet, err := m.loadAttackRecord(ctx, attacker, game)
+	return sheet, err
+}
+
+// loadAttackRecord is [Manager.loadAttackSheet] with the stored record the
+// sheet was played from, for a caller that projects the same record.
+func (m *Manager) loadAttackRecord(
+	ctx context.Context, attacker string, game *status.Game,
+) (*character.Data, *character.Character, error) {
 	data, err := m.sheetsFor(nil).load(ctx, "attacker", attacker)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	if game == nil {
+		return nil, nil, fmt.Errorf("attacker %q: %w: no game to read their statuses by", attacker, ErrInvalidSession)
+	}
+	if _, err := game.LoadHeld(data.Statuses); err != nil {
+		return nil, nil, fmt.Errorf("attacker %q: %w: %v", attacker, ErrBadCharacter, err)
 	}
 
-	loaded, err := character.Load(ctx, data)
+	loaded, err := playCharacter(ctx, data, game)
 	if err != nil {
-		return nil, fmt.Errorf("attacker %q: %w: %v", attacker, ErrBadCharacter, err)
+		return nil, nil, fmt.Errorf("attacker %q: %w: %v", attacker, ErrBadCharacter, err)
 	}
-	return loaded, nil
+	return data, loaded, nil
 }
 
 type resolutionDependencyFailure struct {
@@ -895,6 +960,7 @@ type resolutionDependencyFailure struct {
 func (m *Manager) compileResolutionCast(
 	ctx context.Context,
 	data *SessionData,
+	game *status.Game,
 	roster []encounter.Member,
 	readied *character.Data,
 ) ([]resolution.Participant, []resolutionDependencyFailure) {
@@ -953,6 +1019,7 @@ func (m *Manager) compileResolutionCast(
 	// menu above needs — see [resolution.Preflight] for why it collects rather
 	// than stopping at the first.
 	preflight, err := resolution.Preflight(ctx, &resolution.PreflightInput{
+		Game:         game,
 		Participants: cast,
 		Roller:       &diceSeam{roller: m.dice},
 	})
@@ -982,6 +1049,11 @@ func (m *Manager) compileResolutionCast(
 // castFor gathers every member for a monster-driven strike. Player Attack
 // offers use compileResolutionCast instead so Afford can validate and retain
 // the exact raw snapshot selected execution consumes.
+//
+// Errors: [ErrNoSheet] for a rostered monster the session record holds no
+// sheet for, naming it, as compileResolutionCast refuses one: a cast with a
+// hole in it may be missing the very holder the strike reaches. A player
+// whose sheet cannot be read refuses with the store's error.
 func (m *Manager) castFor(
 	ctx context.Context, scope *writeScope, roster []encounter.Member, readied *character.Data,
 ) ([]resolution.Participant, error) {
@@ -996,7 +1068,7 @@ func (m *Manager) castFor(
 		if member.Kind == encounter.MemberKind(KindMonster) {
 			sheet, ok := npcs[id]
 			if !ok {
-				continue // content with no stored sheet contributes nothing
+				return nil, fmt.Errorf("member %q: %w", id, ErrNoSheet)
 			}
 			cast = append(cast, resolution.Participant{Monster: sheet})
 			continue
@@ -1018,4 +1090,30 @@ func (m *Manager) castFor(
 		cast = append(cast, resolution.Participant{Character: data})
 	}
 	return cast, nil
+}
+
+// newAction builds an action machine for a verb in scope: the one place a
+// verb's [resolution.ActionInput] is handed the scope's status chooser
+// ([Manager.statusChooser], decision Q7), so a monster's or an unseated
+// character's offer is answered and a seated player's pauses to ask them.
+//
+// A nil chooser would pause at every offer, a contest's save included, so no
+// verb builds an action without one: a verb building an action (attack, the
+// driven swing, cast, activate) calls this rather than [resolution.NewAction].
+//
+// Errors: whatever [resolution.NewAction] refuses.
+func (m *Manager) newAction(scope *writeScope, in *resolution.ActionInput) (resolution.Machine, error) {
+	in.Chooser = m.statusChooser(scope)
+	return resolution.NewAction(in)
+}
+
+// newActivation builds an activation machine for a verb in scope, handing it
+// the scope's status chooser exactly as [Manager.newAction] does. A verb
+// building an activation (activate, dash, disengage) calls this rather than
+// [resolution.NewActivation].
+//
+// Errors: whatever [resolution.NewActivation] refuses.
+func (m *Manager) newActivation(scope *writeScope, in *resolution.ActivationInput) (resolution.Machine, error) {
+	in.Chooser = m.statusChooser(scope)
+	return resolution.NewActivation(in)
 }

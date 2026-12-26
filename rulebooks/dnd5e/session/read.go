@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // loadEncounter is [encounter.LoadEncounter], the one call this package
@@ -135,6 +136,10 @@ func (m *Manager) rosterFrom(ctx context.Context, enc *encounter.Encounter, data
 	// Authorization is deliberately a separate pass. A caller who owns no
 	// seat must not learn whether another row is missing or corrupt, while a
 	// seated caller must still receive those integrity failures below.
+	game, err := m.statusesGame(ctx, data)
+	if err != nil {
+		return nil, fmt.Errorf("roster: %w", err)
+	}
 	characters := make(map[string]rosterCharacterRow)
 	seated := false
 	for _, member := range roster {
@@ -200,7 +205,7 @@ func (m *Manager) rosterFrom(ctx context.Context, enc *encounter.Encounter, data
 			if row.err != nil {
 				return nil, fmt.Errorf("roster: %w", row.err)
 			}
-			loaded, err := character.Load(ctx, row.data)
+			loaded, err := playCharacter(ctx, row.data, game)
 			if err != nil {
 				return nil, fmt.Errorf("roster: character %q: %w: %v", id, ErrBadCharacter, err)
 			}
@@ -210,11 +215,10 @@ func (m *Manager) rosterFrom(ctx context.Context, enc *encounter.Encounter, data
 			// every other player's row reads only what this viewer captured by
 			// sight, never the sheet.
 			if id == in.Member {
-				seenAs, seenErr := loaded.SeenAs()
+				shown, seenErr := ownShown(game, loaded)
 				if seenErr != nil {
 					return nil, fmt.Errorf("roster: character %q: %w: %v", id, ErrBadCharacter, seenErr)
 				}
-				shown := statusShownFrom(seenAs)
 				projected.StatusActivityRef, projected.StatusVisualRefs = shown.Activity, shown.Visuals
 			} else {
 				observed := observedPresentation[id]
@@ -1070,4 +1074,28 @@ func projectWatchZones(zones []encounter.WatchZone) []WatchZone {
 		out = append(out, WatchZone{Watcher: string(z.Watcher), Cells: z.Cells})
 	}
 	return out
+}
+
+// ownShown is what a player's body shows because of what they hold, read off
+// their own sheet: from their statuses ([status.ReadSheet]'s Seen).
+func ownShown(game *status.Game, sheet *character.Character) (encounter.StatusShown, error) {
+	read, err := characterStatuses(sheet, game)
+	if err != nil {
+		return encounter.StatusShown{}, err
+	}
+	return shownOf(read.read.Seen), nil
+}
+
+// shownOf is how a sheet's statuses say it is seen, as the encounter takes
+// it: the activity of the first of Body (the one that plays) and every Drawn
+// visual in order.
+func shownOf(seen status.Seen) encounter.StatusShown {
+	var shown encounter.StatusShown
+	if len(seen.Body) > 0 {
+		shown.Activity = seen.Body[0].Activity
+	}
+	for _, drawn := range seen.Drawn {
+		shown.Visuals = append(shown.Visuals, drawn.Visual)
+	}
+	return shown
 }

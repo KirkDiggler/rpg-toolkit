@@ -14,7 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec/readback"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
 
@@ -68,12 +67,13 @@ func newLieutenantScene(t *testing.T, compiled dungeonspec.Compiled) (*lieutenan
 	fighter.HitPoints, fighter.MaxHitPoints = 60, 60
 	s := &lieutenantScene{t: t, sessions: newFakeSessions(), enc: newFakeEncounters()}
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: &actCapture{}, Seats: newFakeSeats(),
+	characters := newFakeCharacters(fighter)
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
-		TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.enc, Characters: newFakeCharacters(fighter),
+		TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.enc, Characters: characters,
 	})
 	require.NoError(t, err)
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
 	return s, err
 }
 
@@ -114,7 +114,7 @@ func TestALieutenantIsLaunchedHoldingSecondWindAndItsCount(t *testing.T) {
 func TestTheRulesDescribeTheLieutenantsAbilityFromHisStoredSheet(t *testing.T) {
 	sheet := launchedLieutenant(t).sheet("lieutenant")
 
-	loaded, err := monstertraits.LoadMonster(context.Background(), sheet)
+	loaded, err := monster.Load(context.Background(), sheet)
 	require.NoError(t, err)
 	require.Equal(t, []string{"second-wind"}, loaded.Grants())
 	out, err := loaded.GrantedAbility(&monster.GrantedAbilityInput{Grant: "second-wind"})
@@ -149,7 +149,7 @@ func TestAFightLeavesTheLieutenantsSecondWindAlone(t *testing.T) {
 // Test 4. The content check accepts the site, and the read-back says the stat block's lets.
 func TestTheContentCheckAcceptsTheLieutenantSite(t *testing.T) {
 	compiled := compileSite(t, lieutenantSite(t))
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Empty(t, checked.Refusals)
 	require.Empty(t, checked.Items)
@@ -181,7 +181,7 @@ func TestTheContentCheckRefusesAStatBlockTheRulesCannotRun(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			compiled := compileSite(t, lieutenantVariant(t, c.from, c.to))
-			checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+			checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 			require.NoError(t, err)
 			require.Empty(t, checked.Refusals)
 			require.Empty(t, checked.Items)
@@ -230,7 +230,7 @@ func TestASiteWithNoLetsIsAsItWas(t *testing.T) {
 	require.NoError(t, err)
 	compiled := compileSite(t, raw)
 
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Empty(t, checked.Refusals)
 	require.Empty(t, checked.Items)

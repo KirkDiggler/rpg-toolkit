@@ -190,6 +190,14 @@ func TestTranslateResolutionLetsNoResolutionSentinelThrough(t *testing.T) {
 		// because inventing one would mean building a disagreement that does
 		// not exist.
 		{"an ability that said no", resolution.ErrActivationRefused, ErrCannotActivate},
+		// A step the statuses path refuses because a status the mover holds
+		// says it cannot move: the legacy path's encounter CannotMoveError,
+		// answered in the same word.
+		{"a mover a held status holds in place", resolution.ErrCannotMove, ErrCannotMove},
+		// A payment the statuses path refuses because a status the payer
+		// holds says it cannot act, wrapped in ErrCannotPay: the hold, not
+		// an empty economy.
+		{"a payer a held status keeps from acting", fmt.Errorf("%w: %w", resolution.ErrCannotPay, resolution.ErrCannotAct), ErrCannotAct},
 		// The ward carries no DC: a Sanctuary written before wards recorded
 		// their caster's spell save DC at cast refuses rather than reading as
 		// DC 0 (rpg-toolkit#1965). Bad stored data on the holder's sheet.

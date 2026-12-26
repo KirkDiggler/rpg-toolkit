@@ -14,6 +14,7 @@ package session_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -37,6 +38,18 @@ import (
 // its own dungeonspec testdata, read from the module this one depends on, so
 // there is one castle and not a copy.
 const castleFixture = "dungeonspec/testdata/world-builder-v4-castle.yaml"
+
+// castleWorld is the castle's world: its five statuses in the world's words
+// (rpg-project#1932: a site names its statuses and writes none of their
+// words, so the host's world holds them). marched-to-the-cells relocates
+// with the bare word; the castle's giving names the place.
+var castleWorld = map[string]json.RawMessage{
+	"marched-to-the-cells": json.RawMessage(`{"name":"Marched to the cells","when_given":["fade_out",{"words":"The guards march you to the cells."},{"rounds":5},"relocate","fade_in"]}`),
+	"warmed-up":            json.RawMessage(`{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`),
+	"feasted":              json.RawMessage(`{"name":"Feasted","changes":[{"max_hit_points":2}],"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`),
+	"prayed":               json.RawMessage(`{"name":"Prayed","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`),
+	"held":                 json.RawMessage(`{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"relocated"},{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"refused"}`),
+}
 
 // castleDice rolls its scripted d20s in order, then the last one forever,
 // and the lowest face of any other die.
@@ -104,15 +117,16 @@ func openTheGatehouseAs(alice *character.Data, d20s ...int) *gatehouse {
 		panic(err)
 	}
 	g := &gatehouse{sessions: newFakeSessions(), live: &actCapture{}}
-	g.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: g.live, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	characters := newFakeCharacters(alice)
+	g.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(g.live), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &castleDice{d20s: d20s}, TurnDriver: session.Driver(),
-		Sessions: g.sessions, Encounters: newFakeEncounters(), Characters: newFakeCharacters(alice),
+		Sessions: g.sessions, Encounters: newFakeEncounters(), Characters: characters,
 	})
 	if err != nil {
 		panic(err)
 	}
-	if _, err := g.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: "sess", Dungeon: &compiled, Party: []string{"alice"},
+	if _, err := hostLaunch(g.mgr, context.Background(), &session.LaunchInput{
+		Session: "sess", Dungeon: withWorld(&compiled, castleWorld), Party: []string{"alice"},
 	}); err != nil {
 		panic(err)
 	}

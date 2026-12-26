@@ -42,7 +42,7 @@ func (s *MonsterTurnTestSuite) bossSwingsAt(target trainTarget, roller interface
 		sc.Party = append(sc.Party, seatAt("ally", 11, 5))
 	}
 	chars := newFakeCharacters(sheets...)
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: roller, TurnDriver: firstInReach{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: chars,
@@ -56,7 +56,7 @@ func (s *MonsterTurnTestSuite) bossSwingsAt(target trainTarget, roller interface
 	s.Require().NoError(chars.SaveCharacter(ctx, seated))
 	s.encounters.byID["sess"].SightAreas = append(s.encounters.byID["sess"].SightAreas, encounter.SightAreaData{
 		ID: "cloud", SourceID: "fighter", Name: "Fog Cloud",
-		Center: encounter.PositionData{X: 9, Y: 4}, RadiusFeet: 10,
+		Cells: []encounter.PositionData{{X: 9, Y: 4}},
 	})
 	return mgr, chars, len(s.storyBeats(mgr, "fighter"))
 }
@@ -204,7 +204,7 @@ func (s *MonsterTurnTestSuite) TestARetaliationThatFellsTheAttackerIsToldBeforeT
 	before := len(s.storyBeats(mgr, "fighter"))
 
 	react := currentDeclaration(s.T(), mgr, "sess", "fighter", session.VerbReact)
-	_, err := mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "fighter", DeclarationID: react.ID, Answer: session.Take("thunder")})
+	_, err := mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "fighter", DeclarationID: react.ID, Answer: session.Take("wrath of the storm: thunder")})
 	s.Require().NoError(err)
 
 	var resumed []string

@@ -1,0 +1,14 @@
+# The world's list the site a-thing-gives-a-status-walk.yaml plays in: the words of every status it
+# names (rpg-project#1932: a site names a status and writes none of its words).
+statuses:
+  bulls-strength:
+    name: Bull's strength
+    changes:
+      - advantage: checks
+        when: { ability: strength }
+    when_given:
+      - fade_out
+      - words: Your arms feel like oak.
+      - fade_in
+    maintenance: [ { ends_on: rest } ]
+    again: refused

@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -35,16 +34,8 @@ func (s *tableScene) drink(member string, faces ...int) (*session.TableMoveOutpu
 // name: the one reader of a held status the status tests use.
 func (s *tableScene) holdsStatus(member, name string) int {
 	s.t.Helper()
-	view, err := loadedStatusView(s.t, s.chars, member)
-	require.NoError(s.t, err)
-	n := 0
-	for _, c := range view {
-		if c == name {
-			n++
-		}
-	}
-
-	return n
+	held := heldOf(s.t, s.mgr, "sess", member)
+	return titled(held.Rows, name)
 }
 
 // stepsOfKind is the table steps of one kind a member was told, in order.
@@ -77,7 +68,7 @@ func recordedStatus(t *testing.T, mgr *session.Manager, holder string) [][]strin
 			} `json:"result"`
 		}
 		require.NoError(t, json.Unmarshal(e.Fields, &body))
-		if body.Result.Kind == string(encounter.ResultConditionApplied) && body.Actor == holder {
+		if body.Result.Kind == string(encounter.ResultStatusGiven) && body.Actor == holder {
 			told := slices.Clone(e.Audience)
 			slices.Sort(told)
 			out = append(out, told)
@@ -149,18 +140,8 @@ func recordStepsOf(t *testing.T, s *tableScene, kind tableplay.StepKind) []table
 // status by the id the site declares it under.
 func (s *tableScene) guardHolds(member, status string) bool {
 	s.t.Helper()
-	for _, sheet := range s.sess.byID["sess"].NPCs {
-		if sheet.ID != member {
-			continue
-		}
-		for _, condition := range sheet.Conditions {
-			if strings.Contains(string(condition), status) {
-				return true
-			}
-		}
-	}
-
-	return false
+	held := heldOf(s.t, s.mgr, "sess", member)
+	return rowOf(held.Rows, status)
 }
 
 func TestAGuardWhoFailsHisDrinkIsGivenTheStatusToo(t *testing.T) {

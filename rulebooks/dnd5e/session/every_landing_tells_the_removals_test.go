@@ -5,7 +5,7 @@ package session_test
 
 import (
 	"context"
-	"os"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -17,6 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -36,7 +37,7 @@ func removalsInStory(t *testing.T, s *runWalkScene, member string, afterSeq uint
 	var out []removalTold
 	for _, b := range beatsNamed(storyBeatsAfter(t, s.mgr, "sess", member, afterSeq), encounter.BeatActivationResult) {
 		result, _ := b.Fields["result"].(map[string]any)
-		if kind, _ := result["kind"].(string); kind != string(encounter.ResultConditionRemoved) {
+		if kind, _ := result["kind"].(string); kind != string(encounter.ResultStatusEnded) {
 			continue
 		}
 		holder, _ := b.Fields["actor"].(string)
@@ -51,30 +52,48 @@ func removalsInStory(t *testing.T, s *runWalkScene, member string, afterSeq uint
 // sheet holds.
 func (s *runWalkScene) linkedHeld(id string) int {
 	s.t.Helper()
+	held := heldOf(s.t, s.mgr, "sess", id)
+	// On statuses a linked giving's piece is the status saved under
+	// its link.
 	n := 0
-	for _, c := range s.sheet(id).Conditions {
-		if strings.Contains(string(c), "linked-effects") {
+	for _, saved := range held.Saved {
+		if saved.Link != "" {
 			n++
 		}
 	}
 	return n
 }
 
-// withTheLines adds a status and the one line that gives it to the creature
-// spoken to, on the Skirmisher.
-func withTheLines(text, statuses, line string) string {
+// withTheLines adds the one line that gives a status to the creature spoken
+// to, on the Skirmisher, and the world's list holding the status's words
+// (statuses, entries under `statuses:`): a site writes none (rpg-project#1932).
+func withTheLines(text, statuses, line string) (string, map[string]json.RawMessage) {
 	text = strings.Replace(text, "      skirmisher:\n        faction: garrison\n",
 		"      skirmisher:\n        faction: garrison\n        options:\n          - use: the-lines\n", 1)
-	return text + "\nstatuses:\n" + statuses + "conversations:\n  the-lines:\n    lines:\n" + line
+	return text + "\nconversations:\n  the-lines:\n    lines:\n" + line, worldWords(worldAt + statuses)
+}
+
+// drivenDisengageEndings is what a driven Disengage that ends the holder's
+// Elusive is told as ending, in the one system the holder is read in: Elusive,
+// ended by the giving of disengaging; and over statuses, ruled kept, the
+// Disengaging the creature gave itself expiring at its turn's end, told with
+// the word "expired".
+func drivenDisengageEndings(t *testing.T, mgr *session.Manager, run, holder string) []removalTold {
+	t.Helper()
+	return []removalTold{
+		{Holder: holder, Name: "Elusive", Reason: givenEnding("disengaging").reason(t, mgr, run, holder)},
+		{Holder: holder, Name: "Disengaging", Reason: string(status.ReasonExpired)},
+	}
 }
 
 // A driven Disengage ends a status its creature holds: the removal its
 // activation carries is told to who sees the creature, once, by the status's
 // own name with its reason, and the creature's sheet no longer holds it.
 func TestADrivenDisengageThatEndsAStatusIsTold(t *testing.T) {
-	s := newRunWalkScene(t, withTheLines(runWalkSite(t),
-		"  elusive:\n    name: Elusive\n    maintenance: [ { ends_when_given: disengaging } ]\n    again: ignored\n",
-		"      - id: elusive-guard\n        say: Be elusive\n        success:\n          - say: Done.\n            apply_status: { status: elusive, to: spoken_to }\n"))
+	text, world := withTheLines(runWalkSite(t),
+		"  elusive:\n    name: Elusive\n    maintenance: [ { ends_when_given: disengaging } ]\n    again: refused\n",
+		"      - id: elusive-guard\n        say: Be elusive\n        success:\n          - say: Done.\n            apply_status: { status: elusive, to: spoken_to }\n")
+	s := newRunWalkScene(t, text, world)
 	_, err := speakAsOffered(context.Background(), s.mgr, &session.SpeakInput{
 		Session: "sess", Member: "alice", Target: "skirmisher", OptionID: "elusive-guard",
 	})
@@ -85,18 +104,18 @@ func TestADrivenDisengageThatEndsAStatusIsTold(t *testing.T) {
 	s.play(1)
 
 	require.Zero(t, s.linkedHeld("skirmisher"), "its sheet has lost the status (the reader that showed it held)")
-	require.Equal(t, []removalTold{{Holder: "skirmisher", Name: "Elusive", Reason: "given_disengaging"}},
+	require.Equal(t, drivenDisengageEndings(t, s.mgr, "sess", "skirmisher"),
 		removalsInStory(t, s, "alice", mark), "alice, who sees it, is told the status ended, once")
 }
 
 // A boundary that ends a status and closes the run on the same crossing: the
 // verb succeeds and the run is closed; nothing is told after the close.
 func TestABoundaryThatEndsAStatusAndTheRunLetsTheVerbSucceed(t *testing.T) {
-	text := withTheLines(runWalkSite(t),
+	text, world := withTheLines(runWalkSite(t),
 		"  fleeting:\n    name: Fleeting\n    maintenance: [ { ends_on: next turn } ]\n",
-		"      - id: fleeting-me\n        say: Make me fleeting\n        success:\n          - say: Done.\n            apply_status: { status: fleeting, to: speaker }\n") +
-		"endings:\n  - { id: held-out, when: { round: 2 } }\n"
-	s := newRunWalkScene(t, text)
+		"      - id: fleeting-me\n        say: Make me fleeting\n        success:\n          - say: Done.\n            apply_status: { status: fleeting, to: speaker }\n")
+	text += "endings:\n  - { id: held-out, when: { round: 2 } }\n"
+	s := newRunWalkScene(t, text, world)
 	_, err := speakAsOffered(context.Background(), s.mgr, &session.SpeakInput{
 		Session: "sess", Member: "alice", Target: "skirmisher", OptionID: "fleeting-me",
 	})
@@ -133,9 +152,9 @@ func TestADrivenDashImposesNoConditionSoNothingIsToldAsEnded(t *testing.T) {
 	text := strings.Replace(runWalkSite(t), "partyStart: { q: -8, r: 4 }", "partyStart: { q: 0, r: 4 }", 1)
 	text = strings.Replace(text, "      runner:\n        faction: garrison\n",
 		"      runner:\n        faction: garrison\n        options:\n          - use: the-lines\n", 1)
-	text += "\nstatuses:\n  hasty:\n    name: Hasty\n    maintenance: [ { ends_when_given: dashing } ]\n    again: ignored\n" +
-		"conversations:\n  the-lines:\n    lines:\n      - id: hasty-guard\n        say: Be hasty\n        success:\n          - say: Done.\n            apply_status: { status: hasty, to: spoken_to }\n"
-	s := newRunWalkScene(t, text)
+	world := worldWords(worldAt + "  hasty:\n    name: Hasty\n    maintenance: [ { ends_when_given: dashing } ]\n    again: refused\n")
+	text += "\nconversations:\n  the-lines:\n    lines:\n      - id: hasty-guard\n        say: Be hasty\n        success:\n          - say: Done.\n            apply_status: { status: hasty, to: spoken_to }\n"
+	s := newRunWalkScene(t, text, world)
 	_, err := speakAsOffered(context.Background(), s.mgr, &session.SpeakInput{
 		Session: "sess", Member: "alice", Target: "runner", OptionID: "hasty-guard",
 	})
@@ -168,32 +187,26 @@ func newWardedScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
 	require.NoError(t, err)
-	raw, err := os.ReadFile(landingEndedSitePath)
-	require.NoError(t, err)
-	text := string(raw)
-	for _, change := range [][2]string{
-		{"statuses:\n", "statuses:\n  warded:\n    name: Warded\n    maintenance: [ { ends_when_given: blade_ward } ]\n    again: ignored\n"},
-		{"    lines:\n", "    lines:\n      - id: warded-me\n        say: Make me warded\n        success:\n          - say: Done.\n            apply_status: { status: warded, to: speaker }\n"},
-	} {
-		require.Contains(t, text, change[0])
-		text = strings.Replace(text, change[0], change[1], 1)
-	}
+	text, world := editSiteAndWorld(t, landingEndedSitePath, []string{
+		"statuses:\n", "statuses:\n  warded:\n    name: Warded\n    maintenance: [ { ends_when_given: blade_ward } ]\n    again: refused\n",
+		"    lines:\n", "    lines:\n      - id: warded-me\n        say: Make me warded\n        success:\n          - say: Done.\n            apply_status: { status: warded, to: speaker }\n",
+	})
 	s.compiled, err = dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the site loads")
 	party := make([]string, 0, len(sheets))
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "warded-site", Dungeon: &s.compiled, Party: party,
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
+		Session: s.run, DungeonKey: "warded-site", Dungeon: withWorld(&s.compiled, world), Party: party,
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, s.chars, s.sess, s.run)
 	return s
 }
 
@@ -227,7 +240,7 @@ func TestACastThatEndsAStatusIsToldAndNotRefused(t *testing.T) {
 	// The cast's own result first, then the ending after the cast's own record.
 	told := []statusTell{
 		{Holder: "alice", Name: "Blade Ward"},
-		{Holder: "alice", Name: "Warded", Ended: true, Reason: "given_blade_ward"},
+		{Holder: "alice", Name: "Warded", Ended: true, Reason: givenEnding("blade_ward").reason(t, s.mgr, s.run, "alice")},
 	}
 	assert.Equal(t, told, s.storyTellsAfter("alice", aliceMark), "alice's story: the ward, then Warded ended, once")
 	assert.Equal(t, told, s.storyTellsAfter("bob", bobMark), "bob's story: the same")

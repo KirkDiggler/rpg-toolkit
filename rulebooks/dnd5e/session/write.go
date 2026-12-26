@@ -5,9 +5,7 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"slices"
 	"sort"
 	"time"
 
@@ -18,6 +16,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -267,6 +266,7 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 	if err != nil {
 		return nil, fmt.Errorf("join: %w", err)
 	}
+	scope.forgetGame()
 	if !everAdmitted[in.Member] {
 		if record, err = m.restOnFirstAdmission(ctx, scope, record); err != nil {
 			return nil, fmt.Errorf("join: %w", err)
@@ -283,7 +283,11 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 	// first admission the rest is already durable, so every failure from here
 	// through commit must carry scope.written in its SaveError rather than
 	// masquerade as a no-write refusal.
-	projected, err := projectCharacter(ctx, in.Member, record)
+	game, err := scope.game()
+	if err != nil {
+		return nil, fmt.Errorf("join: %w", saveErrorAfterWrites(scope, "", err))
+	}
+	projected, err := projectCharacter(ctx, in.Member, record, game)
 	if err != nil {
 		return nil, fmt.Errorf("join: %w", saveErrorAfterWrites(scope, "", err))
 	}
@@ -311,6 +315,10 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 	}
 
 	state := characterStateFrom(projected)
+	if state.Statuses, err = sheetStatusRows(game, record.Statuses); err != nil {
+		return nil, fmt.Errorf("join: %w", saveErrorAfterWrites(scope, "",
+			fmt.Errorf("character %q: %w: %v", in.Member, ErrBadCharacter, err)))
+	}
 
 	report, delivery, err := m.commit(ctx, scope)
 	if err != nil {
@@ -342,7 +350,8 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 // durable and names it in the verb's SaveError.
 //
 // Returns the rested record, ErrBadCharacter when the rest cannot be
-// resolved (resolution's own reason kept as text), or the store's SaveError.
+// resolved (resolution's own reason kept as text), ErrInvalidSession for a
+// holder not handed in, or the store's SaveError.
 func (m *Manager) restOnFirstAdmission(
 	ctx context.Context, scope *writeScope, record *character.Data,
 ) (*character.Data, error) {
@@ -350,11 +359,15 @@ func (m *Manager) restOnFirstAdmission(
 	// what another member's cast keeps up on the rester and breaks the
 	// rester's own concentration, so the run's other members go down beside
 	// them and every sheet the rest changed is saved.
-	others, err := m.othersOf(ctx, scope, m.sheetsFor(scope), &pendingSheets{}, record.ID, true)
+	others, err := m.othersOf(ctx, scope, m.sheetsFor(scope), &pendingSheets{}, record.ID)
 	if err != nil {
 		return nil, err
 	}
-	resolved, err := firstAdmissionRest(ctx, record, others)
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
+	resolved, err := firstAdmissionRest(ctx, record, others, game, placesOf(scope.data))
 	if err != nil {
 		return nil, err
 	}
@@ -366,6 +379,11 @@ func (m *Manager) restOnFirstAdmission(
 			return nil, err
 		}
 	}
+	// A place the rest changed is stored, and one whose ending emptied it closes its
+	// area (rpg-project#1932).
+	if err := scope.landPlacesClosing(resolved.DirtyPlaces, resolved.PlacesEnded); err != nil {
+		return nil, err
+	}
 	return resolved.Character, nil
 }
 
@@ -374,10 +392,24 @@ func (m *Manager) restOnFirstAdmission(
 // refuse a whole board before it writes anything, saves every party member's
 // later, still before the party is placed. others are every other holder the
 // rest can touch; the output's DirtyCharacters are the peers it changed.
+// places are the run's standing places ([placesOf]); the output's
+// DirtyPlaces are those it changed, for the caller to land. It names
+// nobody as not handed in: a joiner was never in this run, so nothing the
+// joiner holds reaches or was given by a holder Join passes over, and
+// Launch passes nobody over.
+//
+// Errors: [ErrInvalidSession] naming them for an ending that must reach a
+// holder not handed in ([holderNotHandedIn]: a copy from outside the run);
+// [ErrBadCharacter] for every other refusal of the rest.
 func firstAdmissionRest(
-	ctx context.Context, record *character.Data, others []resolution.Participant,
+	ctx context.Context, record *character.Data, others []resolution.Participant, game *status.Game,
+	places []resolution.Place,
 ) (*resolution.LongRestOutput, error) {
-	resolved, err := resolution.LongRest(ctx, &resolution.LongRestInput{Character: record, Others: others})
+	resolved, err := resolution.LongRest(ctx, &resolution.LongRestInput{Character: record, Others: others, Game: game,
+		Places: places})
+	if invalid := holderNotHandedIn(err); invalid != nil {
+		return nil, fmt.Errorf("character %q: long rest: %w", record.ID, invalid)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("character %q: %w: long rest: %v", record.ID, ErrBadCharacter, err)
 	}
@@ -745,6 +777,9 @@ func (m *Manager) Exit(ctx context.Context, in *ExitInput) (*ExitOutput, error) 
 		return nil, fmt.Errorf("exit: %w", translate(err))
 	}
 	if err := departed.save(ctx, m.sheetsFor(scope)); err != nil {
+		return nil, fmt.Errorf("exit: %w", err)
+	}
+	if err := departed.closePlaces(scope); err != nil {
 		return nil, fmt.Errorf("exit: %w", err)
 	}
 
@@ -1124,6 +1159,9 @@ func (s *writeScope) frozen() error {
 // and the sequence boundary separating what was already recorded from what this
 // verb records.
 type writeScope struct {
+	// heldTakes are the offers a check took, kept until the verb tells them
+	// ahead of the beat the check lands ([writeScope.holdTakes]).
+	heldTakes []statusTelling
 	// explorationSharing is each staged member's resolved discovery audience,
 	// written once by prepareExploration from the host's character
 	// configuration and read by joinInputFor. A missing entry is private.
@@ -1134,8 +1172,9 @@ type writeScope struct {
 	session   string
 	encounter string
 	data      *SessionData
-	enc       *encounter.Encounter
-	baseline  uint64
+
+	enc      *encounter.Encounter
+	baseline uint64
 
 	// committed is the commit cursor: the first record seq the verb's last
 	// landed commit did not hold, or 0 before any commit landed. A verb that
@@ -1191,23 +1230,18 @@ type writeScope struct {
 	// the report's text is never read back as an event.
 	sheetsWritten map[encounter.MemberID]bool
 
-	// npcConditionsBefore is a monster sheet's conditions as they stood
-	// before this verb first replaced that sheet, fingerprinted for
-	// comparison — recorded by [writeScope.replaceMonsterSheet], and only for
-	// the monsters this verb wrote, so a verb that touches no monster keys
-	// none. See [Manager.recheckChangedConditions].
-	npcConditionsBefore map[encounter.MemberID]string
+	// npcSheetsReplaced is every monster whose sheet this verb replaced —
+	// recorded by [writeScope.replaceMonsterSheet], and only for the
+	// monsters this verb wrote, so a verb that touches no monster keys none.
+	// See [Manager.recheckChangedConditions] and, for what changed on it for
+	// the creature's own machine, [Manager.landStatusChanges]
+	// (rpg-project#1656).
+	npcSheetsReplaced map[encounter.MemberID]bool
 
-	// npcConditionsStored is a monster sheet's stored conditions as they stood
-	// before this verb first replaced that sheet, kept to tell what changed on
-	// it for the creature's own machine ([Manager.landStatusChanges],
-	// rpg-project#1656). Only for the monsters this verb wrote.
-	npcConditionsStored map[encounter.MemberID][]json.RawMessage
-
-	// statusSeen is, per monster, the held list (what the status word reads)
-	// the creature has been told of in this verb: one pass per verb, across
-	// commits ([writeScope.noteStatusSeen]).
-	statusSeen map[encounter.MemberID]map[string]bool
+	// statusSeen is, per monster, the holdings (what the status word reads,
+	// copy by copy: [statusCopies]) the creature has been told of in this
+	// verb: one pass per verb, across commits ([writeScope.noteStatusSeen]).
+	statusSeen map[encounter.MemberID]map[string]heldCopy
 
 	// driver is THIS VERB's turn driver, resolved once by
 	// [Manager.resolveTurnDriver] before the world was loaded and read by
@@ -1338,26 +1372,24 @@ func (s *writeScope) noteWritten(aggregate string) {
 // replaceMonsterSheet puts a monster's changed sheet into the session record
 // and marks the record touched. The first time a verb replaces a given
 // monster's sheet, the conditions it held until then are fingerprinted, so
-// commit can tell whether this verb changed them. A sheet the record does not
-// hold is not added: only a member already placed can have been resolved.
-func (s *writeScope) replaceMonsterSheet(dirty *monster.Data) {
+// commit can tell whether this verb changed them.
+//
+// Errors: [ErrInvalidSession] for a sheet the record does not hold, naming
+// the monster. Only a monster the run holds can have been resolved, so a
+// changed sheet for any other is a broken run, refused rather than dropped:
+// a write nobody saves would be a change nobody sees. Nothing is replaced.
+func (s *writeScope) replaceMonsterSheet(dirty *monster.Data) error {
 	for i := range s.data.NPCs {
 		if s.data.NPCs[i].ID != dirty.ID {
 			continue
 		}
 		id := encounter.MemberID(dirty.ID)
-		if _, kept := s.npcConditionsStored[id]; !kept {
-			if s.npcConditionsStored == nil {
-				s.npcConditionsStored = make(map[encounter.MemberID][]json.RawMessage)
+		if !s.npcSheetsReplaced[id] {
+			if s.npcSheetsReplaced == nil {
+				s.npcSheetsReplaced = make(map[encounter.MemberID]bool)
 			}
-			s.npcConditionsStored[id] = slices.Clone(s.data.NPCs[i].Conditions)
-		}
-		if _, seen := s.npcConditionsBefore[id]; !seen {
-			if s.npcConditionsBefore == nil {
-				s.npcConditionsBefore = make(map[encounter.MemberID]string)
-			}
-			s.npcConditionsBefore[id] = conditionFingerprint(
-				seenConditions(s.data.NPCs[i].ID, s.data.NPCs[i].Conditions))
+			s.npcSheetsReplaced[id] = true
+			s.seeStatusesBefore(id, &s.data.NPCs[i])
 		}
 		s.data.NPCs[i] = *dirty
 		// The sheet changed: the verb's kept participation answer for it is
@@ -1365,8 +1397,10 @@ func (s *writeScope) replaceMonsterSheet(dirty *monster.Data) {
 		s.standing.memo.forget(dirty.ID)
 		s.standing.facts.forget(dirty.ID)
 		s.touched = true
-		return
+		return nil
 	}
+	return fmt.Errorf("changed sheet for monster %q, which the session record does not hold: %w",
+		dirty.ID, ErrInvalidSession)
 }
 
 // adopt makes the encounter a verb lent to a resolution the scope's world
@@ -1553,6 +1587,13 @@ func (m *Manager) commitPace(ctx context.Context, scope *writeScope) (SaveReport
 // final closes the act and, under the fence, marks the verb's save as landed
 // (checkpointFence.saved); a pace commit does neither.
 func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (SaveReport, DeliveryReport, error) {
+	// AN OFFER A CHECK TOOK INSIDE AN ENCOUNTER CALL ([checkSeam]) is told
+	// now, never dropped: the seam answers mid-call and cannot append to the
+	// encounter that called it ([writeScope.holdTakes]).
+	if err := scope.tellHeldTakes(); err != nil {
+		report := SaveReport{Written: append([]string(nil), scope.written...)}
+		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
+	}
 	// NO WAITING ROLL OUTLIVES WHAT IT ASKED ABOUT (rpg-project#989): each open
 	// check window is asked again of the encounter, and one that lost reach or
 	// sight settles now, kept, while one that can no longer land is closed with
@@ -1590,6 +1631,12 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 		}
 	}
 	m.absorbStatusChanges(scope)
+	// THE PLACES A MACHINE'S STATE OPENED OR CLOSED (rpg-project#1932),
+	// before the save: what is due lives on the live encounter only.
+	if err := m.landDuePlaces(ctx, scope); err != nil {
+		report := SaveReport{Written: append([]string(nil), scope.written...)}
+		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
+	}
 	if scope.enc.HasDueStatuses() {
 		report := SaveReport{Written: append([]string(nil), scope.written...)}
 		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "",
@@ -1926,7 +1973,7 @@ func (m *Manager) exitCombatIfPlayer(ctx context.Context, scope *writeScope, id 
 	if err != nil {
 		return err
 	}
-	sheet, err := character.Load(ctx, data)
+	sheet, err := scope.playCharacter(ctx, data)
 	if err != nil {
 		return fmt.Errorf("member %q: %w: %v", id, ErrBadCharacter, err)
 	}
@@ -2098,7 +2145,7 @@ func (m *Manager) settleOneFall(ctx context.Context, scope *writeScope, fallen s
 		if err != nil {
 			return err
 		}
-		paid, err := character.Load(ctx, data)
+		paid, err := scope.playCharacter(ctx, data)
 		if err != nil {
 			return fmt.Errorf("member %q: %w: %v", id, ErrBadCharacter, err)
 		}

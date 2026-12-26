@@ -1,0 +1,24 @@
+# The world's list the site a-status-gives-disadvantage-walk.yaml plays in: the words of every status it
+# names (rpg-project#1932: a site names a status and writes none of its words).
+statuses:
+  cursed:
+    name: Cursed
+    changes:
+      - disadvantage: checks
+        when: { ability: strength }
+      - disadvantage: attacks
+    maintenance: [ { ends_on: rest } ]
+    again: refused
+  marked:
+    name: Marked
+    changes:
+      - disadvantage: attacks against you
+    maintenance: [ { ends_on: rest } ]
+    again: refused
+  steady:
+    name: Steady
+    changes:
+      - advantage: checks
+        when: { ability: strength }
+    maintenance: [ { ends_on: rest } ]
+    again: refused

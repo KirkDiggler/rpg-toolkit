@@ -25,11 +25,13 @@ import (
 // at once, and a newcomer with no roster kind is refused by name.
 func TestAdoptKeepsTheWaitingReserveKinds(t *testing.T) {
 	ctx := context.Background()
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	characters := &strikeCharacters{byID: map[string]*character.Data{"fighter": strikeFixtureFighter("fighter")}}
+	sessions := &strikeSessions{byID: map[string]*SessionData{}}
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
-		Sessions:   &strikeSessions{byID: map[string]*SessionData{}},
+		Sessions:   sessions,
 		Encounters: &strikeEncounters{byID: map[string]*encounter.EncounterData{}},
-		Characters: &strikeCharacters{byID: map[string]*character.Data{"fighter": strikeFixtureFighter("fighter")}},
+		Characters: characters,
 	})
 	require.NoError(t, err)
 
@@ -51,6 +53,7 @@ func TestAdoptKeepsTheWaitingReserveKinds(t *testing.T) {
 		sc.Monsters = append(sc.Monsters, guard)
 	}
 	launchScene(t, mgr, sc)
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 
 	scope, err := mgr.openForChange(ctx, "attack", "sess")
 	require.NoError(t, err)

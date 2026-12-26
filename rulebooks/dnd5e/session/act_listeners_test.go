@@ -53,7 +53,7 @@ func (s *ReactWindowSuite) skeletonTaken(live session.ActStream) *session.Manage
 
 // skeletonWalking is a manager whose skeleton walks path, acts to live.
 func (s *ReactWindowSuite) skeletonWalking(live session.ActStream, path ...spatial.Position) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: live, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(live), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: &pathWalker{paths: map[string][]spatial.Position{"skel-1": path}, walked: map[string]bool{}},
 		Sessions:   s.sessions, Encounters: s.encounters, Characters: s.characters,

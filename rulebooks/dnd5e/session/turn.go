@@ -7,9 +7,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ClockKind names which kind of time a member is living in.
@@ -209,6 +210,10 @@ func (m *Manager) participantsFor(
 		return nil, translate(err)
 	}
 	names := rosterNames(roster)
+	game, err := m.statusesGame(ctx, data)
+	if err != nil {
+		return nil, err
+	}
 	kinds := make(map[string]encounter.MemberKind, len(roster))
 	for _, member := range roster {
 		kinds[string(member.ID)] = member.Kind
@@ -232,7 +237,7 @@ func (m *Manager) participantsFor(
 		}
 		view := participation.views[key]
 
-		concentrating, err := m.concentrating(ctx, kinds[key], key)
+		concentrating, err := m.concentrating(ctx, game, kinds[key], key)
 		if err != nil {
 			return nil, err
 		}
@@ -248,14 +253,11 @@ func (m *Manager) participantsFor(
 }
 
 // concentrating asks one member's own sheet whether it is holding a spell
-// together (R11).
-//
-// # The caster answers, and this seam does not go looking
-//
-// It calls [character.Character.Concentration] rather than scanning a stored
-// condition list for a ref it recognises. A second reader of that list would be
-// free to disagree with the first about what counts as holding a spell, and the
-// sheet is the one that actually knows.
+// together (R11). It is the one reader of that fact in this package, and it
+// reads the held rulebook [status.ConcentratingID] off the sheet. A cast's concentration is the courier's (given under the
+// cast's link, ended by a failed save, a drop to zero, a second
+// concentration or the cast's lasting ending); session reads it and decides
+// none of it.
 //
 // # Only players are asked
 //
@@ -271,7 +273,7 @@ func (m *Manager) participantsFor(
 // state rather than a defect. Any other failure is a repository that has
 // violated its contract, and refusing is what this verb already does with one.
 func (m *Manager) concentrating(
-	ctx context.Context, kind encounter.MemberKind, member string,
+	ctx context.Context, game *status.Game, kind encounter.MemberKind, member string,
 ) (bool, error) {
 	if kind != encounter.MemberKind(KindPlayer) {
 		return false, nil
@@ -284,17 +286,7 @@ func (m *Manager) concentrating(
 		}
 		return false, err
 	}
-
-	loaded, err := character.Load(ctx, data)
-	if err != nil {
-		return false, fmt.Errorf("turn: character %q: %w: %v", member, ErrBadCharacter, err)
-	}
-
-	view, err := loaded.Concentration()
-	if err != nil {
-		return false, fmt.Errorf("turn: character %q: %w: %v", member, ErrBadCharacter, err)
-	}
-	return view.Held, nil
+	return slices.ContainsFunc(data.Statuses, func(d status.Data) bool { return d.ID == status.ConcentratingID }), nil
 }
 
 // EndTurnInput ends one member's turn in the fight they are in.

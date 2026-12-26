@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -13,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -72,6 +74,10 @@ func (s moverSeam) Move(
 	// a second copy fetched behind its back (see [writeScope.walker]).
 	cast := s.m.walkCast(ctx, s.scope, roster)
 	kind := moverKind(roster, step.Mover)
+	game, err := s.scope.game()
+	if err != nil {
+		return fmt.Errorf("move: %w", err)
+	}
 
 	machine, err := resolution.NewMovement(&resolution.MovementInput{
 		Mover:     step.Mover,
@@ -83,9 +89,14 @@ func (s moverSeam) Move(
 			enc:        enc,
 			mover:      step.Mover,
 			sheets:     sheetsByID(cast),
+			game:       game,
 			askPlayers: kind == string(KindMonster),
 		},
 		Roller: &diceSeam{roller: s.m.dice},
+		// WHO ANSWERS A STATUS'S OFFER the step's hearing makes (a cleric's
+		// Warding Flare, a second reaction): a seated player's pauses the
+		// walk, anyone else's is taken ([Manager.statusChooser]).
+		Chooser: s.m.statusChooser(s.scope),
 		// THE ONE THING THIS SEAM ADDS TO THE STEP. The composition below
 		// knows the creature did not choose to move and says so; the machine
 		// above knows what an opportunity attack is.
@@ -95,15 +106,20 @@ func (s moverSeam) Move(
 		return fmt.Errorf("move: mover %q: %w: %v", step.Mover, ErrInvalidWorld, err)
 	}
 
-	out, err := resolution.Resolve(ctx, s.m.resolutionInput(ctx, s.scope, resolutionAsk{
+	out, err := s.m.resolve(ctx, s.scope, resolutionAsk{
 		// THE VERB'S OWN ENCOUNTER, lent, post-step (rpg-project#753, T12).
 		Live:         enc,
 		Participants: cast,
 		// NO COST. A step is not a declared action; a reaction taken during
 		// it is charged by resolution at the one door as it is taken.
 		Machine: machine,
-	}))
+	})
 	if err != nil {
+		if errors.Is(err, resolution.ErrCannotMove) {
+			if held := s.heldMover(ctx, cast, string(step.Mover)); held != nil {
+				return held
+			}
+		}
 		return fmt.Errorf("move: %w", translateResolution(err))
 	}
 
@@ -236,6 +252,48 @@ type castSheets struct {
 	monster   *monster.Data
 }
 
+// heldMover is the statuses path's refused step told the way the legacy
+// path's is ([CannotMoveError], naming what holds the mover): the names are
+// the rulebook's answer for the mover's held statuses
+// ([status.SheetRead.Cannot] for moving), read from the cast that was
+// refused. Nil when the mover is read from its conditions or cannot be read,
+// so the refusal is translated as it came.
+func (s moverSeam) heldMover(ctx context.Context, cast []resolution.Participant, mover string) error {
+	reads, ok := castHeldReads(ctx, s.scope, cast, mover)
+	if !ok {
+		return nil
+	}
+	return &CannotMoveError{Member: mover, HeldBy: reads.cannotMove}
+}
+
+// castHeldReads is what member's held statuses take away
+// ([statusSheet.heldReads]), read from the cast a call was refused with, for
+// telling a statuses-path refusal by the names the legacy path tells it with.
+// ok is false when the verb has no game, member is not in the cast, or
+// cannot be read: the refusal is then translated as it came.
+func castHeldReads(
+	ctx context.Context, scope *writeScope, cast []resolution.Participant, member string,
+) (heldReads, bool) {
+	game, err := scope.game()
+	if err != nil || game == nil {
+		return heldReads{}, false
+	}
+	for _, p := range cast {
+		switch {
+		case p.Character != nil && p.Character.ID == member:
+		case p.Monster != nil && p.Monster.ID == member:
+		default:
+			continue
+		}
+		read, err := participantStatuses(ctx, p, game)
+		if err != nil || read == nil {
+			return heldReads{}, false
+		}
+		return read.heldReads(), true
+	}
+	return heldReads{}, false
+}
+
 // sheetsByID indexes the cast this call already gathered, so answering a
 // reactor costs no second repository read. The cast IS the load: castFor
 // fetched every member's sheet a moment ago, and fetching one again to compile
@@ -282,6 +340,10 @@ type reactionAttacks struct {
 
 	// sheets is the cast, indexed. See [sheetsByID].
 	sheets map[string]castSheets
+
+	// game is the verb's, which a reactor's sheet reads its statuses over
+	// ([playCharacter]).
+	game *status.Game
 
 	// askPlayers turns a player reactor's swing into a QUESTION: a character
 	// who passes every gate below is answered [resolution.ReactionAsk], and
@@ -356,7 +418,7 @@ func (r *reactionAttacks) meleeAttackFor(
 		return combatActions.Definition{}, false
 	}
 
-	loaded, err := character.Load(r.ctx, sheets.character)
+	loaded, err := playCharacter(r.ctx, sheets.character, r.game)
 	if err != nil {
 		// A sheet that will not reconstitute cannot swing. It is not this
 		// capability's business to fail the walk over it: the same sheet is in

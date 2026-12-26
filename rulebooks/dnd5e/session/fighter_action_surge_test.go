@@ -65,8 +65,8 @@ func newSurgeScene(t *testing.T, alice *character.Data, inFight bool) *surgeScen
 		t: t, sessions: newFakeSessions(), encounters: newFakeEncounters(),
 		characters: newFakeCharacters(armedFighter("alice"), armedFighter("bob")), stream: &actCapture{},
 	}
-	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.stream, Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
@@ -77,6 +77,7 @@ func newSurgeScene(t *testing.T, alice *character.Data, inFight bool) *surgeScen
 	// A launch is a long rest; her own level-2 sheet goes down after it, as a
 	// rejoin's sheet does in rest_test.go.
 	s.characters.byID["alice"] = alice
+	lookAgainOnStatuses(t, mgr, s.characters, s.sessions, testSession)
 	if inFight {
 		authorTurnClock(t, s.encounters, testSession, duelClock, 0)
 	}

@@ -21,7 +21,7 @@ import (
 // beat that tells a client to look again, and the held rows the refreshed
 // testimony yields (held_effects_test.go).
 
-const dodging = "dnd5e:conditions:dodging"
+const dodging = "dnd5e:statuses:dodging"
 
 // dodge has alice take the Dodge action.
 func dodge(t *testing.T, mgr *session.Manager) {
@@ -46,7 +46,7 @@ func TestConditionEndingRefreshesWatchers(t *testing.T) {
 	turn, err := mgr.Turn(context.Background(), &session.TurnInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
 	require.Equal(t, "alice", turn.Active, "precondition: the round came back to alice")
-	require.NotContains(t, storedConditionRefs(t, chars, "alice"), dodging, "precondition: the dodge ended")
+	require.NotContains(t, storedConditionRefs(t, mgr, "sess", chars, "alice"), dodging, "precondition: the dodge ended")
 
 	require.Greater(t, sightedNaming(t, mgr, "skeleton", "alice"), before,
 		"the watcher is told to look at alice again when her dodge ends")

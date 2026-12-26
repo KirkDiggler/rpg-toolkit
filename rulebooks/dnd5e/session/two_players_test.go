@@ -95,10 +95,11 @@ func (s *TwoPlayersTestSuite) SetupTest() {
 	barbarian := armedBarbarian("barbarian")
 	barbarian.HitPoints, barbarian.MaxHitPoints = 100, 100
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := newFakeCharacters(fighter, barbarian)
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: s.sessions, Encounters: s.encounters,
-		Characters: newFakeCharacters(fighter, barbarian),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
@@ -307,10 +308,11 @@ func TestDrivenKillingBlowDissolvesCleanlyWithTwoPlayers(t *testing.T) {
 	barbarian := armedBarbarian("barbarian")
 	barbarian.HitPoints, barbarian.MaxHitPoints = 8, 8
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := newFakeCharacters(fighter, barbarian)
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: sessions, Encounters: encounters,
-		Characters: newFakeCharacters(fighter, barbarian),
+		Characters: characters,
 	})
 	require.NoError(t, err)
 
@@ -318,6 +320,7 @@ func TestDrivenKillingBlowDissolvesCleanlyWithTwoPlayers(t *testing.T) {
 	sc := tombWith(12, 6, skeletonAt("skel-1", 2, 0))
 	sc.Party = append(sc.Party, seatAt("barbarian", 1, 0))
 	spawned := launchScene(t, mgr, sc)
+	lookAgainLive(t, mgr, characters, sessions, "sess")
 	require.Len(t, spawned.Formed, 1)
 	require.Equal(t, []string{"barbarian", "fighter", "skel-1"}, spawned.Formed[0].Order,
 		"same tie-break as TestTwoPlayersOneSession's own — barbarian sorts first")

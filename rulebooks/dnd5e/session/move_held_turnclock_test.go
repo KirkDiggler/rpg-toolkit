@@ -28,9 +28,10 @@ import (
 func TestAHeldCrossingOnTheTurnClockPaysNoMovement(t *testing.T) {
 	ctx := context.Background()
 	characters := newFakeCharacters(armedFighter("alice"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: newFakeSeats(),
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: characters,
 	})
 	require.NoError(t, err)
@@ -55,6 +56,7 @@ func TestAHeldCrossingOnTheTurnClockPaysNoMovement(t *testing.T) {
 		Monsters: []dungeonspec.MonsterPlacement{skeleton},
 	})
 	require.NotEmpty(t, launched.Formed, "precondition: arriving in plain sight starts a fight")
+	lookAgainLive(t, mgr, characters, sessions, "sess")
 	turn, err := mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
 	require.Equal(t, "alice", turn.Active, "precondition: alice's turn")

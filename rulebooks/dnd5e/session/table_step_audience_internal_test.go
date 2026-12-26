@@ -27,7 +27,7 @@ func TestANarrowedTableStepReachesOnlyItsSeat(t *testing.T) {
 	characters := &strikeCharacters{byID: map[string]*character.Data{
 		"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
 	}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: &stabilizationStream{}, Seats: newFakeSeats(),
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(&stabilizationStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &scriptedDice{rolls: []int{10, 12}}, TurnDriver: Pass{},
 		Sessions: sessions, Encounters: encounters, Characters: characters,
@@ -37,6 +37,7 @@ func TestANarrowedTableStepReachesOnlyItsSeat(t *testing.T) {
 		Field: encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 8, 8)}},
 		Party: []sceneSeat{seatAt("alice", 1, 0), seatAt("bob", 1, 3)},
 	})
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 
 	step := func(told ...encounter.MemberID) {
 		data, err := json.Marshal(map[string]any{"kind": "sat", "seat": "bob", "view": map[string]any{}})

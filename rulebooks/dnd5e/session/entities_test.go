@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -13,12 +12,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // EntitiesTestSuite covers loading a character through the host's repository:
@@ -37,13 +36,14 @@ func (s *EntitiesTestSuite) SetupTest() {
 	s.sessions = newFakeSessions()
 	s.encounters = newFakeEncounters()
 	s.characters = testCharacters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
 
 	launchScene(s.T(), mgr, hexWorld())
+	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
 }
 
 func (s *EntitiesTestSuite) SetupSubTest() { s.SetupTest() }
@@ -183,7 +183,7 @@ func (s *EntitiesTestSuite) TestSpawnedContentIsNeverLookedUpAsACharacter() {
 	// A run of its own, launched with the monster on its board: the suite's
 	// run already seats alice, and a character sits in one run at a time.
 	characters := testCharacters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: characters,
 	})
 	s.Require().NoError(err)
@@ -192,7 +192,7 @@ func (s *EntitiesTestSuite) TestSpawnedContentIsNeverLookedUpAsACharacter() {
 
 	sc := hexWorld()
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("ogre-7", refs.Monsters.Skeleton().String(), 3, 2)}
-	out, err := mgr.Launch(context.Background(), sceneInput(sc))
+	out, err := hostLaunch(mgr, context.Background(), sceneInput(sc))
 	s.Require().NoError(err, "content that lives in code needs no stored sheet")
 	var ogre *session.Member
 	for i := range out.Members {
@@ -252,7 +252,7 @@ func (s *EntitiesTestSuite) TestEveryPlayerJoinConsultsTheRepository() {
 // violation rather than the absence: a store that returns (nil, nil) is broken,
 // and guessing in either direction is worse than saying so.
 func (s *EntitiesTestSuite) TestARepositoryReportingSuccessWithNoDataIsRejected() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: &nilDataCharacters{},
 	})
@@ -265,47 +265,6 @@ func (s *EntitiesTestSuite) TestARepositoryReportingSuccessWithNoDataIsRejected(
 	s.Require().Error(err)
 	s.ErrorIs(err, session.ErrBadRepository)
 	s.NotErrorIs(err, session.ErrNoCharacter, "broken is not the same as absent")
-}
-
-// TestARejoinPastACorruptConditionIsRefused pins that a NON-FIRST Join is as
-// strict as a first one.
-//
-// First admission is strict because it writes the rested sheet. A rejoin
-// performs no rest and no character save, and it used to project leniently —
-// dropping a condition it could not parse — on the premise that nothing wrote
-// back. That premise is gone: Join copies the projected AC and facts onto the
-// member, so the projection now refuses (rpg-toolkit#1968), and the record is
-// left exactly as the host stored it.
-func (s *EntitiesTestSuite) TestARejoinPastACorruptConditionIsRefused() {
-	clean := dwarfCharacter("corrupt-one")
-	s.characters.byID[clean.ID] = clean
-	_, err := s.mgr.Join(context.Background(), &session.JoinInput{
-		Session: "sess", Member: "corrupt-one", Position: hexCell(3, 2),
-	})
-	s.Require().NoError(err)
-	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime,
-		Session: "sess", Member: "corrupt-one",
-	})
-	s.Require().NoError(err)
-
-	corrupt := dwarfCharacter("corrupt-one")
-	corrupt.Conditions = []json.RawMessage{json.RawMessage(`{"ref":"nonsense","x":`)}
-	s.characters.byID[corrupt.ID] = corrupt
-	beforeSaves := s.characters.saves
-
-	out, err := s.mgr.Join(context.Background(), &session.JoinInput{
-		Session: "sess", Member: "corrupt-one", Position: hexCell(3, 2),
-	})
-
-	s.Require().ErrorIs(err, session.ErrBadCharacter, "a rejoin refuses what a first Join refuses")
-	s.Contains(err.Error(), `"ref":"nonsense"`, "and names the condition it could not read")
-	s.Nil(out)
-	s.Equal(beforeSaves, s.characters.saves, "a refused rejoin writes no sheet")
-	// The blob is not valid JSON, so the record cannot be marshalled to
-	// compare; the store still holding the very record seeded, with its bytes,
-	// is the same claim.
-	s.Same(corrupt, s.characters.byID[corrupt.ID], "the stored record is untouched")
-	s.Equal(`{"ref":"nonsense","x":`, string(s.characters.byID[corrupt.ID].Conditions[0]))
 }
 
 // nilDataCharacters violates the repository contract by reporting success with
@@ -323,14 +282,14 @@ func TestEntitiesSuite(t *testing.T) { suite.Run(t, new(EntitiesTestSuite)) }
 // benchManager builds a fresh, launched session for one benchmark iteration.
 func benchManager(b *testing.B) *session.Manager {
 	b.Helper()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
 		Characters: testCharacters(),
 	})
 	if err != nil {
 		b.Fatalf("manager: %v", err)
 	}
-	if _, err := mgr.Launch(context.Background(), sceneInput(hexWorld())); err != nil {
+	if _, err := hostLaunch(mgr, context.Background(), sceneInput(hexWorld())); err != nil {
 		b.Fatalf("launch: %v", err)
 	}
 	return mgr
@@ -382,14 +341,8 @@ func (s *EntitiesTestSuite) TestAMonksUnarmoredDefenseReachesTheJoinedAC() {
 		abilities.WIS: 14, // +2
 		abilities.CHA: 8,
 	}
-	ud := conditions.NewUnarmoredDefenseCondition(conditions.UnarmoredDefenseInput{
-		MemberID: "bob",
-		Type:     conditions.UnarmoredDefenseMonk,
-		Source:   "dnd5e:classes:monk",
-	})
-	raw, err := ud.ToJSON()
-	s.Require().NoError(err)
-	monk.Conditions = []json.RawMessage{raw}
+	// The monk's variant: Wisdom added, lost with a shield.
+	monk.Statuses = append(monk.Statuses, status.Data{ID: "unarmored_defense", With: map[string]any{"mod": "wis_mod", "with_shield": "no"}})
 
 	s.characters.byID["bob"] = monk
 

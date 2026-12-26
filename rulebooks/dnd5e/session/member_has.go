@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // member_has.go is THE SESSION TELLS THE SCENE WHAT A MEMBER HAS
@@ -40,13 +41,13 @@ import (
 // the verb is refused, naming whose sheet, rather than quietly offering them
 // fewer lines for a reason nobody is told.
 func hasKeys(
-	ctx context.Context, sheets sheetStore, enc *encounter.Encounter, siteKey, member string,
+	ctx context.Context, sheets sheetStore, enc *encounter.Encounter, siteKey, member string, game *status.Game,
 ) ([]encounter.HasKey, error) {
 	required := enc.HasRequirements()
 	if len(required) == 0 {
 		return nil, nil
 	}
-	holder, err := readMemberSheet(ctx, sheets, enc, member)
+	holder, err := readMemberSheet(ctx, sheets, enc, member, game)
 	if err != nil || holder.sheet == nil {
 		return nil, err
 	}
@@ -86,7 +87,7 @@ type memberSheet struct {
 // question about what a member carries goes through, so a line's `has` and a
 // lock's key cannot disagree about who holds a thing.
 func readMemberSheet(
-	ctx context.Context, sheets sheetStore, enc *encounter.Encounter, member string,
+	ctx context.Context, sheets sheetStore, enc *encounter.Encounter, member string, game *status.Game,
 ) (memberSheet, error) {
 	data, err := sheets.load(ctx, "member", member)
 	if err != nil {
@@ -95,7 +96,7 @@ func readMemberSheet(
 		}
 		return memberSheet{}, fmt.Errorf("what %q has cannot be read: %w", member, err)
 	}
-	sheet, err := character.Load(ctx, data)
+	sheet, err := playCharacter(ctx, data, game)
 	if err != nil {
 		return memberSheet{}, fmt.Errorf("what %q has cannot be read: %w: %v", member, ErrBadCharacter, err)
 	}
@@ -177,5 +178,9 @@ func isPlayerMember(enc *encounter.Encounter, member string) bool {
 // scopeHasKeys is [hasKeys] for a verb: read through the verb's own sheet
 // store, so a thing given earlier in the same verb is seen.
 func (m *Manager) scopeHasKeys(ctx context.Context, scope *writeScope, member string) ([]encounter.HasKey, error) {
-	return hasKeys(ctx, m.sheetsFor(scope), scope.enc, scope.data.Dungeon, member)
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
+	return hasKeys(ctx, m.sheetsFor(scope), scope.enc, scope.data.Dungeon, member, game)
 }

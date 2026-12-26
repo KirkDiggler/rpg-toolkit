@@ -15,6 +15,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -38,7 +39,7 @@ func (m *Manager) newTableChecker(scope *writeScope, sheets sheetStore, held *pe
 	return &tableChecker{
 		scope: scope, sheets: sheets, held: held, dice: dice,
 		others: func(ctx context.Context, roller string) ([]resolution.Participant, error) {
-			return m.othersOf(ctx, scope, sheets, held, roller, true)
+			return m.othersOf(ctx, scope, sheets, held, roller)
 		},
 	}
 }
@@ -77,6 +78,12 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *skillAsk) (*tableplay.
 		}
 		roll.Character = record
 	}
+	game, err := c.scope.game()
+	if err != nil {
+		return nil, err
+	}
+	roll.Game = game
+	roll.Places = placesOf(c.scope.data)
 	out, err := resolution.RollSkill(ctx, roll)
 	if err != nil {
 		return nil, translateCheck(in.Member, err)
@@ -89,7 +96,12 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *skillAsk) (*tableplay.
 		c.held.hold(dirty)
 	}
 	for _, dirty := range out.DirtyMonsters {
-		c.scope.replaceMonsterSheet(dirty)
+		if err := c.scope.replaceMonsterSheet(dirty); err != nil {
+			return nil, err
+		}
+	}
+	if err := c.scope.landPlacesClosing(out.DirtyPlaces, out.PlacesEnded); err != nil {
+		return nil, err
 	}
 
 	return scoreOf(out)
@@ -126,6 +138,12 @@ func (c *tableChecker) RollSave(ctx context.Context, in *saveAsk) (*tableplay.Sc
 		}
 		roll.Character = record
 	}
+	game, err := c.scope.game()
+	if err != nil {
+		return nil, err
+	}
+	roll.Game = game
+	roll.Places = placesOf(c.scope.data)
 	out, err := resolution.RollSave(ctx, roll)
 	if err != nil {
 		return nil, translateCheck(in.Member, err)
@@ -134,7 +152,12 @@ func (c *tableChecker) RollSave(ctx context.Context, in *saveAsk) (*tableplay.Sc
 		c.held.hold(dirty)
 	}
 	for _, dirty := range out.DirtyMonsters {
-		c.scope.replaceMonsterSheet(dirty)
+		if err := c.scope.replaceMonsterSheet(dirty); err != nil {
+			return nil, err
+		}
+	}
+	if err := c.scope.landPlacesClosing(out.DirtyPlaces, out.PlacesEnded); err != nil {
+		return nil, err
 	}
 	raw, err := json.Marshal(rollCalculationFor(out.Calculation))
 	if err != nil {
@@ -180,17 +203,22 @@ func (c *tableChecker) Worsen(ctx context.Context, in *worsenAsk) (*tableplay.Sc
 	return scoreOf(out)
 }
 
-// Passive is a seat's passive Perception: a guard's from its stored stat block,
-// a character's from its sheet.
+// Passive is a seat's passive Perception: a guard's from its stored stat
+// block, a character's from its sheet, each as its statuses leave it.
 func (c *tableChecker) Passive(ctx context.Context, member string) (int, error) {
+	game, err := c.scope.game()
+	if err != nil {
+		return 0, err
+	}
 	if sheet, ok := npcSheet(c.scope.data, member); ok {
-		return sheet.Senses.PassivePerception, nil
+		reads, err := monsterHeldReads(ctx, member, sheet, game)
+		return reads.passive, err
 	}
 	record, err := c.held.load(ctx, c.sheets, "table seat", member)
 	if err != nil {
 		return 0, err
 	}
-	passive, _, err := characterSheetReads(ctx, member, record)
+	passive, _, err := characterSheetReads(ctx, member, record, game)
 
 	return passive, err
 }
@@ -210,7 +238,13 @@ func scoreOf(out *resolution.SkillRollOutput) (*tableplay.Score, error) {
 
 // translateCheck tells a refused roll in this package's words, with no inner
 // sentinel reachable.
+//
+// A holder the roll had to reach and was not handed in is the run's broken
+// invariant, named as every seam names it ([holderNotHandedIn]).
 func translateCheck(member string, err error) error {
+	if invalid := holderNotHandedIn(err); invalid != nil {
+		return fmt.Errorf("a roll for %s: %w", member, invalid)
+	}
 	return fmt.Errorf("%w: a roll for %s was refused: %v", ErrInvalidSession, member, err)
 }
 
@@ -281,6 +315,13 @@ func eventsSourceFrom(source encounter.RollSource) (dnd5eEvents.RollSource, erro
 			return out, err
 		}
 		out.Ref = ref
+	}
+	if source.Origin != "" {
+		origin, err := status.ParseOrigin(source.Origin)
+		if err != nil {
+			return out, err
+		}
+		out.Origin = origin
 	}
 
 	return out, nil

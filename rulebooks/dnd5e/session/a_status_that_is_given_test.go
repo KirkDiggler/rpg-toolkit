@@ -31,14 +31,21 @@ const (
 // newGivenScene launches the site for the sheets given, in free roam.
 func newGivenScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	t.Helper()
+	return launchGivenScene(t, sheets...)
+}
+
+// launchGivenScene is [newGivenScene], every sheet read from its
+// statuses (the only path since the flip).
+func launchGivenScene(t *testing.T, sheets ...*character.Data) *statusScene {
+	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
 		acts:        &actCapture{}, d20: &queueDice{},
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
@@ -51,8 +58,8 @@ func newGivenScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "given-site", Dungeon: &s.compiled, Party: party,
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
+		Session: s.run, DungeonKey: "given-site", Dungeon: withWorld(&s.compiled, worldFile(statusGivenSitePath)), Party: party,
 	})
 	require.NoError(t, err)
 	return s
@@ -68,7 +75,7 @@ func (s *statusScene) toldGiven(member string) []given {
 	var out []given
 	for _, b := range beatsNamed(storyBeats(s.t, s.mgr, s.run, member), encounter.BeatActivationResult) {
 		result, _ := b.Fields["result"].(map[string]any)
-		if kind, _ := result["kind"].(string); kind != string(encounter.ResultConditionApplied) {
+		if kind, _ := result["kind"].(string); kind != string(encounter.ResultStatusGiven) {
 			continue
 		}
 		holder, _ := b.Fields["actor"].(string)
@@ -99,7 +106,7 @@ func (s *statusScene) recordGiven() []recordedGiven {
 			} `json:"result"`
 		}
 		require.NoError(s.t, json.Unmarshal(e.Fields, &body))
-		if body.Result.Kind != string(encounter.ResultConditionApplied) {
+		if body.Result.Kind != string(encounter.ResultStatusGiven) {
 			continue
 		}
 		out = append(out, recordedGiven{
@@ -233,8 +240,8 @@ func TestAUseRefusedAheadBecauseTheStatusIsHeldTellsNothingMore(t *testing.T) {
 
 	_, err := s.tryActivate("alice", s.rowsNamed("alice", quickTonicRow)[0].ID)
 
-	require.Error(t, err)
-	require.Equal(t, "Already holding Bull's strength.", err.Error(), "refused because it is held")
+	require.ErrorIs(t, err, session.ErrCannotActivate, "refused, not stale")
+	require.Equal(t, s.alreadyHoldingBulls("alice"), err.Error(), "refused because it is held")
 	require.Equal(t, []given{{Holder: "alice", Name: bullsName}}, s.toldGiven("alice"), "still exactly one entry")
 }
 
@@ -252,5 +259,6 @@ func TestAGivenStatusThatRunsOutIsToldGivenOnceAndEndedOnce(t *testing.T) {
 	require.Equal(t, []given{{Holder: "alice", Name: bullsName}}, s.toldGiven("alice"), "given once")
 	told := s.lifted("alice", "alice", bullsName)
 	require.Len(t, told, 1, "ended once")
-	require.Equal(t, "rounds_passed", told[0].Reason)
+	require.Equal(t, endsRoundsPassed.reason(t, s.mgr, s.run, "alice"), told[0].Reason)
+	endsRoundsPassed.requireCount(t, s.mgr, s.encs, s.run, "alice", "bulls-strength")
 }

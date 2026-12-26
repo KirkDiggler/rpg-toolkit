@@ -31,6 +31,9 @@ func (s *sharedSeats) GetSeat(ctx context.Context, character string) (*session.S
 type SeatReadSuite struct {
 	suite.Suite
 
+	characters *fakeCharacters
+	sessions   *fakeSessions
+
 	seats *fakeSeats
 	mgr   *session.Manager
 }
@@ -39,9 +42,12 @@ func TestSeatReadSuite(t *testing.T) { suite.Run(t, new(SeatReadSuite)) }
 
 func (s *SeatReadSuite) build(seats session.SeatRepository) *session.Manager {
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: seats, CharacterConfig: newFakeCharacterConfig(), Locker: &observingLocker{},
+	characters := testCharacters()
+	s.characters = characters
+	s.sessions = sessions
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: seats, CharacterConfig: newFakeCharacterConfig(), Locker: &observingLocker{},
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: sessions, Encounters: encounters, Characters: testCharacters(),
+		Sessions: s.sessions, Encounters: encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	return mgr
@@ -53,6 +59,7 @@ func (s *SeatReadSuite) SetupTest() {
 	run := hexWorld()
 	run.Session = "sess"
 	launchScene(s.T(), s.mgr, run)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, run.Session)
 }
 
 func (s *SeatReadSuite) seatOf(character string) (*session.SeatOutput, error) {

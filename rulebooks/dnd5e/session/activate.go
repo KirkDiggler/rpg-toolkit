@@ -5,13 +5,16 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ActivateInput uses a combat ability or feature the member already carries.
@@ -202,7 +205,11 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	// Loaded strictly ONCE. Standing and every piece of the regenerated offer
 	// come from this same snapshot, so a repository cannot answer standing to
 	// one gate and downed to compilation.
-	actor := m.loadActorSheet(ctx, in.Member)
+	game, err := scope.game()
+	if err != nil {
+		return nil, fmt.Errorf("activate: %w", err)
+	}
+	actor := m.loadActorSheet(ctx, in.Member, game)
 	if actor.downed {
 		return nil, fmt.Errorf("activate: member %q: %w", in.Member, ErrDowned)
 	}
@@ -223,6 +230,19 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	}
 	selected, err := selectCompiledOffer(offers, VerbActivate, in.DeclarationID)
 	if err != nil {
+		// A row refused because its status is held answers in the rules'
+		// sentence alone, as the resolution's refusal of it does.
+		var refused *CannotActivateError
+		if errors.As(err, &refused) {
+			return nil, refused
+		}
+		// AN ALLY WHO HOLDS WHAT THE ROW WOULD GIVE answers in the rules'
+		// words, as the resolution refuses a giving to them ("already
+		// inspired"), with nothing paid: the row is current, the target is
+		// what refuses.
+		if refused := refusedTargetOf(offers, VerbActivate, in.DeclarationID, in.Target); refused != nil {
+			return nil, refused
+		}
 		return nil, fmt.Errorf("activate: %w", err)
 	}
 	if selected.declaration.Ability == nil || selected.sheet == nil {
@@ -239,6 +259,19 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	if err != nil {
 		return nil, fmt.Errorf("activate: %w: unreadable ability ref %q: %v",
 			ErrBadActivation, selected.declaration.Ability.Ref, err)
+	}
+
+	// The readied sheet goes into the cast rather than being fetched again:
+	// compileOffersFor readied this turn's economy on it, and a second read
+	// would hand resolution a ledger that had not been filled.
+	readied, err := selected.sheet.ToData()
+	if err != nil {
+		return nil, fmt.Errorf("activate: actor %q: %w: %v", in.Member, ErrBadCharacter, err)
+	}
+	cast, failures := m.compileResolutionCast(ctx, scope.data, game, roster, readied)
+	if len(failures) > 0 {
+		return nil, fmt.Errorf("activate: participant %q: %w: %v",
+			failures[0].member, ErrBadCharacter, failures[0].err)
 	}
 
 	// A FEATURE THAT CARRIES A DESCRIPTION IS RUN FROM IT AND PAID AT THE DOOR
@@ -275,6 +308,13 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	var (
 		machine resolution.Machine
 		cost    *resolution.Cost
+		// statusApplication names the status the use gives, when it gives
+		// one, and givingID is that status's id.
+		statusApplication, givingID string
+		// thing is the used thing's ref, nil for a feature; dueFrom is what
+		// gave the status the use owes, recorded on it ([givingOrigin]).
+		thing   = thingRefOf(selected.sheet, selected.declaration.Ability.Giver)
+		dueFrom status.Origin
 	)
 	if described {
 		var targets []string
@@ -282,25 +322,34 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			targets = []string{in.Target}
 		}
 		// A STATUS THE USE OWES IS NAMED BEFORE IT IS PAID, as a line's giving
-		// of it to this member would be named (statusApplicationID), and the
+		// of it to this member would be named ([statusApplicationID]), and the
 		// ask a line's giving would meet after the use is paid is made now,
 		// while nothing is spent: a status the rules refuse, or one with no
 		// room for its `relocate`, refuses the use here, in the rules' words.
 		// The status itself is given where the output lands, from what the
 		// resolution says is due.
-		var statusApplication string
 		if giving := statusGivingOf(definition); giving != nil {
-			if err := m.refuseThingStatusAhead(ctx, scope, roster, encounter.MemberID(in.Member), giving); err != nil {
+			dueFrom = givingOrigin(thing, definition)
+			if err := m.refuseThingStatusAhead(ctx, scope, roster, encounter.MemberID(in.Member), giving,
+				selected.sheet.Statuses(), dueFrom); err != nil {
+				var refused *CannotActivateError
+				if errors.As(err, &refused) {
+					return nil, err
+				}
 				return nil, fmt.Errorf("activate: %w", err)
 			}
-			statusApplication = statusApplicationID(scope.session, giving.ID, encounter.MemberID(in.Member))
+			statusApplication = statusApplicationID(scope.session, giving.ID, encounter.MemberID(in.Member), in.Member)
+			givingID = giving.ID
 		}
-		machine, err = resolution.NewAction(&resolution.ActionInput{
+		machine, err = m.newAction(scope, &resolution.ActionInput{
 			AttackerID:          in.Member,
 			Definition:          *definition,
 			TargetIDs:           targets,
 			Roller:              roller,
 			StatusApplicationID: statusApplication,
+			// A THING'S STATUS RECORDS THE THING it came from, not the
+			// rulebook's status ability its grant is described as.
+			From: thing,
 		})
 		if err != nil {
 			// A described ability the resolver will not build is a malformed
@@ -322,28 +371,16 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			Turn:    &resolution.Turn{Number: round, Speed: selected.sheet.GetSpeed()},
 		}
 	} else {
-		machine, err = resolution.NewActivation(&resolution.ActivationInput{
-			MemberID: in.Member,
-			Ability:  ability,
-			TargetID: in.Target,
-			Roller:   roller,
+		machine, err = m.newActivation(scope, &resolution.ActivationInput{
+			MemberID:      in.Member,
+			Ability:       ability,
+			TargetID:      in.Target,
+			Roller:        roller,
+			ApplicationID: activationApplicationID(scope.session, ability.ID, encounter.MemberID(in.Member)),
 		})
 	}
 	if err != nil {
 		return nil, activateRefusal(err)
-	}
-
-	// The readied sheet goes into the cast rather than being fetched again:
-	// compileOffersFor readied this turn's economy on it, and a second read
-	// would hand resolution a ledger that had not been filled.
-	readied, err := selected.sheet.ToData()
-	if err != nil {
-		return nil, fmt.Errorf("activate: actor %q: %w: %v", in.Member, ErrBadCharacter, err)
-	}
-	cast, failures := m.compileResolutionCast(ctx, scope.data, roster, readied)
-	if len(failures) > 0 {
-		return nil, fmt.Errorf("activate: participant %q: %w: %v",
-			failures[0].member, ErrBadCharacter, failures[0].err)
 	}
 
 	// THE VERB'S OWN ENCOUNTER, lent: resolution reads it rather than
@@ -351,12 +388,12 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	lent := scope.enc
 	// Cost is nil for a feature that spends for itself and the description's
 	// own price for one that carries a description — see this verb's own doc.
-	out, err := resolution.Resolve(ctx, m.resolutionInput(ctx, scope, resolutionAsk{
+	out, err := m.resolve(ctx, scope, resolutionAsk{
 		Live:         lent,
 		Participants: cast,
 		Machine:      machine,
 		Cost:         cost,
-	}))
+	})
 	if err != nil {
 		return nil, activateRefusal(err)
 	}
@@ -366,6 +403,13 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		return nil, fmt.Errorf("activate: %w: activation produced %T", ErrInvalidWorld, out.Outcome)
 	}
 
+	// A THING'S GIVING is told by sight of its holder ([recordActivation]);
+	// an ability's own status (Rage's raging) rides its beat like any result.
+	var thingGiving string
+	if selected.declaration.Ability.Giver != nil {
+		thingGiving = statusApplication
+	}
+
 	// Record only after the adopted sheets are durable. RecordActivation's
 	// post-append noticeDown consult must see the same hit points and conditions
 	// the activation produced, matching Attack's save -> record -> commit path.
@@ -373,11 +417,30 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	// named by reportUnrecorded while this unsaved encounter scope is dropped.
 	result, err := m.land(ctx, scope, out, &landing{
 		Record: func(enc *encounter.Encounter, told concentration) error {
-			_, err := enc.RecordActivation(activationInput(
+			return recordActivation(enc,
 				encounter.MemberID(in.Member), encounter.MemberID(in.Target),
 				encounter.ActivationIdentity{Ref: selected.declaration.Ability.Ref, Name: selected.declaration.Ability.Name},
-				activated.Effects, told))
-			return err
+				activated.Effects, out.Ended, told, thingGiving, activated.StartedOver)
+		},
+		RecordTellsEnded: true,
+		DueFrom:          dueFrom,
+		// A thing's status's when-given acts are carried out below, after
+		// the beat ([carryOutTogether]).
+		Carried: carriedBy(selected.declaration.Ability.Giver != nil, in.Member, givingID),
+		// A THING'S STATUS DOES WHAT IT DOES WHEN GIVEN after it is told, as a
+		// line's giving does ([carryOutTogether]): its words, fades, rounds
+		// and relocation are the caller's pieces the rules report
+		// ([resolution.ActivationOutcome.WhenGiven]), carried out for its one
+		// holder, the user. Nothing is compiled here; nothing given, nothing
+		// carried out.
+		Continue: func(*encounter.Encounter) error {
+			if thingGiving == "" || len(activated.WhenGiven) == 0 {
+				return nil
+			}
+			return carryOutTogether(scope, grantedParty{{
+				grant:  encounter.GrantedStatus{Member: encounter.MemberID(in.Member), Grant: encounter.StatusGrant{ID: givingID}},
+				answer: resolution.GiveStatusReceiverOutcome{Member: in.Member, StartedOver: activated.StartedOver, WhenGiven: activated.WhenGiven},
+			}})
 		},
 	})
 	if err != nil {
@@ -397,18 +460,86 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 // through rollCalculationFor so no captured trace aliases the provider's own
 // graph; the providers own kind validity, identity, arithmetic, and which
 // fields are meaningful for each kind.
-// activationInput is the record of an ability, for a player's activation and a
-// creature's alike: its results and the concentration it carried. A status the
-// ability ended that a told break also removes is told by the break and left
-// out of the results ([withoutBroken]): the removal reaches each member once,
-// through the break, on both paths.
+// recordActivation records an ability's activation, a player's and a
+// creature's alike, and tells what a status giving the use carries gave.
+//
+// ONE RULE FOR WHO IS TOLD: a telling goes to its cause's audience, and an
+// ending goes with what caused it. The ability's own results, and what they
+// ended, ride the activation's beat to that beat's audience
+// ([activationInput]), Rage's raging among them. A status a used THING
+// gives (thingApplication, the use's status application, statusApplicationID;
+// empty for an ability and for a creature's use) is a giving, as a line's
+// is, and is told to whoever sees its holder ([encounter.Encounter.TellGiven]) after the
+// beat, as the legacy path tells it from the giving's own record
+// ([tellGivenRecord]); and what ended on that holder is told with it, by the
+// same sight ([tellEnded]); one that started over (startedOver) is told with
+// that detail. Who sees what is the encounter's, never widened
+// here: a member behind a wall is not handed another's giving through the
+// activation's beat.
+func recordActivation(
+	enc *encounter.Encounter, actor, target encounter.MemberID, ability encounter.ActivationIdentity,
+	effects []resolution.ActivationEffect, ended []encounter.ActivationResult, told concentration, thingApplication string,
+	startedOver bool,
+) error {
+	results := activationResults(effects)
+	var given, givenEnded []encounter.ActivationResult
+	if thingApplication != "" {
+		results, given = splitResults(results, func(r encounter.ActivationResult) bool {
+			return r.Kind == encounter.ResultStatusGiven && r.Address != nil && r.Address.Link == thingApplication
+		})
+		given = withoutBookkeeping(given)
+		if startedOver {
+			// A giving that started over is told with that detail, as a
+			// line's restart is ([givingResult]).
+			for i := range given {
+				given[i].Detail = startsOverDetail
+			}
+		}
+		ended, givenEnded = splitResults(ended, func(r encounter.ActivationResult) bool {
+			return r.Address != nil && slices.ContainsFunc(given, func(g encounter.ActivationResult) bool {
+				return g.Address.MemberID == r.Address.MemberID
+			})
+		})
+	}
+	if _, err := enc.RecordActivation(activationInput(actor, target, ability, results, ended, told)); err != nil {
+		return err
+	}
+	if len(given) == 0 {
+		return nil
+	}
+	if _, err := enc.TellGiven(&encounter.TellGivenInput{Given: given}); err != nil {
+		return err
+	}
+	return tellEnded(enc, withoutBroken(givenEnded, told))
+}
+
+// splitResults is results split by keep: those it does not keep, then those it
+// keeps, each in its own order.
+func splitResults(results []encounter.ActivationResult, keep func(encounter.ActivationResult) bool) (rest, kept []encounter.ActivationResult) {
+	for _, r := range results {
+		if keep(r) {
+			kept = append(kept, r)
+			continue
+		}
+		rest = append(rest, r)
+	}
+	return rest, kept
+}
+
+// activationInput is the record of an ability's beat: its results, then what
+// the activation ended ([resolution.Output.Ended]), and the concentration it
+// carried. An ending the activation caused is told with its beat, to that
+// beat's audience, after the giving that caused it. A status the ability ended
+// that a told break also removes is told by the break and left out of the
+// results ([withoutBroken]): the removal reaches each member once, through the
+// break, on both paths.
 func activationInput(
 	actor, target encounter.MemberID, ability encounter.ActivationIdentity,
-	effects []resolution.ActivationEffect, told concentration,
+	results, ended []encounter.ActivationResult, told concentration,
 ) *encounter.RecordActivationInput {
 	return &encounter.RecordActivationInput{
 		Actor: actor, Target: target, Ability: ability,
-		Results:             withoutBroken(activationResults(effects), told),
+		Results:             withoutBookkeeping(withoutBroken(slices.Concat(results, ended), told)),
 		ConcentrationChecks: told.Checks, ConcentrationBreaks: told.Breaks,
 	}
 }
@@ -432,14 +563,11 @@ func activationResults(effects []resolution.ActivationEffect) []encounter.Activa
 			result.Stabilization = stabilizationDetail(effect.Stabilization)
 		}
 		switch result.Kind {
-		case encounter.ResultConditionApplied, encounter.ResultConditionRemoved:
-			result.Address = &encounter.ConditionAddress{
-				MemberID: encounter.MemberID(effect.Address.MemberID),
-				ConditionKey: encounter.ConditionKey{
-					ConditionRef: effect.Address.ConditionRef,
-					SourceID:     effect.Address.SourceID,
-				},
-			}
+		case encounter.ResultStatusGiven, encounter.ResultStatusEnded:
+			result.Address = encounterAddressOf(effect.Address)
+			// Who gave it and what with travel beside the address, as the
+			// rules report them; neither is read out of a link.
+			result.Giver, result.Given = effect.GiverID, effect.Given
 		default:
 			result.Target = encounter.MemberID(effect.TargetID)
 			result.Ref = effect.Ref
@@ -447,4 +575,54 @@ func activationResults(effects []resolution.ActivationEffect) []encounter.Activa
 		results = append(results, result)
 	}
 	return results
+}
+
+// activationApplicationID is the link one ability's activation gives under,
+// for one member in one run: what a Dodge, a Disengage or a Dash gives is
+// held under it, so the activation's statuses are released together by it
+// (a departure ends a leaver's linked statuses, resolution's depart). It is
+// stable per member and ability, as a described ability's
+// [statusApplicationID] is per status: an ability used again gives under
+// the same link, and its status's own again decides what that does. The
+// "activation:" prefix keeps it disjoint from every status's application.
+func activationApplicationID(session, ability string, member encounter.MemberID) string {
+	return fmt.Sprintf("activation:%s:%s:%s", session, ability, member)
+}
+
+// carriedBy is the giving a thing's use carries out the when-given acts of
+// (the user, given givingID), or none when the use is no thing's or gives
+// nothing.
+func carriedBy(thing bool, member, givingID string) whenGivenCarried {
+	if !thing || givingID == "" {
+		return whenGivenCarried{}
+	}
+	return whenGivenCarried{Holders: []string{member}, Status: givingID}
+}
+
+// givingOrigin is what a status a definition gives records it came from
+// (rpg-project#1932): the used thing, else the definition used (a
+// feature's ability, a creature's). It names the door's whole ref, as the
+// rules' own effects do ([resolution.ActionInput.From]).
+func givingOrigin(thing *core.Ref, definition *combatActions.Definition) status.Origin {
+	if thing != nil {
+		return status.OriginOfRef(thing)
+	}
+	return status.OriginOfRef(&definition.Ref)
+}
+
+// thingRefOf is the ref of the thing behind a granted ability: the kind the
+// sheet's owned item giver names is a copy of ([magicitems.Description].Ref,
+// "site:items:bulls-tonic"). Nil for an ability no thing grants, or a giver
+// the sheet does not own (the activation refuses it in its own words).
+func thingRefOf(sheet *character.Character, giver *AbilityGiver) *core.Ref {
+	if sheet == nil || giver == nil {
+		return nil
+	}
+	for _, item := range sheet.Items() {
+		if item.ID == giver.ItemID {
+			ref := item.Description.Ref
+			return &ref
+		}
+	}
+	return nil
 }

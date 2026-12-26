@@ -6,14 +6,11 @@ package session_test
 import (
 	"context"
 	"fmt"
-	"os"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
 
@@ -49,7 +46,7 @@ func (s *statusScene) toldAbout(member string, afterSeq uint64) []string {
 			out = append(out, fmt.Sprintf("concentration_ended %s %s %s", body.Caster, body.Spell.Name, body.Reason))
 		case encounter.BeatActivationResult:
 			result, _ := b.Fields["result"].(map[string]any)
-			if kind, _ := result["kind"].(string); kind == string(encounter.ResultConditionRemoved) {
+			if kind, _ := result["kind"].(string); kind == string(encounter.ResultStatusEnded) {
 				out = append(out, fmt.Sprintf("removed %v %v %v", result["target"], result["name"], result["reason"]))
 			}
 		case string(encounter.OutcomeMissed):
@@ -106,8 +103,9 @@ const (
 // Case 1, a failing die. The hit asks alice for the constitution check; a 1
 // fails it and Song is gone. Every member, carol behind the wall too, is handed
 // the check (named for the status), a concentration-ended beat naming Song
-// where a spell's name would be (reason damage), and a removal of Song (reason
-// damage): the same ending as two beats, the FINDING this pins.
+// where a spell's name would be (reason damage), and a removal of Song, which
+// ended under that break (reason concentration_broken): the same ending as
+// two beats, the FINDING this pins.
 func TestASongIsBrokenByAHitAndAFailedCheckAndEveryMemberIsToldTheEndingAsTwoBeats(t *testing.T) {
 	s := givenInAFight(t, 40, "song-me")
 	require.Equal(t, 1, s.holds("alice", songName), "alice holds Song")
@@ -121,7 +119,7 @@ func TestASongIsBrokenByAHitAndAFailedCheckAndEveryMemberIsToldTheEndingAsTwoBea
 		struckLine,
 		"saved alice con roll=1 total=3 dc=10 succeeded=false Song",
 		"concentration_ended alice Song damage",
-		"removed alice Song damage",
+		"removed alice Song concentration_broken",
 	}
 	require.Equal(t, map[string][]string{"alice": told, "bob": told, "carol": told}, s.toldAll(marks),
 		"alice, bob and carol are each handed the check, a concentration end naming Song, and a removal of Song")
@@ -163,8 +161,9 @@ func TestAMissAsksNoCheckOfASongAndTellsNothingEnded(t *testing.T) {
 // Case 2. A hit that drops alice to zero ends Song with reason caster_down. The
 // FINDING this pins: the ending reaches every member twice, once as a
 // concentration-ended beat naming Song (where a spell's name would be) and once
-// as a removal of the status, both with the reason caster_down. No check is
-// asked.
+// as a removal of the status: the break with the reason caster_down, the
+// removal with concentration_broken, as Song ended under the break. No check
+// is asked.
 func TestASongIsEndedWhenAHitDropsAliceToZeroAndTheEndingReachesEveryMemberAsTwoBeats(t *testing.T) {
 	s := givenInAFight(t, 2, "song-me")
 	require.Equal(t, 1, s.holds("alice", songName), "alice holds Song")
@@ -177,7 +176,7 @@ func TestASongIsEndedWhenAHitDropsAliceToZeroAndTheEndingReachesEveryMemberAsTwo
 	told := []string{
 		struckLine,
 		"concentration_ended alice Song caster_down",
-		"removed alice Song caster_down",
+		"removed alice Song concentration_broken",
 	}
 	require.Equal(t, map[string][]string{"alice": told, "bob": told, "carol": told}, s.toldAll(marks))
 }
@@ -225,9 +224,11 @@ func TestATranceHitWithAFailingDieEndsOnceButReachesEveryMemberAsTwoBeats(t *tes
 	require.Equal(t, map[string][]string{"alice": told, "bob": told, "carol": told}, s.toldAll(marks))
 }
 
-// Case 5, a hit with a passing die: the check is told as made and passed, and
-// Trance still ends by the damage, told twice as above.
-func TestATranceHitWithAPassingDieIsToldTheCheckAndTheEndingTwice(t *testing.T) {
+// Case 5, a hit with a passing die: no check is told, by the lead's ruling
+// on the flip: a status that ends on any damage has nothing for a check to
+// decide, so the die is never asked. Trance ends by the damage, told twice
+// as above, the same as the hit with a failing die.
+func TestATranceHitWithAPassingDieIsToldNoCheckAndTheEndingTwice(t *testing.T) {
 	s := givenInAFight(t, 40, "trance-me")
 	require.Equal(t, 1, s.holds("alice", tranceName), "alice holds Trance")
 	s.d20.next(20, 20)
@@ -238,7 +239,6 @@ func TestATranceHitWithAPassingDieIsToldTheCheckAndTheEndingTwice(t *testing.T) 
 	require.Zero(t, s.holds("alice", tranceName), "the hit ended Trance")
 	told := []string{
 		struckLine,
-		"saved alice con roll=20 total=22 dc=10 succeeded=true Trance",
 		"concentration_ended alice Trance damaged",
 		"removed alice Trance damaged",
 	}
@@ -279,10 +279,11 @@ func TestADodgeThatEndsAConcentratingStatusIsToldOnceToEveryMember(t *testing.T)
 	require.NoError(t, s.dodgeOnAlicesTurn())
 
 	require.Zero(t, s.holds("alice", "Bracing"), "Dodge ended Bracing")
+	dodged := givenEnding("dodging").reason(t, s.mgr, s.run, "alice")
 	told := []string{
 		missLine,
-		"concentration_ended alice Bracing given_dodging",
-		"removed alice Bracing given_dodging",
+		"concentration_ended alice Bracing " + dodged,
+		"removed alice Bracing " + dodged,
 	}
 	got := s.toldAll(marks)
 	for _, member := range []string{"alice", "bob", "carol"} {
@@ -299,31 +300,4 @@ func (s *statusScene) dodgeOnAlicesTurn() error {
 	id := activationSelector(s.t, s.mgr, "alice", "dnd5e:combat_abilities:dodge")
 	_, err := s.mgr.Activate(context.Background(), &session.ActivateInput{Session: s.run, Member: "alice", DeclarationID: id})
 	return err
-}
-
-// A status with only one_at_a_time is refused when the site launches, with the
-// compiler's own sentence: one_at_a_time is no ending.
-func TestAStatusWithOnlyOneAtATimeIsRefusedAtLaunch(t *testing.T) {
-	raw, err := os.ReadFile(turnsEndSitePath)
-	require.NoError(t, err)
-	text := strings.Replace(string(raw), "statuses:\n",
-		"statuses:\n  lonely:\n    name: Lonely\n    maintenance: [ { one_at_a_time: music } ]\n    again: ignored\n", 1)
-	text = strings.Replace(text, "    lines:\n", "    lines:\n      - id: lonely-me\n        say: Make me lonely\n"+
-		"        success:\n          - say: Done.\n            apply_status: { status: lonely, to: speaker }\n", 1)
-	compiled, err := dungeonspec.Load([]byte(text))
-	require.NoError(t, err, "the site loads")
-	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: &actCapture{}, Seats: newFakeSeats(),
-		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &queueDice{},
-		TurnDriver: session.Driver(), Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
-		Characters: newFakeCharacters(fighter("alice", 40)),
-	})
-	require.NoError(t, err)
-
-	_, err = mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: "sess", DungeonKey: "turns-end-site", Dungeon: &compiled, Party: []string{"alice"},
-	})
-
-	require.EqualError(t, err, `launch: no such content: status "lonely" at statuses.lonely: status: not a status this engine can run: `+
-		`maintenance: needs at least one rule, or the status would never end`)
 }

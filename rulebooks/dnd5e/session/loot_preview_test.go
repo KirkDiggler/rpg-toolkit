@@ -64,16 +64,16 @@ func launchLootPreview(t *testing.T) lootPreviewScene {
 		sessions: newFakeSessions(), encounters: newFakeEncounters(), acts: &actCapture{}, record: &recordCapture{},
 	}
 	s.sheetRepo = &lootPreviewCharacters{fakeCharacters: s.chars}
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: s.record, Acts: s.acts, Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{Record: s.record, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.sheetRepo,
 	})
 	require.NoError(t, err)
-	_, err = s.mgr.Launch(t.Context(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, t.Context(), &session.LaunchInput{
 		Session: previewRun, DungeonKey: dungeon.Key, Dungeon: &dungeon, Party: []string{"alice", "bob"},
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, s.sheetRepo.fakeCharacters, s.sessions, previewRun)
 	return s
 }
 

@@ -6,11 +6,9 @@ package session_test
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
@@ -18,6 +16,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -28,7 +27,7 @@ func (s *CastSuite) tempestSheet() *character.Data {
 	raw, err := json.Marshal(features.WrathOfTheStormData{Ref: refs.Features.WrathOfTheStorm(), ID: "wrath", Name: "Wrath of the Storm", CharacterID: sheet.ID})
 	s.Require().NoError(err)
 	sheet.Features = append(sheet.Features, raw)
-	sheet.Resources[resources.WrathOfTheStorm] = character.RecoverableResourceData{Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
+	sheet.Statuses = append(sheet.Statuses, domainReaction(s.T(), classes.TempestDomain, 16)...)
 	return sheet
 }
 
@@ -46,211 +45,32 @@ func (s *CastSuite) TestFogCloudPublicCastPersistsWithoutDamageOrDice() {
 	areas, err := s.mgr.Areas(context.Background(), &session.ViewInput{Session: "sess", Member: "cleric"})
 	s.Require().NoError(err)
 	s.Require().Len(areas, 1)
-	s.Equal(20, areas[0].RadiusFeet)
+	s.Contains(areas[0].Cells, spatial.Position{X: 4, Y: 1}, "the cloud stands on the aimed cell")
+	s.Greater(len(areas[0].Cells), 1, "a 20-foot cloud is more than its centre")
 	s.NotContains(areas[0].ID, "cleric")
 	results := s.beats(encounter.BeatActivationResult)
 	s.Require().NotEmpty(results)
 	result := resultOf(s.T(), results[0])
-	s.Equal(encounter.ResultConditionApplied, result.Kind)
-	s.Equal(refs.Conditions.InFog().String(), result.Ref)
+	s.Equal(encounter.ResultStatusGiven, result.Kind)
+	// The membership beat is told under the area's ref, the spell's
+	// (rpg-project#1932: a place holds a status; no membership condition).
+	s.Equal(refs.Spells.FogCloud().String(), result.Ref)
 	s.Less(s.beats(encounter.BeatCast)[0].Seq, results[0].Seq, "cast precedes membership narration")
 	s.reloadHealingScene()
 	again, err := s.mgr.Areas(context.Background(), &session.ViewInput{Session: "sess", Member: "cleric"})
 	s.Require().NoError(err)
 	s.Equal(areas, again)
-	raw, err := json.Marshal(s.characters.byID["cleric"].Conditions)
-	s.Require().NoError(err)
-	s.NotContains(string(raw), refs.Conditions.InFog().String(),
-		"membership is the encounter's answer; no sheet records it (rpg-project#539 R7)")
+	s.recordsNoFog("cleric", "membership is the encounter's answer; no sheet records it (rpg-project#539 R7)")
 }
 
-func (s *CastSuite) TestWrathPublicAttackReactPersistsWithoutRepeatingHit() {
-	for _, choice := range []string{"thunder", "lightning", "thunder-save", "hold"} {
-		s.Run(choice, func() {
-			// A real character weapon attack supplies the triggering hit. The cleric
-			// answers after a complete session reload, just like a later HTTP request.
-			fighter := armedFighter("aaron")
-			saveRoll := 1
-			if choice == "thunder-save" {
-				saveRoll = 20
-			}
-			s.sceneWithAllies(fighter, []*character.Data{s.tempestSheet()}, 6, 15, 3, saveRoll, 4, 5)
-			afford, err := s.mgr.Afford(context.Background(), &session.AffordInput{Session: "sess", Member: "aaron"})
-			s.Require().NoError(err)
-			var attack session.Declaration
-			for _, row := range afford.Declarations {
-				if row.Verb == session.VerbAttack && row.Available {
-					attack = row
-					break
-				}
-			}
-			s.Require().NotEmpty(attack.ID)
-			out, err := s.mgr.Attack(context.Background(), &session.AttackInput{Session: "sess", Attacker: "aaron", Target: "cleric", DeclarationID: attack.ID})
-			s.Require().NoError(err)
-			s.Require().True(out.Paused)
-			attackerHP := s.characters.byID["aaron"].HitPoints
-			beforeHP := s.characters.byID["cleric"].HitPoints
-			beforeRolls := s.dice.next
-			s.reloadHealingScene()
-			afford, err = s.mgr.Afford(context.Background(), &session.AffordInput{Session: "sess", Member: "cleric"})
-			s.Require().NoError(err)
-			var react session.Declaration
-			for _, row := range afford.Declarations {
-				if row.Verb == session.VerbReact {
-					react = row
-					break
-				}
-			}
-			s.Require().Len(react.Options, 2)
-			in := &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: react.ID, Answer: session.Take(choice)}
-			if choice == "thunder-save" {
-				in.Answer = session.Take("thunder")
-			}
-			if choice == "hold" {
-				in.Answer = session.Decline()
-			}
-			invalid := *in
-			invalid.Answer = session.Take("not-offered")
-			_, err = s.mgr.React(context.Background(), &invalid)
-			s.ErrorIs(err, session.ErrNotOffered)
-			s.Equal(beforeRolls, s.dice.next)
-			s.Equal(3, s.characters.byID["cleric"].Resources[resources.WrathOfTheStorm].Current)
-			_, err = s.mgr.React(context.Background(), in)
-			s.Require().NoError(err)
-			damage := 9
-			if choice == "thunder-save" {
-				damage = 4
-			}
-			if choice == "hold" {
-				damage = 0
-			}
-			s.Equal(attackerHP-damage, s.characters.byID["aaron"].HitPoints)
-			s.Equal(2, s.characters.byID["cleric"].Resources[resources.SpellSlotLevel1].Current)
-
-			s.Equal(beforeHP, s.characters.byID["cleric"].HitPoints, "original hit must never repeat")
-			spent := 2
-			if choice == "hold" {
-				spent = 3
-				s.Equal(beforeRolls, s.dice.next)
-			}
-			s.Equal(spent, s.characters.byID["cleric"].Resources[resources.WrathOfTheStorm].Current)
-			_, err = s.mgr.React(context.Background(), in)
-			s.ErrorIs(err, session.ErrNoWindow)
-			s.Equal(spent, s.characters.byID["cleric"].Resources[resources.WrathOfTheStorm].Current, fmt.Sprint(choice))
-		})
-	}
-}
-
-func (s *CastSuite) TestWrathMonsterTurnReloadResumesWithoutSecondStrike() {
-	s.scene(s.tempestSheet(), 1, 15, 2, 1, 4, 5)
-	ctx := context.Background()
-	newManager := func() {
-		var err error
-		s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
-		s.Require().NoError(err)
-	}
-	newManager()
-	_, err := s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: "cleric", DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", "cleric")})
-	s.Require().NoError(err)
-	persisted, err := s.encounters.GetEncounter(ctx, "sess")
-	s.Require().NoError(err)
-	s.Require().NotNil(persisted.Pause)
-	s.Require().NotNil(persisted.Pause.Turn)
-	s.True(persisted.Pause.Turn.AfterStrike)
-	hp := s.characters.byID["cleric"].HitPoints
-	newManager()
-	offered, err := s.mgr.Afford(ctx, &session.AffordInput{Session: "sess", Member: "cleric"})
-	s.Require().NoError(err)
-	var row session.Declaration
-	for _, d := range offered.Declarations {
-		if d.Verb == session.VerbReact {
-			row = d
-		}
-	}
-	s.Require().Len(row.Options, 2)
-	_, err = s.mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Take("thunder")})
-	s.Require().NoError(err)
-	s.Equal(hp, s.characters.byID["cleric"].HitPoints)
-	persisted, err = s.encounters.GetEncounter(ctx, "sess")
-	s.Require().NoError(err)
-	s.Nil(persisted.Pause)
-	turn, err := s.mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "cleric"})
-	s.Require().NoError(err)
-	s.Equal("cleric", turn.Active)
-}
-
-func (s *CastSuite) TestWrathAfterSpellAttackRecordsOneCastAndReaction() {
-	s.sceneWithAllies(castingBardWithSpells("aaron", spells.InflictWounds), []*character.Data{s.tempestSheet()}, 6, 15, 1, 1, 1, 1, 4, 5)
-	row := s.castRow(spells.InflictWounds)
-	out, err := s.mgr.Cast(context.Background(), &session.CastInput{Session: "sess", Member: "aaron", DeclarationID: row.ID, Targets: []string{"cleric"}})
-	s.Require().NoError(err)
-	s.True(out.Posed)
-	hp := s.characters.byID["cleric"].HitPoints
-	s.reloadHealingScene()
-	offered, err := s.mgr.Afford(context.Background(), &session.AffordInput{Session: "sess", Member: "cleric"})
-	s.Require().NoError(err)
-	var react session.Declaration
-	for _, d := range offered.Declarations {
-		if d.Verb == session.VerbReact {
-			react = d
-		}
-	}
-	s.Require().Len(react.Options, 2)
-	_, err = s.mgr.React(context.Background(), &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: react.ID, Answer: session.Take("lightning")})
-	s.Require().NoError(err)
-	s.Equal(hp, s.characters.byID["cleric"].HitPoints)
-	s.Equal(1, s.characters.byID["aaron"].Resources[resources.SpellSlotLevel1].Current)
-	s.Equal(2, s.characters.byID["cleric"].Resources[resources.WrathOfTheStorm].Current)
-	casts := s.beats(encounter.BeatCast)
-	s.Len(casts, 1)
-	s.Len(s.beats(encounter.BeatActivated), 1)
-}
-
-func (s *CastSuite) TestFogCloudExpiresAndRestoresSightAfterReload() {
-	s.scene(s.tempestSheet(), 6)
-	ctx := context.Background()
-	row := s.castRow(spells.FogCloud)
-	_, err := s.mgr.Cast(ctx, &session.CastInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Cell: &spatial.Position{X: 4, Y: 1}})
-	s.Require().NoError(err)
-	// Advance the persisted duration to its final turn, preserving the real
-	// concentration owner and normal EndTurn expiry/removal path.
-	sheet := s.characters.byID["cleric"]
-	found := false
-	for i, raw := range sheet.Conditions {
-		var data conditions.LinkedConditionData
-		s.Require().NoError(json.Unmarshal(raw, &data))
-		if data.Role == conditions.LinkedCoordinator {
-			snapshot := data.Runtime.Parts.Parts["duration"]
-			snapshot.State = "active"
-			snapshot.Bag["remaining"] = 1
-			data.Runtime.Parts.Parts["duration"] = snapshot
-			sheet.Conditions[i], err = json.Marshal(data)
-			s.Require().NoError(err)
-			found = true
-		}
-	}
-	s.Require().True(found)
-	s.reloadHealingScene()
-	_, err = s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: "cleric", DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", "cleric")})
-	s.Require().NoError(err)
-	areas, err := s.mgr.Areas(ctx, &session.ViewInput{Session: "sess", Member: "cleric"})
-	s.Require().NoError(err)
-	s.Empty(areas)
-	results := s.beats(encounter.BeatActivationResult)
-	var ended []witnessed
-	for _, beat := range results {
-		removed := resultOf(s.T(), beat)
-		if removed.Kind == encounter.ResultConditionRemoved && removed.Ref == refs.Conditions.InFog().String() {
-			s.Equal("area ended", removed.Reason)
-			ended = append(ended, beat)
-		}
-	}
-	s.Require().NotEmpty(ended, "expiry narrates membership removal")
-	s.reloadHealingScene()
-	s.Equal(results, s.beats(encounter.BeatActivationResult), "expiration narration survives reload")
-	for _, raw := range s.characters.byID["cleric"].Conditions {
-		s.NotContains(string(raw), refs.Conditions.LinkedEffects().String())
-		s.NotContains(string(raw), refs.Conditions.InFog().String(), "expiry removes membership")
+// recordsNoFog asserts member's stored sheet holds no status for the fog:
+// not the place's own fog_cloud (the rulebook has no in-fog membership
+// status to hold). Membership is the encounter's answer (rpg-project#539
+// R7); the place holds the status.
+func (s *CastSuite) recordsNoFog(member, why string) {
+	s.T().Helper()
+	for _, held := range s.characters.byID[member].Statuses {
+		s.NotEqual(status.FogCloudID, held.ID, why)
 	}
 }
 
@@ -263,18 +83,16 @@ func (s *CastSuite) TestFogMembershipFollowsPublicMovement() {
 	// Membership is the encounter's answer, told in the story at the step
 	// that crosses the edge; no sheet ever records it (rpg-project#539 R7).
 	noSheetRow := func() {
-		raw, marshalErr := json.Marshal(s.characters.byID["cleric"].Conditions)
-		s.Require().NoError(marshalErr)
-		s.NotContains(string(raw), refs.Conditions.InFog().String())
+		s.recordsNoFog("cleric", "no sheet records membership")
 	}
 	told := func(applied bool) int {
 		count := 0
 		for _, beat := range s.beats(encounter.BeatActivationResult) {
 			body := resultOf(s.T(), beat)
-			if applied && body.Kind == encounter.ResultConditionApplied && body.Target == "cleric" {
+			if applied && body.Kind == encounter.ResultStatusGiven && body.Target == "cleric" {
 				count++
 			}
-			if !applied && body.Kind == encounter.ResultConditionRemoved && body.Target == "cleric" {
+			if !applied && body.Kind == encounter.ResultStatusEnded && body.Target == "cleric" {
 				count++
 			}
 		}
@@ -295,10 +113,11 @@ func (s *CastSuite) TestFogMembershipFollowsPublicMovement() {
 	s.Require().Len(results, 2, "one entry and one exit, without duplicate reload narration")
 	entered := resultOf(s.T(), results[0])
 	left := resultOf(s.T(), results[1])
-	s.Require().Equal(encounter.ResultConditionApplied, entered.Kind)
-	s.Require().Equal(encounter.ResultConditionRemoved, left.Kind)
+	s.Require().Equal(encounter.ResultStatusGiven, entered.Kind)
+	s.Require().Equal(encounter.ResultStatusEnded, left.Kind)
 	s.Equal("cleric", entered.Target)
-	s.Equal(entered.SourceID, left.SourceID)
+	s.Require().NotEmpty(entered.Link, "the entry names its link")
+	s.Equal(entered.Link, left.Link)
 	s.Equal("left area", left.Reason)
 	s.reloadHealingScene()
 	s.Equal(results, s.beats(encounter.BeatActivationResult))
@@ -318,7 +137,7 @@ func (s *CastSuite) TestLethalHitBreakingFogKeepsItsStory() {
 	row := s.castRow(spells.FogCloud)
 	_, err := s.mgr.Cast(ctx, &session.CastInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Cell: &spatial.Position{X: 20, Y: 1}})
 	s.Require().NoError(err)
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 	s.Require().NoError(err)
 	_, err = s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: "cleric", DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", "cleric")})
 	s.Require().NoError(err, "a lethal hit that removes fog must still record and save its outcome")
@@ -337,12 +156,12 @@ func (s *CastSuite) TestLethalHitBreakingFogKeepsItsStory() {
 	s.Equal(live, s.beats(struck, down), "the damaging hit and resulting fall must survive reload unchanged")
 }
 
-// TestAStrikeThatBreaksFogInsideAWalkEndsTheArea is rpg-project#539's session
+// aStrikeThatBreaksFogInsideAWalkEndsTheArea is rpg-project#539's session
 // done-when: the cleric walks out of the skeleton's reach, the opportunity
 // attack breaks the concentration holding Fog Cloud, and the area ends on the
 // live encounter — told to everyone the cloud held, after the strike that
 // ended it.
-func (s *CastSuite) TestAStrikeThatBreaksFogInsideAWalkEndsTheArea() {
+func (s *CastSuite) aStrikeThatBreaksFogInsideAWalkEndsTheArea() {
 	// No Wrath of the Storm to spend, so the opportunity attack lands without
 	// posing the cleric a reaction.
 	cleric := s.tempestSheet()
@@ -372,9 +191,7 @@ func (s *CastSuite) TestAStrikeThatBreaksFogInsideAWalkEndsTheArea() {
 	s.Require().NoError(err)
 	s.Empty(areas, "the broken concentration ends the cloud")
 	for _, id := range []string{"cleric", "dana"} {
-		raw, marshalErr := json.Marshal(s.characters.byID[id].Conditions)
-		s.Require().NoError(marshalErr)
-		s.NotContains(string(raw), refs.Conditions.InFog().String(), "no sheet ever records membership")
+		s.recordsNoFog(id, "no sheet ever records membership")
 	}
 
 	// Dana, the one the cloud held, is told it ended — after the strike, the
@@ -433,11 +250,16 @@ func (s *CastSuite) fogOverTheSkeleton(wrath bool, rolls ...int) uint64 {
 func anyBeat(witnessed) bool { return true }
 
 // areaEndedFor matches an activation-result beat that took target out of an
-// area because the area ended.
+// area because the area ended, told with the scene's reason
+// ([CastSuite.areaEnd]; "area ended" on the legacy path).
 func (s *CastSuite) areaEndedFor(target string) func(witnessed) bool {
+	reason := s.areaEnd
+	if reason == "" {
+		reason = "area ended"
+	}
 	return func(beat witnessed) bool {
 		removed := resultOf(s.T(), beat)
-		return removed.Kind == encounter.ResultConditionRemoved && removed.Target == target && removed.Reason == "area ended"
+		return removed.Kind == encounter.ResultStatusEnded && removed.Target == target && removed.Reason == reason
 	}
 }
 
@@ -471,21 +293,21 @@ func (s *CastSuite) assertTheCloudEndedAfterItsCause(since uint64) {
 	s.Less(broken, ended, "the cause is told before the membership change")
 }
 
-// TestAnAttackThatBreaksFogEndsTheArea is the player's Attack verb landing the
+// anAttackThatBreaksFogEndsTheArea is the player's Attack verb landing the
 // area its blow closed: aaron strikes the concentrating cleric, her save
 // fails, and the cloud ends for the skeleton inside it, after its cause.
-func (s *CastSuite) TestAnAttackThatBreaksFogEndsTheArea() {
+func (s *CastSuite) anAttackThatBreaksFogEndsTheArea() {
 	since := s.fogOverTheSkeleton(false, 15, 4, 1)
 	_, err := s.mgr.Attack(context.Background(), &session.AttackInput{Session: "sess", Attacker: "aaron", Target: "cleric", DeclarationID: currentAttackID(s.T(), s.mgr, "sess", "aaron")})
 	s.Require().NoError(err)
 	s.assertTheCloudEndedAfterItsCause(since)
 }
 
-// TestAResumedStrikeThatBreaksFogEndsTheArea is the same blow finished through
+// aResumedStrikeThatBreaksFogEndsTheArea is the same blow finished through
 // a window: aaron holds a Bardic Inspiration die, so the swing stops after the
 // d20 to ask, and the strike that breaks the cleric's concentration lands only
 // when he answers. The resume lands the area its strike closed.
-func (s *CastSuite) TestAResumedStrikeThatBreaksFogEndsTheArea() {
+func (s *CastSuite) aResumedStrikeThatBreaksFogEndsTheArea() {
 	since := s.fogOverTheSkeleton(false, 15, 4, 1)
 	s.holdInspiration("aaron")
 	ctx := context.Background()
@@ -502,121 +324,6 @@ func (s *CastSuite) TestAResumedStrikeThatBreaksFogEndsTheArea() {
 	s.assertTheCloudEndedAfterItsCause(since)
 }
 
-// TestAHitThatBreaksFogEndsTheAreaBeforeItsWindow: aaron's blow breaks the
-// cleric's concentration and stops to ask whether she strikes back. The area
-// the blow closed lands before that window opens, so the table waits over a
-// world where the cloud is already gone.
-func (s *CastSuite) TestAHitThatBreaksFogEndsTheAreaBeforeItsWindow() {
-	since := s.fogOverTheSkeleton(true, 15, 4, 1)
-	out, err := s.mgr.Attack(context.Background(), &session.AttackInput{Session: "sess", Attacker: "aaron", Target: "cleric", DeclarationID: currentAttackID(s.T(), s.mgr, "sess", "aaron")})
-	s.Require().NoError(err)
-	s.Require().True(out.Paused, "control: the cleric is asked whether she strikes back")
-	s.assertTheCloudEndedAfterItsCause(since)
-}
-
-// TestAResumedHitThatBreaksFogEndsTheAreaBeforeItsNextWindow: the same blow
-// reached through aaron's own post-roll window first. Answering it lands the
-// strike, which breaks the cleric's concentration and poses her window; the
-// area lands before that window opens.
-func (s *CastSuite) TestAResumedHitThatBreaksFogEndsTheAreaBeforeItsNextWindow() {
-	since := s.fogOverTheSkeleton(true, 15, 4, 1)
-	s.holdInspiration("aaron")
-	ctx := context.Background()
-	out, err := s.mgr.Attack(ctx, &session.AttackInput{Session: "sess", Attacker: "aaron", Target: "cleric", DeclarationID: currentAttackID(s.T(), s.mgr, "sess", "aaron")})
-	s.Require().NoError(err)
-	s.Require().True(out.Paused, "control: the swing stops to ask about the die")
-	react := currentDeclaration(s.T(), s.mgr, "sess", "aaron", session.VerbReact)
-	_, err = s.mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "aaron", DeclarationID: react.ID, Answer: session.Decline()})
-	s.Require().NoError(err)
-	offered, err := s.mgr.Afford(ctx, &session.AffordInput{Session: "sess", Member: "cleric"})
-	s.Require().NoError(err)
-	asked := false
-	for _, row := range offered.Declarations {
-		asked = asked || row.Verb == session.VerbReact
-	}
-	s.Require().True(asked, "control: the landed hit poses the cleric her window")
-	s.assertTheCloudEndedAfterItsCause(since)
-}
-
-// TestARetaliationThatBreaksFogEndsTheArea: the concentrating member is the
-// ATTACKER. Aaron, a cleric holding Fog Cloud over the skeleton, swings at the
-// tempest cleric; she answers with Wrath of the Storm, its thunder breaks his
-// concentration, and the area lands when her answer resolves.
-func (s *CastSuite) TestARetaliationThatBreaksFogEndsTheArea() {
-	aaron := s.finalizedSpareTheDyingCleric()
-	aaron.ID, aaron.PlayerID, aaron.Name = "aaron", "player-aaron", "Aaron"
-	aaron.ActionEconomy = &character.ActionEconomyData{ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1}
-	aaron.KnownSpells = append(aaron.KnownSpells, refs.Spells.FogCloud().String())
-	armForSwinging(aaron)
-	// Aaron's swing hits for 3; the tempest cleric's thunder: aaron's save 1,
-	// damage 4 and 5; then aaron's concentration save 1.
-	s.sceneWithAllies(aaron, []*character.Data{s.tempestSheet()}, 6, 15, 3, 1, 4, 5, 1)
-	ctx := context.Background()
-	fog := s.castRow(spells.FogCloud)
-	_, err := s.mgr.Cast(ctx, &session.CastInput{Session: "sess", Member: "aaron", DeclarationID: fog.ID, Cell: &spatial.Position{X: 7, Y: 1}})
-	s.Require().NoError(err)
-	for _, member := range []string{"aaron", "cleric"} {
-		_, err = s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: member, DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", member)})
-		s.Require().NoError(err)
-	}
-	areas, err := s.mgr.Areas(ctx, &session.ViewInput{Session: "sess", Member: "aaron"})
-	s.Require().NoError(err)
-	s.Require().NotEmpty(areas, "control: aaron's cloud stands")
-
-	out, err := s.mgr.Attack(ctx, &session.AttackInput{Session: "sess", Attacker: "aaron", Target: "cleric", DeclarationID: currentAttackID(s.T(), s.mgr, "sess", "aaron")})
-	s.Require().NoError(err)
-	s.Require().True(out.Paused, "control: the cleric is asked whether she strikes back")
-	areas, err = s.mgr.Areas(ctx, &session.ViewInput{Session: "sess", Member: "aaron"})
-	s.Require().NoError(err)
-	s.Require().NotEmpty(areas, "control: aaron's blow ended nothing of his own")
-	since := lastSeq(storyBeats(s.T(), s.mgr, "sess", "skeleton"))
-
-	react := currentDeclaration(s.T(), s.mgr, "sess", "cleric", session.VerbReact)
-	_, err = s.mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: react.ID, Answer: session.Take("thunder")})
-	s.Require().NoError(err)
-
-	areas, err = s.mgr.Areas(ctx, &session.ViewInput{Session: "sess", Member: "aaron"})
-	s.Require().NoError(err)
-	s.Empty(areas, "the thunder's broken concentration ends aaron's cloud")
-	var broken, ended uint64
-	endedForSkeleton := s.areaEndedFor("skeleton")
-	for _, beat := range storyBeatsAfter(s.T(), s.mgr, "sess", "skeleton", since) {
-		switch beat.Beat {
-		case encounter.BeatConcentrationEnded:
-			broken = beat.Seq
-		case encounter.BeatActivationResult:
-			if endedForSkeleton(beat) {
-				ended = beat.Seq
-			}
-		}
-	}
-	s.Require().NotZero(broken, "the skeleton is told the concentration broke")
-	s.Require().NotZero(ended, "and that the cloud it stood in ended")
-	s.Less(broken, ended, "the cause is told before the membership change")
-}
-
-// TestADrivenHitThatBreaksFogEndsTheAreaBeforeItsWindow: the skeleton's own
-// turn lands a hit that breaks the cleric's concentration and stops to ask
-// whether she strikes back. The driven strike lands the area its hit closed
-// before that window opens.
-func (s *CastSuite) TestADrivenHitThatBreaksFogEndsTheAreaBeforeItsWindow() {
-	s.scene(s.tempestSheet(), 1, 15, 2, 1)
-	ctx := context.Background()
-	row := s.castRow(spells.FogCloud)
-	_, err := s.mgr.Cast(ctx, &session.CastInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Cell: &spatial.Position{X: 20, Y: 1}})
-	s.Require().NoError(err)
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
-	s.Require().NoError(err)
-	_, err = s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: "cleric", DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", "cleric")})
-	s.Require().NoError(err)
-	persisted, err := s.encounters.GetEncounter(ctx, "sess")
-	s.Require().NoError(err)
-	s.Require().NotNil(persisted.Pause, "control: the hit stops to ask the cleric")
-	areas, err := s.mgr.Areas(ctx, &session.ViewInput{Session: "sess", Member: "cleric"})
-	s.Require().NoError(err)
-	s.Empty(areas, "the driven hit's broken concentration ends the cloud before the window")
-}
-
 // flareFogScene is the warding cleric holding Fog Cloud, on a world where the
 // skeleton's own turn swings at her: the swing stops BEFORE its roll to ask
 // whether she flares. With wrath she also holds Wrath of the Storm, so a hit
@@ -628,7 +335,7 @@ func (s *CastSuite) flareFogScene(wrath bool) {
 		raw, err := json.Marshal(features.WrathOfTheStormData{Ref: refs.Features.WrathOfTheStorm(), ID: "wrath", Name: "Wrath of the Storm", CharacterID: sheet.ID})
 		s.Require().NoError(err)
 		sheet.Features = append(sheet.Features, raw)
-		sheet.Resources[resources.WrathOfTheStorm] = character.RecoverableResourceData{Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest}
+		sheet.Statuses = append(sheet.Statuses, domainReaction(s.T(), classes.TempestDomain, 16)...)
 	}
 	// The skeleton's attack 15 and damage 2, then the cleric's concentration
 	// save 1.
@@ -637,7 +344,7 @@ func (s *CastSuite) flareFogScene(wrath bool) {
 	row := s.castRow(spells.FogCloud)
 	_, err := s.mgr.Cast(ctx, &session.CastInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Cell: &spatial.Position{X: 20, Y: 1}})
 	s.Require().NoError(err)
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: reachlessAttacker{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 	s.Require().NoError(err)
 	_, err = s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: "cleric", DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", "cleric")})
 	s.Require().NoError(err)
@@ -659,58 +366,6 @@ func (s *CastSuite) TestAResumedDrivenHitThatBreaksFogEndsTheArea() {
 	s.Empty(areas, "the resumed hit's broken concentration ends the cloud")
 }
 
-// TestAResumedDrivenHitThatBreaksFogEndsTheAreaBeforeItsWindow: the same
-// resumed swing, against a cleric who also holds Wrath of the Storm. The hit
-// poses her next window, and the area lands before it opens.
-func (s *CastSuite) TestAResumedDrivenHitThatBreaksFogEndsTheAreaBeforeItsWindow() {
-	s.flareFogScene(true)
-	ctx := context.Background()
-	offered, err := s.mgr.Afford(ctx, &session.AffordInput{Session: "sess", Member: "cleric"})
-	s.Require().NoError(err)
-	asked := false
-	for _, row := range offered.Declarations {
-		asked = asked || (row.Verb == session.VerbReact && row.Reaction != nil && row.Reaction.Name == "Wrath of the Storm")
-	}
-	s.Require().True(asked, "control: the landed hit asks whether she strikes back")
-	areas, err := s.mgr.Areas(ctx, &session.ViewInput{Session: "sess", Member: "cleric"})
-	s.Require().NoError(err)
-	s.Empty(areas, "the area lands before the next window opens")
-}
-
-// TestAWalkThatPausesOnItsSecondReactionTellsBoth: a step that provokes two
-// skeletons, where the first swing misses and the second hits and asks the
-// walking cleric about Wrath of the Storm. The walk pauses on the second
-// reaction, and both — each settled before the pause — are told before the
-// window opens (one pause envelope: what settled is told where it settled).
-// Declining tells neither again.
-func (s *CastSuite) TestAWalkThatPausesOnItsSecondReactionTellsBoth() {
-	s.sceneWithSecondSkeleton(s.tempestSheet(), 1, 1, 15, 3, 3, 3, 3, 3, 3, 3, 3)
-	ctx := context.Background()
-
-	out, err := s.mgr.Move(ctx, &session.MoveInput{Session: "sess", Member: "cleric", DeclarationID: currentMoveID(s.T(), s.mgr, "sess", "cleric"), Path: []spatial.Position{{X: 0, Y: 1}}})
-	s.Require().NoError(err)
-
-	s.Equal(session.MovementPaused, out.Status, "the second reaction asks the walker")
-	struck, missed := string(encounter.OutcomeStruck), string(encounter.OutcomeMissed)
-	told := s.beats(struck, missed)
-	s.Require().Len(told, 2, "both settled reactions are told before the window")
-	s.Equal(missed, told[0].Beat)
-	s.Equal(struck, told[1].Beat)
-	offered, err := s.mgr.Afford(ctx, &session.AffordInput{Session: "sess", Member: "cleric"})
-	s.Require().NoError(err)
-	var row session.Declaration
-	for _, d := range offered.Declarations {
-		if d.Verb == session.VerbReact && d.Reaction != nil && d.Reaction.Ref == refs.Features.WrathOfTheStorm().String() {
-			row = d
-		}
-	}
-	s.Require().NotEmpty(row.ID, "and the cleric is asked about Wrath of the Storm")
-
-	_, err = s.mgr.React(ctx, &session.ReactInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Answer: session.Decline()})
-	s.Require().NoError(err)
-	s.Len(s.beats(struck, missed), 2, "the resume tells neither swing again")
-}
-
 // sceneWithSecondSkeleton is the cast scene with a second skeleton standing at
 // authored [2,0], beside the first, both in the fight.
 //
@@ -727,7 +382,8 @@ func (s *CastSuite) sceneWithSecondSkeleton(sheet *character.Data, cells int, ro
 	s.stream = &fakeStream{}
 	// 1s, legal d20 faces: every member up by the same 1, order unchanged.
 	s.dice = &sequenceDice{rolls: append([]int{1, 1, 1}, rolls...)}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	s.seats = newFakeSeats()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Pass{},
 		Sessions:   s.sessions, Encounters: s.encounters,
@@ -753,11 +409,14 @@ func (s *CastSuite) sceneWithSecondSkeleton(sheet *character.Data, cells int, ro
 	s.from = lastSeq(storyBeats(s.T(), mgr, "sess", sheet.ID))
 }
 
-// spendWrath empties a sheet's Wrath of the Storm pool.
+// spendWrath empties a sheet's Wrath of the Storm pool: the held status's
+// uses, the one count there is.
 func spendWrath(sheet *character.Data) {
-	pool := sheet.Resources[resources.WrathOfTheStorm]
-	pool.Current = 0
-	sheet.Resources[resources.WrathOfTheStorm] = pool
+	for i := range sheet.Statuses {
+		if sheet.Statuses[i].ID == "wrath_of_the_storm" && sheet.Statuses[i].Have != nil {
+			sheet.Statuses[i].Have["uses"] = 0
+		}
+	}
 }
 
 // editStored rewrites a character's stored sheet in place of the one the

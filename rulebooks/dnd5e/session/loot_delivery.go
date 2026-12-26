@@ -11,6 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // loot_delivery.go is the session's half of "a looted item lands in the
@@ -98,8 +99,11 @@ func leaveFor(siteKey string, sheet *character.Data) []string {
 // site's key, the item's id in that site, and siteVersion, the content hash
 // of the compiled site the run was launched from, so a deliberate repair is
 // possible later and an author's edit never reaches a copy by accident.
+//
+// game is the run's game: a custom item's `give` names a status of it by id
+// ([magicitems.CompileInput].Statuses).
 func deliverTaken(
-	sessionID, siteKey, siteVersion, target string, sheet *character.Data, taken []encounter.TakenItem,
+	sessionID, siteKey, siteVersion, target string, sheet *character.Data, taken []encounter.TakenItem, game *status.Game,
 ) error {
 	for _, t := range taken {
 		if _, rulebook := t.Grant.Ref(); rulebook {
@@ -118,7 +122,7 @@ func deliverTaken(
 			}
 			continue
 		}
-		compiled, err := magicitems.Compile(&magicitems.CompileInput{ID: t.Grant.ID, Authored: t.Grant.Item})
+		compiled, err := magicitems.Compile(&magicitems.CompileInput{ID: t.Grant.ID, Authored: t.Grant.Item, Statuses: game})
 		if err != nil {
 			return fmt.Errorf("item %q taken from %q: %w: %v", t.Grant.ID, target, ErrUnknownContent, err)
 		}

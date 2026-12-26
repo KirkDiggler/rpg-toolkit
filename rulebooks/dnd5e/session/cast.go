@@ -306,7 +306,11 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 
 	// Loaded strictly ONCE, so standing and every piece of the regenerated
 	// offer come from the same repository snapshot.
-	actor := m.loadActorSheet(ctx, in.Member)
+	game, err := scope.game()
+	if err != nil {
+		return nil, fmt.Errorf("cast: %w", err)
+	}
+	actor := m.loadActorSheet(ctx, in.Member, game)
 	if actor.downed {
 		return nil, fmt.Errorf("cast: member %q: %w", in.Member, ErrDowned)
 	}
@@ -335,6 +339,12 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 				}
 			}
 		}
+		// A cast whose every named target holds what it gives answers in
+		// the rules' words ("already guided"), with nothing spent: the row
+		// is current, the targets are what refuse.
+		if refused := castRefusedTargets(offers, in.DeclarationID, targets); refused != nil {
+			return nil, refused
+		}
 		return nil, fmt.Errorf("cast: %w", err)
 	}
 	if selected.declaration.Spell == nil || selected.spell == nil || selected.sheet == nil {
@@ -362,7 +372,7 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 	// declared and the roster the composition placed — never from what the
 	// caller sent, which castTargets has just confirmed was nobody.
 	var caught *areaCaught
-	if definition.Cast != nil && definition.Cast.Target == combatActions.CastTargetArea && !definition.Cast.Area.ObscuresSight {
+	if definition.Cast != nil && definition.Cast.Target == combatActions.CastTargetArea && definition.Cast.Area.Place == nil {
 		caught, err = deriveAreaMembers(scope.enc, definition.Cast, in.Member, roster, in.Cell)
 		if err != nil {
 			return nil, fmt.Errorf("cast: %w", err)
@@ -373,7 +383,7 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 	if actID == "" {
 		return nil, fmt.Errorf("cast: %w: no current act for application identity", ErrInvalidSession)
 	}
-	machine, err := resolution.NewAction(&resolution.ActionInput{
+	machine, err := m.newAction(scope, &resolution.ActionInput{
 		// One application per selected cast. The resolver freezes this identity;
 		// answering a window never generates another invocation key.
 		ApplicationID: actID + "/application/0",
@@ -422,7 +432,7 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 	if err != nil {
 		return nil, fmt.Errorf("cast: caster %q: %w: %v", in.Member, ErrBadCharacter, err)
 	}
-	participants, failures := m.compileResolutionCast(ctx, scope.data, roster, readied)
+	participants, failures := m.compileResolutionCast(ctx, scope.data, game, roster, readied)
 	if len(failures) > 0 {
 		return nil, fmt.Errorf("cast: participant %q: %w: %v",
 			failures[0].member, ErrBadCharacter, failures[0].err)
@@ -431,7 +441,7 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 	// THE VERB'S OWN ENCOUNTER, lent: resolution reads it rather than
 	// loading a second one from its data (rpg-project#753, T12).
 	lent := scope.enc
-	out, err := resolution.Resolve(ctx, m.resolutionInput(ctx, scope, resolutionAsk{
+	out, err := m.resolve(ctx, scope, resolutionAsk{
 		Live:         lent,
 		Participants: participants,
 		Machine:      machine,
@@ -445,8 +455,13 @@ func (m *Manager) Cast(ctx context.Context, in *CastInput) (*CastOutput, error) 
 			SpellTurn: spellTurnIdentity(scope.session, scope.data.Encounter, clock),
 			Turn:      &resolution.Turn{Number: clock.Round},
 		},
-	}))
+	})
 	if err != nil {
+		if errors.Is(err, resolution.ErrSecondGivingRefused) {
+			// The backstop of the refusal offered ahead: resolution refused
+			// the cast whole, before anything was paid.
+			return nil, secondGivingRefusal(err)
+		}
 		return nil, fmt.Errorf("cast: %w", translateResolution(err))
 	}
 
@@ -528,9 +543,22 @@ func (m *Manager) finishCast(
 	// other rewrote. See [landingPushes].
 	shoves, flees := landingPushes(pushes)
 
+	toldAtThePause, err := continuedHalf(out.Outcome)
+	if err != nil {
+		return nil, fmt.Errorf("cast: %w", err)
+	}
+	if toldAtThePause {
+		// Every push is walked after the record: the cast's beat, which a
+		// shove walks inside, was told at the pause.
+		shoves, flees = nil, routedPushes(pushes)
+	}
+
 	var paused bool
 	result, err := m.land(ctx, scope, out, &landing{
 		Record: func(enc *encounter.Encounter, told concentration) error {
+			if toldAtThePause {
+				return tellContinuedCast(enc, member, spell, targetResults, told)
+			}
 			_, err := enc.RecordCast(&encounter.RecordCastInput{
 				Actor: encounter.MemberID(member),
 				Spell: encounter.SpellIdentity{
@@ -550,27 +578,6 @@ func (m *Manager) finishCast(
 			return err
 		},
 		Continue: func(enc *encounter.Encounter) error {
-			if completed, ok := out.Outcome.(resolution.CastOutcome); ok {
-				// Every target's retaliation is one train: the cast is one
-				// landing.
-				var units []encounter.TrainUnit
-				for _, target := range completed.Targets {
-					if target.Attack == nil {
-						continue
-					}
-					retaliation, err := retaliationUnit(target.Attack.Retaliation, concentration{})
-					if err != nil && !errors.Is(err, errNoRetaliation) {
-						return err
-					}
-					if retaliation != nil {
-						units = append(units, *retaliation)
-					}
-				}
-				if err := recordTrain(enc, units); err != nil {
-					return err
-				}
-			}
-
 			// The pushes the record left ([landingPushes]: a flee), now that
 			// the cast beat naming them is on the story.
 			// A failure here leaves the cast recorded and the shove untaken,
@@ -620,16 +627,95 @@ func (m *Manager) finishCast(
 	}, nil
 }
 
+// continuedHalf is whether outcome is the Continued half of a spell attack
+// whose hit was told at its pause ([resolution.StrikeOutcome.Continued]):
+// the cast's one beat is already on the story ([Manager.poseCastWindow]), so
+// the resume tells no second one ([tellContinuedCast]).
+//
+// Errors: a resume holding both a Continued half and a target reached after
+// the pause ([ErrInvalidWorld]). That target's strike or save would need a
+// unit of its own under the cast told at the pause, and encounter has none
+// (one cast, one told unit): refused, never told as a second cast. What is
+// missing is an encounter verb that tells a cast's further targets (their
+// strike, save and results) with no cast beat, as
+// [encounter.Encounter.TellActivationResults] tells an activation's results
+// with no activated beat. No spell reaches it today: every spell attack this
+// build casts (Thorn Whip, Inflict Wounds, Guiding Bolt) takes one target,
+// pinned by TestNoSpellAttackReachesASecondTarget.
+func continuedHalf(outcome resolution.Outcome) (bool, error) {
+	cast, ok := outcome.(resolution.CastOutcome)
+	if !ok {
+		return false, nil
+	}
+	continued, after := 0, 0
+	for _, target := range cast.Targets {
+		if target.Attack != nil && target.Attack.Continued {
+			continued++
+		} else {
+			after++
+		}
+	}
+	if continued > 0 && after > 0 {
+		return false, fmt.Errorf("%w: a cast resumed after a hit told at its pause reached %d target(s) after it, "+
+			"which have no unit under the cast already told", ErrInvalidWorld, after)
+	}
+	return continued > 0, nil
+}
+
+// tellContinuedCast tells what the Continued half of a spell attack lands
+// on its target as what each thing IS, following the cast beat told at the
+// pause, the way a continued strike adds no strike unit: each result (a
+// status given, a creature moved) as the cast's result beat, with the
+// concentration the resume settled, through the encounter's verb for
+// results landing after the call that told their action. A half landing
+// nothing tells only that concentration.
+func tellContinuedCast(
+	enc *encounter.Encounter, member string, spell SpellRef, targets []encounter.CastTargetResult, told concentration,
+) error {
+	var results []encounter.ActivationResult
+	for _, target := range targets {
+		results = append(results, target.Results...)
+	}
+	if len(results) == 0 {
+		return tellConcentration(member)(enc, told)
+	}
+	_, err := enc.TellActivationResults(&encounter.TellActivationResultsInput{
+		Actor:               encounter.MemberID(member),
+		Ability:             encounter.ActivationIdentity{Ref: spell.Ref, Name: spell.Name},
+		Results:             results,
+		ConcentrationChecks: told.Checks,
+		ConcentrationBreaks: told.Breaks,
+	})
+	return err
+}
+
+// routedPushes is every push with a route, shove or flee, to walk after the
+// record ([walkCastPushes]).
+func routedPushes(pushes []castPush) []castPush {
+	var out []castPush
+	for _, push := range pushes {
+		if len(push.route) != 0 {
+			out = append(out, push)
+		}
+	}
+	return out
+}
+
 // poseCastWindow lands a cast that stopped on one target's save and asks the
 // question resolution stopped on — reached by a fresh cast and by a resumed
 // one that stops on a later target's save.
 //
 // WHAT SETTLED LANDS AT THE PAUSE: the price already paid, the sheets the
 // earlier targets' saves changed, the concentration the cast tested or ended
-// (told through [tellConcentration] with the caster as actor, because a cast
-// tells its one beat only when it ends), and the areas that concentration
-// closed. The cast beat itself waits for the resume (one pause envelope: a
-// cast is one told unit).
+// (told through [tellConcentration] with the caster as actor), and the areas
+// that concentration closed. A cast paused on a save tells its beat only when
+// it ends.
+//
+// A SPELL ATTACK PAUSED AFTER ITS HIT tells its cast at the pause: resolution
+// hands the outcome so far (the targets reached before and this one's roll,
+// hit and damage), and the cast beat names them with the concentration
+// beside it, so a status's take on the resume is told after the blow that
+// caused it. The resume tells only what came after ([continuedHalf]).
 //
 // The encounter is not paused: the window lives entirely in the interrupt
 // ledger, and every other member's turn proceeds around it.
@@ -639,13 +725,40 @@ func (m *Manager) poseCastWindow(
 ) (*CastOutput, error) {
 	pause := *out.Posed
 	story := windowStory{Kind: storyCast, Caster: member, Spell: spell, Caught: caught}
+	var settledTargets []encounter.CastTargetResult
+	if out.Outcome != nil {
+		var pushes []castPush
+		var err error
+		if settledTargets, pushes, err = castOutcome(out.Outcome, member, spell); err != nil {
+			return nil, fmt.Errorf("cast: %w", err)
+		}
+		if len(pushes) != 0 {
+			return nil, fmt.Errorf("cast: %w: a paused cast told a push before it ended", ErrInvalidWorld)
+		}
+		for i := range settledTargets {
+			if settledTargets[i].Attack != nil {
+				token := m.presentationIDs.Generate()
+				if err := validatePresentationID(token); err != nil {
+					return nil, fmt.Errorf("cast: %w", err)
+				}
+				settledTargets[i].Attack.PresentationID = token
+			}
+		}
+	}
 	var beat *encounter.RollWindowOutput
 	result, err := m.land(ctx, scope, out, &landing{
 		Record: func(enc *encounter.Encounter, told concentration) error {
-			if out.Outcome != nil {
-				return fmt.Errorf("%w: a paused cast told %T before it ended", ErrInvalidWorld, out.Outcome)
+			if out.Outcome == nil {
+				return tellConcentration(member)(enc, told)
 			}
-			return tellConcentration(member)(enc, told)
+			_, err := enc.RecordCast(&encounter.RecordCastInput{
+				Actor:               encounter.MemberID(member),
+				Spell:               encounter.SpellIdentity{Ref: spell.Ref, Name: spell.Name},
+				Targets:             settledTargets,
+				ConcentrationChecks: told.Checks,
+				ConcentrationBreaks: told.Breaks,
+			})
+			return err
 		},
 		Window: func(enc *encounter.Encounter) error {
 			var err error
@@ -775,6 +888,12 @@ func castTargets(
 		if !offered {
 			return nil, fmt.Errorf("%w", ErrStaleDeclaration)
 		}
+		if candidate.refused != nil {
+			// A holder of what the spell gives goes on to resolution, which
+			// skips it beside a target that does not hold it; named alone
+			// with other holders, it is refused below in the rules' words.
+			continue
+		}
 		if !candidate.available {
 			reason := "target is unavailable"
 			if candidate.why != nil {
@@ -783,7 +902,39 @@ func castTargets(
 			return nil, fmt.Errorf("%w: target %q: %s", ErrStaleDeclaration, target, reason)
 		}
 	}
+	if refused := everyRefused(selected.targets, requested); refused != nil {
+		return nil, refused
+	}
 	return append([]string(nil), requested...), nil
+}
+
+// everyRefused is the first named target's refusal when every named target
+// is a candidate the rules refuse the giving ([targetPreflight].refused),
+// or nil when any is not or none is named.
+func everyRefused(targets map[string]targetPreflight, named []string) *CannotActivateError {
+	var first *CannotActivateError
+	for _, target := range named {
+		refused := targets[target].refused
+		if refused == nil {
+			return nil
+		}
+		if first == nil {
+			first = refused
+		}
+	}
+	return first
+}
+
+// castRefusedTargets is the refusal of the cast offer selected by id when
+// every target named is a candidate the rules refuse the giving
+// ([everyRefused]), or nil.
+func castRefusedTargets(offers []compiledOffer, id string, named []string) *CannotActivateError {
+	for i := range offers {
+		if offers[i].verb == VerbCast && offers[i].declaration.ID == id {
+			return everyRefused(offers[i].targets, named)
+		}
+	}
+	return nil
 }
 
 // castOption enforces the profile's own menu against the id the caller sent,

@@ -50,7 +50,7 @@ type freeRoamCastle struct {
 // the host reloading the session from what was saved.
 func (c *freeRoamCastle) manager(t *testing.T) *session.Manager {
 	t.Helper()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: c.live, Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(c.live), Seats: c.seats, CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: c.dice, TurnDriver: session.Driver(),
 		Sessions: c.sessions, Encounters: c.encounters, Characters: c.characters,
 	})
@@ -106,8 +106,8 @@ func openTheCastleFrom(t *testing.T, raw []byte, party []*character.Data, d20s .
 	c := &freeRoamCastle{live: &actCapture{}, characters: newFakeCharacters(party...), encounters: newFakeEncounters(), dice: &castleDice{d20s: d20s},
 		sessions: newFakeSessions(), seats: newFakeSeats()}
 	c.mgr = c.manager(t)
-	_, err = c.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: "sess", Dungeon: &compiled, Party: ids,
+	_, err = hostLaunch(c.mgr, context.Background(), &session.LaunchInput{
+		Session: "sess", Dungeon: withWorld(&compiled, castleWorld), Party: ids,
 	})
 	require.NoError(t, err)
 	return c

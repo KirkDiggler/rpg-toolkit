@@ -173,7 +173,7 @@ func TestTheLieutenantHealsAndStillFights(t *testing.T) {
 // read-back says the row's condition.
 func TestTheContentCheckAcceptsTheHurtSite(t *testing.T) {
 	compiled := compileSite(t, hurtSite(t))
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Empty(t, checked.Refusals)
 	require.Empty(t, checked.Items)
@@ -327,7 +327,7 @@ func TestALieutenantAtTheNumberWithHisUseLeftHealsAndFights(t *testing.T) {
 // Test 5. The site check says each row, and the `not` rows as the read-back says a `not`.
 func TestTheReadBackSaysTheShareAndTheNumber(t *testing.T) {
 	compiled := compileSite(t, hurtSite(t))
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Empty(t, checked.Refusals)
 	require.Empty(t, checked.Items)
@@ -367,12 +367,13 @@ func newHurtSceneOn(t *testing.T, dice *faceDice) *usesScene {
 	acts := &actCapture{}
 	l := &lieutenantScene{t: t, sessions: newFakeSessions(), enc: newFakeEncounters()}
 	var err error
-	l.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: acts, Seats: newFakeSeats(),
+	characters := newFakeCharacters(fighter)
+	l.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: dice,
-		TurnDriver: session.Driver(), Sessions: l.sessions, Encounters: l.enc, Characters: newFakeCharacters(fighter),
+		TurnDriver: session.Driver(), Sessions: l.sessions, Encounters: l.enc, Characters: characters,
 	})
 	require.NoError(t, err)
-	_, err = l.mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(l.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
 	require.NoError(t, err)
 	return &usesScene{lieutenantScene: l, acts: acts}
 }

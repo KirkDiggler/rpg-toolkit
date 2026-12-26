@@ -22,7 +22,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior/deed"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -93,7 +92,7 @@ func (s *SpeakSuite) aYardDriven(
 	// Two initiative rolls first: spawning the goblin in the open forms a
 	// fight, and initiative is rolled before any check this suite asserts.
 	roller := &sequenceDice{rolls: append([]int{10, 10}, rolls...)}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: roller,
 		TurnDriver: driver,
 		Sessions:   s.sessions, Encounters: s.encounters,
@@ -118,6 +117,7 @@ func (s *SpeakSuite) aYardDriven(
 	}
 	sc.Monsters = []dungeonspec.MonsterPlacement{goblin}
 	launchScene(s.T(), mgr, sc)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	// THE CLOCK IS AUTHORED, not rolled for: a wall between the two means no
 	// fight forms on sight at all, and every scene here needs alice on the
@@ -524,13 +524,7 @@ func (s *SpeakSuite) guide() {
 	ctx := context.Background()
 	stored, err := s.characters.GetCharacter(ctx, "alice")
 	s.Require().NoError(err)
-	condition, err := conditions.NewGuidedCondition(conditions.NewGuidedConditionInput{
-		MemberID: "alice", SourceID: "cleric-1", SourceRef: refs.Spells.Guidance(),
-	})
-	s.Require().NoError(err)
-	raw, err := condition.ToJSON()
-	s.Require().NoError(err)
-	stored.Conditions = append(stored.Conditions, raw)
+	stored.Statuses = append(stored.Statuses, offeredDie("guided")...)
 	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
 }
 
@@ -688,7 +682,7 @@ func (s *SpeakSuite) TestAnAuthoredFactSurvivesTheSpawnAndIsTaught() {
 // teaching a fact is observable at this seam.
 func (s *SpeakSuite) aCamp(fact string, rolls []int) *session.Manager {
 	roller := &sequenceDice{rolls: append([]int{10, 10}, rolls...)}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: roller, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -715,6 +709,7 @@ func (s *SpeakSuite) aCamp(fact string, rolls []int) *session.Manager {
 	s.authored(&goblin)
 	sc.Monsters = []dungeonspec.MonsterPlacement{goblin}
 	launchScene(s.T(), mgr, sc)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	authorTurnClock(s.T(), s.encounters, testSession, []string{"alice", "goblin"}, 0)
 

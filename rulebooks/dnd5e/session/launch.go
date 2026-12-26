@@ -86,6 +86,13 @@ type LaunchInput struct {
 	// Party is the party's character ids in seat order: the first takes the
 	// dungeon's first seat. Each is also the character's member id.
 	Party []string
+
+	// World is the id of the world the run is played in: the key of the
+	// host's world list of statuses ([Config.WorldStatuses]), saved on the
+	// session as an id only ([SessionData.World]). Required
+	// ([ErrNoWorld]): every status the site lists must already be on that
+	// world's list, written there by the host ([ErrNotOnWorldList]).
+	World string
 }
 
 // LaunchOutput reports the launched run.
@@ -125,7 +132,8 @@ type launchMonster struct {
 // Launch starts a run: the whole board, the party seated and rested, the fight
 // formed last, one load-act-save (see the top of this file).
 //
-// Returns ErrNilInput, ErrNoSessionID, ErrInvalidWorld (no dungeon, a dungeon
+// Returns ErrNilInput, ErrNoSessionID, ErrNoWorld, ErrNotOnWorldList (a
+// status the site lists that the world's list lacks), ErrInvalidWorld (no dungeon, a dungeon
 // whose world or scenarios cannot be built, a party bigger than the seats, an
 // authored template the rulebook cannot assemble), ErrNoMemberID,
 // ErrDuplicateMember (an id claimed twice), ErrSessionExists,
@@ -145,6 +153,9 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 	if in.Session == "" {
 		return nil, fmt.Errorf("launch: %w", ErrNoSessionID)
 	}
+	if in.World == "" {
+		return nil, fmt.Errorf("launch: %w", ErrNoWorld)
+	}
 	if err := validateLaunch(in); err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
@@ -156,10 +167,22 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 	if err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
-	// EVERY STATUS A LINE CAN GIVE COMPILES (rpg-project#1024): the content
-	// check, asked before anything is written, so a status the rules refuse
-	// is a launch refused rather than a line that fails when it lands.
-	if err := refuseLaunchContent(in.Dungeon); err != nil {
+	// THE SITE'S STATUSES ARE ITS WORLD'S (rpg-project#1932): the world is
+	// the host's, by the id it names, and a site names statuses without
+	// their words. Every id the site names must already be on the world's
+	// list or the rulebook's ([refuseUnlisted], [ErrNotOnWorldList]): the
+	// host writes the list, the session never does. Then the rest of the
+	// one check a studio's save shares ([CheckContent]), before anything
+	// is written. Only the world's id is saved with the session.
+	worldID := in.World
+	worldStatuses, err := m.worldStatusesOf(ctx, &SessionData{World: worldID})
+	if err != nil {
+		return nil, fmt.Errorf("launch: %w", err)
+	}
+	if err := refuseUnlisted(in.Dungeon, worldID, worldStatuses); err != nil {
+		return nil, fmt.Errorf("launch: %w", err)
+	}
+	if err := refuseLaunchContent(in.Dungeon, worldStatuses); err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
 	tables, err := launchTables(ctx, in.Dungeon)
@@ -171,7 +194,7 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		return nil, fmt.Errorf("launch: %w", err)
 	}
 
-	data := &SessionData{ID: in.Session, Encounter: in.Session, Dungeon: in.DungeonKey, Tables: tables}
+	data := &SessionData{ID: in.Session, Encounter: in.Session, Dungeon: in.DungeonKey, Tables: tables, World: worldID}
 	scope, err := m.openScope(ctx, data, world, in.Party...)
 	if err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
@@ -218,7 +241,15 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 			}
 			others = append(others, resolution.Participant{Character: peer})
 		}
-		resolved, err := firstAdmissionRest(ctx, record, others)
+		game, err := scope.game()
+		if err != nil {
+			return nil, fmt.Errorf("launch: %w", err)
+		}
+		// No place stands before the run is placed: none is handed in. Nor
+		// does Launch pass a party member over (it refuses one it cannot
+		// load), so it names nobody not handed in: a reach out of the party
+		// (a copy given in another run) refuses the launch.
+		resolved, err := firstAdmissionRest(ctx, record, others, game, nil)
 		if err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
@@ -230,7 +261,11 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 	rested := held.ordered()
 	names := make([]string, 0, len(in.Party))
 	for _, id := range in.Party {
-		projected, err := projectCharacter(ctx, id, held.byID[id])
+		game, err := scope.game()
+		if err != nil {
+			return nil, fmt.Errorf("launch: %w", err)
+		}
+		projected, err := projectCharacter(ctx, id, held.byID[id], game)
 		if err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
@@ -352,6 +387,13 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		if !joined.Reserved {
 			members = append(members, projectMember(joined.Member))
 		}
+	}
+
+	// 4b. THE PLACES THAT STAND FROM LAUNCH hold their statuses, given
+	// through the courier once everyone is placed ([Manager.giveLaunchPlaces]);
+	// the encounter stood them up at Setup.
+	if err := m.giveLaunchPlaces(ctx, scope, in.Dungeon.Field.Places); err != nil {
+		return nil, fmt.Errorf("launch: %w", saveErrorAfterWrites(scope, "", err))
 	}
 
 	// 5. The run.
@@ -532,11 +574,10 @@ func launchWorld(
 		return nil, nil, err
 	}
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
-		GameStatuses: gameStatusesOf(dungeon.GameTables),
 		Senders:      senders,
 		Key:          key,
 		Content:      content,
-		Field:        dungeon.Field,
+		Field:        placesField(dungeon.Field),
 		Endings:      endings,
 		Retention:    encounter.RetentionUnbounded,
 		Capabilities: encounter.RefusingCapabilities(),
@@ -682,25 +723,8 @@ func gameOf(table dungeonspec.CompiledGameTable) (tableplay.Game, error) {
 	return built, nil
 }
 
-// gameStatusesOf is the statuses the site's games give, each once in the order
-// first met: the run carries them so the one walk that finds a row's status finds
-// them ([encounter.SetupInput.GameStatuses]). Two tables playing one game give one.
-func gameStatusesOf(tables []dungeonspec.CompiledGameTable) []encounter.StatusGrant {
-	var out []encounter.StatusGrant
-	seen := map[string]bool{}
-	for _, given := range gameStatusGivings(tables) {
-		if seen[given.Status] {
-			continue
-		}
-		seen[given.Status] = true
-		out = append(out, encounter.StatusGrant{ID: given.Status, Status: slices.Clone(given.Block)})
-	}
-
-	return out
-}
-
 // gameStatusGivings walks each written game's effects once, even when several
-// tables play the same game. Unlike gameStatusesOf, it preserves the giver.
+// tables play the same game, naming the giver of each.
 func gameStatusGivings(tables []dungeonspec.CompiledGameTable) iter.Seq2[string, *dungeonspec.CompiledGive] {
 	return func(yield func(string, *dungeonspec.CompiledGive) bool) {
 		seen := map[string]bool{}

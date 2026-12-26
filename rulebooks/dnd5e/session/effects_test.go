@@ -4,7 +4,6 @@
 package session_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"go/ast"
@@ -20,9 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -30,6 +27,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -77,9 +75,10 @@ func (s *EffectRowsSuite) cave(actor *character.Data) {
 	s.actor = actor.ID
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	initial := *actor
-	initial.Conditions = nil
-	s.characters = newFakeCharacters(&initial, armedFighter(erAlly))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	initial.Statuses = nil
+	withFreeStatuses(&initial)
+	s.characters = newFakeCharacters(&initial, withFreeStatuses(armedFighter(erAlly)))
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -107,9 +106,10 @@ func (s *EffectRowsSuite) cave(actor *character.Data) {
 		placement.Faction = erGoblins
 		sc.Monsters = append(sc.Monsters, placement)
 	}
-	held := append([]json.RawMessage(nil), actor.Conditions...)
+	held := slices.Clone(actor.Statuses)
 	launchScene(s.T(), mgr, sc)
-	s.restoreConditions(actor.ID, held)
+	s.Require().NoError(npcsToStatuses(s.sessions))
+	s.restoreStatuses(actor.ID, held)
 
 	turn, err := mgr.Turn(s.ctx, &session.TurnInput{Session: erSession, Member: actor.ID})
 	s.Require().NoError(err)
@@ -117,20 +117,21 @@ func (s *EffectRowsSuite) cave(actor *character.Data) {
 	s.Require().Equal(actor.ID, turn.Active, "precondition: the actor acts first")
 }
 
-// restoreConditions puts back the conditions a fixture's sheet held before
-// the launch, whose first-admission long rest ends them: every scene here is
-// about a condition the actor holds mid-fight. They go first, in the
-// fixture's own order; whatever the launch itself added stays after them.
-func (s *EffectRowsSuite) restoreConditions(id string, held []json.RawMessage) {
+// restoreStatuses puts back the statuses a fixture's sheet held before the
+// launch, whose first-admission long rest ends them: every scene here is
+// about a status the actor holds mid-fight. They go first, in the fixture's
+// own order; whatever the launch itself added (the free reactions) stays
+// after them, each id once.
+func (s *EffectRowsSuite) restoreStatuses(id string, held []status.Data) {
 	s.T().Helper()
 	stored := s.characters.byID[id]
-	merged := append([]json.RawMessage(nil), held...)
-	for _, raw := range stored.Conditions {
-		if !slices.ContainsFunc(held, func(h json.RawMessage) bool { return bytes.Equal(h, raw) }) {
-			merged = append(merged, raw)
+	merged := slices.Clone(held)
+	for _, d := range stored.Statuses {
+		if !slices.ContainsFunc(merged, func(h status.Data) bool { return h.ID == d.ID }) {
+			merged = append(merged, d)
 		}
 	}
-	stored.Conditions = merged
+	stored.Statuses = merged
 }
 
 func (s *EffectRowsSuite) afford(member string) *session.AffordOutput {
@@ -165,31 +166,6 @@ func (s *EffectRowsSuite) castOf(out *session.AffordOutput, spell spells.Spell) 
 	return session.Declaration{}
 }
 
-// row finds the declaration row with the given id.
-func (s *EffectRowsSuite) row(declaration session.Declaration, id string) session.EffectRow {
-	s.T().Helper()
-	for _, row := range declaration.Effects {
-		if row.ID == id {
-			return row
-		}
-	}
-	s.Require().Fail("no effect row", "%s in %+v", id, declaration.Effects)
-	return session.EffectRow{}
-}
-
-// sourceRow finds the one named-source contribution without parsing opaque IDs.
-func (s *EffectRowsSuite) sourceRow(declaration session.Declaration, ref, source string) session.EffectRow {
-	var found []session.EffectRow
-	for _, row := range declaration.Effects {
-		if row.Ref == ref && row.SourceID == source {
-			found = append(found, row)
-		}
-	}
-	s.Require().Len(found, 1)
-	s.NotEmpty(found[0].ID)
-	return found[0]
-}
-
 // candidate finds one candidate on a declaration.
 func (s *EffectRowsSuite) candidate(declaration session.Declaration, member string) session.TargetCandidate {
 	s.T().Helper()
@@ -202,36 +178,36 @@ func (s *EffectRowsSuite) candidate(declaration session.Declaration, member stri
 	return session.TargetCandidate{}
 }
 
-func (s *EffectRowsSuite) raw(c interface {
-	ToJSON() (json.RawMessage, error)
-}) json.RawMessage {
+// blessedBy is Bless's blessed status on a member, given by source under
+// the cast's link.
+func (s *EffectRowsSuite) blessedBy(source string) status.Data {
 	s.T().Helper()
-	b, err := c.ToJSON()
-	s.Require().NoError(err)
-	return b
+	blessed := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Blessed().ID,
+		With: map[string]any{status.GiverHole: source}})[0]
+	blessed.Link = "bless-1"
+	return blessed
 }
 
-// blessedBy is a Bless on member cast by source.
-func (s *EffectRowsSuite) blessedBy(member, source string) json.RawMessage {
+// inspiredBy is a Bardic Inspiration d6 on a member, given by source.
+func (s *EffectRowsSuite) inspiredBy(source string) status.Data {
 	s.T().Helper()
-	bless := fixtureNamed(s.T(), namedFixtureInput{Ref: refs.Conditions.Blessed(), Member: member, Source: source, Origin: refs.Spells.Bless()})
-	return s.raw(bless)
+	return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Inspired().ID,
+		With: map[string]any{status.GiverHole: source, "die": "1d6"}})[0]
 }
 
-// landCondition adds a condition to a member's stored sheet, the way a cast
-// that landed between two reads leaves it.
-func (s *EffectRowsSuite) landCondition(member string, raw json.RawMessage) {
+// landStatus adds a status to a member's stored sheet, the way a cast that
+// landed between two reads leaves it.
+func (s *EffectRowsSuite) landStatus(member string, d status.Data) {
 	s.T().Helper()
 	stored, err := s.characters.GetCharacter(s.ctx, member)
 	s.Require().NoError(err)
-	stored.Conditions = append(stored.Conditions, raw)
+	stored.Statuses = append(stored.Statuses, d)
 	s.Require().NoError(s.characters.SaveCharacter(s.ctx, stored))
 }
 
 // rogue is a level-1 rogue with a shortsword and Sneak Attack, as resolution's
 // own information test seats one.
 func (s *EffectRowsSuite) rogue() *character.Data {
-	sneak := s.raw(conditions.NewSneakAttackCondition(conditions.SneakAttackInput{MemberID: "alice"}))
 	return &character.Data{
 		ID: "alice", PlayerID: "player-alice", Name: "alice", Level: 1,
 		Levels: syntheticLevels(classes.Rogue, 1), ClassID: classes.Rogue, RaceID: races.Human,
@@ -245,13 +221,12 @@ func (s *EffectRowsSuite) rogue() *character.Data {
 			{Type: shared.EquipmentTypeWeapon, ID: string(weapons.Shortsword), Quantity: 1},
 		},
 		EquipmentSlots: character.EquipmentSlots{character.SlotMainHand: string(weapons.Shortsword)},
-		Conditions:     []json.RawMessage{sneak},
+		Statuses:       session.CreatedStatusesForTest(classes.Rogue, 1),
 	}
 }
 
 // barbarian is a raging level-1 barbarian swinging a greataxe.
 func (s *EffectRowsSuite) barbarian() *character.Data {
-	rage := s.raw(ragingForTest("alice"))
 	return &character.Data{
 		ID: "alice", PlayerID: "player-alice", Name: "alice", Level: 1,
 		Levels: syntheticLevels(classes.Barbarian, 1), ClassID: classes.Barbarian, RaceID: races.Human,
@@ -265,15 +240,15 @@ func (s *EffectRowsSuite) barbarian() *character.Data {
 			{Type: shared.EquipmentTypeWeapon, ID: string(weapons.Greataxe), Quantity: 1},
 		},
 		EquipmentSlots: character.EquipmentSlots{character.SlotMainHand: string(weapons.Greataxe)},
-		Conditions:     []json.RawMessage{rage},
+		Statuses:       []status.Data{startedRage("alice")},
 	}
 }
 
 // fighter is armedFighter quick enough to act first.
-func (s *EffectRowsSuite) fighter(effects ...json.RawMessage) *character.Data {
+func (s *EffectRowsSuite) fighter(held ...status.Data) *character.Data {
 	alice := armedFighter("alice")
 	alice.AbilityScores[abilities.DEX] = 16
-	alice.Conditions = effects
+	alice.Statuses = held
 	return alice
 }
 
@@ -283,109 +258,158 @@ func (s *EffectRowsSuite) blessedCleric() *character.Data {
 	cleric := healingCleric()
 	cleric.AbilityScores[abilities.DEX] = 16
 	cleric.KnownSpells = append(cleric.KnownSpells, refs.Spells.GuidingBolt().String())
-	owner := fixtureHold(s.T(), holdFixtureInput{Member: cleric.ID, Source: refs.Spells.Bless().String(), Name: "Bless", Turns: 10, Children: []dndevents.ConditionAddress{{MemberID: cleric.ID, ConditionRef: refs.Conditions.Blessed().String(), SourceID: cleric.ID}}})
-	cleric.Conditions = []json.RawMessage{s.raw(owner), s.blessedBy(cleric.ID, cleric.ID)}
+	cleric.Statuses = append(blessConcentration(), s.blessedBy(cleric.ID))
 	return cleric
 }
 
-// rageDamageRow checks the four actual output rows without parsing opaque IDs
-// or assuming one row per condition. Only outgoing damage applies to this attack.
-func (s *EffectRowsSuite) rageDamageRow(declaration session.Declaration) session.EffectRow {
+// ragingRow is the actor's one Raging row on declaration, applying.
+func (s *EffectRowsSuite) ragingRow(declaration session.Declaration) session.StatusPreviewRow {
 	s.T().Helper()
-	rows := []session.EffectRow{}
-	ids := map[string]bool{}
-	for _, row := range declaration.Effects {
-		if row.Ref != refs.Conditions.Raging().String() {
-			continue
-		}
-		s.False(ids[row.ID])
-		ids[row.ID] = true
-		s.Equal("alice", row.SourceID)
-		s.NotEmpty(row.Description)
-		s.NotEmpty(row.Reason)
-		rows = append(rows, row)
-	}
-	s.Require().Len(rows, 4, "all four condition benefits are carried, not just damage")
-	var applied []session.EffectRow
-	for _, row := range rows {
-		if row.State == session.EffectApplies {
-			applied = append(applied, row)
-		} else {
-			s.Equal(session.EffectDoesNotApply, row.State)
-			s.Empty(row.Benefit)
-		}
-	}
-	s.Require().Len(applied, 1, "save/check advantage and incoming resistance do not modify the holder's outgoing attack")
-	return applied[0]
+	return s.statusRow(declaration.StatusRows, "alice", "raging")
 }
 
+// statusRow is the one row in rows of the status id held by holder that
+// bears on the action: its answer, not a [session.EffectNotBearing] row of
+// what else the status carries.
+func (s *EffectRowsSuite) statusRow(rows []session.StatusPreviewRow, holder, id string) session.StatusPreviewRow {
+	s.T().Helper()
+	found := rowsOf(bearing(rows), holder, id)
+	s.Require().Len(found, 1, "one bearing %s row held by %s in %+v", id, holder, rows)
+	return found[0]
+}
+
+// rowsOf is every row in rows of the status id held by holder.
+func rowsOf(rows []session.StatusPreviewRow, holder, id string) []session.StatusPreviewRow {
+	ref := status.RefOf(id).String()
+	var found []session.StatusPreviewRow
+	for _, row := range rows {
+		if row.Ref == ref && row.Holder == holder {
+			found = append(found, row)
+		}
+	}
+	return found
+}
+
+// bearing is the rows that bear on the action: every row but a
+// [session.EffectNotBearing] one.
+func bearing(rows []session.StatusPreviewRow) []session.StatusPreviewRow {
+	var out []session.StatusPreviewRow
+	for _, row := range rows {
+		if row.State != session.EffectNotBearing {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+// rulebookStatus is the rulebook's status called name.
+func (s *EffectRowsSuite) rulebookStatus(name string) status.Status {
+	s.T().Helper()
+	at := slices.IndexFunc(status.Rulebook(), func(entry status.Status) bool { return entry.Name == name })
+	s.Require().GreaterOrEqual(at, 0, "the rulebook holds %s", name)
+	return status.Rulebook()[at]
+}
+
+// requireNoRows requires a declaration and its candidates to carry no row of
+// either kind.
+func (s *EffectRowsSuite) requireNoRows(declaration session.Declaration, why string) {
+	s.T().Helper()
+	s.Empty(declaration.StatusRows, "%s: %s", why, declaration.Verb)
+	for _, candidate := range declaration.Candidates {
+		s.Empty(candidate.StatusRows, "%s: %s -> %s", why, declaration.Verb, candidate.Member)
+		s.Empty(candidate.HeldStatusRows, "%s: %s -> %s", why, declaration.Verb, candidate.Member)
+		s.Empty(candidate.OthersStatusRows, "%s: %s -> %s", why, declaration.Verb, candidate.Member)
+	}
+}
+
+// TestAttackDeclarationCarriesRageRow: a raging barbarian's attack carries
+// Raging as a row the rulebook titles, describes and answers: it applies,
+// +2 to the damage it deals, now. Rage's other benefits (its checks and
+// saves, its resistance) are rows too, not bearing on a swing. The answer
+// reads the same against every goblin, so no candidate repeats it.
 func (s *EffectRowsSuite) TestAttackDeclarationCarriesRageRow() {
 	s.cave(s.barbarian())
 
 	attack := s.mainAttack(s.afford("alice"))
-	rage := s.rageDamageRow(attack)
-
-	display, found := conditions.DisplayFor(*refs.Conditions.Raging())
-	s.Require().True(found)
-	s.Equal(refs.Conditions.Raging().String(), rage.Ref)
-	s.Equal("Raging", rage.Name)
+	rage := s.ragingRow(attack)
+	entry := s.rulebookStatus("raging")
+	s.Equal("Raging", rage.Title)
+	s.Equal(entry.Title, rage.Title, "the rulebook's own title")
+	s.Equal(entry.Detail, rage.Detail, "and its own description")
+	s.NotEmpty(rage.ID)
 	s.Equal(session.EffectApplies, rage.State)
-	s.NotEmpty(rage.Reason)
-	s.Equal("+2 damage", rage.Benefit)
+	s.Equal("+2", rage.Does)
+	s.Contains(rage.To, "damage", "what the +2 applies to")
 	s.Equal(session.ContributesNow, rage.Participation)
-	s.Equal(display.Name, rage.Name)
-	s.NotEmpty(rage.Description, "each output carries its rulebook-owned description")
 
-	s.Require().NotEmpty(attack.Candidates)
+	others := rowsOf(attack.StatusRows, "alice", "raging")
+	var notBearing []session.StatusPreviewRow
+	for _, row := range others {
+		s.NotEmpty(row.ID)
+		if row.State == session.EffectNotBearing {
+			notBearing = append(notBearing, row)
+			s.NotEqual(rage.ID, row.ID, "each effect is its own row")
+		}
+	}
+	s.Require().NotEmpty(notBearing, "Rage's other benefits are shown, not bearing on a swing: %+v", others)
+	saves := slices.ContainsFunc(notBearing, func(row session.StatusPreviewRow) bool { return strings.Contains(row.To, "saving throws") })
+	s.True(saves, "its advantage on Strength saves is among them: %+v", notBearing)
+
 	for _, candidate := range attack.Candidates {
-		s.Empty(candidate.Effects, "%s: Rage answers the same for every target, so no candidate repeats it", candidate.Member)
+		s.Empty(rowsOf(candidate.StatusRows, "alice", "raging"),
+			"against %s Rage reads as declared and is not repeated", candidate.Member)
 	}
 }
 
+// TestSneakAttackAnswersPerTarget: Sneak Attack depends with no target in
+// mind, applies against the goblin with the fighter beside it, and still
+// depends against the goblin alone, each answer the rulebook's.
 func (s *EffectRowsSuite) TestSneakAttackAnswersPerTarget() {
 	s.cave(s.rogue())
-	sneakID := refs.Conditions.SneakAttack().String()
 
 	attack := s.mainAttack(s.afford("alice"))
-	sneak := s.row(attack, sneakID)
+	sneak := s.statusRow(attack.StatusRows, "alice", "sneak_attack")
 	s.Equal(session.EffectDepends, sneak.State)
-	s.Equal("Depends on the target", sneak.Reason)
-	s.Empty(sneak.Benefit)
+	s.Equal("Depends on whether the attack has advantage", sneak.Why)
 
-	beside := s.candidate(attack, erGoblin1)
-	s.Require().Len(beside.Effects, 1, "only the answer that changes rides the candidate")
-	s.Equal(session.TargetEffect{
-		ID: sneakID, State: session.EffectApplies,
-		Reason: "Another enemy of the target is within 5 feet", Benefit: "+1d6 damage",
-	}, beside.Effects[0])
+	beside := s.statusRow(s.candidate(attack, erGoblin1).StatusRows, "alice", "sneak_attack")
+	s.Equal(session.EffectApplies, beside.State)
+	s.Equal("+1d6", beside.Does)
 
-	alone := s.candidate(attack, erGoblin2)
-	s.Require().Len(alone.Effects, 1)
-	s.Equal(session.TargetEffect{
-		ID: sneakID, State: session.EffectDepends,
-		Reason: "Needs advantage or another enemy of the target within 5 feet",
-	}, alone.Effects[0])
+	alone := s.statusRow(s.candidate(attack, erGoblin2).StatusRows, "alice", "sneak_attack")
+	s.Equal(session.EffectDepends, alone.State)
+	s.Equal("Depends on whether another enemy of the target is within 5 feet of it", alone.Why)
+
+	s.Contains(sneak.To, "damage", "what the die applies to")
+	s.Equal(sneak.ID, beside.ID, "a candidate's answer rides under the declaration row's own ID")
+	s.Equal(sneak.ID, alone.ID)
 }
 
+// TestBlessAndInspirationRows: Bless adds its die now and Bardic Inspiration
+// offers its die after the roll, both applying.
 func (s *EffectRowsSuite) TestBlessAndInspirationRows() {
-	s.cave(s.fighter(
-		s.blessedBy("alice", erAlly),
-		s.raw(conditions.NewInspiredCondition("alice", erAlly, conditions.InspiredDie)),
-	))
+	s.cave(s.fighter(s.blessedBy(erAlly), s.inspiredBy(erAlly)))
 
 	attack := s.mainAttack(s.afford("alice"))
 
-	bless := s.sourceRow(attack, refs.Conditions.Blessed().String(), erAlly)
+	bless := s.statusRow(attack.StatusRows, "alice", "blessed")
 	s.Equal(session.EffectApplies, bless.State)
-	s.Equal("+1d4 to the attack roll", bless.Benefit)
-	s.Equal(session.ContributesNow, bless.Participation)
+	s.Equal("+1d4", bless.Does)
+	s.Contains(bless.To, "attack roll", "what the die applies to")
+	s.Equal(session.ContributesNow, bless.Participation, "Bless adds its die now")
 
-	inspired := s.row(attack, refs.Conditions.Inspired().String())
+	inspired := s.statusRow(attack.StatusRows, "alice", "inspired")
 	s.Equal(session.EffectApplies, inspired.State)
-	s.Equal(session.LaterChoice, inspired.Participation, "available after the roll, never already added")
-	s.Equal("May add "+conditions.InspiredDie+" after seeing the roll", inspired.Benefit)
+	s.Contains(inspired.Does, "After seeing the roll", "the offer's own words say when it is taken")
+	s.Contains(inspired.Does, "1d6")
+	s.Equal(session.LaterChoice, inspired.Participation, "Bardic Inspiration is a choice after the roll")
+
+	s.Equal(erAlly, bless.Giver, "the ally gave the Bless")
+	s.Equal(erAlly, inspired.Giver, "the ally gave the inspiration")
 }
 
+// TestUnavailableAttackStillCarriesRows: availability and applicability are
+// independent; the spent swing still shows Raging applying.
 func (s *EffectRowsSuite) TestUnavailableAttackStillCarriesRows() {
 	s.cave(s.barbarian())
 	_, err := s.mgr.Attack(s.ctx, &session.AttackInput{
@@ -396,19 +420,18 @@ func (s *EffectRowsSuite) TestUnavailableAttackStillCarriesRows() {
 
 	attack := s.mainAttack(s.afford("alice"))
 	s.Require().False(attack.Available, "precondition: the turn's one swing is spent")
-	s.Equal(session.EffectApplies, s.rageDamageRow(attack).State,
+	s.Equal(session.EffectApplies, s.ragingRow(attack).State,
 		"availability and applicability are independent")
 }
 
+// TestNoRowsOffTurnOrWhileFrozen: no row is carried off turn, nor by anybody
+// while Bardic Inspiration's post-roll offer holds the table.
 func (s *EffectRowsSuite) TestNoRowsOffTurnOrWhileFrozen() {
-	s.cave(s.fighter(s.raw(conditions.NewInspiredCondition("alice", erAlly, conditions.InspiredDie))))
-	s.Require().NotEmpty(s.mainAttack(s.afford("alice")).Effects, "precondition: on turn the swing has rows")
+	s.cave(s.fighter(s.inspiredBy(erAlly)))
+	s.Require().NotEmpty(s.mainAttack(s.afford("alice")).StatusRows, "precondition: on turn the swing has rows")
 
 	for _, declaration := range s.afford(erAlly).Declarations {
-		s.Empty(declaration.Effects, "off turn: %s", declaration.Verb)
-		for _, candidate := range declaration.Candidates {
-			s.Empty(candidate.HeldEffects, "off turn: %s -> %s", declaration.Verb, candidate.Member)
-		}
+		s.requireNoRows(declaration, "off turn")
 	}
 
 	// Inspiration's post-roll offer opens a window: the table waits on alice.
@@ -420,17 +443,14 @@ func (s *EffectRowsSuite) TestNoRowsOffTurnOrWhileFrozen() {
 	s.Require().True(out.Paused, "precondition: the roll paused on the offer")
 
 	for _, member := range []string{"alice", erAlly} {
-		frozen := s.afford(member)
-		for _, declaration := range frozen.Declarations {
-			s.Empty(declaration.Effects, "%s while frozen: %s", member, declaration.Verb)
-			for _, candidate := range declaration.Candidates {
-				s.Empty(candidate.Effects, "%s while frozen: %s -> %s", member, declaration.Verb, candidate.Member)
-				s.Empty(candidate.HeldEffects, "%s while frozen: %s -> %s", member, declaration.Verb, candidate.Member)
-			}
+		for _, declaration := range s.afford(member).Declarations {
+			s.requireNoRows(declaration, member+" while frozen")
 		}
 	}
 }
 
+// TestNonAttackDeclarationsCarryNoRows: Move, End Turn, Activate and a save
+// cast carry no rows; the same blessed cleric's spell attack does.
 func (s *EffectRowsSuite) TestNonAttackDeclarationsCarryNoRows() {
 	s.cave(s.blessedCleric())
 	out := s.afford("cleric")
@@ -440,48 +460,49 @@ func (s *EffectRowsSuite) TestNonAttackDeclarationsCarryNoRows() {
 		switch declaration.Verb {
 		case session.VerbMove, session.VerbEndTurn, session.VerbActivate:
 			seen[declaration.Verb] = true
-			s.Empty(declaration.Effects, "%s carries no action content to describe", declaration.Verb)
+			s.requireNoRows(declaration, "no action content to describe")
 		}
 	}
 	s.True(seen[session.VerbMove] && seen[session.VerbEndTurn] && seen[session.VerbActivate],
 		"precondition: Move, EndTurn and Activate were offered: %v", seen)
-	s.Require().NotEmpty(s.castOf(out, spells.GuidingBolt).Effects,
+	s.Require().NotEmpty(s.castOf(out, spells.GuidingBolt).StatusRows,
 		"precondition: the same blessed cleric's spell attack does carry rows")
 
-	sacredFlame := s.castOf(out, spells.SacredFlame)
-	s.Empty(sacredFlame.Effects, "a save cast makes no attack roll")
-	for _, candidate := range sacredFlame.Candidates {
-		s.Empty(candidate.Effects, candidate.Member)
-	}
+	s.requireNoRows(s.castOf(out, spells.SacredFlame), "a save cast makes no attack roll")
 }
 
+// TestSpellAttackCastCarriesBlessRow: a spell attack carries the caster's
+// Bless as it does a swing.
 func (s *EffectRowsSuite) TestSpellAttackCastCarriesBlessRow() {
 	s.cave(s.blessedCleric())
 
 	guidingBolt := s.castOf(s.afford("cleric"), spells.GuidingBolt)
-	bless := s.sourceRow(guidingBolt, refs.Conditions.Blessed().String(), "cleric")
+	bless := s.statusRow(guidingBolt.StatusRows, "cleric", "blessed")
 	s.Equal(session.EffectApplies, bless.State)
-	s.Equal("+1d4 to the attack roll", bless.Benefit)
+	s.Equal("+1d4", bless.Does)
+	s.Contains(bless.To, "attack roll", "what the die applies to")
+	s.Equal("cleric", bless.Giver, "the cleric blessed herself")
 }
 
-// TestUnansweringEffectShownUnavailable: Sanctuary bears on its holder's own
-// attack (attacking ends the ward) but no rule here answers for it yet, so its
-// row is unavailable — shown, never dropped and never not-applying.
+// TestUnansweringEffectShownUnavailable: Sanctuary ends if its holder
+// attacks. The swing is still offered, and its row says so: Sanctuary would
+// end, with the rulebook's description, never dropped.
 func (s *EffectRowsSuite) TestUnansweringEffectShownUnavailable() {
-	ward, err := conditions.NewSanctuaryCondition(conditions.NewSanctuaryConditionInput{
-		MemberID: "alice", SourceID: erAlly, SourceRef: refs.Spells.Sanctuary(), SaveDC: 13,
-	})
-	s.Require().NoError(err)
-	s.cave(s.fighter(s.raw(ward)))
+	ward := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Sanctuary().ID,
+		With: map[string]any{status.GiverHole: erAlly, status.NumberCasterSaveDC: 13}})
+	s.cave(s.fighter(ward...))
 
-	sanctuary := s.row(s.mainAttack(s.afford("alice")), refs.Conditions.Sanctuary().String()+"@"+erAlly)
-	display, found := conditions.DisplayFor(*refs.Conditions.Sanctuary())
-	s.Require().True(found)
-	s.Equal(session.EffectUnavailable, sanctuary.State, "never dropped and never shown as not applying")
-	s.Equal(display.Detail, sanctuary.Description)
-	s.NotEmpty(sanctuary.Reason)
+	attack := s.mainAttack(s.afford("alice"))
+	s.True(attack.Available, "the warded fighter's swing is offered")
+	ends := s.statusRow(attack.StatusRows, "alice", "sanctuary")
+	s.Equal(session.EffectApplies, ends.State)
+	s.Equal("ends", ends.Does, "the swing would end the ward")
+	s.Equal(s.rulebookStatus("sanctuary").Detail, ends.Detail)
+	s.NotEmpty(ends.ID)
 }
 
+// TestReadingRowsChangesNothing: reading the rows saves and spends nothing,
+// and the swing still rolls Sneak Attack.
 func (s *EffectRowsSuite) TestReadingRowsChangesNothing() {
 	s.cave(s.rogue())
 	saves := s.characters.saves
@@ -489,7 +510,7 @@ func (s *EffectRowsSuite) TestReadingRowsChangesNothing() {
 	s.Require().NoError(err)
 
 	first := s.mainAttack(s.afford("alice"))
-	s.Require().NotEmpty(first.Effects, "precondition: there were rows to read")
+	s.Require().NotEmpty(first.StatusRows, "precondition: there were rows to read")
 	s.mainAttack(s.afford("alice"))
 
 	s.Equal(saves, s.characters.saves, "reading rows saves nothing")
@@ -516,25 +537,29 @@ func (s *EffectRowsSuite) TestReadingRowsChangesNothing() {
 	struck[0].decode(s.T(), &body)
 	sneak := false
 	for _, component := range body.DamageComponents {
-		if component.Roll.Source.Ref == refs.Conditions.SneakAttack().String() {
+		if component.Roll.Source.Ref == status.RefOf("sneak_attack").String() {
 			sneak = true
 		}
 	}
 	s.True(sneak, "the swing still rolled Sneak Attack: %s", struck[0].Payload)
 }
 
+// TestEffectsAreNotSelectorMaterial: a Bless landing between two reads adds
+// a row and leaves the declaration's id as it was.
 func (s *EffectRowsSuite) TestEffectsAreNotSelectorMaterial() {
 	s.cave(s.fighter())
 	before := s.mainAttack(s.afford("alice"))
-	s.Empty(before.Effects)
+	s.Empty(before.StatusRows)
 
-	s.landCondition("alice", s.blessedBy("alice", erAlly))
+	s.landStatus("alice", s.blessedBy(erAlly))
 
 	after := s.mainAttack(s.afford("alice"))
-	s.Require().NotEmpty(after.Effects, "precondition: Bless landed")
+	s.Require().NotEmpty(after.StatusRows, "precondition: Bless landed")
 	s.Equal(before.ID, after.ID, "rows describe the offer; they are not part of what selects it")
 }
 
+// TestEffectRowWireKeys: the declaration's and a candidate's status rows go
+// out under status_rows with the row's keys, the state in the seam's word.
 func (s *EffectRowsSuite) TestEffectRowWireKeys() {
 	s.cave(s.rogue())
 	attack := s.mainAttack(s.afford("alice"))
@@ -542,31 +567,30 @@ func (s *EffectRowsSuite) TestEffectRowWireKeys() {
 	raw, err := json.Marshal(attack)
 	s.Require().NoError(err)
 	var wire struct {
-		Effects    []map[string]json.RawMessage `json:"effects"`
+		StatusRows []map[string]json.RawMessage `json:"status_rows"`
 		Candidates []struct {
-			Member  string                       `json:"member"`
-			Effects []map[string]json.RawMessage `json:"effects"`
+			Member     string                       `json:"member"`
+			StatusRows []map[string]json.RawMessage `json:"status_rows"`
 		} `json:"candidates"`
 	}
 	s.Require().NoError(json.Unmarshal(raw, &wire))
-	s.Require().NotEmpty(wire.Effects, "%s", raw)
-	for _, key := range []string{"id", "ref", "name", "description", "state", "reason", "participation"} {
-		s.Contains(wire.Effects[0], key, "%s", raw)
+	s.Require().NotEmpty(wire.StatusRows, "%s", raw)
+	for _, key := range []string{"id", "holder", "ref", "title", "detail", "state", "does", "to", "participation", "why"} {
+		s.Contains(wire.StatusRows[0], key, "%s", raw)
 	}
-	s.JSONEq(`"depends"`, string(wire.Effects[0]["state"]))
-	s.JSONEq(`"contributes_now"`, string(wire.Effects[0]["participation"]))
+	s.JSONEq(`"depends"`, string(wire.StatusRows[0]["state"]))
 
 	answered := false
 	for _, candidate := range wire.Candidates {
 		if candidate.Member != erGoblin1 {
 			continue
 		}
-		s.Require().Len(candidate.Effects, 1, "%s", raw)
-		for _, key := range []string{"id", "state", "reason", "benefit"} {
-			s.Contains(candidate.Effects[0], key, "%s", raw)
+		s.Require().Len(candidate.StatusRows, 1, "only the row that reads differently: %s", raw)
+		for _, key := range []string{"id", "holder", "ref", "title", "detail", "state", "does", "to", "participation"} {
+			s.Contains(candidate.StatusRows[0], key, "%s", raw)
 		}
-		s.NotContains(candidate.Effects[0], "description", "a target answer never repeats the description")
-		s.NotContains(candidate.Effects[0], "participation", "nor the participation")
+		s.JSONEq(`"applies"`, string(candidate.StatusRows[0]["state"]))
+		s.JSONEq(string(wire.StatusRows[0]["id"]), string(candidate.StatusRows[0]["id"]), "under the declaration row's id")
 		answered = true
 	}
 	s.True(answered, "goblin one answered: %s", raw)
@@ -606,12 +630,14 @@ func (s *EffectRowsSuite) TestAttachRunsOnlyInAfford() {
 	s.Equal(map[string]int{"Afford": 1}, callers)
 }
 
-// World-priced attacks carry their current effects; unrelated declarations do
+// World-priced attacks carry their current rows; unrelated declarations do
 // not acquire attack rows merely because the actor is blessed.
 func (s *EffectRowsSuite) TestWorldClockAttackKeepsRowsAndOtherDeclarationsDoNot() {
-	held := s.blessedBy("alice", "bob")
-	s.characters = newFakeCharacters(s.fighter(), armedFighter("bob"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	held := s.blessedBy("bob")
+	alice := s.fighter()
+	withFreeStatuses(alice)
+	s.characters = newFakeCharacters(alice, withFreeStatuses(armedFighter("bob")))
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: s.characters,
 	})
@@ -619,7 +645,7 @@ func (s *EffectRowsSuite) TestWorldClockAttackKeepsRowsAndOtherDeclarationsDoNot
 	sc := freeRoamDuelWorld()
 	sc.Session = erSession
 	launchScene(s.T(), mgr, sc)
-	s.restoreConditions("alice", []json.RawMessage{held})
+	s.restoreStatuses("alice", []status.Data{held})
 
 	out, err := mgr.Afford(s.ctx, &session.AffordInput{Session: erSession, Member: "alice"})
 	s.Require().NoError(err)
@@ -629,52 +655,62 @@ func (s *EffectRowsSuite) TestWorldClockAttackKeepsRowsAndOtherDeclarationsDoNot
 	for _, declaration := range out.Declarations {
 		if declaration.Verb == session.VerbAttack {
 			sawAttack = true
-			s.sourceRow(declaration, refs.Conditions.Blessed().String(), "bob")
+			blessed := s.statusRow(declaration.StatusRows, "alice", "blessed")
+			s.Equal(session.EffectApplies, blessed.State)
+			s.Equal("bob", blessed.Giver, "bob gave the Bless")
 			continue
 		}
-		s.Empty(declaration.Effects, "world clock: %s", declaration.Verb)
-		for _, candidate := range declaration.Candidates {
-			s.Empty(candidate.Effects, "world clock: %s -> %s", declaration.Verb, candidate.Member)
-		}
+		s.requireNoRows(declaration, "world clock")
 	}
 	s.True(sawAttack, "the existing world-priced attack remains offered")
 }
 
-// TestAffordFailsClosedWhenRowsCannotBeRead pins the fail-closed contract on a
-// genuinely inconsistent sheet. A doubled Rage cannot arise from play: the
-// rulebook refuses Rage while one is already active (features.Rage
-// CanActivate, "already raging"), and the character sheet replaces a
-// condition applied at an identity it already holds —
-// TestRagingAgainIsRefusedAndThePanelSurvives walks that path. Loading a
-// stored sheet does not pass through that door, so the duplicate is staged as
-// stored data. Everything Afford compiles before the rows still compiles —
-// the sheet loads, the offers price — and the rulebook then refuses to list
-// two rows under one id. Afford returns that error rather than a panel with
-// some rows missing, because an empty list reads as "nothing bears on this
-// attack", which would be false.
+// TestAffordFailsClosedWhenRowsCannotBeRead pins the fail-closed contract on
+// a genuinely inconsistent sheet: a doubled Raging, which play cannot make
+// (the rulebook holds a status once, and Rage refuses while one stands), is
+// staged as stored data after the fight starts. The rulebook refuses to load
+// the sheet ("held twice"), so no row is listed, and by the lead's ruling on
+// EffectRows finding 3 an actor's own status that will not load blocks the
+// panel per action rather than failing it: every action is unavailable as
+// unreadable naming the doubled status, with no rows, and End Turn stands.
+// An empty row list never reads as "nothing bears on this attack" because no
+// attack is offered at all.
 func (s *EffectRowsSuite) TestAffordFailsClosedWhenRowsCannotBeRead() {
-	barbarian := s.barbarian()
-	s.cave(barbarian)
-	// Planted after the fight starts: a sight refresh would refuse the
-	// repeated address first (the encounter's own conditions door), and this
-	// test is about the read.
+	s.cave(s.barbarian())
 	stored := s.characters.byID["alice"]
-	stored.Conditions = append(stored.Conditions, append(json.RawMessage(nil), stored.Conditions[0]...))
+	stored.Statuses = append(stored.Statuses, stored.Statuses[0])
 
-	out, err := s.mgr.Afford(s.ctx, &session.AffordInput{Session: erSession, Member: "alice"})
-	s.Require().Error(err, "a row the rulebook cannot list fails the read")
-	s.Nil(out, "and no partial panel is returned beside it")
-	// The frame refuses the repeated holding before any row is listed.
-	s.Contains(err.Error(), `"dnd5e:conditions:raging"@"" twice`)
+	out := s.afford("alice")
+	sawEndTurn := false
+	for _, declaration := range out.Declarations {
+		s.requireNoRows(declaration, "an unreadable sheet")
+		if declaration.Verb == session.VerbEndTurn {
+			sawEndTurn = true
+			s.True(declaration.Available, "ending the turn is still possible")
+			continue
+		}
+		s.False(declaration.Available, "%s is not offered", declaration.Verb)
+		s.Require().NotNil(declaration.Why, declaration.Verb)
+		s.Equal(session.ShortfallUnreadable, declaration.Why.Reason, declaration.Verb)
+		s.Contains(declaration.Why.Text, `"raging" (Raging) is held twice`, declaration.Verb)
+		s.Nil(declaration.Attack, "no compiled attack to swing: %s", declaration.Verb)
+	}
+	s.True(sawEndTurn, "the panel offers End Turn")
 }
 
 // TestRagingAgainIsRefusedAndThePanelSurvives drives the play path that once
 // produced a doubled Rage, with nothing planted: a barbarian with two charges
-// rages and swings, the turn comes back round, and the rulebook (features.Rage
-// CanActivate, "already raging") now refuses the second Rage. The Rage row
-// reads unavailable with that reason, activating it anyway is refused, the
-// sheet still holds one Raging and one spent charge, and Afford keeps
-// returning the whole panel with the Raging row on Attack.
+// rages and swings, the turn comes back round, and the rulebook refuses the
+// second Rage. The Rage row reads unavailable with that reason, activating it
+// anyway is refused, the sheet still holds one Raging and one spent charge,
+// and Afford keeps returning the whole panel with the Raging row on Attack.
+//
+// The old test also decoded the stored raging condition's runtime bag (its
+// first-turn progress and origin). That subject is the legacy condition blob
+// and retires; its twins on statuses are
+// TestALiveRagesFirstTurnProgressSurvivesTheSaveAndReload (the progress
+// survives the save) and TestALiveSecondDodgeWhileHeldRenewsItAndItsCount
+// (a status is held once).
 func (s *EffectRowsSuite) TestRagingAgainIsRefusedAndThePanelSurvives() {
 	barbarian := ragingBarbarian("alice", 2)
 	barbarian.AbilityScores[abilities.DEX] = 16
@@ -713,23 +749,15 @@ func (s *EffectRowsSuite) TestRagingAgainIsRefusedAndThePanelSurvives() {
 	_, err = s.mgr.Activate(s.ctx, &session.ActivateInput{Session: erSession, Member: "alice", DeclarationID: again.ID})
 	s.Require().Error(err, "and activating it anyway is refused")
 
+	stored := storedSheet(s.T(), s.characters, "alice")
 	ragings := 0
-	for _, ref := range storedConditionRefs(s.T(), s.characters, "alice") {
-		if ref == refs.Conditions.Raging().String() {
+	for _, d := range stored.Statuses {
+		if d.ID == "raging" {
 			ragings++
 		}
 	}
 	s.Equal(1, ragings, "the sheet holds one Raging")
-	s.Equal(1, storedSheet(s.T(), s.characters, "alice").Resources[resources.RageCharges].Current,
-		"one charge spent, by the first Rage only")
-	stored := storedSheet(s.T(), s.characters, "alice")
-	var persisted conditions.ComposedData
-	s.Require().NoError(json.Unmarshal(conditionByRef(s.T(), stored.Conditions, refs.Conditions.Raging().String()), &persisted))
-	s.Require().NotNil(persisted.Runtime)
-	s.Equal("raging", persisted.Runtime.State)
-	s.Equal(float64(1), persisted.Runtime.Bag["turns_active"], "first-turn progress survives the native save and subsequent Afford reloads")
-	s.Require().NotNil(persisted.Origin)
-	s.Equal("alice", persisted.Origin.EntityID)
+	s.Equal(1, stored.Resources[resources.RageCharges].Current, "one charge spent, by the first Rage only")
 
 	for _, panel := range []*session.AffordOutput{out, s.afford("alice")} {
 		verbs := map[session.Verb]bool{}
@@ -738,6 +766,6 @@ func (s *EffectRowsSuite) TestRagingAgainIsRefusedAndThePanelSurvives() {
 		}
 		s.True(verbs[session.VerbAttack] && verbs[session.VerbEndTurn] && verbs[session.VerbMove],
 			"the whole panel survives: %v", verbs)
-		s.Equal(session.EffectApplies, s.rageDamageRow(s.mainAttack(panel)).State)
+		s.Equal(session.EffectApplies, s.ragingRow(s.mainAttack(panel)).State)
 	}
 }

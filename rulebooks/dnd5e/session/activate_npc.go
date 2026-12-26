@@ -57,7 +57,11 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 	if !found {
 		return fmt.Errorf("activate npc: member %q has no stat block: %w", member, ErrNoSheet)
 	}
-	read, err := monster.AbilitiesOf(&monster.AbilitiesOfInput{Sheet: sheet})
+	game, err := s.scope.game()
+	if err != nil {
+		return fmt.Errorf("activate npc: %w", err)
+	}
+	read, err := monster.AbilitiesOf(&monster.AbilitiesOfInput{Sheet: playMonsterData(sheet, game)})
 	if err != nil {
 		return fmt.Errorf("activate npc: member %q: %w", member, err)
 	}
@@ -81,9 +85,9 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 	// this member would be, and given where the output lands.
 	var statusApplication string
 	if giving := statusGivingOf(definition); giving != nil {
-		statusApplication = statusApplicationID(s.scope.session, giving.ID, member)
+		statusApplication = statusApplicationID(s.scope.session, giving.ID, member, string(member))
 	}
-	machine, err := resolution.NewAction(&resolution.ActionInput{
+	machine, err := s.m.newAction(s.scope, &resolution.ActionInput{
 		AttackerID:          string(member),
 		Definition:          *definition,
 		Roller:              &diceSeam{roller: s.m.dice},
@@ -94,13 +98,13 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 	}
 
 	// THE VERB'S OWN ENCOUNTER, lent, mid-verb (rpg-project#753, T12).
-	out, err := resolution.Resolve(ctx, s.m.resolutionInput(ctx, s.scope, resolutionAsk{
+	out, err := s.m.resolve(ctx, s.scope, resolutionAsk{
 		Live:         enc,
 		Participants: cast,
 		Machine:      machine,
 		// Cloned as a cast clones it, so the charge and the description cannot alias.
 		Cost: &resolution.Cost{PayerID: string(member), Profile: combatActions.CloneSpendProfile(definition.Cost)},
-	}))
+	})
 	if err != nil {
 		return fmt.Errorf("activate npc: %w", translateResolution(err))
 	}
@@ -112,13 +116,14 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 	// Landed on the live encounter WITH a Record: the composition cannot tell
 	// what an ability did, so this seam tells it, as a player's activation is.
 	if _, err := s.m.land(ctx, s.scope, out, &landing{
-		Live: enc,
+		Live:    enc,
+		DueFrom: givingOrigin(nil, definition),
 		Record: func(enc *encounter.Encounter, told concentration) error {
-			_, err := enc.RecordActivation(activationInput(
+			return recordActivation(enc,
 				member, "", encounter.ActivationIdentity{Ref: definition.Ref.String(), Name: definition.Name},
-				activated.Effects, told))
-			return err
+				activated.Effects, out.Ended, told, "", false)
 		},
+		RecordTellsEnded: true,
 	}); err != nil {
 		return fmt.Errorf("activate npc: %w", err)
 	}

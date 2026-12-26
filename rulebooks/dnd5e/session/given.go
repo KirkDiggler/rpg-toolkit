@@ -101,7 +101,12 @@ func (m *Manager) landGiven(
 		switch {
 		case thing.Item != nil:
 			item := thing.Item
-			compiled, err := magicitems.Compile(&magicitems.CompileInput{ID: item.ID, Authored: item.Item})
+			// The item's `give` names a status of the run's game by id.
+			game, err := scope.game()
+			if err != nil {
+				return err
+			}
+			compiled, err := magicitems.Compile(&magicitems.CompileInput{ID: item.ID, Authored: item.Item, Statuses: game})
 			if err != nil {
 				return fmt.Errorf("item %q given by %q: %w: %v", item.ID, source, ErrUnknownContent, err)
 			}
@@ -158,7 +163,7 @@ func (m *Manager) takeOff(
 	ctx context.Context, scope *writeScope, record *character.Data, source string, thing encounter.HandedOverThing,
 ) (string, core.Ref, error) {
 	if thing.Item != nil {
-		loaded, err := character.Load(ctx, record)
+		loaded, err := scope.playCharacter(ctx, record)
 		if err != nil {
 			return "", core.Ref{}, fmt.Errorf("what %q has cannot be read: %w: %v", thing.Member, ErrBadCharacter, err)
 		}

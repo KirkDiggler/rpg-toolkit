@@ -34,54 +34,6 @@ factions:
 dispositions:
   - { between: [garrison, party], stance: neutral }
 
-statuses:
-  marched-to-the-cells:
-    name: Marched to the cells
-    when_given:
-      - fade_out
-      - words: The guards march you to the cells.
-      - rounds: 5
-      - relocate: region-cells
-      - fade_in
-  marched-late:
-    name: Marched late
-    when_given:
-      - fade_out
-      - relocate: region-cells
-      - rounds: 2
-      - words: Hours later, you wake.
-      - fade_in
-  marched-and-held:
-    name: Marched and held
-    changes:
-      - initiative: 1
-    maintenance:
-      - ends_on: rest
-    again: ignored
-    when_given:
-      - fade_out
-      - words: The guards march you to the cells.
-      - rounds: 5
-      - relocate: region-cells
-      - fade_in
-  marched-to-the-closet:
-    name: Marched to the closet
-    when_given:
-      - heal: 2
-      - fade_out
-      - relocate: region-closet
-      - fade_in
-  marched-to-the-full-room:
-    name: Marched to the full room
-    when_given:
-      - heal: 2
-      - fade_out
-      - relocate: region-full
-      - fade_in
-  a-dose:
-    name: A dose
-    when_given:
-      - heal: 2
 
 room:
   version: 3
@@ -167,37 +119,37 @@ room:
             say: Take me to the cells.
             success:
               - say: Off you go.
-                apply_status: { status: marched-to-the-cells, to: speaker }
+                apply_status: { status: marched-to-the-cells, to: speaker, place: region-cells }
           - id: march-late
             say: Take me to the cells, later.
             success:
               - say: Off you go, later.
-                apply_status: { status: marched-late, to: speaker }
+                apply_status: { status: marched-late, to: speaker, place: region-cells }
           - id: march-held
             say: Take me to the cells, and hold me.
             success:
               - say: Off you go, and stay.
-                apply_status: { status: marched-and-held, to: speaker }
+                apply_status: { status: marched-and-held, to: speaker, place: region-cells }
           - id: march-all
             say: Take us all to the cells.
             success:
               - say: Off you all go.
-                apply_status: { status: marched-to-the-cells, to: party_in_sight }
+                apply_status: { status: marched-to-the-cells, to: party_in_sight, place: region-cells }
           - id: closet
             say: Put me in the closet.
             success:
               - say: In you go.
-                apply_status: { status: marched-to-the-closet, to: speaker }
+                apply_status: { status: marched-to-the-closet, to: speaker, place: region-closet }
           - id: closet-all
             say: Put us all in the closet.
             success:
               - say: In you all go.
-                apply_status: { status: marched-to-the-closet, to: party_in_sight }
+                apply_status: { status: marched-to-the-closet, to: party_in_sight, place: region-closet }
           - id: full
             say: Put me in the full room.
             success:
               - say: In you go.
-                apply_status: { status: marched-to-the-full-room, to: speaker }
+                apply_status: { status: marched-to-the-full-room, to: speaker, place: region-full }
           - id: dose
             say: Have you a remedy?
             success:

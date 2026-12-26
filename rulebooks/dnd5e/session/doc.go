@@ -145,16 +145,17 @@
 // to its authenticated caller.
 //
 // A compiled Attack, and a compiled Cast that makes a spell attack, also
-// carries Declaration.Effects: each effect bearing on the action, with the
-// rulebook's answer (rpg-project#520). Answers that change by target ride
-// TargetCandidate.Effects. Afford alone attaches them, after every gate and
-// selector is settled; they never grant, refuse or select an action.
+// carries Declaration.StatusRows: each effect of the actor's statuses
+// bearing on the action, with the rulebook's answer (rpg-project#520). Rows
+// that read differently by target ride TargetCandidate.StatusRows. Afford
+// alone attaches them, after every gate and selector is settled; they never
+// grant, refuse or select an action.
 //
 // Declaration.Information says what the action IS: its noun owner's prose and
 // its typed base facts (combat/actions.Describe) rendered once, here, as label
 // and value rows the host copies. It is attached in Afford alone, directly
-// after effect rows, so it never changes Available, Why, ID, Candidates or
-// Effects. Session authors prose only for the verbs it owns and the
+// after status rows, so it never changes Available, Why, ID, Candidates or
+// StatusRows. Session authors prose only for the verbs it owns and the
 // opportunity attack it names; option and reaction prose rides window payloads
 // unchanged through a freeze. The declaration ID hashes an explicit allow-list
 // projection of the definition (selector_projection.go), so prose can never

@@ -10,10 +10,10 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // DisengageSeamSuite is the session's half of a monster's bonus-action
@@ -38,7 +38,7 @@ func (s *DisengageSeamSuite) SetupTest() {
 	characters := &strikeCharacters{byID: map[string]*character.Data{
 		"fighter": strikeFixtureFighter("fighter"),
 	}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10}},
 		TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: characters,
@@ -55,6 +55,7 @@ func (s *DisengageSeamSuite) SetupTest() {
 		Monsters: []dungeonspec.MonsterPlacement{monsterAt("goblin", refs.Monsters.Goblin().String(), 3, 0)},
 		Endings:  []encounter.EndingInput{{Key: "withdraw", Trigger: encounter.TriggerExternal{}}},
 	})
+	lookAgainLiveInternal(s.T(), mgr, characters, sessions, "sess")
 
 	s.scope, err = mgr.openForWrite(ctx, "sess")
 	s.Require().NoError(err)
@@ -68,17 +69,9 @@ func (s *DisengageSeamSuite) disengage(member encounter.MemberID) error {
 // disengagingBlobs counts the Disengaging conditions the goblin's stored
 // sheet holds right now.
 func (s *DisengageSeamSuite) disengagingBlobs() int {
-	sheet, found := npcSheet(s.scope.data, "goblin")
-	s.Require().True(found)
-	held, err := conditions.HeldAddresses("goblin", sheet.Conditions)
+	reads, err := s.mgr.heldIn(context.Background(), s.scope.data, "goblin")
 	s.Require().NoError(err)
-	count := 0
-	for _, address := range held {
-		if address.ConditionRef == refs.Conditions.Disengaging().String() {
-			count++
-		}
-	}
-	return count
+	return disengagingStatuses(reads.Saved)
 }
 
 // TestDisengageSeatsTheConditionOnTheMonstersSheet: the same Disengaging
@@ -127,4 +120,16 @@ func (s *DisengageSeamSuite) TestDisengageRefusesAStrangerAndAPlayer() {
 	s.ErrorIs(s.disengage("fighter"), ErrNoSheet)
 	s.Zero(s.disengagingBlobs())
 	s.False(s.scope.touched, "a refused ask writes nothing")
+}
+
+// disengagingStatuses counts the disengaging statuses saved: the rulebook
+// gives the Disengaging condition's status the condition's own id.
+func disengagingStatuses(saved []status.Data) int {
+	count := 0
+	for _, d := range saved {
+		if d.ID == refs.Statuses.Disengaging().ID {
+			count++
+		}
+	}
+	return count
 }

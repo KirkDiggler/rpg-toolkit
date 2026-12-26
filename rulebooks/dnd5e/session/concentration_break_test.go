@@ -5,15 +5,14 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
@@ -57,16 +56,16 @@ const heldSpellName = "True Strike"
 // the weapon's damage die, then the defender's Constitution check. Authored
 // rather than random because every number this suite asserts — the DC most of
 // all — is arithmetic on those faces.
-func (s *ConcentrationBreakSuite) scene(children []dnd5eEvents.ConditionAddress, rolls ...int) {
+func (s *ConcentrationBreakSuite) scene(children []status.Address, rolls ...int) {
 	s.T().Helper()
 
 	bob := armedFighter("bob")
-	bob.Conditions = []json.RawMessage{s.holdingBlob("bob", children)}
+	bob.Statuses = append(bob.Statuses, s.holding("bob")...)
 
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{},
 		Dice:            &sequenceDice{rolls: rolls},
 		TurnDriver:      session.Pass{},
@@ -82,14 +81,17 @@ func (s *ConcentrationBreakSuite) scene(children []dnd5eEvents.ConditionAddress,
 	// once he cast. The launch's opening beats predate the scene.
 	alice := armedFighter("alice")
 	for _, address := range children {
-		created, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{Ref: address.ConditionRef, MemberID: address.MemberID, SourceRef: heldSpellRef.String(), Config: json.RawMessage(`{"turn_ends":2}`)})
-		s.Require().NoError(err)
-		raw, err := created.Condition.ToJSON()
-		s.Require().NoError(err)
-		s.Require().Equal("alice", address.MemberID, "this scene's recipient is alice")
-		alice.Conditions = append(alice.Conditions, raw)
+		s.Require().Equal("alice", address.Holder, "this scene's recipient is alice")
+		child := session.GivenStatusesForTest(classes.StatusRef{ID: address.Status, With: map[string]any{
+			status.GiverHole: "bob", status.LinkHole: heldLink, "turn_ends": 2,
+		}})
+		for i := range child {
+			child[i].Link = heldLink
+		}
+		alice.Statuses = append(alice.Statuses, child...)
 	}
 	rewound(s.characters, alice, bob)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	// The launch observed bob rested; the table re-looks at him holding the
 	// spell, so the testimony matches the sheet before the swing.
 	_, err = mgr.Recheck(context.Background(), &session.RecheckInput{Session: "sess", Members: []string{"bob"}})
@@ -97,18 +99,20 @@ func (s *ConcentrationBreakSuite) scene(children []dnd5eEvents.ConditionAddress,
 	s.mark = lastSeq(storyBeats(s.T(), mgr, "sess", "alice"))
 }
 
-// holdingBlob is one concentrating condition as the host stores it: an opaque
-// blob the sheet loads back and attaches.
-func (s *ConcentrationBreakSuite) holdingBlob(
-	member string, children []dnd5eEvents.ConditionAddress,
-) json.RawMessage {
-	s.T().Helper()
+// heldLink is the cast application bob's concentration and its effects
+// are linked under.
+const heldLink = "cast:true-strike/application/0"
 
-	holding := fixtureHold(s.T(), holdFixtureInput{Member: member, Source: heldSpellRef.String(), Name: heldSpellName, Turns: 10, Children: children})
-
-	blob, err := holding.ToJSON()
-	s.Require().NoError(err)
-	return blob
+// holding is bob concentrating on the held spell as its casting gives it:
+// the concentrating status under the cast's link. True Strike keeps no
+// spell_lasting: its own status, under the same link, keeps its clock.
+func (s *ConcentrationBreakSuite) holding(member string) []status.Data {
+	return []status.Data{
+		{ID: status.ConcentratingID, Link: heldLink, With: map[string]any{
+			status.GiverHole: member, status.LinkHole: heldLink, "ability": "con",
+			status.ConcentratingSpellRef: heldSpellRef.String(), status.ConcentratingSpellName: heldSpellName,
+		}},
+	}
 }
 
 // swing is alice hitting bob with the selector Afford authored.
@@ -164,8 +168,8 @@ func (s *ConcentrationBreakSuite) saves() []savedBeat {
 // which asks for the floor DC of 10; a 3 on the check plus 2 for CON 14
 // reaches 5 and loses the spell.
 func (s *ConcentrationBreakSuite) TestOneBlowIsOneTrain() {
-	held := []dnd5eEvents.ConditionAddress{{
-		MemberID: "alice", ConditionRef: refs.Conditions.BladeWard().String(),
+	held := []status.Address{{
+		Holder: "alice", Status: refs.Statuses.BladeWard().ID,
 	}}
 	s.scene(held, 18, 5, 3)
 
@@ -208,7 +212,7 @@ func (s *ConcentrationBreakSuite) TestTheBreakBeatSaysWhoWhatAndWhy() {
 		Spell:  session.SpellRef{Ref: heldSpellRef.String(), Name: heldSpellName},
 		// The rulebook's own word for a failed check after damage, crossing
 		// unchanged.
-		Reason: conditions.ConcentrationEndedDamage,
+		Reason: "damage",
 	}, body)
 }
 
@@ -268,8 +272,7 @@ func (s *ConcentrationBreakSuite) TestTheCheckIsTheRulebooksArithmeticAndNotThis
 // a player watching an effect come off their sheet is owed the effect's name,
 // and the spell that held it is already on the break beat one line above.
 func (s *ConcentrationBreakSuite) TestTheStrippedEffectIsNamedByTheRulebook() {
-	childRef := refs.Conditions.BladeWard().String()
-	s.scene([]dnd5eEvents.ConditionAddress{{MemberID: "alice", ConditionRef: childRef}}, 18, 5, 3)
+	s.scene([]status.Address{{Holder: "alice", Status: refs.Statuses.BladeWard().ID}}, 18, 5, 3)
 
 	_, err := s.swing()
 	s.Require().NoError(err)
@@ -287,16 +290,16 @@ func (s *ConcentrationBreakSuite) TestTheStrippedEffectIsNamedByTheRulebook() {
 	}
 	beats[0].decode(s.T(), &body)
 	removed := body.Result
-	s.Equal(string(encounter.ResultConditionRemoved), removed.Kind,
-		"a stripped child is a condition-removed result and nothing else")
+	s.Equal(string(encounter.ResultStatusEnded), removed.Kind,
+		"a stripped child is a status-ended result and nothing else")
 
 	s.Equal("alice", removed.Target,
 		"the effect came off the sheet it was sitting on, which is not the caster's")
-	s.Equal(childRef, removed.Ref)
+	s.Equal(status.RefOf(refs.Statuses.BladeWard().ID).String(), removed.Ref)
 	s.NotEmpty(removed.Name,
 		"the rulebook named it, and a nameless removal is a line a client cannot write")
-	s.Equal(conditions.ConcentrationEndedDamage, removed.Reason,
-		"one cause for the whole event, so a reader never holds two")
+	s.Equal(string(status.ReasonConcentrationBroken), removed.Reason,
+		"a status ending under a broken concentration says so; the break itself names its cause")
 }
 
 // TestAMadeCheckIsARollTheTableSees is the other half of the answer.

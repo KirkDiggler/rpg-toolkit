@@ -8,6 +8,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"slices"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -15,11 +17,12 @@ import (
 // SightArea is a current, observer-visible sight-obscuring footprint. It
 // reveals no hidden creator identity and never instructs a client to infer rules.
 type SightArea struct {
-	ID         string           `json:"id"`
-	Name       string           `json:"name"`
-	Ref        string           `json:"ref"`
-	Center     spatial.Position `json:"center"`
-	RadiusFeet int              `json:"radius_feet"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Ref  string `json:"ref"`
+	// Cells is the area's footprint: the cells a member stands in to be
+	// inside it, sorted and without repeats, as the encounter keeps them.
+	Cells []spatial.Position `json:"cells"`
 }
 
 // Areas reports the active sight areas observable by the requested member.
@@ -56,7 +59,7 @@ func projectAreas(enc *encounter.Encounter, member string) []SightArea {
 	out := make([]SightArea, 0, len(areas))
 	for _, a := range areas {
 		opaque := sha256.Sum256([]byte(a.ID))
-		out = append(out, SightArea{ID: hex.EncodeToString(opaque[:16]), Name: a.Name, Ref: a.Ref, Center: a.Center, RadiusFeet: a.RadiusFeet})
+		out = append(out, SightArea{ID: hex.EncodeToString(opaque[:16]), Name: a.Name, Ref: a.Ref, Cells: slices.Clone(a.Cells)})
 	}
 	return out
 }

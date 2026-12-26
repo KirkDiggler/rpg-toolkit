@@ -10,41 +10,6 @@ dispositions:
   - between: [sparrers, party]
     stance: neutral
     until: [{fact: challenge-accepted, then: hostile}]
-statuses:
-  gust:
-    name: Fleeting gust
-    maintenance: [{ends_on: next turn}]
-    again: ignored
-  renewed-gust:
-    name: Renewed gust
-    maintenance: [{ends_on: next turn}]
-    again: starts over
-  chorus:
-    name: Fleeting chorus
-    kept_by: giver
-    changes: [{advantage: checks}]
-    maintenance: [{ends_on: next turn}]
-    again: starts over
-  three:
-    name: Three-round mark
-    changes: [{advantage: checks}]
-    maintenance: [{ends_on: rest}]
-    again: ignored
-  both:
-    name: Double deadline
-    maintenance: [{ends_on: next turn}]
-    again: ignored
-  named:
-    name: Named deadline
-    maintenance: [{ends_after_given: {status: bell, rounds: 2}}]
-    again: ignored
-  bell:
-    name: Bell mark
-    maintenance: [{ends_on: rest}]
-    again: ignored
-  plain:
-    name: Plain dose
-    when_given: [{heal: 2}]
 room:
   version: 3
   id: yard
@@ -112,6 +77,11 @@ conversations:
         success:
           - say: Until my next turn.
             apply_status: {status: chorus, to: party_in_sight}
+      - id: chant-us
+        say: Chant for both of us.
+        success:
+          - say: Again and again.
+            apply_status: {status: chant, to: party_in_sight}
       - id: three-me
         say: Give me three rounds.
         success:

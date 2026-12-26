@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // rage_wearer_test.go plays "a wearer rages from an item" (rpg-project#1131,
@@ -80,14 +81,14 @@ func newRageFight(t *testing.T) *rageFight {
 	require.NoError(t, err)
 	sessions := newFakeSessions()
 	f := &rageFight{t: t, chars: newFakeCharacters(alice), cloak: "cloak-1"}
-	f.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: &actCapture{}, Seats: newFakeSeats(),
+	f.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
 		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(), Characters: f.chars,
 	})
 	require.NoError(t, err)
-	_, err = f.mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(f.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
 	require.NoError(t, err)
+	lookAgainLive(t, f.mgr, f.chars, sessions, "sess")
 	turn, err := f.mgr.Turn(context.Background(), &session.TurnInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
 	require.Equal(t, "alice", turn.Active)
@@ -164,9 +165,11 @@ func TestTheWearerRagesThroughTheDoor(t *testing.T) {
 	saved := f.stored()
 	require.Zero(t, saved.ActionEconomy.BonusActionsRemaining, "her bonus action is spent")
 	require.Equal(t, 1, itemLeft(saved, f.cloak), "one charge is spent")
-	status := ragingStatusOf(t, saved.Conditions)
+	status := ragingStatusOf(t, f.mgr, "alice")
 	require.NotNil(t, status, "her sheet holds the raging status")
-	require.Equal(t, refs.Features.Rage().String(), status.Origin.Ref)
+	// Every held status records where it came from: this one came from the
+	// cloak, while the activation still names the Rage it grants.
+	require.Equal(t, "site:items:cloak-of-fury", status.Origin.Ref)
 	require.Equal(t, "alice", status.Origin.EntityID)
 
 	events := activationEvents(t, storyBeatsAfter(t, f.mgr, "sess", "alice", mark))
@@ -174,11 +177,15 @@ func TestTheWearerRagesThroughTheDoor(t *testing.T) {
 	require.Equal(t, encounter.BeatActivationResult, events[1].Beat)
 	result := resultOf(t, events[1])
 	require.Equal(t, "alice", result.Actor)
-	require.Equal(t, encounter.ResultConditionApplied, result.Kind)
+	require.Equal(t, encounter.ResultStatusGiven, result.Kind)
 	require.Equal(t, "alice", result.Target)
-	require.Equal(t, refs.Conditions.Raging().String(), result.Ref)
+	require.Equal(t, statusRef(refs.Statuses.Raging().ID), result.Ref, "told by its status ref")
 	require.Equal(t, "Raging", result.Name)
 }
+
+// statusRef is a status's wire ref, for a test whose local names shadow the
+// status package.
+func statusRef(id string) string { return status.RefOf(id).String() }
 
 // Test 8. She is refused after: next turn the bonus action is back and a
 // charge is left, and she is still raging.
@@ -192,7 +199,7 @@ func TestTheWearerIsRefusedARageWhileSheRages(t *testing.T) {
 	before := f.stored()
 	require.Equal(t, 1, before.ActionEconomy.BonusActionsRemaining, "her bonus action is back")
 	require.Equal(t, 1, itemLeft(before, f.cloak), "a charge is left")
-	require.NotNil(t, ragingStatusOf(t, before.Conditions), "and she is still raging")
+	require.NotNil(t, ragingStatusOf(t, f.mgr, "alice"), "and she is still raging")
 	marks := storyLengths(t, f.mgr, "alice")
 
 	row := f.row()
@@ -203,14 +210,11 @@ func TestTheWearerIsRefusedARageWhileSheRages(t *testing.T) {
 
 	out, err := f.activate(row.ID)
 	require.Nil(t, out)
-	// The verb regenerates the offers and refuses a selector naming one that is
-	// no longer available as stale (activate.go, selectCompiledOffer) BEFORE it
-	// asks the sheet for the item's ability, so the words "already raging" are
-	// the offer's (above), and the verb's answer is the barbarian's own
-	// "no charges" answer (barbarian_rage_door_test.go). The brief expected
-	// ErrCannotActivate here: reported as a gap on the issue.
-	require.ErrorIs(t, err, session.ErrStaleDeclaration)
-	require.NotErrorIs(t, err, session.ErrCannotActivate)
+	// A held status refuses in the rules' words and is never stale: the row
+	// stays listed, refused, and the verb answers it with the same reason.
+	require.ErrorIs(t, err, session.ErrCannotActivate)
+	require.NotErrorIs(t, err, session.ErrStaleDeclaration)
+	require.Equal(t, "Already raging.", err.Error())
 	t.Logf("the door's answer: %v", err)
 
 	require.Equal(t, before, f.stored(), "her sheet is unchanged")

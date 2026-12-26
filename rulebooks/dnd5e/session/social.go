@@ -129,6 +129,11 @@ func (m *Manager) landSpoken(ctx context.Context, scope *writeScope, in *speakLa
 		if err := m.landGiven(ctx, scope, source, in.OptionID, done.HandedOver, done.Given); err != nil {
 			return false, err
 		}
+		// THE PLACES THE ROW OPENED OR CLOSED (rpg-project#1932), after what
+		// it gave ([Manager.landPlaceChanges]).
+		if err := m.landPlaceChanges(ctx, scope, done.Places); err != nil {
+			return false, err
+		}
 		return done.Beaten, nil
 	}
 	out, err := enc.Speak(ctx, &encounter.SpeakInput{
@@ -147,6 +152,9 @@ func (m *Manager) landSpoken(ctx context.Context, scope *writeScope, in *speakLa
 		return false, err
 	}
 	if err := m.landGiven(ctx, scope, source, in.OptionID, out.HandedOver, out.Given); err != nil {
+		return false, err
+	}
+	if err := m.landPlaceChanges(ctx, scope, out.Places); err != nil {
 		return false, err
 	}
 	return out.Beaten, nil
@@ -314,9 +322,14 @@ func (m *Manager) social(ctx context.Context, verb Verb, in *SpeakInput) (*Speak
 	// A character with no proficiency in the skill the applied route rolls
 	// simply adds no proficiency bonus: one d20, no rule imposed
 	// (rpg-project#569).
-	outcome, verr := m.resolveStagedCheckPoseable(scope, member, line.Check)
+	outcome, verr := m.resolveStagedCheckPoseable(scope, member, line.Check, nil)
 	if verr != nil {
 		return nil, fmt.Errorf("%s %q: %w", verb, in.OptionID, verr)
+	}
+	// WHAT THE CHECK TOOK is told first: the line's beat, or the window the
+	// check poses, is what it caused ([recordTakes]).
+	if err := recordTakes(scope.enc, outcome.Takes); err != nil {
+		return nil, fmt.Errorf("%s %q: %w", verb, in.OptionID, err)
 	}
 
 	// THE ATTEMPT STOPPED TO ASK. The checker holds something that could join
@@ -482,7 +495,11 @@ func linesOffered(
 func (m *Manager) spendOnSocial(
 	ctx context.Context, scope *writeScope, member string, round int,
 ) error {
-	sheet, err := m.loadAttackSheet(ctx, member)
+	game, err := scope.game()
+	if err != nil {
+		return err
+	}
+	sheet, err := m.loadAttackSheet(ctx, member, game)
 	if err != nil {
 		return err
 	}
@@ -495,7 +512,11 @@ func (m *Manager) spendOnSocial(
 		return fmt.Errorf("member %q: %w: %v", member, ErrBadCost, err)
 	}
 	if err := combat.Pay(sheet, profile); err != nil {
-		if refusal := shortfallForPay(sheet, profile, SlotAction).refusal; refusal != nil {
+		game, gameErr := scope.game()
+		if gameErr != nil {
+			return gameErr
+		}
+		if refusal := shortfallForPay(sheet, profile, game).refusal; refusal != nil {
 			return refusal
 		}
 		return fmt.Errorf("member %q: %w: the action is already spent", member, ErrCannotAfford)
@@ -531,7 +552,7 @@ func (m *Manager) poseSocialWindow(
 		return nil, err
 	}
 
-	offer := ReactionRef{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name}
+	offer := reactionRefOf(ask.Offer)
 	story := windowStory{Kind: storyCheck, Target: in.Target, Prop: in.Prop, Verb: verb, Option: in.OptionID}
 
 	// THE ENCOUNTER KEEPS WHAT THE ROLL IS FOR (rpg-project#989): recording
@@ -547,7 +568,7 @@ func (m *Manager) poseSocialWindow(
 	opened, err := scope.enc.RecordRollWindow(&encounter.RollWindowInput{
 		Has:      has,
 		Audience: encounter.MemberID(ask.Audience),
-		Offer:    encounter.ReactionIdentity{Ref: offer.Ref, Name: offer.Name},
+		Offer:    encounter.ReactionIdentity{Ref: offer.Ref, Name: offer.Name, Origin: originTextOf(offer.OriginKind, offer.OriginID)},
 		Roll:     ask.Roll,
 		Total:    ask.Total,
 		// The beat that asks shows the whole roll, not the one face the two

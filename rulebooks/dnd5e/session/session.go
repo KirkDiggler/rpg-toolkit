@@ -28,12 +28,30 @@ type Config struct {
 	// offers explicitly unavailable; other spells remain usable. API/SDK
 	// setup should choose StaleTargetRefuse unless the host wants paid attempts.
 	StaleTargetPolicy StaleTargetPolicy
+	// WorldStatuses is the host's world list of statuses (rpg-project#1932):
+	// the statuses an author made for things, by world id, asked once per
+	// verb by the world id saved on the session ([LaunchInput.World]) and
+	// handed to the game, never saved with it, so an edit reaches running
+	// games. Required: the list is the host's, keyed by world, and the
+	// host writes a site's statuses into it itself; the session only reads
+	// it and stores no list of its own.
+	WorldStatuses WorldStatusRepository
 	// Sessions persists session state. Required.
 	Sessions SessionRepository
 
 	// Logger receives what the session knows and a player must not read: the
 	// CAUSE of a change the table's host failed to make (a store down), which the
-	// record carries only as a fixed sentence. Optional: nil logs nothing.
+	// record carries only as a fixed sentence; and every REACH DROPPED, one
+	// Warn line "reach dropped" per drop with seam, holder, giver, link,
+	// status and reason: a status's reach or giver was a seated monster whose
+	// stat block the session no longer holds, so the rules let that link go
+	// without it and the monster's record of it is out of step. It is a data
+	// fault no player can repair, so no record, act or read carries it. The
+	// seams that can emit one, the doors a verb reaches with such a monster
+	// seated and where an ending can run through it: "depart" (End), "rest"
+	// (a short rest), "boundary" (time passing, a death's dissolve
+	// included), and "check" (a check and the answer that resumes it).
+	// Optional: nil logs nothing.
 	Logger *slog.Logger
 
 	// Locker coordinates complete session operations, including reads and
@@ -204,11 +222,13 @@ type Manager struct {
 	// logger is the host's Logger, or nil.
 	logger            *slog.Logger
 	staleTargetPolicy StaleTargetPolicy
-	sessions          SessionRepository
-	locker            SessionLocker
-	continuations     ContinuationRunner
-	characterConfig   CharacterConfigReader
-	encounters        EncounterRepository
+	// worldStatuses is the host's world list ([Config.WorldStatuses]).
+	worldStatuses   WorldStatusRepository
+	sessions        SessionRepository
+	locker          SessionLocker
+	continuations   ContinuationRunner
+	characterConfig CharacterConfigReader
+	encounters      EncounterRepository
 	// fenced is Encounters' optional fenced capability, or nil when the host's
 	// repository is plain (checkpoint.go).
 	fenced FencedEncounterRepository
@@ -302,6 +322,7 @@ func NewManager(cfg *Config) (*Manager, error) {
 		// and a row naming only the first would send a host that meant to wire
 		// the other to the wrong field.
 		{"TurnDriver or TurnDrivers", cfg.TurnDriver != nil || cfg.TurnDrivers != nil},
+		{"WorldStatuses", cfg.WorldStatuses != nil},
 	}
 	for _, dep := range required {
 		if !dep.present {
@@ -365,6 +386,7 @@ func NewManager(cfg *Config) (*Manager, error) {
 	return &Manager{
 		logger:            cfg.Logger,
 		staleTargetPolicy: cfg.StaleTargetPolicy,
+		worldStatuses:     cfg.WorldStatuses,
 		sessions:          cfg.Sessions,
 		locker:            cfg.Locker,
 		continuations:     cfg.Continuations,

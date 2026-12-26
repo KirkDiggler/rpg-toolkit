@@ -142,15 +142,18 @@ type PlacedAtlasSuite struct {
 func TestPlacedAtlasSuite(t *testing.T) { suite.Run(t, new(PlacedAtlasSuite)) }
 
 func (s *PlacedAtlasSuite) SetupTest() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := testCharacters()
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
-		Characters: testCharacters(),
+		Sessions: sessions, Encounters: newFakeEncounters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
 
 	launchScene(s.T(), mgr, placedWorld())
+	lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 }
 
 // placedOf is one member's own placements, keyed by the author's id.

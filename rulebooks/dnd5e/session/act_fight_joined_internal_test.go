@@ -101,7 +101,7 @@ func TestAWalkerJoiningARunningFightShowsItsInitiativeRoll(t *testing.T) {
 	stream := &stabilizationStream{}
 	// bob and the goblin roll at launch (sorted: bob, ogre); alice's die is the third.
 	dice := &scriptedDice{rolls: []int{10, 12, 4}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: stream, Seats: newFakeSeats(),
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
@@ -116,6 +116,7 @@ func TestAWalkerJoiningARunningFightShowsItsInitiativeRoll(t *testing.T) {
 		Party:    []sceneSeat{seatAt("alice", 1, 0), seatAt("bob", 1, 3)},
 		Monsters: []dungeonspec.MonsterPlacement{monsterAt("ogre", refs.Monsters.Goblin().String(), 5, 3)},
 	})
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 	_, err = mgr.Move(context.Background(), &MoveInput{Session: "sess", Member: "alice",
 		Path: []spatial.Position{cell(1, 1), cell(1, 2), cell(1, 3), cell(1, 4)}})
 	require.NoError(t, err)

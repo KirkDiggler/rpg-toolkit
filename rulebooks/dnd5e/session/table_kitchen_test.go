@@ -67,8 +67,8 @@ func kitchenScene(t *testing.T, edit func(*dungeonspec.Compiled), sheets ...*cha
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: "sess", DungeonKey: "written-game-site", Dungeon: &compiled, Party: party,
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
+		Session: "sess", DungeonKey: "written-game-site", Dungeon: withWorld(&compiled, worldFile("testdata/help-the-cook.yaml")), Party: party,
 	})
 
 	return s, err

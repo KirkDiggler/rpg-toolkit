@@ -36,7 +36,7 @@ func (s *SettlementSuite) SetupTest() {
 	s.characters = &strikeCharacters{byID: map[string]*character.Data{
 		"fighter": strikeFixtureFighter("fighter"),
 	}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -53,6 +53,7 @@ func (s *SettlementSuite) SetupTest() {
 	sc.Party = []sceneSeat{seatAt("fighter", 2, 0)}
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("goblin", refs.Monsters.Goblin().String(), 3, 0)}
 	launchScene(s.T(), mgr, sc)
+	lookAgainLiveInternal(s.T(), mgr, s.characters, s.sessions, "sess")
 }
 
 // TestAMonsterThatFellAndThenExitedStillGrants: the grant follows the fall,
@@ -68,7 +69,7 @@ func (s *SettlementSuite) TestAMonsterThatFellAndThenExitedStillGrants() {
 	s.Require().Positive(sheet.Experience, "the fixture's premise: the goblin is worth something")
 	dropped := *sheet
 	dropped.HitPoints = 0
-	scope.replaceMonsterSheet(&dropped)
+	s.Require().NoError(scope.replaceMonsterSheet(&dropped))
 	// The composition notices the body on its next consult and tells the fall:
 	// any outcome recorded after the sheet says zero is that consult.
 	_, err = recordOne(scope.enc, &encounter.RecordInput{

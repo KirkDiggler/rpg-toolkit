@@ -226,7 +226,8 @@ func (m *Manager) answerWindow(
 		Answer: answer,
 		// The HOST'S dice, through the same seam every other roll takes —
 		// required whichever the answer is.
-		Roller: &diceSeam{roller: m.dice},
+		Roller:  &diceSeam{roller: m.dice},
+		Chooser: m.statusChooser(scope),
 	})
 	if err != nil {
 		return nil, translateResolution(err)
@@ -239,25 +240,38 @@ func (m *Manager) answerWindow(
 	// EVERYONE IS ATTACHED, as the first half was resolved: a resumed half
 	// among fewer subscribers than its first half is a smaller world.
 	var participants []resolution.Participant
-	if w.Story.Kind == storyCast {
+	switch w.Story.Kind {
+	case storyBoundary:
+		// THE BOUNDARY'S OWN CAST, as the announcer gathered it: time
+		// happens to everyone, and a member the repository does not hold
+		// is left out rather than refusing the hearing.
+		participants, err = announcerSeam{m: m, scope: scope}.boundaryCast(ctx, roster)
+		if err != nil {
+			return nil, err
+		}
+	case storyCast:
 		// A cast loads every member fresh: nothing is paid on a resume, so
 		// there is no readied ledger to thread through.
+		game, err := scope.game()
+		if err != nil {
+			return nil, err
+		}
 		var failures []resolutionDependencyFailure
-		participants, failures = m.compileResolutionCast(ctx, scope.data, roster, nil)
+		participants, failures = m.compileResolutionCast(ctx, scope.data, game, roster, nil)
 		if len(failures) > 0 {
 			return nil, fmt.Errorf("participant %q: %w: %v", failures[0].member, ErrBadCharacter, failures[0].err)
 		}
-	} else {
+	default:
 		participants = m.walkCast(ctx, scope, roster)
 	}
 
 	// No cost: a taken offer is charged by resolution at the price its pause
 	// froze, and the declared action was paid for before the first pause.
-	out, err := resolution.Resolve(ctx, m.resolutionInput(ctx, scope, resolutionAsk{
+	out, err := m.resolve(ctx, scope, resolutionAsk{
 		Live:         scope.enc,
 		Participants: participants,
 		Machine:      machine,
-	}))
+	})
 	if err != nil {
 		if w.Story.Kind == storyAttack {
 			return nil, translateAttack(err)
@@ -285,6 +299,13 @@ func (m *Manager) answerWindow(
 		return &ReactOutput{Saved: castOut.Persisted, Delivery: castOut.Delivery}, nil
 	case storyAttack:
 		l = m.attackLanding(scope, nil, w.Story, out, nil)
+	case storyBoundary:
+		// THE REST OF THE HEARING, landed as this verb's: a second offer in
+		// it poses its own window and the encounter keeps waiting; only a
+		// hearing that finished lets the last answer resume the encounter
+		// ([Manager.continueAfterLastAnswer]), which hands it every
+		// announcement made after the paused one.
+		l = boundaryLanding(scope, nil, w.Story.Crossed, w.Story.Rest, out)
 	case storyStep:
 		var windows []encounter.PausedWindow
 		l, windows, err = m.stepLanding(scope, nil, w.Story, out)
@@ -297,6 +318,15 @@ func (m *Manager) answerWindow(
 	if !posed {
 		story := w.Story
 		l.Continue = func(*encounter.Encounter) error {
+			// THE REST OF THE ANNOUNCE CALL the paused hearing stood in
+			// ([windowStory.Rest]) is heard now, before anything resumes;
+			// a hearing in it that pauses again poses its own window.
+			if story.Kind == storyBoundary && len(story.Rest) > 0 {
+				err := announcerSeam{m: m, scope: scope}.Announce(ctx, scope.enc, story.Rest)
+				if err != nil && !errors.Is(err, encounter.ErrAnnouncePaused) {
+					return err
+				}
+			}
 			// THE MOVER IS DOWN AND THERE IS NOTHING LEFT TO REACT TO. The
 			// remaining windows on the step are declined on their audiences'
 			// behalf — the ledger allows By == Audience — because a swing at

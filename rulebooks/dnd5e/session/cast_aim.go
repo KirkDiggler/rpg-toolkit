@@ -39,7 +39,7 @@ func previewCastAim(enc *encounter.Encounter, member string, aim *CastAim, offer
 		return nil, errNoPreview
 	}
 	profile := selected.spell.Cast
-	if profile.Area.ObscuresSight {
+	if profile.Area.Place != nil {
 		return nil, errNoPreview
 	}
 	cell := *aim.Cell

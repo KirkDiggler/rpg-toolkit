@@ -99,8 +99,7 @@ func residentManager(
 	tune ...func(*session.Config),
 ) *session.Manager {
 	t.Helper()
-	cfg := &session.Config{
-		Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: store.seats,
+	cfg := &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 		Sessions: storeSessions{store: store.fencedStore}, Encounters: encounters, Characters: store.chars,
@@ -109,7 +108,7 @@ func residentManager(
 	for _, f := range tune {
 		f(cfg)
 	}
-	mgr, err := session.NewManager(cfg)
+	mgr, err := newTestManager(cfg)
 	require.NoError(t, err)
 	return mgr
 }
@@ -171,7 +170,7 @@ const plainKeepCamp encounter.FactionID = "keep"
 func launchPlainKeep(t *testing.T, mgr *session.Manager) {
 	t.Helper()
 	compiled := plainKeep(t)
-	_, err := mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err := hostLaunch(mgr, context.Background(), &session.LaunchInput{
 		Session: testSession, Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
 	require.NoError(t, err)
@@ -382,6 +381,7 @@ func TestAClosedRunKeepsNoCopy(t *testing.T) {
 		Party:   []sceneSeat{seatAt("alice", 1, 1)},
 		Endings: []encounter.EndingInput{{Key: "out", Trigger: encounter.TriggerExternal{}}},
 	})
+	lookAgainLive(t, mgr, store.chars, store.sessions, "sess")
 	require.Equal(t, 1, res.Len())
 	_, err := mgr.End(context.Background(), &session.EndInput{Session: testSession, Ending: "out"})
 	require.NoError(t, err)
@@ -411,6 +411,7 @@ func TestAContinuationThatFailsAfterAPaceCommitKeepsNoCopy(t *testing.T) {
 		Monsters: []dungeonspec.MonsterPlacement{goblin},
 		Endings:  []encounter.EndingInput{{Key: "out", Trigger: encounter.TriggerExternal{}}},
 	})
+	lookAgainLive(t, mgr, store.chars, store.sessions, "sess")
 	require.Equal(t, 1, res.Len())
 
 	out, err := mgr.Move(context.Background(), &session.MoveInput{Session: testSession, Member: "alice", Path: eastFrom(10)})
@@ -450,6 +451,7 @@ func TestAHostWithoutTheReaderNeverTouchesTheResidency(t *testing.T) {
 		Field: encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 6, 4)}},
 		Party: []sceneSeat{seatAt("alice", 1, 1)},
 	})
+	lookAgainLive(t, mgr, store.chars, store.sessions, "sess")
 	move(t, mgr, []spatial.Position{hexCell(2, 1)})
 	move(t, mgr, []spatial.Position{hexCell(1, 1)})
 	require.Zero(t, counting.takes)
@@ -595,6 +597,7 @@ func TestAHostWithoutTheReaderObservesNothing(t *testing.T) {
 		Field: encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 6, 4)}},
 		Party: []sceneSeat{seatAt("alice", 1, 1)},
 	})
+	lookAgainLive(t, mgr, store.chars, store.sessions, "sess")
 	move(t, mgr, []spatial.Position{hexCell(2, 1)})
 	require.Zero(t, obs.hits)
 	require.Empty(t, obs.misses)

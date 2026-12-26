@@ -88,7 +88,7 @@ func (s *BothWaysSuite) yard(until encounter.Trigger) {
 	// acts first), then the 1 is alice's d20.
 	rolls := append([]int{10, 10, 10, 1}, ordinaryRolls(40)...)
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &sequenceDice{rolls: rolls}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: encounters,
 		Characters: characters,
@@ -127,6 +127,7 @@ func (s *BothWaysSuite) yard(until encounter.Trigger) {
 	}
 
 	formed := launchScene(s.T(), s.mgr, sc)
+	lookAgainLive(s.T(), s.mgr, characters, sessions, "sess")
 	s.Require().Len(formed.Formed, 1, "precondition: the skeleton's fight is on, and it is the only one")
 	s.Require().NotContains(formed.Formed[0].Order, bwChief,
 		"a neutral camp in plain sight starts no fight — that is the gap #493 closes")

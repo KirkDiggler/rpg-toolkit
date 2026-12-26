@@ -11,12 +11,12 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -103,7 +103,7 @@ func (s *CommandTurnSuite) scene(
 		roller = s.policyDice
 	}
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: roller, TurnDriver: driver,
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -123,6 +123,7 @@ func (s *CommandTurnSuite) scene(
 	}}
 	launched := launchScene(s.T(), mgr, tomb)
 	s.Require().NotEmpty(launched.Formed, "arriving in plain sight must start a fight")
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	for _, sheet := range sheets {
 		// AFTER the launch, for CastPauseSuite's reason: the launch rests and
 		// writes each seated member's sheet, so an economy written first
@@ -187,22 +188,6 @@ func (s *CommandTurnSuite) commandFrom(caster, target, word string) (*session.Ca
 	return nil, nil
 }
 
-// storedConditions is one member's raw condition blobs, from wherever their
-// sheet lives.
-func (s *CommandTurnSuite) storedConditions(member string) []json.RawMessage {
-	s.T().Helper()
-	data, err := s.sessions.GetSession(context.Background(), "sess")
-	s.Require().NoError(err)
-	for _, npc := range data.NPCs {
-		if npc.ID == member {
-			return npc.Conditions
-		}
-	}
-	sheet, err := s.characters.GetCharacter(context.Background(), member)
-	s.Require().NoError(err)
-	return sheet.Conditions
-}
-
 // endTurn ends one member's turn, which is what lets the clock reach the
 // creature under the order.
 func (s *CommandTurnSuite) endTurn(member string) error {
@@ -237,24 +222,24 @@ func (s *CommandTurnSuite) story(member string) []storyBeat {
 	return out
 }
 
-// appliedSources is the source named by every condition-applied beat for one
-// ref, in the order they were recorded — who the fight says put it there.
+// appliedSources is the giver named by every status-given beat for one
+// status, in the order they were recorded — who the fight says put it there.
 func (s *CommandTurnSuite) appliedSources(ref string) []string {
 	s.T().Helper()
 	var out []string
 	for _, entry := range storyBeats(s.T(), s.mgr, "sess", "bard") {
 		var beat struct {
 			Result *struct {
-				Kind     string `json:"kind"`
-				Ref      string `json:"ref"`
-				SourceID string `json:"source_id"`
+				Kind  string `json:"kind"`
+				Ref   string `json:"ref"`
+				Giver string `json:"giver"`
 			} `json:"result"`
 		}
 		entry.decode(s.T(), &beat)
-		if beat.Result == nil || beat.Result.Kind != "condition-applied" || beat.Result.Ref != ref {
+		if beat.Result == nil || beat.Result.Kind != "status-given" || beat.Result.Ref != status.RefOf(statusIDOf(ref)).String() {
 			continue
 		}
-		out = append(out, beat.Result.SourceID)
+		out = append(out, beat.Result.Giver)
 	}
 	return out
 }
@@ -267,7 +252,7 @@ func (s *CommandTurnSuite) walkedCells(member string) int {
 	for _, beat := range s.story("bard") {
 		if beat.Beat == "moved" && beat.Member == member {
 			walked++
-			s.Equal(refs.Conditions.Commanded().String(), beat.Cause,
+			s.Equal(refs.Statuses.Commanded().String(), beat.Cause,
 				"a creature that did not choose to walk must not be narrated as though it had")
 		}
 	}
@@ -287,49 +272,16 @@ func (s *CommandTurnSuite) viewsOf(member string) []session.MonsterView {
 }
 
 // compulsionOn decodes the compulsion a member's stored sheet is holding.
-func (s *CommandTurnSuite) compulsionOn(member string) (*conditions.CommandedConditionData, bool) {
+func (s *CommandTurnSuite) compulsionOn(member string) (*compulsion, bool) {
 	s.T().Helper()
-	data, err := s.sessions.GetSession(context.Background(), "sess")
-	s.Require().NoError(err)
-	for _, npc := range data.NPCs {
-		if npc.ID == member {
-			found, held, decodeErr := conditions.DecodeCommanded(npc.Conditions)
-			s.Require().NoError(decodeErr)
-			return found, held
-		}
-	}
-	stored, err := s.characters.GetCharacter(context.Background(), member)
-	s.Require().NoError(err)
-	found, held, decodeErr := conditions.DecodeCommanded(stored.Conditions)
-	s.Require().NoError(decodeErr)
-	return found, held
+	return commandedIn(heldOf(s.T(), s.mgr, "sess", member).Saved, member)
 }
 
 // holdsRef reports whether a member's stored sheet carries one condition ref.
 func (s *CommandTurnSuite) holdsRef(member, ref string) bool {
 	s.T().Helper()
-	data, err := s.sessions.GetSession(context.Background(), "sess")
-	s.Require().NoError(err)
-	var stored []json.RawMessage
-	for _, npc := range data.NPCs {
-		if npc.ID == member {
-			stored = npc.Conditions
-		}
-	}
-	if stored == nil {
-		sheet, charErr := s.characters.GetCharacter(context.Background(), member)
-		s.Require().NoError(charErr)
-		stored = sheet.Conditions
-	}
-	for _, raw := range stored {
-		var peek struct {
-			Ref string `json:"ref"`
-		}
-		if json.Unmarshal(raw, &peek) == nil && peek.Ref == ref {
-			return true
-		}
-	}
-	return false
+	held := heldOf(s.T(), s.mgr, "sess", member)
+	return rowOf(held.Rows, statusIDOf(ref))
 }
 
 // TestTheWordLandsAndNothingMovesYet is acceptance 2: the cast writes the
@@ -433,7 +385,7 @@ func (s *CommandTurnSuite) TestFleeWalksTheCreatureAwayAndEndsTheTurn() {
 	s.Positive(s.walkedCells("skeleton"))
 }
 
-// commandedResult is the result of a condition-applied beat, as written.
+// commandedResult is the result of a status-given beat, as written.
 type commandedResult struct {
 	Kind   string `json:"kind"`
 	Target string `json:"target"`
@@ -441,12 +393,12 @@ type commandedResult struct {
 	Detail string `json:"detail"`
 }
 
-// commandedBeat is the bard's copy of the condition-applied beat that names
+// commandedBeat is the bard's copy of the status-given beat that names
 // the Commanded ref, selected by what it says and never by position, with
 // the result exactly as the beat carries it.
 func (s *CommandTurnSuite) commandedBeat() (commandedResult, json.RawMessage) {
 	s.T().Helper()
-	want := refs.Conditions.Commanded().String()
+	want := status.RefOf(refs.Statuses.Commanded().ID).String()
 	for _, entry := range beatsNamed(storyBeats(s.T(), s.mgr, "sess", "bard"), encounter.BeatActivationResult) {
 		var beat struct {
 			Result json.RawMessage `json:"result"`
@@ -456,16 +408,16 @@ func (s *CommandTurnSuite) commandedBeat() (commandedResult, json.RawMessage) {
 		if len(beat.Result) == 0 || json.Unmarshal(beat.Result, &result) != nil {
 			continue
 		}
-		if result.Kind == string(encounter.ResultConditionApplied) && result.Ref == want {
+		if result.Kind == string(encounter.ResultStatusGiven) && result.Ref == want {
 			return result, beat.Result
 		}
 	}
-	s.Require().FailNow("no Commanded condition-applied beat reached the bard")
+	s.Require().FailNow("no Commanded status-given beat reached the bard")
 	return commandedResult{}, nil
 }
 
 // TestACommandBeatCarriesTheWord proves the word the caster chose reaches the
-// condition-applied beat as its detail, and the written result names it.
+// status-given beat as its detail, and the written result names it.
 func (s *CommandTurnSuite) TestACommandBeatCarriesTheWord() {
 	for _, word := range []string{spells.CommandWordGrovel, spells.CommandWordApproach} {
 		s.Run(word, func() {
@@ -494,7 +446,7 @@ func (s *CommandTurnSuite) TestGrovelLeavesTheCreatureProneAndTheTurnEnds() {
 	s.Require().NoError(s.endTurn("bard"))
 
 	s.Empty(s.viewsOf("skeleton"))
-	s.True(s.holdsRef("skeleton", refs.Conditions.Prone().String()),
+	s.True(s.holdsRef("skeleton", refs.Statuses.Prone().String()),
 		"a grovelling creature is prone on the sheet a later verb reads")
 	s.Equal(before, s.where("skeleton"), "falling down is not walking")
 	s.Zero(s.walkedCells("skeleton"))
@@ -552,16 +504,7 @@ func (s *CommandTurnSuite) TestASecondWordReplacesTheFirst() {
 	s.Require().True(held)
 	s.Equal(spells.CommandWordGrovel, second.Word, "the newer word is the one in force")
 
-	commanded := 0
-	for _, raw := range s.storedConditions("skeleton") {
-		var peek struct {
-			Ref string `json:"ref"`
-		}
-		s.Require().NoError(json.Unmarshal(raw, &peek))
-		if peek.Ref == refs.Conditions.Commanded().String() {
-			commanded++
-		}
-	}
+	commanded := s.commandsOn("skeleton")
 	s.Equal(1, commanded,
 		"one caster holds one address, so the second word replaced the first rather than joining it")
 }
@@ -628,7 +571,7 @@ func (s *CommandTurnSuite) TestADefeatedCommandedCreatureTakesNoCompelledTurn() 
 
 	_, err := s.command("skeleton", spells.CommandWordGrovel)
 	s.Require().NoError(err)
-	s.Require().True(s.holdsRef("skeleton", refs.Conditions.Commanded().String()),
+	s.Require().True(s.holdsRef("skeleton", refs.Statuses.Commanded().String()),
 		"the order landed before the creature fell")
 
 	for i := range s.sessions.byID["sess"].NPCs {
@@ -638,7 +581,7 @@ func (s *CommandTurnSuite) TestADefeatedCommandedCreatureTakesNoCompelledTurn() 
 	}
 
 	s.Require().NoError(s.endTurn("bard"))
-	s.False(s.holdsRef("skeleton", refs.Conditions.Prone().String()),
+	s.False(s.holdsRef("skeleton", refs.Statuses.Prone().String()),
 		"the word was never obeyed: a Prone here would be Obey having run for a removed member")
 	s.Equal(before, s.where("skeleton"), "a felled creature obeys nothing")
 	s.Zero(s.walkedCells("skeleton"))
@@ -667,7 +610,7 @@ func (s *CommandTurnSuite) TestADyingCommandedPlayerGetsTheirDeathSaveTurn() {
 
 	_, err := s.command("fighter", spells.CommandWordGrovel)
 	s.Require().NoError(err)
-	s.Require().True(s.holdsRef("fighter", refs.Conditions.Commanded().String()))
+	s.Require().True(s.holdsRef("fighter", refs.Statuses.Commanded().String()))
 
 	s.characters.byID["fighter"].HitPoints = 0
 	s.Require().NoError(s.endTurn("bard"))
@@ -679,7 +622,7 @@ func (s *CommandTurnSuite) TestADyingCommandedPlayerGetsTheirDeathSaveTurn() {
 	s.Equal("fighter", turn.Active,
 		"the clock rests on him: this turn is his death save, not somebody else's order")
 
-	s.False(s.holdsRef("fighter", refs.Conditions.Prone().String()),
+	s.False(s.holdsRef("fighter", refs.Statuses.Prone().String()),
 		"the word was never obeyed; a Prone here would be a body grovelling instead of saving")
 	s.Equal(before, s.where("fighter"))
 	s.Zero(s.walkedCells("fighter"))
@@ -718,7 +661,7 @@ func (s *CommandTurnSuite) TestACompelledWalkThatProvokesHoldsTheTurnAndResumesO
 	for _, beat := range s.story("bard") {
 		if beat.Beat == "window_opened" {
 			windows++
-			s.Equal(refs.Conditions.Commanded().String(), beat.Cause,
+			s.Equal(refs.Statuses.Commanded().String(), beat.Cause,
 				"the player being asked is told what sent the creature past them")
 		}
 	}
@@ -803,10 +746,14 @@ func (r *runsOnce) Act(view session.MonsterView) (session.TurnIntent, error) {
 // and the beats carry the brain's own cause rather than the compulsion's,
 // which is what proves all three fields crossed rather than being supplied by
 // the compelled path.
+// brainsOwnCause is the host brain's own cause for why it ran, a ref the
+// composition carries unread, so any ref proves it crossed.
+const brainsOwnCause = "dnd5e:causes:the-skeletons-own-fear"
+
 func (s *CommandTurnSuite) TestAHostDriversRoutedReachesTheCompositionThroughTheSeam() {
 	brain := &runsOnce{
 		member: "skeleton", anchor: "bard",
-		cause: refs.Conditions.Frightened().String(),
+		cause: brainsOwnCause,
 	}
 	s.behind = brain
 	s.scene(
@@ -827,7 +774,7 @@ func (s *CommandTurnSuite) TestAHostDriversRoutedReachesTheCompositionThroughThe
 	for _, beat := range s.story("bard") {
 		if beat.Beat == "moved" && beat.Member == "skeleton" {
 			walked++
-			s.Equal(refs.Conditions.Frightened().String(), beat.Cause,
+			s.Equal(brainsOwnCause, beat.Cause,
 				"the driver's own cause crossed, not the compulsion's")
 		}
 	}
@@ -853,7 +800,7 @@ func (s *CommandTurnSuite) TestTheAppliedBeatNamesWhoSpoke() {
 	_, err := s.command("skeleton", spells.CommandWordApproach)
 	s.Require().NoError(err)
 
-	s.Equal([]string{"bard"}, s.appliedSources(refs.Conditions.Commanded().String()),
+	s.Equal([]string{"bard"}, s.appliedSources(refs.Statuses.Commanded().String()),
 		"the caster, not the spell and not the target")
 }
 
@@ -887,29 +834,26 @@ func (s *CommandTurnSuite) TestTwoCastersCommandsBothStandAndTheFirstIsObeyed() 
 	_, err = s.commandFrom("cleric", "skeleton", spells.CommandWordApproach)
 	s.Require().NoError(err)
 
-	stored := s.storedConditions("skeleton")
-	commanded := 0
-	for _, raw := range stored {
-		var peek struct {
-			Ref      string `json:"ref"`
-			CasterID string `json:"caster_id"`
-		}
-		s.Require().NoError(json.Unmarshal(raw, &peek))
-		if peek.Ref == refs.Conditions.Commanded().String() {
-			commanded++
-		}
-	}
+	commanded := s.commandsOn("skeleton")
 	s.Equal(2, commanded,
 		"nothing removes another caster's spell: both orders stand, each on its own clock")
-	s.Equal([]string{"bard", "cleric"}, s.appliedSources(refs.Conditions.Commanded().String()),
+	s.Equal([]string{"bard", "cleric"}, s.appliedSources(refs.Statuses.Commanded().String()),
 		"and the log names both, in the order they were spoken")
 
 	s.Require().NoError(s.endTurn("cleric"))
 
-	s.True(s.holdsRef("skeleton", refs.Conditions.Prone().String()),
+	s.True(s.holdsRef("skeleton", refs.Statuses.Prone().String()),
 		"the order that got there first is the one obeyed")
 	s.Equal(before, s.where("skeleton"),
 		"and the cleric's later Approach did not also run: grovelling is not walking")
 	s.Zero(s.walkedCells("skeleton"))
 	s.Empty(s.viewsOf("skeleton"))
+}
+
+// commandsOn is how many Command orders member holds, as the session reads
+// the member: commanded statuses, else commanded conditions.
+func (s *CommandTurnSuite) commandsOn(member string) int {
+	s.T().Helper()
+	held := heldOf(s.T(), s.mgr, "sess", member)
+	return commandsIn(held.Saved)
 }

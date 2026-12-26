@@ -5,7 +5,6 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
@@ -13,42 +12,27 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-// TestABlobNamedInspiredUnderAnotherTypeIsNotADie: the question is whether the
-// stored ref IS Inspired, all of it. A blob whose id is "inspired" under the
-// features type is a different noun. HoldsRef reads refs and loads nothing, so
-// the unregistered ref is not an error here, only a no.
-func TestABlobNamedInspiredUnderAnotherTypeIsNotADie(t *testing.T) {
-	repo := &equipmentCharacters{byID: map[string]*character.Data{
-		"ally": {ID: "ally", Conditions: []json.RawMessage{
-			json.RawMessage(`{"ref":{"module":"dnd5e","type":"features","id":"inspired"}}`),
-		}},
-	}}
-	m := &Manager{characters: repo}
-
-	held, err := m.holdsInspiration(context.Background(), "ally")
-	require.NoError(t, err)
-	require.False(t, held, "dnd5e:features:inspired is not dnd5e:conditions:inspired")
-}
-
-// TestAnInspiredBlobIsADie is the other half of the full-ref comparison: the
-// real condition's blob is found.
+// TestAnInspiredBlobIsADie is the other half: the real die is found. On
+// statuses it is the inspired status the ally's sheet holds, and the game
+// refuses a second in its own words.
 func TestAnInspiredBlobIsADie(t *testing.T) {
-	blob, err := conditions.NewInspiredCondition("ally", "bard", "").ToJSON()
-	require.NoError(t, err)
 	repo := &equipmentCharacters{byID: map[string]*character.Data{
-		"ally": {ID: "ally", Conditions: []json.RawMessage{blob}},
+		"ally": {ID: "ally", Statuses: []status.Data{inspiredStatus}},
 	}}
 	m := &Manager{characters: repo}
-
-	held, err := m.holdsInspiration(context.Background(), "ally")
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
 	require.NoError(t, err)
-	require.True(t, held, refs.Conditions.Inspired().String())
+
+	why, held, err := m.holdsInspiration(context.Background(), "ally", game)
+	require.NoError(t, err)
+	require.True(t, held, refs.Statuses.Inspired().String())
+	require.Equal(t, "already inspired", why, "in the status's own words")
 }
 
 // inspirationAllies builds the candidate universe for a bard beside one ally,
@@ -70,7 +54,7 @@ func inspirationAllies(t *testing.T, repo CharacterRepository) ([]targetPrefligh
 			Sheets:        encStandStill{},
 			Sight:         encStatedSight{},
 			Equipment:     encNoHandsObserved{},
-			Conditions:    encNoHandsObserved{},
+			HeldStatuses:  encNoHandsObserved{},
 			Initiative:    walkOrderAsGiven{},
 			Driver:        passDriver{},
 			Participation: walkEveryoneStanding{},
@@ -103,16 +87,16 @@ func inspirationAllies(t *testing.T, repo CharacterRepository) ([]targetPrefligh
 // "they hold none", and an available row over it would let a second die land
 // on the first. Only ErrNoCharacter means "no sheet".
 func TestAnUnreadableAllySheetRefusesInspirationCandidates(t *testing.T) {
-	t.Run("stored conditions that do not parse", func(t *testing.T) {
-		// The blob must not parse: `{}` or `{"ref":null}` parses, compares
-		// unequal and answers no.
+	t.Run("a sheet with no game to read its statuses by", func(t *testing.T) {
+		// The fixture's standing is no standingSeam, so the verb has no game:
+		// the ally's statuses cannot be read, and that is not "none held".
 		repo := &equipmentCharacters{byID: map[string]*character.Data{
-			"ally": {ID: "ally", Conditions: []json.RawMessage{json.RawMessage("not json")}},
+			"ally": {ID: "ally", Statuses: []status.Data{{ID: "inspired"}}},
 		}}
 
 		_, err := inspirationAllies(t, repo)
 
-		require.Error(t, err)
+		require.ErrorIs(t, err, ErrInvalidSession)
 		require.Contains(t, err.Error(), "inspiration offers")
 	})
 

@@ -9,7 +9,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -30,9 +29,8 @@ func (s *nextTurnScene) dodge(member string) {
 // dodging reports whether member's saved sheet holds Dodging.
 func (s *nextTurnScene) dodging(member string) bool {
 	s.t.Helper()
-	held, err := conditions.HoldsRef(storedSheet(s.t, s.chars, member).Conditions, refs.Conditions.Dodging())
-	require.NoError(s.t, err)
-	return held
+	held := heldOf(s.t, s.mgr, s.run, member)
+	return rowOf(held.Rows, refs.Statuses.Dodging().ID)
 }
 
 // D1, beside R1: taken outside a fight, Dodging ends at the next world
@@ -47,9 +45,9 @@ func TestNextTurnDodgingD1OutsideAFightEndsAtOneWait(t *testing.T) {
 	require.True(t, s.dodging("alice"), "the round the Dodge spent does not end it")
 	lapses := s.encs.byID[s.run].Lapses
 	require.Len(t, lapses, 1, "one count, for Dodging's wait")
-	require.Equal(t, refs.Conditions.Dodging().String(), lapses[0].Status, "its label is the condition's ref")
-	require.Equal(t, "alice-dodge", lapses[0].Application)
-	require.Equal(t, "next-turn", lapses[0].Count)
+	require.Equal(t, refs.Statuses.Dodging().ID, lapses[0].Status, "its label is the status id")
+	require.Equal(t, "activation:sess:dodge:alice", lapses[0].Application, "under the Dodge activation's link")
+	require.Equal(t, "next turn", lapses[0].Count, "the status's own count name")
 	require.EqualValues(t, start+1, lapses[0].At)
 	s.wait("alice")
 	require.Equal(t, start+1, s.highWater())
@@ -219,32 +217,11 @@ func TestNextTurnDodgingD8TwoMembersDoNotClearEachOthersCount(t *testing.T) {
 		require.EqualValues(t, start+1, lapse.At)
 		byApplication[lapse.Application]++
 	}
-	require.Equal(t, map[string]int{"alice-dodge": 1, "bob-dodge": 1}, byApplication, "Bob's wait left Alice's count armed")
+	require.Equal(t, map[string]int{"activation:sess:dodge:alice": 1, "activation:sess:dodge:bob": 1}, byApplication, "Bob's wait left Alice's count armed")
 	s.wait("alice")
 	require.Equal(t, start+1, s.highWater())
 	require.False(t, s.dodging("alice"), "Alice's own count ends her Dodging")
 	require.False(t, s.dodging("bob"), "and Bob's ends his")
-}
-
-// D9, as built: a member who takes Dodge again while still Dodging outside a
-// fight is refused at delivery, because the new record would land at the
-// address the first one holds; nothing changes, and the first Dodging and
-// its count stand.
-func TestNextTurnDodgingD9ASecondDodgeWhileHeldIsRefusedAsBuilt(t *testing.T) {
-	s := newNextTurnScene(t)
-	s.dodge("alice")
-	start := s.highWater()
-	before := s.encs.byID[s.run].Lapses
-	require.Len(t, before, 1)
-	id := activationSelector(t, s.mgr, "alice", refs.CombatAbilities.Dodge().String())
-	_, err := s.mgr.Activate(context.Background(), &session.ActivateInput{Session: s.run, Member: "alice", DeclarationID: id})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "delivery must remove the exact existing address before replacement")
-	require.Equal(t, start, s.highWater(), "the refused Dodge spends no round")
-	require.Equal(t, before, s.encs.byID[s.run].Lapses, "the first count stands")
-	require.True(t, s.dodging("alice"))
-	s.wait("alice")
-	require.False(t, s.dodging("alice"), "the first Dodging ends on its own round")
 }
 
 // D10: a Dodge taken in a fight arms no count; the holder's turn start ends it.

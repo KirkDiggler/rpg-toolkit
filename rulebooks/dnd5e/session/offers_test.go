@@ -43,7 +43,7 @@ func candidateFight(t *testing.T) (*session.Manager, *fakeSessions, *fakeEncount
 	// Enough scripted rolls for the fight's initiative and nothing else:
 	// Afford is a read and rolls nothing.
 	roller := &sequenceDice{rolls: []int{10, 1, 1, 1, 1, 1, 1, 1, 1, 1}}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: roller, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
@@ -65,6 +65,7 @@ func candidateFight(t *testing.T) (*session.Manager, *fakeSessions, *fakeEncount
 	ctx := context.Background()
 	launched := launchOnClock(t, mgr, encounters, sc, []string{"alice", "skeleton-near", "skeleton-far"}, 0)
 	require.NotEmpty(t, launched.Formed, "skeleton-near in plain sight of alice must start a fight")
+	lookAgainLive(t, mgr, characters, sessions, "sess")
 
 	turn, err := mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
@@ -324,7 +325,7 @@ func TestAffordProjectsEveryCompiledDeclarationOnTheTurnClock(t *testing.T) {
 func TestNotYourTurnBlocksEveryVerb(t *testing.T) {
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	characters := newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: characters,
 	})
@@ -338,6 +339,7 @@ func TestNotYourTurnBlocksEveryVerb(t *testing.T) {
 
 	ctx := context.Background()
 	launchOnClock(t, mgr, encounters, sc, []string{"alice", "skel-1", "bob"}, 0)
+	lookAgainLive(t, mgr, characters, sessions, "sess")
 
 	out, err := mgr.Afford(ctx, &session.AffordInput{Session: "sess", Member: "bob"})
 	require.NoError(t, err)
@@ -453,7 +455,7 @@ func TestBadAttackCompilationBlocksAttackOnly(t *testing.T) {
 	// Launch refuses a party sheet that cannot project its attack, so alice
 	// is admitted armed and her sheet goes bad after the fight formed.
 	characters := newFakeCharacters(admitted)
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{10, 1, 1, 1, 1, 1, 1, 1, 1, 1}}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
@@ -467,6 +469,7 @@ func TestBadAttackCompilationBlocksAttackOnly(t *testing.T) {
 
 	ctx := context.Background()
 	launchOnClock(t, mgr, encounters, sc, []string{"alice", "skeleton-near"}, 0)
+	lookAgainLive(t, mgr, characters, sessions, "sess")
 	characters.byID["alice"] = alice
 
 	out, err := mgr.Afford(ctx, &session.AffordInput{Session: "sess", Member: "alice"})
@@ -519,7 +522,7 @@ func TestUnreadableCharacterBlocksEveryVerbButEndTurn(t *testing.T) {
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	characters := newFakeCharacters(armedFighter("alice"), dullEyed("bob"))
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{10, 1, 1, 1, 1, 1, 1, 1, 1, 1}}, TurnDriver: session.Pass{},
 		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
@@ -533,6 +536,7 @@ func TestUnreadableCharacterBlocksEveryVerbButEndTurn(t *testing.T) {
 
 	ctx := context.Background()
 	launchOnClock(t, mgr, encounters, sc, []string{"alice", "skeleton-near", "bob"}, 0)
+	lookAgainLive(t, mgr, characters, sessions, "sess")
 
 	// End alice's turn: the skeleton's turn is driven through (Pass driver)
 	// and bob — a player — becomes active.

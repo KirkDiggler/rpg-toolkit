@@ -58,10 +58,11 @@ func (s *LaunchTemplateSuite) SetupTest() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.stream = &fakeStream{}
 	s.dice = &faceDice{face: 10}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	characters := newFakeCharacters(armedFighter("alice"))
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
-		Characters: newFakeCharacters(armedFighter("alice")),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
@@ -81,11 +82,11 @@ func (s *LaunchTemplateSuite) castle(edits ...[2]string) *dungeonspec.Compiled {
 	}
 	compiled, err := dungeonspec.Load([]byte(source))
 	s.Require().NoError(err)
-	return &compiled
+	return withWorld(&compiled, castleWorld)
 }
 
 func (s *LaunchTemplateSuite) launch(dungeon *dungeonspec.Compiled) error {
-	_, err := s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err := hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: testSession, Dungeon: dungeon, Party: []string{"alice"},
 	})
 	return err

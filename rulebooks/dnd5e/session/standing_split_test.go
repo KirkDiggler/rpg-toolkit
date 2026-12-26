@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -41,7 +40,7 @@ func (s *StandingSplitSuite) SetupTest() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions,
 		Encounters: s.encounters, Characters: s.characters,
 	})
@@ -55,6 +54,7 @@ func (s *StandingSplitSuite) launchWithSkeleton() {
 	crypt := cryptWorld()
 	crypt.Monsters = append(crypt.Monsters, monsterAt("skeleton", refs.Monsters.Skeleton().String(), 2, 1))
 	launchScene(s.T(), s.mgr, crypt)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 }
 
 // A CHARACTER and a MONSTER, both at zero, in one consult.
@@ -188,7 +188,9 @@ func (s *StandingSplitSuite) corruptNPC(id string) {
 	data := s.sessions.byID["sess"]
 	for i := range data.NPCs {
 		if data.NPCs[i].ID == id {
-			data.NPCs[i].Conditions = []json.RawMessage{json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"not-a-real-condition"}}`)}
+			// raging given without the damage bonus its effect reads: a
+			// status the game knows but cannot load.
+			data.NPCs[i].Statuses = append(data.NPCs[i].Statuses, unloadableRage(id))
 			return
 		}
 	}

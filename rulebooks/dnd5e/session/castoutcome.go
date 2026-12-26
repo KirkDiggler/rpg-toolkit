@@ -63,7 +63,7 @@ func castOutcome(
 		}
 		results := make([]encounter.ActivationResult, 0, len(target.Applied))
 		for _, applied := range target.Applied {
-			if applied.Kind == resolution.ImposedConditionRemoved {
+			if applied.Kind == resolution.ImposedStatusEnded {
 				// An ending, told after the cast's own record ([removalsCarriedBy]),
 				// and a replacement, a restart told as nothing.
 				continue
@@ -95,7 +95,10 @@ func castOutcome(
 			results = append(results, result)
 		}
 		var attack *encounter.RecordInput
-		if target.Attack != nil {
+		// A spell attack resumed after a post-hit pause carries only its
+		// Continued half ([resolution.StrikeOutcome.Continued]): its roll and
+		// hit were told at the pause, so it records no second attack.
+		if target.Attack != nil && !target.Attack.Continued {
 			attack = recordStrike(actor, target.TargetID, *target.Attack,
 				AttackRef{Ref: spell.Ref, Name: spell.Name, DamageType: DamageType(cast.AttackDamageType)}, "", nil, nil)
 		}
@@ -209,27 +212,24 @@ func imposedResult(
 			Ref: imposed.Ref.String(), Name: imposed.Description,
 			Stabilization: stabilizationDetail(imposed.Stabilization),
 		}, nil
-	case resolution.ImposedCondition:
+	case resolution.ImposedStatusGiven:
 		if imposed.Ref == nil {
 			return encounter.ActivationResult{}, fmt.Errorf(
-				"%w: cast delivered a condition with no ref", ErrInvalidWorld)
+				"%w: cast gave a status with no ref", ErrInvalidWorld)
 		}
-		if imposed.Address.MemberID != imposed.RecipientID ||
-			imposed.Address.ConditionRef != imposed.Ref.String() {
+		if imposed.Address.Holder != imposed.RecipientID ||
+			imposed.Address.Status != imposed.Ref.ID {
 			return encounter.ActivationResult{}, fmt.Errorf(
-				"%w: cast delivered a condition with a mismatched address", ErrInvalidWorld)
+				"%w: cast gave a status with a mismatched address", ErrInvalidWorld)
 		}
 		return encounter.ActivationResult{
-			Kind: encounter.ResultConditionApplied,
-			Address: &encounter.ConditionAddress{
-				MemberID: encounter.MemberID(imposed.Address.MemberID),
-				ConditionKey: encounter.ConditionKey{
-					ConditionRef: imposed.Address.ConditionRef,
-					SourceID:     imposed.Address.SourceID,
-				},
-			},
-			Name:   imposed.Description,
-			Detail: imposed.Detail,
+			Kind:    encounter.ResultStatusGiven,
+			Address: encounterAddressOf(imposed.Address),
+			Name:    imposed.Description,
+			Detail:  imposed.Detail,
+			// Who gave it and what with, beside the address, as the rules
+			// report them: an ignored repeat names its giver and no Given.
+			Giver: imposed.GiverID, Given: imposed.Given,
 		}, nil
 	case resolution.ImposedHealing:
 		return encounter.ActivationResult{Kind: encounter.ResultHealingApplied, Target: encounter.MemberID(imposed.RecipientID), Ref: imposed.Ref.String(), Name: imposed.Description, Amount: imposed.Amount, Requested: imposed.Requested, Before: imposed.Before, After: imposed.After, Calculation: rollCalculationFor(imposed.Calculation)}, nil

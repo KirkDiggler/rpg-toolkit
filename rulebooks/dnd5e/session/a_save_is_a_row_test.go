@@ -11,13 +11,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 var saveReaders = [...]string{"alice", "bob", "carol"}
@@ -75,8 +74,8 @@ func saveActLines(acts []session.Act, boundary bool) []string {
 		case session.SaveResult:
 			lines = append(lines, saveLine(body.Saver.ID, body.Ability, body.Source.Name, &body.Roll))
 		case session.StateChange:
-			if body.Change == session.StateConditionRemoved {
-				lines = append(lines, fmt.Sprintf("removed %s %s %s", body.Party.ID, body.Condition.Name, body.Condition.Reason))
+			if body.Change == session.StateStatusEnded {
+				lines = append(lines, fmt.Sprintf("removed %s %s %s", body.Party.ID, body.Status.Name, body.Status.Reason))
 			}
 			if body.Change == session.StateConcentrationEnded {
 				lines = append(lines, fmt.Sprintf("concentration_ended %s %s %s", body.Party.ID,
@@ -203,7 +202,7 @@ func TestSongSaveRows(t *testing.T) {
 			}},
 			{"failed check precedes both ending rows", 1, []string{
 				"hit sparrer->alice", "save alice con dice=[1] total=3 dc=10 beaten=false Song",
-				"concentration_ended alice Song damage", "removed alice Song damage",
+				"concentration_ended alice Song damage", "removed alice Song concentration_broken",
 			}},
 		} {
 			t.Run(view+"/"+tc.name, func(t *testing.T) {
@@ -254,9 +253,7 @@ func TestAbilitySaveStaysInItsRow(t *testing.T) {
 	})
 	require.NoError(t, err)
 	alice.Features = append(alice.Features, wrath)
-	alice.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-		resources.WrathOfTheStorm: {Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest},
-	}
+	alice.Statuses = append(alice.Statuses, withSaveDC(domainReaction(t, classes.TempestDomain, 16), 11)...)
 	s := newTurnsEndScene(t, session.Driver(), alice, fighter("bob", 40), fighter("carol", 40))
 	s.hideBehindTheCornerWall("carol")
 	s.swing("alice", "sparrer")
@@ -265,7 +262,7 @@ func TestAbilitySaveStaysInItsRow(t *testing.T) {
 	reactID := wrathAfterSparrersHit(s)
 
 	_, err = s.mgr.React(context.Background(), &session.ReactInput{
-		Session: s.run, Member: "alice", DeclarationID: reactID, Answer: session.Take("thunder"),
+		Session: s.run, Member: "alice", DeclarationID: reactID, Answer: session.Take(wrathThunder),
 	})
 	require.NoError(t, err)
 
@@ -283,7 +280,7 @@ func wrathAfterSparrersHit(s *statusScene) string {
 		require.NoError(s.t, err)
 		s.endTurn(turn.Active)
 		for _, row := range s.offered("alice") {
-			if row.Reaction != nil && row.Reaction.Ref == refs.Features.WrathOfTheStorm().String() {
+			if row.Reaction != nil && row.Reaction.Ref == status.RefOf(refs.Features.WrathOfTheStorm().ID).String() {
 				return row.ID
 			}
 		}

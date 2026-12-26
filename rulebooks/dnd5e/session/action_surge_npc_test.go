@@ -58,13 +58,14 @@ func newSurgeSceneOn(t *testing.T, raw []byte, dice session.Roller) *usesScene {
 	acts := &actCapture{}
 	l := &lieutenantScene{t: t, sessions: newFakeSessions(), enc: newFakeEncounters()}
 	var err error
-	l.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: acts, Seats: newFakeSeats(),
+	characters := newFakeCharacters(fighter)
+	l.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: dice,
-		TurnDriver: session.Driver(), Sessions: l.sessions, Encounters: l.enc, Characters: newFakeCharacters(fighter),
+		TurnDriver: session.Driver(), Sessions: l.sessions, Encounters: l.enc, Characters: characters,
 	})
 	require.NoError(t, err)
 	compiled := compileSite(t, raw)
-	_, err = l.mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(l.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
 	require.NoError(t, err)
 	turn, err := l.mgr.Turn(context.Background(), &session.TurnInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
@@ -233,7 +234,7 @@ func TestThePlayerIsToldTheLieutenantsSurgeAsAPlayersIs(t *testing.T) {
 func TestTheContentCheckAndTheLaunchJudgeActionSurge(t *testing.T) {
 	check := func(raw []byte) *session.CheckContentOutput {
 		compiled := compileSite(t, raw)
-		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 		require.NoError(t, err)
 		return out
 	}
@@ -269,7 +270,7 @@ func TestTheContentCheckAndTheLaunchJudgeActionSurge(t *testing.T) {
 		compiled := compileSite(t, uncounted) // the compiler does not judge it: the rules do
 		const sentence = "stat block \"gate-lieutenant\": lets[0]: `use` is \"action surge\", which gives its user something for its count alone; write `uses` or a `cost`"
 
-		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 		require.NoError(t, err)
 		require.Len(t, out.Templates, 1)
 		require.Equal(t, "gate-lieutenant", out.Templates[0].TemplateID)

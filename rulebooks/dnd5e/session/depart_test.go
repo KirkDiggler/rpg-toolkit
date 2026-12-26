@@ -5,19 +5,17 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // DepartSuite holds the #1983 gate ruling: a member who leaves a run takes
@@ -51,25 +49,26 @@ func partyOfThree() scene {
 func (s *DepartSuite) SetupTest() {
 	alice, carol := armedFighter("alice"), armedFighter("carol")
 	bob := withHitDice(armedFighter("bob"), 1)
-	var children []dnd5eEvents.ConditionAddress
-	for _, target := range []string{"alice", "carol"} {
-		children = append(children, dnd5eEvents.ConditionAddress{MemberID: target, ConditionRef: refs.Conditions.Blessed().String(), SourceID: "bob"})
-	}
-	holding := fixtureHold(s.T(), holdFixtureInput{Member: "bob", Source: refs.Spells.Bless().String(), Name: "Bless", Turns: 10, Children: children})
-	held, err := holding.ToJSON()
-	s.Require().NoError(err)
-	bob.Conditions = []json.RawMessage{held}
+	bob.Statuses = append(bob.Statuses,
+		status.Data{ID: status.ConcentratingID, Link: blessLink, With: map[string]any{
+			status.GiverHole: "bob", status.LinkHole: blessLink, "ability": "con",
+			status.ConcentratingSpellRef: refs.Spells.Bless().String(), status.ConcentratingSpellName: "Bless",
+		}},
+		status.Data{ID: status.SpellLastingID, Link: blessLink, With: map[string]any{status.LinkHole: blessLink, status.NumberRounds: 10}})
 	for _, target := range []*character.Data{alice, carol} {
-		bless := fixtureNamed(s.T(), namedFixtureInput{Ref: refs.Conditions.Blessed(), Member: target.ID, Source: "bob", Origin: refs.Spells.Bless()})
-		blessed, err := bless.ToJSON()
-		s.Require().NoError(err)
-		target.Conditions = append(target.Conditions, blessed)
+		blessed := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Blessed().ID,
+			With: map[string]any{status.GiverHole: "bob", status.LinkHole: blessLink}})
+		for i := range blessed {
+			blessed[i].Link = blessLink
+		}
+		target.Statuses = append(target.Statuses, blessed...)
 	}
 
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"), armedFighter("carol"))
 	s.stream = &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: s.characters,
 	})
 	s.Require().NoError(err)
@@ -77,50 +76,45 @@ func (s *DepartSuite) SetupTest() {
 	launchScene(s.T(), mgr, partyOfThree())
 	// Launch long-rests the party, which would end the Bless: the held
 	// sheets are written after it, as a rejoin's were after Join.
-	for _, sheet := range []*character.Data{alice, bob, carol} {
-		s.characters.byID[sheet.ID] = sheet
-	}
+	rewound(s.characters, alice, bob, carol)
+	lookAgainLive(s.T(), mgr, s.characters, sessions, "sess")
 	s.stream.published = nil
 }
 
+// blessLink is the cast application bob's Bless is linked under.
+const blessLink = "cast:bless/application/0"
+
+// holds reports whether member's stored sheet holds the status ref names.
 func (s *DepartSuite) holds(member, ref string) bool {
 	data, err := s.characters.GetCharacter(context.Background(), member)
 	s.Require().NoError(err)
-	for _, raw := range data.Conditions {
-		var peek struct {
-			Ref *core.Ref `json:"ref"`
-		}
-		if json.Unmarshal(raw, &peek) == nil && peek.Ref != nil && peek.Ref.String() == ref {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(data.Statuses, func(held status.Data) bool { return held.ID == statusIDOf(ref) })
 }
 
-// holdTargets is who bob's stored Bless hold still names.
+// holdTargets is who bob's Bless still holds: while bob is concentrating
+// under its link, every target whose stored sheet holds a status under it.
 func (s *DepartSuite) holdTargets() []string {
-	data, err := s.characters.GetCharacter(context.Background(), "bob")
-	s.Require().NoError(err)
-	for _, raw := range data.Conditions {
-		condition, err := conditions.LoadJSON(raw)
+	linked := func(id string) bool {
+		data, err := s.characters.GetCharacter(context.Background(), id)
 		s.Require().NoError(err)
-		linked, ok := condition.(*conditions.LinkedCondition)
-		if !ok {
-			continue
-		}
-		info := linked.LinkedApplicationInfo()
-		if info.Role != conditions.LinkedCoordinator {
-			continue
-		}
-		var out []string
-		for _, child := range info.Members {
-			if slices.Contains(info.LiveMembers, child.Key) {
-				out = append(out, child.Address.MemberID)
-			}
-		}
-		return out
+		return slices.ContainsFunc(data.Statuses, func(held status.Data) bool {
+			return held.Link == blessLink && held.ID != status.ConcentratingID && held.ID != status.SpellLastingID
+		})
 	}
-	return nil
+	bob, err := s.characters.GetCharacter(context.Background(), "bob")
+	s.Require().NoError(err)
+	if !slices.ContainsFunc(bob.Statuses, func(held status.Data) bool {
+		return held.ID == status.ConcentratingID && held.Link == blessLink
+	}) {
+		return nil
+	}
+	var out []string
+	for _, target := range []string{"alice", "carol"} {
+		if linked(target) {
+			out = append(out, target)
+		}
+	}
+	return out
 }
 
 // liftedFor is every condition removal the live act stream told recipient
@@ -133,17 +127,17 @@ func (s *DepartSuite) liftedFor(recipient string) []string {
 			continue
 		}
 		change, ok := act.Body.(session.StateChange)
-		if !ok || change.Change != session.StateConditionRemoved {
+		if !ok || change.Change != session.StateStatusEnded {
 			continue
 		}
-		s.Require().NotNil(change.Condition)
-		out = append(out, change.Party.ID+":"+change.Condition.Ref)
+		s.Require().NotNil(change.Status)
+		out = append(out, change.Party.ID+":"+change.Status.Ref)
 	}
 	return out
 }
 
 func (s *DepartSuite) TestATargetLeavesAndTheHoldCarriesOnForTheOthers() {
-	blessed := refs.Conditions.Blessed().String()
+	blessed := status.RefOf(refs.Statuses.Blessed().ID).String()
 
 	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.Require().NoError(err)
@@ -160,7 +154,7 @@ func (s *DepartSuite) TestATargetLeavesAndTheHoldCarriesOnForTheOthers() {
 }
 
 func (s *DepartSuite) TestACasterLeavesAndTheHoldEndsForEveryTarget() {
-	blessed := refs.Conditions.Blessed().String()
+	blessed := status.RefOf(refs.Statuses.Blessed().ID).String()
 
 	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 	s.Require().NoError(err)
@@ -174,7 +168,7 @@ func (s *DepartSuite) TestACasterLeavesAndTheHoldEndsForEveryTarget() {
 }
 
 func (s *DepartSuite) TestEndTakesEveryHoldWithTheParty() {
-	blessed := refs.Conditions.Blessed().String()
+	blessed := status.RefOf(refs.Statuses.Blessed().ID).String()
 
 	_, err := s.mgr.End(context.Background(), &session.EndInput{Session: "sess", Ending: "withdrawn"})
 	s.Require().NoError(err)
@@ -196,7 +190,7 @@ func (s *DepartSuite) TestARefusedEndingWritesNoDeparture() {
 	s.Require().ErrorIs(err, session.ErrNoEnding)
 
 	s.Equal(saves, s.characters.saves, "no sheet written")
-	blessed := refs.Conditions.Blessed().String()
+	blessed := status.RefOf(refs.Statuses.Blessed().ID).String()
 	s.True(s.holds("alice", blessed))
 	s.True(s.holds("carol", blessed))
 	s.Equal([]string{"alice", "carol"}, s.holdTargets(), "bob's hold is untouched")

@@ -6,7 +6,6 @@ package session_test
 import (
 	"context"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -40,11 +39,28 @@ type statusScene struct {
 	*usedUpScene
 	acts *actCapture
 	d20  *queueDice
+	// seats is the scene's seat store, when its launch keeps it
+	// ([launchWorldScene]).
+	seats *fakeSeats
 }
 
 // newStatusScene launches the site in free roam, with changes made to its text
 // as pairs of text and replacement.
 func newStatusScene(t *testing.T, driver session.TurnDriver, changes []string, sheets ...*character.Data) *statusScene {
+	t.Helper()
+	return launchStatusScene(t, driver, changes, sheets...)
+}
+
+// launchStatusScene is [newStatusScene]: statuses live
+// and every sheet on its statuses.
+func launchStatusScene(t *testing.T, driver session.TurnDriver, changes []string, sheets ...*character.Data) *statusScene {
+	t.Helper()
+	return hostStatusScene(t, true, driver, changes, sheets...)
+}
+
+// hostStatusScene launches the site with statuses live or not; not live is
+// only for a test not yet live (a finding awaiting its ruling).
+func hostStatusScene(t *testing.T, live bool, driver session.TurnDriver, changes []string, sheets ...*character.Data) *statusScene {
 	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
@@ -52,29 +68,26 @@ func newStatusScene(t *testing.T, driver session.TurnDriver, changes []string, s
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: driver, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
 	require.NoError(t, err)
-	raw, err := os.ReadFile(statusSitePath)
-	require.NoError(t, err)
-	text := string(raw)
-	for i := 0; i < len(changes); i += 2 {
-		require.Contains(t, text, changes[i], "the site has the text being changed")
-		text = strings.Replace(text, changes[i], changes[i+1], 1)
-	}
+	text, world := editSiteAndWorld(t, statusSitePath, changes)
 	s.compiled, err = dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the site loads")
 	party := make([]string, 0, len(sheets))
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "status-site", Dungeon: &s.compiled, Party: party,
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
+		Session: s.run, DungeonKey: "status-site", Dungeon: withWorld(&s.compiled, world), Party: party,
 	})
 	require.NoError(t, err)
+	if live && len(party) > 0 {
+		lookAgainOnStatuses(t, s.mgr, s.chars, s.sess, s.run)
+	}
 	return s
 }
 
@@ -83,19 +96,8 @@ func newStatusScene(t *testing.T, driver session.TurnDriver, changes []string, s
 // a status a line gave and for one a thing gave.
 func (s *statusScene) holds(member, name string) int {
 	s.t.Helper()
-	stored, err := s.chars.GetCharacter(context.Background(), member)
-	require.NoError(s.t, err)
-	loaded, err := character.Load(context.Background(), stored)
-	require.NoError(s.t, err)
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	require.NoError(s.t, err)
-	n := 0
-	for _, c := range view.View.Conditions {
-		if c.Name == name {
-			n++
-		}
-	}
-	return n
+	held := heldOf(s.t, s.mgr, s.run, member)
+	return titled(held.Rows, name)
 }
 
 // tryActivate is the Activate door, answering what it answers.
@@ -212,6 +214,15 @@ func TestAMembersStrengthCheckWithTheTonicsStatusIsTwoD20sAndTheHigherCounts(t *
 	require.Equal(t, []int{17}, bobRolled, "bob's is one d20, read by the reader that showed alice's two")
 }
 
+// alreadyHoldingBulls is the sentence a use refused because the member holds
+// Bull's strength reads: the rules' words, the same over statuses
+// (status.Game.RefusesGiving) and over conditions
+// (features.RefuseHeldStatus): "already holding" and the status's title as
+// the author wrote it.
+func (s *statusScene) alreadyHoldingBulls(string) string {
+	return "Already holding Bull's strength."
+}
+
 // Test 4. A second tonic while the status is held is refused BECAUSE it is
 // held, as a refusal and not an internal error, and the second tonic is still
 // carried with its charge.
@@ -232,7 +243,7 @@ func TestASecondTonicWhileTheStatusIsHeldIsRefusedBecauseItIsHeld(t *testing.T) 
 	_, err := s.tryActivate("alice", fresh[0].ID)
 
 	require.ErrorIs(t, err, session.ErrCannotActivate, "a refusal with a sentence, not an internal error")
-	require.Equal(t, "Already holding Bull's strength.", err.Error(), "the player reads the sentence and nothing else")
+	require.Equal(t, s.alreadyHoldingBulls("alice"), err.Error(), "the player reads the sentence and nothing else")
 	require.ErrorIs(t, err, resolution.ErrActivationRefused, "the resolution's own refusal is still there to match")
 	require.Equal(t, 1, s.holds("alice", bullsName), "still held once")
 	still := held(s.stored("alice"), "bulls-tonic")
@@ -256,7 +267,7 @@ func TestATonicAfterTheSameStatusFromALineIsRefusedBecauseItIsHeld(t *testing.T)
 	_, err := s.tryActivate("alice", rows[0].ID)
 
 	require.ErrorIs(t, err, session.ErrCannotActivate)
-	require.Equal(t, "Already holding Bull's strength.", err.Error(), "refused because the line's giving is held, in one sentence")
+	require.Equal(t, s.alreadyHoldingBulls("alice"), err.Error(), "refused because the line's giving is held, in one sentence")
 	require.Equal(t, 1, s.holds("alice", bullsName), "still one")
 	require.Equal(t, 1, itemLeft(s.stored("alice"), tonic[0].ID), "the charge is not spent")
 }
@@ -311,31 +322,29 @@ func TestTheTonicsStatusEndsAtARest(t *testing.T) {
 }
 
 // Test 8. Carried: the tonic is given on the first site and not used; a new
-// run on a second site that declares no status, with the same characters; the
-// tonic is used there and its status is held and gives advantage at that
-// site's door.
+// run IN THE SAME WORLD on a second site that names no status, with the
+// same characters; the tonic names its status by id, the world's list holds
+// it, and it is used there, held, and gives advantage at that site's door.
 func TestATonicIsCarriedToASiteThatDeclaresNoStatusAndWorksThere(t *testing.T) {
 	s := newStatusScene(t, session.Pass{}, nil, fighter("alice", 40), fighter("bob", 40))
 	s.givenBy("alice", "give-tonic")
 	require.Len(t, held(s.stored("alice"), "bulls-tonic"), 1, "she carries it out of the first run")
 	raw, err := os.ReadFile(carriedSitePath)
 	require.NoError(t, err)
-	first, err := os.ReadFile(statusSitePath)
-	require.NoError(t, err)
-	require.Equal(t, 1, strings.Count(string(first), "\nstatuses:"), "the first site declares its status")
-	require.Equal(t, 0, strings.Count(string(raw), "\nstatuses:"), "the second site declares no status")
+	require.Contains(t, worldFile(statusSitePath), "bulls-strength", "the first site's world holds its status")
+	require.Nil(t, worldFile(carriedSitePath), "the second site brings no world of its own")
 	second, err := dungeonspec.Load(raw)
 	require.NoError(t, err, "the second site loads")
 	ctx := context.Background()
 	_, err = s.mgr.End(ctx, &session.EndInput{Session: s.run, Ending: session.EndingWithdrawn})
 	require.NoError(t, err)
 	s.run = "sess2"
-	_, err = s.mgr.Launch(ctx, &session.LaunchInput{
-		Session: s.run, DungeonKey: "carried-site", Dungeon: &second, Party: []string{"alice", "bob"},
+	_, err = hostLaunch(s.mgr, ctx, &session.LaunchInput{
+		Session: s.run, DungeonKey: "carried-site", Dungeon: &second, Party: []string{"alice", "bob"}, World: "sess",
 	})
 	require.NoError(t, err)
 	rows := s.rowsNamed("alice", tonicRow)
-	require.Len(t, rows, 1, "the tonic's row is offered in the second run")
+	require.Len(t, rows, 1, "the tonic's row is offered in the second run of the world")
 
 	s.activate("alice", rows[0].ID)
 
@@ -344,6 +353,37 @@ func TestATonicIsCarriedToASiteThatDeclaresNoStatusAndWorksThere(t *testing.T) {
 	rolled, kept := rolledD20(t, s.doorRoll("alice"))
 	require.Equal(t, []int{4, 17}, rolled, "two d20s at the second site's door")
 	require.Equal(t, []int{17}, kept)
+}
+
+// Test 8b. Carried into a world whose list lacks its status: the tonic names
+// a status this world does not have, so it has nothing to give there; its
+// row is shown unavailable with [session.ShortfallNotInThisWorld], naming the
+// status.
+func TestATonicCarriedIntoAWorldWithoutItsStatusHasNothingToGive(t *testing.T) {
+	s := newStatusScene(t, session.Pass{}, nil, fighter("alice", 40), fighter("bob", 40))
+	s.givenBy("alice", "give-tonic")
+	require.Len(t, s.rowsNamed("alice", tonicRow), 1, "positive first: offered in the world that lists it")
+	raw, err := os.ReadFile(carriedSitePath)
+	require.NoError(t, err)
+	second, err := dungeonspec.Load(raw)
+	require.NoError(t, err)
+	ctx := context.Background()
+	_, err = s.mgr.End(ctx, &session.EndInput{Session: s.run, Ending: session.EndingWithdrawn})
+	require.NoError(t, err)
+	s.run = "sess2"
+	_, err = hostLaunch(s.mgr, ctx, &session.LaunchInput{
+		Session: s.run, DungeonKey: "carried-site", Dungeon: &second, Party: []string{"alice", "bob"},
+	})
+	require.NoError(t, err, "carrying it is no refusal")
+	require.Len(t, held(s.stored("alice"), "bulls-tonic"), 1, "she still carries it")
+	rows := s.rowsNamed("alice", "Bull's tonic · Bull's tonic")
+	require.Len(t, rows, 1, "the tonic's row is shown, under the thing's own name")
+	require.False(t, rows[0].Available, "and is not offered")
+	require.NotNil(t, rows[0].Why)
+	require.Equal(t, session.ShortfallNotInThisWorld, rows[0].Why.Reason, "a reason of its own, which a client words")
+	require.Equal(t, "bulls-strength", rows[0].Why.Status, "naming the status this world lacks")
+	require.Contains(t, rows[0].Why.Text, `no status called "bulls-strength" on the world's list`, "the rules' words stay")
+
 }
 
 // swing is the member's swing at the target through the Attack door, which
@@ -416,29 +456,35 @@ func TestAWornCloakGivesTheStatusForABonusActionAndASecondUseIsRefusedForTheBonu
 	require.ErrorIs(t, err, session.ErrStaleDeclaration, "the unavailable row is refused as stale")
 }
 
-// Test 10. A site whose thing names a status the status compiler refuses does
-// not load, and the sentence names the thing. The status is one only the quick
-// tonic gives, so no line's status is refused first.
-func TestASiteWhoseThingNamesAStatusTheCompilerRefusesDoesNotLoad(t *testing.T) {
-	raw, err := os.ReadFile(statusSitePath)
-	require.NoError(t, err)
-	text := string(raw)
-	require.Contains(t, text, "give: { status: bulls-strength, until: { rounds: 2 } }")
-	text = strings.Replace(text, "give: { status: bulls-strength, until: { rounds: 2 } }",
-		"give: { status: ox-strength, until: { rounds: 2 } }", 1)
-	text = strings.Replace(text, "statuses:\n", "statuses:\n  ox-strength:\n    name: Ox strength\n"+
-		"    changes:\n      - advantage: checks\n        when: { ability: brawn }\n"+
-		"    maintenance: [ { ends_on: rest } ]\n    again: ignored\n", 1)
-	compiled, err := dungeonspec.Load([]byte(text))
-	require.NoError(t, err, "the file reads; the refusal is the rules'")
-	s := newStatusScene(t, session.Pass{}, nil, fighter("alice", 40))
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: "refused", DungeonKey: "status-site", Dungeon: &compiled, Party: []string{"alice"},
-	})
+// A SECOND THING GIVING A WORLD STATUS ALREADY HELD (rpg-project#1932): alice
+// holds the world's Bull's strength from her tonic; her quick tonic gives the
+// same status. Her sheet reads, and its row is described from the world's
+// status: refused again, the row says she already holds it; one whose
+// status stacks is offered. Catches the description falling back to the
+// rulebook's game, where the world's status is missing and the row fails.
+func TestASecondThingGivingAWorldStatusAlreadyHeldIsDescribed(t *testing.T) {
+	for _, tc := range []struct {
+		again     string
+		available bool
+	}{{"refused", false}, {"stacks", true}} {
+		t.Run(tc.again, func(t *testing.T) {
+			s := newStatusScene(t, session.Pass{}, []string{"again: refused", "again: " + tc.again},
+				fighter("alice", 40), fighter("bob", 40))
+			s.givenBy("alice", "give-quick-tonic", "give-tonic")
+			s.activate("alice", s.rowsNamed("alice", tonicRow)[0].ID)
+			require.Equal(t, 1, s.holds("alice", bullsName), "she holds the world's status")
+			read := heldOf(t, s.mgr, s.run, "alice")
+			require.Equal(t, 1, titled(read.Rows, bullsName), "her sheet reads it from the world's list")
 
-	require.Error(t, err, "the site does not launch")
-	t.Logf("refused with: %v", err)
-	require.ErrorIs(t, err, session.ErrUnknownContent)
-	require.Contains(t, err.Error(), "quick-tonic", "the sentence names the thing")
-	require.Contains(t, err.Error(), "brawn", "and the rules' word for what is wrong")
+			rows := s.rowsNamed("alice", quickTonicRow)
+			require.Len(t, rows, 1, "the quick tonic's row is described from the world's status")
+			require.Equal(t, tc.available, rows[0].Available)
+			if !tc.available {
+				require.NotNil(t, rows[0].Why)
+				require.Equal(t, "already holding "+bullsName, rows[0].Why.Text)
+				require.Equal(t, session.ShortfallUnavailable, rows[0].Why.Reason, "a held status is no missing one")
+				require.Empty(t, rows[0].Why.Status)
+			}
+		})
+	}
 }

@@ -16,8 +16,6 @@ package session_test
 
 import (
 	"context"
-	"os"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -74,30 +72,25 @@ func newUsedUpSceneWith(
 	s := &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &secondWindDice{}, run: "sess"}
 	s.chars = newFakeCharacters(sheets...)
 	s.manager(driver)
-	raw, err := os.ReadFile(usedUpSitePath)
-	require.NoError(t, err)
-	text := string(raw)
-	for i := 0; i < len(changes); i += 2 {
-		require.Contains(t, text, changes[i], "the site has the text being changed")
-		text = strings.Replace(text, changes[i], changes[i+1], 1)
-	}
+	text, world := editSiteAndWorld(t, usedUpSitePath, changes)
+	var err error
 	s.compiled, err = dungeonspec.Load([]byte(text))
 	require.NoError(t, err)
 	party := make([]string, 0, len(sheets))
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "used-up-site", Dungeon: &s.compiled, Party: party,
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
+		Session: s.run, DungeonKey: "used-up-site", Dungeon: withWorld(&s.compiled, world), Party: party,
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, s.chars, s.sess, s.run)
 	return s
 }
 
 func (s *usedUpScene) manager(driver session.TurnDriver) {
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: &actCapture{}, Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: driver, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
@@ -111,10 +104,11 @@ func (s *usedUpScene) secondRun(party ...string) {
 	_, err := s.mgr.End(context.Background(), &session.EndInput{Session: s.run, Ending: session.EndingWithdrawn})
 	require.NoError(s.t, err)
 	s.run = "sess2"
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: s.run, DungeonKey: "used-up-site", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(s.t, err)
+	lookAgainLive(s.t, s.mgr, s.chars, s.sess, s.run)
 }
 
 func (s *usedUpScene) say(member, guard, line string) {

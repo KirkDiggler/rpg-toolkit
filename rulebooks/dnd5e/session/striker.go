@@ -98,7 +98,7 @@ func (s strikerSeam) Strike(
 		return fmt.Errorf("strike: %w", err)
 	}
 
-	machine, err := resolution.NewAction(&resolution.ActionInput{
+	machine, err := s.m.newAction(s.scope, &resolution.ActionInput{
 		Definition: definition,
 		AttackerID: string(attacker),
 		TargetIDs:  []string{string(target)},
@@ -123,12 +123,12 @@ func (s strikerSeam) Strike(
 	// THE VERB'S OWN ENCOUNTER, lent: resolution reads it rather than
 	// loading a second one from its data (rpg-project#753, T12).
 	lent := enc
-	out, err := resolution.Resolve(ctx, s.m.resolutionInput(ctx, s.scope, resolutionAsk{
+	out, err := s.m.resolve(ctx, s.scope, resolutionAsk{
 		Live:         lent,
 		Participants: cast,
 		Machine:      machine,
 		Cost:         cost,
-	}))
+	})
 	if err != nil {
 		return fmt.Errorf("strike: %w", translateAttack(err))
 	}

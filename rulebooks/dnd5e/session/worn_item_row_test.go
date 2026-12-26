@@ -104,14 +104,14 @@ func newWornFight(t *testing.T, alice *character.Data) *wornFight {
 	compiled, err := dungeonspec.Load(raw)
 	require.NoError(t, err)
 	f := &wornFight{t: t, chars: newFakeCharacters(alice), alice: "alice"}
-	f.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: &actCapture{}, Seats: newFakeSeats(),
+	sessions := newFakeSessions()
+	f.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
-		TurnDriver: session.Driver(), Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
+		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: f.chars,
 	})
 	require.NoError(t, err)
-	_, err = f.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(f.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", Dungeon: &compiled, Party: []string{"alice"},
 	})
 	require.NoError(t, err)
@@ -320,11 +320,12 @@ func TestPuttingTheCloakOnInTheRunAddsItsRow(t *testing.T) {
 	require.NoError(t, character.AddItem(alice, cloakItem(t, "cloak-1")))
 	chars := newFakeCharacters(alice, quickFighter("bob"))
 	seats := newFakeSeats()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: &actCapture{}, Seats: seats,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters, Characters: chars})
 	require.NoError(t, err)
 	launchScene(t, mgr, freeRoamDuelWorld())
+	lookAgainLive(t, mgr, chars, sessions, "sess")
 	for _, id := range []string{"alice", "bob"} {
 		require.NoError(t, seats.SaveSeat(context.Background(), &session.SeatData{Character: id, Session: "sess"}))
 	}
@@ -355,11 +356,12 @@ func TestPuttingTheCloakOnInTheRunAddsItsRow(t *testing.T) {
 	fighter := quickFighter("alice")
 	require.NoError(t, character.AddItem(fighter, cloakItem(t, "cloak-1")))
 	fightChars, fightSeats := newFakeCharacters(fighter, quickFighter("bob")), newFakeSeats()
-	fight, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: &actCapture{}, Seats: fightSeats,
+	fight, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: fightSeats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 		TurnDriver: session.Pass{}, Sessions: fightSessions, Encounters: fightEncounters, Characters: fightChars})
 	require.NoError(t, err)
 	launchDuel(t, fight, fightEncounters)
+	lookAgainLive(t, fight, fightChars, fightSessions, "sess")
 	for _, id := range []string{"alice", "bob"} {
 		require.NoError(t, fightSeats.SaveSeat(context.Background(), &session.SeatData{Character: id, Session: "sess"}))
 	}

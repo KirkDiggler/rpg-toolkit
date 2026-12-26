@@ -35,11 +35,11 @@ func (s *LaunchSuite) TestTheRecordNamesTheDungeonItRan() {
 	s.Require().NoError(err)
 	want, err := compiled.ContentHash()
 	s.Require().NoError(err)
-	s.mgr, err = session.NewManager(&session.Config{Record: &fakeRecord{}, Acts: s.stream, Seats: s.seats,
+	s.mgr, err = newTestManager(&session.Config{Record: &fakeRecord{}, Acts: session.Told(s.stream), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &behaviorLaunchDice{}, TurnDriver: session.Driver(),
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 	s.Require().NoError(err)
-	_, err = s.mgr.Launch(ctx, &session.LaunchInput{Session: "run", DungeonKey: "the-patrol", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(s.mgr, ctx, &session.LaunchInput{Session: "run", DungeonKey: "the-patrol", Dungeon: &compiled, Party: []string{"alice"}})
 	s.Require().NoError(err)
 	_, err = s.mgr.Join(ctx, &session.JoinInput{Session: "run", Member: "bob", Position: spatial.Position{X: 4, Y: 2}})
 	s.Require().NoError(err)

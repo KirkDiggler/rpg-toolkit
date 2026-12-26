@@ -10,13 +10,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 func (s *statusScene) advanceToReviewTurn(member string) {
@@ -93,9 +92,7 @@ func answerWrathHit(t *testing.T, daze bool) (*statusScene, map[string]string) {
 	})
 	require.NoError(t, err)
 	alice.Features = append(alice.Features, raw)
-	alice.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-		resources.WrathOfTheStorm: {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
-	}
+	alice.Statuses = append(alice.Statuses, withSaveDC(domainReaction(t, classes.TempestDomain, 10), 11)...)
 	s := newTurnsEndScene(t, session.Pass{}, alice, fighter("bob", 40), fighter("carol", 40))
 	if daze {
 		s.say("bob", "guard-1", "daze-me")
@@ -108,9 +105,9 @@ func answerWrathHit(t *testing.T, daze bool) (*statusScene, map[string]string) {
 	s.swing("bob", "alice")
 	row := currentDeclaration(t, s.mgr, s.run, "alice", session.VerbReact)
 	require.NotNil(t, row.Reaction)
-	require.Equal(t, refs.Features.WrathOfTheStorm().String(), row.Reaction.Ref)
+	require.Equal(t, status.RefOf(refs.Features.WrathOfTheStorm().ID).String(), row.Reaction.Ref, "offered by its status ref")
 	_, err = s.mgr.React(context.Background(), &session.ReactInput{
-		Session: s.run, Member: "alice", DeclarationID: row.ID, Answer: session.Take("thunder"),
+		Session: s.run, Member: "alice", DeclarationID: row.ID, Answer: session.Take(wrathThunder),
 	})
 	require.NoError(t, err)
 	return s, marks
@@ -136,7 +133,7 @@ func TestRuleTwoRetaliationKeepsActivationHeader(t *testing.T) {
 		}
 		require.Equal(t, []session.ActivateAct{{
 			By:      session.Party{Kind: session.PartyMember, ID: "alice"},
-			Ability: session.AbilityRef{Ref: refs.Features.WrathOfTheStorm().String(), Name: "Wrath of the Storm"},
+			Ability: session.AbilityRef{Ref: status.RefOf(refs.Features.WrathOfTheStorm().ID).String(), Name: "Wrath of the Storm"},
 			Target:  session.Party{Kind: session.PartyMember, ID: "bob"},
 		}}, headers, "%s reads the retaliation's header, not a continuation of the strike", reader)
 	}

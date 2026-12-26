@@ -30,9 +30,3 @@ func TestNoSaveAnswersErrNoSave(t *testing.T) {
 	require.Nil(t, save)
 	require.ErrorIs(t, err, errNoSave)
 }
-
-func TestNoRetaliationAnswersErrNoRetaliation(t *testing.T) {
-	unit, err := retaliationUnit(nil, concentration{})
-	require.Nil(t, unit)
-	require.ErrorIs(t, err, errNoRetaliation)
-}

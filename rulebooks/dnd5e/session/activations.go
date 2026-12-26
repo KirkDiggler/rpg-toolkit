@@ -5,14 +5,19 @@ package session
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
+	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -57,6 +62,7 @@ func (m *Manager) buildActivationOffers(
 	positions map[string]spatial.Position,
 	holdings []perception.Holding,
 	onATurn bool,
+	game *status.Game,
 ) ([]compiledOffer, error) {
 	available := sheet.AvailableAbilities()
 	economy := sheet.GetActionEconomy()
@@ -93,10 +99,25 @@ func (m *Manager) buildActivationOffers(
 			Candidates: []TargetCandidate{},
 		}
 		var unreadable error
+		var refusedTargets map[string]*CannotActivateError
 		if !ability.CanUse {
 			why := activationWhy(ability, slot, economy)
+			// A THING WHOSE STATUS THIS WORLD LACKS says so in a reason of
+			// its own, naming the status, so a client words it without
+			// reading Text: the rules keep the error that says so
+			// ([status.ErrNotInGame]).
+			if errors.Is(ability.Err, status.ErrNotInGame) {
+				why = Shortfall{Reason: ShortfallNotInThisWorld, Status: givenStatusOf(sheet, ability), Text: ability.Reason}
+			}
+			if why.Reason == ShortfallUnavailable {
+				// A HELD STATUS REFUSES, IT IS NEVER STALE. The row stays listed
+				// with the rules' words, and Activate answers it with them.
+				if refusal := heldStatusRefusal(sheet, ability, game); refusal != nil {
+					unreadable = refusal
+				}
+			}
 			if slot != SlotNone {
-				if refusal := wordActShortfall(sheet); refusal != nil {
+				if refusal := wordActShortfall(sheet, game); refusal != nil {
 					why, unreadable = heldShortfall(refusal), refusal
 				}
 			}
@@ -129,6 +150,7 @@ func (m *Manager) buildActivationOffers(
 				return nil, err
 			}
 			declaration.Candidates = projectCandidates(allies)
+			refusedTargets = refusedTargetsOf(allies)
 
 			// The same precedence Attack keeps: a budget refusal outranks
 			// "nobody to help", and no-one-in-reach does not erase the rows.
@@ -150,6 +172,7 @@ func (m *Manager) buildActivationOffers(
 			variant:            variant,
 			abilityDescription: ability.Description,
 			unreadable:         unreadable,
+			refusedTargets:     refusedTargets,
 		})
 	}
 
@@ -476,4 +499,75 @@ func anyAvailable(candidates []targetPreflight) bool {
 		}
 	}
 	return false
+}
+
+// heldStatusRefusal is the rules' refusal of an ability whose description puts
+// a status on its user while she holds it ([features.RefuseHeldStatus], which
+// [character.Character.GrantedAbility] asks for a thing's use), as the
+// [CannotActivateError] Activate returns for the unavailable row: the rules'
+// own words ("already raging", "already holding bulls-strength"), refused,
+// nothing spent. The game is the session's: its statuses say what a second
+// giving does. Any other reason, or a description the rules do not refuse,
+// is nil and the row stays an ordinary unavailable one.
+func heldStatusRefusal(sheet *character.Character, ability character.AvailableAbility, game *status.Game) error {
+	var refusal error
+	if ability.Giver != nil {
+		_, refusal = sheet.GrantedAbility(&character.GrantedAbilityInput{
+			ItemID: ability.Giver.ItemID, Grant: ability.Giver.Grant,
+		})
+	} else {
+		definition, described, err := sheet.AbilityDefinition(*ability.Ref)
+		if err != nil || !described {
+			return nil
+		}
+		refusal = features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: sheet, Game: game})
+	}
+	if refusal == nil || rpgerr.GetCode(refusal) != rpgerr.CodeConflictingState {
+		return nil
+	}
+	return &CannotActivateError{
+		Reason: refusal.Error(),
+		cause:  fmt.Errorf("%w: %w", resolution.ErrActivationRefused, refusal),
+	}
+}
+
+// refusedTargetsOf is, by member, every candidate the rules refuse a second
+// giving to ([targetPreflight].refused); nil when none is.
+func refusedTargetsOf(candidates []targetPreflight) map[string]*CannotActivateError {
+	var out map[string]*CannotActivateError
+	for _, c := range candidates {
+		if c.refused == nil {
+			continue
+		}
+		if out == nil {
+			out = map[string]*CannotActivateError{}
+		}
+		out[c.member] = c.refused
+	}
+	return out
+}
+
+// givenStatusOf is the id of the status a thing's row gives, read from the
+// grant's own parameters ([features.StatusParameters]) on the item the row
+// names ([character.AbilityGiver]); empty for a row no thing gives, or a
+// grant that names none.
+func givenStatusOf(sheet *character.Character, ability character.AvailableAbility) string {
+	if ability.Giver == nil {
+		return ""
+	}
+	for _, item := range sheet.Items() {
+		if item.ID != ability.Giver.ItemID {
+			continue
+		}
+		grant, ok := item.Description.Grants[ability.Giver.Grant]
+		if !ok {
+			return ""
+		}
+		var params features.StatusParameters
+		if err := json.Unmarshal(grant.Parameters, &params); err != nil {
+			return ""
+		}
+		return params.ID
+	}
+	return ""
 }

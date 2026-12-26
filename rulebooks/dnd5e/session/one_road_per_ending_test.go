@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 
@@ -33,32 +32,27 @@ func newConcentratingWardedScene(t *testing.T, sheets ...*character.Data) *statu
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
 	require.NoError(t, err)
-	raw, err := os.ReadFile(landingEndedSitePath)
-	require.NoError(t, err)
-	text := string(raw)
-	for _, change := range [][2]string{
-		{"statuses:\n", "statuses:\n  warded:\n    name: Warded\n    maintenance: [ { concentration: constitution }, { ends_when_given: blade_ward } ]\n    again: ignored\n"},
-		{"    lines:\n", "    lines:\n      - id: warded-me\n        say: Make me warded\n        success:\n          - say: Done.\n            apply_status: { status: warded, to: speaker }\n"},
-	} {
-		require.Contains(t, text, change[0])
-		text = strings.Replace(text, change[0], change[1], 1)
-	}
+	text, world := editSiteAndWorld(t, landingEndedSitePath, []string{
+		"statuses:\n", "statuses:\n  warded:\n    name: Warded\n    maintenance: [ { concentration: constitution }, { ends_when_given: blade_ward } ]\n    again: refused\n",
+		"    lines:\n", "    lines:\n      - id: warded-me\n        say: Make me warded\n        success:\n          - say: Done.\n            apply_status: { status: warded, to: speaker }\n",
+	})
 	s.compiled, err = dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the site loads")
 	party := make([]string, 0, len(sheets))
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "warded-site", Dungeon: &s.compiled, Party: party,
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
+		Session: s.run, DungeonKey: "warded-site", Dungeon: withWorld(&s.compiled, world), Party: party,
 	})
 	require.NoError(t, err)
+	lookAgainOnStatuses(t, s.mgr, s.chars, s.sess, s.run)
 	return s
 }
 
@@ -92,9 +86,10 @@ func TestACastThatEndsAConcentratingStatusIsToldTheEndingOnce(t *testing.T) {
 // takes its Disengage. Alice, who sees it, is handed the break and the removal
 // once each.
 func TestADrivenDisengageThatEndsAConcentratingStatusIsToldTheEndingOnce(t *testing.T) {
-	s := newRunWalkScene(t, withTheLines(runWalkSite(t),
-		"  elusive:\n    name: Elusive\n    maintenance: [ { concentration: constitution }, { ends_when_given: disengaging } ]\n    again: ignored\n",
-		"      - id: elusive-guard\n        say: Be elusive\n        success:\n          - say: Done.\n            apply_status: { status: elusive, to: spoken_to }\n"))
+	text, world := withTheLines(runWalkSite(t),
+		"  elusive:\n    name: Elusive\n    maintenance: [ { concentration: constitution }, { ends_when_given: disengaging } ]\n    again: refused\n",
+		"      - id: elusive-guard\n        say: Be elusive\n        success:\n          - say: Done.\n            apply_status: { status: elusive, to: spoken_to }\n")
+	s := newRunWalkScene(t, text, world)
 	_, err := speakAsOffered(context.Background(), s.mgr, &session.SpeakInput{
 		Session: "sess", Member: "alice", Target: "skirmisher", OptionID: "elusive-guard",
 	})
@@ -105,7 +100,7 @@ func TestADrivenDisengageThatEndsAConcentratingStatusIsToldTheEndingOnce(t *test
 	s.play(1)
 
 	require.Zero(t, s.linkedHeld("skirmisher"), "its sheet has lost the status (the reader that showed it held)")
-	require.Equal(t, []removalTold{{Holder: "skirmisher", Name: "Elusive", Reason: "given_disengaging"}},
+	require.Equal(t, drivenDisengageEndings(t, s.mgr, "sess", "skirmisher"),
 		removalsInStory(t, s, "alice", mark), "alice is handed the removal once")
 	ended := 0
 	for _, b := range beatsNamed(storyBeatsAfter(t, s.mgr, "sess", "alice", mark), "concentration_ended") {

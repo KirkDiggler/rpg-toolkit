@@ -18,8 +18,8 @@ import (
 )
 
 const (
-	asleepStatus         = `{"name":"Asleep","changes":[{"cannot":["act","speak"]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
-	actOnlyStatus        = `{"name":"Asleep","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+	asleepStatus         = `{"name":"Asleep","changes":[{"cannot":["act","speak"]}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
+	actOnlyStatus        = `{"name":"Asleep","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 	cannotActSentence    = "You are Asleep; you cannot act."
 	cannotSpeakSentence  = "You are Asleep; you cannot speak."
 	cannotAnswerSentence = "They are Asleep; they cannot answer."
@@ -43,11 +43,21 @@ func newSleepScene(t *testing.T, actor *character.Data, fight bool) *sleepScene 
 
 func newSleepSceneWithDriver(t *testing.T, actor *character.Data, fight bool, driver session.TurnDriver) *sleepScene {
 	t.Helper()
+	return launchSleepScene(t, actor, fight, driver)
+}
+
+// launchSleepScene is [newSleepSceneWithDriver], statuses live
+// and every sheet on its statuses, the cook
+// offering extra lines after its own.
+func launchSleepScene(
+	t *testing.T, actor *character.Data, fight bool, driver session.TurnDriver, extra ...encounter.Option,
+) *sleepScene {
+	t.Helper()
 	ctx := context.Background()
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	chars := newFakeCharacters(actor, castingCleric())
-	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: driver, Sessions: sessions, Encounters: encounters, Characters: chars,
 	})
@@ -56,13 +66,14 @@ func newSleepSceneWithDriver(t *testing.T, actor *character.Data, fight bool, dr
 	world.Party = append(world.Party, seatAt("cleric", 4, 1))
 	cook := monsterAt("cook", refs.Monsters.BrownBear().String(), 4, 0)
 	cook.Faction = "kitchen"
-	sleepGuard := cookLineUntil("sleep-guard", "guard-asleep", asleepStatus, 2)
+	sleepGuard := cookLineUntil("sleep-guard", "guard-asleep", 2)
 	sleepGuard.Grants[0].Consequence.ApplyStatus.To = "spoken_to"
-	cook.Options = []encounter.Option{{ID: "chat", Say: "Lovely weather."}, cookLineUntil("sleep", "asleep", asleepStatus, 2),
-		cookLine("still", "act-only", actOnlyStatus), sleepGuard,
+	cook.Options = []encounter.Option{{ID: "chat", Say: "Lovely weather."}, cookLineUntil("sleep", "asleep", 2),
+		cookLine("still", "act-only"), sleepGuard,
 		{ID: "checked", Say: "May I pass?", Check: []encounter.CheckApproach{{Ability: "cha", DC: 1}},
 			Success: []encounter.Answer{{Weight: 1, Say: "Go ahead."}}},
 	}
+	cook.Options = append(cook.Options, extra...)
 	body := monsterAt("body", refs.Monsters.Goblin().String(), 5, 2)
 	body.Faction = "kitchen"
 	world.Monsters = append(world.Monsters, cook, body)
@@ -81,6 +92,7 @@ func newSleepSceneWithDriver(t *testing.T, actor *character.Data, fight bool, dr
 	require.NoError(t, err)
 	_, err = mgr.PlaceNPC(ctx, &session.PlaceNPCInput{Session: "sess", Member: "vendor", NPC: merchantData(), Position: hexCell(4, 2)})
 	require.NoError(t, err)
+	lookAgainOnStatuses(t, mgr, chars, sessions, "sess")
 	if fight {
 		authorTurnClock(t, encounters, "sess", []string{"alice", "cleric"}, 0)
 	}

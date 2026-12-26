@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 
@@ -15,7 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
@@ -23,6 +21,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -89,6 +88,7 @@ func armedFighter(id string) *character.Data {
 		EquipmentSlots: character.EquipmentSlots{
 			character.SlotMainHand: string(weapons.Longsword),
 		},
+		Statuses: session.CreatedStatusesForTest(classes.Fighter, 3),
 	}
 }
 
@@ -147,7 +147,7 @@ func (s *AttackTestSuite) breakableDuel(dice session.Roller) (*session.Manager, 
 	encounters := &failingEncounters{fakeEncounters: s.encounters}
 	s.record = &fakeRecord{}
 
-	mgr, err := session.NewManager(&session.Config{Record: s.record, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: s.record, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: encounters,
 		Characters: s.characters,
 	})
@@ -155,6 +155,7 @@ func (s *AttackTestSuite) breakableDuel(dice session.Roller) (*session.Manager, 
 
 	launchDuel(s.T(), mgr, s.encounters)
 	rewound(s.characters, armedFighter("alice"), armedFighter("bob"))
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	return mgr, encounters
 }
 
@@ -163,7 +164,17 @@ func (s *AttackTestSuite) breakableDuel(dice session.Roller) (*session.Manager, 
 // hit points (24 of 28), exactly as the sheets were stored before the run.
 func rewound(characters *fakeCharacters, sheets ...*character.Data) {
 	for _, sheet := range sheets {
-		characters.byID[sheet.ID] = withFreeReactions(sheet)
+		characters.byID[sheet.ID] = withFreeStatuses(sheet)
+	}
+}
+
+// rewoundOnStatuses is rewound for a run already re-looked at on statuses:
+// the fixture sheets go back holding the free reactions as statuses and no
+// condition, so a write after the look keeps the sheets read from their
+// statuses.
+func rewoundOnStatuses(characters *fakeCharacters, sheets ...*character.Data) {
+	for _, sheet := range sheets {
+		characters.byID[sheet.ID] = withFreeStatuses(sheet)
 	}
 }
 
@@ -174,14 +185,9 @@ func (s *AttackTestSuite) swing(mgr *session.Manager) (*session.AttackOutput, er
 	})
 }
 
-// duelingBlob is the persisted Dueling fighting style condition, so the
-// fighter has actually chosen it rather than merely being eligible for it.
-func (s *AttackTestSuite) duelingBlob(id string) json.RawMessage {
-	raw, err := (&conditions.FightingStyleDuelingCondition{CharacterID: id}).ToJSON()
-	s.Require().NoError(err)
-
-	return raw
-}
+// dueling is the Dueling fighting style status, so the fighter has
+// actually chosen it rather than merely being eligible for it.
+func dueling() status.Data { return status.Data{ID: "fighting_style_dueling"} }
 
 // TestAnArmedDuelingFighterResolvesOnTheSessionStack pins rpg-toolkit#1178.
 //
@@ -213,17 +219,18 @@ func (s *AttackTestSuite) TestAnArmedDuelingFighterResolvesOnTheSessionStack() {
 		Type: shared.EquipmentTypeArmor, ID: string(armor.Shield), Quantity: 1,
 	})
 	alice.EquipmentSlots[character.SlotOffHand] = string(armor.Shield)
-	alice.Conditions = []json.RawMessage{s.duelingBlob("alice")}
+	alice.Statuses = append(alice.Statuses, dueling())
 
 	s.characters = newFakeCharacters(alice, armedFighter("bob"))
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{15, 5}}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
 
 	launchDuel(s.T(), mgr, s.encounters)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	_, err = mgr.Attack(context.Background(), &session.AttackInput{
 		Session: "sess", Attacker: "alice", Target: "bob",
@@ -245,13 +252,8 @@ func (s *AttackTestSuite) unarmoredBarbarian(id string) *character.Data {
 	sheet.Inventory = nil
 	sheet.EquipmentSlots = character.EquipmentSlots{}
 
-	raw, err := (&conditions.UnarmoredDefenseCondition{
-		MemberID: id,
-		Type:     conditions.UnarmoredDefenseBarbarian,
-		Source:   "dnd5e:classes:barbarian",
-	}).ToJSON()
-	s.Require().NoError(err)
-	sheet.Conditions = []json.RawMessage{raw}
+	// The barbarian's variant: Constitution added, kept with a shield.
+	sheet.Statuses = append(sheet.Statuses, status.Data{ID: "unarmored_defense", With: map[string]any{"mod": "con_mod", "with_shield": "yes"}})
 
 	return sheet
 }
@@ -279,13 +281,14 @@ func (s *AttackTestSuite) TestUnarmoredDefenseDefendsOnTheSessionStack() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter("alice"), s.unarmoredBarbarian("bob"))
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{15, 5}}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
 
 	launchDuel(s.T(), mgr, s.encounters)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	out, err := mgr.Attack(context.Background(), &session.AttackInput{
 		Session: "sess", Attacker: "alice", Target: "bob",
@@ -298,13 +301,8 @@ func (s *AttackTestSuite) TestUnarmoredDefenseDefendsOnTheSessionStack() {
 			"14, not duelAC's 12 and not the sheet's inert 16")
 }
 
-// protectionBlob is the persisted Protection fighting style condition.
-func (s *AttackTestSuite) protectionBlob(id string) json.RawMessage {
-	raw, err := (&conditions.FightingStyleProtectionCondition{MemberID: id}).ToJSON()
-	s.Require().NoError(err)
-
-	return raw
-}
+// protection is the Protection fighting style status.
+func protection() status.Data { return status.Data{ID: "fighting_style_protection"} }
 
 // protectorFighter is armedFighter equipped with a shield in the off hand
 // and the Protection fighting style chosen.
@@ -314,7 +312,7 @@ func (s *AttackTestSuite) protectorFighter(id string) *character.Data {
 		Type: shared.EquipmentTypeArmor, ID: string(armor.Shield), Quantity: 1,
 	})
 	sheet.EquipmentSlots[character.SlotOffHand] = string(armor.Shield)
-	sheet.Conditions = []json.RawMessage{s.protectionBlob(id)}
+	sheet.Statuses = append(sheet.Statuses, protection())
 	return sheet
 }
 
@@ -356,13 +354,14 @@ func (s *AttackTestSuite) TestProtectionReactsToANearbyAllysAttackOnTheSessionSt
 		Party: []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 2, 1), seatAt("carol", 3, 1)},
 	}
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{15, 5}}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
 
 	launchOnClock(s.T(), mgr, s.encounters, sc, []string{"alice", "bob", "carol"}, 2)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	_, err = mgr.Attack(context.Background(), &session.AttackInput{
 		Session: "sess", Attacker: "carol", Target: "bob",
@@ -562,13 +561,14 @@ func (s *AttackTestSuite) TestFreeRoamAttackHasNoDeclaration() {
 	roller := &sequenceDice{rolls: []int{15, 5}}
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: roller, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	launchScene(s.T(), mgr, freeRoamDuelWorld())
 	rewound(s.characters, armedFighter("alice"), armedFighter("bob"))
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	out, err := mgr.Attack(context.Background(), &session.AttackInput{
 		Session: "sess", Attacker: "alice", Target: "bob",
@@ -589,7 +589,7 @@ func (s *AttackTestSuite) TestFreeRoamAttackHasNoDeclaration() {
 func (s *AttackTestSuite) TestAMonsterAttackerIsRefused() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter("alice"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
 	})
@@ -601,6 +601,7 @@ func (s *AttackTestSuite) TestAMonsterAttackerIsRefused() {
 		Monsters: []dungeonspec.MonsterPlacement{monsterAt("ogre", refs.Monsters.Goblin().String(), 2, 1)},
 	}
 	launchScene(s.T(), mgr, sc)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	_, err = mgr.Attack(context.Background(), &session.AttackInput{
 		Session: "sess", Attacker: "ogre", Target: "alice",
@@ -655,7 +656,7 @@ func (s *AttackTestSuite) TestRefusals() {
 func (s *AttackTestSuite) TestAnEmptyHandThrowsAnUnarmedStrike() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(unarmedFighter("alice"), armedFighter("bob"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{15, 1}}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -667,6 +668,7 @@ func (s *AttackTestSuite) TestAnEmptyHandThrowsAnUnarmedStrike() {
 		Party: []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 2, 1)},
 	}
 	launchOnClock(s.T(), mgr, s.encounters, sc, []string{"alice", "bob"}, 0)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	out, err := s.swing(mgr)
 	s.Require().NoError(err)
@@ -699,7 +701,7 @@ func reachWorld(bobAt spatial.Position) scene {
 func (s *AttackTestSuite) TestOutOfReachIsRefused() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
 	})
@@ -707,6 +709,7 @@ func (s *AttackTestSuite) TestOutOfReachIsRefused() {
 
 	// A longsword reaches 1 cell; bob stands 4 away.
 	launchOnClock(s.T(), mgr, s.encounters, reachWorld(spatial.Position{X: 5, Y: 1}), duelClock, 0)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	_, err = s.swing(mgr)
 	s.ErrorIs(err, session.ErrStaleDeclaration,
@@ -723,7 +726,7 @@ func (s *AttackTestSuite) TestReachPropertyExtendsToTwoCells() {
 	}
 	glaiveAlice.EquipmentSlots = character.EquipmentSlots{character.SlotMainHand: string(weapons.Glaive)}
 	s.characters = newFakeCharacters(glaiveAlice, armedFighter("bob"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{2, 1}}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -731,6 +734,7 @@ func (s *AttackTestSuite) TestReachPropertyExtendsToTwoCells() {
 	s.Require().NoError(err)
 
 	launchOnClock(s.T(), mgr, s.encounters, reachWorld(spatial.Position{X: 3, Y: 1}), duelClock, 0)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	_, err = s.swing(mgr)
 	s.Require().NoError(err, "a glaive reaches 2 cells; bob stands 2 away")
@@ -749,7 +753,7 @@ func (s *AttackTestSuite) TestReachPropertyExtendsToTwoCells() {
 func (s *AttackTestSuite) TestNotYourTurnIsRefused() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
 	})
@@ -765,6 +769,7 @@ func (s *AttackTestSuite) TestNotYourTurnIsRefused() {
 	ctx := context.Background()
 	launched := launchScene(s.T(), mgr, sc)
 	s.Require().NotEmpty(launched.Formed, "standing in plain sight must start a fight")
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	turn, err := mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "alice"})
 	s.Require().NoError(err)
@@ -799,7 +804,7 @@ func (s *AttackTestSuite) TestNotYourTurnIsRefused() {
 func (s *AttackTestSuite) TestAffordThenAttackRefusesASheetlessTargetBeforeExecution() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter("alice"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
 	})
@@ -811,6 +816,7 @@ func (s *AttackTestSuite) TestAffordThenAttackRefusesASheetlessTargetBeforeExecu
 		Monsters: []dungeonspec.MonsterPlacement{monsterAt("ogre", refs.Monsters.Goblin().String(), 2, 1)},
 	}
 	launchOnClock(s.T(), mgr, s.encounters, sc, []string{"alice", "ogre"}, 0)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	declaration := currentAttackID(s.T(), mgr, "sess", "alice")
 
 	// The stat block goes; the roster row stays.
@@ -841,7 +847,7 @@ func (s *AttackTestSuite) duelAmong(members []string, sheets ...*character.Data)
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(sheets...)
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
 	})
@@ -854,29 +860,31 @@ func (s *AttackTestSuite) duelAmong(members []string, sheets ...*character.Data)
 	seats := make([]sceneSeat, 0, len(members))
 	for i, id := range members {
 		seats = append(seats, seatAt(id, i+1, 1))
-		s.characters.byID[id] = withFreeReactions(armedFighter(id))
+		s.characters.byID[id] = withFreeStatuses(armedFighter(id))
 	}
 	launchOnClock(s.T(), mgr, s.encounters, scene{
 		Field: encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 8, 8)}},
 		Party: seats,
 	}, members, 0)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	s.characters.byID = map[string]*character.Data{}
 	for _, sheet := range sheets {
-		s.characters.byID[sheet.ID] = withFreeReactions(sheet)
+		s.characters.byID[sheet.ID] = withFreeStatuses(sheet)
 	}
 	return mgr
 }
 
 // unreadableFighter is a stored sheet that EXISTS and cannot be reconstituted.
 //
-// The malformed condition blob is what makes it unreadable: character.Load —
-// what compileAttack uses — is STRICT and fails the whole load, and so is the
-// projection Join uses (TestARejoinPastACorruptConditionIsRefused). So this
-// fixture is corrupt exactly where the sentinel under test is chosen.
+// A status the game knows but cannot load is what makes it unreadable
+// ([unloadableRage]: raging given without the damage bonus its effect
+// reads): every load over the game refuses it, compileAttack's and the
+// projection's alike (TestAJoinPastAnUnloadableStatusRefusesAndWritesNothing).
+// So this fixture is corrupt exactly where the sentinel under test is chosen.
 func unreadableFighter(id string) *character.Data {
-	sheet := armedFighter(id)
-	sheet.Conditions = []json.RawMessage{json.RawMessage(`{"ref":"nonsense","x":`)}
+	sheet := withFreeStatuses(armedFighter(id))
+	sheet.Statuses = append(sheet.Statuses, unloadableRage(id))
 	return sheet
 }
 
@@ -890,23 +898,15 @@ func competingOffersMonk(s *AttackTestSuite, id string) *character.Data {
 	sheet.WeaponProficiencies = []proficiencies.Weapon{proficiencies.WeaponSimple}
 	sheet.Inventory = []character.InventoryItemData{{Type: shared.EquipmentTypeWeapon, ID: string(weapons.Club), Quantity: 1}}
 	sheet.EquipmentSlots = character.EquipmentSlots{character.SlotMainHand: string(weapons.Club)}
-	shillelagh, err := conditions.NewShillelaghCondition(id, conditions.ShillelaghConfig{
-		Weapons:    []conditions.HeldWeapon{{Slot: string(character.SlotMainHand), ItemID: string(weapons.Club)}},
-		WeaponSlot: string(character.SlotMainHand),
-		Ability:    abilities.WIS,
-	})
-	s.Require().NoError(err)
-	for _, condition := range []interface {
-		ToJSON() (json.RawMessage, error)
-	}{conditions.NewMartialArtsCondition(conditions.MartialArtsInput{MemberID: id}), shillelagh} {
-		blob, blobErr := condition.ToJSON()
-		s.Require().NoError(blobErr)
-		sheet.Conditions = append(sheet.Conditions, blob)
-	}
-	return withFreeReactions(sheet)
+	sheet.Statuses = append(sheet.Statuses, status.Data{ID: "martial_arts"},
+		status.Data{ID: "shillelagh", With: map[string]any{
+			"slot": string(character.SlotMainHand), "item": string(weapons.Club), "ability": "wis",
+			status.GiverHole: id,
+		}})
+	return withFreeStatuses(sheet)
 }
 
-// TestCompetingAttackOffersBlockAttackAsUnavailable: two conditions each offer
+// TestCompetingAttackOffersBlockAttackAsUnavailable: two statuses each offer
 // a replacement for one swing and the pick is the player's. That is a state to
 // resolve, not a sheet that cannot be read, so Afford blocks Attack as
 // UNAVAILABLE with text naming the competing offers, and the verb refuses with
@@ -924,29 +924,63 @@ func (s *AttackTestSuite) TestCompetingAttackOffersBlockAttackAsUnavailable() {
 		Session: "sess", Attacker: "alice", Target: "bob", DeclarationID: "any-selector",
 	})
 	s.Require().ErrorIs(err, session.ErrConflictingOffers)
+	s.ErrorIs(err, status.ErrUseConflict, "the rules' own conflict is carried beside the seam's word")
 	s.NotErrorIs(err, session.ErrBadAttack, "it is not an unreadable sheet")
 }
 
-// TestCompetingOffersAreNamedWhenAnotherMemberReadsThem: the world asks every
-// seated sheet how it moves, so one member's unpicked offers reach other
-// players' verbs. They must be told what it is, ErrConflictingOffers, never
-// that a character failed to load.
-func (s *AttackTestSuite) TestCompetingOffersAreNamedWhenAnotherMemberReadsThem() {
+// TestAnotherMembersReadChoosesNothingForTheMemberWithCompetingOffers: the
+// world asks every seated sheet how it moves, so one member's unpicked
+// offers reach other players' verbs. Design ruling R22 fails the ATTACK
+// closed without a pick, not the whole sheet (the lead's re-pin): the root
+// projects alice's sheet with that hand unavailable, so bob's walk goes on.
+// What stays true is that nothing of alice's is chosen for her: her attack
+// stays unavailable with both statuses named, her stored sheet takes no
+// pick, and neither offer's ability or die appears in anything bob's walk
+// told.
+func (s *AttackTestSuite) TestAnotherMembersReadChoosesNothingForTheMemberWithCompetingOffers() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	launchScene(s.T(), mgr, freeRoamDuelWorld())
 	rewound(s.characters, competingOffersMonk(s, "alice"), armedFighter("bob"))
+	withs := func() map[string]map[string]any {
+		out := map[string]map[string]any{}
+		for _, d := range s.characters.byID["alice"].Statuses {
+			out[d.ID] = d.With
+		}
+		return out
+	}
+	before := withs()
+	mark := lastSeq(storyBeats(s.T(), mgr, "sess", "bob"))
 
 	_, err = mgr.Move(context.Background(), &session.MoveInput{
 		Session: "sess", Member: "bob", Path: []spatial.Position{{X: 2, Y: 2}},
 	})
-	s.Require().ErrorIs(err, session.ErrConflictingOffers)
-	s.NotErrorIs(err, session.ErrBadCharacter, "alice owes a pick; nobody's sheet failed to load")
+	s.Require().NoError(err, "alice's unpicked offers refuse her attack, not bob's walk")
+
+	for _, beat := range storyBeatsAfter(s.T(), mgr, "sess", "bob", mark) {
+		payload := string(beat.Payload)
+		s.NotContains(payload, "shillelagh", "bob's walk told nothing of Shillelagh: %s", payload)
+		s.NotContains(payload, "martial_arts", "nor of Martial Arts: %s", payload)
+	}
+	// A status's own counters may tick with the world (Shillelagh's turns);
+	// what each was given with, its ability and its weapon, is untouched,
+	// and both still stand: no pick is written onto alice's sheet.
+	s.Equal(before, withs(), "no pick is written onto alice's sheet")
+	s.Contains(before, "martial_arts")
+	s.Contains(before, "shillelagh")
+
+	attack := currentDeclaration(s.T(), mgr, "sess", "alice", session.VerbAttack)
+	s.False(attack.Available, "her attack is still unavailable")
+	s.Require().NotNil(attack.Why)
+	s.Equal(session.ShortfallUnavailable, attack.Why.Reason)
+	s.Contains(attack.Why.Text, session.ErrConflictingOffers.Error())
+	s.Contains(attack.Why.Text, "Martial Arts", "both competing statuses are named")
+	s.Contains(attack.Why.Text, "Shillelagh")
 }
 
 // The three tests below pin one contract: ABSENT and CORRUPT are different
@@ -971,6 +1005,10 @@ func (s *AttackTestSuite) TestAnAbsentAttackerSheetIsAbsentRatherThanCorrupt() {
 	s.NotErrorIs(err, session.ErrBadCharacter)
 }
 
+// TestAnUnreadableAttackerSheetIsCorruptRatherThanAbsent: an attacker whose
+// stored sheet exists and will not load is refused by name as corrupt, before
+// any selector is read — not as a stale offer, which re-reading Afford would
+// answer the same way forever.
 func (s *AttackTestSuite) TestAnUnreadableAttackerSheetIsCorruptRatherThanAbsent() {
 	mgr := s.duelAmong([]string{"alice", "bob"}, unreadableFighter("alice"), armedFighter("bob"))
 
@@ -1051,9 +1089,10 @@ func (s *AttackTestSuite) rangedDuel(targetX float64, weapon weapons.WeaponID, r
 	alice.EquipmentSlots = character.EquipmentSlots{character.SlotMainHand: string(weapon)}
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(alice, bob)
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: roller, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: roller, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 	s.Require().NoError(err)
 	launchOnClock(s.T(), mgr, s.encounters, rangedDuelWorld(targetX), duelClock, 0)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	return mgr
 }
 

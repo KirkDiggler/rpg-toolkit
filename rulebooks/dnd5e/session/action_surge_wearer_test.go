@@ -74,15 +74,15 @@ func newSurgeFight(t *testing.T) *surgeFight {
 	s := &cloakScene{t: t, chars: first.chars, sess: newFakeSessions(), acts: &actCapture{},
 		dice: &secondWindDice{}, seats: newFakeSeats(), member: "alice", id: "sess"}
 	s.repo = &failingSaves{fakeCharacters: s.chars}
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: s.seats,
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Driver(), Sessions: s.sess, Encounters: newFakeEncounters(), Characters: s.repo,
 	})
 	require.NoError(t, err)
 	compiled := compileCloakSite(t, site)
-	_, err = s.mgr.Launch(ctx, &session.LaunchInput{Session: "sess", DungeonKey: "cloak-site", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(s.mgr, ctx, &session.LaunchInput{Session: "sess", DungeonKey: "cloak-site", Dungeon: &compiled, Party: []string{"alice"}})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, s.repo.fakeCharacters, s.sess, "sess")
 	turn, err := s.mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
 	require.Equal(t, session.ClockTurn, session.ClockKind(turn.Clock), "a fight")

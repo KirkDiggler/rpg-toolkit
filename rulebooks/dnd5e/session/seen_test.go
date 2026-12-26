@@ -39,6 +39,8 @@ import (
 type SeenTestSuite struct {
 	suite.Suite
 
+	characters *fakeCharacters
+
 	sessions   *fakeSessions
 	encounters *fakeEncounters
 	mgr        *session.Manager
@@ -51,8 +53,10 @@ func TestSeenTestSuite(t *testing.T) {
 func (s *SeenTestSuite) SetupTest() {
 	s.sessions = newFakeSessions()
 	s.encounters = newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: s.sessions, Encounters: s.encounters, Characters: newFakeCharacters(armedFighter("fighter")),
+	characters := newFakeCharacters(armedFighter("fighter"))
+	s.characters = characters
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
@@ -92,6 +96,7 @@ func skeletonBehindADoor() scene {
 func (s *SeenTestSuite) TestSeenIsPopulatedAfterCrossingTheDoorway() {
 	ctx := context.Background()
 	launchScene(s.T(), s.mgr, skeletonBehindADoor())
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 
 	// Before: the wall genuinely blocks it. Asserted first so a fixture that
 	// accidentally puts the skeleton in the open cannot make the "after"
@@ -147,6 +152,7 @@ func (s *SeenTestSuite) TestSeenIsPopulatedAfterCrossingTheDoorway() {
 func (s *SeenTestSuite) TestSeenEquipmentComesFromTheSnapshotNotTheSheet() {
 	ctx := context.Background()
 	launchScene(s.T(), s.mgr, skeletonBehindADoor())
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 
 	_, err := s.mgr.Move(ctx, &session.MoveInput{
 		Session: "sess", Member: "fighter",
@@ -176,6 +182,7 @@ func (s *SeenTestSuite) TestSeenEquipmentComesFromTheSnapshotNotTheSheet() {
 func (s *SeenTestSuite) TestDiscoveredAlsoCarriesSeen() {
 	ctx := context.Background()
 	launchScene(s.T(), s.mgr, skeletonBehindADoor())
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 
 	out, err := s.mgr.Move(ctx, &session.MoveInput{
 		Session: "sess", Member: "fighter",
@@ -238,12 +245,13 @@ func groundedSkeletonWorld() scene {
 // builds its own Manager over them next, with whichever CharacterRepository
 // its own case needs (a real one to keep mutating the scene, a panicking one
 // to prove View never touches it).
-func groundedSkeletonScene(t *testing.T) (*fakeSessions, *fakeEncounters) {
+func groundedSkeletonScene(t *testing.T) (*fakeSessions, *fakeEncounters, *fakeCharacters) {
 	t.Helper()
 	ctx := context.Background()
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: sessions, Encounters: encounters, Characters: newFakeCharacters(armedFighter("fighter")),
+	characters := newFakeCharacters(armedFighter("fighter"))
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
 	require.NoError(t, err)
 
@@ -252,6 +260,7 @@ func groundedSkeletonScene(t *testing.T) (*fakeSessions, *fakeEncounters) {
 	sc := groundedSkeletonWorld()
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("skeleton-1", refs.Monsters.Skeleton().String(), 9, 3)}
 	launched := launchScene(t, mgr, sc)
+	lookAgainLive(t, mgr, characters, sessions, "sess")
 	require.Empty(t, launched.Formed, "fighter cannot see into the hall from behind the wall yet")
 
 	crossed, err := mgr.Move(ctx, &session.MoveInput{
@@ -283,7 +292,7 @@ func groundedSkeletonScene(t *testing.T) (*fakeSessions, *fakeEncounters) {
 	require.NotNil(t, skeleton, "fighter must still hold a memory of the skeleton after retreating")
 	require.Empty(t, skeleton.CurrentVia, "stepping back off the gap cell must actually break sight")
 
-	return sessions, encounters
+	return sessions, encounters, characters
 }
 
 func findSighting(view *session.ViewOutput, subject string) *session.Sighting {
@@ -308,10 +317,10 @@ func findSighting(view *session.ViewOutput, subject string) *session.Sighting {
 // reporting exactly what fighter last saw instead.
 func TestGhostSeenStandingIsWhatItLastSaw(t *testing.T) {
 	ctx := context.Background()
-	sessions, encounters := groundedSkeletonScene(t)
+	sessions, encounters, characters := groundedSkeletonScene(t)
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: sessions, Encounters: encounters, Characters: newFakeCharacters(armedFighter("fighter")),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
 	require.NoError(t, err)
 
@@ -333,11 +342,10 @@ func TestGhostSeenStandingIsWhatItLastSaw(t *testing.T) {
 	after, err := mgr.View(ctx, &session.ViewInput{Session: "sess", Member: "fighter"})
 	require.NoError(t, err)
 	current := &currentReadRepo{fakeEncounters: encounters}
-	reader, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	reader, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: current,
-		Characters: newFakeCharacters(armedFighter("fighter")),
+		Characters: characters,
 	})
 	require.NoError(t, err)
 	cold, err := reader.View(ctx, &session.ViewInput{Session: "sess", Member: "fighter"})
@@ -391,10 +399,11 @@ func (seamOnlyCharacters) SaveCharacter(context.Context, *character.Data) error 
 // sighting path never reaches the character store except to ask the viewer's
 // sheet how far it sees.
 func TestViewNeverConsultsStandingEvenWithACurrentAndAGhostSighting(t *testing.T) {
-	sessions, encounters := groundedSkeletonScene(t)
+	sessions, encounters, sheets := groundedSkeletonScene(t)
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: sessions, Encounters: encounters, Characters: seamOnlyCharacters{sheets: newFakeCharacters(armedFighter("fighter"))},
+	characters := seamOnlyCharacters{sheets: sheets}
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+		Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
 	require.NoError(t, err)
 

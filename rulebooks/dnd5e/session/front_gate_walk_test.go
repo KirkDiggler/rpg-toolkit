@@ -49,6 +49,9 @@ type FrontGateWalkSuite struct {
 	characters *fakeCharacters
 	sessions   *fakeSessions
 	encounters *fakeEncounters
+	// mgr is the manager the test last made: the one whose rule says how a
+	// member's held statuses are read.
+	mgr *session.Manager
 }
 
 // The nine tests are split over five top-level suites by what they play, each
@@ -119,11 +122,12 @@ func (s *FrontGateWalkSuite) manager() *session.Manager {
 	for i := range faces {
 		faces[i] = 20
 	}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &d20Script{faces: faces},
 		TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
+	s.mgr = mgr
 	return mgr
 }
 
@@ -139,8 +143,9 @@ func (s *FrontGateWalkSuite) launch(party ...string) *session.Manager {
 	}
 	s.characters, s.sessions, s.encounters = newFakeCharacters(sheets...), newFakeSessions(), newFakeEncounters()
 	mgr := s.manager()
-	_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: withWorld(&s.compiled, worldFile("testdata/the-front-gate-walk.yaml")), Party: party})
 	s.Require().NoError(err, "the site launches")
+	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
 	return mgr
 }
 
@@ -242,19 +247,8 @@ func (s *FrontGateWalkSuite) offeredIs(mgr *session.Manager, member, guard, when
 
 // heldRows counts name among the conditions a member's saved sheet shows.
 func (s *FrontGateWalkSuite) heldRows(member, name string) int {
-	stored, err := s.characters.GetCharacter(context.Background(), member)
-	s.Require().NoError(err)
-	loaded, err := character.Load(context.Background(), stored)
-	s.Require().NoError(err)
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	s.Require().NoError(err)
-	n := 0
-	for _, condition := range view.View.Conditions {
-		if condition.Name == name {
-			n++
-		}
-	}
-	return n
+	held := heldOf(s.T(), s.mgr, "sess", member)
+	return titled(held.Rows, name)
 }
 
 // requireHeld is a refused own move: the session's CannotMoveError, the plain
@@ -625,7 +619,7 @@ func (s *FrontGateTheMarchSuite) TestTheContentCheckTakesTheSite() {
 	s.Require().NoError(err)
 	compiled, err := dungeonspec.Load(raw)
 	s.Require().NoError(err)
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldFile("testdata/the-front-gate-walk.yaml")})
 	s.Require().NoError(err)
 	s.Empty(checked.Refusals, "the site as written passes")
 }

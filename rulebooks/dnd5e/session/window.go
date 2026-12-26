@@ -32,7 +32,12 @@ func windowIDString(id interrupt.WindowID) string {
 // windowVersion is written on every stored window and checked on every read.
 // A payload carrying any other version — every payload an earlier build
 // wrote carries none — is [ErrStalePause] (one pause envelope, ruling E5).
-const windowVersion = 1
+//
+// 2 SINCE A STATUS'S OFFER CAN STOP A CALL ([resolution.PauseStatusOffer],
+// resolution's [resolution.PauseVersion] 5): a version-1 window holds a pause
+// whose frozen machine an earlier resolution wrote, so it is refused rather
+// than resumed by a build that reads it differently.
+const windowVersion = 2
 
 // The two answers this package poses on the ledger. They are the ledger's
 // bookkeeping and nothing else: what a window accepts is the offer's to say,
@@ -84,6 +89,10 @@ const (
 	storyCast storyKind = "cast"
 	// storyCheck is a check stopped on its d20: Unlock, Speak.
 	storyCheck storyKind = "check"
+	// storyBoundary is a clock advance's hearing stopped on a held status's
+	// offer (a turn-end save a Resistance die is offered on): the encounter
+	// holds an [encounter.PauseBoundary] until it is answered.
+	storyBoundary storyKind = "boundary"
 )
 
 // windowStory is what the session needs to TELL a resume, and nothing
@@ -136,6 +145,17 @@ type windowStory struct {
 	Spell  SpellRef       `json:"spell"`
 	Caught []CaughtMember `json:"caught,omitempty"`
 
+	// Crossed is a boundary story's crossings, as the encounter handed them
+	// to the announcer that paused: its resume tells each crossing's subject
+	// its share of the concentration ([boundaryConcentration]).
+	Crossed []encounter.Boundary `json:"crossed,omitempty"`
+
+	// Rest is what the same Announce call handed after the paused hearing
+	// ([hearingsOf]): the later world rounds and the crossings after them,
+	// heard once the paused hearing finishes, so no round's lapses are lost
+	// to a pause before them.
+	Rest []encounter.Boundary `json:"rest,omitempty"`
+
 	// ActID is the id of the act the window answers, `<verb>:<id>`
 	// (rpg-project#627, Law 2): the walk or swing it interrupted.
 	// [Manager.React] reopens it, so the answer's beats carry the trigger's
@@ -161,6 +181,10 @@ func (s windowStory) validate() error {
 	case storyCast:
 		if s.Caster == "" || s.Spell.Ref == "" {
 			return fmt.Errorf("%w: a cast window names no caster or spell", ErrInvalidSession)
+		}
+	case storyBoundary:
+		if len(s.Crossed) == 0 {
+			return fmt.Errorf("%w: a boundary window names no crossing", ErrInvalidSession)
 		}
 	case storyCheck:
 		// EXACTLY ONE of the three "what to finish" fields: a check names the
@@ -307,7 +331,7 @@ func reactDeclaration(session, member string, window interrupt.Window) (Declarat
 		return Declaration{}, err
 	}
 	offer := w.Pause.Ask.Offer
-	ref := offer.Ref.String()
+	reaction := reactionRefOf(offer)
 
 	slot := SlotNone
 	cost := []CostComponent{}
@@ -333,7 +357,7 @@ func reactDeclaration(session, member string, window interrupt.Window) (Declarat
 		Slot:        slot,
 		Available:   true,
 		ID:          id,
-		Reaction:    &ReactionRef{Ref: ref, Name: offer.Name},
+		Reaction:    &reaction,
 		TargetKind:  TargetNone,
 		Candidates:  []TargetCandidate{},
 		Options:     options,

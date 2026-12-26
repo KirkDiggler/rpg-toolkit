@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Rest (rpg-project#542, "Rest", R5, R13).
@@ -121,6 +122,10 @@ type restResult struct {
 	member    string
 	out       *resolution.ShortRestOutput
 	recording encounter.RestingMember
+	// emptied is every place the rest left holding nothing, whose area
+	// ends once the rest is recorded ([closeBrokenAreas]), told with its
+	// ending's reason.
+	emptied []areaEnd
 }
 
 // Rest rests the members resting together, outside any fight, for one hour.
@@ -279,6 +284,11 @@ func refuseRester(scope *writeScope, member string) error {
 // restOne resolves and saves one rester's short rest, over every other sheet
 // the run holds as it stands now (an earlier rester's already rested), and
 // shapes what the record tells.
+//
+// REACH DROPPED: a seated monster with no stat block is passed over and
+// named to the courier ([reachOf]); a reach the courier lets go of through
+// it is told to the host's log, one Warn line per drop
+// ([Manager.logReachDropped]).
 func (m *Manager) restOne(
 	ctx context.Context, scope *writeScope, sheets sheetStore, pending *pendingSheets, rester Rester,
 ) (restResult, error) {
@@ -286,25 +296,38 @@ func (m *Manager) restOne(
 	if err != nil {
 		return restResult{}, err
 	}
-	others, err := m.othersOf(ctx, scope, sheets, pending, rester.Member, false)
+	others, passed, err := m.othersPassing(ctx, scope, sheets, pending, rester.Member)
 	if err != nil {
 		return restResult{}, err
 	}
 
+	game, err := scope.game()
+	if err != nil {
+		return restResult{}, err
+	}
 	out, err := resolution.ShortRest(ctx, &resolution.ShortRestInput{
+		Game:      game,
 		Character: record,
 		HitDice:   rester.HitDice,
 		Roller:    &diceSeam{roller: m.dice},
 		Others:    others,
+		Places:    placesOf(scope.data),
+		// A seated monster with no stat block is passed over ([reachOf]).
+		NotHandedIn: notHandedIn(record, others, placesOf(scope.data), passed),
 	})
 	if err != nil {
 		return restResult{}, translateRest(rester.Member, err)
 	}
+	m.logReachDropped("rest", out.ReachDropped)
 	if out == nil || out.Character == nil {
 		return restResult{}, fmt.Errorf("rester %q: short rest returned no character data: %w",
 			rester.Member, ErrBadCharacter)
 	}
 
+	// A PLACE THE REST CHANGED is stored now, so the next rester rests over
+	// it, and one whose ending emptied it closes its area once the rest is
+	// recorded (rpg-project#1932).
+	scope.landPlaces(out.DirtyPlaces)
 	pending.hold(out.Character)
 	for _, dirty := range out.DirtyCharacters {
 		if dirty != nil {
@@ -313,7 +336,9 @@ func (m *Manager) restOne(
 	}
 	for _, dirty := range out.DirtyMonsters {
 		if dirty != nil {
-			scope.replaceMonsterSheet(dirty)
+			if err := scope.replaceMonsterSheet(dirty); err != nil {
+				return restResult{}, fmt.Errorf("rester %q: %w", rester.Member, err)
+			}
 		}
 	}
 
@@ -336,9 +361,10 @@ func (m *Manager) restOne(
 			// full ref, each broken concentration with what it held, every
 			// condition or effect the rest took off the rester.
 			ResourcesRefilled:   refStrings(out.Result.Refilled),
-			ConcentrationBreaks: out.ConcentrationBreaks,
-			Ended:               out.Ended,
+			ConcentrationBreaks: breaksWithoutBookkeeping(out.ConcentrationBreaks),
+			Ended:               withoutBookkeeping(out.Ended),
 		},
+		emptied: endedPlaces(out.PlacesEnded, out.DirtyPlaces),
 	}, nil
 }
 
@@ -382,21 +408,36 @@ func (p *pendingSheets) ordered() []*character.Data {
 	return out
 }
 
-// othersOf is every sheet the run holds except the rester's (skipMissing
-// passes over a player whose sheet is absent, for a departure: Exit and End
-// still work around a sheet nobody can read): each other
+// othersOf is every sheet the run holds except the rester's: each other
 // player's record, read now through the verb's store, and each monster's
 // stat block from the session record. A rest can end a concentration that
-// was holding an effect on any of them.
+// was holding an effect on any of them. A player whose sheet is absent or
+// unreadable is refused (the store's own error): every write verb already
+// staged each seated player when it opened and refused an absent one, so
+// no door passes a player over.
 func (m *Manager) othersOf(
 	ctx context.Context, scope *writeScope, sheets sheetStore, pending *pendingSheets, rester string,
-	skipMissing bool,
 ) ([]resolution.Participant, error) {
+	others, _, err := m.othersPassing(ctx, scope, sheets, pending, rester)
+	return others, err
+}
+
+// othersPassing is [Manager.othersOf] with who it passed over: a monster
+// seated with no stat block, the one holder a door can pass over
+// ([resolution.NotHandedInNoSheet]). Depart, the short rest and a check
+// with its resume name them to the courier through [reachOf]; every other
+// door drops them
+// ([Manager.othersOf]), and the courier refuses an ending that must reach
+// one.
+func (m *Manager) othersPassing(
+	ctx context.Context, scope *writeScope, sheets sheetStore, pending *pendingSheets, rester string,
+) ([]resolution.Participant, map[status.Origin]resolution.NotHandedInReason, error) {
 	roster, err := scope.enc.Members()
 	if err != nil {
-		return nil, translate(err)
+		return nil, nil, translate(err)
 	}
 	var others []resolution.Participant
+	passed := map[status.Origin]resolution.NotHandedInReason{}
 	for _, member := range roster {
 		id := string(member.ID)
 		if id == rester {
@@ -405,45 +446,36 @@ func (m *Manager) othersOf(
 		switch member.Kind {
 		case encounter.KindPlayer:
 			data, err := pending.load(ctx, sheets, "participant", id)
-			if skipMissing && errors.Is(err, ErrNoCharacter) {
-				continue
-			}
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			others = append(others, resolution.Participant{Character: data})
 		case encounter.KindMonster:
 			if sheet, found := npcSheet(scope.data, id); found {
 				others = append(others, resolution.Participant{Monster: sheet})
+			} else {
+				passed[status.OriginOfMember(id)] = resolution.NotHandedInNoSheet
 			}
 		}
 	}
-	return others, nil
+	return others, passed, nil
 }
 
 // closeBrokenAreas closes the sight areas a rester's broken concentration
-// leaves standing, through the encounter's own verb, and refreshes perception
-// over what is left. The encounter tells who was inside an area that ended,
-// so this runs after the rest is recorded.
+// leaves standing (the legacy path's, opened under the caster's id) and
+// those of every place the rest emptied (the statuses path's, under the
+// place's id), through the encounter's own verb, and refreshes perception
+// over what is left ([closePlaceAreas]). The encounter tells who was inside
+// an area that ended, so this runs after the rest is recorded.
 func closeBrokenAreas(scope *writeScope, results []restResult) error {
-	closed := false
+	var sources []areaEnd
 	for _, result := range results {
 		for _, broken := range result.out.ConcentrationBreaks {
-			removed, err := scope.enc.RemoveSightArea(string(broken.Caster))
-			if err != nil {
-				return translate(err)
-			}
-			closed = closed || removed
+			sources = append(sources, areaEnd{source: string(broken.Caster)})
 		}
+		sources = append(sources, result.emptied...)
 	}
-	if !closed {
-		return nil
-	}
-	if err := scope.enc.RefreshPerception(); err != nil {
-		return translate(err)
-	}
-	scope.touched = true
-	return nil
+	return closePlaceAreas(scope, sources)
 }
 
 // translateRest names a short rest's refusal in this package's words.
@@ -457,6 +489,9 @@ func closeBrokenAreas(scope *writeScope, results []restResult) error {
 // the run broke). A sheet resolution could not attach is ErrBadCharacter.
 // Nothing else is guessed at.
 func translateRest(member string, err error) error {
+	if invalid := holderNotHandedIn(err); invalid != nil {
+		return fmt.Errorf("rester %q: %w", member, invalid)
+	}
 	if errors.Is(err, resolution.ErrBadParticipant) || errors.Is(err, resolution.ErrNoRoller) {
 		return fmt.Errorf("rester %q: %w: %v", member, ErrInvalidSession, err)
 	}

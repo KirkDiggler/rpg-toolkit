@@ -57,6 +57,7 @@ func (s *MonsterEquipmentSeamSuite) SetupTest() {
 		kinds: map[string]encounter.MemberKind{
 			"goblin": encounter.KindMonster, "player": encounter.KindPlayer, "door": encounter.KindWorld,
 		},
+		facts: rulebookFacts(),
 	})
 }
 

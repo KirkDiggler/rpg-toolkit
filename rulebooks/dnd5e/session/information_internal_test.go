@@ -15,11 +15,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -51,7 +49,7 @@ func TestExecutionPathsNeverAttachInformation(t *testing.T) {
 				"alice": strikeFixtureFighter("alice"),
 				"bob":   strikeFixtureFighter("bob"),
 			}}
-			mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+			mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 				Dice: &scriptedDice{}, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters,
 				Characters: characters,
 			})
@@ -60,6 +58,7 @@ func TestExecutionPathsNeverAttachInformation(t *testing.T) {
 				Field: encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 4, 4)}},
 				Party: []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 2, 1)},
 			})
+			lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 			authorTurnClock(t, encounters.byID["sess"], []string{"alice", "bob"}, 0)
 			tc.prepare(characters)
 
@@ -79,7 +78,7 @@ func TestExecutionPathsNeverAttachInformation(t *testing.T) {
 			require.NoError(t, err)
 			clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: "alice"})
 			require.NoError(t, err)
-			offers, err := mgr.compileOffersFor(ctx, enc, data, "sess", "alice", clock, mgr.loadActorSheet(ctx, "alice"),
+			offers, err := mgr.compileOffersFor(ctx, enc, data, "sess", "alice", clock, mgr.loadActorSheet(ctx, "alice", mustStatusesGame(t, mgr, data)),
 				VerbAttack, VerbMove, VerbActivate, VerbCast, VerbSpeak, VerbDeathSave, VerbEndTurn,
 			)
 			require.NoError(t, err)
@@ -138,7 +137,7 @@ func TestRenderFactsBranchesTheAffordScenesDoNotReach(t *testing.T) {
 				Ability: &combatActions.AbilityFact{Ability: abilities.DEX, Modifier: 3, Participates: true}}},
 			Grip:   combatActions.GripTwoHanded,
 			Ranged: &combatActions.RangedDelivery{NormalFeet: 150, LongFeet: 600},
-		})
+		}, nil)
 		require.NoError(t, err)
 		require.Equal(t, []ActionInformationDetail{
 			{Label: "Base damage", Value: "1d8 + 2 + DEX modifier (+3) · Piercing"},
@@ -152,17 +151,18 @@ func TestRenderFactsBranchesTheAffordScenesDoNotReach(t *testing.T) {
 			DamageIfInjured: []combatActions.DamageFact{{Dice: "1d12", Type: damage.Necrotic}},
 			Save: &combatActions.SaveFact{Abilities: []abilities.Ability{abilities.STR, abilities.DEX},
 				OnSuccess: saves.Negated, Recurrence: saves.RecurrenceEndOfTurn},
-			Effects: []combatActions.EffectFact{{Ref: *refs.Conditions.Baned(), Recipient: combatActions.CastRecipientCaster}},
+			Effects: []combatActions.EffectFact{{Recipient: combatActions.CastRecipientCaster}},
 			Area: &combatActions.CastArea{Catches: combatActions.AreaCatchesEveryone, Footprint: combatActions.Footprint{
 				Shape: combatActions.AreaRadius, SizeFeet: 20, Origin: combatActions.AreaOriginPoint}},
-		}})
+		}}, []string{"baned"})
 		require.NoError(t, err)
-		baned, _ := conditionsDisplayForTest(t)
+		baned := rulebookStatuses()["baned"]
+		require.NotEmpty(t, baned.Detail, "control: the rulebook details Bane")
 		require.Equal(t, []ActionInformationDetail{
 			{Label: "Damage if injured", Value: "1d12 · Necrotic"},
 			{Label: "Save", Value: "STR or DEX save · success: negated · repeats at end of turn"},
-			{Label: "On you", Value: baned.name},
-			{Label: baned.name, Value: baned.detail},
+			{Label: "On you", Value: baned.Title},
+			{Label: baned.Title, Value: baned.Detail},
 			{Label: "Range", Value: "Self"},
 			{Label: "Area", Value: "20 ft radius at a point · affects everyone"},
 		}, rows)
@@ -177,11 +177,29 @@ func TestRenderFactsBranchesTheAffordScenesDoNotReach(t *testing.T) {
 	})
 	t.Run("fails closed", func(t *testing.T) {
 		_, err := renderFacts(combatActions.BaseFacts{Cast: &combatActions.CastFacts{
-			Save: &combatActions.SaveFact{OnSuccess: "quartered"}}})
+			Save: &combatActions.SaveFact{OnSuccess: "quartered"}}}, nil)
 		require.ErrorIs(t, err, ErrBadInformation, "an outcome with no word is refused, not guessed")
 		_, err = renderFacts(combatActions.BaseFacts{Cast: &combatActions.CastFacts{
-			Effects: []combatActions.EffectFact{{Ref: core.Ref{Module: "dnd5e", Type: "conditions", ID: "nowhere"}}}}})
-		require.ErrorIs(t, err, ErrUnknownContent, "a condition with no catalogue entry is the catalogue's gap")
+			Effects: []combatActions.EffectFact{{}}}}, nil)
+		require.ErrorIs(t, err, ErrUnknownContent, "an effect that gives no status has no words to name it by")
+		_, err = renderFacts(combatActions.BaseFacts{Cast: &combatActions.CastFacts{
+			Effects: []combatActions.EffectFact{{Recipient: combatActions.CastRecipientTarget}}}}, []string{"nowhere"})
+		require.ErrorIs(t, err, ErrUnknownContent, "a given status the rulebook lacks is refused, not named")
+	})
+	t.Run("a status giving is named by its title", func(t *testing.T) {
+		rows, err := renderFacts(combatActions.BaseFacts{Cast: &combatActions.CastFacts{
+			Targets: combatActions.TargetsFact{Rule: combatActions.CastTargetSelf},
+			Effects: []combatActions.EffectFact{
+				{Recipient: combatActions.CastRecipientCaster},
+			}}}, []string{"blade_ward"})
+		require.NoError(t, err)
+		ward := rulebookStatuses()["blade_ward"]
+		require.NotEmpty(t, ward.Detail, "control: the rulebook details the ward")
+		require.Equal(t, []ActionInformationDetail{
+			{Label: "On you", Value: "Blade Ward"},
+			{Label: "Blade Ward", Value: ward.Detail},
+			{Label: "Range", Value: "Self"},
+		}, rows, "the status by its title, with no condition ref")
 	})
 }
 
@@ -223,12 +241,11 @@ func TestAttachInformationFailsClosed(t *testing.T) {
 	}})
 	require.ErrorIs(t, err, ErrBadInformation)
 
-	uncatalogued := core.Ref{Module: "dnd5e", Type: "conditions", ID: "nowhere"}
 	spell := combatActions.Definition{
 		Ref: *refs.Spells.Bane(), Name: "Bane",
 		Cast: &combatActions.CastProfile{
 			RangeFeet: 30, Target: combatActions.CastTargetOneCreature, MinTargets: 1, MaxTargets: 1,
-			Effects: []combatActions.CastEffect{{Recipient: combatActions.CastRecipientTarget, Ref: uncatalogued}},
+			Effects: []combatActions.CastEffect{{Recipient: combatActions.CastRecipientTarget, Status: &combatActions.StatusGiving{ID: "nowhere"}}},
 		},
 	}
 	err = attachInformation(&attachInformationInput{Offers: []compiledOffer{
@@ -256,16 +273,6 @@ func TestHealingModifiersRenderSigned(t *testing.T) {
 		Dice: "1d4", Modifiers: []combatActions.ModifierFact{{Name: "Wisdom", Amount: 0}},
 	}))
 	require.Equal(t, "1d6 - 1 · Slashing", renderDamage(combatActions.DamageFact{Dice: "1d6", FlatBonus: -1, Type: damage.Slashing}))
-}
-
-type displayed struct{ name, detail string }
-
-func conditionsDisplayForTest(t *testing.T) (displayed, bool) {
-	t.Helper()
-	d, ok := conditions.DisplayFor(*refs.Conditions.Baned())
-	require.True(t, ok)
-	require.NotEmpty(t, d.Detail)
-	return displayed{name: d.Name, detail: d.Detail}, ok
 }
 
 // TestRenderSaveComparesSavesConstants holds the saves ruling in the one
@@ -313,7 +320,6 @@ func TestRenderSaveComparesSavesConstants(t *testing.T) {
 // cannot produce: a refusal, and a fact naming a condition the display
 // catalogue does not hold.
 func TestAffordFailsClosedOnInformation(t *testing.T) {
-	uncatalogued := core.Ref{Module: "dnd5e", Type: "conditions", ID: "nowhere"}
 	for _, tc := range []struct {
 		name     string
 		describe func(*combatActions.DescribeInput) (*combatActions.DescribeOutput, error)
@@ -331,7 +337,7 @@ func TestAffordFailsClosedOnInformation(t *testing.T) {
 			describe: func(*combatActions.DescribeInput) (*combatActions.DescribeOutput, error) {
 				return &combatActions.DescribeOutput{Facts: combatActions.BaseFacts{Cast: &combatActions.CastFacts{
 					Targets: combatActions.TargetsFact{Rule: combatActions.CastTargetOneCreature, Min: 1, Max: 1},
-					Effects: []combatActions.EffectFact{{Ref: uncatalogued, Recipient: combatActions.CastRecipientTarget}},
+					Effects: []combatActions.EffectFact{{Status: "nowhere", Recipient: combatActions.CastRecipientTarget}},
 				}}}, nil
 			},
 			want: ErrUnknownContent,
@@ -345,7 +351,7 @@ func TestAffordFailsClosedOnInformation(t *testing.T) {
 				"alice": strikeFixtureFighter("alice"),
 				"bob":   strikeFixtureFighter("bob"),
 			}}
-			mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+			mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 				Dice: &scriptedDice{}, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters,
 				Characters: characters,
 			})
@@ -354,6 +360,7 @@ func TestAffordFailsClosedOnInformation(t *testing.T) {
 				Field: encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 4, 4)}},
 				Party: []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 2, 1)},
 			})
+			lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 			authorTurnClock(t, encounters.byID["sess"], []string{"alice", "bob"}, 0)
 
 			_, err = mgr.Afford(ctx, &AffordInput{Session: "sess", Member: "alice"})

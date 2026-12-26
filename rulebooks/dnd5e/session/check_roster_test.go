@@ -13,14 +13,13 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
+	"slices"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // clericHallScene is the speak hall with alice and the cleric seated and a
@@ -55,7 +54,7 @@ func (s *waitingCheckBase) clericHall(rolls []int) {
 // the same cast, with whatever the scene adds (an ending).
 func (s *waitingCheckBase) clericHallOn(rolls []int, hall scene) {
 	s.characters = newFakeCharacters(talkingFighter("alice"), castingCleric())
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: rolls}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
@@ -64,6 +63,7 @@ func (s *waitingCheckBase) clericHallOn(rolls []int, hall scene) {
 	s.mgr = mgr
 
 	launchScene(s.T(), mgr, hall)
+	s.onStatuses()
 
 	s.clericCastsGuidanceOn("alice")
 }
@@ -82,7 +82,7 @@ func (s *waitingCheckBase) clericCastsGuidanceOn(target string) {
 		Session: "sess", Member: "cleric", DeclarationID: cast.ID, Target: target,
 	})
 	s.Require().NoError(err, "the cleric casts Guidance on %s", target)
-	s.Require().True(s.holds(target, refs.Conditions.Guided()), "precondition: the cast gave %s the die", target)
+	s.Require().True(s.holds(target, refs.Statuses.Guided()), "precondition: the cast gave %s the die", target)
 	s.Require().True(s.keepsTheCast(), "precondition: the cleric's sheet holds the cast")
 }
 
@@ -102,23 +102,14 @@ func (s *waitingCheckBase) castRowsOf(member string) []session.Declaration {
 // cast's coordinating record, and whether she is concentrating on it. Both
 // must agree, so a half-ended cast fails here.
 func (s *waitingCheckBase) keepsTheCast() bool {
-	stored, err := s.characters.GetCharacter(context.Background(), "cleric")
-	s.Require().NoError(err)
-	holds := false
-	for _, raw := range stored.Conditions {
-		var peek struct {
-			Ref *core.Ref `json:"ref"`
-		}
-		if json.Unmarshal(raw, &peek) == nil && peek.Ref != nil && peek.Ref.ID == "linked-effects" {
-			holds = true
-		}
-	}
-	loaded, err := character.Load(context.Background(), stored)
-	s.Require().NoError(err)
-	view, err := loaded.Concentration()
-	s.Require().NoError(err)
-	s.Equal(holds, view.Held, "the cast record and the concentration stand or fall together")
-	return holds
+	held := heldOf(s.T(), s.mgr, s.session(), "cleric")
+	// On statuses the cast's record is the caster's spell_lasting
+	// status and her concentration the concentrating status, both under
+	// the cast's link.
+	lasting := slices.ContainsFunc(held.Saved, func(d status.Data) bool { return d.ID == status.SpellLastingID })
+	concentrating := slices.ContainsFunc(held.Saved, func(d status.Data) bool { return d.ID == status.ConcentratingID })
+	s.Equal(lasting, concentrating, "the cast record and the concentration stand or fall together")
+	return lasting
 }
 
 // theClericActs is a command that binds the cleric's own sheet.
@@ -154,7 +145,7 @@ func (s *CastKeptCheckSuite) TestAfterTheSpendTheCastIsOverOnTheClericsStoredShe
 
 	s.answerAs("alice", session.Take(""))
 
-	s.False(s.holds("alice", refs.Conditions.Guided()), "the die is gone from the fighter")
+	s.False(s.holds("alice", refs.Statuses.Guided()), "the die is gone from the fighter")
 	s.False(s.keepsTheCast(), "the cast is over and the cleric is not concentrating")
 }
 
@@ -166,7 +157,7 @@ func (s *CastKeptCheckSuite) TestKeepingTheDieLeavesTheCastStandingAndTheDieOffe
 
 	s.answerAs("alice", session.Decline())
 
-	s.True(s.holds("alice", refs.Conditions.Guided()))
+	s.True(s.holds("alice", refs.Statuses.Guided()))
 	s.True(s.keepsTheCast())
 	s.theClericActs()
 	out, err := s.appeal("alice")
@@ -185,7 +176,7 @@ func (s *CastKeptCheckSuite) TestWalkingAwayWhileAskedLeavesTheCastStandingAndTh
 
 	s.Empty(s.asked("alice"))
 	s.Equal("declined", s.closedBeats("alice")[0].Fields["answer"])
-	s.True(s.holds("alice", refs.Conditions.Guided()))
+	s.True(s.holds("alice", refs.Statuses.Guided()))
 	s.True(s.keepsTheCast())
 	s.theClericActs()
 	s.bothLeave()
@@ -203,8 +194,8 @@ func (s *CastKeptCheckSuite) TestTwoDiceInTurnLeaveTheRunSound() {
 	s.Require().Equal("Bardic Inspiration", s.asked("alice"))
 	s.answerAs("alice", session.Take(""))
 
-	s.False(s.holds("alice", refs.Conditions.Guided()))
-	s.False(s.holds("alice", refs.Conditions.Inspired()))
+	s.False(s.holds("alice", refs.Statuses.Guided()))
+	s.False(s.holds("alice", refs.Statuses.Inspired()))
 	s.False(s.keepsTheCast())
 	s.theClericActs()
 	s.bothLeave()
@@ -220,7 +211,7 @@ func (s *CastKeptCheckSuite) TestTheClericLeavingWhileTheQuestionStandsLetsTheFi
 	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "cleric"})
 	s.Require().NoError(err, "the cleric leaves")
 	s.Require().Equal("Guidance", s.asked("alice"), "precondition: the question still stands")
-	s.Require().False(s.holds("alice", refs.Conditions.Guided()), "precondition: leaving ended the cast and the die")
+	s.Require().False(s.holds("alice", refs.Statuses.Guided()), "precondition: leaving ended the cast and the die")
 
 	s.answerAs("alice", session.Take(""))
 
@@ -237,7 +228,7 @@ func (s *CastKeptCheckSuite) TestTheClericLeavingWhileTheQuestionStandsLetsTheFi
 // every answered check, so one is enough.
 func (s *CastKeptCheckSuite) TestAnUnlockSpendingAClericsDieLeavesTheRunSound() {
 	s.characters = newFakeCharacters(deftCharacter("alice", 10), castingCleric())
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{6, 1}}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
@@ -247,6 +238,7 @@ func (s *CastKeptCheckSuite) TestAnUnlockSpendingAClericsDieLeavesTheRunSound() 
 	world := gatedWorld(tombLock())
 	world.Party = append(world.Party, seatAt("cleric", 4, 0))
 	launchScene(s.T(), mgr, world)
+	s.onStatuses()
 	s.clericCastsGuidanceOn("alice")
 	out, err := mgr.Unlock(context.Background(), &session.UnlockInput{Session: "sess", Member: "alice", Door: "gate"})
 	s.Require().NoError(err)
@@ -254,7 +246,7 @@ func (s *CastKeptCheckSuite) TestAnUnlockSpendingAClericsDieLeavesTheRunSound() 
 
 	s.answerAs("alice", session.Take(""))
 
-	s.False(s.holds("alice", refs.Conditions.Guided()))
+	s.False(s.holds("alice", refs.Statuses.Guided()))
 	s.False(s.keepsTheCast())
 	s.Require().NoError(s.step("cleric", 3, 0), "the cleric moves")
 	s.bothLeave()

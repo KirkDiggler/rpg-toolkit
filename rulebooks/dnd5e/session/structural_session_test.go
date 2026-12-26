@@ -164,15 +164,17 @@ func TestStructuralSessionSuite(t *testing.T) { suite.Run(t, new(StructuralSessi
 func (s *StructuralSessionSuite) startWith(world scene, cast ...*character.Data) {
 	characters := newFakeCharacters(cast...)
 	stockAuthoredPlayers(world, characters)
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
+		Sessions: sessions, Encounters: newFakeEncounters(),
 		Characters: characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
 
 	launchScene(s.T(), s.mgr, world)
+	lookAgainLive(s.T(), s.mgr, characters, sessions, "sess")
 }
 
 func (s *StructuralSessionSuite) find(ctx context.Context, member string) (*session.MoveOutput, error) {

@@ -13,7 +13,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -21,6 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -65,16 +65,16 @@ func launchBodyArmsAt(t *testing.T, party []string, edit func(*dungeonspec.Compi
 		chars: newFakeCharacters(sheets...), sessions: newFakeSessions(), encounters: newFakeEncounters(),
 		acts: &actCapture{}, dice: &faceDice{face: 10},
 	}
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: s.dice, TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.encounters, Characters: s.chars,
 	})
 	require.NoError(t, err)
-	_, err = s.mgr.Launch(t.Context(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, t.Context(), &session.LaunchInput{
 		Session: bodyArmsRun, DungeonKey: dungeon.Key, Dungeon: &dungeon, Party: party,
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, s.chars, s.sessions, bodyArmsRun)
 	return s
 }
 
@@ -311,16 +311,17 @@ func TestBodyArmsGrantsDoNotChangeTheLivingCreature(t *testing.T) {
 	})
 	require.NoError(t, err)
 	want := baseline.ToData()
-	for _, reaction := range conditions.FreeReactions(armsOfficer) {
-		raw, marshalErr := reaction.ToJSON()
-		require.NoError(t, marshalErr)
-		want.Conditions = append(want.Conditions, raw)
+	// A minted creature holds the free reactions as statuses, each recording
+	// where it came from (the creature's own ref), and no condition.
+	for _, free := range status.FreeReactions() {
+		free.With = map[string]any{"from": "ref:" + baseline.ToData().Ref.String()}
+		want.Statuses = append(want.Statuses, free)
 	}
 	got := s.npc(t, armsOfficer)
 	require.Positive(t, got.HitPoints)
 	require.Equal(t, want.ArmorClass, got.ArmorClass)
 	require.Equal(t, want.Actions, got.Actions)
-	require.Equal(t, want.Conditions, got.Conditions)
+	require.Equal(t, want.Statuses, got.Statuses)
 
 	view, err := s.mgr.View(t.Context(), &session.ViewInput{Session: bodyArmsRun, Member: "alice"})
 	require.NoError(t, err)

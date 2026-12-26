@@ -90,7 +90,12 @@ func (d *tableDoor) input(ctx context.Context, in *payAsk) (*resolution.PayInput
 		}
 	}
 
+	game, err := d.scope.game()
+	if err != nil {
+		return nil, err
+	}
 	return &resolution.PayInput{
+		Game:      game,
 		Character: record, Monster: sheet, Others: others,
 		Cost:   &resolution.Cost{PayerID: in.Member, Profile: in.Profile},
 		Budget: in.Budget,
@@ -158,7 +163,9 @@ func (d *tableDoor) Pay(ctx context.Context, in *payAsk) (*paid, error) {
 		d.held.hold(dirty)
 	}
 	for _, dirty := range out.DirtyMonsters {
-		d.scope.replaceMonsterSheet(dirty)
+		if err := d.scope.replaceMonsterSheet(dirty); err != nil {
+			return nil, err
+		}
 	}
 
 	return &paid{}, nil

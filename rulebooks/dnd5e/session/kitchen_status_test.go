@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
@@ -28,27 +29,29 @@ import (
 // only be the status's +1.
 
 const (
-	warmedUp = `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	warmedUp = `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
 	feasted  = `{"name":"Feasted","changes":[{"max_hit_points":2}],"when_given":[{"heal":2}],` +
-		`"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+		`"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 )
 
 type KitchenStatusSuite struct {
 	suite.Suite
 	characters *fakeCharacters
+	sessions   *fakeSessions
 	mgr        *session.Manager
 	stream     *fakeStream
 }
 
 func TestKitchenStatusSuite(t *testing.T) { suite.Run(t, new(KitchenStatusSuite)) }
 
-// cookLine is a plain line (no check) whose one answer gives a status.
-func cookLine(id, statusID, status string) encounter.Option {
+// cookLine is a plain line (no check) whose one answer gives a status, by
+// id: the site lists its words ([fixtureStatusWords]).
+func cookLine(id, statusID string) encounter.Option {
 	return encounter.Option{
 		ID: id, Say: "Can I help?",
 		Success: []encounter.Answer{{Weight: 1, Say: "Here, have some."}},
 		Grants: []encounter.RowGrant{{Row: 0, Consequence: encounter.Consequence{
-			ApplyStatus: &encounter.StatusGrant{ID: statusID, Status: json.RawMessage(status), To: "speaker"},
+			ApplyStatus: &encounter.StatusGrant{ID: statusID, To: "speaker"},
 		}}},
 	}
 }
@@ -56,16 +59,17 @@ func cookLine(id, statusID, status string) encounter.Option {
 func (s *KitchenStatusSuite) SetupTest() {
 	s.characters = newFakeCharacters(armedFighter("alice"))
 	s.stream = &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream, Seats: newFakeSeats(),
+	s.sessions = newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: s.characters,
+		Sessions: s.sessions, Encounters: newFakeEncounters(), Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
 
 	cook := monsterAt("cook", refs.Monsters.Goblin().String(), 0, 0)
 	cook.Faction = "kitchen"
-	cook.Options = []encounter.Option{cookLine("warm", "warmed-up", warmedUp), cookLine("feast", "feasted", feasted)}
+	cook.Options = []encounter.Option{cookLine("warm", "warmed-up"), cookLine("feast", "feasted")}
 	sc := ambushWorld(cook)
 	sc.Monsters[0].ID, sc.Monsters[0].MemberID = "a-goblin", "a-goblin"
 	sc.Field.Factions = []encounter.FactionInput{{ID: "kitchen"}}
@@ -131,16 +135,21 @@ func (s *KitchenStatusSuite) TestAnEndedInitiativeStatusAddsNothing() {
 	s.say("warm")
 	before, err := s.characters.GetCharacter(context.Background(), "alice")
 	s.Require().NoError(err)
-	s.Contains(string(mustJSON(s.T(), before.Conditions)), "Warmed up", "she holds it before the rest")
+	s.Contains(s.heldWords("alice", before), "Warmed up", "she holds it before the rest")
 	_, err = s.mgr.Rest(context.Background(), &session.RestInput{Session: "sess", Kind: session.RestShort,
 		Resters: []session.Rester{{Member: "alice"}}})
 	s.Require().NoError(err)
 	stored, err := s.characters.GetCharacter(context.Background(), "alice")
 	s.Require().NoError(err)
-	for _, held := range stored.Conditions {
-		s.NotContains(string(held), "Warmed up", "the rest ended Warmed up")
-	}
+	s.NotContains(s.heldWords("alice", stored), "Warmed up", "the rest ended Warmed up")
 	s.Equal([]string{"a-goblin", "alice"}, s.walk())
+}
+
+// heldWords is what member holds, as words to search: the rows the sheet
+// shows when the session reads her statuses, else her stored conditions.
+func (s *KitchenStatusSuite) heldWords(member string, stored *character.Data) string {
+	held := heldOf(s.T(), s.mgr, "sess", member)
+	return string(mustJSON(s.T(), held.Rows))
 }
 
 // wound sets alice's saved hit points, after the launch's first-admission
@@ -177,7 +186,9 @@ func (s *KitchenStatusSuite) TestTheFeastRaisesTheProjectedMaximum() {
 	stored, err := s.characters.GetCharacter(context.Background(), "alice")
 	s.Require().NoError(err)
 	s.Equal(30, stored.HitPoints, "full (28) healed by 2 reaches the raised maximum")
-	projected, err := resolution.ProjectCharacter(context.Background(), &resolution.ProjectCharacterInput{Character: stored})
+	game, err := s.mgr.StatusGameForTest(context.Background(), "sess")
+	s.Require().NoError(err)
+	projected, err := resolution.ProjectCharacter(context.Background(), &resolution.ProjectCharacterInput{Character: stored, Game: game})
 	s.Require().NoError(err)
 	s.Equal(30, projected.Sheet.MaxHitPoints)
 }

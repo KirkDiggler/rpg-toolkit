@@ -5,10 +5,12 @@ package session_test
 
 import (
 	"context"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -27,10 +29,11 @@ func (s *AutomaticDiscoverySDKSuite) TestJoinDiscoveryUsesTheRestedRecordRatherT
 		}
 		s.Run(name, func() {
 			ctx := context.Background()
-			characters := newFakeCharacters(dwarfCharacter("alice"), ragingDwarf("bob"))
+			characters := newFakeCharacters(dwarfCharacter("alice"), ragingDwarfOnStatuses("bob"))
 			dice := &discoveryReviewDice{}
-			mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
-				Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: characters,
+			sessions := newFakeSessions()
+			mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+				Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
 				CharacterConfig: newFakeCharacterConfig(),
 				Dice:            dice,
 				PresentationIDs: testPresentationIDs{}, TurnDriver: session.Pass{},
@@ -43,17 +46,19 @@ func (s *AutomaticDiscoverySDKSuite) TestJoinDiscoveryUsesTheRestedRecordRatherT
 				Cells: []spatial.Position{{X: 3, Y: 1}},
 			}}
 			launchScene(s.T(), mgr, world)
+			lookAgainLive(s.T(), mgr, characters, sessions, world.Session)
 			position := spatial.Position{X: 2, Y: 1}
 			if rageAfterJoin {
 				position = spatial.Position{} // out of range during admission/rest
 			}
 			_, err = mgr.Join(ctx, &session.JoinInput{Session: "run", Member: "bob", Position: position})
 			s.Require().NoError(err)
-			s.Nil(conditionByRef(s.T(), characters.byID["bob"].Conditions, refs.Conditions.Raging().String()),
-				"first admission actually removed the old rage")
+			s.False(slices.ContainsFunc(characters.byID["bob"].Statuses, func(held status.Data) bool {
+				return held.ID == refs.Statuses.Raging().ID
+			}), "first admission actually removed the old rage")
 			if rageAfterJoin {
 				s.Zero(dice.calls)
-				characters.byID["bob"] = ragingDwarf("bob")
+				characters.byID["bob"] = ragingDwarfOnStatuses("bob")
 				_, err = mgr.Move(ctx, &session.MoveInput{Session: "run", Member: "bob", Path: []spatial.Position{{X: 1}, {X: 2}, {X: 3}}})
 				s.Require().NoError(err)
 				s.Equal(2, dice.calls, "the control proves stale rage would change the check")

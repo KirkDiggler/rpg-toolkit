@@ -5,16 +5,13 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"sort"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // status_landing.go is A CREATURE'S MACHINE REACTS TO A STATUS AT ONCE
@@ -28,9 +25,11 @@ import (
 // WHAT LANDS IS WHAT CHANGED over the verb, whatever road gave it (a line, a
 // machine state, a thing, a table, a cast, a lapse, a rest): the held list the
 // status word reads (site statuses and the rulebook's conditions) of a monster
-// sheet the verb wrote, before and after. A second giving of what the creature
-// holds changes nothing and lands nothing. A player's character has no machine
-// and lands nothing.
+// sheet the verb wrote, before and after, COPY BY COPY: a status held twice (two
+// givers, or a status that stacks) is two holdings, told apart by its id, its
+// link and what it was given with ([statusCopies]), so a second giving lands
+// its own moment with its own giver and one copy ending while the other stays
+// lands its ended. A player's character has no machine and lands nothing.
 //
 // ONE PASS PER VERB, ACROSS COMMITS: after landing, what a creature holds NOW
 // is what it has been told of, and a status given while those answers are
@@ -44,65 +43,59 @@ import (
 // A LANDING NEVER FAILS THE VERB and never takes a status back: a fault is
 // reported on the save report and the verb goes on.
 
-// heldFacts is the held list the status word reads of stored conditions: each
-// id and who gave it when the sheet says (the origin's entity). Records that
-// only keep a status do not land a held moment. If any record fails to load,
-// the sheet is not compared at all.
-func heldFacts(stored []json.RawMessage) (map[string]string, bool) {
-	held := map[string]string{}
-	loaded := make([]dnd5eEvents.ConditionBehavior, 0, len(stored))
-	for _, blob := range stored {
-		condition, err := conditions.LoadJSON(blob)
+// heldCopy is one holding a creature is told of: the status's id and who
+// gave it.
+type heldCopy struct {
+	id    string
+	giver string
+}
+
+// statusCopies is what a sheet holds,
+// copy by copy: each held status (a site's and the rulebook's alike, as the
+// status word reads them) keyed by its id, its link and what it was given
+// with ([status.GivenKey]), the same three that tell two copies apart in
+// [conditionFingerprint], with who gave it, its [status.GiverHole]. Two
+// copies of one status are two holdings. A bookkeeping record
+// ([status.IsBookkeeping]: a keeper's record of a status kept for its giver,
+// or a group's record) is no holding. ok is false when what a status was
+// given with cannot be written: the sheet is then not compared.
+func statusCopies(saved []status.Data) (map[string]heldCopy, bool) {
+	held := map[string]heldCopy{}
+	for _, d := range saved {
+		if status.IsBookkeeping(d.ID) {
+			continue
+		}
+		given, err := status.GivenKey(d.With)
 		if err != nil {
 			return nil, false
 		}
-		if isHeldCondition(condition) {
-			loaded = append(loaded, condition)
-		}
-	}
-	giverOf := func(condition dnd5eEvents.ConditionBehavior) string {
-		if origin, ok := condition.(dnd5eEvents.ConditionOriginProvider); ok {
-			return origin.ConditionOrigin().EntityID
-		}
-		return ""
-	}
-	for _, condition := range loaded {
-		if origin, ok := condition.(dnd5eEvents.ConditionOriginProvider); ok {
-			if id, isStatus := statusIDOf(origin.ConditionOrigin().Ref); isStatus {
-				held[id] = giverOf(condition)
-				continue
-			}
-		}
-		if id, ok := readableConditionID(condition.Ref()); ok {
-			held[id] = giverOf(condition)
-		}
+		giver, _ := d.With[status.GiverHole].(string)
+		held[d.ID+"\x1f"+d.Link+"\x1f"+given] = heldCopy{id: d.ID, giver: giver}
 	}
 	return held, true
 }
 
-// readableConditionID is the id of a held condition's ref when it is one of the
-// rulebook's readable conditions ([heldConditionIDs] says which).
-func readableConditionID(ref *core.Ref) (string, bool) {
-	if ref == nil || ref.Module != refs.Module || ref.Type != refs.TypeConditions || !readableConditions[ref.ID] {
-		return "", false
-	}
-	return ref.ID, true
+// heldNow is what a monster sheet holds now as the status word reads it:
+// its statuses copy by copy ([statusCopies]). ok is false when the sheet
+// cannot be read so.
+func heldNow(sheet *monster.Data) (map[string]heldCopy, bool) {
+	return statusCopies(sheet.Statuses)
 }
 
-// idsOf is the ids of a held set.
-func idsOf(held map[string]string) map[string]bool {
-	out := make(map[string]bool, len(held))
-	for id := range held {
-		out[id] = true
+// seeStatusesBefore takes in, the first time a verb replaces a monster
+// sheet, what it held before as already seen: that is the "before"
+// [Manager.landStatusChanges] compares with.
+func (s *writeScope) seeStatusesBefore(id encounter.MemberID, before *monster.Data) {
+	if _, known := s.statusSeen[id]; !known {
+		if held, ok := statusCopies(before.Statuses); ok {
+			s.noteStatusSeen(id, held)
+		}
 	}
-	return out
 }
 
-// landStatusChanges lands, for each monster sheet this verb wrote, what changed
-// on it since the creature was last told. It never fails the verb.
 func (m *Manager) landStatusChanges(ctx context.Context, scope *writeScope) {
-	ids := make([]encounter.MemberID, 0, len(scope.npcConditionsStored))
-	for id := range scope.npcConditionsStored {
+	ids := make([]encounter.MemberID, 0, len(scope.npcSheetsReplaced))
+	for id := range scope.npcSheetsReplaced {
 		ids = append(ids, id)
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
@@ -111,30 +104,26 @@ func (m *Manager) landStatusChanges(ctx context.Context, scope *writeScope) {
 		if !found {
 			continue
 		}
-		now, ok := heldFacts(sheet.Conditions)
+		now, ok := heldNow(sheet)
 		if !ok {
 			continue
 		}
-		seen, known := scope.statusSeen[id]
-		if !known {
-			before, ok := heldFacts(scope.npcConditionsStored[id])
-			if !ok {
-				continue
-			}
-			seen = idsOf(before)
-		}
+		// What it held before this verb was taken in as seen when the verb
+		// first replaced its sheet ([writeScope.seeStatusesBefore]); a sheet
+		// whose holdings could not be read then is compared with nothing.
+		seen := scope.statusSeen[id]
 		var changes []encounter.StatusChange
-		for status, giver := range now {
-			if !seen[status] {
-				changes = append(changes, encounter.StatusChange{ID: status, Giver: m.perceivedGiver(scope, id, giver)})
+		for _, key := range heldKeys(now) {
+			if _, told := seen[key]; !told {
+				changes = append(changes, encounter.StatusChange{ID: now[key].id, Giver: m.perceivedGiver(scope, id, now[key].giver)})
 			}
 		}
-		for status := range seen {
-			if _, still := now[status]; !still {
-				changes = append(changes, encounter.StatusChange{ID: status, Ended: true})
+		for _, key := range heldKeys(seen) {
+			if _, still := now[key]; !still {
+				changes = append(changes, encounter.StatusChange{ID: seen[key].id, Ended: true})
 			}
 		}
-		scope.noteStatusSeen(id, idsOf(now))
+		scope.noteStatusSeen(id, now)
 		if len(changes) == 0 {
 			continue
 		}
@@ -149,23 +138,34 @@ func (m *Manager) landStatusChanges(ctx context.Context, scope *writeScope) {
 // statuses a landing's answers made due were given: they land no moment in this
 // verb (the loop guard: one pass per verb).
 func (m *Manager) absorbStatusChanges(scope *writeScope) {
-	for id := range scope.npcConditionsStored {
+	for id := range scope.npcSheetsReplaced {
 		sheet, found := npcSheet(scope.data, string(id))
 		if !found {
 			continue
 		}
-		if now, ok := heldFacts(sheet.Conditions); ok {
-			scope.noteStatusSeen(id, idsOf(now))
+		if now, ok := heldNow(sheet); ok {
+			scope.noteStatusSeen(id, now)
 		}
 	}
 }
 
-// noteStatusSeen records the held list a creature has been told of.
-func (s *writeScope) noteStatusSeen(id encounter.MemberID, held map[string]bool) {
+// noteStatusSeen records the holdings a creature has been told of.
+func (s *writeScope) noteStatusSeen(id encounter.MemberID, held map[string]heldCopy) {
 	if s.statusSeen == nil {
-		s.statusSeen = map[encounter.MemberID]map[string]bool{}
+		s.statusSeen = map[encounter.MemberID]map[string]heldCopy{}
 	}
 	s.statusSeen[id] = held
+}
+
+// heldKeys is held's keys in order, so the changes a creature is told are
+// built the same way every run.
+func heldKeys(held map[string]heldCopy) []string {
+	keys := make([]string, 0, len(held))
+	for key := range held {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 // perceivedGiver is the giver a moment names to a creature: the member who gave

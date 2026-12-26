@@ -55,10 +55,10 @@ func newToolScene(t *testing.T, atTheGate bool, lock string) *toolScene {
 	})
 	chars := newFakeCharacters(alice, talkingFighter("bob"), castingCleric())
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	sessions := newFakeSessions()
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d,
-		TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: chars,
+		TurnDriver: session.Pass{}, Sessions: sessions, Encounters: newFakeEncounters(), Characters: chars,
 	})
 	require.NoError(t, err)
 	raw, err := os.ReadFile(toolSitePath)
@@ -77,10 +77,11 @@ func newToolScene(t *testing.T, atTheGate bool, lock string) *toolScene {
 	}
 	compiled, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(text)})
 	require.NoError(t, err)
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "tool-site", Dungeon: &compiled, Party: []string{"alice", "bob", "cleric"},
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, chars, sessions, "sess")
 	return s
 }
 
