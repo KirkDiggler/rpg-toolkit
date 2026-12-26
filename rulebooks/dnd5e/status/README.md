@@ -903,3 +903,6 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   through as it is (`ErrNotInGame`, "no status called … on the world's
   list"); a status that does not read keeps its "cannot tell" words and
   CodeInvalidArgument.
+- `contributions.HeldCondition` is `contributions.HeldStatus`, and
+  `MemberHeld.Conditions` is `MemberHeld.Statuses`: what a frame lists a
+  member holding is its statuses.

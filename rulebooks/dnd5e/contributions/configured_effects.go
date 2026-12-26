@@ -25,7 +25,7 @@ type ConfiguredOutput struct {
 // Origin describes the source, not the member, address or application identity.
 type HeldEffectDetail struct {
 	MemberID      string
-	Held          HeldCondition
+	Held          HeldStatus
 	ApplicationID string
 	DisplayName   string
 	OriginRef     core.Ref
@@ -35,7 +35,7 @@ type HeldEffectDetail struct {
 
 type heldDetailKey struct {
 	member string
-	held   HeldCondition
+	held   HeldStatus
 }
 
 func (f Frame) validateHeldEffects() error {
