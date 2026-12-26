@@ -243,3 +243,19 @@ func TestAStatesStatusIsRefused(t *testing.T) {
 		}
 	})
 }
+
+// WHAT THE GIVING NAMES RIDES TO THE HOST (rpg-project#1932): a state's grant
+// that fills the status's `place` hands it over on the due giving, as
+// written, and the giving handed out shares no map with the encounter's.
+func TestAStatesDueStatusCarriesItsPlace(t *testing.T) {
+	g := ssGrant(WhoTheOneNamed)
+	g.With = map[string]any{"place": "region-cells"}
+	enc := soHall(t, everyoneSeesTheWholeMap{}, soGuardIn(t, map[string][]Consequence{"wary": {{ApplyStatus: &g}}}))
+	g.With["place"] = "changed after setup"
+
+	soClaim(t, enc, false)
+
+	due := enc.TakeDueStatuses()
+	require.Len(t, due, 1)
+	require.Equal(t, map[string]any{"place": "region-cells"}, due[0].Status.Grant.With, "the place as the site wrote it")
+}

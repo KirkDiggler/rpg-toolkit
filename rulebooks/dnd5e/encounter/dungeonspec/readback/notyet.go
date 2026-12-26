@@ -43,7 +43,7 @@ var saidKeys = map[string][]string{
 	"checkApproach":      {"ability", "tool", "dc", "key"},
 	"optionRow":          {"say", "loudness", "fact", "give", "take", "tells", "relocate", "apply_status", "activity", "weight"},
 	"relocate":           {"to", "words", "rounds"},
-	"applyStatus":        {"status", "to", "until", "with"},
+	"applyStatus":        {"status", "to", "until", "place"},
 	"statusUntil":        {"rounds"},
 	"activity":           {"ref", "cycles"},
 	"post":               {"door", "at", "against", "pass"},

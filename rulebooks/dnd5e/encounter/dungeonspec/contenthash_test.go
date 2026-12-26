@@ -152,9 +152,11 @@ import (
 //
 // Names-only EDIT (rpg-project#1932): the castle's five statuses leave the
 // site for the world's list, the compile names each by id with its paths, and
-// the march's giving carries `with: { region: region-cells }`.
-// Old: defa2979d048a6faa1f8a3c333cafe731f20b0f97ab6e0ada7b6d7cc6cb76603.
-const castleContentHash = "4dc62743beeb97e6f786305c3c33d00bc00712992bbe1669f10c40b3057040d7"
+// the march's giving names `place: region-cells`, carried as {place: …}.
+// Old: defa2979d048a6faa1f8a3c333cafe731f20b0f97ab6e0ada7b6d7cc6cb76603
+// (and 4dc62743… on the trial branch, when the giving wrote a general
+// `with: { region: … }`).
+const castleContentHash = "733b44a28fb303cb3935d1425ef3293a4ac54ca8e37ea68499ac91bd4a188828"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

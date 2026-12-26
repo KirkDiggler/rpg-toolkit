@@ -174,13 +174,10 @@ type OnSpec struct {
 }
 
 // GameGiveSpec is what an effect gives: a status by its id (the world's or
-// the rulebook's, which the host checks, statuses.go), and what the giving
-// fills the status's holes with.
+// the rulebook's, which the host checks, statuses.go). It takes no `place`:
+// in a game, a place is one of the game's own (`places:`).
 type GameGiveSpec struct {
 	Status string `yaml:"status" json:"status"`
-	// With is what this giving fills the status's holes with, by name
-	// without the "$" ([encounter.StatusGrant.With]). Nil fills nothing.
-	With map[string]any `yaml:"with,omitempty" json:"with,omitempty"`
 }
 
 // WinnerSpec says which total wins, and of which place it is read: exactly one
@@ -230,14 +227,10 @@ type CompiledEffect struct {
 	Give   *CompiledGive `json:"give,omitempty"`
 }
 
-// CompiledGive is the status an effect gives, by its id, and what the
-// giving fills its holes with. It carries nothing of the status: its words
-// are the world's.
+// CompiledGive is the status an effect gives, by its id. It carries nothing
+// of the status: its words are the world's.
 type CompiledGive struct {
 	Status string `json:"status"`
-	// With is [GameGiveSpec.With], carried unread for the host to hand the
-	// rules with the id ([encounter.StatusGrant.With]). Nil fills nothing.
-	With map[string]any `json:"with,omitempty"`
 }
 
 // isWritten is whether the game carries any key of the written form.
@@ -272,7 +265,7 @@ func writtenGameOf(g GameSpec) *CompiledWrittenGame {
 	for _, e := range g.On {
 		c := CompiledEffect{Moment: e.Moment, Move: e.Move, To: e.To, When: cloneTests(e.When)}
 		if e.Give != nil {
-			c.Give = &CompiledGive{Status: e.Give.Status, With: plainWith(e.Give.With)}
+			c.Give = &CompiledGive{Status: e.Give.Status}
 		}
 		out.On = append(out.On, c)
 	}

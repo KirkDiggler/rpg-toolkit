@@ -90,7 +90,7 @@ func TestDungeonspec_TheRootStatusesIsRefusedByName(t *testing.T) {
 	_, err := dungeonspec.Load([]byte(source))
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "`statuses` is not a site's: a status's words live once, in the world's list.")
-	require.Contains(t, err.Error(), "what a giving fills in goes on the giving as `with:`")
+	require.Contains(t, err.Error(), "goes on the giving as `place: <region>`")
 }
 
 // untilRoundsSentence is the engine's own sentence for a rounds out of range.
@@ -111,7 +111,7 @@ func TestDungeonspec_AStatusIsRefusedWhereItIsWrong(t *testing.T) {
 		"an unknown receiver": {vaultApply, "                apply_status: { status: rested, to: the_taken }\n",
 			asked + ".apply_status.to", `"the_taken" is not who can receive a status: write ` + "`to:` as " + receiverWords},
 		"another key": {vaultApply, "                apply_status: { status: rested, to: speaker, for: ever }\n",
-			asked + ".apply_status.for", "apply_status takes `status`, `to`, `until` and `with`, not `for`"},
+			asked + ".apply_status.for", "apply_status takes `status`, `to`, `until` and `place`, not `for`"},
 		"until a scalar": {vaultApply, "                apply_status: { status: rested, to: speaker, until: 3 }\n",
 			asked + ".apply_status.until", "until is a mapping: write until: { rounds: 3 }"},
 		"until empty": {vaultApply, "                apply_status: { status: rested, to: speaker, until: {} }\n",
@@ -135,12 +135,18 @@ func TestDungeonspec_AStatusIsRefusedWhereItIsWrong(t *testing.T) {
 			asked + ".apply_status.to", "apply_status's `to` is one word, not a list or a mapping"},
 		"a null receiver": {vaultApply, "                apply_status: { status: rested, to: ~ }\n",
 			asked + ".apply_status.to", "apply_status names who receives it: write `to:` as " + receiverWords},
-		"a with holding NaN": {vaultApply, "                apply_status: { status: rested, to: speaker, with: { dc: .nan } }\n",
-			asked + ".apply_status.with.dc", "the value NaN cannot be written: `with` holds only text, whole numbers, yes/no, and lists and maps of those"},
-		"a with holding infinity deep": {vaultApply, "                apply_status: { status: rested, to: speaker, with: { at: [ { far: .inf } ] } }\n",
-			asked + ".apply_status.with.at[0].far", "the value +Inf cannot be written: `with` holds only text, whole numbers, yes/no, and lists and maps of those"},
-		"a with naming a blank hole": {vaultApply, "                apply_status: { status: rested, to: speaker, with: { \"\": 1 } }\n",
-			asked + ".apply_status.with", "`with` names a hole with a blank name"},
+		"a place that is no region, near one": {vaultApply, "                apply_status: { status: rested, to: speaker, place: room-1-regoin }\n",
+			asked + ".apply_status.place", `"room-1-regoin" is not a region of this site: the nearest regions are room-1-region`},
+		"a place that is no region, near none": {vaultApply, "                apply_status: { status: rested, to: speaker, place: crypt }\n",
+			asked + ".apply_status.place", `"crypt" is not a region of this site: its regions are room-1-region`},
+		"a blank place": {vaultApply, "                apply_status: { status: rested, to: speaker, place: \"\" }\n",
+			asked + ".apply_status.place", "a giving's `place` names the region its holder is set down in: write place: <region>, a region of this site"},
+		"a null place": {vaultApply, "                apply_status: { status: rested, to: speaker, place: ~ }\n",
+			asked + ".apply_status.place", "a giving's `place` names the region its holder is set down in: write place: <region>, a region of this site"},
+		"a list of places": {vaultApply, "                apply_status: { status: rested, to: speaker, place: [room-1-region] }\n",
+			asked + ".apply_status.place", "apply_status's `place` is one word, not a list or a mapping"},
+		"the general with": {vaultApply, "                apply_status: { status: rested, to: speaker, with: { place: room-1-region } }\n",
+			asked + ".apply_status.with", "apply_status takes `status`, `to`, `until` and `place`, not `with`"},
 		"a status beside another grant": {vaultApply, vaultApply + "                tells: vault-map\n",
 			asked, "a row grants one thing: `give`, `tells`, `relocate`, `apply_status`, `open_area` or `close_area`, not two"},
 	} {
@@ -297,12 +303,14 @@ func TestDungeonspec_UntilRoundTripsThroughYAML(t *testing.T) {
 	require.NotContains(t, string(out), "until")
 }
 
-// WHAT A GIVING FILLS IN RIDES ON THE GIVING (rpg-project#1932): the march's
-// status is the world's and cannot know this site's cells, so the row that
-// gives it names them as `with`, carried onto the grant unread.
-const marchApply = "                apply_status: { status: marched-to-the-cells, to: speaker, with: { region: region-cells } }\n"
+// A GIVING NAMES THE PLACE ITS STATUS SETS ITS HOLDER DOWN IN
+// (rpg-project#1932): the status is the world's and cannot know this site's
+// regions, so the row that gives it names one as `place`, checked to be a
+// region and carried onto the grant as its `with`, {place: <region>}, unread.
+// Whether the status needs a place is the rules', not the compiler's.
+const marchApply = "                apply_status: { status: marched-to-the-cells, to: speaker, place: room-1-region }\n"
 
-func TestDungeonspec_AGivingsWithCompilesOntoTheGrant(t *testing.T) {
+func TestDungeonspec_AGivingsPlaceCompilesOntoTheGrant(t *testing.T) {
 	c := loadSource(t, vaultWithAStatus(t, vaultApply, marchApply))
 	var carried int
 	for _, o := range monsterNamed(t, c, "captain").Options {
@@ -311,39 +319,39 @@ func TestDungeonspec_AGivingsWithCompilesOntoTheGrant(t *testing.T) {
 				continue
 			}
 			carried++
-			require.Equal(t, encounter.StatusGrant{ID: "marched-to-the-cells", To: "speaker", With: map[string]any{"region": "region-cells"}},
+			require.Equal(t, encounter.StatusGrant{ID: "marched-to-the-cells", To: "speaker", With: map[string]any{"place": "room-1-region"}},
 				*g.Consequence.ApplyStatus)
 		}
 	}
 	require.Equal(t, 1, carried, "the march is carried by the row that gives it")
 	bare := loadSource(t, vaultWithAStatus(t, vaultApply, vaultApply))
-	require.Nil(t, monsterNamed(t, bare, "captain").Options[0].Grants[0].Consequence.ApplyStatus.With, "a row with no `with` fills nothing")
+	require.Nil(t, monsterNamed(t, bare, "captain").Options[0].Grants[0].Consequence.ApplyStatus.With,
+		"a row with no place fills nothing, and compiles: whether the status needs one is the rules'")
 }
 
-// A WITH ROUND-TRIPS THROUGH YAML: a studio save writes it back as written.
-func TestDungeonspec_WithRoundTripsThroughYAML(t *testing.T) {
+// A PLACE ROUND-TRIPS THROUGH YAML: a studio save writes it back as written,
+// and a giving with none writes none.
+func TestDungeonspec_APlaceRoundTripsThroughYAML(t *testing.T) {
 	var spec dungeonspec.ApplyStatusSpec
-	require.NoError(t, yaml.Unmarshal([]byte("{ status: marched, to: speaker, with: { region: region-cells, words: [a, b] } }"), &spec))
-	require.Equal(t, map[string]any{"region": "region-cells", "words": []any{"a", "b"}}, spec.With)
+	require.NoError(t, yaml.Unmarshal([]byte("{ status: marched, to: speaker, place: region-cells }"), &spec))
+	require.Equal(t, "region-cells", spec.Place)
 	out, err := yaml.Marshal(spec)
 	require.NoError(t, err)
 	var again dungeonspec.ApplyStatusSpec
 	require.NoError(t, yaml.Unmarshal(out, &again))
-	require.Equal(t, spec.With, again.With)
+	require.Equal(t, "region-cells", again.Place)
+
+	var bare dungeonspec.ApplyStatusSpec
+	require.NoError(t, yaml.Unmarshal([]byte("{ status: marched, to: speaker }"), &bare))
+	out, err = yaml.Marshal(bare)
+	require.NoError(t, err)
+	require.NotContains(t, string(out), "place")
 }
 
-// A WITH THAT IS NOT A MAPPING IS REFUSED where it is written.
-func TestDungeonspec_AWithThatIsNotAMappingIsRefused(t *testing.T) {
-	_, err := dungeonspec.Load([]byte(vaultWithAStatus(t, vaultApply, "                apply_status: { status: rested, to: speaker, with: [region-cells] }\n")))
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "apply_status's `with` is a mapping of a status's holes to what fills them")
-}
-
-func TestTheContentHashNamesWhatAGivingFillsIn(t *testing.T) {
+func TestTheContentHashNamesTheGivingsPlace(t *testing.T) {
 	t.Parallel()
 	source := vaultWithAStatus(t, vaultApply, marchApply)
 	h := contentHashOf(t, source)
 	require.Equal(t, h, contentHashOf(t, source), "two compiles of one file")
-	require.NotEqual(t, h, contentHashOf(t, hashEdited(t, source, "region: region-cells", "region: region-chapel")), "what it fills in")
-	require.NotEqual(t, h, contentHashOf(t, hashEdited(t, source, ", with: { region: region-cells }", "")), "no with at all")
+	require.NotEqual(t, h, contentHashOf(t, hashEdited(t, source, ", place: room-1-region", "")), "no place at all")
 }

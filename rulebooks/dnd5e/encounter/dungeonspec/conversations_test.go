@@ -52,6 +52,23 @@ const welcome = `  welcome:
             apply_status: { status: welcomed, to: speaker }
 `
 
+// TestALinesPlaceIsJudgedAtItsOwnPath (rpg-project#1932): a line written
+// once in a conversation names its status's place where the author wrote
+// it; a region of the site rides onto the copy's grant, and one that is not
+// is refused at the conversation's path, not the option it is copied into.
+func (s *ConversationsSuite) TestALinesPlaceIsJudgedAtItsOwnPath() {
+	placed := func(region string) string {
+		return s.hailWith(strings.Replace(welcome, "to: speaker }", "to: speaker, place: "+region+" }", 1), "          - use: welcome\n")
+	}
+	got, err := dungeonspec.Load([]byte(placed("region-hall")))
+	s.Require().NoError(err)
+	s.Require().NotEmpty(got.Monsters)
+	s.Equal(map[string]any{"place": "region-hall"}, got.Monsters[0].Options[0].Grants[0].Consequence.ApplyStatus.With)
+
+	requireExactDefect(s.T(), refusals(s.T(), placed("region-hal")), "conversations.welcome.lines[0].success[0].apply_status.place",
+		`"region-hal" is not a region of this site: the nearest regions are region-hall`)
+}
+
 // TestALineGivingAStatusCompilesAsItsCopy: a used line carries every row
 // kind an option carries, apply_status included.
 func (s *ConversationsSuite) TestALineGivingAStatusCompilesAsItsCopy() {

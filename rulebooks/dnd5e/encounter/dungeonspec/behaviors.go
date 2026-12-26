@@ -821,7 +821,7 @@ func stateOutcomesOf(
 		return nil
 	}
 	out := make(map[string][]encounter.Consequence, len(definition.Outcomes))
-	const gives = "a state's consequence is `give: { topic, to: itself, about: the_one_named }`, `apply_status: { status, to, until, with }`, `open_area: <area>` or `close_area: <area>`"
+	const gives = "a state's consequence is `give: { topic, to: itself, about: the_one_named }`, `apply_status: { status, to, until, place }`, `open_area: <area>` or `close_area: <area>`"
 	for _, state := range sortedKeys(definition.Outcomes) {
 		at := "behaviorDefinitions." + key + ".outcomes." + state
 		if _, declared := recipe.States[state]; !declared {
@@ -955,7 +955,7 @@ func stateOutcomesOf(
 // stateStatusOf judges a state's `apply_status:` at its own path
 // (rpg-project#989) as a row's is judged ([grammar.applyStatus]), but for the
 // words a state may say: `status` an id (whether the world has it is the
-// host's to check, statuses.go), `with` what JSON can write, `to` a word of
+// host's to check, statuses.go), `to` a word of
 // [encounter.WhoInStateApplyStatusTo], `until` a number of rounds in range,
 // and, as for a note, every beat entering the state naming someone. It returns
 // the spec when it is sound.
@@ -969,18 +969,20 @@ func stateStatusOf(
 		return a, false
 	}
 	for _, key := range a.others {
-		fail(at+"."+key, fmt.Sprintf("apply_status takes `status`, `to`, `until` and `with`, not `%s`", key))
+		fail(at+"."+key, fmt.Sprintf("apply_status takes `status`, `to`, `until` and `place`, not `%s`", key))
 	}
 	if a.Until != nil {
 		(&grammar{add: fail}).until(at+".until", a.Until)
 	}
-	withDefects(at+".with", a.With, fail)
 	for _, key := range a.notWords {
 		fail(at+"."+key, fmt.Sprintf("apply_status's `%s` is one word, not a list or a mapping", key))
 	}
 	if len(a.notWords) > 0 {
 		return a, false
 	}
+	// The region a `place` names is judged with the site's regions
+	// ([statePlaceRegions]); a definition alone knows none.
+	placeDefects(at+".place", a, nil, fail)
 	if a.Status == "" {
 		fail(at+".status", "apply_status names the status given: write `status: <id>`, the id of a status of the world's list or the rulebook's")
 	}
@@ -1185,6 +1187,23 @@ func unknownGuardWordSentence(word string) string {
 	}
 
 	return out
+}
+
+// statePlaceRegions refuses a state's `apply_status` whose `place` is not a
+// region of the site (rpg-project#1932), at its path, naming the nearest
+// regions: the region check [stateStatusOf] leaves to the site, which knows
+// its regions. A blank `place` is [stateStatusOf]'s, refused there once.
+func statePlaceRegions(s *SingleRoomSpec, regions map[string]bool, add errSink) {
+	for _, id := range sortedKeys(s.BehaviorDefinitions) {
+		def := s.BehaviorDefinitions[id]
+		for _, state := range sortedKeys(def.Outcomes) {
+			for i, c := range def.Outcomes[state] {
+				if a := c.ApplyStatus; a != nil && !a.blankPlace && len(a.notWords) == 0 {
+					placeDefects(fmt.Sprintf("behaviorDefinitions.%s.outcomes.%s[%d].apply_status.place", id, state, i), *a, regions, add)
+				}
+			}
+		}
+	}
 }
 
 // behaviorStatusNames records every status the site's behaviour

@@ -617,7 +617,6 @@ func (c *writtenCheck) effects() {
 			c.add(at+".give.status", "`give` names the status given: write `status: <id>`, the id of a status of the world's list or the rulebook's")
 		default:
 			c.statuses.name(at+".give.status", g.Status)
-			withDefects(at+".give.with", g.With, c.add)
 		}
 	}
 }

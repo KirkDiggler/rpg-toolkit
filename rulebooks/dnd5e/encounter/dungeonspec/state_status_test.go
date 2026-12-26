@@ -20,6 +20,10 @@ import (
 const (
 	stateStatusID = "marched-to-the-cells"
 
+	// outcomesRegion is the outcomes site's one region, a place a state's
+	// giving may name.
+	outcomesRegion = "room-1-region"
+
 	// stateStatusWords is how a refusal lists who a state's status can be given
 	// to: the table's words at `state.apply_status.to`, each with its label.
 	stateStatusWords = "`the_one_named`, the one the beat names, or `party_in_sight`, the party of the one the beat names that it sees, " +
@@ -53,12 +57,14 @@ func TestDungeonspec_AStatesStatusCompilesOntoTheCreatureWhoseBodyRunsIt(t *test
 		"the site names it once, at the state's giving")
 }
 
-// A state's giving fills in what the status needs of this site, as a row's does.
-func TestDungeonspec_AStatesStatusCarriesItsWith(t *testing.T) {
+// A state's giving names the place its status sets its holder down in, as a
+// row's does (rpg-project#1932): a region of the site, carried as the
+// grant's `with`.
+func TestDungeonspec_AStatesStatusCarriesItsPlace(t *testing.T) {
 	compiled := loadSource(t, stateStatusSite(outcomesStates,
-		stateStatusGive("status: "+stateStatusID+", to: the_one_named, with: { region: region-cells }")))
+		stateStatusGive("status: "+stateStatusID+", to: the_one_named, place: "+outcomesRegion)))
 	got := monsterNamed(t, compiled, "goblin-1").Outcomes["back-to-gate"][0].ApplyStatus
-	require.Equal(t, map[string]any{"region": "region-cells"}, got.With)
+	require.Equal(t, map[string]any{"place": outcomesRegion}, got.With)
 }
 
 func TestDungeonspec_AStatesStatusMayLastARun(t *testing.T) {
@@ -76,9 +82,14 @@ func TestDungeonspec_AStatesStatusIsRefusedWhereItIsWrong(t *testing.T) {
 	timed := strings.Replace(outcomesStates, "on: heard\n              when: { fact: { name: heard.claim, op: eq, value: failed } }", "on: time", 1)
 	cases := []struct{ name, states, outcomes, path, sentence string }{
 		{
-			name: "a with JSON cannot write", states: outcomesStates,
-			outcomes: stateStatusGive("status: " + stateStatusID + ", to: the_one_named, with: { dc: .inf }"), path: at + ".apply_status.with.dc",
-			sentence: "the value +Inf cannot be written",
+			name: "a place that is no region", states: outcomesStates,
+			outcomes: stateStatusGive("status: " + stateStatusID + ", to: the_one_named, place: " + outcomesRegion + "x"), path: at + ".apply_status.place",
+			sentence: `"` + outcomesRegion + `x" is not a region of this site: the nearest regions are ` + outcomesRegion,
+		},
+		{
+			name: "a blank place", states: outcomesStates,
+			outcomes: stateStatusGive("status: " + stateStatusID + ", to: the_one_named, place: ~"), path: at + ".apply_status.place",
+			sentence: "a giving's `place` names the region its holder is set down in: write place: <region>, a region of this site",
 		},
 		{
 			name: "no status written", states: outcomesStates,
@@ -119,7 +130,7 @@ func TestDungeonspec_AStatesStatusIsRefusedWhereItIsWrong(t *testing.T) {
 		{
 			name: "no kind", states: outcomesStates,
 			outcomes: "    outcomes:\n      back-to-gate:\n        - {}\n", path: at,
-			sentence: "a state's consequence is `give: { topic, to: itself, about: the_one_named }`, `apply_status: { status, to, until, with }`, `open_area: <area>` or `close_area: <area>`",
+			sentence: "a state's consequence is `give: { topic, to: itself, about: the_one_named }`, `apply_status: { status, to, until, place }`, `open_area: <area>` or `close_area: <area>`",
 		},
 	}
 	for _, tc := range cases {

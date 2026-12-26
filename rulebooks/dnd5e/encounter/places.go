@@ -62,11 +62,6 @@ type PlaceInput struct {
 	// UntilRounds is how many rounds the place stands once open, counted by
 	// the host; zero for no count of its own.
 	UntilRounds int
-	// With is what the place's giving fills its status's holes with, by
-	// name without the "$" ([StatusGrant.With]): written on the area, since
-	// the status's own words are the world's. Carried unread; the host hands
-	// it to the rules when it gives the place its status. Nil fills nothing.
-	With map[string]any
 }
 
 // PlaceData is the persistent representation of a [PlaceInput], with its
@@ -79,7 +74,6 @@ type PlaceData struct {
 	Ref         string         `json:"ref"`
 	Opens       PlaceOpens     `json:"opens"`
 	UntilRounds int            `json:"until_rounds,omitempty"`
-	With        map[string]any `json:"with,omitempty"`
 }
 
 // PlaceChange is a place a row or a state opens or closes: returned to the
@@ -128,9 +122,6 @@ func (f *field) compilePlaces(places []PlaceInput) error {
 		case len(p.Cells) == 0:
 			return fmt.Errorf("place %q has no cells: %w", p.ID, ErrNoPlace)
 		}
-		if why := StatusWithRefusal(p.With); why != "" {
-			return fmt.Errorf("place %q: %s: %w", p.ID, why, ErrNoPlace)
-		}
 		if _, err := core.ParseString(p.Ref); err != nil {
 			return fmt.Errorf("place %q ref %q: %v: %w", p.ID, p.Ref, err, ErrNoPlace)
 		}
@@ -147,7 +138,6 @@ func (f *field) compilePlaces(places []PlaceInput) error {
 		}
 		kept := p
 		kept.Cells = slices.Clone(p.Cells)
-		kept.With = cloneWith(p.With)
 		f.places = append(f.places, kept)
 		f.placeCells[p.ID] = canonicalCells(cells)
 	}
@@ -197,7 +187,7 @@ func placesData(places []PlaceInput) []PlaceData {
 		for j, c := range p.Cells {
 			cells[j] = PositionData{X: c.X, Y: c.Y}
 		}
-		out[i] = PlaceData{ID: p.ID, Name: p.Name, Cells: cells, Holds: p.Holds, Ref: p.Ref, Opens: p.Opens, UntilRounds: p.UntilRounds, With: cloneWith(p.With)}
+		out[i] = PlaceData{ID: p.ID, Name: p.Name, Cells: cells, Holds: p.Holds, Ref: p.Ref, Opens: p.Opens, UntilRounds: p.UntilRounds}
 	}
 	return out
 }
@@ -213,7 +203,7 @@ func placesFromData(data []PlaceData) []PlaceInput {
 		for j, c := range d.Cells {
 			cells[j] = spatial.Position{X: c.X, Y: c.Y}
 		}
-		out[i] = PlaceInput{ID: d.ID, Name: d.Name, Cells: cells, Holds: d.Holds, Ref: d.Ref, Opens: d.Opens, UntilRounds: d.UntilRounds, With: cloneWith(d.With)}
+		out[i] = PlaceInput{ID: d.ID, Name: d.Name, Cells: cells, Holds: d.Holds, Ref: d.Ref, Opens: d.Opens, UntilRounds: d.UntilRounds}
 	}
 	return out
 }
@@ -226,7 +216,6 @@ func (e *Encounter) Place(id string) (PlaceInput, bool) {
 		return PlaceInput{}, false
 	}
 	p.Cells = slices.Clone(p.Cells)
-	p.With = cloneWith(p.With)
 	return p, true
 }
 

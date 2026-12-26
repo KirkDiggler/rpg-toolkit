@@ -74,12 +74,14 @@ type StatusGrant struct {
 	Until *StatusUntil `json:"until,omitzero"`
 
 	// With is what the giving fills the status's holes with, by name
-	// without the "$" (rpg-project#1932): a relocate's target region,
-	// Command's word. It is written where the status is given, because a
-	// status's own words live once in the world's list and cannot know the
-	// site it is given in. The encounter carries it unread (C1) and the
-	// host hands it to the rules with the status's id. Nil fills nothing. A
-	// blank name is refused; every value is one JSON can write.
+	// without the "$" (rpg-project#1932). A site fills one hole today,
+	// `place`: the region a relocating status sets its holder down in,
+	// written where the status is given because a status's own words live
+	// once in the world's list and cannot know the site it is given in
+	// (dungeonspec checks the region). The encounter carries it unread (C1)
+	// and the host hands it to the rules with the status's id; whether the
+	// status needs a hole filled is the rules'. Nil fills nothing. A blank
+	// name is refused; every value is one JSON can write.
 	With map[string]any `json:"with,omitempty"`
 }
 
