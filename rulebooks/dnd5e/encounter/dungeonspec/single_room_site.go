@@ -324,14 +324,12 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	g.partySharing(s.Party)
 	behaviorSourceValues(s, add)
 	topicGuards(s, add)
-	statusGuards(s, add)
+	behaviorStatusNames(s, s.named)
 	topicValueRefusals(s, add)
 	g.factionOrders()
-	// THE DECLARED STATUS IDS, ASKED SILENTLY HERE: a row's `status:` is judged
-	// against them in the loops just below, and the defects of the statuses
-	// themselves stay reported once, where they always were, further down.
-	g.statusIDs = statusesDeclared(s.Statuses, s.rulebookStatuses, func(string, string) {})
-	g.rulebookStatuses = s.rulebookStatuses
+	// EVERY STATUS A ROW GIVES OR READS IS RECORDED AS NAMED (statuses.go):
+	// the host checks the ids against the world's list.
+	g.named = s.named
 	g.tools = s.tools
 	g.itemNames = s.itemNames
 	for _, id := range sortedKeys(s.BehaviorDefinitions) {
@@ -365,8 +363,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	things := &heldThings{props: roomProps(gp), arrives: propsThatArrive(gp), by: map[string]string{}}
 	g.intelIDs, g.regionIDs = declared, regionIDsOf(s)
 	g.areaIDs = areaIDsIn(roomAreaWords(s.Areas))
-	g.statusIDs = statusesDeclared(s.Statuses, s.rulebookStatuses, add)
-	items := customItemsDeclared(s.CustomItems, g.statusIDs, add)
+	items := customItemsDeclared(s.CustomItems, s.named, add)
 	for i, m := range g.members.all {
 		// EVERY MEMBER HERE IS A MONSTER, and the kind says so rather than
 		// being read back off the ref: [monsterValues] already refuses a ref

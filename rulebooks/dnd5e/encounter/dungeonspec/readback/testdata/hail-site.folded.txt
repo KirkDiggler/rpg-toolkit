@@ -11,9 +11,10 @@ THE PLACE
         footprints and 0 arrangements. Their positions and shapes are not said one by one. [room.room.walls]
     - The party starts at q 0, r 6, in Hall (region-hall). [room.room.partyStart]
     - The party's sharing is not set, so it is shared view, the default. [(engine rule)]
-    - The status `welcomed`, named “Welcomed”, is a status effect a line's row can give. What it changes and
-        what ends it are written in its own words under `statuses.welcomed`, and the rules judge them when it
-        is given. [statuses.welcomed]
+    - The status `welcomed` is named by this site at
+        `room.room.monsterBindings.porter.options[0].success[0].apply_status.status`; the world's list holds
+        its words, and the host checks that the world has it before the site is launched.
+        [room.room.monsterBindings.porter .options[0].success[0].apply_status.status]
 
   Where the places join
     - Hall (region-hall) joins no other region: no door, open floor or passage leads from Hall to another
@@ -39,7 +40,7 @@ CREATURES
         at `speak`]
     - “We're expected.” (`guest`), said to the guard; plain: rolls nothing, cannot be missed, free
         [.options[0]]
-      - When said: the guard answers “In you go.”, at `speak`; gives the speaker the status “Welcomed”
+      - When said: the guard answers “In you go.”, at `speak`; gives the speaker the status `welcomed`
           [.success[0].apply_status]
 
 ROUTINES

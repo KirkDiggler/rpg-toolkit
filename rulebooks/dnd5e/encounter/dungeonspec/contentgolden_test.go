@@ -118,10 +118,9 @@ type contentGolden struct {
 	// byte-identically.
 	Templates map[string]dungeonspec.TemplateSpec `json:"templates,omitempty"`
 
-	// Statuses are the site's listed statuses, the one copy every grant names
-	// by id: without them, a status block moving off the grants would show up
-	// in no golden at all.
-	Statuses map[string]json.RawMessage `json:"statuses,omitempty"`
+	// Statuses are the statuses the site names, each with its paths: the
+	// ids a host checks against the world's list (rpg-project#1932).
+	Statuses []dungeonspec.NamedStatus `json:"statuses,omitempty"`
 }
 
 // goldenDoor is one compiled door in the committed picture: what it is

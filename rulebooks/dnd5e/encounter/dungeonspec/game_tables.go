@@ -148,7 +148,7 @@ type CompiledTableSeat struct {
 // number being sane is skipped when that number is not.
 func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 	for _, id := range sortedKeys(s.Games) {
-		gameValues(id, s.Games[id], g.statusIDs, add)
+		gameValues(id, s.Games[id], g.named, add)
 	}
 
 	tableAt := map[string]int{}
@@ -216,7 +216,7 @@ func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 }
 
 // gameValues judges one authored game.
-func gameValues(id string, game GameSpec, statusIDs map[string]bool, add errSink) {
+func gameValues(id string, game GameSpec, named nameSink, add errSink) {
 	p := "games." + id
 	retiredGameWords(p, game, add)
 	if game.Ways.Kind != 0 {
@@ -225,7 +225,7 @@ func gameValues(id string, game GameSpec, statusIDs map[string]bool, add errSink
 	if game.Name == "" {
 		add(p+".name", "a game needs a name: the words a player sees")
 	}
-	writtenGameValues(p, game, statusIDs, add)
+	writtenGameValues(p, game, named, add)
 }
 
 // gameTablesOf compiles the authored tables, nil for none. Each table folds

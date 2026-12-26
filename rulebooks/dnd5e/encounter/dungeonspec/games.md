@@ -235,7 +235,7 @@ names the move; `steps_ended` names none.
 | `move` | The move it hangs on. | A move id of the game. On `steps_ended` it is left out. | `` `steps_ended` is not a moment of a move: leave `move:` out `` |
 | `to` | **Required.** Who it is for. | `the_player` or `everyone_in`. On `steps_ended` it is `everyone_in`, each player in when the steps ended. | `` "x" is not who an effect is for: write `to: the_player` or `to: everyone_in` ``; `` `steps_ended` names no player: write `to: everyone_in`, not "the_player" `` |
 | `when` | The effect applies only while every test holds when its moment comes. | A list of score tests, `reaches` or `below` (section 1.8). | `` an effect's `when` takes score tests only: write `{ score: <score>, reaches: <number> }` or `{ score: <score>, below: <number> }` `` |
-| `give` | **Required.** What it gives. | `{ status: <id> }`, a status the site declares under `statuses:`. | `` an effect gives something: write `give: { status: <id> }` ``; `"x" is not a status of this site: the statuses declared are tipsy` |
+| `give` | **Required.** What it gives. | `{ status: <id> }`, the id of a status of the world's list or the rulebook's, and optionally `with: { <hole>: <value> }`, what the giving fills in of the status's holes. The compile names the id; the host checks the world has it. | `` an effect gives something: write `give: { status: <id> }` ``; `` `give` names the status given: write `status: <id>`, the id of a status of the world's list or the rulebook's `` |
 
 The table carries out an effect in two shapes only: a named move's ask failing, for
 the player (`moment: ask_failed`, a `move`, `to: the_player`), and the hand's steps
@@ -740,7 +740,7 @@ gameTables:
 
 The drinking contest, from `testdata/written-games/drinking-contest.yaml`. It has no
 pieces, places or `does`. Its failed drink gives the status `tipsy`, which the site
-declares under `statuses:`.
+names by id; its words are the world's list's.
 
 ```yaml
 games:
@@ -778,9 +778,6 @@ not, and `dishes` counts the rounds it did. When the steps end, everyone in gets
 names no pot, so its table writes no stake, no payout and no seats.
 
 ```yaml
-statuses:
-  quick-hands: { name: Quick hands (placeholder), maintenance: [{ ends_on: rest }] }
-  kitchen-disaster: { name: Kitchen disaster (placeholder), maintenance: [{ ends_on: rest }] }
 games:
   help-the-cook:
     name: Help the cook

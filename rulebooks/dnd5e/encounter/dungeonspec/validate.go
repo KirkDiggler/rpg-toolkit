@@ -869,7 +869,7 @@ func (v *validation) areas() {
 	for i, p := range v.spec.Areas {
 		hasCells[i] = len(p.Cells) > 0
 	}
-	areaWords(areaWordsOf(v.spec.Areas), hasCells, regionIDs, func(path, message string) { v.fail(path, "%s", message) })
+	areaWords(areaWordsOf(v.spec.Areas), hasCells, regionIDs, nil, func(path, message string) { v.fail(path, "%s", message) })
 	for i, p := range v.spec.Areas {
 		for _, row := range p.Cells {
 			for _, at := range row {

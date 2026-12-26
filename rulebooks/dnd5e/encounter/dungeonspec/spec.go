@@ -111,10 +111,10 @@
 // transform numbers that place its footprint. single_room_lowering.go is the
 // one reader and lists every one of them by path.
 //
-// A status under `statuses:` is also carried in the author's words, as
-// canonical JSON. This package judges the top-level shape of a [StatusSpec]:
-// `kept_by` is optional, is one word when written, and is only allowed with
-// `changes`. The rules decide what its word means and whether it is valid.
+// A site names a status by its id and writes none of its words
+// (rpg-project#1932): those live once, in the world's list. The compile
+// names each status the site uses with its paths ([Compiled].Statuses), and
+// what a giving fills in of the status's holes rides on the giving as `with`.
 //
 // # The single room's floor is its regions (rpg-project#725)
 //
@@ -1364,9 +1364,10 @@ type OutcomeSpec struct {
 // THE SHORT FORM IS REFUSED, NOT DEFAULTED: `apply_status: <id>` says
 // nothing about who receives it, so it decodes (into short) only for the
 // grammar to refuse at the author's path, saying what to write. Any key but
-// `status` and `to` decodes into others, refused the same way.
+// `status`, `to`, `until` and `with` decodes into others, refused the same way.
 type ApplyStatusSpec struct {
-	// Status is a status of this site's `statuses:`.
+	// Status is the id of the status given: the world's or the rulebook's,
+	// which the host checks (statuses.go).
 	Status string `yaml:"status"`
 
 	// To is who receives it: a who-word of `apply_status.to`.
@@ -1376,6 +1377,13 @@ type ApplyStatusSpec struct {
 	// (rpg-project#1080): `until: { rounds: 3 }`. Nil is a status with no
 	// time of its own.
 	Until *StatusUntilSpec `yaml:"until,omitempty"`
+
+	// With is what this giving fills the status's holes with, by name
+	// without the "$" (rpg-project#1932): `with: { region: region-cells }`
+	// for a status that relocates its holder. Written here because the
+	// status's words are the world's and cannot name this site's regions.
+	// Nil fills nothing ([encounter.StatusGrant.With]).
+	With map[string]any `yaml:"with,omitempty"`
 
 	// short is the bare id the refused short form wrote; empty otherwise.
 	short string
@@ -1424,6 +1432,12 @@ func (a *ApplyStatusSpec) UnmarshalYAML(value *yaml.Node) error {
 			} else {
 				a.To = word
 			}
+		case "with":
+			with := map[string]any{}
+			if err := v.Decode(&with); err != nil {
+				return fmt.Errorf("line %d: apply_status's `with` is a mapping of a status's holes to what fills them: write with: { region: <id> }", v.Line)
+			}
+			a.With = with
 		case "until":
 			a.Until = &StatusUntilSpec{}
 			// Decoded by hand: a null `until` would never reach the
@@ -1850,8 +1864,8 @@ type AnswerSpec struct {
 
 	// ApplyStatus is the status this row gives, and who receives it, when it
 	// is a line's row and is the row answered (rpg-project#1024, #990): the
-	// id of a status under the site's `statuses:` (statuses.go) and a
-	// who-word ([ApplyStatusSpec]). On a creature's line or a prop's, success
+	// id of a status of the world's list or the rulebook's (statuses.go) and
+	// a who-word ([ApplyStatusSpec]). On a creature's line or a prop's, success
 	// or failure row; a table row is refused.
 	//
 	//	success:
@@ -2198,9 +2212,9 @@ type WhenSpec struct {
 	HitPoints *HitPointsSpec
 
 	// Status is `status: <id>` (rpg-project#1561): the creature itself holds
-	// that status of the site's `statuses:`. Empty when this condition names
-	// something else. Judged at validation against the site's declared ids,
-	// not at decode: the dialect knows which exist only with the whole file.
+	// that status, of the world's list or the rulebook's. Empty when this
+	// condition names something else. The compile names it at its path; the
+	// host checks that the world has it (rpg-project#1932).
 	Status string
 
 	// Number is `number: { name, at_least, at_most }` (rpg-project#1569): a

@@ -25,9 +25,6 @@ func TestAnAuthoredStatusWordIsReadBackAsHoldingIt(t *testing.T) {
 	source = strings.Replace(source, patrolRow,
 		patrolRow+"        - { when: [{ status: drunk }], hold: {} }\n"+
 			"        - { when: { not: { status: drunk } }, hold: {} }\n", 1)
-	source = strings.Replace(source, "room:\n  version: 3",
-		"statuses:\n  drunk:\n    name: Drunk\n    changes:\n      - armor_class: -1\n"+
-			"    maintenance: [ { ends_on: rest } ]\n    again: refused\nroom:\n  version: 3", 1)
 	rb, err := readback.Of([]byte(source))
 	require.NoError(t, err)
 
@@ -45,31 +42,12 @@ func TestAnAuthoredStatusWordIsReadBackAsHoldingIt(t *testing.T) {
 	for _, un := range rb.NotYetSaid {
 		require.NotContains(t, un.Path, "status", "%+v", un)
 	}
-}
-
-func TestTheSiteReadBackDoesNotSayWhoKeepsAStatus(t *testing.T) {
-	raw, err := os.ReadFile("../testdata/world-builder-v4-patrols.yaml") //nolint:gosec // a test reading its own fixture
-	require.NoError(t, err)
-	const room = "room:\n  version: 3"
-	const status = "statuses:\n  rested:\n    name: Rested\n    changes: [ { advantage: saves } ]\n" +
-		"    maintenance: [ { ends_on: rest } ]\n    again: refused\n"
-	require.Equal(t, 1, strings.Count(string(raw), room))
-	said := func(keptBy string) string {
-		t.Helper()
-		source := strings.Replace(string(raw), room, status+keptBy+room, 1)
-		rb, err := readback.Of([]byte(source))
-		require.NoError(t, err)
-		var sentences []string
-		for _, st := range rb.Statements() {
-			if st.Kind == readback.KindStatus && st.Path == "statuses.rested" {
-				sentences = append(sentences, st.Sentence)
-			}
+	var named []string
+	for _, st := range rb.Statements() {
+		if st.Kind == readback.KindStatus {
+			named = append(named, st.Sentence)
 		}
-		require.Len(t, sentences, 1)
-		return sentences[0]
 	}
-	without := said("")
-	with := said("    kept_by: giver\n")
-	require.Equal(t, without, with, "a status's own rules wording is not part of site read-back")
-	t.Log(with)
+	require.Len(t, named, 1, "drunk is said once, as a status the site names: %v", named)
+	require.Contains(t, named[0], "The status `drunk` is named by this site at ")
 }

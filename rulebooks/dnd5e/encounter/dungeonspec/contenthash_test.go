@@ -149,7 +149,12 @@ import (
 // Repeat-giving words EDIT: the castle's statuses write `again: refused`
 // where they wrote `again: ignored`, the root's renamed word.
 // Old: e4361d0d9006823c7cef449692394783b5b95c7c32a5d16fe0e556023d47f864.
-const castleContentHash = "defa2979d048a6faa1f8a3c333cafe731f20b0f97ab6e0ada7b6d7cc6cb76603"
+//
+// Names-only EDIT (rpg-project#1932): the castle's five statuses leave the
+// site for the world's list, the compile names each by id with its paths, and
+// the march's giving carries `with: { region: region-cells }`.
+// Old: defa2979d048a6faa1f8a3c333cafe731f20b0f97ab6e0ada7b6d7cc6cb76603.
+const castleContentHash = "4dc62743beeb97e6f786305c3c33d00bc00712992bbe1669f10c40b3057040d7"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()
@@ -181,22 +186,20 @@ func TestTheCastlesContentHashIsPinned(t *testing.T) {
 	require.Equal(t, encounter.ContentHash(castleContentHash), contentHashOf(t, fileOf(t, "testdata/world-builder-v4-castle.yaml")))
 }
 
-// TestTheContentHashNamesAStatus (rpg-project#1024): a status an author wrote
-// is content — its name, its rules and its when_given, written or not, change
-// the hash; how its YAML is laid out does not. Cut from the small vault so it
-// stays quick.
+// TestTheContentHashNamesAStatus (rpg-project#1024, rpg-project#1932): which
+// status a row gives is content, so its id changes the hash, and so does how
+// long it lasts. Its words are the world's and are no part of a site's hash.
+// Cut from the small vault so it stays quick.
 func TestTheContentHashNamesAStatus(t *testing.T) {
 	t.Parallel()
-	const fed = "    again: refused\n    when_given:\n      - heal: 2\n"
-	vault := vaultWithAStatus(t, "    again: refused\n", fed)
+	const timed = "                apply_status: { status: rested, to: speaker, until: { rounds: 3 } }\n"
+	vault := vaultWithAStatus(t, vaultApply, timed)
 	v := contentHashOf(t, vault)
 	require.Equal(t, v, contentHashOf(t, vault), "two compiles of one file")
-	require.NotEqual(t, v, contentHashOf(t, hashEdited(t, vault, "name: Rested", "name: Rested Well")), "a status's name")
-	require.NotEqual(t, v, contentHashOf(t, hashEdited(t, vault, "- ends_on: rest", "- ends_on: run")), "a status's maintenance")
-	require.NotEqual(t, v, contentHashOf(t, hashEdited(t, vault, "- heal: 2", "- heal: 3")), "a status's when_given")
-	require.NotEqual(t, v, contentHashOf(t, hashEdited(t, vault, fed, "    again: refused\n")), "whether a status has a when_given")
-	require.Equal(t, v, contentHashOf(t, hashEdited(t, vault, "    when_given:\n      - heal: 2\n", "    when_given: [ { heal: 2 } ]\n")),
-		"a status's layout is not content")
+	require.NotEqual(t, v, contentHashOf(t, hashEdited(t, vault, "status: rested", "status: weary")), "which status")
+	require.NotEqual(t, v, contentHashOf(t, hashEdited(t, vault, "rounds: 3", "rounds: 4")), "how long")
+	require.Equal(t, v, contentHashOf(t, hashEdited(t, vault, "until: { rounds: 3 }", "until: {rounds: 3}")),
+		"a giving's layout is not content")
 }
 
 // TestTheContentHashNamesWhatTheAuthorWrote (rpg-project#1001): two compiles

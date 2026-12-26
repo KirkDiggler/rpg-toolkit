@@ -398,15 +398,12 @@ type grammar struct {
 	// are judged, for [grammar.areasOpenedCheck].
 	areaIDs     map[string]bool
 	areasOpened map[string]bool
-	// statusIDs is what a row's `apply_status:` may name (rpg-project#1024):
-	// the site's declared statuses. Nil is none declared, and every
-	// `apply_status:` is refused — a status the site does not carry cannot
-	// be given.
-	statusIDs map[string]bool
-
-	// rulebookStatuses is the rulebook's statuses a row's `status:` may also read
-	// (rpg-project#1654); nil reads none.
-	rulebookStatuses RulebookStatusNames
+	// named records each status a row gives or reads, at its path
+	// (statuses.go): which ids exist is the host's to check, so the grammar
+	// refuses only a blank one. Nil is a document that names no status (a
+	// version 2 site, a kind's default table): there, every row that gives
+	// or reads one is refused ([noStatusesHere]).
+	named nameSink
 	// tools is the rulebook's tools a rolled way's `tool:` may also name
 	// (rpg-project#1821). nil judges nothing.
 	tools ToolNames
@@ -934,21 +931,23 @@ func sameNote(a, b GiveSpec) bool {
 }
 
 // applyStatus judges a row's `apply_status:` (rpg-project#990), at its own
-// path: the short form refused with what to write; `status` a status of this
-// site; `to` a who-word of `apply_status.to`, and on a thing's line only
-// `speaker` — a thing has nobody spoken to, so nobody it could see; and no
-// other key.
+// path: the short form refused with what to write; `status` an id, recorded
+// as named (whether the world has it is the host's to check); `to` a
+// who-word of `apply_status.to`, and on a thing's line only `speaker` — a
+// thing has nobody spoken to, so nobody it could see; `with` what JSON can
+// write; and no other key.
 func (g *grammar) applyStatus(at string, a ApplyStatusSpec, isProp bool) {
 	if a.short != "" {
 		g.fail(at, "apply_status names who receives it: write apply_status: { status: %s, to: speaker }", a.short)
 		return
 	}
 	for _, key := range a.others {
-		g.fail(at+"."+key, "apply_status takes `status`, `to` and `until`, not `%s`", key)
+		g.fail(at+"."+key, "apply_status takes `status`, `to`, `until` and `with`, not `%s`", key)
 	}
 	if a.Until != nil {
 		g.until(at+".until", a.Until)
 	}
+	withDefects(at+".with", a.With, g.add)
 	for _, key := range a.notWords {
 		g.fail(at+"."+key, "apply_status's `%s` is one word, not a list or a mapping", key)
 	}
@@ -957,9 +956,11 @@ func (g *grammar) applyStatus(at string, a ApplyStatusSpec, isProp bool) {
 	}
 	switch {
 	case a.Status == "":
-		g.fail(at+".status", "apply_status names the status given: write `status: <id>` (%s)", declaredStatusList(g.statusIDs))
-	case !g.statusIDs[a.Status]:
-		g.fail(at+".status", "%q is not a status of this site: %s", a.Status, declaredStatusList(g.statusIDs))
+		g.fail(at+".status", "apply_status names the status given: write `status: <id>`, the id of a status of the world's list or the rulebook's")
+	case g.named == nil:
+		g.fail(at+".status", "%q: %s", a.Status, noStatusesHere)
+	default:
+		g.named.name(at+".status", a.Status)
 	}
 	words := encounter.WhoWordsIn(encounter.WhoInApplyStatusTo)
 	if _, ok := encounter.WhoWordAt(encounter.WhoInApplyStatusTo, a.To); !ok {
@@ -1238,19 +1239,25 @@ func (g *grammar) whenPatterns(at string, list WhenListSpec) {
 	}
 }
 
-// whenStatuses refuses a `status: <id>`, anywhere in a row's `when` (a `not`
-// included), that names a status this site does not declare under
-// `statuses:` (rpg-project#1561): a creature can never hold it, so the row
-// could never be a candidate. The refusal lists the ids that exist. A blank
-// id was refused at decode.
+// noStatusesHere is the refusal of a status given or read where no status
+// can be named: a version 2 site or a kind's default table, which no host
+// checks against a world's list.
+const noStatusesHere = "a status is named only in a site of version 5, whose host checks it against the world's list"
+
+// whenStatuses records every `status: <id>`, anywhere in a row's `when` (a
+// `not` included), as a status the site names, at the row's `when`
+// (statuses.go): whether a creature can hold it is the host's to check
+// against the world's list. A blank id was refused at decode.
 func (g *grammar) whenStatuses(at string, list WhenListSpec) {
 	for i := range list {
 		for w := &list[i]; w != nil; w = w.Not {
-			if w.Status == "" || readableStatus(g.statusIDs, g.rulebookStatuses, w.Status) {
-				continue
+			switch {
+			case w.Status == "":
+			case g.named == nil:
+				g.fail(at+".when", "`status: %s`: %s (line %d)", w.Status, noStatusesHere, w.Line)
+			default:
+				g.named.name(at+".when", w.Status)
 			}
-			g.fail(at+".when", "`status: %s` is not a status of this site: %s%s (line %d)",
-				w.Status, declaredStatusList(g.statusIDs), nearestRulebookStatusesSuffix(g.rulebookStatuses, w.Status), w.Line)
 		}
 	}
 }

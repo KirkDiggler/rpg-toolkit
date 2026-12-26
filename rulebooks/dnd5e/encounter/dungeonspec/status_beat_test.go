@@ -17,9 +17,9 @@ import (
 )
 
 // statusBeatSite is the small site with a routine that moves playing -> loud
-// on `on`, with the statuses given.
-func statusBeatSite(statuses, on string) string {
-	return v4With(statuses+calmWorld+"behaviorDefinitions:\n  moody:\n    recipe:\n      ref: site:behaviors:moody\n"+
+// on `on`.
+func statusBeatSite(on string) string {
+	return v4With(calmWorld+"behaviorDefinitions:\n  moody:\n    recipe:\n      ref: site:behaviors:moody\n"+
 		"      initial: playing\n      states:\n        playing:\n          transitions:\n"+
 		"            - { on: "+on+", to: loud }\n"+
 		"            - { on: time, do: [{ pick: time }] }\n"+
@@ -32,33 +32,26 @@ func statusBeatSite(statuses, on string) string {
 const statusBeatAt = "behaviorDefinitions.moody.recipe.states.playing.transitions[0].on"
 
 func TestAStepOnStatusGivenCompiles(t *testing.T) {
-	require.Empty(t, refusals(t, statusBeatSite(drunkStatuses, "status_given:drunk")))
-	require.Empty(t, refusals(t, statusBeatSite(drunkStatuses, "status_ended:drunk")))
+	require.Empty(t, refusals(t, statusBeatSite("status_given:drunk")))
+	require.Empty(t, refusals(t, statusBeatSite("status_ended:drunk")))
 }
 
-func TestAStepOnAStatusTheSiteDoesNotHaveIsRefused(t *testing.T) {
-	require.Empty(t, refusals(t, statusBeatSite(drunkStatuses, "status_given:drunk")), "positive first: a declared id compiles")
-	requireExactDefect(t, refusals(t, statusBeatSite(drunkStatuses, "status_given:tipsy")), statusBeatAt,
-		"`status_given:tipsy` names a status this site does not declare: the statuses declared are drunk, sober-ish")
-	requireExactDefect(t, refusals(t, statusBeatSite(drunkStatuses, "status_ended:tipsy")), statusBeatAt,
-		"`status_ended:tipsy` names a status this site does not declare: the statuses declared are drunk, sober-ish")
-	requireExactDefect(t, refusals(t, statusBeatSite("", "status_given:drunk")), statusBeatAt,
-		"`status_given:drunk` names a status this site does not declare: this site declares no statuses")
-}
-
-func TestAStepOnARulebookStatusCompilesWithTheNames(t *testing.T) {
-	require.Empty(t, refusalsWith(t, statusBeatSite("", "status_given:blessed"), ruleNames))
-	requireExactDefect(t, refusals(t, statusBeatSite("", "status_given:blessed")), statusBeatAt,
-		"`status_given:blessed` names a status this site does not declare: this site declares no statuses")
-	requireExactDefect(t, refusalsWith(t, statusBeatSite("", "status_ended:blesed"), ruleNames), statusBeatAt,
-		"`status_ended:blesed` names a status this site does not declare: this site declares no statuses; the nearest of the rulebook's statuses are blessed")
+// A STEP'S STATUS IS NAMED AT ITS PATH (rpg-project#1932), a rulebook's as any
+// other's: the host checks it against the world's list and the rulebook.
+func TestAStepsStatusIsNamedAtItsPath(t *testing.T) {
+	for _, on := range []string{"status_given:tipsy", "status_ended:tipsy"} {
+		c := loadSource(t, statusBeatSite(on))
+		require.Equal(t, []string{statusBeatAt}, namedAt(c, "tipsy"), on)
+	}
+	c := loadSource(t, statusBeatSite("status_given:blessed"))
+	require.Equal(t, []string{statusBeatAt}, namedAt(c, "blessed"), "a rulebook status needs no names handed in")
 }
 
 // THE COMPILED SITE, STEPPED: a creature whose machine waits on
 // `status_given:drunk` is in `playing`, and in `loud` before the verb returns.
 // A machine actually stepping, not only the facts read.
 func TestACompiledSiteStepsOnAGivenStatus(t *testing.T) {
-	enc, _, _ := statusPlay(t, statusBeatSite(drunkStatuses, "status_given:drunk"))
+	enc, _, _ := statusPlay(t, statusBeatSite("status_given:drunk"))
 	require.Equal(t, "playing", stateOf(t, enc, "goblin-1"), "positive first: he starts in playing")
 
 	out, err := enc.LandStatusChanges(&encounter.LandStatusChangesInput{

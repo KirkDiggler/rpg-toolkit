@@ -112,19 +112,22 @@ refreshes no sight, moves nothing and spends no time. It neither lists intel
 nor teaches what intel reveals. `TestPreviewDoesNotWriteOrSpend` and
 `TestPreviewNeitherListsIntelNorTeachesItsSecret` cover those boundaries.
 
-## Writing a site's status
+## Naming a status in a site
 
-Under `statuses:`, each status has an id and a `name`. A status that holds
-something writes non-empty `changes` and `maintenance` lists and an `again`
-word. It may also write `when_given` (a non-empty list) and `kept_by` (one
-word, for example `kept_by: giver`). Without `changes`, a status is either
-only what it does in `when_given`, or a mark with a name and an end in
-`maintenance`. Neither form takes `kept_by`.
+A site names a status by its id and writes none of its words: a status's
+words live once, in the world's list ([rules](../status/README.md)). A site
+names one where it gives it (`apply_status: { status: <id>, to }`, a thing's
+`give: { status: <id> }`, a written game's `give`), where a place holds it (an
+area's `holds`), or where it reads it (`status: <id>` in a `when`,
+`status:<id>` in a guard, a step `on: status_given:<id>`). A root `statuses:`
+is refused by name.
 
-[`dungeonspec`](dungeonspec/statuses.go) checks the shape and carries the
-status in the author's words as canonical JSON. The
-[rules](../status/README.md) decide which `kept_by` values are valid; the
-site read-back names the status without interpreting its rules.
+What a giving fills in of the status's holes goes on the giving as `with:`,
+for example `with: { region: region-cells }`; it rides onto the grant
+([`StatusGrant.With`](status_grant.go), [`PlaceInput.With`](places.go)) unread.
+[`dungeonspec`](dungeonspec/statuses.go) names each status the site uses with
+its paths (`Compiled.Statuses`); the host checks each against the world's
+list before the site is launched.
 
 ## Keeping a status's world-time counts
 

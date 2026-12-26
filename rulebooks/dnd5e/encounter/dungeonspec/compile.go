@@ -157,19 +157,19 @@ type Compiled struct {
 	// table: it records the steps a rulebook reports ([encounter.OutcomeTableStep]).
 	GameTables []CompiledGameTable `json:"GameTables,omitempty"`
 
-	// Statuses are the statuses this site LISTS under `statuses:`, keyed by
-	// id, each its author's block as canonical JSON (keys sorted at every
-	// depth), carried unread (rpg-project#1024). Nil when the site lists none.
+	// Statuses are the statuses this site NAMES, in id order, each with
+	// every path it is named at (rpg-project#1932, statuses.go): a line's or
+	// a state's `apply_status`, a thing's `give`, a written game's `give`, an
+	// area's `holds`, and a `status:` read or a step on `status_given:` /
+	// `status_ended:`. Nil when it names none.
 	//
-	// THE ONE COPY. A row, a machine's state or a written game that gives a
-	// status names it by id ([encounter.StatusGrant], [CompiledGive]) and
-	// carries nothing of it; a place that holds one names it the same way
-	// ([encounter.PlaceInput].Holds). The site lists a status; the world owns
-	// it: a host puts these in the world's list at launch, where the rules
-	// find each by its id, and checks every one with the rules, a status only
-	// a place holds included. What a status's words may be is the rules'
-	// alone to judge (statuses.go).
-	Statuses map[string]json.RawMessage `json:"Statuses,omitempty"`
+	// IDS ONLY. A status's words live once, in the world's list, and a site
+	// cannot write them (the root `statuses:` is refused). A host checks every
+	// id here against the world's list and the rulebook before a launch, at
+	// these paths; the compiler cannot, and refuses only a blank id. What a
+	// giving fills in rides on the giving ([encounter.StatusGrant].With,
+	// [CompiledGive].With, [encounter.PlaceInput].With).
+	Statuses []NamedStatus `json:"Statuses,omitempty"`
 }
 
 // Seat is one cell somebody can be placed in, named the way
@@ -430,10 +430,6 @@ type LoadInput struct {
 	// nil is the world only, which is [Load].
 	SendersFor SendersFor
 
-	// RulebookStatuses is the rulebook's statuses an author may read by `status:`
-	// ([RulebookStatusNames]). nil is today.
-	RulebookStatuses RulebookStatusNames
-
 	// Tools is the rulebook's tools a rolled way's `tool:` may name
 	// ([ToolNames]); nil skips the lookup, not the tool ref grammar.
 	Tools ToolNames
@@ -454,11 +450,11 @@ func LoadWith(in *LoadInput) (Compiled, error) {
 		Version int `yaml:"version"`
 	}
 	if err := yaml.Unmarshal(raw, &version); err == nil && version.Version >= 3 {
-		decoded, err := DecodeSingleRoom(SingleRoomDecodeInput{Source: raw, RulebookStatuses: in.RulebookStatuses, Tools: in.Tools, ItemNames: in.ItemNames})
+		decoded, err := DecodeSingleRoom(SingleRoomDecodeInput{Source: raw, Tools: in.Tools, ItemNames: in.ItemNames})
 		if err != nil {
 			return Compiled{}, err
 		}
-		return CompileSingleRoom(CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: in.SendersFor, RulebookStatuses: in.RulebookStatuses, Tools: in.Tools, ItemNames: in.ItemNames})
+		return CompileSingleRoom(CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: in.SendersFor, Tools: in.Tools, ItemNames: in.ItemNames})
 	}
 	spec, err := Decode(raw)
 	if err != nil {
@@ -918,7 +914,7 @@ func propsOf(spec *Spec) []encounter.PropInput {
 			// first frame.
 			Arrives: predicateOf(p.Arrives),
 			// The lines a character can say to it (rpg-project#569).
-			Options: optionsOf(spec.Key, p.Options, orientations[spec.Orientation], nil, nil),
+			Options: optionsOf(spec.Key, p.Options, orientations[spec.Orientation], nil),
 		}
 		// Validate has already confirmed len(p.Offset) is 0, 2 or 3 by the
 		// time Compile runs; anything else is unreachable here. A missing
@@ -1316,7 +1312,7 @@ func groupOf(entry AnswerSpec, weight int, o encounter.Orientation) encounter.An
 // NIL FOR NONE, an empty list included, so a creature nobody wrote a line for
 // compiles exactly as it did before options existed and the committed
 // pictures omit the key.
-func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses, items map[string]json.RawMessage) []encounter.Option {
+func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, items map[string]json.RawMessage) []encounter.Option {
 	if len(specs) == 0 {
 		return nil
 	}
@@ -1809,7 +1805,7 @@ func monstersOf(spec *Spec, o encounter.Orientation) []MonsterPlacement {
 		mp.Targeting = targeting
 		mp.Boss = p.Boss
 		mp.Holds = intelHoldingsOf(spec.Key, p.Holds)
-		mp.Options = optionsOf(spec.Key, from.optionsFor(p.Options, p.Faction), o, nil, nil)
+		mp.Options = optionsOf(spec.Key, from.optionsFor(p.Options, p.Faction), o, nil)
 		mp.Arrives = predicateOf(p.Arrives)
 		out = append(out, mp)
 	}

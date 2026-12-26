@@ -324,9 +324,10 @@ type OfInput struct {
 	// read-back says the words of the senders it built beside Senders.
 	SendersFor dungeonspec.SendersFor
 
-	// RulebookStatuses is the rulebook's readable statuses, as
-	// [dungeonspec.LoadInput.RulebookStatuses]: a status word that reads one is said
-	// by its name. nil is none.
+	// RulebookStatuses is the rulebook's readable statuses: a status the site
+	// names that is one is said by the name players see. It is the read-back's
+	// alone; the compiler takes no status names. nil is none, and every status
+	// is said by its id.
 	RulebookStatuses dungeonspec.RulebookStatusNames
 
 	// Tools is the rulebook's tool names, as [dungeonspec.LoadInput.Tools]: a
@@ -351,7 +352,7 @@ func OfWith(in *OfInput) (*ReadBack, error) {
 	if err := yaml.Unmarshal(raw, &version); err != nil || version.Version < 3 {
 		return nil, ErrNotASite
 	}
-	decoded, err := dungeonspec.DecodeSingleRoom(dungeonspec.SingleRoomDecodeInput{Source: raw, RulebookStatuses: in.RulebookStatuses, Tools: in.Tools, ItemNames: in.ItemNames})
+	decoded, err := dungeonspec.DecodeSingleRoom(dungeonspec.SingleRoomDecodeInput{Source: raw, Tools: in.Tools, ItemNames: in.ItemNames})
 	if err != nil {
 		return nil, err
 	}
@@ -383,13 +384,13 @@ func OfWith(in *OfInput) (*ReadBack, error) {
 			return list, nil
 		}
 	}
-	compiled, err := dungeonspec.CompileSingleRoom(dungeonspec.CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: factory, RulebookStatuses: in.RulebookStatuses, Tools: in.Tools, ItemNames: in.ItemNames})
+	compiled, err := dungeonspec.CompileSingleRoom(dungeonspec.CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: factory, Tools: in.Tools, ItemNames: in.ItemNames})
 	if err != nil {
 		return nil, err
 	}
 	// The compile may resolve parts of the spec in place (bundles); the
 	// paths are read from a fresh decode so they are the author's.
-	fresh, err := dungeonspec.DecodeSingleRoom(dungeonspec.SingleRoomDecodeInput{Source: bytes.Clone(raw), RulebookStatuses: in.RulebookStatuses, Tools: in.Tools, ItemNames: in.ItemNames})
+	fresh, err := dungeonspec.DecodeSingleRoom(dungeonspec.SingleRoomDecodeInput{Source: bytes.Clone(raw), Tools: in.Tools, ItemNames: in.ItemNames})
 	if err != nil {
 		return nil, fmt.Errorf("readback: second decode: %w", err)
 	}

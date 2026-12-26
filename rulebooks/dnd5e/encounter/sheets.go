@@ -190,8 +190,8 @@ type SheetFacts struct {
 	// host's separate answers for those senses.
 	CannotNotice []string
 
-	// Statuses are the ids of the site statuses this member holds, each as
-	// written in its site's `statuses:`, empty when it holds none
+	// Statuses are the ids of the world statuses this member holds, each as
+	// its site names it, empty when it holds none
 	// (rpg-project#1561). The host fills it from the member's own record, each
 	// time it is asked: a pull, never remembered here, so a status given or
 	// ended between two picks is read at the second.

@@ -24,9 +24,6 @@ const (
 
 	// theSecondPraying is a second player who comes to the altar.
 	theSecondPraying = encounter.MemberID("pilgrim")
-
-	prayedStatus = `{"name":"Prayed","changes":[{"advantage":"checks"}],` +
-		`"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 )
 
 // besideTheAltar is a chapel floor cell next to the altar, which stands on
@@ -66,7 +63,7 @@ func TestMadKingThePrayerLeavesTheSpeakerPrayed(t *testing.T) {
 	for _, given := range out.Statuses {
 		require.Equal(t, hero, given.Member, "the one who prays is given it, and nobody else")
 		require.Equal(t, "prayed", given.Grant.ID)
-		require.JSONEq(t, prayedStatus, string(s.compiled.Statuses[given.Grant.ID]), "the site lists the status the grant names")
+		requireNamed(t, s.compiled, given.Grant.ID)
 	}
 }
 
@@ -92,6 +89,6 @@ func TestMadKingThePrayerIsGivenOnceToEachWhoPrays(t *testing.T) {
 	for _, given := range again.Statuses {
 		require.Equal(t, hero, given.Member)
 		require.Equal(t, "prayed", given.Grant.ID)
-		require.JSONEq(t, prayedStatus, string(s.compiled.Statuses[given.Grant.ID]), "the site lists the status the grant names")
+		requireNamed(t, s.compiled, given.Grant.ID)
 	}
 }

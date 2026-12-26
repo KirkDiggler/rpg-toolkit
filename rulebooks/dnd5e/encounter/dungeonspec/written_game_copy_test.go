@@ -126,9 +126,9 @@ func TestWrittenGame_TheSpecItselfIsTheOneThingTheScribbleHasToReach(t *testing.
 	require.NotEqual(t, before, compile(), "a change to the spec is seen by the compile: so the test above can fail")
 }
 
-// TestWrittenGame_TwoTablesOfOneGameNameTheOneStatusItGives: the site lists
-// the status once ([dungeonspec.Compiled].Statuses), and each table that plays
-// the game names it by id and carries nothing of it.
+// TestWrittenGame_TwoTablesOfOneGameNameTheOneStatusItGives: each table that
+// plays the game names the status by id and carries nothing of it, and the
+// site names it once, at the game's give ([dungeonspec.Compiled].Statuses).
 func TestWrittenGame_TwoTablesOfOneGameNameTheOneStatusItGives(t *testing.T) {
 	source := writtenGameSource(t, "drinking-contest")
 	const seats = "    seats:\n      - npc: guard-1\n        purse: \"3 gp\"\n      - npc: guard-2\n        purse: \"5 sp\"\n"
@@ -143,9 +143,8 @@ func TestWrittenGame_TwoTablesOfOneGameNameTheOneStatusItGives(t *testing.T) {
 	for _, table := range compiled.GameTables {
 		require.Equal(t, &dungeonspec.CompiledGive{Status: "tipsy"}, table.Game.Written.On[0].Give, "the id, and nothing of the status")
 	}
-	require.Len(t, compiled.Statuses, 1, "one listed status")
-	require.JSONEq(t, `{"name":"Tipsy (placeholder)","maintenance":[{"ends_on":"rest"}]}`, string(compiled.Statuses["tipsy"]),
-		"the site's one copy")
+	require.Equal(t, []dungeonspec.NamedStatus{{ID: "tipsy", At: []string{"games.drinking-contest.on[0].give.status"}}}, compiled.Statuses,
+		"one named status, at the game that gives it")
 }
 
 func replaceOnce(t *testing.T, source, old, replacement string) string {

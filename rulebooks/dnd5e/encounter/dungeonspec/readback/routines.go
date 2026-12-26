@@ -311,7 +311,7 @@ func (b *builder) stateOutcomes(def, state string, recipe machine.Recipe, who st
 // It is connected to the status, to the who-word that receives it and to the
 // state it is entered at.
 func (b *builder) stateStatusStatement(def, state string, i int, a dungeonspec.ApplyStatusSpec, whom string, about Subject) Statement {
-	name := b.statusName(a.Status)
+	name := b.statusShort(a.Status)
 	var until, foldedFor string
 	if a.Until != nil {
 		unit, passed := "rounds", "have"
@@ -322,10 +322,10 @@ func (b *builder) stateStatusStatement(def, state string, i int, a dungeonspec.A
 			a.Until.Rounds, unit, passed)
 		foldedFor = fmt.Sprintf(" for %d %s", a.Until.Rounds, unit)
 	}
-	sentence := fmt.Sprintf("Entering %s, %s is given the status %s (%s)%s. The rules apply it to them; a second giving does "+
-		"what the status's `again` says.", quote(state), whom, said(name), quote(a.Status), until)
+	sentence := fmt.Sprintf("Entering %s, %s is given the status %s%s%s. The rules apply it to them; a second giving does "+
+		"what the status's `again` says.", quote(state), whom, b.statusWords(a.Status), withWords(a.With), until)
 	return b.fstmt(KindRoutineOutcome, about, fmt.Sprintf("behaviorDefinitions.%s.outcomes.%s[%d]", def, state, i), sentence,
-		foldInfo{state: state, text: "gives " + whom + " the status " + said(name) + foldedFor, site: "the routine " + quote(def)},
+		foldInfo{state: state, text: "gives " + whom + " the status " + name + foldedFor, site: "the routine " + quote(def)},
 		Connection{Kind: ConnStatus, ID: a.Status, Role: RoleGives},
 		Connection{Kind: ConnWho, ID: a.To, Role: RoleReceives, At: a.Status},
 		Connection{Kind: ConnState, ID: state, Role: "enters"})

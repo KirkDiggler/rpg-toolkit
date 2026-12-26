@@ -13,11 +13,6 @@ factions:
 dispositions:
   - between: [watch, party]
     stance: neutral
-statuses:
-  tipsy:
-    name: Tipsy (placeholder)
-    maintenance:
-      - ends_on: rest
 games:
   drinking-contest:
     name: The drinking contest

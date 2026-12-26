@@ -4,93 +4,150 @@
 package dungeonspec
 
 import (
-	"encoding/json"
 	"fmt"
 	"math"
-	"sort"
-	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
-// statuses.go is A STATUS AN AUTHOR WROTE (rpg-project#1024): the root's
-// `statuses:` — each a named piece that changes what its holder can do, with
-// rules for how long it stays — and a line's row
-// `apply_status: { status: <id>, to: <who> }`, which gives one to whom its
-// `to` names (rpg-project#990, [ApplyStatusSpec]).
+// statuses.go is A STATUS A SITE NAMES (rpg-project#1932): a site names the
+// statuses it uses by id and nothing more. A status's words live once, in
+// the world's list (Kirk, 2026-12-26: "the site will just reference the
+// world list"), so a site file cannot write them: the root `statuses:` is
+// refused by name ([statusesAreTheWorlds]).
 //
-//	statuses:
-//	  feasted:
-//	    name: Feasted
-//	    changes:
-//	      - max_hit_points: 2
-//	    when_given:
-//	      - heal: 2
-//	    maintenance:
-//	      - ends_on: run
-//	    again: refused
-//	    kept_by: giver
+// A SITE NAMES A STATUS IN SIX PLACES, and each is collected with its path
+// into [Compiled.Statuses]:
 //
-// THIS FILE JUDGES ONLY THE SITE'S OWN BUSINESS, NOT A WORD INSIDE A STATUS.
-// Every word of a status, its top level included, and which words go together
-// are the rules' own table, which this module may not import (C1); a second
-// list of those words here would be a second judge that drifts from the first.
-// The loader judges that a status has an id, is a map, holds only values JSON
-// can write, and (with the rulebook's names given) does not take a
-// rulebook status's id. The status is carried once, as canonical JSON in the
-// author's words, on [Compiled].Statuses; the session compiles it with the
-// rules when it checks a site's content and when it launches, and reports a
-// refused one at `statuses.<id>`.
+//   - a line's row, `apply_status: { status: <id>, to, until, with }`;
+//   - a machine's state, `apply_status:` the same;
+//   - a thing's `give: { status: <id> }` in its `lets`;
+//   - a written game's effect, `give: { status: <id>, with }`;
+//   - an area, `holds: <id>`, with its `with`;
+//   - a read: `status: <id>` in a row's `when` or a guard, and a step's
+//     `on: status_given:<id>` or `status_ended:<id>`.
+//
+// THIS MODULE CANNOT KNOW WHICH IDS EXIST. The world's list is the host's,
+// and the compiler takes no copy of it: the session checks every named id
+// against the world's list, once, where it checks a site's content and where
+// it launches one. Here only a blank id is refused. A misspelt id compiles,
+// and the host's check refuses it at its path.
+//
+// A GIVING SUPPLIES WHAT IS THE GIVING'S. A status's words are the world's,
+// so they cannot name anything of one site; what a giving fills in (a
+// relocate's region, Command's word) is written on the giving as `with`
+// ([encounter.StatusGrant.With]), carried unread, and checked by the host
+// with the status. A thing's `give` carries its `with`, like every other
+// word of it, in the item's own block, which the rules read.
 
-// StatusSpec is one authored status, kept in the author's words. The loader
-// judges only that it is a map of writable values; the rules judge its words.
-type StatusSpec map[string]any
-
-// sortedStatusIDs is every declared status id, in order.
-func sortedStatusIDs(statuses map[string]StatusSpec) []string {
-	ids := make([]string, 0, len(statuses))
-	for id := range statuses {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	return ids
+// NamedStatus is one status id a site names, with every path it is named at,
+// sorted: what a host checks against the world's list before a launch.
+type NamedStatus struct {
+	// ID is the status's id, as the site writes it: the world's or the
+	// rulebook's, which the host tells apart.
+	ID string `json:"id"`
+	// At is every path the site names it at, sorted.
+	At []string `json:"at"`
 }
 
-// statusesDeclared judges every status under `statuses:` at its path and
-// returns the ids a row's `apply_status:` may name: every declared one, a
-// refused one included, so a misshapen status is reported once, at itself,
-// and not again at every row that names it. It judges the site's own
-// business only: an empty id, a status that is no map, a value JSON cannot
-// write, and a condition's id taken by a site's own status.
-func statusesDeclared(statuses map[string]StatusSpec, names RulebookStatusNames, add errSink) map[string]bool {
-	declared := make(map[string]bool, len(statuses))
-	for _, id := range sortedStatusIDs(statuses) {
-		at := "statuses." + id
-		declared[id] = true
-		if _, clash := names[id]; clash {
-			// One id would read as two things: with the rulebook's names
-			// given, a site's own status may not take a rulebook status's id.
-			add(at, fmt.Sprintf("`%s` is one of the rulebook's statuses; a site's own status needs another id", id))
-		}
-		if strings.TrimSpace(id) == "" {
-			add("statuses", "a status has an empty id")
-			continue
-		}
-		st := statuses[id]
-		if st == nil {
-			add(at, "a status is written as a map of its words, which the rules judge")
-			continue
-		}
-		if where, value, bad := unwritable(map[string]any(st), ""); bad {
-			add(at, unwritableMessage(where, value))
-		}
+// statusNamer gathers the statuses a site names, each path once.
+type statusNamer map[string]map[string]bool
+
+// name records that the site names id at at. A blank id is the judge's to
+// refuse and is not recorded.
+func (n statusNamer) name(at, id string) {
+	if n == nil || id == "" {
+		return
 	}
-	return declared
+	if n[id] == nil {
+		n[id] = map[string]bool{}
+	}
+	n[id][at] = true
 }
 
-// unwritable finds the first value in a status that JSON cannot write — a
-// YAML `.nan` or `.inf`, or a key that is not text — and says where it is,
-// relative to the status, and what it is.
+// named is the gathered statuses, in id order, each with its paths sorted;
+// nil for none.
+func (n statusNamer) named() []NamedStatus {
+	if len(n) == 0 {
+		return nil
+	}
+	out := make([]NamedStatus, 0, len(n))
+	for _, id := range sortedKeys(n) {
+		at := sortedKeys(n[id])
+		out = append(out, NamedStatus{ID: id, At: at})
+	}
+	return out
+}
+
+// nameSink is where a judge records a status it reads a site naming
+// ([statusNamer.name]); nil records nothing.
+type nameSink func(at, id string)
+
+// name records id at at, when the sink is set.
+func (n nameSink) name(at, id string) {
+	if n != nil {
+		n(at, id)
+	}
+}
+
+// statusGrantOf is a row's `apply_status:` as the encounter carries it: the
+// id, who receives it, for how long, and what the giving fills in. It
+// carries nothing of the status: its words are the world's.
+func statusGrantOf(a ApplyStatusSpec) *encounter.StatusGrant {
+	grant := &encounter.StatusGrant{ID: a.Status, To: a.To, With: plainWith(a.With)}
+	if a.Until != nil {
+		grant.Until = &encounter.StatusUntil{Rounds: a.Until.Rounds}
+	}
+	return grant
+}
+
+// withDefects judges a giving's `with`, at its path: every name not blank
+// and every value one JSON can write ([encounter.StatusWithRefusal], the
+// encounter's own judge, so an author and a host read one sentence).
+func withDefects(at string, with map[string]any, add errSink) {
+	if with == nil {
+		return
+	}
+	if where, value, bad := unwritable(with, ""); bad {
+		add(at+"."+where, fmt.Sprintf("the value %s cannot be written: `with` holds only text, whole numbers, yes/no, "+
+			"and lists and maps of those", value))
+		return
+	}
+	if why := encounter.StatusWithRefusal(with); why != "" {
+		add(at, why)
+	}
+}
+
+// plainWith is a `with` as the encounter carries it: a copy whose maps are
+// plain maps, sharing nothing with the spec; nil stays nil.
+func plainWith(with map[string]any) map[string]any {
+	if with == nil {
+		return nil
+	}
+	out, _ := plainValue(with).(map[string]any)
+	return out
+}
+
+// RulebookStatusNames is the rulebook's statuses, each id and the name
+// players see (rpg-project#1654): what a read-back says a rulebook status by
+// ([readback.OfInput]). It reaches this module as an input, as senders do,
+// because the rulebook is not imported here. The compiler takes none: which
+// ids exist is the host's to check.
+type RulebookStatusNames map[string]string
+
+// ToolNames maps full rulebook tool refs to display names, for example
+// `dnd5e:tools:thieves-tools` to `Thieves' Tools`. Nil skips the name lookup
+// but still requires a tool ref or a plain custom item id.
+type ToolNames map[string]string
+
+// ItemNames maps full rulebook item refs to display names, for example
+// `dnd5e:weapons:longsword` to `Longsword`. Nil knows no rulebook items, so
+// `item:` can only name a custom item of the site.
+type ItemNames map[string]string
+
+// unwritable finds the first value that JSON cannot write — a YAML `.nan` or
+// `.inf`, or a key that is not text — and says where it is, relative to the
+// value it was asked of, and what it is.
 func unwritable(v any, where string) (string, string, bool) {
 	switch x := v.(type) {
 	case nil, bool, string, int, int64, uint64:
@@ -100,8 +157,6 @@ func unwritable(v any, where string) (string, string, bool) {
 			return where, fmt.Sprint(x), true
 		}
 		return "", "", false
-	case StatusSpec:
-		return unwritable(map[string]any(x), where)
 	case map[string]any:
 		for _, k := range sortedKeys(x) {
 			if w, val, bad := unwritable(x[k], joinPath(where, k)); bad {
@@ -128,13 +183,6 @@ func joinPath(where, key string) string {
 	return where + "." + key
 }
 
-// unwritableMessage is the refusal of a status holding a value it cannot
-// carry.
-func unwritableMessage(where, value string) string {
-	return fmt.Sprintf("the value %s at %s cannot be written: a status holds only text, whole numbers, yes/no, "+
-		"and lists and maps of those", value, where)
-}
-
 // containsWord reports whether words holds w.
 func containsWord(words []string, w string) bool {
 	for _, x := range words {
@@ -143,157 +191,4 @@ func containsWord(words []string, w string) bool {
 		}
 	}
 	return false
-}
-
-// statusesOf compiles every declared status to canonical JSON — keys sorted
-// at every depth — so a status hashes the same however its YAML was laid out.
-// Empty when the site declares none.
-//
-// FAILS CLOSED: a status that cannot be written is an error naming it, never
-// a status quietly dropped — a dropped one would leave every row that gives
-// it compiling with no grant.
-func statusesOf(statuses map[string]StatusSpec) (map[string]json.RawMessage, error) {
-	out := make(map[string]json.RawMessage, len(statuses))
-	for _, id := range sortedStatusIDs(statuses) {
-		st := statuses[id]
-		if where, value, bad := unwritable(map[string]any(st), ""); bad {
-			return nil, &statusError{id: id, message: unwritableMessage(where, value)}
-		}
-		raw, err := json.Marshal(map[string]any(st))
-		if err != nil {
-			return nil, &statusError{id: id, message: "it cannot be written: " + err.Error()}
-		}
-		out[id] = raw
-	}
-	return out, nil
-}
-
-// statusError is a declared status the compiler cannot carry, at its path.
-type statusError struct{ id, message string }
-
-func (e *statusError) Error() string { return "statuses." + e.id + ": " + e.message }
-
-// statusGrantOf is a row's `apply_status:` as the encounter carries it: the
-// id, who receives it and for how long. It carries nothing of the status: the
-// one copy is [Compiled.Statuses], and the grammar has refused a row naming
-// an id the site does not list, at the row's path.
-func statusGrantOf(a ApplyStatusSpec) *encounter.StatusGrant {
-	grant := &encounter.StatusGrant{ID: a.Status, To: a.To}
-	if a.Until != nil {
-		grant.Until = &encounter.StatusUntil{Rounds: a.Until.Rounds}
-	}
-	return grant
-}
-
-// listedStatuses is the compiled statuses as [Compiled.Statuses] carries them:
-// a copy that shares no bytes with the compile's own, nil for none.
-func listedStatuses(statuses map[string]json.RawMessage) map[string]json.RawMessage {
-	if len(statuses) == 0 {
-		return nil
-	}
-	out := make(map[string]json.RawMessage, len(statuses))
-	for id, block := range statuses {
-		out[id] = append(json.RawMessage(nil), block...)
-	}
-	return out
-}
-
-// RulebookStatusNames is the rulebook's statuses an author may READ by the
-// `status:` word (rpg-project#1654, ruling 37 on rpg-project#851): each id and
-// the name players see. It reaches this module as an input, as senders do,
-// because the rulebook is not imported here. Nil is today: no rulebook status is
-// readable, and every sentence is what it was. It never widens what a row may
-// GIVE: `apply_status` and a thing's `give` name only the site's own statuses.
-type RulebookStatusNames map[string]string
-
-// ToolNames maps full rulebook tool refs to display names, for example
-// `dnd5e:tools:thieves-tools` to `Thieves' Tools`. Nil skips the name lookup
-// but still requires a tool ref or a plain custom item id.
-type ToolNames map[string]string
-
-// ItemNames maps full rulebook item refs to display names, for example
-// `dnd5e:weapons:longsword` to `Longsword`. Nil knows no rulebook items, so
-// `item:` can only name a custom item of the site.
-type ItemNames map[string]string
-
-// readableStatus reports whether `status:<id>` can be read: the site declares
-// it, or the rulebook names it.
-func readableStatus(declared map[string]bool, names RulebookStatusNames, id string) bool {
-	if declared[id] {
-		return true
-	}
-	_, ok := names[id]
-	return ok
-}
-
-// nearestRulebookStatusesSuffix is what a refusal adds, when the rulebook's names
-// were given, to the sentence about an unreadable status: the rulebook's
-// statuses nearest to the id by edit distance, at most three. Empty with no
-// names, so a load without them says what it always said.
-func nearestRulebookStatusesSuffix(names RulebookStatusNames, id string) string {
-	if len(names) == 0 {
-		return ""
-	}
-	type near struct {
-		id string
-		d  int
-	}
-	var found []near
-	for name := range names {
-		if d := editDistance(id, name); d <= 2 {
-			found = append(found, near{name, d})
-		}
-	}
-	if len(found) == 0 {
-		return "; the rulebook's statuses are readable too, by their ids"
-	}
-	sort.Slice(found, func(i, j int) bool {
-		if found[i].d != found[j].d {
-			return found[i].d < found[j].d
-		}
-		return found[i].id < found[j].id
-	})
-	if len(found) > 3 {
-		found = found[:3]
-	}
-	ids := make([]string, len(found))
-	for i, f := range found {
-		ids[i] = f.id
-	}
-	return "; the nearest of the rulebook's statuses are " + strings.Join(ids, ", ")
-}
-
-// editDistance is the Levenshtein distance between a and b.
-func editDistance(a, b string) int {
-	ra, rb := []rune(a), []rune(b)
-	prev := make([]int, len(rb)+1)
-	for j := range prev {
-		prev[j] = j
-	}
-	for i := 1; i <= len(ra); i++ {
-		cur := make([]int, len(rb)+1)
-		cur[0] = i
-		for j := 1; j <= len(rb); j++ {
-			cost := 1
-			if ra[i-1] == rb[j-1] {
-				cost = 0
-			}
-			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
-		}
-		prev = cur
-	}
-	return prev[len(rb)]
-}
-
-// declaredStatusList is the declared ids as a refusal lists them.
-func declaredStatusList(declared map[string]bool) string {
-	if len(declared) == 0 {
-		return "this site declares no statuses"
-	}
-	ids := make([]string, 0, len(declared))
-	for id := range declared {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	return "the statuses declared are " + strings.Join(ids, ", ")
 }

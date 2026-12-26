@@ -64,18 +64,19 @@ var verbOwners = map[string][]string{
 
 // writtenCheck is one game being judged: the names it declares.
 type writtenCheck struct {
-	p         string
-	game      GameSpec
-	statusIDs map[string]bool
-	add       errSink
+	p    string
+	game GameSpec
+	// statuses records each status an effect gives (statuses.go).
+	statuses nameSink
+	add      errSink
 
 	pieces, places, moves, scores []string
 	faces                         []int
 }
 
 // writtenGameValues judges a game written in keys.
-func writtenGameValues(p string, game GameSpec, statusIDs map[string]bool, add errSink) {
-	c := &writtenCheck{p: p, game: game, statusIDs: statusIDs, add: add,
+func writtenGameValues(p string, game GameSpec, named nameSink, add errSink) {
+	c := &writtenCheck{p: p, game: game, statuses: named, add: add,
 		pieces: sortedKeys(game.Pieces), places: sortedKeys(game.Places),
 		moves: sortedKeys(game.Moves), scores: sortedKeys(game.Scores)}
 	seen := map[int]bool{}
@@ -613,9 +614,10 @@ func (c *writtenCheck) effects() {
 		case g == nil:
 			c.add(at+".give", "an effect gives something: write `give: { status: <id> }`")
 		case g.Status == "":
-			c.add(at+".give.status", fmt.Sprintf("`give` names the status given: write `status: <id>` (%s)", declaredStatusList(c.statusIDs)))
-		case !c.statusIDs[g.Status]:
-			c.add(at+".give.status", fmt.Sprintf("%q is not a status of this site: %s", g.Status, declaredStatusList(c.statusIDs)))
+			c.add(at+".give.status", "`give` names the status given: write `status: <id>`, the id of a status of the world's list or the rulebook's")
+		default:
+			c.statuses.name(at+".give.status", g.Status)
+			withDefects(at+".give.with", g.With, c.add)
 		}
 	}
 }

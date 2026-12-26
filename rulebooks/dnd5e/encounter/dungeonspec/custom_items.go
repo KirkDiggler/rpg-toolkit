@@ -66,7 +66,7 @@ var itemWords = []string{itemName, itemSlot, itemUnique, itemCharges, itemLets}
 
 // plainItem is an item with every map in it a plain map[string]any. YAML
 // decodes the maps nested inside a named map type as that same named type, and
-// [unwritable] knows only the plain one and a status's; an item is read here as
+// [unwritable] knows only the plain one; an item is read here as
 // the plain shape it is.
 func plainItem(it CustomItemSpec) map[string]any {
 	out, _ := plainValue(map[string]any(it)).(map[string]any)
@@ -134,8 +134,8 @@ func itemIDWritable(id string) bool {
 // its path and returns the ids a creature's `equipment:` and a prop's `item:`
 // may name: every declared one, a refused one included, so a misshapen item is
 // reported once, at itself, and not again at everything that names it.
-// statusIDs is the site's declared statuses, which a thing's `give` may name.
-func customItemsDeclared(items map[string]CustomItemSpec, statusIDs map[string]bool, add errSink) map[string]bool {
+// named records each status a thing's `give` names (statuses.go).
+func customItemsDeclared(items map[string]CustomItemSpec, named nameSink, add errSink) map[string]bool {
 	declared := make(map[string]bool, len(items))
 	for _, id := range sortedItemIDs(items) {
 		at := "customItems." + id
@@ -183,7 +183,7 @@ func customItemsDeclared(items map[string]CustomItemSpec, statusIDs map[string]b
 			}
 		}
 		if lets, ok := it[itemLets].([]any); ok {
-			thingsNameStatuses(at, id, lets, statusIDs, add)
+			thingsNameStatuses(at, id, lets, named, add)
 		}
 		if unique, written := it[itemUnique]; written {
 			if _, ok := unique.(bool); !ok {
@@ -211,11 +211,12 @@ const (
 )
 
 // thingsNameStatuses judges every `give` in an item's `lets` that names a
-// status: the name is text and a status of this site; `until`, when written,
-// is judged by [untilDefects], the judge of a line's `apply_status.until`.
-// Every other word of a `give` is the rules' to judge. A `give` with no
-// `status` is not read.
-func thingsNameStatuses(at, id string, lets []any, statusIDs map[string]bool, add errSink) {
+// status: the name is text, recorded as named (whether the world has it is
+// the host's to check, statuses.go); `until`, when written, is judged by
+// [untilDefects], the judge of a line's `apply_status.until`. Every other
+// word of a `give`, its `with` included, is the rules' to judge, and rides in
+// the item's own block. A `give` with no `status` is not read.
+func thingsNameStatuses(at, id string, lets []any, named nameSink, add errSink) {
 	for i, entry := range lets {
 		e, ok := entry.(map[string]any)
 		if !ok {
@@ -226,18 +227,17 @@ func thingsNameStatuses(at, id string, lets []any, statusIDs map[string]bool, ad
 			continue
 		}
 		where := fmt.Sprintf("%s.lets[%d].%s", at, i, giveWord)
-		status, named := give[giveStatus]
-		if !named {
+		status, written := give[giveStatus]
+		if !written {
 			continue
 		}
 		name, isText := status.(string)
 		switch {
-		case !isText:
-			add(where+"."+giveStatus, fmt.Sprintf("the item %q gives a status in lets[%d] and writes it as something other than text: "+
-				"write give: { status: <id> } naming a status of this site (%s)", id, i, declaredStatusList(statusIDs)))
-		case !statusIDs[name]:
-			add(where+"."+giveStatus, fmt.Sprintf("the item %q gives the status %q in lets[%d], and no status of this site has that id (%s)",
-				id, name, i, declaredStatusList(statusIDs)))
+		case !isText || name == "":
+			add(where+"."+giveStatus, fmt.Sprintf("the item %q gives a status in lets[%d] and does not write its id as text: "+
+				"write give: { status: <id> }, the id of a status of the world's list or the rulebook's", id, i))
+		default:
+			named.name(where+"."+giveStatus, name)
 		}
 		if until, written := give[giveUntil]; written {
 			untilDefects(where+"."+giveUntil, statusUntilOf(until), add)

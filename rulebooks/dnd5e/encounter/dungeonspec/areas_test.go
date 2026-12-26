@@ -83,6 +83,20 @@ func (s *AreasSuite) TestARoomsAreasCompile() {
 	s.Empty(fire.Ref)
 }
 
+// AN AREA NAMES THE STATUS IT HOLDS (rpg-project#1932): the compile names it
+// at the area's `holds`, and what the area's giving fills in of the status's
+// holes (`with`) rides onto the place unread.
+func (s *AreasSuite) TestAnAreaNamesWhatItHoldsAndCarriesItsWith() {
+	c := loadSource(s.T(), s.gateSite("    holds: burning\n", "    holds: burning\n    with: { region: region-pit, rounds: 2 }\n"))
+	s.Equal([]string{"areas[0].holds"}, namedAt(c, "heavily-obscured"))
+	s.Equal([]string{"areas[1].holds"}, namedAt(c, "burning"))
+	s.Equal(map[string]any{"region": "region-pit", "rounds": 2}, c.Field.Places[1].With)
+	s.Nil(c.Field.Places[0].With, "an area with no `with` fills nothing")
+
+	requireRefusedAt(s.T(), s.refusals(s.gateSite("    holds: burning\n", "    holds: burning\n    with: { dc: .nan }\n")),
+		"areas[1].with.dc", "the value NaN cannot be written")
+}
+
 func (s *AreasSuite) TestALinesRowAndAStateCompileTheirAreas() {
 	c := loadSource(s.T(), s.gateSite())
 	gate := monsterNamed(s.T(), c, "gate-1")

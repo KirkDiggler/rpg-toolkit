@@ -24,7 +24,7 @@ import (
 // saidKeys is, for each kind of authored mapping, the keys the read-back
 // says or summarises. A key absent from its list is not yet said.
 var saidKeys = map[string][]string{
-	"root":               {"version", "key", "play", "templates", "bundles", "factions", "dispositions", "intel", "exits", "endings", "room", "behaviorDefinitions", "party", "concealments", "statuses", "customItems", "conversations"},
+	"root":               {"version", "key", "play", "templates", "bundles", "factions", "dispositions", "intel", "exits", "endings", "room", "behaviorDefinitions", "party", "concealments", "customItems", "conversations"},
 	"concealment":        {"checks", "cells", "props"},
 	"party":              {"sharing"},
 	"room":               {"version", "id", "name", "coordinateFrame", "scene", "room"},
@@ -43,7 +43,7 @@ var saidKeys = map[string][]string{
 	"checkApproach":      {"ability", "tool", "dc", "key"},
 	"optionRow":          {"say", "loudness", "fact", "give", "take", "tells", "relocate", "apply_status", "activity", "weight"},
 	"relocate":           {"to", "words", "rounds"},
-	"applyStatus":        {"status", "to", "until"},
+	"applyStatus":        {"status", "to", "until", "with"},
 	"statusUntil":        {"rounds"},
 	"activity":           {"ref", "cycles"},
 	"post":               {"door", "at", "against", "pass"},

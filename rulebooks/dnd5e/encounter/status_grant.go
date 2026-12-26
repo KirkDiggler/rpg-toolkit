@@ -4,8 +4,11 @@
 package encounter
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 )
 
 // status_grant.go is A LINE THAT GIVES A STATUS (rpg-project#1024): a line's
@@ -52,8 +55,8 @@ import (
 // Never add a silent skip here: a status dropped without a word is a rule
 // that did not happen.
 type StatusGrant struct {
-	// ID is the status's id in its site's `statuses:`; the same id is the
-	// same status.
+	// ID is the status's id in the world's list or the rulebook's
+	// (rpg-project#1932); the same id is the same status.
 	ID string `json:"id"`
 
 	// To is who receives it: a word of [WhoInApplyStatusTo]. REQUIRED, and
@@ -69,6 +72,15 @@ type StatusGrant struct {
 	// which is this module's content, so the encounter can read it without
 	// reading inside a status.
 	Until *StatusUntil `json:"until,omitzero"`
+
+	// With is what the giving fills the status's holes with, by name
+	// without the "$" (rpg-project#1932): a relocate's target region,
+	// Command's word. It is written where the status is given, because a
+	// status's own words live once in the world's list and cannot know the
+	// site it is given in. The encounter carries it unread (C1) and the
+	// host hands it to the rules with the status's id. Nil fills nothing. A
+	// blank name is refused; every value is one JSON can write.
+	With map[string]any `json:"with,omitempty"`
 }
 
 // StatusUntil is how long a status given here lasts, in rounds of world
@@ -152,7 +164,55 @@ func validateStatusGrantAt(what string, g StatusGrant, place string) error {
 			return fmt.Errorf("%s gives status %q: %s: %w", what, g.ID, why, ErrInvalidData)
 		}
 	}
+	if why := StatusWithRefusal(g.With); why != "" {
+		return fmt.Errorf("%s gives status %q: %s: %w", what, g.ID, why, ErrInvalidData)
+	}
 	return nil
+}
+
+// StatusWithRefusal is why a giving's `with` cannot be carried, or "" when
+// it can: a blank name, or a value JSON cannot write (a NaN, an infinity, a
+// map keyed by something other than text). The compiler and the encounter
+// ask the same question, so an author and a host hear one sentence.
+func StatusWithRefusal(with map[string]any) string {
+	for _, name := range slices.Sorted(maps.Keys(with)) {
+		if strings.TrimSpace(name) == "" {
+			return "`with` names a hole with a blank name"
+		}
+		if _, err := json.Marshal(with[name]); err != nil {
+			return fmt.Sprintf("`with.%s` is not a value JSON can write", name)
+		}
+	}
+	return ""
+}
+
+// cloneWith is a copy of a giving's `with` that shares no map or list with
+// it; nil stays nil.
+func cloneWith(with map[string]any) map[string]any {
+	if with == nil {
+		return nil
+	}
+	out := make(map[string]any, len(with))
+	for k, v := range with {
+		out[k] = cloneWithValue(v)
+	}
+	return out
+}
+
+// cloneWithValue is one value of a `with`, deep-copied.
+func cloneWithValue(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		return cloneWith(x)
+	case []any:
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = cloneWithValue(item)
+		}
+		return out
+	default:
+		return v
+	}
 }
 
 // DueStatus is a status a creature's machine state gave, waiting for the
@@ -209,12 +269,14 @@ func (e *Encounter) dueStatusFrom(m *memberRecord, state string, g StatusGrant, 
 	return nil
 }
 
-// cloneStatusGrant is a copy of g that shares no [StatusUntil] with it.
+// cloneStatusGrant is a copy of g that shares no [StatusUntil] and no
+// `with` with it.
 func cloneStatusGrant(g StatusGrant) StatusGrant {
 	if g.Until != nil {
 		until := *g.Until
 		g.Until = &until
 	}
+	g.With = cloneWith(g.With)
 
 	return g
 }

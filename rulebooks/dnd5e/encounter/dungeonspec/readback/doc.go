@@ -144,18 +144,21 @@
 // giving on a state of the same name), and {state, <state>, enters} for the
 // state it is entered at.
 //
-// # Status effects (rpg-project#1024)
+// # Status effects (rpg-project#1024, rpg-project#1932)
 //
-// Each status under the root's `statuses:` is one statement of kind
-// `place.status` ([KindStatus]) about {status, <id>}, at `statuses.<id>`,
-// naming it by id and name. A line's row that gives one is a `line.grant`
+// A site names a status by its id and writes none of its words: those are
+// the world's list's, or the rulebook's. Each status the site names
+// ([dungeonspec.Compiled].Statuses) is one statement of kind `place.status`
+// ([KindStatus]) about {status, <id>}, at the first path it is named at,
+// listing every path. A rulebook status is said by the name players see
+// ([OfInput.RulebookStatuses]); any other by its id. A line's row that gives one is a `line.grant`
 // statement at the row's `.apply_status`, connected {status, <id>, gives}
 // ([ConnStatus], [RoleGives]) and {who, <word>, receives, at: <id>}
 // ([ConnWho], [RoleReceives]): who receives it, a word of `apply_status.to`
 // (rpg-project#990) — `speaker`, `party_in_sight` or `spoken_to` — which its
-// sentence says in plain words. What a status changes and what ends it are
-// the rules' words, judged when it is given; the read-back does not restate
-// them.
+// sentence says in plain words, with what the giving fills in of the
+// status's holes (its `with`). What a status changes and what ends it are
+// the world's words, judged by the host; the read-back does not restate them.
 //
 // # A conversation's lines written once (rpg-project#1025)
 //

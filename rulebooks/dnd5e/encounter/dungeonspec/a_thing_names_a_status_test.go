@@ -17,10 +17,11 @@ import (
 )
 
 // A thing names a status (rpg-project#1551, story #1448): a custom item whose
-// `lets` entry says `give: { status, until }` names a status the site lists, by
-// its id, and carries nothing of it: the site lists the status once
-// ([dungeonspec.Compiled].Statuses) and the world owns it. Played on the small
-// site, never on the castle.
+// `lets` entry says `give: { status, until }` names a status by its id, and
+// carries nothing of it: the status's words are the world's (rpg-project#1932),
+// and the compiled site names the id with every path it is named at
+// ([dungeonspec.Compiled].Statuses). Played on the small site, never on the
+// castle.
 
 const (
 	namesStatusSite = "testdata/a-thing-names-a-status/site.yaml"
@@ -87,17 +88,12 @@ func tonicBlocks(t *testing.T, c dungeonspec.Compiled) map[string]json.RawMessag
 	return out
 }
 
-// statusBlockOfTheLine is the site's listed block for the status its line
-// gives, bulls-strength: the one copy, found by the id the grant names.
-func statusBlockOfTheLine(t *testing.T, c dungeonspec.Compiled) json.RawMessage {
-	t.Helper()
-	for _, m := range c.Monsters {
-		for _, o := range m.Options {
-			for _, g := range o.Grants {
-				if a := g.Consequence.ApplyStatus; a != nil && a.ID == "bulls-strength" {
-					return c.Statuses[a.ID]
-				}
-			}
+// namedAt is every path the compiled site names a status at; nil when it
+// does not name it.
+func namedAt(c dungeonspec.Compiled, id string) []string {
+	for _, n := range c.Statuses {
+		if n.ID == id {
+			return n.At
 		}
 	}
 	return nil
@@ -122,8 +118,8 @@ func giveOf(t *testing.T, block json.RawMessage) map[string]json.RawMessage {
 // site's own line gives, by id, with its until, and nothing of the status.
 func TestAThingNamesAStatus_TheThingNamesTheStatusTheLineGives(t *testing.T) {
 	compiled := loadNamesStatus(t, namesStatusSource(t))
-	line := statusBlockOfTheLine(t, compiled)
-	require.NotEmpty(t, line, "the site's line gives bulls-strength")
+	require.Equal(t, []string{tonicAt + ".status", "room.room.monsterBindings.goblin-2.options[0].success[0].apply_status.status"},
+		namedAt(compiled, "bulls-strength"), "the site names the status at the thing and at the line, and nowhere else")
 
 	blocks := tonicBlocks(t, compiled)
 	give := giveOf(t, blocks["equipment of goblin-1"])
@@ -133,27 +129,22 @@ func TestAThingNamesAStatus_TheThingNamesTheStatusTheLineGives(t *testing.T) {
 	require.Len(t, give, 2, "status and until, as written, and nothing added")
 }
 
-// Test 2: a name the site does not declare is refused, naming the item, the
-// entry, the name and the statuses declared (or that none are).
-func TestAThingNamesAStatus_ANameTheSiteDoesNotDeclareIsRefused(t *testing.T) {
-	t.Run("a site that declares one", func(t *testing.T) {
-		errs := refusals(t, namesStatusWith(t, "status: bulls-strength, until: { rounds: 10 } }\n        cost", "status: bulls-strenth, until: { rounds: 10 } }\n        cost"))
-		requireExactDefect(t, errs, tonicAt+".status",
-			`the item "bulls-tonic" gives the status "bulls-strenth" in lets[0], and no status of this site has that id (the statuses declared are bulls-strength, ox-hide)`)
+// Test 2: which ids exist is the host's to check against the world's list,
+// so a name nobody has compiles, named at its path; a blank name, or one that
+// is not text, is refused.
+func TestAThingNamesAStatus_ANameIsNamedNotJudged(t *testing.T) {
+	t.Run("a misspelt name compiles, named where it is written", func(t *testing.T) {
+		compiled := loadNamesStatus(t, namesStatusWith(t, "status: bulls-strength, until: { rounds: 10 } }\n        cost", "status: bulls-strenth, until: { rounds: 10 } }\n        cost"))
+		require.Equal(t, []string{tonicAt + ".status"}, namedAt(compiled, "bulls-strenth"), "the host refuses it against the world's list")
 	})
-	t.Run("a site that declares none", func(t *testing.T) {
-		source := namesStatusSource(t)
-		i, j := strings.Index(source, "statuses:\n"), strings.Index(source, "room:\n")
-		source = source[:i] + source[j:]
-		source = strings.Replace(source, "          - id: brace\n            say: Stand firm.\n            success:\n              - say: Hold.\n"+lineUntil, "", 1)
-		errs := refusals(t, source)
-		requireExactDefect(t, errs, tonicAt+".status",
-			`the item "bulls-tonic" gives the status "bulls-strength" in lets[0], and no status of this site has that id (this site declares no statuses)`)
-	})
+	const notText = `the item "bulls-tonic" gives a status in lets[0] and does not write its id as text: write give: { status: <id> }, the id of a status of the world's list or the rulebook's`
 	t.Run("a name that is not text", func(t *testing.T) {
 		errs := refusals(t, namesStatusWith(t, "status: bulls-strength, until: { rounds: 10 } }\n        cost", "status: [bulls-strength], until: { rounds: 10 } }\n        cost"))
-		requireExactDefect(t, errs, tonicAt+".status",
-			`the item "bulls-tonic" gives a status in lets[0] and writes it as something other than text: write give: { status: <id> } naming a status of this site (the statuses declared are bulls-strength, ox-hide)`)
+		requireExactDefect(t, errs, tonicAt+".status", notText)
+	})
+	t.Run("a blank name", func(t *testing.T) {
+		errs := refusals(t, namesStatusWith(t, "status: bulls-strength, until: { rounds: 10 } }\n        cost", "status: \"\", until: { rounds: 10 } }\n        cost"))
+		requireExactDefect(t, errs, tonicAt+".status", notText)
 	})
 }
 
@@ -228,8 +219,8 @@ func TestAThingNamesAStatus_EveryPlaceNamesIt(t *testing.T) {
 
 // Test 7: two things naming one status name the one listed status.
 func TestAThingNamesAStatus_TwoThingsNamingOneStatusNameTheOneListed(t *testing.T) {
-	source := namesStatusWith(t, "statuses:\n", "  bulls-flask:\n    name: Bull's flask\n    lets:\n"+
-		"      - give: { status: bulls-strength }\nstatuses:\n")
+	source := namesStatusWith(t, "\nroom:\n", "\n  bulls-flask:\n    name: Bull's flask\n    lets:\n"+
+		"      - give: { status: bulls-strength }\nroom:\n")
 	source = strings.Replace(source, "      goblin-2:\n        options:", "      goblin-2:\n        equipment: [bulls-flask]\n        options:", 1)
 	compiled := loadNamesStatus(t, source)
 
@@ -245,15 +236,14 @@ func TestAThingNamesAStatus_TwoThingsNamingOneStatusNameTheOneListed(t *testing.
 	tonic := tonicBlocks(t, compiled)["equipment of goblin-1"]
 	require.Equal(t, string(giveOf(t, tonic)["status"]), string(giveOf(t, flask)["status"]), "one id")
 	require.NotContains(t, giveOf(t, flask), "defined", "nothing of the status")
-	require.Contains(t, compiled.Statuses, "bulls-strength", "the site lists it once")
+	require.Contains(t, namedAt(compiled, "bulls-strength"), "customItems.bulls-flask.lets[0].give.status", "the site names it once, at each thing")
+	require.Contains(t, namedAt(compiled, "bulls-strength"), tonicAt+".status")
 }
 
 // Test 8: a thing that gives a heal and names no status compiles to the bytes
 // the code before this slice compiled it to (taken from origin/main first).
 func TestAThingNamesAStatus_AHealThingCompilesAsItAlwaysDid(t *testing.T) {
 	source := namesStatusWith(t, tonicGive, "      - give: { heal: 2d4+2 }\n")
-	i, j := strings.Index(source, "statuses:\n"), strings.Index(source, "room:\n")
-	source = source[:i] + source[j:]
 	source = strings.Replace(source, "          - id: brace\n            say: Stand firm.\n            success:\n              - say: Hold.\n"+lineUntil, "", 1)
 	compiled := loadNamesStatus(t, source)
 

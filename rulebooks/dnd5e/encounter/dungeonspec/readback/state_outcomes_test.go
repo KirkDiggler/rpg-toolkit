@@ -166,10 +166,8 @@ func TestAStatesStatusIsSaid(t *testing.T) {
 	const table = "    table:\n      post:\n"
 	require.Equal(t, 1, strings.Count(src, table))
 	require.Equal(t, 1, strings.Count(src, "\nbehaviorDefinitions:\n"))
-	src = strings.Replace(src, "\nbehaviorDefinitions:\n", "\nstatuses:\n  seized:\n    name: Seized\n    changes:\n"+
-		"      - advantage: saves\n    maintenance:\n      - ends_on: rest\n    again: refused\nbehaviorDefinitions:\n", 1)
 	src = strings.Replace(src, table, "    outcomes:\n      alert:\n        - apply_status: { status: seized, to: the_one_named, until: { rounds: 3 } }\n"+
-		"        - apply_status: { status: seized, to: party_in_sight }\n"+table, 1)
+		"        - apply_status: { status: seized, to: party_in_sight, with: { region: region-cells } }\n"+table, 1)
 	rb, err := readback.Of([]byte(src))
 	require.NoError(t, err)
 
@@ -184,7 +182,7 @@ func TestAStatesStatusIsSaid(t *testing.T) {
 	require.Equal(t, readback.Subject{Kind: "routine", ID: "watch"}, first.About, "in the routine's group")
 	require.True(t, strings.HasPrefix(first.Sentence,
 		"Entering `alert`, the one who walked into "), first.Sentence)
-	require.Contains(t, first.Sentence, "is given the status “Seized” (`seized`) until 3 rounds of world time have passed")
+	require.Contains(t, first.Sentence, "is given the status `seized` until 3 rounds of world time have passed")
 	require.Equal(t, []string{"seized"}, connsOf(first, "status", "gives"))
 	require.Equal(t, []string{"the_one_named"}, connsOf(first, "who", "receives"))
 	require.Equal(t, []string{"alert"}, connsOf(first, "state", "enters"))
@@ -192,6 +190,8 @@ func TestAStatesStatusIsSaid(t *testing.T) {
 	second := said["behaviorDefinitions.watch.outcomes.alert[1]"]
 	require.Contains(t, second.Sentence, "the party of the one the beat names that it sees", "a group says its word's label")
 	require.Equal(t, []string{"party_in_sight"}, connsOf(second, "who", "receives"))
+	require.Contains(t, second.Sentence, "is given the status `seized`, filling in `region` with `region-cells`. The rules",
+		"what the giving fills in is said")
 
 	for _, un := range rb.NotYetSaid {
 		require.NotContains(t, un.Path, "outcomes", "an outcome is said, never left unsaid: %v", un)

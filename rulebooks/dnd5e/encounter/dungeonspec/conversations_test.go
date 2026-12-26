@@ -61,6 +61,11 @@ func (s *ConversationsSuite) TestALineGivingAStatusCompilesAsItsCopy() {
 	s.Require().NoError(err)
 	got, err := dungeonspec.Load([]byte(s.hailWith(welcome, "          - use: welcome\n")))
 	s.Require().NoError(err)
+	// The status is named where the author wrote it: on the conversation's
+	// line, not on the option the line was copied into.
+	s.Equal([]dungeonspec.NamedStatus{{ID: "welcomed", At: []string{"conversations.welcome.lines[0].success[0].apply_status.status"}}}, got.Statuses)
+	s.Equal([]dungeonspec.NamedStatus{{ID: "welcomed", At: []string{"room.room.monsterBindings.porter.options[0].success[0].apply_status.status"}}}, want.Statuses)
+	want.Statuses = got.Statuses
 	s.Equal(want, got)
 	s.Require().NotEmpty(got.Monsters)
 	var given bool

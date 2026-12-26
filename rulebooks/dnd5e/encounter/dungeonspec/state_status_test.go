@@ -18,12 +18,7 @@ import (
 )
 
 const (
-	stateStatusID    = "marched-to-the-cells"
-	stateStatusBlock = `{"again":"refused","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"name":"Marched"}`
-
-	// stateStatusDeclared is the site's one declared status.
-	stateStatusDeclared = "statuses:\n  " + stateStatusID + ":\n    name: Marched\n    changes:\n      - advantage: saves\n" +
-		"    maintenance:\n      - ends_on: rest\n    again: refused\n"
+	stateStatusID = "marched-to-the-cells"
 
 	// stateStatusWords is how a refusal lists who a state's status can be given
 	// to: the table's words at `state.apply_status.to`, each with its label.
@@ -36,10 +31,9 @@ func stateStatusGive(inside string) string {
 	return "    outcomes:\n      back-to-gate:\n        - apply_status: { " + inside + " }\n"
 }
 
-// stateStatusSite is the outcomes site with the status declared and the
-// outcomes block given.
+// stateStatusSite is the outcomes site with the outcomes block given.
 func stateStatusSite(states, outcomes string) string {
-	return strings.Replace(outcomesSiteWith(states, outcomes, ""), "behaviorDefinitions:\n", stateStatusDeclared+"behaviorDefinitions:\n", 1)
+	return outcomesSiteWith(states, outcomes, "")
 }
 
 // Test 1: it compiles from content.
@@ -52,9 +46,19 @@ func TestDungeonspec_AStatesStatusCompilesOntoTheCreatureWhoseBodyRunsIt(t *test
 		require.NotNil(t, got[0].ApplyStatus)
 		require.Equal(t, stateStatusID, got[0].ApplyStatus.ID)
 		require.Equal(t, encounter.WhoTheOneNamed, got[0].ApplyStatus.To)
-		require.JSONEq(t, stateStatusBlock, string(compiled.Statuses[got[0].ApplyStatus.ID]), "listed once, in the author's words")
 		require.Nil(t, got[0].ApplyStatus.Until)
+		require.Nil(t, got[0].ApplyStatus.With)
 	}
+	require.Equal(t, []string{outcomesAt + ".back-to-gate[0].apply_status.status"}, namedAt(compiled, stateStatusID),
+		"the site names it once, at the state's giving")
+}
+
+// A state's giving fills in what the status needs of this site, as a row's does.
+func TestDungeonspec_AStatesStatusCarriesItsWith(t *testing.T) {
+	compiled := loadSource(t, stateStatusSite(outcomesStates,
+		stateStatusGive("status: "+stateStatusID+", to: the_one_named, with: { region: region-cells }")))
+	got := monsterNamed(t, compiled, "goblin-1").Outcomes["back-to-gate"][0].ApplyStatus
+	require.Equal(t, map[string]any{"region": "region-cells"}, got.With)
 }
 
 func TestDungeonspec_AStatesStatusMayLastARun(t *testing.T) {
@@ -72,9 +76,9 @@ func TestDungeonspec_AStatesStatusIsRefusedWhereItIsWrong(t *testing.T) {
 	timed := strings.Replace(outcomesStates, "on: heard\n              when: { fact: { name: heard.claim, op: eq, value: failed } }", "on: time", 1)
 	cases := []struct{ name, states, outcomes, path, sentence string }{
 		{
-			name: "a status the site does not define", states: outcomesStates,
-			outcomes: stateStatusGive("status: weary, to: the_one_named"), path: at + ".apply_status.status",
-			sentence: `"weary" is not a status of this site: the statuses declared are ` + stateStatusID,
+			name: "a with JSON cannot write", states: outcomesStates,
+			outcomes: stateStatusGive("status: " + stateStatusID + ", to: the_one_named, with: { dc: .inf }"), path: at + ".apply_status.with.dc",
+			sentence: "the value +Inf cannot be written",
 		},
 		{
 			name: "no status written", states: outcomesStates,
@@ -115,7 +119,7 @@ func TestDungeonspec_AStatesStatusIsRefusedWhereItIsWrong(t *testing.T) {
 		{
 			name: "no kind", states: outcomesStates,
 			outcomes: "    outcomes:\n      back-to-gate:\n        - {}\n", path: at,
-			sentence: "a state's consequence is `give: { topic, to: itself, about: the_one_named }`, `apply_status: { status, to, until }`, `open_area: <area>` or `close_area: <area>`",
+			sentence: "a state's consequence is `give: { topic, to: itself, about: the_one_named }`, `apply_status: { status, to, until, with }`, `open_area: <area>` or `close_area: <area>`",
 		},
 	}
 	for _, tc := range cases {

@@ -69,6 +69,21 @@ func (*retiredSceneMove) UnmarshalYAML(node *yaml.Node) error {
 	return retiredAt(node, sceneMoveIsRelocate)
 }
 
+// statusesAreTheWorlds is the refusal of the root `statuses:` (rpg-project#1932,
+// Kirk 2026-12-26: "the site will just reference the world list").
+const statusesAreTheWorlds = "`statuses` is not a site's: a status's words live once, in the world's list. " +
+	"A site names a status by its id where it gives, holds or reads it (`apply_status: { status: <id>, to }`, " +
+	"a thing's `give: { status: <id> }`, a game's `give`, an area's `holds`, `status: <id>` in a `when`), " +
+	"and what a giving fills in goes on the giving as `with:`"
+
+// retiredStatuses is the root's retired `statuses:` ([statusesAreTheWorlds]).
+type retiredStatuses struct{}
+
+// UnmarshalYAML refuses the old word, naming where a status's words go.
+func (*retiredStatuses) UnmarshalYAML(node *yaml.Node) error {
+	return retiredAt(node, statusesAreTheWorlds)
+}
+
 // interactionsAreRetired is the refusal of the retired root `interactions:`
 // (rpg-project#989, road step 8).
 const interactionsAreRetired = "`interactions` is retired: a conversation is no longer one machine for the whole run. " +

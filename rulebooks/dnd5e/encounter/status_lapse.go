@@ -51,7 +51,7 @@ type StatusLapseData struct {
 	// Place is the authored place holding it ([PlaceInput]); empty when a
 	// member does. Exactly one of Member and Place is set.
 	Place string `json:"place,omitempty"`
-	// Status is the status's id in its site's `statuses:`.
+	// Status is the status's id in the world's list or the rulebook's.
 	Status string `json:"status"`
 	// Application is the host's opaque id for this status on this holder.
 	Application string `json:"application"`
