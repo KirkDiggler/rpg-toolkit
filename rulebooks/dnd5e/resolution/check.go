@@ -102,6 +102,53 @@ type CheckInput struct {
 	// NotHandedIn are holders the host affirms it cannot hand in
 	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
 	NotHandedIn []HolderNotHandedIn
+
+	// Notice, when set, makes this check a notice by sight: what the
+	// places say about the observer seeing what is noticed is asked of the
+	// rulebook ([status.Veils.Notice]) and applied ([CheckNotice]). Nil
+	// leaves the check exactly as it is.
+	Notice *CheckNotice
+}
+
+// CheckNotice is a check that is someone noticing something: who notices,
+// whether it is their passive Perception or a roll, where what is noticed
+// stands, and how far off. The host sets it only for a notice by sight (a
+// sneak's watcher, a member's own search for what is hidden).
+//
+// A rolled notice (the checker is the observer, rolling an approach) is
+// rolled at disadvantage when the rulebook says so, the reason told among
+// the roll's disadvantage sources. A passive one (the checker sneaks past
+// the observer, whose passive Perception is the one approach's DC) has
+// that DC shifted by the rulebook's passive number, never written here.
+// Either way [CheckOutput.Dimmed] names the place's status that did it.
+type CheckNotice struct {
+	// Observer is who notices: the checker for a rolled notice, a
+	// participant in Others for a passive one. Its statuses (its senses)
+	// say how far it perceives without sight.
+	Observer string
+	// Passive is whether the notice is the observer's passive Perception,
+	// the DC of the check's one approach.
+	Passive bool
+	// In is every place what is noticed stands in, each handed in on
+	// [CheckInput.Places]; empty when it stands in none.
+	In []string
+	// Feet is how far what is noticed is from the observer.
+	Feet int
+}
+
+// CheckDimmed is what a place did to a notice ([CheckNotice]): the place,
+// its status that lightly obscures what stands in it, and what the
+// rulebook made of it: a roll at disadvantage, or a shift to the passive
+// DC.
+type CheckDimmed struct {
+	// Source is the place's status: its ref and title, the place as its
+	// SourceID.
+	Source dnd5eEvents.RollSource
+	// Disadvantage is whether the rolled notice was made at disadvantage.
+	Disadvantage bool
+	// PassiveShift is what was added to the passive DC
+	// ([status.PassiveDisadvantage]); 0 for a rolled notice.
+	PassiveShift int
 }
 
 // CheckOutput is the check's verdict. All of it is data.
@@ -119,8 +166,13 @@ type CheckOutput struct {
 
 	// Applied is the route this entry selected and rolled — exactly one of
 	// the listed approaches, carried so the verdict can name the DC that was
-	// actually faced.
+	// actually faced (a passive notice's DC as the places shifted it).
 	Applied encounter.CheckApproach
+
+	// Dimmed is what a place did to the check as a notice
+	// ([CheckInput.Notice]); nil when the check is no notice, or nothing
+	// dimmed it.
+	Dimmed *CheckDimmed
 
 	// DirtyCharacter is the checker's record after the check, when the check
 	// changed it. READ [CheckOutput.DirtyCharacters] INSTEAD: this is the
