@@ -208,11 +208,6 @@ func (s *CastGivesStatusesSuite) TestNothingACastGivesIsACondition() {
 		var gives []status.Data
 		for index, effect := range profile.Effects {
 			s.NotNil(effect.Status, "%s effect %d gives no status", id, index)
-			s.Zero(effect.Ref, "%s effect %d gives a condition", id, index)
-			s.Empty(effect.Parameters, "%s effect %d", id, index)
-			s.Empty(effect.CounterpartKey, "%s effect %d", id, index)
-			s.Empty(effect.OptionKey, "%s effect %d", id, index)
-			s.Empty(effect.SaveDCKey, "%s effect %d", id, index)
 			if effect.Status != nil {
 				gives = append(gives, status.Data{ID: effect.Status.ID})
 			}

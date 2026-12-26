@@ -4,11 +4,8 @@
 package actions
 
 import (
-	"encoding/json"
 	jsonv2 "encoding/json/v2"
 	"fmt"
-
-	"github.com/KirkDiggler/rpg-toolkit/core"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -50,21 +47,21 @@ const (
 	CastTargetArea CastTargetRule = "area"
 )
 
-// CastRecipient names which of a cast's two parties one delivered condition
-// lands on.
+// CastRecipient names which of a cast's two parties one given status lands
+// on.
 //
-// A cast has at most two parties and a condition lands on one of them. True
-// Strike names a creature and puts its condition on the CASTER; Vicious Mockery
-// names a creature and puts its condition on the TARGET. Without this field the
+// A cast has at most two parties and a status lands on one of them. True
+// Strike names a creature and puts its status on the CASTER; Vicious Mockery
+// names a creature and puts its status on the TARGET. Without this field the
 // two are indistinguishable in content, and resolution would have to know which
 // spell it was holding — exactly the identity dispatch ADR-0045 forbids.
 type CastRecipient string
 
 const (
-	// CastRecipientCaster puts the condition on whoever cast.
+	// CastRecipientCaster puts the status on whoever cast.
 	CastRecipientCaster CastRecipient = "caster"
 
-	// CastRecipientTarget puts the condition on the creature the cast named.
+	// CastRecipientTarget puts the status on the creature the cast named.
 	CastRecipientTarget CastRecipient = "target"
 )
 
@@ -183,7 +180,7 @@ type CastProfile struct {
 	// Options is the menu a cast offers when the spell has one: Command's
 	// words. The choice is a cast-time input, the way an aimed cell is: the
 	// declaration lists the menu, the request carries one id, and the engine
-	// writes it into the parameters of every effect that names an OptionKey.
+	// adds what each effect's WithByOption says for it to that status's With.
 	// Absent means the spell has no choice, which is every profile before
 	// Command.
 	//
@@ -216,8 +213,8 @@ type CastOption struct {
 // HasOption reports whether the profile lists an option with this id.
 //
 // The door asks before it binds a request's word: an id nobody declared must
-// not reach the parameters, because the condition would then be built around a
-// word this spell never offered.
+// not reach the status's With, because the status would then be given around
+// a word this spell never offered.
 func (p CastProfile) HasOption(id string) bool {
 	for _, option := range p.Options {
 		if option.ID == id {
@@ -240,71 +237,30 @@ func (p *CastProfile) UnmarshalJSON(raw []byte) error {
 }
 
 // CastEffect declares one thing a cast gives, and who receives it: a status
-// (Status), or a condition of the rules by ref (Ref and Parameters), which
-// goes with the conditions. A status effect fills its giving's holes from what
-// the cast knows when it lands: CounterpartKey names the hole the other party
-// fills, WithByOption what the chosen option adds. The casting's link and who
+// (Status). It fills its giving's holes from what the cast knows when it
+// lands: CounterpartHole names the hole the other party fills, WithByOption
+// what the chosen option adds. The casting's link and who
 // gave it are filled by whoever gives it.
 type CastEffect struct {
 	// IndependentDuration keeps this effect outside the cast's concentration
-	// children. Its own condition owns expiry (for example, a recast cooldown).
+	// children. Its own status owns expiry (for example, a recast cooldown).
 	IndependentDuration bool `json:"independent_duration,omitempty"`
 
-	// Recipient is which party the status or condition lands on.
+	// Recipient is which party the status lands on.
 	Recipient CastRecipient `json:"recipient"`
-
-	// Ref names the condition to build: a dnd5e:conditions ref, left out
-	// (the zero Ref, omitted on the wire) when the effect gives a Status.
-	Ref core.Ref `json:"ref,omitzero"`
-
-	// Parameters are the condition's own configuration, opaque here.
-	Parameters json.RawMessage `json:"parameters,omitempty"`
-
-	// CounterpartKey names the parameter whoever builds this condition must
-	// fill with the cast's OTHER party — the named target when the condition
-	// lands on the caster, the caster when it lands on the target. Empty when
-	// the condition needs no such binding.
-	//
-	// Declared rather than inferred because the two conditions this slice
-	// ships spell it differently and mean different things by it: True Strike
-	// is keyed to the target it grants advantage against ("target_id"),
-	// Vicious Mockery records the bard who imposed it ("source_id"). A
-	// convention that guessed one key would silently drop the other.
-	CounterpartKey string `json:"counterpart_key,omitempty"`
-
-	// SaveDCKey names the parameter that receives the caster's spell save DC
-	// when the effect is imposed; empty means the effect keeps no DC.
-	//
-	// Declared for the reason CounterpartKey is: an effect that is asked for a
-	// DC long after the cast — Sanctuary's ward save, rolled by whoever targets
-	// the warded creature — must own the number it was cast with. Reading it
-	// off the caster's sheet at use time fails the moment the caster leaves the
-	// interaction, and a ward nobody can read stalls the table.
-	SaveDCKey string `json:"save_dc_key,omitempty"`
-
-	// OptionKey names the parameter the chosen option is written under, the
-	// way CounterpartKey names the other party's. Empty means the effect does
-	// not read the option. A status effect reads the option through
-	// WithByOption instead.
-	OptionKey string `json:"option_key,omitempty"`
 
 	// Status is the status this effect gives: a rulebook status by id with
 	// the numbers the description knows in its With (blade ward's
-	// "turn_ends", sanctuary's "caster_save_dc"). It stands beside Ref, the
-	// condition it replaces, and both are given until the condition goes
-	// (the root flip); a status alone leaves Ref, Parameters, SaveDCKey,
-	// OptionKey and CounterpartKey out.
+	// "turn_ends", sanctuary's "caster_save_dc"). Every effect gives one.
 	Status *StatusGiving `json:"status,omitempty"`
 
-	// CounterpartHole names the status's hole the other party fills, the
-	// way CounterpartKey names the condition's parameter (true strike's
-	// "target"). Only a status effect has it.
+	// CounterpartHole names the status's hole the other party fills (true
+	// strike's "target").
 	CounterpartHole string `json:"counterpart_hole,omitempty"`
 
 	// WithByOption is what each of the cast's options adds to the status's
 	// With when it is chosen, by option id: command's word, shillelagh's
-	// hand and item. When set it covers the cast's options exactly. Only a
-	// status effect has it.
+	// hand and item. When set it covers the cast's options exactly.
 	WithByOption map[string]map[string]any `json:"with_by_option,omitempty"`
 }
 
@@ -559,11 +515,10 @@ func (p CastProfile) Clone() CastProfile {
 	return clone
 }
 
-// validate reports whether this effect names a status or a D&D 5e condition, a
-// known recipient, and bindings the cast's target rule and menu can actually
+// validate reports whether this effect gives a status, to a known
+// recipient, with bindings the cast's target rule and menu can actually
 // satisfy.
 func (e CastEffect) validate(target CastTargetRule, options []CastOption) error {
-	hasOptions := len(options) > 0
 	switch e.Recipient {
 	case CastRecipientCaster, CastRecipientTarget:
 	default:
@@ -573,61 +528,17 @@ func (e CastEffect) validate(target CastTargetRule, options []CastOption) error 
 		if e.Recipient != CastRecipientCaster {
 			return fmt.Errorf("a self-targeted cast delivers only to the caster")
 		}
-		if e.CounterpartKey != "" || e.CounterpartHole != "" {
+		if e.CounterpartHole != "" {
 			return fmt.Errorf("a self-targeted cast has no counterpart to bind")
 		}
 	}
-	if e.Status != nil {
-		if err := e.validateStatus(options); err != nil {
-			return err
-		}
-		if e.Ref == (core.Ref{}) {
-			return e.statusAlone()
-		}
-	} else if e.WithByOption != nil || e.CounterpartHole != "" {
-		return fmt.Errorf("effect gives a condition, and only a status reads with_by_option or a counterpart hole")
+	if e.Status == nil {
+		return fmt.Errorf("effect gives no status")
 	}
-	return e.validateCondition(hasOptions)
+	return e.validateStatus(options)
 }
 
-// validateCondition judges the condition half: a dnd5e condition ref, valid
-// parameters, and bindings the cast's menu can satisfy.
-func (e CastEffect) validateCondition(hasOptions bool) error {
-	// Two bindings naming one parameter would let whichever is written last
-	// silently overwrite the other — the counterpart lost under the option,
-	// the option under the DC. Every pair of non-empty keys must differ.
-	if err := e.bindingsAreDistinct(); err != nil {
-		return err
-	}
-	if err := e.Ref.IsValid(); err != nil {
-		return fmt.Errorf("condition ref is invalid: %w", err)
-	}
-	if e.Ref.Module != dnd5eModule || e.Ref.Type != conditionType {
-		return fmt.Errorf("condition ref must use %s:%s, got %s", dnd5eModule, conditionType, e.Ref.String())
-	}
-	if len(e.Parameters) > 0 && !json.Valid(e.Parameters) {
-		return fmt.Errorf("condition parameters must be valid JSON")
-	}
-	// An option key on a cast with no menu is a parameter nothing can ever
-	// fill, so the condition would be built with the field its content
-	// promised left empty — which is the quiet half of the binding.
-	if e.OptionKey != "" && !hasOptions {
-		return fmt.Errorf("effect names option key %q but the cast declares no options", e.OptionKey)
-	}
-	return nil
-}
-
-// statusAlone refuses a condition's words on an effect that gives only a
-// status: a status carries its numbers in its With.
-func (e CastEffect) statusAlone() error {
-	if len(e.Parameters) > 0 || e.SaveDCKey != "" || e.OptionKey != "" || e.CounterpartKey != "" {
-		return fmt.Errorf("effect status %q is invalid: a status alone carries its numbers in its with, "+
-			"so parameters, save_dc_key, option_key and counterpart_key are left out", e.Status.ID)
-	}
-	return nil
-}
-
-// validateStatus judges the status half: the giving itself, a counterpart
+// validateStatus judges the status: the giving itself, a counterpart
 // hole its own With does not already fill, and options read exactly when the
 // cast has a menu.
 func (e CastEffect) validateStatus(options []CastOption) error {
@@ -661,28 +572,9 @@ func (e CastEffect) validateStatus(options []CastOption) error {
 	return nil
 }
 
-// bindingsAreDistinct refuses two non-empty binding keys that name the same
-// parameter.
-func (e CastEffect) bindingsAreDistinct() error {
-	bindings := []struct{ name, key string }{
-		{"counterpart", e.CounterpartKey}, {"option", e.OptionKey}, {"save DC", e.SaveDCKey},
-	}
-	for i := range bindings {
-		for j := i + 1; j < len(bindings); j++ {
-			if bindings[i].key != "" && bindings[i].key == bindings[j].key {
-				return fmt.Errorf("effect %s key and %s key both name parameter %q: one binding would overwrite the other",
-					bindings[i].name, bindings[j].name, bindings[i].key)
-			}
-		}
-	}
-	return nil
-}
-
-// Clone returns a deep copy of the effect's opaque parameters, its status and
-// what each option adds.
+// Clone returns a deep copy of the effect's status and what each option adds.
 func (e CastEffect) Clone() CastEffect {
 	clone := e
-	clone.Parameters = append(json.RawMessage(nil), e.Parameters...)
 	if e.Status != nil {
 		status := e.Status.Clone()
 		clone.Status = &status
@@ -726,7 +618,7 @@ func (p CastProfile) validateOptions() error {
 		if err := effect.validate(p.Target, p.Options); err != nil {
 			return fmt.Errorf("cast effect %d is invalid: %w", index, err)
 		}
-		if effect.OptionKey != "" || effect.WithByOption != nil {
+		if effect.WithByOption != nil {
 			reads = true
 		}
 	}

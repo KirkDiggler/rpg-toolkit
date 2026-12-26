@@ -676,8 +676,8 @@ var castContent = map[Spell]castProfileBuilder{
 				},
 				// THE MENU, and this spell is the reason the field exists. The
 				// caster picks the word as they cast, the way Thunderwave's
-				// caster picks a cell, and the id travels to the condition
-				// under OptionKey below.
+				// caster picks a cell, and the id travels to the status
+				// through WithByOption below.
 				//
 				// Three words in the first slice, chosen because they are the
 				// three different mechanisms: Approach walks toward, Flee

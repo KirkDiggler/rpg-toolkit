@@ -9,7 +9,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 )
@@ -63,47 +62,32 @@ func (s *CastStatusSuite) TestOptionsReadWithNoMenuAreRefused() {
 	s.Contains(err.Error(), `effect status "commanded" reads options but the cast declares none`)
 }
 
-func (s *CastStatusSuite) TestAStatusAloneCarriesNoConditionWords() {
-	for name, change := range map[string]func(*actions.CastEffect){
-		"parameters":      func(e *actions.CastEffect) { e.Parameters = json.RawMessage(`{"turn_ends":1}`) },
-		"save dc key":     func(e *actions.CastEffect) { e.SaveDCKey = "save_dc" },
-		"option key":      func(e *actions.CastEffect) { e.OptionKey = "word" },
-		"counterpart key": func(e *actions.CastEffect) { e.CounterpartKey = "caster_id" },
-	} {
-		profile := s.command()
-		change(&profile.Effects[0])
-
-		err := profile.Validate()
-
-		s.Require().Error(err, name)
-		s.Contains(err.Error(), "a status alone carries its numbers in its with", name)
-	}
-}
-
-// commandBeside is command's effect as the root module gives it until its
-// flip: the old condition with its bindings, and the status beside it.
-func (s *CastStatusSuite) commandBeside() actions.CastProfile {
+func (s *CastStatusSuite) TestAnEffectThatGivesNoStatusIsRefused() {
 	profile := s.command()
-	effect := &profile.Effects[0]
-	effect.Ref = core.Ref{Module: "dnd5e", Type: "conditions", ID: "commanded"}
-	effect.Parameters = json.RawMessage(`{"turn_ends":1}`)
-	effect.CounterpartKey = "caster_id"
-	effect.OptionKey = "word"
-	return profile
-}
-
-func (s *CastStatusSuite) TestAStatusStandsBesideItsCondition() {
-	s.Require().NoError(s.commandBeside().Validate())
-}
-
-func (s *CastStatusSuite) TestTheConditionBesideAStatusIsStillJudged() {
-	profile := s.commandBeside()
-	profile.Effects[0].Ref = core.Ref{Module: "dnd5e", Type: "features", ID: "commanded"}
+	profile.Effects[0].Status = nil
+	profile.Effects[0].WithByOption = nil
 
 	err := profile.Validate()
 
 	s.Require().Error(err)
-	s.Contains(err.Error(), "condition ref must use dnd5e:conditions")
+	s.Contains(err.Error(), "cast effect 0 is invalid: effect gives no status")
+}
+
+func (s *CastStatusSuite) TestAConditionsWordsOnAnEffectDoNotRead() {
+	for _, word := range []string{
+		`"ref":{"module":"dnd5e","type":"conditions","id":"commanded"}`,
+		`"parameters":{"turn_ends":1}`, `"save_dc_key":"save_dc"`,
+		`"option_key":"word"`, `"counterpart_key":"caster_id"`,
+	} {
+		raw := `{"range_feet":60,"target":"one_creature","effects":[{"recipient":"target",` +
+			`"status":{"id":"commanded"},` + word + `}]}`
+		var profile actions.CastProfile
+
+		err := json.Unmarshal([]byte(raw), &profile)
+
+		s.Require().Error(err, word)
+		s.Contains(err.Error(), "unknown", word)
+	}
 }
 
 func (s *CastStatusSuite) TestTheCounterpartFillsAHoleTheWithLeavesOpen() {
@@ -120,18 +104,6 @@ func (s *CastStatusSuite) TestTheCounterpartFillsAHoleTheWithLeavesOpen() {
 	err := profile.Validate()
 	s.Require().Error(err)
 	s.Contains(err.Error(), `its with already fills "target", the counterpart's hole`)
-}
-
-func (s *CastStatusSuite) TestAConditionAloneHasNoCounterpartHole() {
-	profile := s.commandBeside()
-	profile.Effects[0].Status = nil
-	profile.Effects[0].WithByOption = nil
-	profile.Effects[0].CounterpartHole = "target"
-
-	err := profile.Validate()
-
-	s.Require().Error(err)
-	s.Contains(err.Error(), "only a status reads with_by_option or a counterpart hole")
 }
 
 func (s *CastStatusSuite) TestConcentrationIsGivenAndJudged() {
@@ -158,16 +130,6 @@ func (s *CastStatusSuite) TestAWholeNumberReadsBackWhole() {
 	s.Require().NoError(json.Unmarshal(raw, &restored))
 
 	s.Equal(giving, restored)
-}
-
-func (s *CastStatusSuite) TestOnlyAStatusReadsWithByOption() {
-	profile := s.commandBeside()
-	profile.Effects[0].Status = nil
-
-	err := profile.Validate()
-
-	s.Require().Error(err)
-	s.Contains(err.Error(), "only a status reads with_by_option")
 }
 
 func (s *CastStatusSuite) TestACloneSharesNoStatusOrOption() {

@@ -6,7 +6,6 @@ package actions
 import (
 	"fmt"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
@@ -92,12 +91,9 @@ type SaveFact struct {
 	Recurrence saves.Recurrence
 }
 
-// EffectFact is one thing a cast gives: a status by id, or (on a
-// profile authored before the flip) a condition by ref.
+// EffectFact is one thing a cast gives: a status by id.
 type EffectFact struct {
-	// Ref is the condition's ref; empty for a status.
-	Ref core.Ref
-	// Status is the status's id; empty for a condition.
+	// Status is the status's id.
 	Status    string
 	Recipient CastRecipient
 	// OnFailedSave is true when a save gates delivery of this giving.
@@ -232,7 +228,7 @@ func castFacts(cast *CastProfile) (CastFacts, error) {
 		facts.DamageIfInjured = append(facts.DamageIfInjured, plainDamageFact(pool))
 	}
 	for _, effect := range cast.Effects {
-		fact := EffectFact{Ref: effect.Ref, Recipient: effect.Recipient, OnFailedSave: cast.Save != nil}
+		fact := EffectFact{Recipient: effect.Recipient, OnFailedSave: cast.Save != nil}
 		if effect.Status != nil {
 			fact.Status = effect.Status.ID
 		}

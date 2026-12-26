@@ -745,7 +745,7 @@ func (s *CastContentSuite) TestOnlyDeclaredChoiceSpellsOfferAMenu() {
 		s.Require().NotNil(definition.Cast, "%s minted a definition with no cast profile", id)
 		s.Empty(definition.Cast.Options, "%s declares a menu nobody asked it for", id)
 		for _, effect := range definition.Cast.Effects {
-			s.Empty(effect.OptionKey, "%s reads an option it never offers", id)
+			s.Nil(effect.WithByOption, "%s reads an option it never offers", id)
 		}
 	}
 }

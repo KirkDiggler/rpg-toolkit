@@ -10,15 +10,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 )
 
-const (
-	dnd5eModule = "dnd5e"
-	// conditionType is the ref type a [CastEffect]'s condition half names:
-	// the one remaining true-condition path. refs no longer mints it
-	// (refs.Statuses is "statuses"), and no cast in the catalogue declares a
-	// condition half.
-	conditionType = "conditions"
-)
-
 // AttackCategory distinguishes attack-roll rules without coupling a profile to
 // the content that produced it.
 type AttackCategory string
