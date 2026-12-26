@@ -5,6 +5,7 @@ package status_test
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -149,4 +150,30 @@ func (s *RefusesGivingSuite) TestAStopperThatDoesNotLoadIsAnError() {
 	_, _, err := status.RulebookGame().RefusesGiving([]status.Data{{ID: "sanctuary_immune", Have: map[string]int{"nonsense": 1}}}, "sanctuary")
 	s.Require().Error(err)
 	s.Contains(err.Error(), "sanctuary_immune")
+}
+
+// A giving of a status on no list is refused as Game.Give refuses it: in
+// the world list's words and as ErrNotInGame, so a host checking the
+// sentinel tells the player it is not in this world. It is so whether or
+// not the creature holds anything, and in a world whose list lacks it.
+func (s *RefusesGivingSuite) TestAStatusOnNoListIsNotInTheGame() {
+	for name, game := range map[string]*status.Game{"rulebook": status.RulebookGame(), "a world without it": s.siteGame("refused")} {
+		for _, held := range [][]status.Data{nil, {{ID: "dodging"}}} {
+			_, refused, err := game.RefusesGiving(held, "toughened")
+			s.Require().Error(err, name)
+			s.False(refused, name)
+			s.True(errors.Is(err, status.ErrNotInGame), name)
+			s.Equal(`status: no status called "toughened" on the world's list`, err.Error(), name)
+		}
+	}
+}
+
+// UsesOf a held status gone from the world's list is ErrNotInGame, in the
+// same words.
+func (s *RefusesGivingSuite) TestUsesOfAGoneStatusIsNotInTheGame() {
+	_, _, holds, err := s.siteGame("refused").UsesOf([]status.Data{{ID: "toughened"}}, "toughened")
+	s.True(holds)
+	s.Require().Error(err)
+	s.True(errors.Is(err, status.ErrNotInGame))
+	s.Equal(`status: no status called "toughened" on the world's list`, err.Error())
 }

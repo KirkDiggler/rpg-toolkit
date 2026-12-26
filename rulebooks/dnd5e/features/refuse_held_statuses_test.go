@@ -6,6 +6,7 @@ package features
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -109,6 +110,19 @@ func (s *RefuseHeldStatusesSuite) TestAStatusTheGameDoesNotHaveCannotBeTold() {
 	err := RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: []status.Data{{ID: "site_glow"}}})
 	s.Require().Error(err)
 	s.Equal(rpgerr.CodeInvalidArgument, rpgerr.GetCode(err), "not knowing is not 'not refused'")
+}
+
+// A thing whose world status is gone from the list is refused before
+// anything is paid, held or not, as status.ErrNotInGame in the list's
+// words, as the root's Give refuses it.
+func (s *RefuseHeldStatusesSuite) TestAGoneWorldStatusIsNotInTheGame() {
+	d := givingTo(actions.EffectSelf, actions.StatusGiving{ID: "toughened"})
+	for _, held := range [][]status.Data{nil, {{ID: "toughened"}}} {
+		err := RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: d, Statuses: held, Game: bullsGame(s, "refused")})
+		s.Require().Error(err)
+		s.True(errors.Is(err, status.ErrNotInGame))
+		s.Contains(err.Error(), `no status called "toughened" on the world's list`)
+	}
 }
 
 func (s *RefuseHeldStatusesSuite) TestNoInputIsRefused() {

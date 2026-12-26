@@ -14,7 +14,9 @@ import "fmt"
 //
 // held is false when the creature holds no status id. It fails when the
 // held copy does not load in g, when the loaded status is inert (g cannot
-// play it), and when the status has no "uses" pool.
+// play it; one gone from the world's list is [ErrNotInGame], in the
+// list's words, as [Game.Give] refuses it), and when the status has no
+// "uses" pool.
 func (g *Game) UsesOf(held []Data, id string) (left, most int, holds bool, err error) {
 	saved, ok := Find(held, id)
 	if !ok {
@@ -24,7 +26,10 @@ func (g *Game) UsesOf(held []Data, id string) (left, most int, holds bool, err e
 	if err != nil {
 		return 0, 0, true, fmt.Errorf("status: held %q does not load: %w", id, err)
 	}
-	if why, inert := InertOf(out.Status); inert {
+	switch why, inert := InertOf(out.Status); {
+	case why == InertGone:
+		return 0, 0, true, errNotOnTheList{id: id}
+	case inert:
 		return 0, 0, true, fmt.Errorf("status: held %q is inert (%s)", id, why)
 	}
 	uses, ok := out.Status.Resources[NumberUses]

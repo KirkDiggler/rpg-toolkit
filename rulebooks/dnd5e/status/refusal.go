@@ -43,14 +43,16 @@ type againRead struct {
 	} `json:"effects"`
 }
 
-// againOf reads id's title, again and fleeting from the game.
+// againOf reads id's title, again and fleeting from the game. An id the
+// game does not have is refused as [Game.Give] refuses it: in the world
+// list's words, [ErrNotInGame] to errors.Is.
 func (g *Game) againOf(id string) (againRead, error) {
 	t, ok, err := g.lookup(id)
 	switch {
 	case err != nil:
 		return againRead{}, err
 	case !ok:
-		return againRead{}, fmt.Errorf("status: the game has no status %q", id)
+		return againRead{}, errNotOnTheList{id: id}
 	}
 	var read againRead
 	if err := json.Unmarshal(t.text, &read); err != nil {

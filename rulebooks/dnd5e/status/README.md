@@ -878,3 +878,8 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   refills. A sheet still carrying either resource is refused by the status
   view's owner catalog. Rage, Second Wind, Action Surge, Ki and Bardic
   Inspiration keep their sheet resources: no status of theirs holds uses.
+- A giving of a status the game does not have is refused in one form
+  everywhere: `Game.RefusesGiving` (and so `features.RefuseHeldStatuses`)
+  and `Game.UsesOf` on a status gone from the world's list return the error
+  `Game.Give` returns, "no status called … on the world's list", which is
+  `ErrNotInGame` to `errors.Is`.
