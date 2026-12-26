@@ -51,11 +51,8 @@ func documents(words []status.Word) map[string]string {
 				out[name] = base(change, rule, string(quoted))
 			case status.PlaceStatus:
 				if w.Word == "obscures" {
-					// A place's word: no changes beside it; light is not in
-					// the shape yet (a gap), so only heavy compiles.
-					if v.Word == "heavy" {
-						out[name] = `{"name":"Smoke","obscures":"heavy","maintenance":[{"ends_on":"run"}]}`
-					}
+					// A place's word: no changes beside it.
+					out[name] = `{"name":"Smoke","obscures":` + string(quoted) + `,"maintenance":[{"ends_on":"run"}]}`
 					continue
 				}
 				// A word written on the status itself beside the others (kept_by).

@@ -27,9 +27,6 @@ type HeldBack struct {
 var heldBack = []HeldBack{
 	{Place: PlaceEndsAfterGiven, Word: wordTurns},
 	{Place: PlaceMaintenance, Word: wordTurnsHalve},
-	// What lightly obscured does is not ruled: light is not in the new
-	// status shape ([ErrStatusGap]) even below the line.
-	{Place: PlaceStatus, Word: wordObscures, Value: "light"},
 }
 
 // HeldBackWords returns the list of words and values held back from sites, in

@@ -387,7 +387,7 @@ func checkDoValues(d Do) error {
 			}
 		}
 	case Obscures:
-		return one("veil", d.Veil, wordSet(VeilHeavy, VeilDarkness, VeilMagicalDarkness))
+		return one("veil", d.Veil, wordSet(VeilHeavy, VeilLight, VeilDarkness, VeilMagicalDarkness))
 	case SeesThrough:
 		if d.Feet < 0 {
 			return fmt.Errorf("feet cannot be %d", d.Feet)

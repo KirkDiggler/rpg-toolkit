@@ -816,3 +816,10 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   ruled). A world's list carries a floor's `-touched` marker as the
   entry's own: looked up, checked (`CheckWorld`, `CheckAuthored`) and
   given with it; no world entry may take a marker's name.
+- **Thin smoke follows the rulebook** (rpg-project#1932, ruled 2026-12-25).
+  `obscures: light` is released: an `Obscures` of `VeilLight`. It takes no
+  sight away (`ReadVeils` lists it in `Dimmed`, never `Veiled`); a Wisdom
+  (Perception) check that relies on sight, of something in it, is at
+  disadvantage (`Veils.NoticeAtDisadvantage`), unless the observer perceives
+  it without sight (blindsight's reach, `Veils.Dims`). Darkvision and
+  truesight do not counter it: they are about darkness.

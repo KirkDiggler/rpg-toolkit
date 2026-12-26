@@ -149,6 +149,11 @@
      "Word": "heavy",
      "Label": "heavily obscures sight: nothing is seen through it",
      "When": null
+    },
+    {
+     "Word": "light",
+     "Label": "lightly obscures sight",
+     "When": null
     }
    ],
    "Holds": "",

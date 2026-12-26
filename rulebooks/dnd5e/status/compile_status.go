@@ -237,8 +237,8 @@ type CompileStatusOutput struct {
 // A place's words make a status a place's ([Game.ForPlaces]); such a
 // status writes no changes, when_given or kept_by, and is otherwise a
 // mark: maintenance ends it, ends_on doused on [Doused] ([ReasonDoused]).
-// obscures heavy is an [Obscures] of [VeilHeavy] on [Sight]; light is
-// refused with [ErrStatusGap] (what lightly obscured does is not ruled).
+// obscures heavy is an [Obscures] of [VeilHeavy] on [Sight], and light one
+// of [VeilLight] (rpg-project#1932: thin smoke follows the rulebook).
 // occupants is one [Apply] of the marker <id>[TouchedSuffix] to
 // [PartOccupant] per event in on (entered on [Entered], turn starts on
 // [OccupantTurnStart] and [OccupantRound]), and the marker beside it:

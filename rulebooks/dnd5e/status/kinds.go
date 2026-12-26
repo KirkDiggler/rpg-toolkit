@@ -575,7 +575,8 @@ type Relocate struct {
 // Obscures is an answer on [Sight], asked of a place (see the package doc): the
 // place takes Veil away from sight. A creature sees through it only as far
 // as a [SeesThrough] it holds counters Veil ([ReadVeils]); Fog Cloud is
-// [VeilHeavy], and nothing but [VeilAny] counters it. Veil is never
+// [VeilHeavy], and nothing but [VeilAny] counters it. [VeilLight] takes
+// nothing away: it dims what is in the place ([Veils.Dims]). Veil is never
 // VeilAny. Its kind is "obscures".
 type Obscures struct {
 	Veil Veil `json:"veil,omitempty"`
@@ -603,6 +604,12 @@ const (
 	// VeilHeavy is a heavily obscured place: fog, dense foliage (Fog
 	// Cloud). Only [VeilAny] counters it.
 	VeilHeavy Veil = "heavy"
+	// VeilLight is a lightly obscured place: thin smoke, moderate foliage.
+	// It does not take sight away; a Wisdom (Perception) check that relies
+	// on sight, of something in it, is made at disadvantage ([Veils.Dims],
+	// [Veils.NoticeAtDisadvantage]). Only [VeilAny] counters it:
+	// darkvision is about darkness, not smoke.
+	VeilLight Veil = "light"
 	// VeilDarkness is natural darkness, what darkvision counters. The
 	// light model (R10) will say where it lies; until then only a place
 	// that says it obscures it holds it.

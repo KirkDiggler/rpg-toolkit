@@ -300,15 +300,6 @@ func (s *PlacesAuthoredSuite) TestAPlacesWordsAreRefusedWhereTheyDoNotBelong() {
 	}
 }
 
-func (s *PlacesAuthoredSuite) TestLightlyObscuredIsNotInTheShapeAndIsHeldBack() {
-	doc := json.RawMessage(`{"name":"Haze","obscures":"light","maintenance":[{"ends_on":"run"}]}`)
-	_, err := status.CompileStatus(&status.CompileInput{ID: "haze", Status: doc, AllowUnreleased: true})
-	s.ErrorIs(err, status.ErrStatusGap, "not ruled: no veil is invented for it")
-	_, err = status.CompileStatus(&status.CompileInput{ID: "haze", Status: doc})
-	s.Require().ErrorIs(err, status.ErrBadStatus)
-	s.ErrorContains(err, "built in the rules and not yet released to sites")
-}
-
 // A site writes a place's words: released, they compile above the line,
 // and a world's list carries the floor and its marker, compiled as the
 // entry's own, and plays them.

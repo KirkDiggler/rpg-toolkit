@@ -13,17 +13,73 @@ import (
 )
 
 // Veils is what [ReadVeils] answers for a set of observers and places:
-// which places obscure sight, and how far each observer sees through each.
+// which places obscure sight, and how far each observer sees through each;
+// and which places only lightly obscure what is in them ([VeilLight]).
 type Veils struct {
 	// Veiled is each place whose statuses obscure sight, with the veils
 	// they take away, sorted. A place not here obscures nothing and blocks
-	// no one's sight.
+	// no one's sight. [VeilLight] is never here: it takes nothing away.
 	Veiled map[string][]Veil
 	// Feet is, for each observer and each veiled place, how many feet of
 	// that place the observer sees through: 0 for not at all. The
 	// encounter, which owns the grid, turns feet into cells, as it does a
 	// sight range.
 	Feet map[string]map[string]int
+	// Dimmed is each place whose statuses lightly obscure what is in it
+	// ([VeilLight]). A place may be both Veiled and Dimmed.
+	Dimmed map[string]bool
+	// DimFeet is, for each observer and each dimmed place, how far off the
+	// observer perceives what is in it without relying on sight (a
+	// [SeesThrough] that counters [VeilLight]: blindsight's [VeilAny]):
+	// within those feet the place dims nothing for that observer.
+	DimFeet map[string]map[string]int
+}
+
+// Dims is whether place lightly obscures what is in it, and how many feet
+// off the observer perceives what is in it without sight, as [Veils.Through]
+// says for a veil. A place not dimmed is (0, false); an observer the answer
+// does not name perceives nothing without sight.
+func (v Veils) Dims(observer, place string) (feet int, dimmed bool) {
+	if !v.Dimmed[place] {
+		return 0, false
+	}
+	return v.DimFeet[observer][place], true
+}
+
+// NoticeInput is one notice the encounter is about to roll: who notices,
+// where what is noticed stands, how far off, and whether the check relies
+// on sight.
+type NoticeInput struct {
+	// Observer is the one making the Wisdom (Perception) check.
+	Observer string
+	// In is every place that what is noticed stands in; empty when it
+	// stands in none.
+	In []string
+	// Feet is how far what is noticed is from the observer.
+	Feet int
+	// BySight is whether the check relies on sight. A check by hearing or
+	// smell is not dimmed by any place.
+	BySight bool
+}
+
+// NoticeAtDisadvantage is the rulebook's answer for a lightly obscured place
+// (rpg-project#1932: thin smoke follows the rulebook): a Wisdom (Perception)
+// check that relies on sight, of something standing in a place that lightly
+// obscures it, is made at disadvantage, unless the observer perceives it
+// without sight from where it is (within its [Veils.Dims] feet). Something
+// outside every dimmed place, and a check that does not rely on sight, are
+// not. Whether a heavily obscured thing can be seen at all is
+// [Veils.Through]'s, asked first.
+func (v Veils) NoticeAtDisadvantage(in *NoticeInput) bool {
+	if in == nil || !in.BySight {
+		return false
+	}
+	for _, place := range in.In {
+		if feet, dimmed := v.Dims(in.Observer, place); dimmed && in.Feet > feet {
+			return true
+		}
+	}
+	return false
 }
 
 // Through is how many feet of place the observer sees through, and whether
@@ -48,11 +104,16 @@ func (v Veils) Through(observer, place string) (feet int, veiled bool) {
 // Darkness spell's [VeilMagicalDarkness], and only [VeilAny] answers
 // anything for Fog Cloud's [VeilHeavy]: those are data, not rules here.
 //
+// A place's [VeilLight] is not a veil: it is in Dimmed, and each observer's
+// DimFeet over it is its reach through VeilLight, which only [VeilAny]
+// counters.
+//
 // It fails when a status cannot be read with no facts (an effect on Sight
 // that depends on a fact), naming it, so a host fails closed rather than
 // letting sight through.
 func ReadVeils(observers map[string]Held, places map[string]Held) (Veils, error) {
-	out := Veils{Veiled: map[string][]Veil{}, Feet: map[string]map[string]int{}}
+	out := Veils{Veiled: map[string][]Veil{}, Feet: map[string]map[string]int{},
+		Dimmed: map[string]bool{}, DimFeet: map[string]map[string]int{}}
 	for _, id := range slices.Sorted(maps.Keys(places)) {
 		dos, err := sightSays(places[id])
 		if err != nil {
@@ -60,6 +121,10 @@ func ReadVeils(observers map[string]Held, places map[string]Held) (Veils, error)
 		}
 		set := map[Veil]bool{}
 		for _, o := range Of[Obscures](dos) {
+			if o.Veil == VeilLight {
+				out.Dimmed[id] = true
+				continue
+			}
 			set[o.Veil] = true
 		}
 		if len(set) > 0 {
@@ -84,6 +149,11 @@ func ReadVeils(observers map[string]Held, places map[string]Held) (Veils, error)
 			feet[place] = least
 		}
 		out.Feet[id] = feet
+		dim := map[string]int{}
+		for place := range out.Dimmed {
+			dim[place] = reachThrough(sees, VeilLight)
+		}
+		out.DimFeet[id] = dim
 	}
 	return out, nil
 }

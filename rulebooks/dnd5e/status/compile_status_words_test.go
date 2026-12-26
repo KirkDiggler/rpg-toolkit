@@ -430,7 +430,12 @@ func (s *CompileStatusWordsSuite) placeCases(c map[string]compileStatusWordCase)
 			s.Equal(effects.Ignore, st.Again, "a place's status that does not say is refused a second giving")
 			s.Len(out.Statuses, 1, "obscures writes no marker")
 		}}
-	c["status/obscures=light"] = compileStatusWordCase{doc: placeDoc("", `"light"`)}
+	c["status/obscures=light"] = compileStatusWordCase{doc: placeDoc("", `"light"`),
+		check: func(st, _ status.Status, out *status.CompileStatusOutput) {
+			s.Equal(status.Effect{Name: "obscures", On: subjects(status.Sight), Do: []status.Do{status.Obscures{Veil: status.VeilLight}}},
+				s.effectNamed(st, "obscures"))
+			s.Len(out.Statuses, 1, "obscures writes no marker")
+		}}
 	marker := func(want ...status.Effect) func(st, _ status.Status, out *status.CompileStatusOutput) {
 		return func(st, _ status.Status, out *status.CompileStatusOutput) {
 			s.Contains(out.Statuses, "authored"+status.TouchedSuffix)

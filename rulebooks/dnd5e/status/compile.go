@@ -419,10 +419,6 @@ func (c *compiler) placeWords(top map[string]jsontext.Value) error {
 		if err != nil {
 			return err
 		}
-		if v.to != string(VeilHeavy) {
-			return gap(wordObscures, wordObscures+": "+v.word,
-				"what a lightly obscured place does to sight is not ruled; only heavy is a veil")
-		}
 		c.obscures = Veil(v.to)
 	}
 	if raw, ok := top[wordOccupants]; ok {
