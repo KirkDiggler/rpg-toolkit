@@ -73,6 +73,8 @@ type scriptedStealth struct {
 	script []bool
 	asked  []encounter.ResolveCheckInput
 	err    error
+	// dimmed is what every verdict answers as [encounter.ResolveCheckOutput.Dimmed].
+	dimmed *encounter.Dimmed
 }
 
 // ResolveCheck is never asked by these scenes.
@@ -93,7 +95,7 @@ func (r *scriptedStealth) ResolveDiscoveryCheck(in *encounter.ResolveCheckInput)
 	r.script = r.script[1:]
 	total := map[bool]int{true: 22, false: 9}[beaten]
 
-	return &encounter.ResolveCheckOutput{Beaten: beaten, Applied: in.Approaches[0], Total: total}, nil
+	return &encounter.ResolveCheckOutput{Beaten: beaten, Applied: in.Approaches[0], Total: total, Dimmed: r.dimmed}, nil
 }
 
 // sneakSight is a per-member sight list that counts how often it is asked:
@@ -942,4 +944,48 @@ func (s *SneakSuite) TestHearingAsksTheResolverNothing() {
 	s.Require().NoError(err)
 	s.Contains(out.Witnesses, sneakKnight, "the knight heard the line")
 	s.Len(s.stealth.asked, 1, "hearing asked the resolver nothing")
+}
+
+// thinSmoke is a resolver's account of a notice thin smoke made harder.
+var thinSmoke = &encounter.Dimmed{Source: "smoke", Disadvantage: true, PassiveShift: -5}
+
+// TestASnuckBeatSaysWhatDimmedTheNotice: the resolver's Dimmed is carried
+// onto the snuck beat as it answered it, and survives a save and a load.
+func (s *SneakSuite) TestASnuckBeatSaysWhatDimmedTheNotice() {
+	s.open(sneakOptions{}, true)
+	s.stealth.dimmed = thinSmoke
+	s.smokeAt(sneakInside)
+	s.sneak(true)
+	s.walkTo(sneakInside)
+
+	want := map[string]any{"source": "smoke", "disadvantage": true, "passive_shift": float64(-5)}
+	beats := s.snuck(sneakRogue)
+	s.Require().Len(beats, 1)
+	s.Equal(want, beats[0]["dimmed"])
+
+	loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: s.enc.ToData(), Capabilities: s.caps})
+	s.Require().NoError(err)
+	s.enc = loaded
+	beats = s.snuck(sneakRogue)
+	s.Require().Len(beats, 1)
+	s.Equal(want, beats[0]["dimmed"], "the saved beat keeps it")
+}
+
+// TestASnuckBeatWithNothingDimmedOmitsIt: a nil Dimmed writes no key, so a
+// beat is what it was before the field existed — and that beat saves and
+// loads as before.
+func (s *SneakSuite) TestASnuckBeatWithNothingDimmedOmitsIt() {
+	s.open(sneakOptions{}, true)
+	s.sneak(true)
+	s.walkTo(sneakInside)
+	beats := s.snuck(sneakRogue)
+	s.Require().Len(beats, 1)
+	s.NotContains(beats[0], "dimmed")
+
+	loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: s.enc.ToData(), Capabilities: s.caps})
+	s.Require().NoError(err)
+	s.enc = loaded
+	beats = s.snuck(sneakRogue)
+	s.Require().Len(beats, 1)
+	s.NotContains(beats[0], "dimmed")
 }

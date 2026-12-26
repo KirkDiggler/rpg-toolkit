@@ -25,6 +25,8 @@ type discoveryRoller struct {
 	order      []discoveryConsult
 	// asked is every input the roller was handed, in order.
 	asked []encounter.ResolveCheckInput
+	// dimmed is what every verdict answers as [encounter.ResolveCheckOutput.Dimmed].
+	dimmed *encounter.Dimmed
 }
 
 func (r *discoveryRoller) ResolveCheck(in *encounter.ResolveCheckInput) (*encounter.ResolveCheckOutput, error) {
@@ -37,7 +39,7 @@ func (r *discoveryRoller) ResolveCheck(in *encounter.ResolveCheckInput) (*encoun
 	if r.nilVerdict {
 		return nil, nil
 	} // deliberate provider-contract violation
-	return &encounter.ResolveCheckOutput{Beaten: r.success, Applied: in.Approaches[0], Total: 1}, nil
+	return &encounter.ResolveCheckOutput{Beaten: r.success, Applied: in.Approaches[0], Total: 1, Dimmed: r.dimmed}, nil
 }
 
 func (r *discoveryRoller) ResolveDiscoveryCheck(in *encounter.ResolveCheckInput) (*encounter.ResolveCheckOutput, error) {
@@ -200,4 +202,28 @@ func (s *AutomaticDiscoverySuite) TestSmokeBesideTheFinderIsNotTheConcealments()
 	s.step(enc, 3)
 	s.Require().Len(r.asked, 1)
 	s.Equal(&encounter.NoticeContext{Observer: "alice", Feet: 5}, r.asked[0].Notice)
+}
+
+// TestAFailedFindSaysWhatDimmedIt: automatic discovery writes its beat for a
+// failed find too, so the resolver's Dimmed is carried there; a nil one
+// writes no key.
+func (s *AutomaticDiscoverySuite) TestAFailedFindSaysWhatDimmedIt() {
+	r := &discoveryRoller{dimmed: &encounter.Dimmed{Source: "smoke", Disadvantage: true}}
+	enc := s.noticeWorld(r, spatial.Position{X: 6})
+	s.step(enc, 1)
+	s.step(enc, 2)
+	s.step(enc, 3)
+	got := s.results(enc, "alice")
+	s.Require().Len(got, 1)
+	s.Equal(false, got[0]["beaten"], "a failed find")
+	s.Equal(map[string]any{"source": "smoke", "disadvantage": true}, got[0]["dimmed"])
+
+	plain := &discoveryRoller{}
+	enc = s.noticeWorld(plain)
+	s.step(enc, 1)
+	s.step(enc, 2)
+	s.step(enc, 3)
+	got = s.results(enc, "alice")
+	s.Require().Len(got, 1)
+	s.NotContains(got[0], "dimmed")
 }

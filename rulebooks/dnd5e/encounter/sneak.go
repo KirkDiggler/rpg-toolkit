@@ -35,7 +35,9 @@ import (
 
 // BeatSnuck is the "beat" value of the story beat a sneaking mover receives
 // when one of its pairs is rolled (design R12): `{member, watcher, dc, total,
-// beaten, calculation}`, audience the mover alone. `watcher` is written only
+// beaten, calculation, dimmed}`, audience the mover alone. `dimmed` is the
+// resolver's [Dimmed] — why the watcher's notice was harder — written only
+// when the resolver answered one. `watcher` is written only
 // when the mover holds that watcher live after the refresh that rolled, so a
 // beat never names a creature the mover cannot see.
 //
@@ -803,6 +805,9 @@ func (e *Encounter) tellSnuck(rolls []snuckRoll, at uint64) error {
 			"total":       r.verdict.Total,
 			"beaten":      r.verdict.Beaten,
 			"calculation": r.verdict.Calculation,
+		}
+		if r.verdict.Dimmed != nil {
+			body["dimmed"] = r.verdict.Dimmed
 		}
 		live, err := e.holdsLive(r.mover, r.watcher)
 		if err != nil {

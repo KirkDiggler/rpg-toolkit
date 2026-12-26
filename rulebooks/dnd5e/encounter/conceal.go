@@ -181,6 +181,31 @@ type ResolveCheckOutput struct {
 	// and the table saw one number (rpg-project#462). Optional: a resolver
 	// that records no arithmetic leaves it nil, and nil means exactly that.
 	Calculation *RollCalculation
+
+	// Dimmed is why a noticing was harder, when the resolver says one was:
+	// which place's status dimmed it and what that did. Optional; nil means
+	// nothing dimmed it. Set only in answer to a check that carried a
+	// [ResolveCheckInput.Notice]. See [Dimmed].
+	Dimmed *Dimmed
+}
+
+// Dimmed is the resolver's account of what made one noticing harder, carried
+// onto the beat that tells the roll so the table can be told why: the snuck
+// beat ([BeatSnuck]) and the automatic discovery beat
+// ([BeatDiscoveryChecked]), as `dimmed`, omitted when nil.
+//
+// OPAQUE HERE, every field of it. The encounter interprets none of it, owns
+// no number and no rule, and never applies it — the resolver already did, and
+// Beaten and Total are its verdict with the dimming in them. It is carried as
+// Calculation is: as the resolver wrote it.
+type Dimmed struct {
+	// Source is the host's name for what dimmed the noticing — a place's
+	// status, as the host maps it.
+	Source string `json:"source"`
+	// Disadvantage reports that the noticer's roll was made at disadvantage.
+	Disadvantage bool `json:"disadvantage,omitempty"`
+	// PassiveShift is what the noticer's passive score was shifted by.
+	PassiveShift int `json:"passive_shift,omitempty"`
 }
 
 // Witness answers who currently perceives a door's geometry — the injected

@@ -13,7 +13,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-// BeatDiscoveryChecked is an automatic roll without the hidden subject's identity.
+// BeatDiscoveryChecked is an automatic roll without the hidden subject's
+// identity: `{member, ability, beaten, total, calculation, dimmed}`. It is
+// written for EVERY attempt, a failed find included, to the discovery
+// audience — so a find made harder and failed still tells why: `dimmed` is the
+// resolver's [Dimmed], written only when the resolver answered one.
 const BeatDiscoveryChecked = "discovery_checked"
 
 // DiscoveryAttemptData is the run's consumed allowance and re-arm state.
@@ -211,7 +215,11 @@ func (e *Encounter) sweepDiscoveryChecks() error {
 			attempt.Armed = false
 			state.Attempts[id] = attempt
 			e.discovery[member] = state
-			payload, err := json.Marshal(map[string]any{"beat": BeatDiscoveryChecked, "member": member, "ability": verdict.Applied.Ability, "beaten": verdict.Beaten, "total": verdict.Total, "calculation": verdict.Calculation})
+			body := map[string]any{"beat": BeatDiscoveryChecked, "member": member, "ability": verdict.Applied.Ability, "beaten": verdict.Beaten, "total": verdict.Total, "calculation": verdict.Calculation}
+			if verdict.Dimmed != nil {
+				body["dimmed"] = verdict.Dimmed
+			}
+			payload, err := json.Marshal(body)
 			if err != nil {
 				return err
 			}
