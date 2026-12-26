@@ -1981,18 +1981,10 @@ func buildClassResources(
 			})
 		}
 
-	case classes.Cleric:
-		if char.subclassID == classes.TempestDomain || char.subclassID == classes.LightDomain {
-			key := resources.WrathOfTheStorm
-			if char.subclassID == classes.LightDomain {
-				key = resources.WardingFlare
-			}
-			maxUses := char.abilityScores.Modifier(abilities.WIS)
-			if maxUses < 1 {
-				maxUses = 1
-			}
-			built[key] = combat.NewRecoverableResource(combat.RecoverableResourceConfig{ID: string(key), Maximum: maxUses, CharacterID: char.id, ResetType: coreResources.ResetLongRest})
-		}
+	// A cleric domain's reaction keeps its uses in the status it is given
+	// (warding_flare, wrath_of_the_storm: status_givings.go), the one count
+	// the courier spends and the status's long rest refills; no sheet
+	// resource is granted for it.
 
 	case classes.Bard:
 		// Bardic Inspiration uses - Charisma modifier, minimum one, recovered

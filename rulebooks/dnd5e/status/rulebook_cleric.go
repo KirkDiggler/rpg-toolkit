@@ -15,9 +15,9 @@ import (
 // This pool is the uses' one home. The old sheet kept them as its own
 // resources (character/draft.go, resources WardingFlare and
 // WrathOfTheStorm with ResetLongRest, sized by the Wisdom modifier, at
-// least 1). The feature now gives the status with that size and keeps no
-// second count on the sheet; the sheet shows this pool. Removing the
-// sheet's resources happens with the feature's port, not here.
+// least 1). The character is given the status with that size at creation
+// and no sheet resource; the feature's sheet row reads this pool
+// ([Game.UsesOf]).
 func clericUses() pools.Pool { return pools.Pool{"uses": {From: NumberUses}} }
 
 // clericRefill is the effect that refills a feature's uses on a long rest.

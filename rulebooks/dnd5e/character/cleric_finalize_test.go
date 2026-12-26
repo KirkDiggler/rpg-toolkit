@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
@@ -77,9 +78,29 @@ func (s *ClericFinalizeSuite) TestTempestWrathUsesFinalWisdomAndPersists() {
 	draft := s.draft(input)
 	char, err := draft.ToCharacter(context.Background(), "tempest-wrath", events.NewEventBus())
 	s.Require().NoError(err)
-	s.Equal(3, char.GetResource(resources.WrathOfTheStorm).Maximum())
-	s.Require().NoError(char.GetResource(resources.WrathOfTheStorm).Use(1))
-	s.Equal(2, char.GetResource(resources.WrathOfTheStorm).Current())
+	s.assertOneCount(char, "wrath_of_the_storm", resources.WrathOfTheStorm, "Wrath of the Storm")
+}
+
+// assertOneCount is a cleric domain reaction's uses kept in one place: the
+// status it holds, sized by final Wisdom (3), with no sheet resource beside
+// it. A use spent from the status's pool (as the courier spends it) is what
+// the sheet's row shows, and it persists through a save and a load. The
+// status's own long-rest fill refills it (rulebook_cleric_port_test.go);
+// the sheet's long rest does not touch it.
+func (s *ClericFinalizeSuite) assertOneCount(char *Character, id string, key coreResources.ResourceKey, name string) {
+	_, onSheet := char.resources[key]
+	s.False(onSheet, "no sheet resource duplicates the status's uses")
+	held := char.Statuses()
+	at := slices.IndexFunc(held, func(d status.Data) bool { return d.ID == id })
+	s.Require().GreaterOrEqual(at, 0, "the cleric holds %s", id)
+	left, most, holds, err := status.RulebookGame().UsesOf(held, id)
+	s.Require().NoError(err)
+	s.Require().True(holds)
+	s.Equal(3, most, "uses final Wisdom including ancestry")
+	s.Equal(3, left)
+
+	held[at].Have = map[string]int{status.NumberUses: 2}
+	char.SetStatuses(held)
 	data := mustToData(s.T(), char)
 	encoded, err := json.Marshal(data)
 	s.Require().NoError(err)
@@ -87,23 +108,18 @@ func (s *ClericFinalizeSuite) TestTempestWrathUsesFinalWisdomAndPersists() {
 	s.Require().NoError(json.Unmarshal(encoded, &stored))
 	loaded, err := LoadFromData(context.Background(), &stored, events.NewEventBus())
 	s.Require().NoError(err)
-	s.Equal(2, loaded.GetResource(resources.WrathOfTheStorm).Current())
-	s.Equal(3, loaded.GetResource(resources.WrathOfTheStorm).Maximum())
 	view, err := loaded.StatusView(&StatusViewInput{})
 	s.Require().NoError(err)
-	var wrath *ResourceView
+	var row *ResourceView
 	for i := range view.View.Resources {
-		if view.View.Resources[i].Key == resources.WrathOfTheStorm {
-			wrath = &view.View.Resources[i]
-			break
+		if view.View.Resources[i].Key == key {
+			row = &view.View.Resources[i]
 		}
 	}
-	s.Require().NotNil(wrath)
-	s.Equal("Wrath of the Storm", wrath.Name)
-	s.Equal(2, wrath.Current)
-	s.Equal(3, wrath.Maximum)
-	s.Require().NoError(restErr(loaded.LongRest(context.Background())))
-	s.Equal(3, loaded.GetResource(resources.WrathOfTheStorm).Current())
+	s.Require().NotNil(row)
+	s.Equal(name, row.Name)
+	s.Equal(2, row.Current, "the row is the status's pool after a use")
+	s.Equal(3, row.Maximum)
 }
 
 func (s *ClericFinalizeSuite) TestCreationAndPersistence() {
@@ -819,26 +835,11 @@ func (s *ClericFinalizeSuite) TestLightWardingFlareLifecycle() {
 	input.Choices.Equipment[1].OptionID = choices.ClericArmorScale
 	char, err := s.draft(input).ToCharacter(context.Background(), "light-flare", events.NewEventBus())
 	s.Require().NoError(err)
-	s.Require().NotNil(char.GetResource(resources.WardingFlare))
-	s.Equal(3, char.GetResource(resources.WardingFlare).Maximum(), "uses final Wisdom including ancestry")
-	s.Require().NoError(char.UseResource(resources.WardingFlare, 1))
+	s.assertOneCount(char, "warding_flare", resources.WardingFlare, "Warding Flare")
 	data := mustToData(s.T(), char)
 	loaded, err := LoadFromData(context.Background(), data, events.NewEventBus())
 	s.Require().NoError(err)
-	view, err := loaded.StatusView(&StatusViewInput{})
-	s.Require().NoError(err)
-	var resource *ResourceView
-	for i := range view.View.Resources {
-		if view.View.Resources[i].Key == resources.WardingFlare {
-			resource = &view.View.Resources[i]
-		}
-	}
-	s.Require().NotNil(resource)
-	s.Equal("Warding Flare", resource.Name)
-	s.Equal(2, resource.Current)
-	s.Equal(3, resource.Maximum)
 	s.Require().NoError(restErr(loaded.LongRest(context.Background())))
-	s.Equal(3, loaded.GetResource(resources.WardingFlare).Current())
 	s.Equal(2, loaded.GetResource(resources.SpellSlotLevel1).Current())
 	s.NotContains(data.ArmorProficiencies, proficiencies.ArmorHeavy)
 	s.NotContains(data.WeaponProficiencies, proficiencies.WeaponMartial)

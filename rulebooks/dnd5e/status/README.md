@@ -869,3 +869,12 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   ("status") replaces `ACSourceCondition`, `combat.StageStatuses`
   ("statuses") replaces `StageConditions`, and `dnd5e.EntityTypeCondition`
   is gone, used by nothing.
+- A cleric domain's reaction has one count of uses: the "uses" pool of
+  the status it holds (`warding_flare`, `wrath_of_the_storm`).
+  `Game.UsesOf(held, id)` reads it (left, most, held). A character is no
+  longer granted the `resources.WardingFlare`/`WrathOfTheStorm` sheet
+  resources; the features' sheet rows keep those keys and read the
+  status's pool, which the courier spends and the status's long-rest fill
+  refills. A sheet still carrying either resource is refused by the status
+  view's owner catalog. Rage, Second Wind, Action Surge, Ki and Bardic
+  Inspiration keep their sheet resources: no status of theirs holds uses.

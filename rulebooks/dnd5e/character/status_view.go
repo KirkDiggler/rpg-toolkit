@@ -230,7 +230,7 @@ func (c *Character) ownerResourceReports() ([]resourceReport, error) {
 	}
 	rows := make([]resourceReport, 0, len(c.resources))
 	for key, r := range c.resources {
-		if !ownerResourceAllowedForCharacter(c.classID, c.subclassID, key) {
+		if !ownerResourceAllowed(c.classID, key) {
 			return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
 				"resource %s is not in the %s status-view owner catalog", key, c.classID)
 		}
@@ -364,16 +364,6 @@ func ownerResourceAllowed(class classes.Class, key coreResources.ResourceKey) bo
 		// land.
 		return false
 	}
-}
-
-func ownerResourceAllowedForCharacter(class classes.Class, subclass classes.Subclass, key coreResources.ResourceKey) bool {
-	if key == resources.WardingFlare {
-		return class == classes.Cleric && subclass == classes.LightDomain
-	}
-	if key == resources.WrathOfTheStorm {
-		return class == classes.Cleric && subclass == classes.TempestDomain
-	}
-	return ownerResourceAllowed(class, key)
 }
 
 func validateFeatureResource(
