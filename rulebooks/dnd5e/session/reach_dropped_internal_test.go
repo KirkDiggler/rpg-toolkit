@@ -61,7 +61,7 @@ func TestACheckAnswerSpendingASheetlessMonstersDieDropsTheReachAndLogsIt(t *test
 	require.NoError(t, mgr.stageCheck(context.Background(), scope, "checker", "alice"))
 	scope.data.NPCs = nil // the stat block goes; the roster row stays
 	dice.rolls, dice.next = []int{10, 10, 10, 10}, 0
-	outcome, err := mgr.resolveStagedCheckPoseable(scope, "alice", []encounter.CheckApproach{{Ability: "persuasion", DC: 12}})
+	outcome, err := mgr.resolveStagedCheckPoseable(scope, "alice", []encounter.CheckApproach{{Ability: "persuasion", DC: 12}}, nil)
 	require.NoError(t, err)
 	require.NotNil(t, outcome.Posed, "positive first: the check poses the Guidance die")
 	logged.Reset()

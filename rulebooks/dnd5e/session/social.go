@@ -322,7 +322,7 @@ func (m *Manager) social(ctx context.Context, verb Verb, in *SpeakInput) (*Speak
 	// A character with no proficiency in the skill the applied route rolls
 	// simply adds no proficiency bonus: one d20, no rule imposed
 	// (rpg-project#569).
-	outcome, verr := m.resolveStagedCheckPoseable(scope, member, line.Check)
+	outcome, verr := m.resolveStagedCheckPoseable(scope, member, line.Check, nil)
 	if verr != nil {
 		return nil, fmt.Errorf("%s %q: %w", verb, in.OptionID, verr)
 	}

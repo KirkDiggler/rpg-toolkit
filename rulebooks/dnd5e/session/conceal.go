@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -105,7 +106,26 @@ func (c checkSeam) ResolveCheck(in *encounter.ResolveCheckInput) (*encounter.Res
 	if in == nil {
 		return nil, fmt.Errorf("resolve check: %w", ErrNilInput)
 	}
-	return c.m.resolveStagedCheck(c.scope, string(in.Member), in.Approaches)
+	return c.m.resolveStagedCheck(c.scope, string(in.Member), in.Approaches, checkNoticeOf(in.Notice))
+}
+
+// checkNoticeOf is the encounter's [encounter.NoticeContext] as the
+// courier's [resolution.CheckNotice], carried field for field and judged
+// there: who notices, whether passively, the places what is noticed stands
+// in, and how far off. Nil (no notice by sight) stays nil. The observer and
+// every place it names are handed in beside it by the one roster and place
+// list a check already carries ([Manager.checkOthers], [placesOf]); one
+// missing is the courier's refusal, never filled in here.
+func checkNoticeOf(notice *encounter.NoticeContext) *resolution.CheckNotice {
+	if notice == nil {
+		return nil
+	}
+	return &resolution.CheckNotice{
+		Observer: string(notice.Observer),
+		Passive:  notice.Passive,
+		In:       slices.Clone(notice.In),
+		Feet:     notice.Feet,
+	}
 }
 
 // ResolveDiscoveryCheck resolves one automatic attempt, made when a member
@@ -180,7 +200,7 @@ type stagedCheckOutcome struct {
 // it is told to the host's log, one Warn line per drop
 // ([Manager.logReachDropped]).
 func (m *Manager) resolveStagedCheckPoseable(
-	scope *writeScope, member string, approaches []encounter.CheckApproach,
+	scope *writeScope, member string, approaches []encounter.CheckApproach, notice *resolution.CheckNotice,
 ) (*stagedCheckOutcome, error) {
 	staged, ok := scope.checks[member]
 	if !ok {
@@ -205,6 +225,7 @@ func (m *Manager) resolveStagedCheckPoseable(
 		Chooser:     m.statusChooser(scope),
 		Places:      placesOf(scope.data),
 		NotHandedIn: notHandedIn(staged.data, others, placesOf(scope.data), passed),
+		Notice:      notice,
 	})
 	switch {
 	case holderNotHandedIn(err) != nil:
@@ -333,9 +354,9 @@ func requirePosedCalculation(verb, subject string, calculation *dnd5eEvents.Roll
 // it is told to the host's log, one Warn line per drop
 // ([Manager.logReachDropped]).
 func (m *Manager) resolveStagedCheck(
-	scope *writeScope, member string, approaches []encounter.CheckApproach,
+	scope *writeScope, member string, approaches []encounter.CheckApproach, notice *resolution.CheckNotice,
 ) (*encounter.ResolveCheckOutput, error) {
-	outcome, err := m.resolveStagedCheckPoseable(scope, member, approaches)
+	outcome, err := m.resolveStagedCheckPoseable(scope, member, approaches, notice)
 	if err != nil {
 		return nil, err
 	}

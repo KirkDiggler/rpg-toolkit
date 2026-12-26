@@ -418,7 +418,7 @@ func (m *Manager) Unlock(ctx context.Context, in *UnlockInput) (*UnlockOutput, e
 		if err := m.stageCheck(ctx, scope, "member", in.Member); err != nil {
 			return nil, fmt.Errorf("unlock: %w", err)
 		}
-		outcome, verr := m.resolveStagedCheckPoseable(scope, in.Member, ways)
+		outcome, verr := m.resolveStagedCheckPoseable(scope, in.Member, ways, nil)
 		if verr != nil {
 			return nil, fmt.Errorf("unlock %q: %w", in.Door, verr)
 		}
