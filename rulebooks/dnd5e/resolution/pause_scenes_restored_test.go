@@ -83,7 +83,7 @@ func (s *MovementTestSuite) TestAnOpportunityAskIsAPauseWithItsPrice() {
 		s.Equal("Opportunity Attack", asked.Ask.Offer.Name)
 		s.Equal(status.RefOf("opportunity_attack").String(), asked.Ask.Offer.Ref.String(),
 			"the offer names its source")
-		s.Equal(reactionCost(reactor, ""), asked.Cost, "one reaction")
+		s.Equal(reactionCost(reactor), asked.Cost, "one reaction")
 		_, err := readFrozen(asked.Frozen)
 		s.Require().NoError(err)
 	}

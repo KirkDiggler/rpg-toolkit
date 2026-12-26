@@ -214,6 +214,11 @@ func (s *CastStatusTestSuite) TestBaneTakesHoldOnlyOnAFailedSave() {
 	s.NotContains(links(statusesOf(out, courierClericID)), status.ConcentratingID, "nothing landed, so nothing is kept up")
 }
 
+// TestSanctuaryCarriesTheCastersDCThenItsImmunityStopsTheNext: the
+// cleric's Sanctuary on the hero lands with her DC and its cooldown; cast
+// on her again it is refused before payment in the cooldown's words
+// ([status.Game.RefusesGiving]: a held status that stops the giving),
+// while a clean ally in the same cast still takes it.
 func (s *CastStatusTestSuite) TestSanctuaryCarriesTheCastersDCThenItsImmunityStopsTheNext() {
 	out, err := s.castIn(spells.Sanctuary, "sanc-1", []string{heroID}, "", dice.NewRoller(), s.party(nil)...)
 	s.Require().NoError(err)
@@ -223,9 +228,14 @@ func (s *CastStatusTestSuite) TestSanctuaryCarriesTheCastersDCThenItsImmunitySto
 	s.Equal(map[string][]string{heroID: {"sanctuary", "sanctuary_immune"}}, appliedIDs(s.castOf(out)), "given in the order written")
 
 	again, err := s.castIn(spells.Sanctuary, "sanc-2", []string{heroID}, "", dice.NewRoller(), s.party(out)...)
-	s.Require().NoError(err)
-	s.NotContains(appliedIDs(s.castOf(again))[heroID], "sanctuary", "the immunity stops a second sanctuary")
-	s.NotEqual("sanc-2", links(s.keep(again, heroID, nil))["sanctuary"], "no ward of the second cast is held")
+	s.Require().ErrorIs(err, ErrSecondGivingRefused, "the cooldown refuses the cast whole, before anything is paid")
+	s.ErrorContains(err, "cannot receive another Sanctuary yet", "in the cooldown's own words")
+	s.Nil(again, "a refused cast returns nothing to save: no slot, no action, no ward")
+
+	wide, err := s.castWide(spells.Sanctuary, "sanc-3", []string{heroID, allyID}, s.party(out)...)
+	s.Require().NoError(err, "a clean recipient takes it")
+	s.Equal("sanc-3", links(statusesOf(wide, allyID))["sanctuary"])
+	s.NotEqual("sanc-3", links(s.keep(wide, heroID, statusesOf(out, heroID)))["sanctuary"], "the hero on cooldown is skipped")
 }
 
 func (s *CastStatusTestSuite) TestGuidingBoltsGlowIsSpentOnTheNextAttackThatProceeds() {

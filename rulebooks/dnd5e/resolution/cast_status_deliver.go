@@ -204,7 +204,7 @@ func (m *castMachine) statusMove(ctx context.Context, targetID string) (ImposedE
 			effect.NotTaken = noReactionToSpend
 			return effect, true, nil
 		}
-		if err := payAtTheDoor(ctx, reactionCost(targetID, ""), m.cast); err != nil {
+		if err := payAtTheDoor(ctx, reactionCost(targetID), m.cast); err != nil {
 			return ImposedEffect{}, false, fmt.Errorf("charge %q for a move: %w", targetID, err)
 		}
 	}

@@ -93,7 +93,7 @@ func TestAMonstersOpportunityAttackSpendsItsReactionAtTheDoor(t *testing.T) {
 // nothing is told, and the step settles.
 func TestADrivenReactorWhoCannotPayDoesNotReact(t *testing.T) {
 	cast, wolf := monsterCast(t)
-	require.NoError(t, payAtTheDoor(context.Background(), reactionCost(wolfID, ""), cast))
+	require.NoError(t, payAtTheDoor(context.Background(), reactionCost(wolfID), cast))
 	roller := &actionRoller{}
 	out, err := heroStepsPastWolf(t, actionHero(), wolf.ToData(), heroStep(t, &everyoneSwings{}, roller))
 	require.NoError(t, err, "an unpayable driven reactor is a reaction that did not happen")

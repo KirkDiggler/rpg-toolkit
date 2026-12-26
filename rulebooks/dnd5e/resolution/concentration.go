@@ -6,6 +6,7 @@ package resolution
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // encounterRollCalculation mirrors a sourced roll calculation onto the
@@ -21,6 +22,7 @@ func encounterRollCalculation(calculation *dnd5eEvents.RollCalculation) *encount
 		converted.Components[i] = encounter.RollComponent{
 			Source: encounter.RollSource{
 				Name: component.Source.Name, Label: component.Source.Label, SourceID: component.Source.SourceID,
+				Origin: encounterOrigin(component.Source.Origin),
 			},
 			SubtractDice: component.SubtractDice,
 		}
@@ -45,6 +47,7 @@ func encounterRollCalculation(calculation *dnd5eEvents.RollCalculation) *encount
 					DieIndex: reroll.DieIndex, Before: reroll.Before, After: reroll.After,
 					Source: encounter.RollSource{
 						Name: reroll.Source.Name, Label: reroll.Source.Label, SourceID: reroll.Source.SourceID,
+						Origin: encounterOrigin(reroll.Source.Origin),
 					},
 				}
 				if reroll.Source.Ref != nil {
@@ -88,10 +91,21 @@ func encounterRollSources(sources []dnd5eEvents.RollSource) []encounter.RollSour
 	for i, source := range sources {
 		mapped[i] = encounter.RollSource{
 			Name: source.Name, Label: source.Label, SourceID: source.SourceID,
+			Origin: encounterOrigin(source.Origin),
 		}
 		if source.Ref != nil {
 			mapped[i].Ref = source.Ref.String()
 		}
 	}
 	return mapped
+}
+
+// encounterOrigin is o as the encounter's record takes it, its text form
+// ([status.Origin.String]); empty when no origin was recorded, never the
+// zero Origin's bare ":".
+func encounterOrigin(o status.Origin) string {
+	if o.IsZero() {
+		return ""
+	}
+	return o.String()
 }

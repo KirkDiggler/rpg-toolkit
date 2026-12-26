@@ -230,6 +230,41 @@ func TestTheMirrorCarriesTheKeepRecord(t *testing.T) {
 	require.Empty(t, keep.Granted)
 }
 
+// TestTheMirrorCarriesEachSourcesOrigin: a roll source's origin crosses
+// the seam as its text form on a component, a reroll and a keep source
+// alike, and a source that recorded none crosses as empty, never the zero
+// Origin's bare ":". Catches: an origin dropped at any of the three
+// mappings, or the zero Origin spelled out.
+func TestTheMirrorCarriesEachSourcesOrigin(t *testing.T) {
+	spell := status.OriginOfRef(refs.Spells.Bless())
+	place := status.OriginOfPlace("haze")
+	feature := status.OriginOfRef(refs.Features.WardingFlare())
+	blessed := dnd5eEvents.RollSource{Ref: status.RefOf("blessed"), Name: "Blessed", SourceID: "bard-1", Origin: spell}
+	hazed := dnd5eEvents.RollSource{Ref: status.RefOf("thin_smoke"), Name: "Thin smoke", Label: "status", SourceID: "haze", Origin: place}
+	flare := dnd5eEvents.RollSource{Ref: status.RefOf("warding_flare"), Name: "Warding Flare", SourceID: "ally", Origin: feature}
+	plain := dnd5eEvents.RollSource{Ref: refs.Spells.SacredFlame(), Name: "Sacred Flame", SourceID: "bard-1"}
+	calculation := dnd5eEvents.NewRollCalculation([]dnd5eEvents.RollComponent{
+		{
+			Source: blessed,
+			Dice: &dnd5eEvents.DiceTrace{
+				Notation: "2d20", DieSize: 20,
+				OriginalRolls: []int{1, 18}, FinalRolls: []int{12, 18},
+				KeptIndices: []int{0}, Subtotal: 12,
+				Rerolls: []dnd5eEvents.DiceReroll{{DieIndex: 0, Before: 1, After: 12, Source: flare}},
+				Keep:    &dnd5eEvents.DiceKeep{Rule: dnd5eEvents.KeepDisadvantage, Imposed: []dnd5eEvents.RollSource{hazed}},
+			},
+		},
+		{Source: plain, Modifier: new(int)},
+	})
+
+	mirrored := encounterRollCalculation(calculation)
+
+	require.Equal(t, spell.String(), mirrored.Components[0].Source.Origin, "a component")
+	require.Equal(t, feature.String(), mirrored.Components[0].Dice.Rerolls[0].Source.Origin, "a reroll")
+	require.Equal(t, place.String(), mirrored.Components[0].Dice.Keep.Imposed[0].Origin, "a keep source")
+	require.Empty(t, mirrored.Components[1].Source.Origin, "none recorded crosses as none")
+}
+
 // TestTheMirrorLeavesAStraightRollAlone: nil in, nil out. A straight roll has
 // no rule to record, and a zero-valued keep record on the far side would be a
 // rule the story would have to explain.

@@ -17,7 +17,7 @@ import (
 // heard: armor class is a question, asked, and asking changes nothing.
 
 // armorClass is holder's armor class on the statuses path: the sheet's own
-// breakdown, then one [combat.ACSourceCondition] component per status that
+// breakdown, then one [combat.ACSourceStatus] component per status that
 // moved it, sourced to [status.RefOf] the status's id, so
 // [character.ACNote] names each one. A [status.Base] that beats the sheet's
 // own number is one component worth the difference; each untyped
@@ -66,7 +66,7 @@ func (p *Participants) armorClass(holder string) (*combat.ACBreakdown, error) {
 		out.AddComponent(c)
 	}
 	if won, by, ok := winningBase(said, numbers, sheet.Total); ok {
-		out.AddComponent(combat.ACComponent{Type: combat.ACSourceCondition, Source: status.RefOf(by), Value: won - sheet.Total})
+		out.AddComponent(combat.ACComponent{Type: combat.ACSourceStatus, Source: status.RefOf(by), Value: won - sheet.Total})
 	}
 	for _, s := range said {
 		b, ok := s.Do.(status.Bonus)
@@ -74,7 +74,7 @@ func (p *Participants) armorClass(holder string) (*combat.ACBreakdown, error) {
 			continue
 		}
 		if n := status.Tally([]status.Bonus{b}).Amount; n != 0 {
-			out.AddComponent(combat.ACComponent{Type: combat.ACSourceCondition, Source: status.RefOf(s.Status), Value: n})
+			out.AddComponent(combat.ACComponent{Type: combat.ACSourceStatus, Source: status.RefOf(s.Status), Value: n})
 		}
 	}
 	if out.Total != total {

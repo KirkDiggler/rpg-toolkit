@@ -10,7 +10,6 @@ import (
 	"slices"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -131,16 +130,13 @@ func withUses(cost *Cost, payer string, uses []StatusUse) *Cost {
 	return stated
 }
 
-// reactionCost is the one reaction price table: one reaction, plus one point
-// of the offer's pool when it names one. Every price a pause states, and every
-// reaction a machine takes without asking, comes from here — the price stays
-// resolution's rule.
-func reactionCost(payer string, pool coreResources.ResourceKey) *Cost {
-	profile := &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{coreCombat.ActionReaction: 1}}
-	if pool != "" {
-		profile.Pools = map[coreResources.ResourceKey]int{pool: 1}
-	}
-	return &Cost{PayerID: payer, Profile: profile}
+// reactionCost is the one reaction price table: one reaction. What an
+// offer spends of its own count is the offering status's pool, stated
+// beside the price ([Cost.Uses]), never a resource pool. Every price a
+// pause states, and every reaction a machine takes without asking, comes
+// from here — the price stays resolution's rule.
+func reactionCost(payer string) *Cost {
+	return &Cost{PayerID: payer, Profile: &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{coreCombat.ActionReaction: 1}}}
 }
 
 // Turn is which turn the payer is acting in, and what a fresh one grants them.

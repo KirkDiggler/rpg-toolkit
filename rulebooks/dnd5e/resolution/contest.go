@@ -618,7 +618,7 @@ func payForMove(
 				})
 			}
 
-			if err := payAtTheDoor(ctx, reactionCost(targetID, ""), cast); err != nil {
+			if err := payAtTheDoor(ctx, reactionCost(targetID), cast); err != nil {
 				return nil, fmt.Errorf("charge %q for a move: %w", targetID, err)
 			}
 

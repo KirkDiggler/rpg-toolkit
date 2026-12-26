@@ -101,7 +101,7 @@ func (s *CourierArmorTestSuite) armorOf(data *character.Data) *combat.ACBreakdow
 func armorSources(ac *combat.ACBreakdown) map[string]int {
 	out := map[string]int{}
 	for _, c := range ac.Components {
-		if c.Type == combat.ACSourceCondition {
+		if c.Type == combat.ACSourceStatus {
 			out[c.Source.String()] = c.Value
 		}
 	}

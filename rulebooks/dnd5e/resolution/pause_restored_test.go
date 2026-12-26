@@ -160,7 +160,7 @@ func TestAStaleHeaderIsRefusedBeforeAnythingLoads(t *testing.T) {
 // usesPrice is the price a pause on held's offer states for payer: one
 // reaction, and n of held's uses.
 func usesPrice(payer, held string, n int) *Cost {
-	return withUses(reactionCost(payer, ""), payer, []StatusUse{{Holder: payer, Status: held, Resource: "uses", N: n}})
+	return withUses(reactionCost(payer), payer, []StatusUse{{Holder: payer, Status: held, Resource: "uses", N: n}})
 }
 
 // TestTakingAPostHitReactionChargesTheFrozenPrice: the pause states one
@@ -186,7 +186,7 @@ func TestTakingAPostHitReactionChargesTheFrozenPrice(t *testing.T) {
 		for name, cost := range map[string]*Cost{
 			"free":           nil,
 			"cheaper":        usesPrice(heroID, "wrath_of_the_storm", 0),
-			"no use stated":  reactionCost(heroID, ""),
+			"no use stated":  reactionCost(heroID),
 			"someone else":   usesPrice(wolfID, "wrath_of_the_storm", 1),
 			"another status": usesPrice(heroID, "warding_flare", 1),
 		} {
