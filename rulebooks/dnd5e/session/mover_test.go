@@ -105,8 +105,9 @@ type reactedBeat struct {
 	Actor    string   `json:"actor"`
 	Targets  []string `json:"targets"`
 	Reaction *struct {
-		Ref  string `json:"ref"`
-		Name string `json:"name"`
+		Ref    string `json:"ref"`
+		Name   string `json:"name"`
+		Origin string `json:"origin"`
 	} `json:"reaction"`
 }
 

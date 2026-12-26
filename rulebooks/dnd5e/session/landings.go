@@ -312,8 +312,11 @@ func stepRecord(moved resolution.MovementOutcome) (func(*encounter.Encounter, co
 			own.Checks, own.Breaks,
 		)
 		// What the beat was taken AS — the only thing that explains why a
-		// fighter dealt damage on a skeleton's turn.
-		beat.Reaction = &encounter.ReactionIdentity{Ref: reaction.StatusRef, Name: reaction.StatusName}
+		// fighter dealt damage on a skeleton's turn — and where that status
+		// came from, as its offer said.
+		beat.Reaction = &encounter.ReactionIdentity{
+			Ref: reaction.StatusRef, Name: reaction.StatusName, Origin: originText(reaction.Origin),
+		}
 		units = append(units, encounter.TrainUnit{Outcome: beat})
 	}
 	return func(enc *encounter.Encounter, _ concentration) error {
