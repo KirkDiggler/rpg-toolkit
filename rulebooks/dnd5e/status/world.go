@@ -129,7 +129,11 @@ func (w *world) lookup(g *Game, id string) (*template, bool, error) {
 	}
 	if _, ok := w.words[base]; ok {
 		if err := w.compile(g, base); err != nil {
-			return nil, true, err
+			// The entry is on the list and does not compile: it is had,
+			// and a giving or a read of it reports why. What it would
+			// compile to beside itself (its kept record, its marker) is
+			// not known, so neither is had.
+			return nil, id == base, err
 		}
 		t, ok := w.compiled[id]
 		return t, ok, nil
@@ -162,7 +166,7 @@ func (w *world) compile(g *Game, id string) error {
 	}
 	out, err := CompileStatus(&CompileInput{ID: id, Status: w.words[id]})
 	if err != nil {
-		w.refused[id] = fmt.Errorf("world status %q: %w", id, err)
+		w.refused[id] = also{fmt.Errorf("world status %q: %w", id, err), ErrBroken}
 		return w.refused[id]
 	}
 	for _, at := range slices.Sorted(maps.Keys(out.Statuses)) {
@@ -173,15 +177,15 @@ func (w *world) compile(g *Game, id string) error {
 		case at == id, isKept && kept == id, at == id+TouchedSuffix:
 		case isGroup:
 			if have, ok := g.written[at]; ok && !bytes.Equal(have.text, text) {
-				w.refused[id] = fmt.Errorf("world status %q writes group status %q, which the game has written otherwise", id, at)
+				w.refused[id] = also{fmt.Errorf("world status %q writes group status %q, which the game has written otherwise", id, at), ErrBroken}
 				return w.refused[id]
 			}
 			if have, ok := w.compiled[at]; ok && !bytes.Equal(have.text, text) {
-				w.refused[id] = fmt.Errorf("world status %q writes group status %q, which another world status has written otherwise", id, at)
+				w.refused[id] = also{fmt.Errorf("world status %q writes group status %q, which another world status has written otherwise", id, at), ErrBroken}
 				return w.refused[id]
 			}
 		default:
-			w.refused[id] = fmt.Errorf("world status %q writes %q, which is not its own", id, at)
+			w.refused[id] = also{fmt.Errorf("world status %q writes %q, which is not its own", id, at), ErrBroken}
 			return w.refused[id]
 		}
 	}

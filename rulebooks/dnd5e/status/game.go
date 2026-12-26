@@ -845,8 +845,11 @@ var rulebookGame = sync.OnceValue(func() *Game {
 // Has is whether the game defines a status by that id: the rulebook's or
 // the world's list's (its own id, its kept record, its group's
 // status), a world entry compiled to answer. A world entry whose words do
-// not compile is had; giving it reports why. A host asks it before
-// [Game.Give] rather than reading Give's error.
+// not compile is had, so a giving of it is made and fails loudly
+// ([ErrBroken]) rather than reading as nothing to give; what it would
+// compile to beside itself (its kept record, its marker) is not known and
+// is not had. A host asks it before [Game.Give] rather than reading Give's
+// error.
 func (g *Game) Has(id string) bool {
 	_, ok, _ := g.lookup(id)
 	return ok

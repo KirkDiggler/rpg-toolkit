@@ -64,7 +64,9 @@ func KeptStatusOf(id string) (string, bool) {
 // KeptRecordOf is the id of the record a giver keeps for the status id
 // ([KeptSuffix]), and whether the game has one: true only for a status
 // given `kept_by: giver`, whose giver the courier gives that record under
-// the same link. A status the game does not have has no record.
+// the same link. A status the game does not have has no record, and
+// neither has a world entry that does not compile: its record is not
+// known, and a giving of the entry itself fails ([ErrBroken]).
 func (g *Game) KeptRecordOf(id string) (string, bool) {
 	record := id + KeptSuffix
 	if id == "" || !g.Has(id) || !g.Has(record) {

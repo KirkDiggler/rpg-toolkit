@@ -6,6 +6,7 @@ package features
 import (
 	"encoding/json"
 	jsonv2 "encoding/json/v2"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -110,6 +111,9 @@ func GiveStatus(in *GiveStatusInput) (*GiveStatusOutput, error) {
 	given, err := in.Statuses.Give(&status.GiveInput{ID: in.ID, With: map[string]any{
 		status.GiverHole: "thing", status.LinkHole: "thing",
 	}})
+	if errors.Is(err, status.ErrBroken) {
+		return nil, fmt.Errorf("`give.status` is %q, whose entry on the world's list does not compile: %w", in.ID, err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("`give.status` is %q, which a thing cannot give: a thing's giving fills only who gives it and its link (%v)", in.ID, err)
 	}

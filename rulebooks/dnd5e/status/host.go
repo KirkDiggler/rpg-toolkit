@@ -219,6 +219,15 @@ var sheetCans = []effects.Value{CanMove, CanAct, CanNotice, CanSee, CanSpeak}
 // nothing is held yet ([errNotOnTheList]).
 var ErrNotInGame = errors.New("status: a held status is not the game's")
 
+// ErrBroken is a world status whose entry is on the world's list and does
+// not compile, or compiles to something the game cannot hold: every door
+// that gives it or asks about giving it ([Game.Give], [Game.RefusesGiving],
+// [Game.ForPlaces], [Game.AgainOf], [Game.SayGiven]) refuses with it, in
+// the compiler's own words, so a host tells "on the list but broken" from
+// "not on the list" ([ErrNotInGame]) and never reads it as nothing to give.
+// One already held loads inert ([InertBroken]).
+var ErrBroken = errors.New("status: its entry on the world's list does not compile")
+
 // errNotOnTheList is a giving of a world status whose entry is not on the
 // game's world list. It reads in its own words, a giving's rather than a
 // held status's, and is [ErrNotInGame] to errors.Is.

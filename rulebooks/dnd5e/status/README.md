@@ -917,3 +917,12 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
 - `combat/actions.CastEffect` gives a status and only a status: its
   condition half (`Ref`, `Parameters`, `CounterpartKey`, `OptionKey`,
   `SaveDCKey`) and `EffectFact.Ref` are removed.
+- A world entry that is on the list and does not compile is had
+  (`Game.Has`), so a giving of it is made and fails loudly; what it would
+  compile to beside itself (its kept record, its marker) is not had, and
+  `KeptRecordOf` answers no record. Every door that gives it or asks
+  about giving it (`Give`, `RefusesGiving`, `ForPlaces`, `AgainOf`,
+  `SayGiven`) refuses with `ErrBroken` in the compiler's words, never
+  `ErrNotInGame` and never "nothing to give"; one already held loads
+  inert as `broken`. `features.GiveStatus` says "whose entry on the
+  world's list does not compile".
