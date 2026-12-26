@@ -67,26 +67,55 @@ func (s *CastStatusTestSuite) blessHeld(out *Output, held bool, when string) {
 	}
 }
 
-func (s *CastStatusTestSuite) TestABlessLastsItsCastersTurnEndsAndThenEndsEverythingUnderItsLink() {
-	const turnEnds = 11 // bless's ten, and the casting turn's end, as the rulebook's giving names it
-	held := s.casterTurnEnds(s.castBless(), turnEnds-1)
-	s.blessHeld(held, true, "after all but the last turn end")
+// blessLapse is the cleric's lasting count of bless-1 running out, as
+// the host names it back on a boundary.
+var blessLapse = Lapse{Member: courierClericID, ApplicationID: "bless-1", CountName: "lasting"}
 
-	gone := s.casterTurnEnds(held, 1)
-	s.blessHeld(gone, false, "after the last turn end")
-	s.heldToldAsItsBreak(gone, string(status.ReasonExpired))
-	s.blessingsEnded(gone, "duration", string(status.ReasonExpired), "the spell's lasting ended, its duration over, and took its targets' blessings with it")
+// lapsed crosses lapse through the boundaries door, from the party out
+// wrote back.
+func (s *CastStatusTestSuite) lapsed(out *Output, lapse Lapse) *Output {
+	machine, err := NewBoundary(&BoundaryInput{Lapses: []Lapse{lapse}})
+	s.Require().NoError(err)
+	next, err := s.scenes.resolve(machine, s.party(out)...)
+	s.Require().NoError(err)
+	return next
 }
 
-func (s *CastStatusTestSuite) TestTheFightsEndEndsABless() {
+// TestABlessAsksTheHostForItsCastersLastingCount: the cast door's output
+// owes the host the cleric's count of rounds, under the cast's link, the
+// rounds the rulebook gives Bless (rpg-project#1932: a count ticks on its
+// holder's clock). Catches: a cast whose lasting starts no count the host
+// can arm.
+func (s *CastStatusTestSuite) TestABlessAsksTheHostForItsCastersLastingCount() {
+	out := s.castBless()
+	s.Contains(out.StatusRoundCountChanges, StatusRoundCountChange{
+		Member: courierClericID, ApplicationID: "bless-1", CountName: "lasting", Rounds: 10,
+	})
+}
+
+// TestABlessEndsWhenItsCastersLastingCountLapses: the cleric's turn ends
+// no longer run a Bless down; its lasting count lapsing ends the lasting,
+// which ends everything under its link, told as the break.
+func (s *CastStatusTestSuite) TestABlessEndsWhenItsCastersLastingCountLapses() {
+	held := s.casterTurnEnds(s.castBless(), 11)
+	s.blessHeld(held, true, "after eleven of the caster's turn ends")
+
+	gone := s.lapsed(held, blessLapse)
+	s.blessHeld(mergeWritten(held, gone), false, "after its lasting count lapsed")
+	s.heldToldAsItsBreak(gone, string(status.ReasonExpired))
+	s.blessingsEnded(gone, "duration", string(status.ReasonExpired), "the spell's lasting ended, its count run out, and took its targets' blessings with it")
+}
+
+// TestTheFightsEndKeepsABless: a fight ending is no longer the spell's
+// end; its count carries onto the clock its caster joins.
+func (s *CastStatusTestSuite) TestTheFightsEndKeepsABless() {
 	out := s.castBless()
 	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.CombatEnded, courierClericID)}})
 	s.Require().NoError(err)
 	ended, err := s.scenes.resolve(machine, s.party(out)...)
 	s.Require().NoError(err)
-	s.blessHeld(mergeWritten(out, ended), false, "after the fight's end")
-	s.heldToldAsItsBreak(ended, string(status.ReasonFightEnded))
-	s.blessingsEnded(ended, "combat_end", string(status.ReasonFightEnded), "the fight's end ended the spell and its targets' blessings with it")
+	s.blessHeld(mergeWritten(out, ended), true, "after the fight's end")
+	s.Empty(ended.ConcentrationBreaks, "nothing broke")
 }
 
 // blessingsEnded asserts the hold's break says word, and the hero's and

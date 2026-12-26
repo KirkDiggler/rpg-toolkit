@@ -151,6 +151,13 @@ func (s *CastStatusTestSuite) with(out *Output, member, id string) map[string]an
 	return found.With
 }
 
+// have is what member's id holds in out, its pools.
+func (s *CastStatusTestSuite) have(out *Output, member, id string) map[string]int {
+	found, ok := status.Find(statusesOf(out, member), id)
+	s.Require().True(ok, "%s holds %s", member, id)
+	return found.Have
+}
+
 func (s *CastStatusTestSuite) TestASecondConcentrationSpellEndsTheFirst() {
 	blessed, err := s.castIn(spells.Bless, "bless-1", []string{heroID, allyID}, "", dice.NewRoller(), s.party(nil)...)
 	s.Require().NoError(err)
@@ -270,8 +277,14 @@ func (s *CastStatusTestSuite) TestTrueStrikeIsKeyedToItsTarget() {
 	out, err := s.castIn(spells.TrueStrike, "ts-1", []string{heroID}, "", dice.NewRoller(), s.party(nil)...)
 	s.Require().NoError(err)
 	s.Equal(heroID, s.with(out, courierClericID, "true_strike")["target"], "the counterpart fills the status's target")
-	s.Equal(map[string]string{"marker": "", "true_strike": "ts-1", status.ConcentratingID: "ts-1", status.SpellLastingID: "ts-1"}, links(statusesOf(out, courierClericID)))
+	s.Equal(map[string]string{"marker": "", "true_strike": "ts-1", status.ConcentratingID: "ts-1"}, links(statusesOf(out, courierClericID)),
+		"no spell_lasting: true strike's own status carries its turns")
 	s.Nil(statusesOf(out, heroID), "the target holds nothing")
+	s.Equal(map[string]int{"turns": 2, "uses": 1}, s.have(out, courierClericID, "true_strike"),
+		"two of the caster's turn ends, sized by the giving's turn_ends")
+	s.Equal([]StatusRoundCountChange{{
+		Member: courierClericID, ApplicationID: "ts-1", CountName: "outside a fight", Rounds: 1, OutsideFight: true,
+	}}, out.StatusRoundCountChanges, "the one-round count for a caster outside a fight, carried for the host to arm")
 }
 
 func (s *CastStatusTestSuite) TestACastThatGivesStatusesNamesItsLink() {

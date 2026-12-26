@@ -260,7 +260,7 @@ func TestBaneAttackUsesOneSelectedContributionAndRecordsCalculation(t *testing.T
 
 func TestBaneWithAdvantageRollsTwoD20FacesAndOneD4(t *testing.T) {
 	attacker := monsters.NewWolf(wolfID).ToData()
-	attacker.Statuses = []status.Data{banedBy("caster-a"), {ID: "true_strike", With: map[string]any{"target": heroID}}}
+	attacker.Statuses = []status.Data{banedBy("caster-a"), {ID: "true_strike", With: map[string]any{"target": heroID, status.NumberTurnEnds: 2}}}
 	roller := &actionRoller{pairs: [][]int{{10, 15}}, damage: [][]int{{3}, {4}}}
 	machine, err := NewAction(&ActionInput{
 		Definition: validMeleeDefinition(), AttackerID: wolfID, TargetID: heroID, Roller: roller,

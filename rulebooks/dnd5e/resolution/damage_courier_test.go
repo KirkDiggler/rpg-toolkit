@@ -211,7 +211,7 @@ func (s *DamageCourierTestSuite) TestABystandersStatusChangesNoDamage() {
 // on attack_proceeds and true strike on attack, so an attack a ward stops
 // spends neither; an attack that goes ahead spends both.
 func (s *DamageCourierTestSuite) TestAWardedAttackSpendsNoGuidingBoltOrTrueStrike() {
-	strike := status.Data{ID: "true_strike", With: map[string]any{"target": allyID}}
+	strike := status.Data{ID: "true_strike", With: map[string]any{"target": allyID, status.NumberTurnEnds: 2}}
 	bolt := status.Data{ID: "guiding_bolt", With: map[string]any{status.GiverHole: courierClericID}}
 	ward := status.Data{ID: "sanctuary", With: map[string]any{status.GiverHole: courierClericID, status.NumberCasterSaveDC: 13}}
 	s.roll(2)

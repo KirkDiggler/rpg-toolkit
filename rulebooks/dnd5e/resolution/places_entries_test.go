@@ -96,18 +96,17 @@ func (s *PlacesTestSuite) TestARestEndsTheFog() {
 	s.Empty(rested.PlacesEnded)
 }
 
-// TestAFightsEndClosesTheFog: the cleric's fight ends; spell_lasting ends
-// on it, and the place with its link.
-func (s *PlacesTestSuite) TestAFightsEndClosesTheFog() {
+// TestAFightsEndKeepsTheFog: the cleric's fight ends; spell_lasting is a
+// count on her clock, not the fight's, so it holds, and the place with it.
+func (s *PlacesTestSuite) TestAFightsEndKeepsTheFog() {
 	places, areas, cleric := s.clericsFog()
 	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.CombatEnded, courierClericID)}})
 	s.Require().NoError(err)
 	out, err := s.run(machine, dice.NewRoller(), s.placesWorld(outside, areas...), places, s.party(nil, nil, cleric[1:])...)
 	s.Require().NoError(err)
-	s.Equal([]Place{{ID: "fog-1"}}, out.DirtyPlaces)
-	s.Equal([]string{"fog-1"}, out.ClosedAreas)
-	s.Equal([][3]string{fogEnded(string(status.ReasonFightEnded))}, placesEndedOf(out.PlacesEnded),
-		"the spell's lasting passes the fight's end on")
+	s.Empty(out.DirtyPlaces, "the fog stands")
+	s.Empty(out.ClosedAreas)
+	s.Empty(out.PlacesEnded)
 }
 
 // TestACastersDepartureClosesTheFog: the cleric leaves the run; what she

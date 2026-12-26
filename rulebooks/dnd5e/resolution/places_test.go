@@ -295,32 +295,37 @@ func (s *PlacesTestSuite) TestARecastClosesTheFirstAndOpensTheSecond() {
 	s.Equal("fog-3", after[1].ID)
 }
 
-// TestTheSixHundredAndFirstTurnEndClosesIt: Fog Cloud lasts its 600
-// turn ends (spell_lasting, the first skipped); the 601st ends the
+// TestTheFogsLastingCountClosesIt: Fog Cloud asks the host for 600
+// rounds on the cleric's clock (spell_lasting's lasting count, under the
+// cast's link); her turn ends do not run it down, and its lapse ends the
 // lasting, the link, and the place.
-func (s *PlacesTestSuite) TestTheSixHundredAndFirstTurnEndClosesIt() {
+func (s *PlacesTestSuite) TestTheFogsLastingCountClosesIt() {
 	first, err := s.run(s.fog(courierClericID, "fog-1", floorCentre), dice.NewRoller(), s.placesWorld(outside), nil, s.party(nil, nil, nil)...)
 	s.Require().NoError(err)
+	s.Contains(first.StatusRoundCountChanges, StatusRoundCountChange{
+		Member: courierClericID, ApplicationID: "fog-1", CountName: "lasting", Rounds: 600,
+	})
 	places, areas := placesAfter(nil, first), areasOf(nil, first)
 	party := s.party(nil, nil, statusesOf(first, courierClericID)[1:])
 
-	ends := func(n int) *Output {
-		crossed := make([]encounter.Boundary, n)
-		for i := range crossed {
-			crossed[i] = turn(encounter.TurnEnded, courierClericID)
-		}
-		machine, err := NewBoundary(&BoundaryInput{Crossed: crossed})
+	cross := func(in *BoundaryInput) *Output {
+		machine, err := NewBoundary(in)
 		s.Require().NoError(err)
 		out, err := s.run(machine, dice.NewRoller(), s.placesWorld(outside, areas...), places, party...)
 		s.Require().NoError(err)
 		return out
 	}
-	out := ends(600)
-	s.Empty(out.ClosedAreas, "600 turn ends keep it")
+	crossed := make([]encounter.Boundary, 601)
+	for i := range crossed {
+		crossed[i] = turn(encounter.TurnEnded, courierClericID)
+	}
+	out := cross(&BoundaryInput{Crossed: crossed})
+	s.Empty(out.ClosedAreas, "601 turn ends keep it")
 	s.Empty(out.DirtyPlaces)
-	out = ends(601)
-	s.Equal([]string{"fog-1"}, out.ClosedAreas, "the 601st ends it")
+	out = cross(&BoundaryInput{Lapses: []Lapse{{Member: courierClericID, ApplicationID: "fog-1", CountName: "lasting"}}})
+	s.Equal([]string{"fog-1"}, out.ClosedAreas, "the lapse ends it")
 	s.Equal([]Place{{ID: "fog-1"}}, out.DirtyPlaces)
+	s.Equal([][3]string{fogEnded(string(status.ReasonExpired))}, placesEndedOf(out.PlacesEnded))
 }
 
 // floor is the burning floor's place, given 2d6 at DC 13 for 3 rounds

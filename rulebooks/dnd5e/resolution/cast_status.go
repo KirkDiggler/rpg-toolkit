@@ -851,7 +851,7 @@ func (m *castMachine) statusOpenPlace(ctx context.Context) error {
 // (spell_lasting, the cast's one duration count, when the spell has a
 // maintenance), then concentrating last (when the spell keeps
 // concentration). Each giving's With passes through as the profile names
-// it (turn_ends, the save's ability); the cast fills only giver and link.
+// it (rounds, the save's ability); the cast fills only giver and link.
 // A second concentration's giving replaces the first (concentrating's
 // again), which ends everything of the first's link.
 func (m *castMachine) statusConcentrate(ctx context.Context) error {

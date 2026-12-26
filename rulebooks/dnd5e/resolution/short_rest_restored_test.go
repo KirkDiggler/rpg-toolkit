@@ -22,11 +22,11 @@ import (
 // concentration spell gives its caster, is what a rest ends; its ending
 // ends the hold through the link.
 
-// baneLasting is the rester's lasting for the Bane cast under bane-1, ten
-// turns left.
+// baneLasting is the rester's lasting for the Bane cast under bane-1, its
+// ten rounds the host's count.
 func baneLasting() status.Data {
 	return status.Data{ID: status.SpellLastingID, Link: "bane-1",
-		With: map[string]any{"link": "bane-1", status.NumberTurnEnds: 10}, Have: map[string]int{"turns": 10}}
+		With: map[string]any{"link": "bane-1", status.NumberRounds: 10}}
 }
 
 // baneHold is the rester concentrating on Bane, holding baned on bane-1, and
