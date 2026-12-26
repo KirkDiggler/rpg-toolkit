@@ -75,8 +75,8 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 	// conversations expand into a copy of the carriers' lists, which the
 	// compile below reads.
 	spec := withOwnLines(in.Spec)
-	if in.Conditions != nil {
-		spec.conditions = in.Conditions
+	if in.RulebookStatuses != nil {
+		spec.rulebookStatuses = in.RulebookStatuses
 	}
 	if in.Tools != nil {
 		spec.tools = in.Tools
@@ -465,10 +465,10 @@ type CompileSingleRoomInput struct {
 	// only, and a site with a stated list then does not compile.
 	SendersFor SendersFor
 
-	// Conditions is the rulebook's readable conditions ([ConditionNames]); nil
+	// RulebookStatuses is the rulebook's readable statuses ([RulebookStatusNames]); nil
 	// keeps what the decoded spec was given, which is none unless its decode
 	// was.
-	Conditions ConditionNames
+	RulebookStatuses RulebookStatusNames
 
 	// Tools is the rulebook's tools a rolled way's `tool:` may name
 	// ([ToolNames]); nil keeps what the decoded spec was given.

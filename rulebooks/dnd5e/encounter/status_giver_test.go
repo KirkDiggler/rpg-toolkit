@@ -35,10 +35,10 @@ func (s *RecordActivationSuite) stringField(fields map[string]json.RawMessage, k
 	return got
 }
 
-// TestAnAppliedConditionWritesItsGiverAndGiven: an applied condition under
+// TestAGivenStatusWritesItsGiverAndGiven: an applied condition under
 // a link names the bard who gave it and what it was given with, each under
 // its own key; without them neither key is written.
-func (s *RecordActivationSuite) TestAnAppliedConditionWritesItsGiverAndGiven() {
+func (s *RecordActivationSuite) TestAGivenStatusWritesItsGiverAndGiven() {
 	applied := detailedCondition("")
 	applied.Address.Link = "cast:act-1/application/0"
 	applied.Giver, applied.Given = "bard", `{"word":"grovel"}`

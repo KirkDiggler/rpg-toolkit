@@ -15,7 +15,7 @@ import (
 // The host hands a slice with room to spare, which is what an aliasing merge
 // would write the condition into. (Mutant, run: readStatuses without its
 // slices.Clone appends into the host's backing array; this test fails on it.)
-func TestAReadMergesHeldConditionsWithoutWritingTheToldList(t *testing.T) {
+func TestAReadMergesHeldStatusesWithoutWritingTheToldList(t *testing.T) {
 	enc, sheets := ssYard(t)
 	told := make([]string, 1, 4)
 	told[0] = ssDrunk
@@ -33,7 +33,7 @@ func TestAReadMergesHeldConditionsWithoutWritingTheToldList(t *testing.T) {
 	require.Equal(t, []string{"blessed"}, sheets[ssTipsy].HeldStatuses)
 }
 
-func TestABlankHeldConditionIdIsRefusedForItsReason(t *testing.T) {
+func TestABlankHeldStatusIdIsRefusedForItsReason(t *testing.T) {
 	require.NoError(t, validateSheetFacts(SheetFacts{HeldStatuses: []string{"blessed"}}), "a named id passes")
 
 	err := validateSheetFacts(SheetFacts{HeldStatuses: []string{"blessed", "  "}})

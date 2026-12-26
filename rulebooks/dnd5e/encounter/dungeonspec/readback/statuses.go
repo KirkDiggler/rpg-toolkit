@@ -38,7 +38,7 @@ func (b *builder) statusName(id string) string {
 }
 
 // statusWords is a status as a sentence reads it: a site's own by its id, and a
-// rulebook condition, which the site does not declare, by the name players see
+// rulebook status, which the site does not declare, by the name players see
 // with the id beside it (rpg-project#1654).
 func (b *builder) statusWords(id string) string {
 	own := false
@@ -46,7 +46,7 @@ func (b *builder) statusWords(id string) string {
 		_, own = b.spec.Statuses[id]
 	}
 	if !own {
-		if name, ok := b.conditions[id]; ok {
+		if name, ok := b.rulebookStatuses[id]; ok {
 			return said(name) + " (" + quote(id) + ")"
 		}
 	}

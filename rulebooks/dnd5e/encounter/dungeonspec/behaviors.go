@@ -658,13 +658,13 @@ func roomBehaviorVocabulary(s *SingleRoomSpec) (machine.Vocabulary, error) {
 		topics = append(topics, encounter.TopicID(topic))
 	}
 	// A STEP MAY WAIT ON A STATUS GIVEN OR ENDED (rpg-project#1656): the site's
-	// own statuses and, with the names handed in, the rulebook's conditions.
+	// own statuses and, with the names handed in, the rulebook's statuses.
 	// The sentence an unreadable id gets is [statusGuards]'.
 	var statusIDs []string
 	for id := range s.Statuses {
 		statusIDs = append(statusIDs, id)
 	}
-	for id := range s.conditions {
+	for id := range s.rulebookStatuses {
 		statusIDs = append(statusIDs, id)
 	}
 	sort.Strings(statusIDs)
@@ -1221,15 +1221,15 @@ func statusGuards(s *SingleRoomSpec, add errSink) {
 				at := fmt.Sprintf("behaviorDefinitions.%s.recipe.states.%s.transitions[%d].when", id, state, i)
 				onAt := fmt.Sprintf("behaviorDefinitions.%s.recipe.states.%s.transitions[%d].on", id, state, i)
 				for _, prefix := range []string{encounter.StatusGivenBeat, encounter.StatusEndedBeat} {
-					if name, ok := strings.CutPrefix(string(t.On), prefix); ok && name != "" && !readableStatus(declared, s.conditions, name) {
+					if name, ok := strings.CutPrefix(string(t.On), prefix); ok && name != "" && !readableStatus(declared, s.rulebookStatuses, name) {
 						add(onAt, fmt.Sprintf("`%s%s` names a status this site does not declare: %s%s", prefix, name, declaredStatusList(declared),
-							nearestConditionsSuffix(s.conditions, name)))
+							nearestRulebookStatusesSuffix(s.rulebookStatuses, name)))
 					}
 				}
 				for _, name := range guardStatuses(t.When) {
-					if !readableStatus(declared, s.conditions, name) {
+					if !readableStatus(declared, s.rulebookStatuses, name) {
 						add(at, fmt.Sprintf("`status:%s` names a status this site does not declare: %s%s", name, declaredStatusList(declared),
-							nearestConditionsSuffix(s.conditions, name)))
+							nearestRulebookStatusesSuffix(s.rulebookStatuses, name)))
 					}
 				}
 			}

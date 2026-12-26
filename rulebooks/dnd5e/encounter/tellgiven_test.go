@@ -97,7 +97,7 @@ func (s *SessionVerbsSuite) TestTellGivenWorksForAMemberInAFight() {
 
 // The told entry is the one an activation's applied condition becomes: the
 // same pieces.
-func (s *SessionVerbsSuite) TestTellGivenIsTheResultAnActivationsAppliedConditionBecomes() {
+func (s *SessionVerbsSuite) TestTellGivenIsTheResultAnActivationsGivenStatusBecomes() {
 	enc := s.freeRoam()
 
 	_, err := enc.RecordActivation(&encounter.RecordActivationInput{

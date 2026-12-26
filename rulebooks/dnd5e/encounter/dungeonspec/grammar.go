@@ -404,9 +404,9 @@ type grammar struct {
 	// be given.
 	statusIDs map[string]bool
 
-	// conditions is the rulebook's conditions a row's `status:` may also read
+	// rulebookStatuses is the rulebook's statuses a row's `status:` may also read
 	// (rpg-project#1654); nil reads none.
-	conditions ConditionNames
+	rulebookStatuses RulebookStatusNames
 	// tools is the rulebook's tools a rolled way's `tool:` may also name
 	// (rpg-project#1821). nil judges nothing.
 	tools ToolNames
@@ -1246,11 +1246,11 @@ func (g *grammar) whenPatterns(at string, list WhenListSpec) {
 func (g *grammar) whenStatuses(at string, list WhenListSpec) {
 	for i := range list {
 		for w := &list[i]; w != nil; w = w.Not {
-			if w.Status == "" || readableStatus(g.statusIDs, g.conditions, w.Status) {
+			if w.Status == "" || readableStatus(g.statusIDs, g.rulebookStatuses, w.Status) {
 				continue
 			}
 			g.fail(at+".when", "`status: %s` is not a status of this site: %s%s (line %d)",
-				w.Status, declaredStatusList(g.statusIDs), nearestConditionsSuffix(g.conditions, w.Status), w.Line)
+				w.Status, declaredStatusList(g.statusIDs), nearestRulebookStatusesSuffix(g.rulebookStatuses, w.Status), w.Line)
 		}
 	}
 }

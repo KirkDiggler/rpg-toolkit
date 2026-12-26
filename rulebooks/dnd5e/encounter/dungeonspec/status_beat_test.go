@@ -46,12 +46,12 @@ func TestAStepOnAStatusTheSiteDoesNotHaveIsRefused(t *testing.T) {
 		"`status_given:drunk` names a status this site does not declare: this site declares no statuses")
 }
 
-func TestAStepOnARulebookConditionCompilesWithTheNames(t *testing.T) {
+func TestAStepOnARulebookStatusCompilesWithTheNames(t *testing.T) {
 	require.Empty(t, refusalsWith(t, statusBeatSite("", "status_given:blessed"), ruleNames))
 	requireExactDefect(t, refusals(t, statusBeatSite("", "status_given:blessed")), statusBeatAt,
 		"`status_given:blessed` names a status this site does not declare: this site declares no statuses")
 	requireExactDefect(t, refusalsWith(t, statusBeatSite("", "status_ended:blesed"), ruleNames), statusBeatAt,
-		"`status_ended:blesed` names a status this site does not declare: this site declares no statuses; the nearest conditions of the rules are blessed")
+		"`status_ended:blesed` names a status this site does not declare: this site declares no statuses; the nearest of the rulebook's statuses are blessed")
 }
 
 // THE COMPILED SITE, STEPPED: a creature whose machine waits on

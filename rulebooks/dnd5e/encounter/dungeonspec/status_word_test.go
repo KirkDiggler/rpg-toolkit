@@ -161,15 +161,15 @@ func TestTheWhenSentencesListStatus(t *testing.T) {
 // changeable between two asks. Nothing else about a sheet matters here.
 type statusSheets struct {
 	held map[encounter.MemberID][]string
-	// conditions are the rulebook conditions each member holds
+	// rulebookHeld are the rulebook rulebookHeld each member holds
 	// ([encounter.SheetFacts.HeldStatuses], rpg-project#1654).
-	conditions map[encounter.MemberID][]string
+	rulebookHeld map[encounter.MemberID][]string
 }
 
 func (s statusSheets) Sheets(members []encounter.MemberID) (map[encounter.MemberID]encounter.SheetFacts, error) {
 	out := make(map[encounter.MemberID]encounter.SheetFacts, len(members))
 	for _, id := range members {
-		out[id] = encounter.SheetFacts{SpeedFeet: castleSpeedFeet, Statuses: s.held[id], HeldStatuses: s.conditions[id]}
+		out[id] = encounter.SheetFacts{SpeedFeet: castleSpeedFeet, Statuses: s.held[id], HeldStatuses: s.rulebookHeld[id]}
 	}
 
 	return out, nil
@@ -196,11 +196,11 @@ func statusPlayHolding(t *testing.T, source string, held map[encounter.MemberID]
 
 // statusPlayWith is [statusPlayHolding] on a site loaded with the rulebook's
 // names (rpg-project#1654).
-func statusPlayWith(t *testing.T, source string, names dungeonspec.ConditionNames, held, conds map[encounter.MemberID][]string) (
+func statusPlayWith(t *testing.T, source string, names dungeonspec.RulebookStatusNames, held, conds map[encounter.MemberID][]string) (
 	*encounter.Encounter, statusSheets, encounter.Capabilities,
 ) {
 	t.Helper()
-	compiled, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(source), Conditions: names})
+	compiled, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(source), RulebookStatuses: names})
 	require.NoError(t, err)
 	members := []encounter.MemberInput{{ID: "hero", Kind: encounter.KindPlayer, Position: compiled.PartyStart[0].At}}
 	for _, m := range compiled.Monsters {
@@ -209,12 +209,12 @@ func statusPlayWith(t *testing.T, source string, names dungeonspec.ConditionName
 			Faction: encounter.FactionID(m.Faction), Behaviors: m.Behaviors,
 		})
 	}
-	sheets := statusSheets{held: map[encounter.MemberID][]string{}, conditions: map[encounter.MemberID][]string{}}
+	sheets := statusSheets{held: map[encounter.MemberID][]string{}, rulebookHeld: map[encounter.MemberID][]string{}}
 	for id, statuses := range held {
 		sheets.held[id] = statuses
 	}
 	for id, c := range conds {
-		sheets.conditions[id] = c
+		sheets.rulebookHeld[id] = c
 	}
 	caps := facingCapabilities()
 	caps.Sheets = sheets

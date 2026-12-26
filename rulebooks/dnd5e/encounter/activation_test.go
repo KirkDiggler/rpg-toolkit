@@ -692,7 +692,7 @@ func (s *RecordActivationSuite) TestRecordActivationClosedShapes() {
 	s.Equal([]string{"Seqs", "IntelDeltas"}, structFieldNames(encounter.RecordActivationOutput{}))
 }
 
-func (s *RecordActivationSuite) TestQualifiedConditionAddressRoundTripsAndRejectsMismatch() {
+func (s *RecordActivationSuite) TestQualifiedStatusAddressRoundTripsAndRejectsMismatch() {
 	enc := s.scene(everyoneStanding{})
 	address := &encounter.StatusAddress{
 		MemberID:  activationGoblin,
@@ -761,7 +761,7 @@ func (s *RecordActivationSuite) resultFields(result encounter.ActivationResult) 
 	return beat.Result
 }
 
-func (s *RecordActivationSuite) TestConditionAppliedWritesItsDetail() {
+func (s *RecordActivationSuite) TestStatusGivenWritesItsDetail() {
 	fields := s.resultFields(detailedCondition("grovel"))
 
 	var detail string
@@ -770,7 +770,7 @@ func (s *RecordActivationSuite) TestConditionAppliedWritesItsDetail() {
 	s.Equal("grovel", detail)
 }
 
-func (s *RecordActivationSuite) TestConditionAppliedWithoutDetailOmitsTheKey() {
+func (s *RecordActivationSuite) TestStatusGivenWithoutDetailOmitsTheKey() {
 	fields := s.resultFields(detailedCondition(""))
 
 	s.NotContains(fields, "detail")

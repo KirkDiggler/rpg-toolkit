@@ -954,11 +954,11 @@ func (s *BothWaysSuite) TestAGatelessDeliveryProvokesOnWhatItDelivered() {
 		"the caster and every member of the camp that could see it")
 }
 
-// TestAGatelessConditionProvokesAndAGatelessKindnessDoesNot is the pair of
+// TestAGatelessGivenStatusProvokesAndAGatelessKindnessDoesNot is the pair of
 // answers the delivery rule makes on the same door, and the reason it is a
 // ruling rather than a branch: an ungated condition is something done TO a
 // creature, and an ungated blessing is not.
-func (s *BothWaysSuite) TestAGatelessConditionProvokesAndAGatelessKindnessDoesNot() {
+func (s *BothWaysSuite) TestAGatelessGivenStatusProvokesAndAGatelessKindnessDoesNot() {
 	s.Run("a debuff laid on a neutral camp's scout turns the camp", func() {
 		enc := s.camp()
 		_, err := enc.RecordCast(&encounter.RecordCastInput{

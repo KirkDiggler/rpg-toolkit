@@ -330,8 +330,8 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	// THE DECLARED STATUS IDS, ASKED SILENTLY HERE: a row's `status:` is judged
 	// against them in the loops just below, and the defects of the statuses
 	// themselves stay reported once, where they always were, further down.
-	g.statusIDs = statusesDeclared(s.Statuses, s.conditions, func(string, string) {})
-	g.conditions = s.conditions
+	g.statusIDs = statusesDeclared(s.Statuses, s.rulebookStatuses, func(string, string) {})
+	g.rulebookStatuses = s.rulebookStatuses
 	g.tools = s.tools
 	g.itemNames = s.itemNames
 	for _, id := range sortedKeys(s.BehaviorDefinitions) {
@@ -365,7 +365,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	things := &heldThings{props: roomProps(gp), arrives: propsThatArrive(gp), by: map[string]string{}}
 	g.intelIDs, g.regionIDs = declared, regionIDsOf(s)
 	g.areaIDs = areaIDsIn(roomAreaWords(s.Areas))
-	g.statusIDs = statusesDeclared(s.Statuses, s.conditions, add)
+	g.statusIDs = statusesDeclared(s.Statuses, s.rulebookStatuses, add)
 	items := customItemsDeclared(s.CustomItems, g.statusIDs, add)
 	for i, m := range g.members.all {
 		// EVERY MEMBER HERE IS A MONSTER, and the kind says so rather than

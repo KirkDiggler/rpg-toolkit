@@ -3,7 +3,7 @@
 
 package dungeonspec_test
 
-// rulebook_condition_status_test.go is A RULEBOOK CONDITION READ AS A STATUS
+// rulebook_status_word_test.go is A RULEBOOK STATUS READ AS A STATUS WORD
 // (ruling 37 on rpg-project#851, rpg-project#1654): with the rulebook's names
 // handed in, the `status:` word in a guard and a row's `status:` read a
 // condition as they read a site's own status. The names come in as an INPUT,
@@ -20,12 +20,12 @@ import (
 )
 
 // ruleNames is a small stand-in for the rulebook's names: id to display name.
-var ruleNames = dungeonspec.ConditionNames{"blessed": "Blessed", "prone": "Prone", "faerie_fire": "Faerie Fire"}
+var ruleNames = dungeonspec.RulebookStatusNames{"blessed": "Blessed", "prone": "Prone", "faerie_fire": "Faerie Fire"}
 
 // refusalsWith is [refusals] with the rulebook's names handed to Load.
-func refusalsWith(t *testing.T, source string, names dungeonspec.ConditionNames) []dungeonspec.FieldError {
+func refusalsWith(t *testing.T, source string, names dungeonspec.RulebookStatusNames) []dungeonspec.FieldError {
 	t.Helper()
-	_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(source), Conditions: names})
+	_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(source), RulebookStatuses: names})
 	if err == nil {
 		return nil
 	}
@@ -36,14 +36,14 @@ func refusalsWith(t *testing.T, source string, names dungeonspec.ConditionNames)
 
 const conditionGuardAt = "behaviorDefinitions.moody.recipe.states.ready.transitions[0].when"
 
-func TestAGuardReadsARulebookConditionWhenTheNamesAreGiven(t *testing.T) {
+func TestAGuardReadsARulebookStatusWhenTheNamesAreGiven(t *testing.T) {
 	require.Empty(t, refusalsWith(t, guardSite("", statusGuard("blessed")), ruleNames))
 	require.Empty(t, refusalsWith(t, guardSite("", `{ not: `+statusGuard("prone")+` }`), ruleNames))
 	// beside a site's own status, each read by its own id.
 	require.Empty(t, refusalsWith(t, guardSite(drunkStatuses, `{ any: [`+statusGuard("drunk")+`, `+statusGuard("blessed")+`] }`), ruleNames))
 }
 
-func TestARowReadsARulebookConditionWhenTheNamesAreGiven(t *testing.T) {
+func TestARowReadsARulebookStatusWhenTheNamesAreGiven(t *testing.T) {
 	site := func(id string) string {
 		return statusSite("", `{ time: [ { when: [{ status: `+id+` }], hold: {} } ] }`)
 	}
@@ -51,7 +51,7 @@ func TestARowReadsARulebookConditionWhenTheNamesAreGiven(t *testing.T) {
 	require.Empty(t, refusalsWith(t, statusSite(drunkStatuses, `{ time: [ { when: { not: { status: blessed } }, hold: {} } ] }`), ruleNames))
 }
 
-func TestWithoutTheNamesARulebookConditionIsRefusedAsToday(t *testing.T) {
+func TestWithoutTheNamesARulebookStatusIsRefusedAsToday(t *testing.T) {
 	require.Empty(t, refusalsWith(t, guardSite("", statusGuard("blessed")), ruleNames), "positive first: with the names it compiles")
 	requireExactDefect(t, refusals(t, guardSite("", statusGuard("blessed"))), conditionGuardAt,
 		"`status:blessed` names a status this site does not declare: this site declares no statuses")
@@ -69,24 +69,24 @@ func TestApplyStatusStillNamesOnlyTheSitesOwn(t *testing.T) {
 		`"blessed" is not a status of this site: the statuses declared are rested`)
 }
 
-func TestAMisspeltConditionIsRefusedWithTheNearestNames(t *testing.T) {
+func TestAMisspeltRulebookStatusIsRefusedWithTheNearestNames(t *testing.T) {
 	require.Empty(t, refusalsWith(t, guardSite("", statusGuard("blessed")), ruleNames), "positive first")
 	requireExactDefect(t, refusalsWith(t, guardSite("", statusGuard("blesed")), ruleNames), conditionGuardAt,
-		"`status:blesed` names a status this site does not declare: this site declares no statuses; the nearest conditions of the rules are blessed")
+		"`status:blesed` names a status this site does not declare: this site declares no statuses; the nearest of the rulebook's statuses are blessed")
 	requireExactDefect(t, refusalsWith(t, guardSite(drunkStatuses, statusGuard("pron")), ruleNames), conditionGuardAt,
-		"`status:pron` names a status this site does not declare: the statuses declared are drunk, sober-ish; the nearest conditions of the rules are prone")
+		"`status:pron` names a status this site does not declare: the statuses declared are drunk, sober-ish; the nearest of the rulebook's statuses are prone")
 	requireExactDefect(t, refusalsWith(t, statusSite("", `{ time: [ { when: [{ status: blesed }], hold: {} } ] }`), ruleNames),
 		"behaviorDefinitions.mood.table.time[0].when",
-		"`status: blesed` is not a status of this site: this site declares no statuses; the nearest conditions of the rules are blessed (line 1)")
+		"`status: blesed` is not a status of this site: this site declares no statuses; the nearest of the rulebook's statuses are blessed (line 1)")
 }
 
-func TestASiteStatusWithAConditionsIdIsRefused(t *testing.T) {
+func TestASiteStatusWithARulebookStatusesIdIsRefused(t *testing.T) {
 	clash := "statuses:\n  blessed:\n    name: Blessed (placeholder)\n    maintenance:\n      - ends_on: rest\n"
 	own := "statuses:\n  drunk:\n    name: Drunk (placeholder)\n    maintenance:\n      - ends_on: rest\n"
 	require.Empty(t, refusalsWith(t, guardSite(own, statusGuard("drunk")), ruleNames), "positive first: another id compiles")
 	require.Empty(t, refusals(t, guardSite(clash, statusGuard("blessed"))), "without the names it compiles as today")
 	requireExactDefect(t, refusalsWith(t, guardSite(clash, statusGuard("blessed")), ruleNames), "statuses.blessed",
-		"`blessed` is a condition of the rules; a site's own status needs another id")
+		"`blessed` is one of the rulebook's statuses; a site's own status needs another id")
 }
 
 // With the rulebook's names handed in, a site that reads none compiles to the
@@ -96,13 +96,13 @@ func TestASiteStatusWithAConditionsIdIsRefused(t *testing.T) {
 // status, which moves the castle's hash.
 func TestTheNamesChangeNothingForASiteThatReadsNone(t *testing.T) {
 	src := fileOf(t, "testdata/world-builder-v4-tomb-vault.yaml")
-	with, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(src), Conditions: ruleNames})
+	with, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(src), RulebookStatuses: ruleNames})
 	require.NoError(t, err)
 	a, err := with.ContentHash()
 	require.NoError(t, err)
 	require.Equal(t, contentHashOf(t, src), a)
 
-	castle, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(fileOf(t, "testdata/world-builder-v4-castle.yaml")), Conditions: ruleNames})
+	castle, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(fileOf(t, "testdata/world-builder-v4-castle.yaml")), RulebookStatuses: ruleNames})
 	require.NoError(t, err)
 	h, err := castle.ContentHash()
 	require.NoError(t, err)

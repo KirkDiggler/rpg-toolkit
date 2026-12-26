@@ -38,7 +38,7 @@ func givenRows(rows ...encounter.SeenStatus) *encounter.StatusSet {
 // givenKeySuite is a sighting row's Given, on its own and through a sighting.
 type givenKeySuite struct {
 	suite.Suite
-	sightings *sightingConditionsSuite
+	sightings *sightingStatusesSuite
 }
 
 func TestGivenKeySuite(t *testing.T) {
@@ -46,7 +46,7 @@ func TestGivenKeySuite(t *testing.T) {
 }
 
 func (s *givenKeySuite) SetupTest() {
-	s.sightings = &sightingConditionsSuite{}
+	s.sightings = &sightingStatusesSuite{}
 	s.sightings.SetT(s.T())
 	s.sightings.SetupTest()
 }

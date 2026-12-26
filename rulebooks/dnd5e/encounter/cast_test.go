@@ -227,7 +227,7 @@ func psychicDamage() encounter.ActivationResult {
 	}
 }
 
-func mockedCondition() encounter.ActivationResult {
+func mockedStatus() encounter.ActivationResult {
 	return encounter.ActivationResult{
 		Kind: encounter.ResultStatusGiven,
 		Address: &encounter.StatusAddress{
@@ -380,15 +380,15 @@ func viciousMockeryCast() *encounter.RecordCastInput {
 		Spell: viciousMockery,
 		Targets: []encounter.CastTargetResult{{
 			Target: castSkeleton, Save: failedSave(),
-			Results: []encounter.ActivationResult{psychicDamage(), mockedCondition()},
+			Results: []encounter.ActivationResult{psychicDamage(), mockedStatus()},
 		}},
 	}
 }
 
-// TestAGatedCastReadsCastSaveDamageCondition is the whole slice in one scene,
+// TestAGatedCastReadsCastSaveDamageStatus is the whole slice in one scene,
 // and it is the walk's own log: the order the table reads is the order the
 // beats land in.
-func (s *RecordCastSuite) TestAGatedCastReadsCastSaveDamageCondition() {
+func (s *RecordCastSuite) TestAGatedCastReadsCastSaveDamageStatus() {
 	standing := &countingStanding{}
 	enc := s.scene(standing)
 	callsBefore := standing.calls
@@ -457,12 +457,12 @@ func (s *RecordCastSuite) TestTheDamageCarriesItsAmountAndItsFace() {
 	)
 }
 
-// TestAConditionStillRefusesRollFacts — widening damage did not open the door
+// TestAGivenStatusStillRefusesRollFacts — widening damage did not open the door
 // for every other kind. A condition has no roll behind it and may carry none.
-func (s *RecordCastSuite) TestAConditionStillRefusesRollFacts() {
+func (s *RecordCastSuite) TestAGivenStatusStillRefusesRollFacts() {
 	enc := s.scene(everyoneStanding{})
 
-	withCalculation := mockedCondition()
+	withCalculation := mockedStatus()
 	withCalculation.Calculation = psychicDamage().Calculation
 	_, err := enc.RecordCast(&encounter.RecordCastInput{
 		Actor: castBard, Spell: viciousMockery,
@@ -471,7 +471,7 @@ func (s *RecordCastSuite) TestAConditionStillRefusesRollFacts() {
 	s.Require().ErrorIs(err, encounter.ErrInvalidData)
 	s.Contains(err.Error(), "record cast: target 0: result 0 status-given forbids calculation")
 
-	withAmount := mockedCondition()
+	withAmount := mockedStatus()
 	withAmount.Amount = 3
 	_, err = enc.RecordCast(&encounter.RecordCastInput{
 		Actor: castBard, Spell: viciousMockery,
@@ -521,7 +521,7 @@ func (s *RecordCastSuite) TestTheDamageTypeIsRequiredAndNobodyElseMayCarryOne() 
 	s.Require().ErrorIs(err, encounter.ErrInvalidData)
 	s.Contains(err.Error(), "record cast: target 0: result 0 damage-applied damage type")
 
-	typedCondition := mockedCondition()
+	typedCondition := mockedStatus()
 	typedCondition.DamageType = "psychic"
 	_, err = enc.RecordCast(&encounter.RecordCastInput{
 		Actor: castBard, Spell: viciousMockery,

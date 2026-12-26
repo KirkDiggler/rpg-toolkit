@@ -26,7 +26,7 @@ func (h *observedContextEquipment) Equipment(ids []encounter.MemberID) (map[enco
 }
 
 func (h *observedContextEquipment) HeldStatuses(ids []encounter.MemberID) (map[encounter.MemberID]*encounter.StatusSet, error) {
-	return noConditionsObserved(ids), nil
+	return noStatusesObserved(ids), nil
 }
 
 type observedContextSuite struct {

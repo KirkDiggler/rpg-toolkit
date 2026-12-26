@@ -188,7 +188,7 @@ func (s *RecordCastSuite) TestABreakStripsOnlyRemovals() {
 	enc := s.scene(everyoneStanding{})
 
 	broken := brokenByDamage()
-	broken.Removed = []encounter.ActivationResult{mockedCondition()}
+	broken.Removed = []encounter.ActivationResult{mockedStatus()}
 
 	_, err := recordOne(enc, theSkeletonHits(broken))
 	s.Require().ErrorIs(err, encounter.ErrInvalidData)

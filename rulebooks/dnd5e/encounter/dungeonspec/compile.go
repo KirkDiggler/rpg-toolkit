@@ -430,9 +430,9 @@ type LoadInput struct {
 	// nil is the world only, which is [Load].
 	SendersFor SendersFor
 
-	// Conditions is the rulebook's conditions an author may read by `status:`
-	// ([ConditionNames]). nil is today.
-	Conditions ConditionNames
+	// RulebookStatuses is the rulebook's statuses an author may read by `status:`
+	// ([RulebookStatusNames]). nil is today.
+	RulebookStatuses RulebookStatusNames
 
 	// Tools is the rulebook's tools a rolled way's `tool:` may name
 	// ([ToolNames]); nil skips the lookup, not the tool ref grammar.
@@ -454,11 +454,11 @@ func LoadWith(in *LoadInput) (Compiled, error) {
 		Version int `yaml:"version"`
 	}
 	if err := yaml.Unmarshal(raw, &version); err == nil && version.Version >= 3 {
-		decoded, err := DecodeSingleRoom(SingleRoomDecodeInput{Source: raw, Conditions: in.Conditions, Tools: in.Tools, ItemNames: in.ItemNames})
+		decoded, err := DecodeSingleRoom(SingleRoomDecodeInput{Source: raw, RulebookStatuses: in.RulebookStatuses, Tools: in.Tools, ItemNames: in.ItemNames})
 		if err != nil {
 			return Compiled{}, err
 		}
-		return CompileSingleRoom(CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: in.SendersFor, Conditions: in.Conditions, Tools: in.Tools, ItemNames: in.ItemNames})
+		return CompileSingleRoom(CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: in.SendersFor, RulebookStatuses: in.RulebookStatuses, Tools: in.Tools, ItemNames: in.ItemNames})
 	}
 	spec, err := Decode(raw)
 	if err != nil {

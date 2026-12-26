@@ -48,9 +48,9 @@ type SingleRoomSpec struct {
 	// BehaviorDefinitions is reusable native recipe/table or finite sequence source.
 	BehaviorDefinitions map[string]BehaviorDefinitionSpec `yaml:"behaviorDefinitions,omitempty" json:"behaviorDefinitions,omitempty"`
 
-	// conditions is the rulebook's readable conditions, handed to Load; not
+	// rulebookStatuses is the rulebook's readable statuses, handed to Load; not
 	// part of the document, never written or compared.
-	conditions ConditionNames
+	rulebookStatuses RulebookStatusNames
 
 	// tools is the rulebook's tool names, handed to Load; not part of the
 	// document, never written or compared.
@@ -1099,9 +1099,9 @@ type RoomGameplaySource struct {
 type SingleRoomDecodeInput struct {
 	Source []byte
 
-	// Conditions is the rulebook's readable conditions ([ConditionNames]); nil is
+	// RulebookStatuses is the rulebook's readable statuses ([RulebookStatusNames]); nil is
 	// none.
-	Conditions ConditionNames
+	RulebookStatuses RulebookStatusNames
 
 	// Tools is the rulebook's tools a rolled way's `tool:` may name
 	// ([ToolNames]); nil skips the lookup, not the tool ref grammar.

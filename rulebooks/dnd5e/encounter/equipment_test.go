@@ -63,9 +63,9 @@ func (handsForAStranger) Equipment(
 	return out, nil
 }
 
-// noConditionsObserved answers "nothing to observe" for every member. The
+// noStatusesObserved answers "nothing to observe" for every member. The
 // equipment fixtures below return it so that these tests stay about hands.
-func noConditionsObserved(members []encounter.MemberID) map[encounter.MemberID]*encounter.StatusSet {
+func noStatusesObserved(members []encounter.MemberID) map[encounter.MemberID]*encounter.StatusSet {
 	out := make(map[encounter.MemberID]*encounter.StatusSet, len(members))
 	for _, id := range members {
 		out[id] = nil
@@ -74,15 +74,15 @@ func noConditionsObserved(members []encounter.MemberID) map[encounter.MemberID]*
 }
 
 func (handsFrom) HeldStatuses(members []encounter.MemberID) (map[encounter.MemberID]*encounter.StatusSet, error) {
-	return noConditionsObserved(members), nil
+	return noStatusesObserved(members), nil
 }
 
 func (handsSkippingWhenTold) HeldStatuses(members []encounter.MemberID) (map[encounter.MemberID]*encounter.StatusSet, error) {
-	return noConditionsObserved(members), nil
+	return noStatusesObserved(members), nil
 }
 
 func (handsForAStranger) HeldStatuses(members []encounter.MemberID) (map[encounter.MemberID]*encounter.StatusSet, error) {
-	return noConditionsObserved(members), nil
+	return noStatusesObserved(members), nil
 }
 
 func TestTheTestimonyCarriesWhatTheSubjectWasHolding(t *testing.T) {

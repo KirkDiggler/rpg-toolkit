@@ -37,7 +37,7 @@ import (
 // list of those words here would be a second judge that drifts from the first.
 // The loader judges that a status has an id, is a map, holds only values JSON
 // can write, and (with the rulebook's names given) does not take a
-// condition's id. The status is carried once, as canonical JSON in the
+// rulebook status's id. The status is carried once, as canonical JSON in the
 // author's words, on [Compiled].Statuses; the session compiles it with the
 // rules when it checks a site's content and when it launches, and reports a
 // refused one at `statuses.<id>`.
@@ -62,15 +62,15 @@ func sortedStatusIDs(statuses map[string]StatusSpec) []string {
 // and not again at every row that names it. It judges the site's own
 // business only: an empty id, a status that is no map, a value JSON cannot
 // write, and a condition's id taken by a site's own status.
-func statusesDeclared(statuses map[string]StatusSpec, names ConditionNames, add errSink) map[string]bool {
+func statusesDeclared(statuses map[string]StatusSpec, names RulebookStatusNames, add errSink) map[string]bool {
 	declared := make(map[string]bool, len(statuses))
 	for _, id := range sortedStatusIDs(statuses) {
 		at := "statuses." + id
 		declared[id] = true
 		if _, clash := names[id]; clash {
 			// One id would read as two things: with the rulebook's names
-			// given, a site's own status may not take a condition's id.
-			add(at, fmt.Sprintf("`%s` is a condition of the rules; a site's own status needs another id", id))
+			// given, a site's own status may not take a rulebook status's id.
+			add(at, fmt.Sprintf("`%s` is one of the rulebook's statuses; a site's own status needs another id", id))
 		}
 		if strings.TrimSpace(id) == "" {
 			add("statuses", "a status has an empty id")
@@ -198,13 +198,13 @@ func listedStatuses(statuses map[string]json.RawMessage) map[string]json.RawMess
 	return out
 }
 
-// ConditionNames is the rulebook's conditions an author may READ by the
+// RulebookStatusNames is the rulebook's statuses an author may READ by the
 // `status:` word (rpg-project#1654, ruling 37 on rpg-project#851): each id and
 // the name players see. It reaches this module as an input, as senders do,
-// because the rulebook is not imported here. Nil is today: no condition is
+// because the rulebook is not imported here. Nil is today: no rulebook status is
 // readable, and every sentence is what it was. It never widens what a row may
 // GIVE: `apply_status` and a thing's `give` name only the site's own statuses.
-type ConditionNames map[string]string
+type RulebookStatusNames map[string]string
 
 // ToolNames maps full rulebook tool refs to display names, for example
 // `dnd5e:tools:thieves-tools` to `Thieves' Tools`. Nil skips the name lookup
@@ -218,7 +218,7 @@ type ItemNames map[string]string
 
 // readableStatus reports whether `status:<id>` can be read: the site declares
 // it, or the rulebook names it.
-func readableStatus(declared map[string]bool, names ConditionNames, id string) bool {
+func readableStatus(declared map[string]bool, names RulebookStatusNames, id string) bool {
 	if declared[id] {
 		return true
 	}
@@ -226,11 +226,11 @@ func readableStatus(declared map[string]bool, names ConditionNames, id string) b
 	return ok
 }
 
-// nearestConditionsSuffix is what a refusal adds, when the rulebook's names
-// were given, to the sentence about an unreadable status: the conditions of
-// the rules nearest to the id by edit distance, at most three. Empty with no
+// nearestRulebookStatusesSuffix is what a refusal adds, when the rulebook's names
+// were given, to the sentence about an unreadable status: the rulebook's
+// statuses nearest to the id by edit distance, at most three. Empty with no
 // names, so a load without them says what it always said.
-func nearestConditionsSuffix(names ConditionNames, id string) string {
+func nearestRulebookStatusesSuffix(names RulebookStatusNames, id string) string {
 	if len(names) == 0 {
 		return ""
 	}
@@ -245,7 +245,7 @@ func nearestConditionsSuffix(names ConditionNames, id string) string {
 		}
 	}
 	if len(found) == 0 {
-		return "; the conditions of the rules are readable too, by their ids"
+		return "; the rulebook's statuses are readable too, by their ids"
 	}
 	sort.Slice(found, func(i, j int) bool {
 		if found[i].d != found[j].d {
@@ -260,7 +260,7 @@ func nearestConditionsSuffix(names ConditionNames, id string) string {
 	for i, f := range found {
 		ids[i] = f.id
 	}
-	return "; the nearest conditions of the rules are " + strings.Join(ids, ", ")
+	return "; the nearest of the rulebook's statuses are " + strings.Join(ids, ", ")
 }
 
 // editDistance is the Levenshtein distance between a and b.
