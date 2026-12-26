@@ -116,6 +116,18 @@ func (c *sneakSight) Sight(members []encounter.MemberID) (map[encounter.MemberID
 	return out, nil
 }
 
+// Veils answers that no place veils sight: the scene's places are thin
+// smoke, which a watcher sees through, so a Notice naming one is the only
+// thing it changes.
+func (c *sneakSight) Veils(_ []encounter.MemberID, places []string) (map[string]encounter.PlaceVeil, error) {
+	out := make(map[string]encounter.PlaceVeil, len(places))
+	for _, id := range places {
+		out[id] = encounter.PlaceVeil{}
+	}
+
+	return out, nil
+}
+
 // sneakOptions shapes one scene.
 type sneakOptions struct {
 	// extra members beyond the rogue and the knight.
@@ -866,4 +878,68 @@ func (s *SneakSuite) TestJoiningAFightEndsTheMode() {
 	s.True(s.inFight(), "the lost roll brought the rogue into the running fight")
 	s.False(s.enc.Sneaking(sneakRogue))
 	s.Nil(s.enc.ToData().SneakVerdicts)
+}
+
+// smokeAt opens a place's runtime area named "smoke" on the given cells: the
+// thin smoke a sneak roll's Notice names when the mover stands in it. The
+// encounter reads no status off it; Notice hands its id outward.
+func (s *SneakSuite) smokeAt(cells ...spatial.Position) {
+	s.Require().NoError(s.enc.AddSightArea(&encounter.SightAreaInput{
+		ID: "smoke", SourceKind: encounter.AreaSourcePlace, SourceID: "smoke", Cells: cells,
+	}))
+}
+
+// TestASneakRollHandsTheWatchersNotice: the crossing's roll tells the
+// resolver who notices (the knight, by its passive score) and from how far
+// (four cells, twenty feet), and that the rogue stands in no place.
+func (s *SneakSuite) TestASneakRollHandsTheWatchersNotice() {
+	s.open(sneakOptions{}, true)
+	s.sneak(true)
+	s.walkTo(sneakInside)
+	s.Require().Len(s.stealth.asked, 1)
+	s.Equal(&encounter.NoticeContext{Observer: sneakKnight, Passive: true, Feet: 20}, s.stealth.asked[0].Notice)
+}
+
+// TestAMoverInSmokeIsNoticedInSmoke: thin smoke on the crossing cell is
+// named in the roll's Notice — the place the noticed mover stands in, read
+// off the mover's cell.
+func (s *SneakSuite) TestAMoverInSmokeIsNoticedInSmoke() {
+	s.open(sneakOptions{}, true)
+	s.smokeAt(sneakInside)
+	s.sneak(true)
+	s.walkTo(sneakInside)
+	s.Require().Len(s.stealth.asked, 1)
+	s.Equal(&encounter.NoticeContext{Observer: sneakKnight, Passive: true, In: []string{"smoke"}, Feet: 20}, s.stealth.asked[0].Notice)
+}
+
+// TestAMoverOutsideTheSmokeIsNotInIt: smoke around the WATCHER is not the
+// mover's place: Notice names where the noticed thing stands, so the roll
+// hands no place.
+func (s *SneakSuite) TestAMoverOutsideTheSmokeIsNotInIt() {
+	s.open(sneakOptions{}, true)
+	s.smokeAt(sneakKnightAt)
+	s.sneak(true)
+	s.walkTo(sneakInside)
+	s.Require().Len(s.stealth.asked, 1)
+	s.Equal(&encounter.NoticeContext{Observer: sneakKnight, Passive: true, Feet: 20}, s.stealth.asked[0].Notice)
+}
+
+// TestHearingAsksTheResolverNothing: the rogue's line is heard by the knight
+// it beat, and hearing rolls nothing through the resolver — so no Notice is
+// handed for a sound; the one ask stays the crossing's.
+func (s *SneakSuite) TestHearingAsksTheResolverNothing() {
+	hail := encounter.Option{ID: "hail", Say: "Hail.", Check: []encounter.CheckApproach{{Ability: "persuasion", DC: 10}}}
+	s.open(sneakOptions{knightOptions: []encounter.Option{hail}}, true)
+	s.sneak(true)
+	s.walkTo(sneakInside)
+	s.Require().Len(s.stealth.asked, 1)
+
+	out, err := s.enc.Speak(context.Background(), &encounter.SpeakInput{
+		Range: 4,
+		Actor: sneakRogue, Target: sneakKnight, OptionID: "hail", Skill: "persuasion",
+		Beaten: true, DC: 10, Total: 15, Roller: rollsLowest{},
+	})
+	s.Require().NoError(err)
+	s.Contains(out.Witnesses, sneakKnight, "the knight heard the line")
+	s.Len(s.stealth.asked, 1, "hearing asked the resolver nothing")
 }

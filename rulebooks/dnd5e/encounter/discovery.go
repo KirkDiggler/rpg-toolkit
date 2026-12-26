@@ -133,6 +133,31 @@ func (e *Encounter) discoveryDistance(c *concealment, at spatial.Position) float
 	return distance
 }
 
+// concealmentPlaces is the union of the runtime places standing on any cell
+// of a concealment — its hidden floor, the cells its things stand on, its
+// doors' footprints — sorted, without repeats, nil for none: what
+// [NoticeContext.In] says of a concealment noticed.
+func (e *Encounter) concealmentPlaces(c *concealment) []string {
+	cells := append(e.hiddenCellsOf(c), e.memberPropCells(c)...)
+	for _, id := range c.doors {
+		if d := e.doorsByID[id]; d != nil {
+			cells = append(cells, e.doorFootprintCells(d)...)
+		}
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, cell := range cells {
+		for _, id := range e.placesAtCell(cell) {
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 func (e *Encounter) sweepDiscoveryChecks() error {
 	if e.outcome != nil || len(e.world.concealments) == 0 {
 		return nil
@@ -171,7 +196,11 @@ func (e *Encounter) sweepDiscoveryChecks() error {
 				continue
 			}
 			audience := e.discoveryAudience(member)
-			verdict, err := e.checkResolver.ResolveDiscoveryCheck(&ResolveCheckInput{Member: member, Approaches: append([]CheckApproach(nil), c.checks...)})
+			verdict, err := e.checkResolver.ResolveDiscoveryCheck(&ResolveCheckInput{
+				Member:     member,
+				Approaches: append([]CheckApproach(nil), c.checks...),
+				Notice:     &NoticeContext{Observer: member, In: e.concealmentPlaces(c), Feet: feetOf(distance)},
+			})
 			if err != nil {
 				return fmt.Errorf("automatic discovery for %q: %w", member, err)
 			}
