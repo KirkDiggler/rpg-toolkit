@@ -16,13 +16,13 @@ import (
 
 // The martial family's ids: the bare ids of the old conditions' refs.
 var (
-	martialRagingID           = refs.Conditions.Raging().ID
-	martialBrutalCriticalID   = refs.Conditions.BrutalCritical().ID
-	martialRecklessAttackID   = refs.Conditions.RecklessAttack().ID
-	martialUnarmoredDefenseID = refs.Conditions.UnarmoredDefense().ID
-	martialImprovedCriticalID = refs.Conditions.ImprovedCritical().ID
-	martialMartialArtsID      = refs.Conditions.MartialArts().ID
-	martialSneakAttackID      = refs.Conditions.SneakAttack().ID
+	martialRagingID           = refs.Statuses.Raging().ID
+	martialBrutalCriticalID   = refs.Statuses.BrutalCritical().ID
+	martialRecklessAttackID   = refs.Statuses.RecklessAttack().ID
+	martialUnarmoredDefenseID = refs.Statuses.UnarmoredDefense().ID
+	martialImprovedCriticalID = refs.Statuses.ImprovedCritical().ID
+	martialMartialArtsID      = refs.Statuses.MartialArts().ID
+	martialSneakAttackID      = refs.Statuses.SneakAttack().ID
 )
 
 // martialGame is a game whose statuses are the martial family alone.

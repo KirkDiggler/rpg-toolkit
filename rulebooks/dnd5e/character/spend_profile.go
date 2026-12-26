@@ -76,7 +76,7 @@ func CanMakeMartialArtsBonusAttack(c *Character) bool {
 		return false
 	}
 
-	if _, held := status.Find(c.statuses, refs.Conditions.MartialArts().ID); !held || c.HasShieldEquipped() {
+	if _, held := status.Find(c.statuses, refs.Statuses.MartialArts().ID); !held || c.HasShieldEquipped() {
 		return false
 	}
 	if equippedArmor := c.GetEquippedSlot(SlotArmor); equippedArmor != nil &&

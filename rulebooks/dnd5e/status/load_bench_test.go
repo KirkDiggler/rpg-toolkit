@@ -23,8 +23,8 @@ func benchSheet(b *testing.B) []status.Data {
 		{ID: "prone", With: map[string]any{status.GiverHole: "c1", status.LinkHole: "cast#1"}},
 		{ID: "blade_ward", With: map[string]any{status.NumberTurnEnds: 2}},
 		{ID: "sanctuary", With: map[string]any{status.GiverHole: "c1", status.NumberCasterSaveDC: 13}},
-		{ID: refs.Conditions.Raging().ID, With: map[string]any{"damage_bonus": 2}},
-		{ID: refs.Conditions.Poisoned().ID},
+		{ID: refs.Statuses.Raging().ID, With: map[string]any{"damage_bonus": 2}},
+		{ID: refs.Statuses.Poisoned().ID},
 	}
 	saved := make([]status.Data, 0, len(givings))
 	for i := range givings {

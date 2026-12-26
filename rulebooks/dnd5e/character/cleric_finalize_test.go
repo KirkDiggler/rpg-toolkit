@@ -213,7 +213,7 @@ func (s *ClericFinalizeSuite) TestStatusProjectionAfterFinalizationAndReload() {
 	rested, err := loaded.StatusView(&StatusViewInput{})
 	s.Require().NoError(err)
 	s.Equal(2, rested.View.Resources[1].Current)
-	_, held := status.Find(loaded.Statuses(), refs.Conditions.OpportunityAttack().ID)
+	_, held := status.Find(loaded.Statuses(), refs.Statuses.OpportunityAttack().ID)
 	s.True(held, "the reaction, a status from creation, stays")
 	s.Equal(1, out.View.Resources[1].Current, "prior projection is detached")
 }

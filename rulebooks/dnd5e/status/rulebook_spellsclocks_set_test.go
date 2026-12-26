@@ -110,14 +110,14 @@ func (s *SpellsclocksSuite) TestTheNamesAreTheOldRefs() {
 		names = append(names, st.Name)
 	}
 	s.Equal([]string{
-		refs.Conditions.BladeWard().ID,
-		refs.Conditions.TrueStrike().ID,
-		refs.Conditions.ViciousMockery().ID,
-		refs.Conditions.GuidingBolt().ID,
-		refs.Conditions.Shillelagh().ID,
-		refs.Conditions.Sanctuary().ID,
-		refs.Conditions.SanctuaryImmune().ID,
-		refs.Conditions.Commanded().ID,
+		refs.Statuses.BladeWard().ID,
+		refs.Statuses.TrueStrike().ID,
+		refs.Statuses.ViciousMockery().ID,
+		refs.Statuses.GuidingBolt().ID,
+		refs.Statuses.Shillelagh().ID,
+		refs.Statuses.Sanctuary().ID,
+		refs.Statuses.SanctuaryImmune().ID,
+		refs.Statuses.Commanded().ID,
 	}, names)
 }
 
@@ -131,14 +131,14 @@ func (s *SpellsclocksSuite) TestTheTitlesAreTheOldDisplayNames() {
 		s.NotEmpty(st.Detail, st.Name)
 	}
 	s.Equal(map[string]string{
-		refs.Conditions.BladeWard().ID:       "Blade Ward",
-		refs.Conditions.TrueStrike().ID:      "True Strike",
-		refs.Conditions.ViciousMockery().ID:  "Vicious Mockery",
-		refs.Conditions.GuidingBolt().ID:     "Guiding Bolt",
-		refs.Conditions.Shillelagh().ID:      "Shillelagh",
-		refs.Conditions.Sanctuary().ID:       "Sanctuary",
-		refs.Conditions.SanctuaryImmune().ID: "Sanctuary Immune",
-		refs.Conditions.Commanded().ID:       "Commanded",
+		refs.Statuses.BladeWard().ID:       "Blade Ward",
+		refs.Statuses.TrueStrike().ID:      "True Strike",
+		refs.Statuses.ViciousMockery().ID:  "Vicious Mockery",
+		refs.Statuses.GuidingBolt().ID:     "Guiding Bolt",
+		refs.Statuses.Shillelagh().ID:      "Shillelagh",
+		refs.Statuses.Sanctuary().ID:       "Sanctuary",
+		refs.Statuses.SanctuaryImmune().ID: "Sanctuary Immune",
+		refs.Statuses.Commanded().ID:       "Commanded",
 	}, titles)
 }
 
@@ -147,16 +147,16 @@ func (s *SpellsclocksSuite) TestTheTitlesAreTheOldDisplayNames() {
 // is the cast's).
 func (s *SpellsclocksSuite) TestTheFightAndEveryRestEndThem() {
 	with := map[string]map[string]any{
-		refs.Conditions.TrueStrike().ID:  {"target": "goblin-1", status.NumberTurnEnds: 2},
-		refs.Conditions.GuidingBolt().ID: {"giver": "cleric-1"},
-		refs.Conditions.Shillelagh().ID:  {"slot": "main_hand", "item": "club", "ability": "wis"},
-		refs.Conditions.Commanded().ID:   {"giver": "cleric-1", "word": "flee", status.NumberTurnEnds: 1},
-		refs.Conditions.BladeWard().ID:   {status.NumberTurnEnds: 2},
-		refs.Conditions.Sanctuary().ID:   {"giver": "cleric-1", status.NumberCasterSaveDC: 13},
+		refs.Statuses.TrueStrike().ID:  {"target": "goblin-1", status.NumberTurnEnds: 2},
+		refs.Statuses.GuidingBolt().ID: {"giver": "cleric-1"},
+		refs.Statuses.Shillelagh().ID:  {"slot": "main_hand", "item": "club", "ability": "wis"},
+		refs.Statuses.Commanded().ID:   {"giver": "cleric-1", "word": "flee", status.NumberTurnEnds: 1},
+		refs.Statuses.BladeWard().ID:   {status.NumberTurnEnds: 2},
+		refs.Statuses.Sanctuary().ID:   {"giver": "cleric-1", status.NumberCasterSaveDC: 13},
 	}
 	for _, st := range rulebookFamily(s.T(), rulebookSpellsclocks) {
 		ends := []effects.Subject{status.FightEnd, status.ShortRest, status.LongRest}
-		if st.Name == refs.Conditions.Sanctuary().ID {
+		if st.Name == refs.Statuses.Sanctuary().ID {
 			_, held, gone := s.hear(s.hold(st.Name, with[st.Name]), status.FightEnd, nil)
 			s.Len(held, 1, "the fight's end does not end sanctuary")
 			s.Empty(gone)
@@ -177,9 +177,9 @@ func (s *SpellsclocksSuite) TestTheFightAndEveryRestEndThem() {
 // it. The recast ending is heard on Given, before the new one lands.
 func (s *SpellsclocksSuite) TestASameCasterRecastReplaces() {
 	for id, with := range map[string]map[string]any{
-		refs.Conditions.GuidingBolt().ID: {},
-		refs.Conditions.Sanctuary().ID:   {status.NumberCasterSaveDC: 13},
-		refs.Conditions.Commanded().ID:   {"word": "flee", status.NumberTurnEnds: 1},
+		refs.Statuses.GuidingBolt().ID: {},
+		refs.Statuses.Sanctuary().ID:   {status.NumberCasterSaveDC: 13},
+		refs.Statuses.Commanded().ID:   {"word": "flee", status.NumberTurnEnds: 1},
 	} {
 		by := func(giver string) map[string]any {
 			out := map[string]any{"giver": giver}

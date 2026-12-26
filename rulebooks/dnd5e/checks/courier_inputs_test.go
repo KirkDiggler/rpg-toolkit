@@ -66,7 +66,7 @@ func (s *AbilityCheckTestSuite) TestInvalidCallerSourcesAreRefusedBeforeAnyDie()
 // the caller's flat bonus still counts.
 func (s *AbilityCheckTestSuite) TestTheCallersBonusAndTheChainsMeet() {
 	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(10, nil)
-	s.subscribeModifier(false, "Poisoned", refs.Conditions.FightingStyleDefense(), "hero")
+	s.subscribeModifier(false, "Poisoned", refs.Statuses.FightingStyleDefense(), "hero")
 	in := s.stealthInput(15, 4)
 	in.Granted = []dnd5eEvents.CheckModifierSource{situation("Watched")}
 	in.Bonuses = []dnd5eEvents.CheckBonusSource{{

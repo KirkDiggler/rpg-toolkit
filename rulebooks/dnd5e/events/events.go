@@ -108,7 +108,7 @@ func (dc *DamageComponent) Total() int {
 // AttackModifierSource tracks the source of an advantage or disadvantage modifier.
 // Used by features like Protection fighting style to record what caused the modifier.
 type AttackModifierSource struct {
-	SourceRef *core.Ref // Reference to the feature/condition (e.g., refs.Conditions.FightingStyleProtection())
+	SourceRef *core.Ref // Reference to the feature/condition (e.g., refs.Statuses.FightingStyleProtection())
 	SourceID  string    // ID of the entity that provided the modifier
 	Reason    string    // Human-readable explanation
 }

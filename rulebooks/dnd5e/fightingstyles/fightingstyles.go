@@ -41,17 +41,17 @@ func StatusID(f FightingStyle) (id string, ok bool) {
 	var ref *core.Ref
 	switch f {
 	case Archery:
-		ref = refs.Conditions.FightingStyleArchery()
+		ref = refs.Statuses.FightingStyleArchery()
 	case Defense:
-		ref = refs.Conditions.FightingStyleDefense()
+		ref = refs.Statuses.FightingStyleDefense()
 	case Dueling:
-		ref = refs.Conditions.FightingStyleDueling()
+		ref = refs.Statuses.FightingStyleDueling()
 	case GreatWeaponFighting:
-		ref = refs.Conditions.FightingStyleGreatWeaponFighting()
+		ref = refs.Statuses.FightingStyleGreatWeaponFighting()
 	case Protection:
-		ref = refs.Conditions.FightingStyleProtection()
+		ref = refs.Statuses.FightingStyleProtection()
 	case TwoWeaponFighting:
-		ref = refs.Conditions.FightingStyleTwoWeaponFighting()
+		ref = refs.Statuses.FightingStyleTwoWeaponFighting()
 	default:
 		return "", false
 	}

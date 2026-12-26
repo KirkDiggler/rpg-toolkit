@@ -12,7 +12,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 )
 
@@ -55,7 +54,7 @@ func (s *OnHitSaveSuite) TestASaveGatingNoStatusIsRefused() {
 
 func (s *OnHitSaveSuite) TestASaveBesideAnOnHitConditionIsRefused() {
 	bite := s.bite()
-	bite.OnHit = []combatActions.ConditionApplication{{Ref: *refs.Conditions.Prone()}}
+	bite.OnHit = []combatActions.ConditionApplication{{Ref: condition("prone")}}
 	s.Require().ErrorContains(bite.Validate(), "on-hit save cannot sit beside an on-hit condition")
 }
 

@@ -32,13 +32,12 @@ The last column names accessors of each namespace.
 | `backgrounds` | `refs.Backgrounds` | `Acolyte()`, `Charlatan()`, `Criminal()` |
 | `classes` | `refs.Classes` | `Barbarian()`, `Bard()`, `Cleric()` |
 | `combat_abilities` | `refs.CombatAbilities` | `Attack()`, `Dash()`, `Dodge()` |
-| `conditions` | `refs.Conditions` | `Raging()`, `BrutalCritical()`, `RecklessAttack()` |
+| `statuses` | `refs.Statuses` | `Raging()`, `Prone()`, `PackTactics()` (every entry is a rulebook status; a monster trait is one) |
 | `damage_types` | `refs.DamageTypes` | `Bludgeoning()`, `Piercing()`, `Slashing()` |
 | `features` | `refs.Features` | `DiscipleOfLife()`, `WrathOfTheStorm()`, `Rage()` |
 | `languages` | `refs.Languages` | `Common()`, `Dwarvish()`, `Elvish()` |
 | `monster_actions` | `refs.MonsterActions` | `AnimatedArmorSlam()`, `BrownBearBite()`, `BrownBearClaw()` |
 | `monsters` | `refs.Monsters` | `Skeleton()`, `Zombie()`, `SkeletonArcher()` |
-| `monster_traits` | `refs.MonsterTraits` | `Immunity()`, `Vulnerability()`, `PackTactics()` |
 | `npcs` | `refs.NPCs` | `Vendor()`, `Merchant()` |
 | `races` | `refs.Races` | `Human()`, `Elf()`, `Dwarf()` |
 | `rules` | `refs.Rules` | `Untrained()`, `HitDieFloor()`, `Initiative()` |

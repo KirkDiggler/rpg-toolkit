@@ -11,6 +11,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
 // What the courier in resolution needs from this package besides the
@@ -18,10 +19,12 @@ import (
 // a cost split between the turn's economy and the held pools, and the
 // numbers a held status was given with.
 
-// RefModule and RefType are the module and type of every status's ref.
+// RefModule and RefType are the module and type of every status's ref:
+// refs.Module and refs.TypeStatuses, defined there once, so status.RefOf(id)
+// and refs.Statuses are the same ref.
 const (
-	RefModule = "dnd5e"
-	RefType   = "statuses"
+	RefModule = refs.Module
+	RefType   = refs.TypeStatuses
 )
 
 // RefOf is the one ref a status is named by in roll sources, armor class

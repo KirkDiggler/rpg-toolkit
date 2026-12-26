@@ -30,7 +30,7 @@ func (s *SpellsclocksSuite) TestBladeWardHalvesAWeaponSwing() {
 	s.Equal(4, s.taken(ward, 9, spellsclocksWeaponHit(status.Slashing)), "9 slashing lands as 4")
 	answers := ward.Ask(event(status.Damaged, spellsclocksWeaponHit(status.Slashing)))
 	s.Require().Len(answers, 1)
-	s.Equal(refs.Conditions.BladeWard().ID, answers[0].Status)
+	s.Equal(refs.Statuses.BladeWard().ID, answers[0].Status)
 	s.Equal(effects.Applies, answers[0].State)
 }
 
@@ -93,7 +93,7 @@ func (s *SpellsclocksSuite) TestBladeWardSurvivesTheTurnItWasTracedOn() {
 	s.Equal(4, s.taken(ward, 9, spellsclocksWeaponHit(status.Slashing)), "still warding")
 
 	_, ward, gone = s.hear(ward, status.TurnEnd, nil)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.BladeWard().ID, Why: effects.Emptied}}, gone,
+	s.Equal([]effects.Gone{{Status: refs.Statuses.BladeWard().ID, Why: effects.Emptied}}, gone,
 		"the end of the caster's next turn ends it")
 	s.Equal(9, s.taken(ward, 9, spellsclocksWeaponHit(status.Slashing)), "and the swing lands whole")
 }
@@ -111,7 +111,7 @@ func (s *SpellsclocksSuite) TestBladeWardIgnoresOthersTurnEnds() {
 func (s *SpellsclocksSuite) TestBladeWardEndsWithTheFight() {
 	_, held, gone := s.hear(s.bladeWard(), status.FightEnd, nil)
 	s.Empty(held)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.BladeWard().ID, Why: status.ReasonFightEnded}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Statuses.BladeWard().ID, Why: status.ReasonFightEnded}}, gone)
 }
 
 // Ports BladeWard TestItPersistsTheExactWireShape and
@@ -134,13 +134,13 @@ func (s *SpellsclocksSuite) TestBladeWardLoadedWithOneLeftEndsAtTheNextTurnEnd()
 // bladeWard is the caster holding blade ward for the content's two turn
 // ends.
 func (s *SpellsclocksSuite) bladeWard() status.Held {
-	return s.hold(refs.Conditions.BladeWard().ID, map[string]any{status.NumberTurnEnds: 2})
+	return s.hold(refs.Statuses.BladeWard().ID, map[string]any{status.NumberTurnEnds: 2})
 }
 
 // The ward lasts the turn ends it is given with: three given, it ends at
 // the third.
 func (s *SpellsclocksSuite) TestBladeWardLastsTheGivenTurnEnds() {
-	ward := s.hold(refs.Conditions.BladeWard().ID, map[string]any{status.NumberTurnEnds: 3})
+	ward := s.hold(refs.Statuses.BladeWard().ID, map[string]any{status.NumberTurnEnds: 3})
 	var gone []effects.Gone
 	for range 2 {
 		_, ward, gone = s.hear(ward, status.TurnEnd, nil)
@@ -154,7 +154,7 @@ func (s *SpellsclocksSuite) TestBladeWardLastsTheGivenTurnEnds() {
 
 // trueStrike is the caster holding true strike against goblin-1.
 func (s *SpellsclocksSuite) trueStrike() status.Held {
-	return s.hold(refs.Conditions.TrueStrike().ID, map[string]any{"target": "goblin-1", status.NumberTurnEnds: 2})
+	return s.hold(refs.Statuses.TrueStrike().ID, map[string]any{"target": "goblin-1", status.NumberTurnEnds: 2})
 }
 
 // Ports TrueStrike TestItAppendsAdvantageAgainstTheNamedTarget.
@@ -162,7 +162,7 @@ func (s *SpellsclocksSuite) TestTrueStrikeGivesAdvantageAgainstItsTargetOnce() {
 	dos, held, gone := s.hear(s.trueStrike(), status.Attack, facts{status.FacetTarget: "goblin-1"})
 	s.Equal(status.ModeAdvantage, rollMode(dos))
 	s.Empty(held, "one attack, then gone")
-	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().ID, Why: effects.Emptied}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Statuses.TrueStrike().ID, Why: effects.Emptied}}, gone)
 }
 
 // Ports TrueStrike TestItAppendsNothingAgainstAnybodyElse.
@@ -204,8 +204,8 @@ func (s *SpellsclocksSuite) TestTrueStrikeEndsAtTheCastersNextTurnEnd() {
 	s.Equal(status.ModeAdvantage, rollMode(asked(held, event(status.Attack, facts{status.FacetTarget: "goblin-1"}))), "still good on the next turn")
 	_, held, gone = s.hear(held, status.TurnEnd, nil)
 	s.Empty(held)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().ID, Why: status.ReasonExpired}}, gone, "the end of the caster's next turn")
-	_, err := s.game.Give(&status.GiveInput{ID: refs.Conditions.TrueStrike().ID, With: map[string]any{"target": "goblin-1"}})
+	s.Equal([]effects.Gone{{Status: refs.Statuses.TrueStrike().ID, Why: status.ReasonExpired}}, gone, "the end of the caster's next turn")
+	_, err := s.game.Give(&status.GiveInput{ID: refs.Statuses.TrueStrike().ID, With: map[string]any{"target": "goblin-1"}})
 	s.ErrorContains(err, `"turn_ends"`, "a giving without its turn ends is refused")
 }
 
@@ -214,14 +214,14 @@ func (s *SpellsclocksSuite) TestTrueStrikeEndsAtTheCastersNextTurnEnd() {
 // outside a fight; its lapse ends it, expired. A lapse of another count
 // does nothing.
 func (s *SpellsclocksSuite) TestTrueStrikeOutsideAFightGoesAfterARound() {
-	dos, held, gone := took(s.T(), nil, given(s.T(), s.game, refs.Conditions.TrueStrike().ID, map[string]any{"target": "goblin-1", status.NumberTurnEnds: 2}))
+	dos, held, gone := took(s.T(), nil, given(s.T(), s.game, refs.Statuses.TrueStrike().ID, map[string]any{"target": "goblin-1", status.NumberTurnEnds: 2}))
 	s.Empty(gone)
 	s.Contains(dos, status.Count{Name: "outside a fight", Rounds: 1, OutsideFight: true})
 	_, held, gone = s.hear(held, status.Lapsed, facts{status.FacetCount: "rage", status.FacetHalved: status.No})
 	s.Empty(gone)
 	_, held, gone = s.hear(held, status.Lapsed, facts{status.FacetCount: "outside a fight", status.FacetHalved: status.No})
 	s.Empty(held)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().ID, Why: status.ReasonExpired}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Statuses.TrueStrike().ID, Why: status.ReasonExpired}}, gone)
 }
 
 // True strike's length is its concentration: ending the casting's link
@@ -231,14 +231,14 @@ func (s *SpellsclocksSuite) TestTrueStrikeEndsWithItsLink() {
 	held[0].Link = "true strike#1"
 	_, after, gone := held.Leave(func(st status.Status) bool { return st.Link == "true strike#1" }, effects.Ended)
 	s.Empty(after)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().ID, Link: "true strike#1", Why: effects.Ended}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Statuses.TrueStrike().ID, Link: "true strike#1", Why: effects.Ended}}, gone)
 }
 
 // Ports TrueStrike TestItEndsWithTheFight.
 func (s *SpellsclocksSuite) TestTrueStrikeEndsWithTheFight() {
 	_, held, gone := s.hear(s.trueStrike(), status.FightEnd, nil)
 	s.Empty(held)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().ID, Why: status.ReasonFightEnded}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Statuses.TrueStrike().ID, Why: status.ReasonFightEnded}}, gone)
 }
 
 // Ports TrueStrike TestItRoundTripsThroughJSON.
@@ -252,21 +252,21 @@ func (s *SpellsclocksSuite) TestTrueStrikeRoundTrips() {
 // Ports TrueStrike TestTheFactoryRefusesACastWithNoTarget and
 // TestTheFactoryBuildsItFromItsCounterpartKey.
 func (s *SpellsclocksSuite) TestTrueStrikeIsGivenWithItsTarget() {
-	_, err := s.game.Give(&status.GiveInput{ID: refs.Conditions.TrueStrike().ID})
+	_, err := s.game.Give(&status.GiveInput{ID: refs.Statuses.TrueStrike().ID})
 	s.EqualError(err, `true_strike: nothing given for "$target"`)
 	s.Equal(map[string]any{"target": "goblin-1", status.NumberTurnEnds: 2}, s.trueStrike()[0].Given)
 }
 
 // mocked is the creature vicious mockery landed on, from bard-1.
 func (s *SpellsclocksSuite) mocked() status.Held {
-	return s.hold(refs.Conditions.ViciousMockery().ID, map[string]any{"giver": "bard-1"})
+	return s.hold(refs.Statuses.ViciousMockery().ID, map[string]any{"giver": "bard-1"})
 }
 
 // Ports ViciousMockery TestItImposesDisadvantageOnExactlyOneAttackRoll.
 func (s *SpellsclocksSuite) TestViciousMockeryImposesDisadvantageOnce() {
 	dos, held, gone := s.hear(s.mocked(), status.Attack, facts{status.FacetTarget: "fighter-1"})
 	s.Equal(status.ModeDisadvantage, rollMode(dos))
-	s.Equal([]effects.Gone{{Status: refs.Conditions.ViciousMockery().ID, Why: effects.Emptied}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Statuses.ViciousMockery().ID, Why: effects.Emptied}}, gone)
 	s.Empty(asked(held, event(status.Attack, nil)), "the next roll is untouched")
 }
 
@@ -286,13 +286,13 @@ func (s *SpellsclocksSuite) TestViciousMockeryEndsAtItsHoldersTurnEnd() {
 	s.Empty(gone, "the bard's turn end does not end it")
 	_, held, gone = s.hear(held, status.TurnEnd, nil)
 	s.Empty(held)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.ViciousMockery().ID, Why: status.ReasonExpired}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Statuses.ViciousMockery().ID, Why: status.ReasonExpired}}, gone)
 }
 
 // Ports ViciousMockery TestItEndsWithTheFight.
 func (s *SpellsclocksSuite) TestViciousMockeryEndsWithTheFight() {
 	_, _, gone := s.hear(s.mocked(), status.FightEnd, nil)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.ViciousMockery().ID, Why: status.ReasonFightEnded}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Statuses.ViciousMockery().ID, Why: status.ReasonFightEnded}}, gone)
 }
 
 // Ports ViciousMockery TestItRoundTripsThroughJSON,
@@ -306,7 +306,7 @@ func (s *SpellsclocksSuite) TestViciousMockeryRoundTripsWithItsBard() {
 
 // lit is a creature holding cleric-1's guiding bolt.
 func (s *SpellsclocksSuite) lit() status.Held {
-	return s.hold(refs.Conditions.GuidingBolt().ID, map[string]any{"giver": "cleric-1"})
+	return s.hold(refs.Statuses.GuidingBolt().ID, map[string]any{"giver": "cleric-1"})
 }
 
 // Ports TestGuidingBoltTargetConsumesOnceForAnyAttacker: asking (the old
@@ -326,7 +326,7 @@ func (s *SpellsclocksSuite) TestGuidingBoltSpendsOnceForAnyAttacker() {
 	s.Empty(gone, "attacked is still pending: a ward may stop the attack")
 	s.Equal(1, s.left(held, "uses"))
 	_, held, gone = s.hear(held, status.AttackProceeds, facts{status.FacetAttacker: "ally"})
-	s.Equal([]effects.Gone{{Status: refs.Conditions.GuidingBolt().ID, Why: effects.Emptied}}, gone, "spent once the attack proceeds")
+	s.Equal([]effects.Gone{{Status: refs.Statuses.GuidingBolt().ID, Why: effects.Emptied}}, gone, "spent once the attack proceeds")
 	s.Empty(asked(held, event(status.Attacked, nil)))
 }
 
@@ -359,13 +359,13 @@ func (s *SpellsclocksSuite) TestGuidingBoltCountsTheCastersTurnEnds() {
 	s.Equal(1, s.left(held, "turns"))
 	_, held, gone := s.hear(held, status.OtherTurnEnd, facts{status.FacetWhose: "cleric-1"})
 	s.Empty(held)
-	s.Equal([]effects.Gone{{Status: refs.Conditions.GuidingBolt().ID, Why: effects.Emptied}}, gone)
+	s.Equal([]effects.Gone{{Status: refs.Statuses.GuidingBolt().ID, Why: effects.Emptied}}, gone)
 }
 
 // Two casters' bolts stand side by side (the old address names the
 // caster), and one attack spends both, as each old instance spent itself.
 func (s *SpellsclocksSuite) TestGuidingBoltFromTwoCastersStacks() {
-	_, held, _ := took(s.T(), s.lit(), given(s.T(), s.game, refs.Conditions.GuidingBolt().ID, map[string]any{"giver": "cleric-2"}))
+	_, held, _ := took(s.T(), s.lit(), given(s.T(), s.game, refs.Statuses.GuidingBolt().ID, map[string]any{"giver": "cleric-2"}))
 	var givers []any
 	for _, st := range held {
 		givers = append(givers, st.Given["giver"])
@@ -375,7 +375,7 @@ func (s *SpellsclocksSuite) TestGuidingBoltFromTwoCastersStacks() {
 	s.Empty(gone)
 	_, held, gone = s.hear(held, status.AttackProceeds, nil)
 	s.Empty(held)
-	bolt := effects.Gone{Status: refs.Conditions.GuidingBolt().ID, Why: effects.Emptied}
+	bolt := effects.Gone{Status: refs.Statuses.GuidingBolt().ID, Why: effects.Emptied}
 	s.Equal([]effects.Gone{bolt, bolt}, gone)
 }
 
@@ -392,17 +392,17 @@ func (s *SpellsclocksSuite) TestTwoCastersCopiesBothStand() {
 	s.Equal(5, s.taken(wards, 10, spellsclocksWeaponHit(status.Slashing)), "halved once, not quartered")
 
 	strikes := s.trueStrike()
-	_, strikes, gone = took(s.T(), strikes, given(s.T(), s.game, refs.Conditions.TrueStrike().ID, map[string]any{"target": "orc-2", status.NumberTurnEnds: 2}))
+	_, strikes, gone = took(s.T(), strikes, given(s.T(), s.game, refs.Statuses.TrueStrike().ID, map[string]any{"target": "orc-2", status.NumberTurnEnds: 2}))
 	s.Empty(gone)
 	dos, strikes, gone := s.hear(strikes, status.Attack, facts{status.FacetTarget: "orc-2"})
 	s.Equal(status.ModeAdvantage, rollMode(dos))
-	s.Equal([]effects.Gone{{Status: refs.Conditions.TrueStrike().ID, Why: effects.Emptied}}, gone, "the orc's is spent")
+	s.Equal([]effects.Gone{{Status: refs.Statuses.TrueStrike().ID, Why: effects.Emptied}}, gone, "the orc's is spent")
 	dos, strikes, _ = s.hear(strikes, status.Attack, facts{status.FacetTarget: "goblin-1"})
 	s.Equal(status.ModeAdvantage, rollMode(dos), "the goblin's still stood")
 	s.Empty(strikes)
 
-	mocked := s.hold(refs.Conditions.ViciousMockery().ID, map[string]any{"giver": "bard-1"})
-	_, mocked, gone = took(s.T(), mocked, given(s.T(), s.game, refs.Conditions.ViciousMockery().ID, map[string]any{"giver": "bard-2"}))
+	mocked := s.hold(refs.Statuses.ViciousMockery().ID, map[string]any{"giver": "bard-1"})
+	_, mocked, gone = took(s.T(), mocked, given(s.T(), s.game, refs.Statuses.ViciousMockery().ID, map[string]any{"giver": "bard-2"}))
 	s.Empty(gone)
 	dos, mocked, gone = s.hear(mocked, status.Attack, nil)
 	s.Equal([]status.Do{status.Mode{Toward: status.ModeDisadvantage}}, dos, "one disadvantage, not two")

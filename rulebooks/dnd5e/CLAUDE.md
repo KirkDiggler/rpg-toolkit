@@ -38,10 +38,10 @@ _(`initiative/` in this module is dead — imported by nothing. `play/clock` sup
 
 ## Refs Pattern
 
-**Everything has a Ref.** All identifiable content (features, conditions, combat abilities, actions, weapons, etc.) must have a `*core.Ref` with `{Module, Type, ID}`.
+**Everything has a Ref.** All identifiable content (features, statuses, combat abilities, actions, weapons, etc.) must have a `*core.Ref` with `{Module, Type, ID}`.
 
 - Module: `"dnd5e"` (enables future modules like `"artificer"` without ID conflicts)
-- Type: Category (`"features"`, `"conditions"`, `"actions"`, etc.)
+- Type: Category (`"features"`, `"statuses"`, `"actions"`, etc.)
 - ID: Specific identifier (`"rage"`, `"dodging"`, `"strike"`)
 
 **Game server uses Refs** to identify what to activate/check. Proto enum maps to Ref.
@@ -55,7 +55,7 @@ Choose based on whether the data structure is homogeneous or heterogeneous.
 **Refs namespace pattern** (`refs/` package):
 ```go
 refs.Features.Rage()           // *core.Ref for Rage feature
-refs.Conditions.Dodging()      // *core.Ref for Dodging condition
+refs.Statuses.Dodging()        // *core.Ref for the dodging status
 refs.CombatAbilities.Attack()  // *core.Ref for Attack ability
 refs.Actions.Strike()          // *core.Ref for Strike action
 ```

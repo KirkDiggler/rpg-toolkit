@@ -442,7 +442,7 @@ func TestZeroAppliedDamageDoesNotChangeDeathSaveProgress(t *testing.T) {
 			Modifier: &twelve,
 		}}},
 		Multipliers: []dnd5eEvents.DamageMultiplier{{
-			Source:     dnd5eEvents.RollSource{Ref: refs.MonsterTraits.Immunity(), Name: "Immunity", SourceID: "defender-1"},
+			Source:     dnd5eEvents.RollSource{Ref: refs.Statuses.Immunity(), Name: "Immunity", SourceID: "defender-1"},
 			DamageType: damage.Fire,
 			Factor:     dnd5eEvents.DamageFactorImmunity,
 		}},

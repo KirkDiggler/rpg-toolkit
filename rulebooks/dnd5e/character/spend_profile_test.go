@@ -118,7 +118,7 @@ func (s *CostCompilerTestSuite) martialArtsMonk(
 	if withMartialArts {
 		// Held as a finalized monk holds it: the status, which the cost
 		// compiler reads.
-		statusData = []status.Data{{ID: refs.Conditions.MartialArts().ID}}
+		statusData = []status.Data{{ID: refs.Statuses.MartialArts().ID}}
 	}
 
 	char, err := Load(s.ctx, &Data{

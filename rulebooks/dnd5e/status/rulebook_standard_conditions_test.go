@@ -150,13 +150,13 @@ func TestStandardConditionsSuite(t *testing.T) { suite.Run(t, new(StandardCondit
 
 // The ids: the bare id of each old ref.
 var (
-	standardProneID       = refs.Conditions.Prone().ID
-	standardPoisonedID    = refs.Conditions.Poisoned().ID
-	standardDodgingID     = refs.Conditions.Dodging().ID
-	standardDisengagingID = refs.Conditions.Disengaging().ID
-	standardHiddenID      = refs.Conditions.Hidden().ID
-	standardHelpedID      = refs.Conditions.Helped().ID
-	standardOAID          = refs.Conditions.OpportunityAttack().ID
+	standardProneID       = refs.Statuses.Prone().ID
+	standardPoisonedID    = refs.Statuses.Poisoned().ID
+	standardDodgingID     = refs.Statuses.Dodging().ID
+	standardDisengagingID = refs.Statuses.Disengaging().ID
+	standardHiddenID      = refs.Statuses.Hidden().ID
+	standardHelpedID      = refs.Statuses.Helped().ID
+	standardOAID          = refs.Statuses.OpportunityAttack().ID
 )
 
 // standardWith is what each status is given with in these tests.
@@ -532,7 +532,7 @@ func (s *StandardConditionsSuite) TestOpportunityAttackRemovedSwingsNoMore() {
 // have disadvantage and attacks against it advantage; two blindings
 // stand side by side and blind no more than one.
 func (s *StandardConditionsSuite) TestBlinded() {
-	id := refs.Conditions.Blinded().ID
+	id := refs.Statuses.Blinded().ID
 	blinded := s.holding(id)
 	s.Equal("Blinded", blinded[0].Title)
 	read, err := status.ReadSheet(blinded, status.SheetFacts{})

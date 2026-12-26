@@ -31,16 +31,16 @@ func mustGive(id string, with map[string]any) status.Data {
 
 // immunity is the immunity status to damage of type t.
 func immunity(t damage.Type) status.Data {
-	return mustGive(refs.MonsterTraits.Immunity().ID, map[string]any{"type": string(t)})
+	return mustGive(refs.Statuses.Immunity().ID, map[string]any{"type": string(t)})
 }
 
 // vulnerability is the vulnerability status to damage of type t.
 func vulnerability(t damage.Type) status.Data {
-	return mustGive(refs.MonsterTraits.Vulnerability().ID, map[string]any{"type": string(t)})
+	return mustGive(refs.Statuses.Vulnerability().ID, map[string]any{"type": string(t)})
 }
 
 // nimbleEscape is the nimble escape status.
-func nimbleEscape() status.Data { return mustGive(refs.MonsterTraits.NimbleEscape().ID, nil) }
+func nimbleEscape() status.Data { return mustGive(refs.Statuses.NimbleEscape().ID, nil) }
 
 // darkvision is the darkvision sense, seeing through natural darkness for
 // feet feet.

@@ -52,7 +52,7 @@ func TestDefinitionRoundTrip(t *testing.T) {
 	original := validDefinition()
 	original.Attack.IsOffHandAttack = true
 	original.Attack.OnHit = []combatActions.ConditionApplication{{
-		Ref:  *refs.Conditions.Prone(),
+		Ref:  condition("prone"),
 		Save: saves.NewSaveGate(abilities.STR, 11),
 	}}
 
@@ -183,7 +183,7 @@ func TestDefinitionCloneDoesNotAliasNestedData(t *testing.T) {
 	}
 	original.Attack.Weapon.OffHandWeaponRef = refs.Weapons.Dagger()
 	original.Attack.OnHit = []combatActions.ConditionApplication{{
-		Ref:        *refs.Conditions.Prone(),
+		Ref:        condition("prone"),
 		Parameters: json.RawMessage(`{"duration":1}`),
 		Save:       saves.NewSaveGate(abilities.STR, 11),
 	}}

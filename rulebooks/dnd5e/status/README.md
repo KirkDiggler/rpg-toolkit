@@ -883,3 +883,15 @@ to a game: `GameInput.Site` and `WithSite` are gone, and so is the
   and `Game.UsesOf` on a status gone from the world's list return the error
   `Game.Give` returns, "no status called … on the world's list", which is
   `ErrNotInGame` to `errors.Is`.
+- A status's ref has one home: `refs.Statuses` ("dnd5e:statuses:<id>")
+  replaces `refs.Conditions` and `refs.MonsterTraits`, and
+  `refs.TypeStatuses` ("statuses") replaces `TypeConditions` and
+  `TypeMonsterTraits`. `RefModule` and `RefType` are `refs.Module` and
+  `refs.TypeStatuses`, so `RefOf(id)` and `refs.Statuses.X()` are one ref.
+  Every entry names a rulebook status (a test holds it); refs naming no
+  status are gone: `unarmored_movement`, `linked-effects`, `in_fog`,
+  `charmed`, `deafened`, `frightened`, `grappled`, `incapacitated`,
+  `invisible`, `paralyzed`, `petrified`, `restrained`, `stunned`,
+  `exhaustion`. `combat/actions.ConditionApplication` keeps its
+  "dnd5e:conditions:<id>" ref as the one remaining true-condition path;
+  nothing in the rulebook declares one.

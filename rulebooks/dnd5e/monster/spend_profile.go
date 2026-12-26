@@ -104,7 +104,7 @@ func CostOfDisengage(in *CostOfDisengageInput) (*CostOfDisengageOutput, error) {
 		return nil, rpgerr.New(rpgerr.CodeNil, "no monster sheet to price a Disengage for")
 	}
 
-	if _, held := status.Find(in.Sheet.Statuses, refs.MonsterTraits.NimbleEscape().ID); held {
+	if _, held := status.Find(in.Sheet.Statuses, refs.Statuses.NimbleEscape().ID); held {
 		return &CostOfDisengageOutput{Cost: oneSlot(coreCombat.ActionBonus)}, nil
 	}
 

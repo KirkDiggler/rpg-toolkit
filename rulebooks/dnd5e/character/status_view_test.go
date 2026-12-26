@@ -64,7 +64,7 @@ func TestStatusViewProjectsFighterWithoutPersistenceJSON(t *testing.T) {
 	held, err := fighter.HeldStatusView(&HeldStatusViewInput{})
 	require.NoError(t, err)
 	require.NotEmpty(t, held.Statuses)
-	require.Equal(t, status.RefOf(refs.Conditions.FightingStyleDefense().ID), held.Statuses[0].Ref)
+	require.Equal(t, status.RefOf(refs.Statuses.FightingStyleDefense().ID), held.Statuses[0].Ref)
 
 	// Features are sorted by ref string: action_surge before second_wind.
 	require.NotEmpty(t, view.Features)
@@ -171,7 +171,7 @@ func TestStatusViewRogueProjectsSneakAttackCondition(t *testing.T) {
 	require.NoError(t, err)
 	foundSneakAttack := false
 	for _, row := range held.Statuses {
-		if row.Ref.Equals(status.RefOf(refs.Conditions.SneakAttack().ID)) {
+		if row.Ref.Equals(status.RefOf(refs.Statuses.SneakAttack().ID)) {
 			require.Equal(t, "Sneak Attack", row.Title)
 			require.NotEmpty(t, row.Detail)
 			require.Empty(t, row.Giver)

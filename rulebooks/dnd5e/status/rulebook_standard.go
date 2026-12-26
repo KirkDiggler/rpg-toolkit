@@ -89,7 +89,7 @@ var standardPoisoned = Status{
 // perceives only as far as its blindsight reaches ([SheetRead.SightFeet]),
 // unlike a holder that cannot notice at all; its attack rolls have
 // disadvantage and attack rolls against it have advantage. The old
-// conditions named it (refs.Conditions.Blinded) and built nothing.
+// conditions named it (refs.Statuses.Blinded) and built nothing.
 //
 // It holds no length of its own: how long it lasts is its giver's, through
 // the link the giving shares, as poisoned's. Again is Overlap: two

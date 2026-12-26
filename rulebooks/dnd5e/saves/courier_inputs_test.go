@@ -89,7 +89,7 @@ func (s *SavingThrowTestSuite) TestAnAutoFailSourceWithNoEntityIsRefusedBeforeAn
 // the record names both, the caller's first.
 func (s *SavingThrowTestSuite) TestTheCallersSourcesAndTheChainsMeet() {
 	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(9, nil)
-	s.imposeSave("Restrained", refs.Conditions.Dodging(), "hero")
+	s.imposeSave("Restrained", refs.Statuses.Dodging(), "hero")
 	in := s.courierInput()
 	in.Granted = []dnd5eEvents.RollSource{heldStatus("dodging")}
 

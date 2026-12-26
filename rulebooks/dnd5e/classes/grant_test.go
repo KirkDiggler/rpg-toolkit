@@ -75,7 +75,7 @@ func (s *GrantTestSuite) TestGetGrants_Rogue_Level1SneakAttack() {
 	s.Require().Len(level1.Statuses, 1, "Rogue should have 1 status at level 1")
 
 	sneakAttack := level1.Statuses[0]
-	s.Equal(refs.Conditions.SneakAttack().ID, sneakAttack.ID,
+	s.Equal(refs.Statuses.SneakAttack().ID, sneakAttack.ID,
 		"Rogue should have the sneak attack status")
 }
 
@@ -287,7 +287,7 @@ func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1UnarmoredDefense() {
 	s.Require().Len(level1.Statuses, 1, "Barbarian should have 1 status at level 1")
 
 	unarmoredDefense := level1.Statuses[0]
-	s.Equal(refs.Conditions.UnarmoredDefense().ID, unarmoredDefense.ID,
+	s.Equal(refs.Statuses.UnarmoredDefense().ID, unarmoredDefense.ID,
 		"Barbarian should have the Unarmored Defense status")
 	s.Equal("con_mod", unarmoredDefense.With["mod"],
 		"Unarmored Defense should be given for the barbarian variant (CON-based)")
@@ -353,7 +353,7 @@ func (s *GrantTestSuite) TestGetGrants_Monk_Level1UnarmoredDefense() {
 	// Unarmored Defense status - monk variant uses WIS (PHB p.78)
 	var unarmoredDefense *StatusRef
 	for i := range level1.Statuses {
-		if level1.Statuses[i].ID == refs.Conditions.UnarmoredDefense().ID {
+		if level1.Statuses[i].ID == refs.Statuses.UnarmoredDefense().ID {
 			unarmoredDefense = &level1.Statuses[i]
 			break
 		}
@@ -374,7 +374,7 @@ func (s *GrantTestSuite) TestGetGrants_Monk_Level1MartialArts() {
 	// Martial Arts status (PHB p.78)
 	var martialArts *StatusRef
 	for i := range level1.Statuses {
-		if level1.Statuses[i].ID == refs.Conditions.MartialArts().ID {
+		if level1.Statuses[i].ID == refs.Statuses.MartialArts().ID {
 			martialArts = &level1.Statuses[i]
 			break
 		}

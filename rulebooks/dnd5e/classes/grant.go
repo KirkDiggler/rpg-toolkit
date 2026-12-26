@@ -186,7 +186,7 @@ func getBarbarianGrants() []Grant {
 			// Unarmored Defense (always active): the Constitution modifier,
 			// kept with a shield.
 			Statuses: []StatusRef{
-				{ID: refs.Conditions.UnarmoredDefense().ID, With: map[string]any{"mod": "con_mod", "with_shield": "yes"}},
+				{ID: refs.Statuses.UnarmoredDefense().ID, With: map[string]any{"mod": "con_mod", "with_shield": "yes"}},
 			},
 		},
 	}
@@ -213,8 +213,8 @@ func getMonkGrants() []Grant {
 			// a shield; martial arts (Dexterity for unarmed and monk weapons)
 			// reads the monk level when it fires.
 			Statuses: []StatusRef{
-				{ID: refs.Conditions.UnarmoredDefense().ID, With: map[string]any{"mod": "wis_mod", "with_shield": "no"}},
-				{ID: refs.Conditions.MartialArts().ID},
+				{ID: refs.Statuses.UnarmoredDefense().ID, With: map[string]any{"mod": "wis_mod", "with_shield": "no"}},
+				{ID: refs.Statuses.MartialArts().ID},
 			},
 		},
 	}
@@ -291,7 +291,7 @@ func getRogueGrants() []Grant {
 			},
 			// Sneak attack reads the rogue level when it fires: the grant
 			// carries no level.
-			Statuses: []StatusRef{{ID: refs.Conditions.SneakAttack().ID}},
+			Statuses: []StatusRef{{ID: refs.Statuses.SneakAttack().ID}},
 			// Thieves' Cant - secret rogue language
 			Languages: []languages.Language{
 				languages.ThievesCant,

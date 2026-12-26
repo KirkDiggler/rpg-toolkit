@@ -187,7 +187,7 @@ func (s *SavingThrowTestSuite) TestAdvantage() {
 		DC:       12,
 		Modifier: 2,
 	}
-	s.grantSave("Dodging", refs.Conditions.Dodging(), "hero")
+	s.grantSave("Dodging", refs.Statuses.Dodging(), "hero")
 
 	result, err := MakeSavingThrow(s.ctx, s.withSources(input))
 	s.Require().NoError(err)
@@ -214,7 +214,7 @@ func (s *SavingThrowTestSuite) TestDisadvantage() {
 		DC:       15,
 		Modifier: 4,
 	}
-	s.imposeSave("Poisoned", refs.Conditions.Poisoned(), "hero")
+	s.imposeSave("Poisoned", refs.Statuses.Poisoned(), "hero")
 
 	result, err := MakeSavingThrow(s.ctx, s.withSources(input))
 	s.Require().NoError(err)
@@ -293,7 +293,7 @@ func (s *SavingThrowTestSuite) TestNatural20WithAdvantage() {
 		DC:       15,
 		Modifier: 1,
 	}
-	s.grantSave("Dodging", refs.Conditions.Dodging(), "hero")
+	s.grantSave("Dodging", refs.Statuses.Dodging(), "hero")
 
 	result, err := MakeSavingThrow(s.ctx, s.withSources(input))
 	s.Require().NoError(err)
@@ -319,7 +319,7 @@ func (s *SavingThrowTestSuite) TestNatural1WithDisadvantage() {
 		DC:       10,
 		Modifier: 3,
 	}
-	s.imposeSave("Poisoned", refs.Conditions.Poisoned(), "hero")
+	s.imposeSave("Poisoned", refs.Statuses.Poisoned(), "hero")
 
 	result, err := MakeSavingThrow(s.ctx, s.withSources(input))
 	s.Require().NoError(err)
@@ -391,8 +391,8 @@ func (s *SavingThrowTestSuite) TestAdvantageAndDisadvantageCancelOut() {
 		DC:       15,
 		Modifier: 2,
 	}
-	s.grantSave("Helped", refs.Conditions.Helped(), "ally")
-	s.imposeSave("Poisoned", refs.Conditions.Poisoned(), "hero")
+	s.grantSave("Helped", refs.Statuses.Helped(), "ally")
+	s.imposeSave("Poisoned", refs.Statuses.Poisoned(), "hero")
 
 	result, err := MakeSavingThrow(s.ctx, s.withSources(input))
 	s.Require().NoError(err)
@@ -438,7 +438,7 @@ func (s *SavingThrowTestSuite) TestChainGrantsAdvantage() {
 					e.AdvantageSources = append(e.AdvantageSources, dnd5eEvents.SaveModifierSource{
 						Name:       "Dodging",
 						SourceType: "condition",
-						SourceRef:  refs.Conditions.Dodging(),
+						SourceRef:  refs.Statuses.Dodging(),
 						EntityID:   "hero",
 					})
 					return e, nil
@@ -489,7 +489,7 @@ func (s *SavingThrowTestSuite) TestChainGrantsDisadvantage() {
 				e.DisadvantageSources = append(e.DisadvantageSources, dnd5eEvents.SaveModifierSource{
 					Name:       "Poisoned",
 					SourceType: "condition",
-					SourceRef:  refs.Conditions.Poisoned(),
+					SourceRef:  refs.Statuses.Poisoned(),
 					EntityID:   "hero",
 				})
 				return e, nil
@@ -594,8 +594,8 @@ func (s *SavingThrowTestSuite) TestChainAddsBonus() {
 // their ally's Help had been eaten.
 func (s *SavingThrowTestSuite) TestCancellationIsRecordedNotErased() {
 	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(12, nil)
-	s.grantSave("Helped", refs.Conditions.Helped(), "ally")
-	s.imposeSave("Poisoned", refs.Conditions.Poisoned(), "hero")
+	s.grantSave("Helped", refs.Statuses.Helped(), "ally")
+	s.imposeSave("Poisoned", refs.Statuses.Poisoned(), "hero")
 
 	input := &SavingThrowInput{
 		Roller:   s.mockRoller,

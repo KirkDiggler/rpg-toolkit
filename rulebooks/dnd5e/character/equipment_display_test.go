@@ -88,7 +88,7 @@ func (s *EquipmentDisplayTestSuite) TestStatLine_GearHasNoCombatStatLine() {
 
 func (s *EquipmentDisplayTestSuite) TestACNote() {
 	dexRef := refs.Abilities.Dexterity()
-	unarmoredDefenseRef := refs.Conditions.UnarmoredDefense()
+	unarmoredDefenseRef := refs.Statuses.UnarmoredDefense()
 	armorRef := func(id shared.EquipmentID) *core.Ref {
 		return &core.Ref{Module: refs.Module, Type: "armor", ID: id}
 	}

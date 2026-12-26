@@ -147,7 +147,7 @@ func validSecondWindCalculation() *dnd5eEvents.RollCalculation {
 func validSecondWindCalculationWithRerolls() *dnd5eEvents.RollCalculation {
 	modifier := 1
 	componentRef := *refs.Features.SecondWind()
-	rerollRef := *refs.Conditions.FightingStyleGreatWeaponFighting()
+	rerollRef := *refs.Statuses.FightingStyleGreatWeaponFighting()
 	fighterRef := *refs.Classes.Fighter()
 	return &dnd5eEvents.RollCalculation{
 		Components: []dnd5eEvents.RollComponent{
@@ -249,7 +249,7 @@ func (s *HealingAppliedTestSuite) TestHealingAppliedReportsPostClampFacts() {
 	calculation.Components[1].Source.Ref.ID = "mutated_component_ref"
 	calculation.Total = 14
 
-	wantRerollRef := *refs.Conditions.FightingStyleGreatWeaponFighting()
+	wantRerollRef := *refs.Statuses.FightingStyleGreatWeaponFighting()
 	wantFighterRef := *refs.Classes.Fighter()
 	s.Require().True(got.SourceRef.Equals(refs.Features.SecondWind()),
 		"mutating the request after publication cannot rewrite the applied fact")
@@ -522,7 +522,7 @@ func (s *SheetKeeperTestSuite) TestSpendRequestedDebitsTheEconomy() {
 		MemberID:   s.char.GetID(),
 		ActionType: coreCombat.ActionReaction,
 		Amount:     1,
-		SourceRef:  refs.Conditions.OpportunityAttack(),
+		SourceRef:  refs.Statuses.OpportunityAttack(),
 	})
 
 	s.Require().NoError(pubErr)

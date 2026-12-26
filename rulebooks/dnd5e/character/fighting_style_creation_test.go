@@ -79,7 +79,7 @@ func (s *FightingStyleCreationSuite) TestEveryClassWithAFightingStyleCanBeCreate
 
 			// Archery for both, so the assertion is about the style reaching
 			// the sheet rather than about which style each class picked.
-			s.True(hasStatus(char, refs.Conditions.FightingStyleArchery().ID),
+			s.True(hasStatus(char, refs.Statuses.FightingStyleArchery().ID),
 				"%s carries its chosen fighting style", classID)
 		})
 	}

@@ -110,7 +110,7 @@ func TestAttackProfileValidation(t *testing.T) {
 			name: "condition save for half",
 			mutate: func(profile *combatActions.AttackProfile) {
 				profile.OnHit = []combatActions.ConditionApplication{{
-					Ref: *refs.Conditions.Prone(),
+					Ref: condition("prone"),
 					Save: &saves.SaveGate{
 						Abilities: []abilities.Ability{abilities.STR},
 						DC:        saves.DCStatic(11),
@@ -124,7 +124,7 @@ func TestAttackProfileValidation(t *testing.T) {
 			name: "invalid condition save",
 			mutate: func(profile *combatActions.AttackProfile) {
 				profile.OnHit = []combatActions.ConditionApplication{{
-					Ref:  *refs.Conditions.Prone(),
+					Ref:  condition("prone"),
 					Save: saves.NewSaveGate(abilities.STR, 0),
 				}}
 			},
@@ -149,7 +149,7 @@ func TestAttackProfileValidationAllowsConditionOnlyAttack(t *testing.T) {
 	profile := validAttackProfile()
 	profile.Ability = nil
 	profile.Damage = nil
-	profile.OnHit = []combatActions.ConditionApplication{{Ref: *refs.Conditions.Restrained()}}
+	profile.OnHit = []combatActions.ConditionApplication{{Ref: condition("restrained")}}
 
 	require.NoError(t, profile.Validate())
 }
@@ -207,7 +207,7 @@ func TestConditionApplicationValidationRequiresDND5EConditionRef(t *testing.T) {
 		ref  core.Ref
 	}{
 		{name: "empty", ref: core.Ref{}},
-		{name: "other module", ref: core.Ref{Module: "expansion", Type: refs.TypeConditions, ID: "rooted"}},
+		{name: "other module", ref: core.Ref{Module: "expansion", Type: "conditions", ID: "rooted"}},
 		{name: "other type", ref: *refs.Weapons.Club()},
 	}
 

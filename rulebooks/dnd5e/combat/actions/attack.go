@@ -12,7 +12,10 @@ import (
 )
 
 const (
-	dnd5eModule   = "dnd5e"
+	dnd5eModule = "dnd5e"
+	// conditionType is the ref type a [ConditionApplication] names: the one
+	// remaining true-condition path. refs no longer mints it (refs.Statuses
+	// is "statuses"), and nothing in the rulebook declares a condition rider.
 	conditionType = "conditions"
 )
 
@@ -298,6 +301,11 @@ func (d AttackDelivery) clone() AttackDelivery {
 
 // ConditionApplication declares one condition to build and apply after an
 // attack hits. Parameters remain opaque to this package.
+//
+// It is the one remaining true-condition path, a "dnd5e:conditions:<id>"
+// ref. Nothing in the rulebook declares one: a hit gives statuses through
+// [AttackProfile.OnHitStatuses], save-gated by OnHitSave (the wolf's
+// prone), and the courier refuses an OnHit it is handed.
 type ConditionApplication struct {
 	// CounterpartKey binds the attacker ID into the condition parameters.
 	CounterpartKey string          `json:"counterpart_key,omitempty"`

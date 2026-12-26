@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
@@ -64,7 +65,7 @@ func (s *PureLoadTestSuite) sheet() *Data {
 			},
 		}},
 		Proficiencies: []ProficiencyData{{Skill: "stealth", Bonus: 4}},
-		Statuses: []status.Data{{ID: refs.MonsterTraits.Immunity().ID, Link: "trait-immunity",
+		Statuses: []status.Data{{ID: refs.Statuses.Immunity().ID, Link: "trait-immunity",
 			With: map[string]any{"type": "poison"}}},
 		Targeting: TargetLowestHP,
 	}
@@ -123,7 +124,7 @@ func (s *PureLoadTestSuite) TestAddActionRejectsInvalidOpaqueConditionParameters
 			AttackBonus: 4,
 			Damage:      []damage.Damage{{Dice: "1d6", Type: damage.Piercing}},
 			OnHit: []combatActions.ConditionApplication{{
-				Ref:        *refs.Conditions.Prone(),
+				Ref:        core.Ref{Module: "dnd5e", Type: "conditions", ID: "prone"},
 				Parameters: json.RawMessage(`{"duration":`),
 			}},
 		},
@@ -477,7 +478,7 @@ func (s *MonsterKeeperTestSuite) spendReaction(memberID string) {
 			MemberID:   memberID,
 			ActionType: coreCombat.ActionReaction,
 			Amount:     1,
-			SourceRef:  refs.Conditions.OpportunityAttack(),
+			SourceRef:  refs.Statuses.OpportunityAttack(),
 		}))
 }
 

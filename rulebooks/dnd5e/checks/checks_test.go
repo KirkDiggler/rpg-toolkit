@@ -173,7 +173,7 @@ func (s *AbilityCheckTestSuite) TestD20NamesTheRoller() {
 // face is the higher, and the record names who granted it.
 func (s *AbilityCheckTestSuite) TestAdvantage() {
 	s.mockRoller.EXPECT().RollN(s.ctx, 2, 20).Return([]int{8, 15}, nil)
-	s.subscribeModifier(true, "Raging", refs.Conditions.Raging(), "hero")
+	s.subscribeModifier(true, "Raging", refs.Statuses.Raging(), "hero")
 
 	result, err := MakeAbilityCheck(s.ctx, s.stealthInput(12, 2))
 	s.Require().NoError(err)
@@ -227,7 +227,7 @@ func (s *AbilityCheckTestSuite) TestDisadvantage() {
 // the record says which two rules met over it.
 func (s *AbilityCheckTestSuite) TestAdvantageAndDisadvantageCancelOut() {
 	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(11, nil)
-	s.subscribeModifier(true, "Helped", refs.Conditions.Helped(), "ally")
+	s.subscribeModifier(true, "Helped", refs.Statuses.Helped(), "ally")
 	s.subscribeModifier(false, "Untrained", refs.Rules.Untrained(), "hero")
 
 	result, err := MakeAbilityCheck(s.ctx, s.stealthInput(15, 2))
@@ -320,7 +320,7 @@ func (s *AbilityCheckTestSuite) TestRefusesAdvantageSourceWithoutARef() {
 // TestRefusesAdvantageSourceWithoutAnEntity is R7 on the keep record: a rule
 // granted by nobody is refused.
 func (s *AbilityCheckTestSuite) TestRefusesAdvantageSourceWithoutAnEntity() {
-	s.subscribeModifier(true, "Raging", refs.Conditions.Raging(), "")
+	s.subscribeModifier(true, "Raging", refs.Statuses.Raging(), "")
 
 	result, err := MakeAbilityCheck(s.ctx, s.stealthInput(12, 3))
 	s.Require().Error(err)
@@ -444,7 +444,7 @@ func (s *AbilityCheckTestSuite) TestTheSituationGrantsAdvantage() {
 
 func (s *AbilityCheckTestSuite) TestASituationAndAConditionCancel() {
 	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(11, nil)
-	s.subscribeModifier(true, "Helped", refs.Conditions.Helped(), "ally")
+	s.subscribeModifier(true, "Helped", refs.Statuses.Helped(), "ally")
 	in := s.stealthInput(15, 4)
 	in.Imposed = []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once")}
 
