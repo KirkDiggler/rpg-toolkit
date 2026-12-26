@@ -103,9 +103,10 @@ func (s *CastSuite) TestFogCloudPublicCastPersistsWithoutDamageOrDiceOnStatuses(
 }
 
 // TestFogCloudExpiresAndRestoresSightAfterReloadOnStatuses: the cloud's
-// lasting is brought to its last turn on the caster's sheet; after a
-// reload, the 601st turn end ends the link, the place closes, the area
-// ends, and the cloud's end is told to who it held.
+// lasting is a count of 600 rounds on the caster's clock; it is brought to
+// its last round in the stored run, and after a reload the fight's next
+// round lapses it: the link ends, the place closes, the area ends, and the
+// cloud's end is told to who it held.
 func (s *CastSuite) TestFogCloudExpiresAndRestoresSightAfterReloadOnStatuses() {
 	s.liveFromLaunch()
 	s.scene(s.tempestSheet(), 6)
@@ -114,16 +115,18 @@ func (s *CastSuite) TestFogCloudExpiresAndRestoresSightAfterReloadOnStatuses() {
 	_, err := s.mgr.Cast(ctx, &session.CastInput{Session: "sess", Member: "cleric", DeclarationID: row.ID, Cell: &spatial.Position{X: 4, Y: 1}})
 	s.Require().NoError(err)
 	s.assertOneFogPlace()
-	sheet := s.characters.byID["cleric"]
+	turn, err := s.mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "cleric"})
+	s.Require().NoError(err)
+	stored := s.encounters.byID["sess"]
 	found := false
-	for i := range sheet.Statuses {
-		if sheet.Statuses[i].ID == "spell_lasting" {
-			s.Require().Equal(601, sheet.Statuses[i].Have["turns"], "control: the cloud lasts 600 turn ends after the first")
-			sheet.Statuses[i].Have["turns"] = 1
+	for i := range stored.Lapses {
+		if stored.Lapses[i].Member == "cleric" && stored.Lapses[i].Count == "lasting" {
+			s.Require().Equal(uint64(turn.Round)+600, stored.Lapses[i].At, "control: the cloud lasts 600 rounds on the fight's clock")
+			stored.Lapses[i].At = uint64(turn.Round) + 1
 			found = true
 		}
 	}
-	s.Require().True(found, "the caster holds the cloud's lasting")
+	s.Require().True(found, "the caster's lasting count is armed")
 	s.reloadHealingScene()
 	_, err = s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: "cleric", DeclarationID: currentEndTurnID(s.T(), s.mgr, "sess", "cleric")})
 	s.Require().NoError(err)
@@ -559,17 +562,33 @@ func (s *RestSuite) TestAnExitEndsTheCloudAndClosesItsAreaOnStatuses() {
 	s.Equal([]string{string(status.ReasonDeparted)}, s.cloudEndsTold("bob"), "bob, in the cloud, is told it ended as she left")
 }
 
-// TestAFightsEndEndsTheCloudAndToldItOnStatuses: the cloud lasts only the
-// fight it was cast in. The cleric casts it over herself, the fight is
-// dissolved, and the cloud's place closes; its area ends, told to her as
-// the fight's end.
-func (s *CastSuite) TestAFightsEndEndsTheCloudAndToldItOnStatuses() {
+// TestAFightsEndKeepsTheCloudOnStatuses: a minute's spell outlasts the
+// fight it was cast in (rpg-project#1932: spells run on rounds). The cleric
+// casts the cloud over herself and the fight is dissolved: the cloud's place
+// stands, she still concentrates, and its count still runs, now on the
+// world's clock.
+func (s *CastSuite) TestAFightsEndKeepsTheCloudOnStatuses() {
 	s.liveFromLaunch()
 	s.scene(s.tempestSheet(), 20)
 	s.fogAt(spatial.Position{X: 2, Y: 1})
 	_, err := s.mgr.Dissolve(context.Background(), &session.DissolveInput{Session: "sess", Member: "cleric", Cause: session.ByDecision()})
 	s.Require().NoError(err)
-	s.assertNoFogPlace()
-	s.areaEnd = string(status.ReasonFightEnded)
-	s.firstSeqOf("cleric", s.from, encounter.BeatActivationResult, s.areaEndedFor("cleric"))
+	s.assertOneFogPlace()
+	held := make([]string, 0)
+	for _, d := range s.characters.byID["cleric"].Statuses {
+		held = append(held, d.ID)
+	}
+	s.Contains(held, status.ConcentratingID, "she still concentrates")
+	s.Contains(held, status.SpellLastingID, "the lasting stands")
+	lapsing := false
+	for _, l := range s.encounters.byID["sess"].Lapses {
+		lapsing = lapsing || l.Member == "cleric" && l.Count == "lasting"
+	}
+	s.True(lapsing, "its count still runs")
+	for _, beat := range s.beats(encounter.BeatActivationResult) {
+		removed := resultOf(s.T(), beat)
+		if removed.Ref == refs.Spells.FogCloud().String() {
+			s.Empty(removed.Reason, "no end of the cloud is told, only its casting: %+v", removed)
+		}
+	}
 }

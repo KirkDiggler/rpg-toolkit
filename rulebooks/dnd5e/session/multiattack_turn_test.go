@@ -256,14 +256,25 @@ func indexOf(beats []string, kind string) int {
 	return 0
 }
 
+// trueStrikeOn is True Strike's own status on its caster under the cast's
+// link "ts-1", against target, for turnEnds of the caster's turn ends.
+func trueStrikeOn(caster, target string, turnEnds int) status.Data {
+	held := session.GivenStatusesForTest(classes.StatusRef{ID: "true_strike", With: map[string]any{
+		status.GiverHole: caster, status.LinkHole: "ts-1", spells.TrueStrikeTargetHole: target, status.NumberTurnEnds: turnEnds,
+	}})[0]
+	held.Link = "ts-1"
+	return held
+}
+
 // holdSpellAfterJoin puts a concentration hold on a sheet that is already
 // seated, and it has to happen AFTER the launch: the launch's first-admission
 // long rest rewrites the sheet in the character store, and a hold authored
 // before it is simply gone by the time anybody swings (the rest also refreshes
 // hit points to maximum, which is the same trap one floor down).
 //
-// Only the concentration and its lasting — a passed check strips nothing, so
-// a status under the link would be scenery.
+// The concentration and True Strike's own status under its link, which keeps
+// the spell's clock (True Strike keeps no spell_lasting); a passed check
+// strips nothing.
 func (s *MonsterTurnTestSuite) holdSpellAfterJoin(chars *fakeCharacters, id string) {
 	s.T().Helper()
 
@@ -271,13 +282,13 @@ func (s *MonsterTurnTestSuite) holdSpellAfterJoin(chars *fakeCharacters, id stri
 	s.Require().NoError(err)
 
 	// Concentrating on True Strike as its casting gives it, under the
-	// cast's link, beside the cast's lasting.
+	// cast's link, beside True Strike's own status.
 	seated.Statuses = append(seated.Statuses,
 		status.Data{ID: status.ConcentratingID, Link: "ts-1", With: map[string]any{
 			status.LinkHole: "ts-1", "ability": "con",
 			status.ConcentratingSpellRef: refs.Spells.TrueStrike().String(), status.ConcentratingSpellName: "True Strike",
 		}},
-		status.Data{ID: status.SpellLastingID, Link: "ts-1", With: map[string]any{status.LinkHole: "ts-1", "turn_ends": spells.TrueStrikeTurnEnds}})
+		trueStrikeOn(id, "goblin-boss-1", spells.TrueStrikeTurnEnds))
 	s.Require().NoError(chars.SaveCharacter(context.Background(), seated))
 }
 
@@ -550,7 +561,7 @@ func (s *MonsterTurnTestSuite) TestATurnBoundaryTellsConcentrationItEnded() {
 			status.LinkHole: "ts-1", "ability": "con",
 			status.ConcentratingSpellRef: refs.Spells.TrueStrike().String(), status.ConcentratingSpellName: "True Strike",
 		}},
-		status.Data{ID: status.SpellLastingID, Link: "ts-1", With: map[string]any{status.LinkHole: "ts-1", "turn_ends": 1}})
+		trueStrikeOn("fighter", "goblin-boss-1", 1))
 	s.Require().NoError(chars.SaveCharacter(ctx, seated))
 
 	before := len(s.storyBeats(mgr, "fighter"))

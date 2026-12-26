@@ -272,7 +272,7 @@ func blessConcentration() []status.Data {
 			status.LinkHole: "bless-1", "ability": "con",
 			status.ConcentratingSpellRef: refs.Spells.Bless().String(), status.ConcentratingSpellName: "Bless",
 		}},
-		{ID: status.SpellLastingID, Link: "bless-1", With: map[string]any{status.LinkHole: "bless-1", "turn_ends": 10}},
+		{ID: status.SpellLastingID, Link: "bless-1", With: map[string]any{status.LinkHole: "bless-1", status.NumberRounds: 10}},
 	}
 }
 

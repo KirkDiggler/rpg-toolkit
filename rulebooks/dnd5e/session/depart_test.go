@@ -54,7 +54,7 @@ func (s *DepartSuite) SetupTest() {
 			status.GiverHole: "bob", status.LinkHole: blessLink, "ability": "con",
 			status.ConcentratingSpellRef: refs.Spells.Bless().String(), status.ConcentratingSpellName: "Bless",
 		}},
-		status.Data{ID: status.SpellLastingID, Link: blessLink, With: map[string]any{status.LinkHole: blessLink, "turn_ends": 10}})
+		status.Data{ID: status.SpellLastingID, Link: blessLink, With: map[string]any{status.LinkHole: blessLink, status.NumberRounds: 10}})
 	for _, target := range []*character.Data{alice, carol} {
 		blessed := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Conditions.Blessed().ID,
 			With: map[string]any{status.GiverHole: "bob", status.LinkHole: blessLink}})

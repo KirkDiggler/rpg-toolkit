@@ -112,6 +112,6 @@ func fogConcentration() []status.Data {
 			status.LinkHole: "fog-1", "ability": "con",
 			status.ConcentratingSpellRef: refs.Spells.FogCloud().String(), status.ConcentratingSpellName: "Fog Cloud",
 		}},
-		{ID: status.SpellLastingID, Link: "fog-1", With: map[string]any{status.LinkHole: "fog-1", "turn_ends": 600}},
+		{ID: status.SpellLastingID, Link: "fog-1", With: map[string]any{status.LinkHole: "fog-1", status.NumberRounds: 600}},
 	}
 }

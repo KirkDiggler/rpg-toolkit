@@ -41,7 +41,7 @@ func blessedFromOutside(holder, zed *character.Data) {
 			status.LinkHole: "bless-1", "ability": "con",
 			status.ConcentratingSpellRef: refs.Spells.Bless().String(), status.ConcentratingSpellName: "Bless",
 		}},
-		status.Data{ID: status.SpellLastingID, Link: "bless-1", With: map[string]any{status.LinkHole: "bless-1", "turn_ends": 10}},
+		status.Data{ID: status.SpellLastingID, Link: "bless-1", With: map[string]any{status.LinkHole: "bless-1", status.NumberRounds: 10}},
 	)
 }
 
@@ -160,7 +160,7 @@ func TestAnEndPastASheetlessReachedMonsterDropsTheReachAndLogsIt(t *testing.T) {
 			status.LinkHole: "bless-1", "ability": "con",
 			status.ConcentratingSpellRef: refs.Spells.Bless().String(), status.ConcentratingSpellName: "Bless",
 		}},
-		status.Data{ID: status.SpellLastingID, Link: "bless-1", With: map[string]any{status.LinkHole: "bless-1", "turn_ends": 10}},
+		status.Data{ID: status.SpellLastingID, Link: "bless-1", With: map[string]any{status.LinkHole: "bless-1", status.NumberRounds: 10}},
 	)
 	sessions.byID["sess"].NPCs = nil // the stat block goes; the roster row stays
 	logged.Reset()

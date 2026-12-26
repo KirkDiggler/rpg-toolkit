@@ -186,14 +186,37 @@ func (s *CastLastingSuite) lasting() *status.Data {
 	return nil
 }
 
-// setTurnsLeft writes n turns left on the cleric's stored lasting.
-func (s *CastLastingSuite) setTurnsLeft(n int) {
-	held := s.chars.byID["cleric"].Statuses
-	for i := range held {
-		if held[i].ID == status.SpellLastingID {
-			held[i].Have = map[string]int{"turns": n}
+// lastingLapse is the encounter's armed count for the cleric's lasting, or
+// nil: the rounds count the caster's clock runs down.
+func (s *CastLastingSuite) lastingLapse() *encounter.StatusLapseData {
+	for _, l := range s.encounters.byID["sess"].Lapses {
+		if l.Member == "cleric" && l.Count == "lasting" {
+			return &l
 		}
 	}
+	return nil
+}
+
+// fightRound is the fight's round on the cleric's clock.
+func (s *CastLastingSuite) fightRound() int {
+	s.T().Helper()
+	turn, err := s.mgr.Turn(s.ctx, &TurnInput{Session: "sess", Member: "cleric"})
+	s.Require().NoError(err)
+	s.Require().Equal(ClockTurn, turn.Clock)
+	return turn.Round
+}
+
+// passRound ends every turn until the fight's round moves on.
+func (s *CastLastingSuite) passRound() {
+	s.T().Helper()
+	start := s.fightRound()
+	for _, member := range []string{"cleric", "ally"} {
+		if s.fightRound() != start {
+			return
+		}
+		s.endTurn(member)
+	}
+	s.Require().NotEqual(start, s.fightRound(), "the round moved on (the skeleton's turn passes)")
 }
 
 // concentratingRow is the cleric's turn row's Concentrating.
@@ -225,34 +248,55 @@ func (s *CastLastingSuite) TestACastGivesItsLastingAndConcentrationUnderItsLink(
 	}
 }
 
-func (s *CastLastingSuite) TestACastsDurationCountsTheCastersTurnEnds() {
+// Catches a lasting that still drains on turn ends, or one whose count is
+// never armed: Bless gives its caster ten rounds on the encounter's clock
+// (rpg-project#1932: the caster's clock runs a spell down), and ending a
+// turn changes neither the count nor the stored lasting.
+func (s *CastLastingSuite) TestACastsDurationIsTenRoundsOnTheCastersClock() {
 	s.launch(true)
 	s.bless()
 	s.Require().NotNil(s.lasting())
-	s.Equal(11, s.lasting().Have["turns"], "Bless's ten turns and the casting turn's end")
+	s.EqualValues(10, s.lasting().With[status.NumberRounds], "Bless's minute is ten rounds")
+	s.Empty(s.lasting().Have["turns"], "no turn pool to drain")
+	armed := s.lastingLapse()
+	s.Require().NotNil(armed, "the count is armed on the encounter")
+	due := armed.At
 
 	s.endTurn("cleric")
-	s.Equal(10, s.lasting().Have["turns"], "the cleric's own turn end counts")
-	s.endTurn("ally")
-	s.Equal(10, s.lasting().Have["turns"], "another's turn end does not")
+	s.Require().NotNil(s.lastingLapse())
+	s.Equal(due, s.lastingLapse().At, "her turn end changes nothing")
+	s.Equal([]string{"blessed", status.ConcentratingID, status.SpellLastingID}, s.held("cleric"))
 }
 
-func (s *CastLastingSuite) TestTheLastTurnEndEndsTheCastOnEveryone() {
+// Catches a lapse that does not reach the courier, or one that ends the
+// caster's status alone: when the fight's tenth round comes, the lasting
+// lapses and its link takes concentration and both blessings.
+func (s *CastLastingSuite) TestALapseOfTheLastingEndsTheCastOnEveryone() {
 	s.launch(true)
+	start := s.fightRound()
 	s.bless()
-	s.setTurnsLeft(1)
-	s.endTurn("cleric")
-	s.Empty(s.held("cleric"), "the lasting expired, and its link took concentration and the cleric's bless")
+	for round := start + 1; round < start+10; round++ {
+		s.passRound()
+		s.Require().Equal(round, s.fightRound())
+		s.Equal([]string{"blessed"}, s.held("ally"), "held at round %d", round)
+	}
+	s.passRound()
+	s.Equal(start+10, s.fightRound())
+	s.Empty(s.held("cleric"), "the lasting lapsed, and its link took concentration and the cleric's bless")
 	s.Empty(s.held("ally"), "and the ally's bless")
 }
 
-func (s *CastLastingSuite) TestAFightsEndEndsTheCastsLasting() {
+// Catches a fight's end still ending a minute's spell: Bless outlasts the
+// fight it was cast in, its count carried onto the world's clock.
+func (s *CastLastingSuite) TestAFightsEndKeepsTheCastsLasting() {
 	s.launch(true)
 	s.bless()
 	_, err := s.mgr.Dissolve(s.ctx, &DissolveInput{Session: "sess", Member: "cleric", Cause: ByDecision()})
 	s.Require().NoError(err)
-	s.Empty(s.held("cleric"), "the fight's end ends the lasting, and its link everything under it")
-	s.Empty(s.held("ally"))
+	s.Equal([]string{"blessed", status.ConcentratingID, status.SpellLastingID}, s.held("cleric"),
+		"the fight's end keeps the lasting and everything under its link")
+	s.Equal([]string{"blessed"}, s.held("ally"))
+	s.NotNil(s.lastingLapse(), "its count still runs")
 }
 
 func (s *CastLastingSuite) TestASecondConcentrationEndsTheFirst() {
@@ -297,8 +341,7 @@ func (s *CastLastingSuite) fogHeld() {
 	cleric := s.chars.byID["cleric"]
 	cleric.Statuses = append(cleric.Statuses,
 		status.Data{ID: status.SpellLastingID, Link: link,
-			With: map[string]any{"giver": "cleric", "link": link, "turn_ends": 600},
-			Have: map[string]int{"turns": 600}},
+			With: map[string]any{"giver": "cleric", "link": link, status.NumberRounds: 600}},
 		status.Data{ID: status.ConcentratingID, Link: link,
 			With: map[string]any{"giver": "cleric", "link": link, "ability": "con",
 				"spell_ref": refs.Spells.FogCloud().String(), "spell_name": "Fog Cloud"}},

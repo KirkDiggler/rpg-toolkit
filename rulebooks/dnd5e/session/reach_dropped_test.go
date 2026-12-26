@@ -14,9 +14,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -69,7 +71,29 @@ func concentratingOnBlessReaching(t *testing.T, holder *character.Data, link str
 			status.LinkHole: link, "ability": "con",
 			status.ConcentratingSpellRef: refs.Spells.Bless().String(), status.ConcentratingSpellName: "Bless",
 		}},
-		status.Data{ID: status.SpellLastingID, Link: link, With: map[string]any{status.LinkHole: link, "turn_ends": 10}},
+		status.Data{ID: status.SpellLastingID, Link: link, With: map[string]any{status.LinkHole: link, status.NumberRounds: 10}},
+	)
+}
+
+// concentratingOnTrueStrikeReaching gives holder the concentration and the
+// True Strike status that keep a True Strike against target up under link,
+// its reach naming target. True Strike ends at a fight's end (a minute's
+// spell, such as Bless, outlasts the fight on the world clock).
+func concentratingOnTrueStrikeReaching(t *testing.T, holder *character.Data, link, target string) {
+	t.Helper()
+	marks, err := status.AddReach(nil, status.OriginOfMember(target))
+	require.NoError(t, err)
+	strike := session.GivenStatusesForTest(classes.StatusRef{ID: "true_strike", With: map[string]any{
+		status.GiverHole: holder.ID, status.LinkHole: link, spells.TrueStrikeTargetHole: target,
+		status.NumberTurnEnds: spells.TrueStrikeTurnEnds,
+	}})[0]
+	strike.Link = link
+	holder.Statuses = append(holder.Statuses,
+		status.Data{ID: status.ConcentratingID, Link: link, Marks: slices.Sorted(maps.Keys(marks)), With: map[string]any{
+			status.LinkHole: link, "ability": "con",
+			status.ConcentratingSpellRef: refs.Spells.TrueStrike().String(), status.ConcentratingSpellName: "True Strike",
+		}},
+		strike,
 	)
 }
 
@@ -130,14 +154,17 @@ func TestAShortRestPastASheetlessReachedMonsterDropsTheReachAndLogsIt(t *testing
 }
 
 // TestADeathsBoundaryPastASheetlessReachedMonsterDropsTheReachAndLogsIt:
-// alice, dying, concentrates on a Bless whose reach names the skeleton,
-// which is seated with no stat block, and fails her third save. Her death
-// dissolves her participation, and the boundary that announces it ends the
-// Bless: the boundary names the skeleton to the courier, which lets the
-// reach go, and the host's log is told at the boundary (the death save
-// itself ends nothing). The save's record step then refuses the sheetless
-// skeleton at sight, with alice's sheet already written: the refusal is the
-// sight's, never the courier's missing holder.
+// alice, dying, concentrates on a True Strike against the skeleton, which is
+// seated with no stat block, and fails her third save. Her death dissolves
+// her participation, and the boundary that announces it ends the True
+// Strike, which a fight's end ends: the boundary names the skeleton to the
+// courier, which lets the reach go, and the host's log is told at the
+// boundary (the death save itself ends nothing). The save's record step then
+// refuses the sheetless skeleton at sight, with alice's sheet already
+// written: the refusal is the sight's, never the courier's missing holder.
+//
+// It held a Bless until spells ran on rounds (rpg-project#1932): a fight's
+// end no longer ends a minute's spell, so the boundary ends no Bless.
 func TestADeathsBoundaryPastASheetlessReachedMonsterDropsTheReachAndLogsIt(t *testing.T) {
 	var logged bytes.Buffer
 	f := newDeathSaveFixture(t, 9)
@@ -151,7 +178,7 @@ func TestADeathsBoundaryPastASheetlessReachedMonsterDropsTheReachAndLogsIt(t *te
 	require.NoError(t, err)
 	f.mgr = mgr
 	f.makeDying(0, 2)
-	concentratingOnBlessReaching(t, f.characters.byID["alice"], "bless-1", "skeleton")
+	concentratingOnTrueStrikeReaching(t, f.characters.byID["alice"], "ts-1", "skeleton")
 	declaration := f.declaration()
 	f.sessions.byID["sess"].NPCs = nil // the stat block goes; the roster row stays
 	logged.Reset()
@@ -161,6 +188,6 @@ func TestADeathsBoundaryPastASheetlessReachedMonsterDropsTheReachAndLogsIt(t *te
 	require.ErrorIs(t, err, session.ErrNoSheet, "the save's record step asks the sheetless skeleton how far it sees")
 	require.NotContains(t, err.Error(), "holders not handed in", "the boundary was not refused for the skeleton")
 	requireSheetWrittenRunNot(t, err)
-	requireNoConcentration(t, f.characters.byID["alice"], "her death ended alice's Bless, and her sheet was written")
-	requireOneDrop(t, &logged, "boundary", "skeleton", "alice", "bless-1")
+	requireNoConcentration(t, f.characters.byID["alice"], "her death ended alice's True Strike, and her sheet was written")
+	requireOneDrop(t, &logged, "boundary", "skeleton", "alice", "ts-1")
 }

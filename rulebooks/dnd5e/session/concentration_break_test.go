@@ -104,14 +104,14 @@ func (s *ConcentrationBreakSuite) scene(children []status.Address, rolls ...int)
 const heldLink = "cast:true-strike/application/0"
 
 // holding is bob concentrating on the held spell as its casting gives it:
-// the concentrating status beside the cast's lasting, under one link.
+// the concentrating status under the cast's link. True Strike keeps no
+// spell_lasting: its own status, under the same link, keeps its clock.
 func (s *ConcentrationBreakSuite) holding(member string) []status.Data {
 	return []status.Data{
 		{ID: status.ConcentratingID, Link: heldLink, With: map[string]any{
 			status.GiverHole: member, status.LinkHole: heldLink, "ability": "con",
 			status.ConcentratingSpellRef: heldSpellRef.String(), status.ConcentratingSpellName: heldSpellName,
 		}},
-		{ID: status.SpellLastingID, Link: heldLink, With: map[string]any{status.LinkHole: heldLink, "turn_ends": 10}},
 	}
 }
 
