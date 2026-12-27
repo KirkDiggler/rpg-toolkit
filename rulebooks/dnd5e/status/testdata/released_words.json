@@ -63,13 +63,23 @@
    "Shape": "one of",
    "Values": [
     {
-     "Word": "ignored",
-     "Label": "a second giving is ignored",
+     "Word": "refused",
+     "Label": "a second giving is refused while it is held",
      "When": null
     },
     {
      "Word": "starts over",
      "Label": "a second giving does what a first does, and its count of rounds starts over",
+     "When": null
+    },
+    {
+     "Word": "stacks",
+     "Label": "a second giving is held beside the first, and both count",
+     "When": null
+    },
+    {
+     "Word": "one applies",
+     "Label": "a second giving is held beside the first, and only the first given counts while it lasts",
      "When": null
     }
    ],
@@ -80,6 +90,20 @@
    "When": null,
    "Bounds": null,
    "Label": "what a second giving does"
+  },
+  {
+   "Word": "when_refused",
+   "Place": "status",
+   "WrittenIn": "status",
+   "Shape": "text",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "a refused second giving is told: {value}"
   },
   {
    "Word": "kept_by",
@@ -100,6 +124,45 @@
    "When": null,
    "Bounds": null,
    "Label": "who keeps it up"
+  },
+  {
+   "Word": "occupants",
+   "Place": "status",
+   "WrittenIn": "status",
+   "Shape": "entries",
+   "Values": null,
+   "Holds": "occupants",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "what the place does to whoever is in it"
+  },
+  {
+   "Word": "obscures",
+   "Place": "status",
+   "WrittenIn": "status",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "heavy",
+     "Label": "heavily obscures sight: nothing is seen through it",
+     "When": null
+    },
+    {
+     "Word": "light",
+     "Label": "lightly obscures sight",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "the place {value}"
   },
   {
    "Word": "advantage",
@@ -350,6 +413,11 @@
      "When": null
     },
     {
+     "Word": "see",
+     "Label": "cannot see",
+     "When": null
+    },
+    {
      "Word": "speak",
      "Label": "cannot speak",
      "When": null
@@ -514,6 +582,11 @@
     {
      "Word": "damaged",
      "Label": "ends when its holder takes damage",
+     "When": null
+    },
+    {
+     "Word": "doused",
+     "Label": "ends when it is put out with water",
      "When": null
     }
    ],
@@ -855,7 +928,7 @@
    "Word": "relocate",
    "Place": "when given",
    "WrittenIn": "when given",
-   "Shape": "text",
+   "Shape": "alone",
    "Values": null,
    "Holds": "",
    "Required": false,
@@ -863,7 +936,7 @@
    "Narrows": false,
    "When": null,
    "Bounds": null,
-   "Label": "sets the holder down in {value} when given"
+   "Label": "sets the holder down in the place its giving names when given"
   },
   {
    "Word": "fade_in",
@@ -878,6 +951,237 @@
    "When": null,
    "Bounds": null,
    "Label": "fades the holder's screen back in when given"
+  },
+  {
+   "Word": "on",
+   "Place": "occupants",
+   "WrittenIn": "occupants",
+   "Shape": "list of",
+   "Values": [
+    {
+     "Word": "entered",
+     "Label": "a creature enters it",
+     "When": null
+    },
+    {
+     "Word": "turn starts",
+     "Label": "a creature in it starts its turn and, outside a fight, at each round of the world",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "when {value}"
+  },
+  {
+   "Word": "damage",
+   "Place": "occupants",
+   "WrittenIn": "occupants",
+   "Shape": "entries",
+   "Values": null,
+   "Holds": "occupant damage",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "deals {dice} {type} damage to whoever is in it, once a turn"
+  },
+  {
+   "Word": "save",
+   "Place": "occupants",
+   "WrittenIn": "occupants",
+   "Shape": "entries",
+   "Values": null,
+   "Holds": "occupant save",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "whoever is in it makes a {ability} saving throw against {dc}, and a success takes {success}"
+  },
+  {
+   "Word": "dice",
+   "Place": "occupant damage",
+   "WrittenIn": "occupant damage",
+   "Shape": "dice",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "the dice rolled"
+  },
+  {
+   "Word": "type",
+   "Place": "occupant damage",
+   "WrittenIn": "occupant damage",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "acid",
+     "Label": "acid",
+     "When": null
+    },
+    {
+     "Word": "bludgeoning",
+     "Label": "bludgeoning",
+     "When": null
+    },
+    {
+     "Word": "cold",
+     "Label": "cold",
+     "When": null
+    },
+    {
+     "Word": "fire",
+     "Label": "fire",
+     "When": null
+    },
+    {
+     "Word": "force",
+     "Label": "force",
+     "When": null
+    },
+    {
+     "Word": "lightning",
+     "Label": "lightning",
+     "When": null
+    },
+    {
+     "Word": "necrotic",
+     "Label": "necrotic",
+     "When": null
+    },
+    {
+     "Word": "piercing",
+     "Label": "piercing",
+     "When": null
+    },
+    {
+     "Word": "poison",
+     "Label": "poison",
+     "When": null
+    },
+    {
+     "Word": "psychic",
+     "Label": "psychic",
+     "When": null
+    },
+    {
+     "Word": "radiant",
+     "Label": "radiant",
+     "When": null
+    },
+    {
+     "Word": "slashing",
+     "Label": "slashing",
+     "When": null
+    },
+    {
+     "Word": "thunder",
+     "Label": "thunder",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "{value} damage"
+  },
+  {
+   "Word": "ability",
+   "Place": "occupant save",
+   "WrittenIn": "occupant save",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "strength",
+     "Label": "strength",
+     "When": null
+    },
+    {
+     "Word": "dexterity",
+     "Label": "dexterity",
+     "When": null
+    },
+    {
+     "Word": "constitution",
+     "Label": "constitution",
+     "When": null
+    },
+    {
+     "Word": "intelligence",
+     "Label": "intelligence",
+     "When": null
+    },
+    {
+     "Word": "wisdom",
+     "Label": "wisdom",
+     "When": null
+    },
+    {
+     "Word": "charisma",
+     "Label": "charisma",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "the saving throw it asks for"
+  },
+  {
+   "Word": "dc",
+   "Place": "occupant save",
+   "WrittenIn": "occupant save",
+   "Shape": "number or words",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "how hard the saving throw is: a number from 1 to 30"
+  },
+  {
+   "Word": "success",
+   "Place": "occupant save",
+   "WrittenIn": "occupant save",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "half",
+     "Label": "half the damage",
+     "When": null
+    },
+    {
+     "Word": "nothing",
+     "Label": "no damage",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "what a success takes"
   }
  ]
 }

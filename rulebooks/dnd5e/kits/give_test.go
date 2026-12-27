@@ -89,7 +89,7 @@ func TestEveryRefusalOfAGiveEntryReadsAsAnAuthorWouldRead(t *testing.T) {
 		{"give is not a mapping", `{"max": 1}`, `[{"give": 3, "cost": {"charges": 1}}]`,
 			"lets[0] `give` must be an object of words"},
 		{"harm", `{"max": 1}`, `[{"give": {"harm": 3}, "cost": {"charges": 1}}]`,
-			"lets[0] `give`: unknown word `harm`; it is one of heal, status, until, defined"},
+			"lets[0] `give`: unknown word `harm`; it is one of heal, status, until"},
 		{"heal zero", `{"max": 1}`, `[{"give": {"heal": 0}, "cost": {"charges": 1}}]`,
 			"lets[0] `give.heal` is 0; a whole number is from 1 to 1000"},
 		{"heal over", `{"max": 1}`, `[{"give": {"heal": 1001}, "cost": {"charges": 1}}]`,

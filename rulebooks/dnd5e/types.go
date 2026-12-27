@@ -9,7 +9,6 @@ import "github.com/KirkDiggler/rpg-toolkit/core"
 const (
 	Module = "dnd5e"
 
-	EntityTypeCondition core.EntityType = "condition"
 	EntityTypeCharacter core.EntityType = "character"
 	EntityTypeMonster   core.EntityType = "monster"
 	EntityTypeNPC       core.EntityType = "npc"

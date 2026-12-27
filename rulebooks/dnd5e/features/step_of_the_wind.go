@@ -10,7 +10,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -78,22 +78,32 @@ func (s *StepOfTheWind) CanActivate(_ context.Context, owner core.Entity, _ Feat
 	return nil
 }
 
-// Activate implements core.Action[FeatureInput]
+// Activate is [StepOfTheWind.ActivateGiving] with the giving dropped.
 func (s *StepOfTheWind) Activate(ctx context.Context, owner core.Entity, input FeatureInput) error {
+	_, err := s.ActivateGiving(ctx, owner, input)
+	return err
+}
+
+// ActivateGiving spends 1 ki and takes the chosen action (Disengage when
+// none is named, or Dash). Disengage returns the disengaging status giving
+// ([StepOfTheWind.StatusGiven]) for whoever holds statuses to give; Dash
+// returns none. It publishes no condition; with a bus it publishes the
+// StepOfTheWindActivatedEvent telemetry either way.
+func (s *StepOfTheWind) ActivateGiving(ctx context.Context, owner core.Entity, input FeatureInput) (*actions.EffectProfile, error) {
 	// Check if we can activate
 	if err := s.CanActivate(ctx, owner, input); err != nil {
-		return err
+		return nil, err
 	}
 
 	// Cast owner to ResourceAccessor to consume Ki
 	accessor, ok := owner.(coreResources.ResourceAccessor)
 	if !ok {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "owner does not implement ResourceAccessor")
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "owner does not implement ResourceAccessor")
 	}
 
 	// Consume 1 Ki point
 	if err := accessor.UseResource(resources.Ki, 1); err != nil {
-		return rpgerr.Wrapf(err, "failed to use ki for step of the wind")
+		return nil, rpgerr.Wrapf(err, "failed to use ki for step of the wind")
 	}
 
 	// Determine which action to take (defaults to "disengage" if not specified)
@@ -104,38 +114,10 @@ func (s *StepOfTheWind) Activate(ctx context.Context, owner core.Entity, input F
 
 	// Validate action choice
 	if action != "disengage" && action != "dash" {
-		return rpgerr.Newf(rpgerr.CodeInvalidArgument, "invalid action: %s (must be 'disengage' or 'dash')", action)
+		return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "invalid action: %s (must be 'disengage' or 'dash')", action)
 	}
 
 	if input.Bus != nil {
-		// Wave 2.11e (#666 Q1=(a)): toolkit-side rule application for the
-		// disengage branch. Applying DisengagingCondition here lets the
-		// monk's bonus-action Disengage suppress OAs end-to-end without
-		// rpg-api needing to know "Step of the Wind activated" means
-		// "apply DisengagingCondition" (boundary smell). The "dash"
-		// branch stays event-only; Dash itself doesn't suppress OAs in
-		// 5e, and the Dash action is not part of Wave 2.11e's scope.
-		if action == "disengage" {
-			// Published rather than applied, for Disengage's reason
-			// (rpg-toolkit#1272): a direct Apply reaches the interaction's bus
-			// and never the owner's sheet, so the condition dies with the call.
-			// Not reachable by a player yet — Step of the Wind is monk level 2
-			// — and fixed here anyway, because leaving one copy of a defect
-			// behind is how it comes back.
-			condition := conditions.NewDisengagingCondition(owner.GetID())
-			topic := dnd5eEvents.ConditionAppliedTopic.On(input.Bus)
-			if err := topic.Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
-				Target:    owner,
-				Source:    dnd5eEvents.ConditionSourceFeature,
-				Condition: condition,
-			}); err != nil {
-				return rpgerr.Wrapf(err, "failed to publish disengaging condition")
-			}
-		}
-
-		// Telemetry event for the game server — kept after the condition
-		// application so any stream consumers (UI, audit log) see the
-		// activation regardless of which branch was taken.
 		topic := dnd5eEvents.StepOfTheWindActivatedTopic.On(input.Bus)
 		err := topic.Publish(ctx, dnd5eEvents.StepOfTheWindActivatedEvent{
 			CharacterID: owner.GetID(),
@@ -143,11 +125,14 @@ func (s *StepOfTheWind) Activate(ctx context.Context, owner core.Entity, input F
 			Source:      refs.Features.StepOfTheWind().ID,
 		})
 		if err != nil {
-			return rpgerr.Wrapf(err, "failed to publish step of the wind event")
+			return nil, rpgerr.Wrapf(err, "failed to publish step of the wind event")
 		}
 	}
 
-	return nil
+	if action == "disengage" {
+		return given(s), nil
+	}
+	return nil, nil //nolint:nilnil // a Dash landed nothing: no giving is the answer
 }
 
 // loadJSON loads Step of the Wind state from JSON

@@ -14,8 +14,8 @@ confidence: high — verified by directory listing, grep over public symbols, rp
 The top of the dependency tree. The most actively worked module. Implements
 the D&D 5e rules and content currently supported by this toolkit: character
 creation and leveling paths, combat resolution, initiative, selected features
-(Rage, Second Wind, Martial Arts, etc.), conditions (Raging, Dodging,
-Unconscious, etc.), spells, monsters, and dungeon layouts. It is not a complete
+(Rage, Second Wind, Martial Arts, etc.), statuses (raging, dodging,
+unconscious, etc.), spells, monsters, and dungeon layouts. It is not a complete
 implementation of every D&D 5e rule or content clause.
 
 ## Supported host path
@@ -30,7 +30,7 @@ rule along the path.
 | [`session`](../../../rulebooks/dnd5e/session/doc.go) | Host seam: IDs, repositories, load–act–save | No inner runtime type or rule crosses the boundary |
 | [`encounter`](../../../rulebooks/dnd5e/encounter/doc.go) | Bus-free composition over `play/*`, world, and spatial capabilities | Coordinates play and records returned facts |
 | [`resolution`](../../../rulebooks/dnd5e/resolution/doc.go) | One interaction-scoped bus, participant attachment, preflight, payment, and step execution | Returns data; nothing runtime survives the call |
-| Root `rulebooks/dnd5e` packages | Rulebook content, sheets, conditions, saves, and combat vocabulary | Conditions implement `Ref()` and attach with `Apply(ctx, bus)` |
+| Root `rulebooks/dnd5e` packages | Rulebook content, sheets, statuses, saves, and combat vocabulary | A status is data, asked through `status.Game`; it attaches nothing to a bus |
 | [`play/clock`](../../../play/clock/doc.go) | Generic world ticks, turn bubbles, and atomic transfer between clocks | No D&D rules, randomness, context, or bus |
 
 The [code-local layer overview](../../../rulebooks/dnd5e/overview.md) explains
@@ -49,13 +49,12 @@ imports remain appropriate for authoring rulebook content and character data.
 | `combatabilities/` | Attack, Dash, Disengage, Dodge, Hide, Move | Medium — `move.go` minimally tested |
 | `combat/actions/` | Inert shared definitions, typed attack profiles, validation, deep clones | High |
 | `features/` | Feature loader for dnd5e features | High — Rage, SecondWind, MartialArts, etc. |
-| `conditions/` | Condition loader + all named conditions | High — loader test, individual condition tests; statuses, parts and the giving: `rulebook-dnd5e-status-effects.md` |
+| `status/` | Every status as data: the rulebook's in Go, a world's in an author's words; the game, the giving, save and load | High — suites per status family; `rulebook-dnd5e-status-effects.md` |
 | `initiative/` | Legacy initiative tracker; `play/clock` owns current time/turn membership | High |
 | `saves/` | Saving throw resolution | Medium |
 | `skills/` | Skill check resolution | Medium |
 | `monster/` | Monster stat block, direct definition storage, load/persistence | High |
 | `monster/monsters/` | Bandit, Brown Bear, Ghoul — sibling of `monster/` | High |
-| `monstertraits/` | Special monster abilities | Medium |
 | `resources/` | Recoverable-resource keys and helpers (ki, rage uses, hit dice, and similar pools) | Medium |
 | `spells/` | Spell identity and cast-definition content | Medium |
 | `equipment/` | Equipment slots + item interface | Medium |
@@ -64,21 +63,20 @@ imports remain appropriate for authoring rulebook content and character data.
 | `gamectx/` | Resolution-local room, cast, and reaction-readiness views used by rule predicates | Low |
 | `refs/` | Typed ref constructors (`refs.Features.Rage()`) | Medium |
 | `shared/` | Shared type aliases (EquipmentID, etc.) | — |
-| `events/` | D&D event payloads, topics, and `ConditionBehavior` | High |
+| `events/` | D&D event payloads and topics | High |
 | `integration/` | Full encounter integration tests (Barbarian/Fighter/Monk/Rogue) | High |
 
 ## Owner-private character status projection (#1246)
 
 `character.StatusView` is the immutable, display-ready owner projection beside
 `EquipmentView`. It reports level, current/maximum HP, base speed, sorted owned
-features, active conditions, and non-magical resource counts for the current
+features and non-magical resource counts for the current
 Barbarian/Fighter/Monk/Rogue builds. Values are detached; callers never receive
-a live feature, condition, or resource object.
+a live feature or resource object; a held status is read from `status.Data`, not from the view.
 
 The identity chain is explicit rather than persistence-driven:
 
-- every `events.ConditionBehavior` implements `Ref() *core.Ref`;
-- rulebook condition descriptors map canonical refs to names/details;
+- every status is named `dnd5e:statuses:<id>` (`refs.Statuses`, `status.RefOf`);
 - feature status providers report their own ref/name/detail and optional
   resource relationship without serializing feature JSON;
 - private Second Wind and Action Surge resources use stable keys, while Ki
@@ -117,17 +115,17 @@ The `refs/` package exposes namespaced constructors:
 
 ```go
 refs.Features.Rage()           // *core.Ref{Module: "dnd5e", Type: "features", ID: "rage"}
-refs.Conditions.Raging()       // *core.Ref{Module: "dnd5e", Type: "conditions", ID: "raging"}
+refs.Statuses.Raging()         // *core.Ref{Module: "dnd5e", Type: "statuses", ID: "raging"}
 refs.CombatAbilities.Attack()  // *core.Ref{Module: "dnd5e", Type: "combat_abilities", ID: "attack"}
 refs.Actions.Strike()          // *core.Ref{Module: "dnd5e", Type: "actions", ID: "strike"}
 ```
 
 Methods return **singleton pointers**, enabling identity comparison
 (`ref == refs.Features.Rage()` is true if both came from the same
-constructor). Every namespace (`Features`, `Conditions`, `Actions`,
+constructor). Every namespace (`Features`, `Statuses`, `Actions`,
 `CombatAbilities`, `Weapons`, `Armor`, `Spells`, `Monsters`, `Classes`,
 `Races`, `Backgrounds`, `Skills`, `Abilities`, `Tools`, `DamageTypes`,
-`Languages`, `MonsterActions`, `MonsterTraits`) is a struct singleton with
+`Languages`, `MonsterActions`) is a struct singleton with
 methods returning unexported `*core.Ref` variables.
 
 The histogram from rpg-api's source (audit Section 1):
@@ -136,7 +134,7 @@ The histogram from rpg-api's source (audit Section 1):
 |---|---|
 | `refs.Weapons` | 96 |
 | `refs.Features` | 85 |
-| `refs.Conditions` | 51 |
+| `refs.Conditions` (now `refs.Statuses`; rpg-api's pin predates it) | 51 |
 | `refs.Actions` | 45 |
 | `refs.Monsters` | 43 |
 | `refs.Tools` | 35 |
@@ -255,129 +253,21 @@ readiness for the target). A flat topic would lose the chain context.
 Shield's predicate subscribes here; future "post-roll" reactions
 (Lucky-style reroll, Cutting Words) would attach to the same seam.
 
-## rulebooks/dnd5e/conditions — reaction conditions (Wave 2.11d)
+## Statuses, and the abilities that give them
 
-Wave 2.11d added two reaction conditions that round out the chain-as-reaction-window pattern this rulebook has been building toward since
-ADR-0027 was promoted to Accepted:
+There is no conditions package. Every condition, spell effect, feature
+state and monster trait is a status in `status/`: data that answers the
+questions a roll asks of it and says what is to be done. Opportunity
+attacks, Shield and Disengage are statuses too; nothing subscribes itself
+to a chain. See [Statuses](rulebook-dnd5e-status-effects.md).
 
-### conditions.OpportunityAttackCondition
-
-`rulebooks/dnd5e/conditions/opportunity_attack.go`. Subscribes to
-`combat.MovementChain` and publishes a `ReactionTriggerEvent` on the
-encounter bus when an enemy leaves a square the bearer threatens.
-
-Predicate checks:
-
-1. The moving entity is hostile to the bearer.
-2. The moving entity's `from` square is in the bearer's threatened set
-   (melee weapon reach).
-3. The moving entity's `to` square is NOT in the bearer's threatened set
-   (genuinely leaving, not shuffling within reach).
-4. The bearer has a reaction available
-   (`gamectx.IsReactionReady(bearerID, refs.Conditions.OpportunityAttack())`).
-5. The moving entity is not disengaging (no `OAPreventionSources` entry
-   on the MovementChain event for this bearer).
-
-If all five pass, the condition publishes `ReactionTriggerEvent` with
-the trigger payload the orchestrator will turn into a reaction prompt.
-The chain runs to completion; the orchestrator handles the prompt at
-the SDK layer.
-
-### conditions.ShieldSpellCondition
-
-`rulebooks/dnd5e/conditions/shield_spell.go`. Subscribes to
-`combat.PostAttackRollChain`. Predicate gates:
-
-1. The target of the attack is the bearer.
-2. The rolled attack total falls in the band `[currentAC, currentAC+4]`
-   — Shield adds +5 to AC, so the total has to be in a range where
-   Shield actually changes the outcome.
-3. The bearer has a reaction available and a 1st-level (or higher)
-   spell slot ready
-   (`gamectx.IsReactionReady(bearerID, refs.Conditions.Shield())` +
-   resource check).
-
-Both conditions use the typed-data-JSON pattern from CLAUDE.md (`Data`
-struct with `core.Ref` for routing; runtime struct without JSON tags;
-`ToJSON` / `loadJSON`). The loader in `conditions/loader.go` routes both
-new refs.
-
-### What the reaction-condition pattern looks like
-
-The four chain-subscribing conditions in dnd5e now cover the four
-load-bearing flavors:
-
-| Condition | Chain | Action |
-|---|---|---|
-| `RagingCondition` | `AttackChain` | Adds damage modifier at `StageFeatures` |
-| `SneakAttackCondition` | `DamageChain` | Marks eligibility + adds dice at `StageFeatures` |
-| `OpportunityAttackCondition` | `MovementChain` | Publishes `ReactionTriggerEvent` for OA prompt |
-| `ShieldSpellCondition` | `PostAttackRollChain` | Publishes `ReactionTriggerEvent` for Shield prompt |
-
-The pattern is: conditions own their predicate and their publish
-behavior; the encounter SDK owns the prompt fan-out and the player-input
-RPC; the host wires the persistence between phases. No condition has to
-know about reactions-as-RPC; it just knows when to publish a trigger.
-
-## combatabilities/Disengage + Step of the Wind — OA suppression (Wave 2.11e)
-
-Wave 2.11e's playable target — rogue/fighter/barbarian/monk playable —
-requires Disengage support so monks can reposition with Step of the Wind
-without taking opportunity attacks. The OA-suppression mechanism was
-already wired (`DisengagingCondition` adds `OAPreventionSources` on
-MovementChain; `OpportunityAttackCondition` respects `IsOAPrevented()`),
-but no production path applied the condition. Wave 2.11e completes both
-production paths.
-
-### combatabilities.Disengage
-
-`rulebooks/dnd5e/combatabilities/disengage.go`. The canonical Disengage
-entry point (full-action via `NewDisengage`, bonus-action via
-`NewBonusDisengage` for rogue's Cunning Action and similar features).
-`Activate` consumes the action/bonus action from the ActionEconomy,
-applies `DisengagingCondition` to the owner on `input.Bus` (so
-MovementChain subscribers add prevention sources during the next move),
-and publishes `DisengageActivatedEvent` for game-server telemetry. The
-condition removes itself automatically on the owner's TurnEnd.
-
-```
-host → Disengage.Activate
-       ↓
-       BaseCombatAbility.Activate() → ActionEconomy.UseAction()
-       ↓
-       conditions.NewDisengagingCondition(owner.GetID()).Apply(ctx, bus)
-       ↓ subscribes to MovementChain + TurnEnd
-       ↓
-       DisengageActivatedTopic.Publish(...)
-       ↓ (telemetry — game server stream consumers)
-       return nil
-```
-
-Before Wave 2.11e, the comment in `combatabilities/disengage.go:91-92`
-said "A DisengagingCondition (to be implemented in a future phase) will
-subscribe to this event and apply the actual mechanical effects" — but
-the condition has always been ready; the gap was that no Activate path
-applied it.
-
-### features.StepOfTheWind — disengage branch
-
-`rulebooks/dnd5e/features/step_of_the_wind.go`. When `Activate` runs with
-`action="disengage"`, the feature now applies `DisengagingCondition` to
-the owner directly (in addition to the existing `StepOfTheWindActivatedEvent`
-publish kept for stream consumers). Per `project_toolkit_as_product`
-framing: rule application belongs toolkit-side; the orchestrator (rpg-api)
-doesn't need to know "Step of the Wind activated" means "apply
-DisengagingCondition."
-
-The `action="dash"` branch keeps event-only behavior. Dash doesn't suppress
-OAs in 5e rules, and the Dash action itself isn't part of Wave 2.11e's
-scope.
-
-The feature applies the condition directly rather than internally calling
-`combatabilities.NewBonusDisengage` — Step of the Wind already has its own
-Ki-cost gating + activation surface, and routing through the combat
-ability would create coupling without DRY payoff. Parallel paths converge
-on the same `DisengagingCondition`.
+An ability or feature whose use gives a status returns the giving as a
+value: `combatabilities.GivingAbility.ActivateGiving` (Dodge, Disengage,
+Help, Hide) and `features.StepOfTheWind.ActivateGiving` return an
+`*actions.EffectProfile` naming the status (`disengaging`, `dodging`, ...),
+and whoever holds statuses gives it. Rage is used from its description:
+`Rage.Activate` refuses, and the resolver builds the status from
+`Rage.Definition`.
 
 ## character/choices/ — service-shaped surface
 
@@ -399,10 +289,10 @@ notes are in `character/choices/CHOICES_SYSTEM.md`.
 
 ## monster/ — runtime, actions, content, and traits
 
-Monster support spans `monster`, `monster/monsters`, and `monstertraits`.
+Monster support spans `monster` and `monster/monsters`.
 Factories author complete `combat/actions.Definition` literals with unique
 content refs. `monster.Load` validates and deep-clones them directly; traits
-remain condition behavior attached by `monstertraits`. The active encounter
+are rulebook statuses (`status.IsMonsterTrait`). The active encounter
 TurnDriver chooses opaque action refs, session selects the exact definition,
 and resolution dispatches by profile arm. The retired `Monster.TakeTurn` and
 runtime action loader are not compatibility paths.
@@ -461,8 +351,8 @@ data, err := char.ToData()
 newChar, err := character.LoadFromData(ctx, data, bus)
 ```
 
-`LoadFromData` reconnects the event bus — conditions and features resubscribe
-their handlers on reconstruct. This is the critical step that makes the
+`LoadFromData` reconnects the event bus — features resubscribe their handlers
+on reconstruct; held statuses are data and are given again by `status.Game.Load`. This is the critical step that makes the
 toolkit stateless from rpg-api's perspective.
 
 ### Two-level action economy as inert data (ADR-0045)
@@ -484,28 +374,16 @@ over two-weapon-fighting priority.
 capacity. `AssembleMartialArtsBonusAttack` produces an explicit inert Unarmed
 Strike definition independent of either occupied hand and does not mark it as
 an off-hand attack, so the normal positive ability modifier remains eligible.
-The existing Martial Arts condition still owns the DEX substitution and damage
+The `martial_arts` status owns the DEX substitution and damage
 die scaling during resolution.
 
-## Activation surface — features Activate, conditions Apply
+## Activation surface — features Activate, statuses answer
 
-Per audit Section 3 Claim 1, the activation surface has **two halves**:
-
-- **Features** implement `core.Action[T]` (Activate / CanActivate). When a player triggers Rage, rpg-api calls into the feature's Activate flow.
-- **Conditions** implement `dnd5eEvents.ConditionBehavior` (`Ref` / Apply / Remove / IsApplied / ToJSON). `Ref` gives live effects canonical identity for status projection; Apply/Remove manage their bus subscriptions and ToJSON remains persistence only.
-
-A feature can both implement Action **and** apply a Condition as part of its
-Activate flow. Rage is the canonical case: `Rage.Activate` (an Action)
-constructs and applies a `RagingCondition` (a ConditionBehavior). The feature
-is "do something now"; the condition is "be present on the bus while
-applied."
-
-This nuance is also covered in `core.md` (the interface definitions) and
-`events.md` (how the condition's subscriptions interact with the chain
-during attack resolution). The split is real and architectural: it lets the
-toolkit's combat resolution stay ignorant of which specific features or
-conditions are active — the chain just publishes, and whichever subscribers
-were Apply'd respond.
+A feature implements `core.Action[T]` (Activate / CanActivate), or is used
+from its description. A status is data and implements nothing: it is
+asked, through `status.Game`, and answers. A feature whose use leaves the
+owner changed for a while gives a status, returned as a value; it never
+attaches anything to a bus.
 
 ## Integration tests
 
@@ -577,9 +455,9 @@ grep -n 'Package encounter' rulebooks/dnd5e/encounter/doc.go
 grep -n 'Package resolution' rulebooks/dnd5e/resolution/doc.go
 grep -n 'Package session' rulebooks/dnd5e/session/doc.go
 
-# Canonical identity and attached-condition contract
+# Canonical identity and what a status is
 grep -n 'ID ID' core/ref.go
-grep -n 'type ConditionBehavior interface' rulebooks/dnd5e/events/events.go
+grep -n 'Status = effects.Status' rulebooks/dnd5e/status/*.go
 
 # Owning module gates
 (cd rulebooks/dnd5e && go test -race ./...)

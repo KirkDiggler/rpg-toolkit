@@ -1,5 +1,5 @@
 <!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 627" role="img" aria-label="A part has a key but no display name; the rulebook names Poisoned in code, and the Asleep site fixture supplies its own name.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 627" role="img" aria-label="A game is the rulebook&#39;s statuses, written in Go, and the world&#39;s list, written in an author&#39;s words; a site names a status by id; an entry compiles when first asked for, and a held one that cannot play loads inert by its reason.">
 <style>
 svg {
   --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
@@ -43,89 +43,82 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 </style>
 <rect class="bg" width="100%" height="100%"/>
 <rect class="band b1" x="10" y="20" width="1240" height="193" rx="14"/>
-<text class="bandt c1" x="30" y="50">A PART HAS A KEY, NOT A DISPLAY NAME</text>
+<text class="bandt c1" x="30" y="50">AN AUTHOR&#39;S WORDS, COMPILED</text>
+<text class="bandp" x="1230" y="50" text-anchor="end">rulebooks/dnd5e/status</text>
 <rect class="band b3" x="10" y="228" width="1240" height="180" rx="14"/>
-<text class="bandt c3" x="30" y="258">A CONDITION THE RULEBOOK NAMES IN CODE</text>
+<text class="bandt c3" x="30" y="258">WHAT A GAME HAS</text>
+<text class="bandp" x="1230" y="258" text-anchor="end">status.Game</text>
 <rect class="band b5" x="14" y="423" width="1232" height="184" rx="14"/>
-<text class="bandt c5" x="34" y="453">A STATUS A SITE NAMES IN ITS CONTENT</text>
-<text class="bandp" x="1226" y="453" text-anchor="end">Asleep test fixture</text>
-<path class="e e1" d="M365 148 C405.5 148,405.5 84,439 84"/>
-<circle class="f1" cx="365" cy="148" r="3.2"/>
-<polygon class="f1" points="446,84 439,80 439,88"/>
-<path class="e e1" d="M832 108 C786.5 108,786.5 84,748 84"/>
-<circle class="f1" cx="832" cy="108" r="3.2"/>
-<polygon class="f1" points="741,84 748,80 748,88"/>
-<path class="e e3 dash" d="M330 292 H388"/>
-<circle class="f3" cx="330" cy="292" r="3.2"/>
-<polygon class="f3" points="395,292 388,288 388,296"/>
-<text class="elab c3" x="346" y="283">uses</text>
-<path class="e e4" d="M365 487 C405.5 487,405.5 487,439 487"/>
-<circle class="f4" cx="365" cy="487" r="3.2"/>
-<polygon class="f4" points="446,487 439,483 439,491"/>
-<path class="e e4" d="M741 487 C786.5 487,786.5 487,825 487"/>
-<circle class="f4" cx="741" cy="487" r="3.2"/>
-<polygon class="f4" points="832,487 825,483 825,491"/>
-<rect class="bx" x="30" y="70" width="335" height="116" rx="6"/>
+<text class="bandt c5" x="34" y="453">A HELD STATUS THAT CANNOT PLAY</text>
+<path class="e e1" d="M365 84 C392.5 84,392.5 84,413 84"/>
+<circle class="f1" cx="365" cy="84" r="3.2"/>
+<polygon class="f1" points="420,84 413,80 413,88"/>
+<path class="e e3" d="M590 292 C615 292,615 292,633 292"/>
+<circle class="f3" cx="590" cy="292" r="3.2"/>
+<polygon class="f3" points="640,292 633,288 633,296"/>
+<path class="e e3" d="M365 487 C405.5 487,405.5 487,439 487"/>
+<circle class="f3" cx="365" cy="487" r="3.2"/>
+<polygon class="f3" points="446,487 439,483 439,491"/>
+<rect class="bx" x="30" y="70" width="335" height="96" rx="6"/>
 <path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H359 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="42" y="89">effects.PartDeclaration</text>
-<text class="fn" x="42" y="112">Key</text><text class="ft" x="132" y="112">string</text>
+<text class="ttl" x="42" y="89">status.CompileInput</text>
+<text class="fn" x="42" y="112">ID</text><text class="ft" x="132" y="112">string</text>
 <line class="sep" x1="30" y1="118" x2="365" y2="118"/>
-<text class="fn" x="42" y="132">Kind</text><text class="ft" x="132" y="132">generic.KindName</text>
+<text class="fn" x="42" y="132">Status</text><text class="ft" x="132" y="132">json.RawMessage</text>
 <line class="sep" x1="30" y1="138" x2="365" y2="138"/>
-<text class="fn" x="42" y="152">Params</text><text class="ft" x="132" y="152">json.RawMessage</text>
-<line class="sep" x1="30" y1="158" x2="365" y2="158"/>
-<text class="fn" x="42" y="172">OnTerminal</text><text class="ft" x="132" y="172">generic.EndScope</text>
-<rect class="bx" x="446" y="70" width="295" height="116" rx="6"/>
-<path class="hd h1" d="M446 98 V76 a6 6 0 0 1 6 -6 H735 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="458" y="89">effects.Taken string</text>
-<text class="fn" x="458" y="112">TakenAct</text><text class="ft" x="571" y="112">&#34;act&#34;</text>
-<line class="sep" x1="446" y1="118" x2="741" y2="118"/>
-<text class="fn" x="458" y="132">TakenMove</text><text class="ft" x="571" y="132">&#34;move&#34;</text>
-<line class="sep" x1="446" y1="138" x2="741" y2="138"/>
-<text class="fn" x="458" y="152">TakenSpeak</text><text class="ft" x="571" y="152">&#34;speak&#34;</text>
-<line class="sep" x1="446" y1="158" x2="741" y2="158"/>
-<text class="fn" x="458" y="172">TakenNotice</text><text class="ft" x="571" y="172">&#34;notice&#34;</text>
-<rect class="bx" x="832" y="70" width="398" height="56" rx="6"/>
+<text class="fn" x="42" y="152">Until</text><text class="ft" x="132" y="152">*Until</text>
+<rect class="bx" x="420" y="70" width="340" height="116" rx="6"/>
+<path class="hd h1" d="M420 98 V76 a6 6 0 0 1 6 -6 H754 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="432" y="89">status.CompileStatusOutput</text>
+<text class="fn" x="432" y="112">Name</text><text class="ft" x="522" y="112">string</text>
+<line class="sep" x1="420" y1="118" x2="760" y2="118"/>
+<text class="fn" x="432" y="132">Status</text><text class="ft" x="522" y="132">json.RawMessage</text>
+<line class="sep" x1="420" y1="138" x2="760" y2="138"/>
+<text class="fn" x="432" y="152">KeeperID</text><text class="ft" x="522" y="152">string</text>
+<line class="sep" x1="420" y1="158" x2="760" y2="158"/>
+<text class="fn" x="432" y="172">Statuses</text><text class="ft" x="522" y="172">map[string]json.RawMessage</text>
+<rect class="bx" x="832" y="70" width="398" height="96" rx="6"/>
 <path class="hd h1" d="M832 98 V76 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="844" y="89">conditions.TakenAwayOutput</text>
-<text class="fn" x="844" y="112">Taken</text><text class="ft" x="934" y="112">[]dndfx.Taken</text>
-<rect class="bx" x="30" y="278" width="300" height="56" rx="6"/>
-<path class="hd h3" d="M30 306 V284 a6 6 0 0 1 6 -6 H324 a6 6 0 0 1 6 6 V306 Z"/>
-<text class="ttl" x="42" y="297">conditions.Display: Poisoned</text>
-<text class="values" x="318" y="297" text-anchor="end">values</text>
-<text class="fn" x="42" y="320">Name</text><text class="ft" x="124" y="320">Poisoned</text>
-<rect class="bx note" x="395" y="278" width="373" height="96" rx="6"/>
-<path class="hd h3" d="M395 306 V284 a6 6 0 0 1 6 -6 H762 a6 6 0 0 1 6 6 V306 Z"/>
-<text class="ttl note" x="407" y="297">poisonedParts</text>
-<text class="fn" x="407" y="320">attacks</text><text class="ft" x="503" y="320">holder&#39;s attacks: disadvantage</text>
-<line class="sep" x1="395" y1="326" x2="768" y2="326"/>
-<text class="fn" x="407" y="340">checks</text><text class="ft" x="503" y="340">ability checks: disadvantage</text>
-<line class="sep" x1="395" y1="346" x2="768" y2="346"/>
-<text class="fn" x="407" y="360">cure</text><text class="ft" x="503" y="360">ends when given antidote</text>
-<rect class="bx note" x="840" y="278" width="390" height="56" rx="6"/>
-<path class="hd h9" d="M840 306 V284 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V306 Z"/>
-<text class="ttl note" x="852" y="297">Reserved ref, no registered condition</text>
-<text class="fn" x="852" y="320">ID</text><text class="ft" x="937" y="320">incapacitated</text>
-<circle class="flagc" cx="1216" cy="316" r="8.5"/><text class="flagt" x="1216" y="320">1</text>
-<rect class="bx note" x="30" y="473" width="335" height="116" rx="6"/>
+<text class="ttl" x="844" y="89">status.Authored</text>
+<text class="fn" x="844" y="112">ID</text><text class="ft" x="934" y="112">string</text>
+<line class="sep" x1="832" y1="118" x2="1230" y2="118"/>
+<text class="fn" x="844" y="132">Status</text><text class="ft" x="934" y="132">json.RawMessage</text>
+<line class="sep" x1="832" y1="138" x2="1230" y2="138"/>
+<text class="fn" x="844" y="152">At</text><text class="ft" x="934" y="152">string</text>
+<rect class="bx note" x="30" y="278" width="560" height="96" rx="6"/>
+<path class="hd h3" d="M30 306 V284 a6 6 0 0 1 6 -6 H584 a6 6 0 0 1 6 6 V306 Z"/>
+<text class="ttl note" x="42" y="297">status.Game</text>
+<text class="fn" x="42" y="320">the rulebook</text><text class="ft" x="182" y="320">Go values, read once: RulebookGame()</text>
+<line class="sep" x1="30" y1="326" x2="590" y2="326"/>
+<text class="fn" x="42" y="340">the world&#39;s list</text><text class="ft" x="182" y="340">author&#39;s words by id: WithWorld(words)</text>
+<line class="sep" x1="30" y1="346" x2="590" y2="346"/>
+<text class="fn" x="42" y="360">a site</text><text class="ft" x="182" y="360">names a status by id; owns none</text>
+<rect class="bx note" x="640" y="278" width="590" height="96" rx="6"/>
+<path class="hd h3" d="M640 306 V284 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V306 Z"/>
+<text class="ttl note" x="652" y="297">Asked of a game</text>
+<text class="fn" x="652" y="320">Has</text><text class="ft" x="722" y="320">the rulebook&#39;s or the list&#39;s; a broken entry is had</text>
+<line class="sep" x1="640" y1="326" x2="1230" y2="326"/>
+<text class="fn" x="652" y="340">Give</text><text class="ft" x="722" y="340">fills the holes; refuses in words</text>
+<line class="sep" x1="640" y1="346" x2="1230" y2="346"/>
+<text class="fn" x="652" y="360">Load</text><text class="ft" x="722" y="360">gives a saved status again; one that cannot play is inert</text>
+<rect class="bx" x="30" y="473" width="335" height="116" rx="6"/>
 <path class="hd h5" d="M30 501 V479 a6 6 0 0 1 6 -6 H359 a6 6 0 0 1 6 6 V501 Z"/>
-<text class="ttl note" x="42" y="492">asleepStatus: site fixture</text>
-<text class="fn" x="42" y="515">name</text><text class="ft" x="150" y="515">Asleep</text>
+<text class="ttl" x="42" y="492">status.InertReason string</text>
+<text class="fn" x="42" y="515">InertGone</text><text class="ft" x="162" y="515">&#34;gone&#34;</text>
 <line class="sep" x1="30" y1="521" x2="365" y2="521"/>
-<text class="fn" x="42" y="535">changes</text><text class="ft" x="150" y="535">cannot: [act, speak]</text>
+<text class="fn" x="42" y="535">InertBroken</text><text class="ft" x="162" y="535">&#34;broken&#34;</text>
 <line class="sep" x1="30" y1="541" x2="365" y2="541"/>
-<text class="fn" x="42" y="555">maintenance</text><text class="ft" x="150" y="555">ends_on: run</text>
+<text class="fn" x="42" y="555">InertChanged</text><text class="ft" x="162" y="555">&#34;changed&#34;</text>
 <line class="sep" x1="30" y1="561" x2="365" y2="561"/>
-<text class="fn" x="42" y="575">again</text><text class="ft" x="150" y="575">ignored</text>
-<rect class="bx" x="446" y="473" width="295" height="56" rx="6"/>
-<path class="hd h5" d="M446 501 V479 a6 6 0 0 1 6 -6 H735 a6 6 0 0 1 6 6 V501 Z"/>
-<text class="ttl" x="458" y="492">status.CompileOutput</text>
-<text class="values" x="729" y="492" text-anchor="end">values</text>
-<text class="fn" x="458" y="515">Name</text><text class="ft" x="553" y="515">Asleep</text>
-<rect class="bx" x="832" y="473" width="398" height="76" rx="6"/>
-<path class="hd h5" d="M832 501 V479 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V501 Z"/>
-<text class="ttl" x="844" y="492">session.CannotActError</text>
-<text class="fn" x="844" y="515">Member</text><text class="ft" x="939" y="515">string</text>
-<line class="sep" x1="832" y1="521" x2="1230" y2="521"/>
-<text class="fn" x="844" y="535">HeldBy</text><text class="ft" x="939" y="535">[]string</text>
+<text class="fn" x="42" y="575">InertClash</text><text class="ft" x="162" y="575">&#34;clash&#34;</text>
+<rect class="bx note" x="446" y="473" width="784" height="116" rx="6"/>
+<path class="hd h5" d="M446 501 V479 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V501 Z"/>
+<text class="ttl note" x="458" y="492">What each reason means</text>
+<text class="fn" x="458" y="515">gone</text><text class="ft" x="553" y="515">its id is on neither the rulebook nor the list</text>
+<line class="sep" x1="446" y1="521" x2="1230" y2="521"/>
+<text class="fn" x="458" y="535">broken</text><text class="ft" x="553" y="535">its entry is on the list and does not compile (ErrBroken at a giving)</text>
+<line class="sep" x1="446" y1="541" x2="1230" y2="541"/>
+<text class="fn" x="458" y="555">changed</text><text class="ft" x="553" y="555">it compiles, and no longer fits what was saved</text>
+<line class="sep" x1="446" y1="561" x2="1230" y2="561"/>
+<text class="fn" x="458" y="575">clash</text><text class="ft" x="553" y="575">the rulebook now has its name</text>
 </svg>

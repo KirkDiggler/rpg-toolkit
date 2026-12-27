@@ -14,19 +14,18 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 type monsterHeldRaiseSuite struct {
 	suite.Suite
-	ctx context.Context
-	bus events.EventBus
-	m   *monster.Monster
+	ctx  context.Context
+	bus  events.EventBus
+	game *status.Game
+	m    *monster.Monster
 }
 
 func TestMonsterHeldRaiseSuite(t *testing.T) { suite.Run(t, new(monsterHeldRaiseSuite)) }
@@ -34,36 +33,46 @@ func TestMonsterHeldRaiseSuite(t *testing.T) { suite.Run(t, new(monsterHeldRaise
 func (s *monsterHeldRaiseSuite) SetupTest() {
 	s.ctx = context.Background()
 	s.bus = events.NewEventBus()
+	world := map[string]json.RawMessage{
+		"held": json.RawMessage(`{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`),
+	}
+	for _, amount := range []string{"2", "3", "5"} {
+		world["feast-"+amount] = json.RawMessage(`{"name":"Feasted","changes":[{"max_hit_points":` + amount + `}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`)
+	}
+	game, err := status.RulebookGame().WithWorld(world)
+	s.Require().NoError(err)
+	s.game = game
 	m, err := monster.Load(s.ctx, &monster.Data{ID: "ogre-1", Name: "Ogre", HitPoints: 20, MaxHitPoints: 20, ArmorClass: 11})
 	s.Require().NoError(err)
 	s.Require().NoError(m.SheetKeeper().Apply(s.ctx, s.bus))
+	m.ReadStatusesIn(game)
 	s.m = m
 }
 
-// raise gives the monster a recipient half holding one hit point maximum part.
+// give hands the monster the site's status id, linked to application.
+func (s *monsterHeldRaiseSuite) give(application, id string) {
+	given, err := s.game.Give(&status.GiveInput{ID: id, With: map[string]any{status.GiverHole: "cook"}})
+	s.Require().NoError(err)
+	given.Status.Link = application
+	held, err := status.ToData(given.Status)
+	s.Require().NoError(err)
+	s.m.SetStatuses(append(s.m.Statuses(), held))
+}
+
+// raise gives the monster a status raising its hit point maximum by amount.
 func (s *monsterHeldRaiseSuite) raise(application string, amount string) {
-	config := json.RawMessage(`{"application_id":"` + application + `","address_source_id":"` + application + `","role":"recipient",` +
-		`"bindings":{"name":"Feasted","owner":{"member_id":"cook","condition_ref":"` + refs.Conditions.LinkedEffects().String() + `","source_id":"` + application + `"},` +
-		`"member_key":"ogre-1","parts":[{"key":"feast","kind":"hit_point_maximum","on_terminal":"part","amount":{"fixed":` + amount + `}}]}}`)
-	made, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{Ref: refs.Conditions.LinkedEffects().String(), MemberID: "ogre-1",
-		Origin: &dnd5eEvents.ConditionOrigin{Ref: *refs.Conditions.LinkedEffects(), EntityID: "cook"}, Config: config})
-	s.Require().NoError(err)
-	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(s.bus).Publish(s.ctx,
-		dnd5eEvents.ConditionAppliedEvent{Target: s.m, Condition: made.Condition}))
+	s.give(application, "feast-"+amount)
 }
 
+// end takes away the status application gave, as the courier ends it.
 func (s *monsterHeldRaiseSuite) end(application string) {
-	s.Require().NoError(dnd5eEvents.ConditionRemovedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.ConditionRemovedEvent{
-		MemberID: "ogre-1", ConditionRef: refs.Conditions.LinkedEffects().String(), SourceID: application, ApplicationID: application, Reason: "run_ended"}))
-}
-
-// reload saves the monster and loads it onto a fresh bus the way a host does.
-func (s *monsterHeldRaiseSuite) reload() {
-	m, err := monstertraits.LoadMonster(s.ctx, s.m.ToData())
-	s.Require().NoError(err)
-	s.bus = events.NewEventBus()
-	s.Require().NoError(monstertraits.AttachMonster(s.ctx, m, s.bus, nil))
-	s.m = m
+	var kept []status.Data
+	for _, held := range s.m.Statuses() {
+		if held.Link != application {
+			kept = append(kept, held)
+		}
+	}
+	s.m.SetStatuses(kept)
 }
 
 func (s *monsterHeldRaiseSuite) heal(amount int) {
@@ -100,9 +109,6 @@ func (s *monsterHeldRaiseSuite) TestEndingARaiseCapsCurrentAndKeepsTheBase() {
 	s.raise("application:stew", "3")
 	s.heal(5)
 	s.Require().Equal(25, s.m.HP())
-	s.reload()
-	s.Require().False(s.m.IsDirty(), "a freshly loaded sheet is clean, so the mark below is the removal's")
-
 	s.end("application:stew")
 	s.Equal(22, s.m.GetMaxHitPoints(), "the other raise is still held")
 	s.Equal(22, s.m.HP(), "current is capped at the new maximum")
@@ -110,19 +116,13 @@ func (s *monsterHeldRaiseSuite) TestEndingARaiseCapsCurrentAndKeepsTheBase() {
 	s.Equal(20, s.m.ToData().MaxHitPoints, "the base is unchanged")
 }
 
-// Catches a save that writes the effective maximum as the base, or a load
-// that drops the raise.
-func (s *monsterHeldRaiseSuite) TestSaveAndReloadKeepTheBaseAndTheRaise() {
+// Catches a save that writes the effective maximum as the base.
+func (s *monsterHeldRaiseSuite) TestSaveKeepsTheBase() {
 	s.raise("application:feast", "2")
 	s.heal(2)
 	data := s.m.ToData()
 	s.Equal(20, data.MaxHitPoints, "the stored number is the base")
 	s.Equal(22, data.HitPoints)
-
-	s.reload()
-	s.Equal(22, s.m.GetMaxHitPoints(), "the raise is read again from the held condition")
-	s.Equal(22, s.m.HP())
-	s.Equal(20, s.m.ToData().MaxHitPoints)
 }
 
 // Catches a monster's Initiative that skips the rule, reads the wrong ability,
@@ -133,7 +133,7 @@ func (s *monsterHeldRaiseSuite) TestInitiativeAddsDexterityByRule() {
 	s.Require().NoError(err)
 	out, err := quick.Initiative()
 	s.Require().NoError(err)
-	s.Equal([]conditions.InitiativeContribution{{Ref: &core.Ref{Module: "dnd5e", Type: "rules", ID: "dexterity-initiative"}, Source: "Dexterity", Amount: 2}}, out.Contributions)
+	s.Equal([]status.InitiativeContribution{{Ref: &core.Ref{Module: "dnd5e", Type: "rules", ID: "dexterity-initiative"}, Source: "Dexterity", Amount: 2}}, out.Contributions)
 
 	blank, err := s.m.Initiative()
 	s.Require().NoError(err)

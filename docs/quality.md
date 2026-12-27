@@ -170,7 +170,11 @@ extension point.
 Remaining gap: no test for simultaneous multi-combatant AC resolution
 under conditions.
 
-### rulebooks/dnd5e/conditions — B+ (Wave 2.11d, was rolled into rulebooks/dnd5e B+)
+### rulebooks/dnd5e/conditions — retired (#3136)
+
+The package was deleted: every condition is a status in
+`rulebooks/dnd5e/status/`. The grade below is the package's record as it was.
+
 
 Broken out as its own grade now that Wave 2.11d ships the second pair of
 chain-subscribing reaction conditions and the JSON round-trip pattern is
@@ -299,7 +303,7 @@ implementation of visibility outside the module that owns perception. Same for
 | Grade | Modules |
 |---|---|
 | A / A- | core, rpgerr, dice, rulebooks/dnd5e/customization, rulebooks/dnd5e/combat |
-| B+ | game, events, mechanics/resources, tools/spatial, rulebooks/dnd5e, rulebooks/dnd5e/conditions |
+| B+ | game, events, mechanics/resources, tools/spatial, rulebooks/dnd5e |
 
 Wave 2.11d moves: `rulebooks/dnd5e/combat` A- → A (AttackContext-as-pure-data +
 PostAttackRollChain), `rulebooks/dnd5e/conditions` broken out as own

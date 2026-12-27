@@ -7,19 +7,16 @@ import (
 	"context"
 	"testing"
 
-	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
+	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -476,46 +473,6 @@ func (s *CharacterAttackTestSuite) TestOffHandAttackEligibilityRejectsAShield() 
 	s.False(CanMakeOffHandAttack(s.load(data)))
 }
 
-func (s *CharacterAttackTestSuite) TestMartialArtsBonusAttackIsUnarmedWhateverTheHandsHold() {
-	const id = "armed-martial-artist"
-	data := s.heroSheet(
-		[]proficiencies.Weapon{proficiencies.WeaponSimple, proficiencies.WeaponMartial},
-		map[InventorySlot]string{
-			SlotMainHand: string(weapons.Quarterstaff),
-			SlotOffHand:  string(weapons.Scimitar),
-		},
-	)
-	data.ID = id
-	data.ClassID = classes.Monk
-	martialArts, err := conditions.NewMartialArtsCondition(conditions.MartialArtsInput{
-		MemberID: id,
-	}).ToJSON()
-	s.Require().NoError(err)
-	data.Conditions = append(data.Conditions, martialArts)
-	monk := s.load(data)
-
-	cost, err := CostOfMartialArtsBonusAttack(monk)
-	s.Require().NoError(err)
-	s.Require().NoError(cost.Validate())
-	s.Equal(map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1}, cost.Slots)
-	s.Equal(map[combat.CapacityType]int{combat.CapacityMartialArtsBonusAttack: 1}, cost.Capacity)
-
-	definition, err := AssembleMartialArtsBonusAttack(
-		monk, &AssembleMartialArtsBonusAttackInput{Cost: cost},
-	)
-
-	s.Require().NoError(err)
-	s.Equal(*refs.Weapons.UnarmedStrike(), definition.Ref)
-	s.Equal("Unarmed Strike", definition.Name)
-	s.Equal(cost, definition.Cost)
-	s.Require().NotNil(definition.Attack)
-	s.Equal(refs.Weapons.UnarmedStrike(), definition.Attack.Weapon.Ref)
-	s.False(definition.Attack.IsOffHandAttack,
-		"Martial Arts is unarmed, not a two-weapon attack that drops the positive modifier")
-	s.Equal([]damage.Property{damage.AddsAttackAbilityModifier}, definition.Attack.Damage[0].Properties)
-	s.Require().NoError(definition.Validate())
-}
-
 func (s *CharacterAttackTestSuite) TestMartialArtsBonusAttackRevalidatesTheFeature() {
 	data := s.heroSheet(
 		[]proficiencies.Weapon{proficiencies.WeaponSimple},
@@ -612,97 +569,4 @@ func (s *CharacterAttackTestSuite) TestCostOfSwing_AlreadyBankedAttackCostsOnlyC
 	s.Equal(1, profile.Capacity[combat.CapacityAttack])
 	s.Empty(profile.Slots)
 	s.Empty(profile.Grants)
-}
-
-func (s *CharacterAttackTestSuite) TestShillelaghBindingSurvivesReloadButNotReleaseOrRecast() {
-	data := s.heroSheet([]proficiencies.Weapon{proficiencies.WeaponSimple}, map[InventorySlot]string{SlotMainHand: string(weapons.Club), SlotOffHand: string(weapons.Club)})
-	data.AbilityScores[abilities.WIS] = 18
-	c := s.load(data)
-	bus := events.NewEventBus()
-	s.Require().NoError(c.SheetKeeper().Apply(s.ctx, bus))
-	cast := func(slot InventorySlot) {
-		condition, err := conditions.NewShillelaghCondition(c.id, conditions.ShillelaghConfig{Weapons: []conditions.HeldWeapon{{Slot: string(slot), ItemID: string(weapons.Club)}}, WeaponSlot: string(slot), Ability: abilities.WIS})
-		s.Require().NoError(err)
-		s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(s.ctx, dnd5eEvents.ConditionAppliedEvent{Target: c, Condition: condition}))
-	}
-	cast(SlotMainHand)
-	attack, err := AssembleAttack(c, &AssembleAttackInput{Slot: SlotMainHand})
-	s.Require().NoError(err)
-	s.Equal("1d8", attack.Attack.Damage[0].Dice)
-	other, err := AssembleAttack(c, &AssembleAttackInput{Slot: SlotOffHand})
-	s.Require().NoError(err)
-	s.Equal("1d4", other.Attack.Damage[0].Dice)
-	reloaded := s.load(mustToData(s.T(), c))
-	attack, err = AssembleAttack(reloaded, &AssembleAttackInput{Slot: SlotMainHand})
-	s.Require().NoError(err)
-	s.Equal("1d8", attack.Attack.Damage[0].Dice)
-	cast(SlotOffHand)
-	s.Require().Equal(1, heldCount(c.conditions, refs.Conditions.Shillelagh().String()),
-		"a recast replaces the binding rather than stacking a second")
-	attack, err = AssembleAttack(c, &AssembleAttackInput{Slot: SlotMainHand})
-	s.Require().NoError(err)
-	s.Equal("1d4", attack.Attack.Damage[0].Dice)
-	s.Require().NoError(c.UnequipItem(SlotOffHand))
-	s.Empty(c.conditions)
-	s.Require().NoError(c.EquipItem(SlotOffHand, string(weapons.Club)))
-	other, err = AssembleAttack(c, &AssembleAttackInput{Slot: SlotOffHand})
-	s.Require().NoError(err)
-	s.Equal("1d4", other.Attack.Damage[0].Dice)
-	s.Require().NoError(reloaded.UnequipItem(SlotMainHand))
-	s.Empty(reloaded.conditions, "pure loaded sheets also lose the enchantment immediately")
-}
-
-func (s *CharacterAttackTestSuite) TestShillelaghFollowsDirectTransferOfOneOwnedWeapon() {
-	c := s.load(s.heroSheet([]proficiencies.Weapon{proficiencies.WeaponSimple}, map[InventorySlot]string{SlotMainHand: string(weapons.Club)}))
-	condition, err := conditions.NewShillelaghCondition(c.id, conditions.ShillelaghConfig{Weapons: []conditions.HeldWeapon{{Slot: string(SlotMainHand), ItemID: string(weapons.Club)}}, WeaponSlot: string(SlotMainHand), Ability: abilities.WIS})
-	s.Require().NoError(err)
-	s.Require().NoError(c.addCondition(condition))
-	s.Require().NoError(c.EquipItem(SlotOffHand, string(weapons.Club)))
-	s.Equal(string(SlotOffHand), condition.Weapon.Slot)
-	attack, err := AssembleAttack(c, &AssembleAttackInput{Slot: SlotOffHand})
-	s.Require().NoError(err)
-	s.Equal("1d8", attack.Attack.Damage[0].Dice)
-	s.Require().NoError(c.UnequipItem(SlotOffHand))
-	s.Empty(c.conditions)
-}
-
-// TestAssembleAttack_CompetingOffersFailClosed: a monk holding a Shillelagh
-// club gets two offers for one swing — Martial Arts (the club is a monk
-// weapon) and Shillelagh. R22 makes the pick the player's, so with no pick the
-// assembly refuses instead of letting sheet order choose a die.
-func (s *CharacterAttackTestSuite) TestAssembleAttack_CompetingOffersFailClosed() {
-	data := s.heroSheet(
-		[]proficiencies.Weapon{proficiencies.WeaponSimple},
-		map[InventorySlot]string{SlotMainHand: string(weapons.Club)},
-	)
-	data.ClassID = classes.Monk
-	monk := s.load(data)
-	martialArts := conditions.NewMartialArtsCondition(conditions.MartialArtsInput{MemberID: monk.id})
-	shillelagh, err := conditions.NewShillelaghCondition(monk.id, conditions.ShillelaghConfig{
-		Weapons:    []conditions.HeldWeapon{{Slot: string(SlotMainHand), ItemID: string(weapons.Club)}},
-		WeaponSlot: string(SlotMainHand),
-		Ability:    abilities.WIS,
-	})
-	s.Require().NoError(err)
-
-	s.Run("one offer assembles", func() {
-		s.Require().NoError(monk.addCondition(shillelagh))
-		attack, err := AssembleAttack(monk, s.mainHand())
-		s.Require().NoError(err)
-		s.Equal("1d8", attack.Attack.Damage[0].Dice)
-	})
-
-	s.Run("two offers refuse whatever their order", func() {
-		s.Require().NoError(monk.addCondition(martialArts))
-		_, err := AssembleAttack(monk, s.mainHand())
-		s.Require().Error(err)
-		s.Equal(rpgerr.CodeConflictingState, rpgerr.GetCode(err))
-		s.ErrorIs(err, ErrConflictingOffers)
-		s.Contains(err.Error(), refs.Conditions.MartialArts().String())
-		s.Contains(err.Error(), refs.Conditions.Shillelagh().String())
-
-		monk.conditions[0], monk.conditions[1] = monk.conditions[1], monk.conditions[0]
-		_, err = AssembleAttack(monk, s.mainHand())
-		s.Require().ErrorIs(err, ErrConflictingOffers)
-	})
 }

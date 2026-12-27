@@ -186,11 +186,11 @@ func (s *ComposableDamageTestSuite) installTypeSpecificDefenses(featurePresentAt
 					source := dnd5eEvents.RollSource{Ref: syntheticDefensesRef, Name: "Synthetic Type Defenses", SourceID: "defender-1"}
 					event.Multipliers = append(event.Multipliers,
 						dnd5eEvents.DamageMultiplier{
-							Category: dnd5eEvents.DamageSourceCondition, Source: source,
+							Category: dnd5eEvents.DamageSourceStatus, Source: source,
 							DamageType: damage.Slashing, Factor: dnd5eEvents.DamageFactorVulnerability,
 						},
 						dnd5eEvents.DamageMultiplier{
-							Category: dnd5eEvents.DamageSourceCondition, Source: source,
+							Category: dnd5eEvents.DamageSourceStatus, Source: source,
 							DamageType: damage.Necrotic, Factor: dnd5eEvents.DamageFactorResistance,
 						},
 					)

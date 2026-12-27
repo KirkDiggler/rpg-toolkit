@@ -39,7 +39,8 @@ func TestHealingSpellsUseLoadedClassAbilityAndLifeDomain(t *testing.T) {
 			}
 			require.Equal(t, tc.amounts, amounts)
 			require.Nil(t, definition.Cast.Save)
-			require.Empty(t, definition.Cast.Maintenance)
+			require.Nil(t, definition.Cast.Concentrating)
+			require.Nil(t, definition.Cast.Lasting)
 			clone := definition.Clone()
 			clone.Cast.Healing.Modifiers[0].Source.Ref.ID = "changed"
 			clone.Cast.HealingExcludes[0] = "changed"

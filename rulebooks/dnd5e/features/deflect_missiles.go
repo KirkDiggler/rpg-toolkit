@@ -9,7 +9,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -33,7 +32,6 @@ type DeflectMissiles struct {
 	id          string
 	name        string
 	characterID string
-	bus         events.EventBus
 }
 
 // DeflectMissilesData is the JSON structure for persisting Deflect Missiles
@@ -81,29 +79,6 @@ func (d *DeflectMissiles) GetID() string {
 // GetType implements core.Entity
 func (d *DeflectMissiles) GetType() core.EntityType {
 	return EntityTypeFeature
-}
-
-// IsApplied implements events.BusEffect
-func (d *DeflectMissiles) IsApplied() bool {
-	return d.bus != nil
-}
-
-// Apply implements events.BusEffect. Deflect Missiles subscribes to nothing:
-// the reduction is the monk's reaction, taken through Activate, not a passive
-// answer to every hit — a subscriber has no owner to ask for the monk level
-// and Dexterity modifier the reduction is made of.
-func (d *DeflectMissiles) Apply(_ context.Context, bus events.EventBus) error {
-	if d.IsApplied() {
-		return rpgerr.New(rpgerr.CodeAlreadyExists, "deflect missiles already applied")
-	}
-	d.bus = bus
-	return nil
-}
-
-// Remove implements events.BusEffect
-func (d *DeflectMissiles) Remove(_ context.Context, _ events.EventBus) error {
-	d.bus = nil
-	return nil
 }
 
 // CanActivate implements core.Action[FeatureInput]. The deflection is refused

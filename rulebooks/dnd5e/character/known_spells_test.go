@@ -390,7 +390,7 @@ func (s *KnownSpellsSuite) TestASheetNamingSomethingUnreadableIsRefused() {
 	s.Require().Error(err)
 
 	data = s.knownSheet()
-	data.KnownSpells = []string{refs.Conditions.Inspired().String()}
+	data.KnownSpells = []string{refs.Statuses.Inspired().String()}
 	_, err = Load(context.Background(), data)
 	s.Require().ErrorContains(err, "not a spell ref")
 }

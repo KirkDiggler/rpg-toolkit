@@ -46,10 +46,10 @@ func NewWolf(id string) *monster.Monster {
 			Delivery:    combatActions.AttackDelivery{Melee: &combatActions.MeleeDelivery{ReachFeet: 5}},
 			AttackBonus: 4,
 			Damage:      []damage.Damage{{Dice: "2d4", Type: damage.Piercing, FlatBonus: 2}},
-			OnHit: []combatActions.ConditionApplication{{
-				Ref:  *refs.Conditions.Prone(),
-				Save: saves.NewSaveGate(abilities.STR, 11),
-			}},
+			// On a hit the target makes the save; a failure gives it prone,
+			// the bite's giver the wolf.
+			OnHitStatuses: []combatActions.StatusGiving{{ID: "prone"}},
+			OnHitSave:     saves.NewSaveGate(abilities.STR, 11),
 		},
 	})
 

@@ -40,13 +40,6 @@ type checkedContribution struct {
 	size        int
 }
 
-// ValidateContributions validates a complete selected description list without
-// rolling it. Operation owners use it before starting any related RNG.
-func ValidateContributions(contributions []dnd5eEvents.DiceContribution) error {
-	_, err := checkContributions(contributions)
-	return err
-}
-
 // ResolveContributions validates every description before rolling any of them,
 // then rolls each contribution exactly once and preserves positive physical
 // faces separately from its subtractive operator.

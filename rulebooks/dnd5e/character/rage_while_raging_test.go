@@ -5,15 +5,11 @@ package character
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
@@ -35,7 +31,6 @@ func (s *RageWhileRagingSuite) SetupTest() { s.ctx = context.Background() }
 // with two bonus actions so the second activation is refused by Rage alone.
 func (s *RageWhileRagingSuite) barbarian() *Character {
 	data := fullSheet(&s.Suite)
-	data.Conditions = nil
 	data.ActionEconomy.BonusActionsRemaining = 2
 	s.bus = events.NewEventBus()
 	char, err := LoadFromData(s.ctx, data, s.bus)
@@ -45,8 +40,8 @@ func (s *RageWhileRagingSuite) barbarian() *Character {
 
 func (s *RageWhileRagingSuite) ragingCount(char *Character) int {
 	count := 0
-	for _, condition := range char.GetConditions() {
-		if condition.Ref().String() == refs.Conditions.Raging().String() {
+	for _, held := range char.Statuses() {
+		if held.ID == "raging" {
 			count++
 		}
 	}
@@ -75,45 +70,9 @@ func (s *RageWhileRagingSuite) TestActivatingRageWhileRagingIsRefused() {
 
 	s.Require().Error(second)
 	s.Contains(second.Error(), "already raging")
-	s.Equal(1, s.ragingCount(char), "one Raging condition on the sheet")
+	s.Equal(1, s.ragingCount(char), "one raging status on the sheet")
 	s.Equal(charges, char.GetResource(resources.RageCharges).Current(), "no charge spent")
 	s.Equal(bonus, char.GetActionEconomy().BonusActionsRemaining, "no bonus action spent")
-}
-
-func (s *RageWhileRagingSuite) TestNativeFirstTurnIsSavedThroughTheSharedCreator() {
-	char := s.barbarian()
-	before := char.GetResource(resources.RageCharges).Current()
-	s.Require().NoError(useRageFromItsDescription(s.ctx, s.T(), char, s.bus))
-	s.Equal(before-1, char.GetResource(resources.RageCharges).Current())
-	data, err := char.ToData()
-	s.Require().NoError(err)
-	loaded, err := Load(s.ctx, data)
-	s.Require().NoError(err)
-	s.False(loaded.IsDirty())
-	bus := events.NewEventBus()
-	s.Require().NoError(Attach(s.ctx, loaded, bus))
-	s.Require().NoError(dndevents.TurnEndTopic.On(bus).Publish(s.ctx, dndevents.TurnEndEvent{SubjectID: loaded.GetID(), Round: 4}))
-	s.True(loaded.IsDirty(), "the first nonterminal state transition must reach native persistence")
-	stored, err := loaded.ToData()
-	s.Require().NoError(err)
-	again, err := Load(s.ctx, stored)
-	s.Require().NoError(err)
-	s.Equal(before-1, again.GetResource(resources.RageCharges).Current(), "reload never refills the class pool")
-	found := false
-	for _, condition := range again.GetConditions() {
-		if condition.Ref().String() != refs.Conditions.Raging().String() {
-			continue
-		}
-		raw, err := condition.ToJSON()
-		s.Require().NoError(err)
-		var saved conditions.ComposedData
-		s.Require().NoError(json.Unmarshal(raw, &saved))
-		s.Equal("raging", saved.Runtime.State)
-		s.Equal(float64(1), saved.Runtime.Bag["turns_active"])
-		s.Equal(again.GetID(), saved.Origin.EntityID)
-		found = true
-	}
-	s.True(found)
 }
 
 func (s *RageWhileRagingSuite) TestRageReadsUnavailableWhileRaging() {
@@ -126,30 +85,4 @@ func (s *RageWhileRagingSuite) TestRageReadsUnavailableWhileRaging() {
 	s.False(rage.CanUse, "Rage is not offered while raging")
 	s.Contains(rage.Reason, "already raging")
 	s.Greater(char.GetResource(resources.RageCharges).Current(), 0, "unavailable for the rage, not for charges")
-}
-
-func (s *RageWhileRagingSuite) TestRecklessAttackTwiceLeavesOneCondition() {
-	char := s.barbarian()
-	reckless, err := features.CreateFromRef(&features.CreateFromRefInput{
-		Ref: refs.Features.RecklessAttack().String(), Config: json.RawMessage(`{}`), CharacterID: char.GetID(),
-	})
-	s.Require().NoError(err)
-	char.features = append(char.features, reckless.Feature)
-
-	first, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.RecklessAttack()})
-	s.Require().NoError(err)
-	s.Require().True(first.Success, first.Error)
-
-	second, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.RecklessAttack()})
-	s.Require().NoError(err)
-	s.False(second.Success)
-	s.Contains(second.Error, "already attacking recklessly")
-
-	count := 0
-	for _, condition := range char.GetConditions() {
-		if condition.Ref().String() == refs.Conditions.RecklessAttack().String() {
-			count++
-		}
-	}
-	s.Equal(1, count)
 }

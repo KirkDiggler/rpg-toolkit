@@ -5,16 +5,16 @@ package monsters
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -65,57 +65,69 @@ func (s *AnimatedArmorTestSuite) TestNewAnimatedArmor() {
 	s.Assert().Equal(refs.MonsterActions.AnimatedArmorSlam(), &actions[1].Ref)
 }
 
-// TestAnimatedArmorCarriesBothImmunities is the reason this monster needed a
-// test of its own rather than another copy of the roster's shape: it is the
-// first to carry two damage immunities, and the two trait blobs share a ref.
-// If AddTraitData kept traits in a map keyed by ref, or the loader coalesced
-// them, the second immunity would silently replace the first and the armor
-// would take full psychic damage. Asserting the SET of damage types — rather
-// than a count, or the first element — is what makes that failure visible.
-func (s *AnimatedArmorTestSuite) TestAnimatedArmorCarriesBothImmunities() {
-	armor := NewAnimatedArmor("animated-armor-1")
-	s.Require().NotNil(armor)
-
-	data := armor.ToData()
-	s.Require().NotNil(data)
-
-	immune := make([]damage.Type, 0, len(data.Conditions))
-	for _, blob := range data.Conditions {
-		var peek struct {
-			Ref        string      `json:"ref"`
-			DamageType damage.Type `json:"damage_type"`
-		}
-		s.Require().NoError(json.Unmarshal(blob, &peek))
-		s.Assert().Equal(refs.MonsterTraits.Immunity().String(), peek.Ref,
-			"every trait the armor carries today is an immunity")
-		immune = append(immune, peek.DamageType)
-	}
-
-	s.Assert().ElementsMatch([]damage.Type{damage.Poison, damage.Psychic}, immune,
-		"an empty suit has nothing to poison and no mind to assail")
-}
-
-// TestAnimatedArmorImmunitiesLoadedFromData proves both immunities survive the
-// round trip and each subscribes to the bus in its own right. ToData holding
-// two blobs would still be worthless if attaching them produced one condition.
+// TestAnimatedArmorImmunitiesLoadedFromData proves the two immunities (one id held twice) survive the save: loaded back from its data, the
+// monster holds the statuses it was made with, each filling intact.
 func (s *AnimatedArmorTestSuite) TestAnimatedArmorImmunitiesLoadedFromData() {
 	ctx := context.Background()
 
-	armor := NewAnimatedArmor("animated-armor-1")
-	data := armor.ToData()
+	made := NewAnimatedArmor("animated-armor-1")
+	data := made.ToData()
+	s.Require().NotEmpty(data.Statuses)
 
-	bus := events.NewEventBus()
-	loaded, err := monster.LoadFromData(ctx, data, bus)
+	loaded, err := monster.LoadFromData(ctx, data, events.NewEventBus())
 	s.Require().NoError(err)
-	s.Require().NotNil(loaded)
 	defer func() { _ = loaded.Cleanup(ctx) }()
 
-	err = monstertraits.LoadMonsterConditions(ctx, loaded, data.Conditions, bus, nil)
-	s.Require().NoError(err)
+	s.Equal(data.Statuses, loaded.ToData().Statuses)
+}
 
-	conditions := loaded.GetConditions()
-	s.Require().Len(conditions, 2, "both immunities must attach, not collapse into one")
-	for i, condition := range conditions {
-		s.Assert().True(condition.IsApplied(), "condition %d should be applied to bus", i)
+// TestAnimatedArmorIsMintedAndRead is the armor as a game brings it in:
+// minted, loaded on a bus, and its statuses read: each
+// immunity answers a hit of its type, and blindsight that is blind beyond
+// its radius reads 60 feet of sight.
+func (s *AnimatedArmorTestSuite) TestAnimatedArmorIsMintedAndRead() {
+	ctx := context.Background()
+	bus := events.NewEventBus()
+	loaded, err := monster.LoadFromData(ctx, NewAnimatedArmor("armor-1").ToData(), bus)
+	s.Require().NoError(err)
+	defer func() { _ = loaded.Cleanup(ctx) }()
+
+	held, err := status.RulebookGame().LoadHeld(loaded.Statuses())
+	s.Require().NoError(err)
+	for _, kind := range []effects.Value{status.Poison, status.Psychic} {
+		var said []status.Do
+		for _, a := range held.Ask(effects.Event{Subject: status.Damaged, Facts: effects.Facts{status.FacetType: kind}}) {
+			if a.State == effects.Applies {
+				said = append(said, a.Do...)
+			}
+		}
+		s.Equal([]status.Do{status.Immunity{Label: "Immunity", Type: kind}}, said, "immune to %s", kind)
 	}
+
+	read, err := status.ReadSheet(held, status.SheetFacts{})
+	s.Require().NoError(err)
+	s.Equal(60, read.SightFeet(loaded.SightFeet()), "blind beyond its blindsight's 60 feet")
+}
+
+// TestAnimatedArmorsFrameValidates: the frame a courier builds of what the
+// armor holds, one row per status at its address (the status's ref, no
+// source) with what it was given with (status.GivenKey, the encounter's
+// Given), validates, and both immunities are listed.
+func (s *AnimatedArmorTestSuite) TestAnimatedArmorsFrameValidates() {
+	var held []contributions.HeldStatus
+	for _, d := range NewAnimatedArmor("armor-1").Statuses() {
+		given, err := status.GivenKey(d.With)
+		s.Require().NoError(err)
+		held = append(held, contributions.HeldStatus{Ref: status.RefOf(d.ID).String(), Given: given})
+	}
+	frame := contributions.Frame{Actor: "goblin", Action: contributions.ActionFacts{Roll: contributions.Known(contributions.RollKindAttack)},
+		Held: []contributions.MemberHeld{{Member: "armor-1", Statuses: held}}}
+	s.Require().NoError(frame.Validate())
+	immune := 0
+	for _, h := range held {
+		if h.Ref == status.RefOf("immunity").String() {
+			immune++
+		}
+	}
+	s.Equal(2, immune, "both immunities are held")
 }

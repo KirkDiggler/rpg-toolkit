@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // CompileInput is the kit's two blocks as an author wrote them.
@@ -23,6 +24,10 @@ type CompileInput struct {
 	Charges json.RawMessage
 	// Lets is the author's `lets` list; nil when the author wrote none.
 	Lets json.RawMessage
+	// Statuses is the game the kit is used in: a `give` names a status of
+	// it by id ([features.GiveStatus]). Required when `lets` writes a
+	// `give` with `status`, which is refused without it; unused otherwise.
+	Statuses *status.Game
 }
 
 // CompileOutput is the kit the engine runs.
@@ -45,7 +50,6 @@ const (
 	wordHeal    = "heal"
 	wordStatus  = "status"
 	wordUntil   = "until"
-	wordDefined = "defined"
 	wordRounds  = "rounds"
 
 	chargesPool = "charges"
@@ -65,7 +69,7 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 	if err := in.Holder.check(); err != nil {
 		return nil, err
 	}
-	c := compiler{holder: in.Holder.Named, noun: in.Holder.Noun}
+	c := compiler{holder: in.Holder.Named, noun: in.Holder.Noun, statuses: in.Statuses}
 	var k Kit
 	if len(in.Charges) > 0 {
 		pool, err := c.charges(in.Charges)
@@ -91,8 +95,9 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 }
 
 type compiler struct {
-	holder string
-	noun   string
+	holder   string
+	noun     string
+	statuses *status.Game
 }
 
 func (c *compiler) refuse(format string, args ...any) error {
@@ -396,7 +401,7 @@ func (c *compiler) give(giveRaw json.RawMessage, obj, cost map[string]json.RawMe
 func withInsteadOf(giveRaw json.RawMessage) string {
 	const (
 		heal   = "a `give` heal takes its amount in `give.heal`"
-		status = "a `give` status takes its values in `give.status`, `give.until` and `give.defined`"
+		status = "a `give` status takes its values in `give.status` and `give.until`"
 	)
 	var give map[string]json.RawMessage
 	_ = json.Unmarshal(giveRaw, &give)
@@ -411,19 +416,10 @@ func withInsteadOf(giveRaw json.RawMessage) string {
 	return heal + " and " + status
 }
 
-// giveHeal reads a `give` that heals. `until` and `defined` belong to a status.
+// giveHeal reads a `give` that heals. `until` belongs to a status.
 func (c *compiler) giveHeal(give map[string]json.RawMessage, action, where string) (string, Grant, error) {
-	var stray []string
-	for _, word := range []string{wordUntil, wordDefined} {
-		if _, ok := give[word]; ok {
-			stray = append(stray, "`"+word+"`")
-		}
-	}
-	switch len(stray) {
-	case 1:
-		return "", Grant{}, c.refuse("%s `give` writes %s beside `heal`; it goes only with `status`", where, stray[0])
-	case 2:
-		return "", Grant{}, c.refuse("%s `give` writes %s beside `heal`; they go only with `status`", where, strings.Join(stray, " and "))
+	if _, ok := give[wordUntil]; ok {
+		return "", Grant{}, c.refuse("%s `give` writes `%s` beside `heal`; it goes only with `status`", where, wordUntil)
 	}
 	heal, err := features.GiveHeal(&features.GiveHealInput{Amount: give[wordHeal], Action: action})
 	if err != nil {
@@ -432,19 +428,12 @@ func (c *compiler) giveHeal(give map[string]json.RawMessage, action, where strin
 	return wordHeal, Grant{Ability: heal.Ability, Parameters: heal.Parameters}, nil
 }
 
-// giveStatus reads a `give` that gives a status: its id, the block the status
-// is defined by and, optionally, for how many rounds.
+// giveStatus reads a `give` that gives a status: its id in the game and,
+// optionally, for how many rounds.
 func (c *compiler) giveStatus(give map[string]json.RawMessage, action, where string) (string, Grant, error) {
 	var id string
 	if err := json.Unmarshal(give[wordStatus], &id); err != nil || strings.TrimSpace(id) == "" {
 		return "", Grant{}, c.refuse("%s `give.status` is %s; it is the status's id, written as text", where, string(bytes.TrimSpace(give[wordStatus])))
-	}
-	defined, ok := give[wordDefined]
-	if !ok {
-		return "", Grant{}, c.refuse("%s `give.status` is %q and `give` has no `defined`, the status's whole block; a site's compiler writes it from the site's `statuses:`", where, id)
-	}
-	if _, err := c.object(defined, where+" `give.defined`"); err != nil {
-		return "", Grant{}, err
 	}
 	rounds := 0
 	if untilRaw, ok := give[wordUntil]; ok {
@@ -467,7 +456,7 @@ func (c *compiler) giveStatus(give map[string]json.RawMessage, action, where str
 			return "", Grant{}, c.refuse("%s `give.until.rounds` is %d; it is a whole number from %d to %d", where, rounds, bounds.Min, bounds.Max)
 		}
 	}
-	status, err := features.GiveStatus(&features.GiveStatusInput{ID: id, Defined: defined, Rounds: rounds, Action: action})
+	status, err := features.GiveStatus(&features.GiveStatusInput{ID: id, Statuses: c.statuses, Rounds: rounds, Action: action})
 	if err != nil {
 		return "", Grant{}, c.refuse("%s %v", where, err)
 	}
