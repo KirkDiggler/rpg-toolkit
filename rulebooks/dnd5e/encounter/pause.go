@@ -97,6 +97,15 @@ const (
 	// PauseDirective is a DIRECTED walk held mid-route — nobody's turn, so
 	// finishing it finishes the walk and reports what the walk did.
 	PauseDirective PauseKind = "directive"
+
+	// PauseBoundary is a verb stopped right after a boundary it crossed,
+	// because a hearing of that boundary is asking somebody
+	// ([ErrAnnouncePaused]): a turn-end save a status offers its die on.
+	// Nobody is mid-walk; the clock has crossed, and nothing after the
+	// crossing has happened — no member driven, no world creature asked,
+	// no later crossing heard. Finishing it hears the later crossings and
+	// drives on.
+	PauseBoundary PauseKind = "boundary"
 )
 
 // pause is everything needed to finish the one walk this encounter is waiting
@@ -146,6 +155,10 @@ type pause struct {
 	// own end, and the drive after it, carry it rather than the resuming
 	// caller's act. Empty when act was the only one open.
 	outer []string
+
+	// boundary is present exactly on a [PauseBoundary]: what the verb had
+	// still to do after the paused crossing.
+	boundary *boundaryPause
 }
 
 // turnPause is what a [PauseTurn] carries beyond the walk: the turn the walk
@@ -264,6 +277,12 @@ type PauseData struct {
 	// beats after the resumed walk land in the act the walk was opened
 	// inside. Absent when ActID was the only act open.
 	OuterIDs []string `json:"outer_ids,omitempty"`
+
+	// Boundary is present EXACTLY on a [PauseBoundary]: what the verb had
+	// still to do after the paused crossing. A boundary pause carries no
+	// walk: no Remaining, no Turn, no Cause, and its ActID may be empty
+	// (a boundary can be crossed outside any act).
+	Boundary *BoundaryPauseData `json:"boundary,omitempty"`
 }
 
 // TurnPauseData is the persistent representation of what a paused TURN
@@ -356,6 +375,7 @@ func pauseDataFrom(p *pause) *PauseData {
 		Forced:    p.moveKind.Displaced(),
 		ActID:     p.act,
 		OuterIDs:  append([]string(nil), p.outer...),
+		Boundary:  boundaryPauseDataFrom(p.boundary),
 	}
 	if p.turn != nil {
 		d.Turn = &TurnPauseData{
@@ -446,6 +466,7 @@ func pauseFrom(d *PauseData) (*pause, error) {
 		moveKind:  moveKind,
 		act:       d.ActID,
 		outer:     append([]string(nil), d.OuterIDs...),
+		boundary:  boundaryPauseFrom(d.Boundary),
 	}
 	if d.Turn != nil {
 		p.turn = &turnPause{
@@ -517,6 +538,11 @@ func validatePause(d *PauseData, members map[core.EntityID]struct{}) error {
 	}
 	switch d.Kind {
 	case PauseTurn, PauseDirective:
+		if d.Boundary != nil {
+			return fmt.Errorf("load encounter pause %q: a walk carries a boundary: %w", d.Member, ErrInvalidData)
+		}
+	case PauseBoundary:
+		return validateBoundaryPauseEnvelope(d, members)
 	default:
 		return fmt.Errorf("load encounter pause: kind %q: %w", d.Kind, ErrInvalidData)
 	}
@@ -600,13 +626,16 @@ func validatePause(d *PauseData, members map[core.EntityID]struct{}) error {
 	return nil
 }
 
-// Paused reports whether a walk is stopped mid-route waiting on an answer.
+// Paused reports whether the encounter is waiting on an answer: a walk
+// stopped mid-route, or a boundary's hearing asking somebody.
 //
 // THE ONE QUESTION every drive entry asks before it drives and every
 // pause-carrying output answers. A host reads it to know whether the fight is
-// waiting on somebody — a driven turn paused mid-walk, or a directed walk
-// held mid-route; [Encounter.PauseKind] says which, and [Encounter.Resume] is
-// the only thing that makes this false again.
+// waiting on somebody — a driven turn paused mid-walk, a directed walk held
+// mid-route, or a crossing whose hearing posed a window ([PauseBoundary]);
+// [Encounter.PauseKind] says which, and [Encounter.Resume] is the only thing
+// that makes this false again. A verb with no Paused field of its own
+// (Relocate, PassRounds, Dissolve) is answered by asking this after it.
 func (e *Encounter) Paused() bool { return e.pause != nil }
 
 // PausedMember names whose walk is paused, or "" when nothing is.
@@ -660,10 +689,7 @@ func (e *Encounter) appendWindowOpenedBeat(
 	for _, w := range windows {
 		posed = append(posed, map[string]interface{}{
 			"audience": string(w.Audience),
-			"reaction": map[string]interface{}{
-				"ref":  w.Reaction.Ref,
-				"name": w.Reaction.Name,
-			},
+			"reaction": w.Reaction.beat(),
 		})
 	}
 
@@ -697,7 +723,8 @@ func (e *Encounter) appendWindowOpenedBeat(
 // ResumeOutput reports what continuing the paused walk did. Kind says which
 // arm ran; the fields marked for the other arm are zero.
 type ResumeOutput struct {
-	// Kind is which walk was resumed: [PauseTurn] or [PauseDirective].
+	// Kind is which pause was resumed: [PauseTurn], [PauseDirective] or
+	// [PauseBoundary].
 	Kind PauseKind
 
 	// Next is whose turn it now is — a turn's. Always a member with a
@@ -766,6 +793,8 @@ func (e *Encounter) Resume(ctx context.Context) (*ResumeOutput, error) {
 		return e.resumeTurn(ctx)
 	case PauseDirective:
 		return e.resumeDirective(ctx)
+	case PauseBoundary:
+		return e.resumeBoundary(ctx)
 	default:
 		return nil, fmt.Errorf("resume: pause kind %q: %w", e.pause.kind, ErrInvalidData)
 	}

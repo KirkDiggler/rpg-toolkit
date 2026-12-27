@@ -39,7 +39,7 @@ func (s *CellKnowledgeSuite) capabilities() encounter.Capabilities {
 	return encounter.Capabilities{
 		Sight:         s.sight,
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Sheets:        zeroSheets{},
 		Participation: everyoneStanding{},
 		Initiative:    orderAsGiven{},

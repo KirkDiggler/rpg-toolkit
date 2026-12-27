@@ -1,425 +1,393 @@
-# Statuses: the way in
+# Statuses
 
-A status is a named effect that an author writes and the rules run: "Drunk",
-"Asleep", "Kathy's blessing". This package turns the author's words into the
-pieces the rules run. This page is the way in: what an author can write, what
-each word becomes, how to watch a status happen, and the order to read the code
-in. [How it all fits together](../../../docs/architecture/components/rulebook-dnd5e-status-effects.md)
-follows one status from its words to its ending and explains every term used
-here.
+A **status** is anything that changes a creature, or a place, for a while
+or until something ends it: a condition of the rules (prone, poisoned), a
+spell's lasting effect (Bless, Sanctuary), a feature's running state
+(raging), a monster's trait (pack tactics), an author's blessing ("Kathy's
+blessing"), a cloud of fog. Every one is the same shape,
+`status.Status`, which is `effects.Status[Do]` from
+[`mechanics/effects`](../../../mechanics/effects/README.md) with this
+rulebook's kinds.
 
-## What a status is
+A status is data. It never carries out its own step: the courier asks it
+what a roll, a sheet or a giving asks ("does this attack have
+advantage?"), it answers, and it says what is to be done (deal damage, end
+a link, set its holder down somewhere else). The courier does it.
 
-A status is a name and a list of pieces.
+Every example on this page is compiled and given by
+[`readme_test.go`](readme_test.go), which also holds the word table below to
+the released one and every link on this page to a file that exists.
 
-- **What it changes while it is held:** advantage or disadvantage on a roll,
-  resistance, a bonus to damage, something the holder cannot do. These are the
-  status's `changes`.
-- **What ends it:** a rest, the end of a fight, being given another status, a
-  count of turns, a saving throw. These are its `maintenance`. Any one of them
-  ends the status.
-- **What it does when it is given:** heal, show words, move the holder. These
-  are its `when_given` acts.
+## Where a status lives
 
-An author picks words from a table; an author cannot invent a word. The table
-is in [`words.go`](words.go). [`Compile`](compile.go) reads only that table and
-returns a library of parts for the conditions package to run.
+A game's statuses are two lists, joined by id:
 
-## Three statuses as an author writes them
+- **The rulebook's**, written in Go: `Rulebook()`, one family per file
+  (`rulebook_standard.go`, `rulebook_martial.go`, ...). `RulebookGame()` is
+  the rulebook alone, built once.
+- **The world's**, written in an author's words: `Game.WithWorld(words)`,
+  or `GameInput.World`. An entry is compiled the first time it is asked
+  for, so one entry that does not compile fails its own giving and no
+  other.
 
-A site writes a status in YAML. The tests write the same words as JSON text in
-Go constants, which is what `Compile` reads.
+A site names a status by id and owns none. An id the rulebook does not have
+is the world's, with no prefix. `CheckAuthored` checks a site's blocks
+against the list, and `CheckWorld` checks one entry, both where they are
+written.
 
-### Drunk, with coffee
+What a game is asked:
 
-The story is [`drunk_both_round_counts.txt`](testdata/stories/drunk_both_round_counts.txt);
-the words are the constant `drunkBothRounds` in
-[`coffee_rounds_stories_test.go`](coffee_rounds_stories_test.go).
+| Door | What it does |
+|---|---|
+| `Has(id)` | the rulebook's or the list's. A list entry that does not compile is had, so its giving fails loudly |
+| `Give(&GiveInput{ID, With})` | fills the status's holes from `With` and returns it, or refuses in words |
+| `RefusesGiving(held, id)` | whether a giving is refused before anything is paid: a second giving of a status whose again is `refused`, or a held status that stops it |
+| `Load(&LoadInput{Saved})`, `LoadHeld(saved)` | gives a saved status again |
+| `Check()` | the whole set: a kind on an event that can never deliver it is refused |
 
-```yaml
-name: Drunk
-changes:
-  - disadvantage: saves
-  - disadvantage: attacks
-maintenance:
-  - ends_on: rest
-  - ends_after_given: { status: coffee, rounds: 4 }
-  - rounds_halve_when_given: coffee
-again: ignored
+`Give` refuses with one of four errors, each in its own words:
+`ErrNotInGame` (no status called that), `ErrBroken` (on the list, does not
+compile), `ErrNothingGiven` (a hole only a giving fills was left out),
+`ErrCannotRead` (anything else). A word the shape cannot say yet is
+`ErrStatusGap` at compile time.
+
+### A held status that cannot play
+
+A saved status whose id is not the rulebook's loads **inert** when it
+cannot play: it is held, it answers nothing, and it blocks nobody.
+`InertOf` says why, as an `InertReason`:
+
+| Reason | When |
+|---|---|
+| `gone` | its id is on neither the rulebook nor the list |
+| `broken` | its entry is on the list and does not compile |
+| `changed` | it compiles, and no longer fits what was saved |
+| `clash` | the rulebook now has its name |
+
+`Game.Unknown(saved)` names the gone ids, so a typo in a rulebook id is
+loud where it matters.
+
+## Holes, and what a giving fills
+
+A string in a status that starts with `$` is a **hole**: `"$giver"`,
+`"$link"`, `"$place"`, `"$type"`. Only a giving fills one, from `With`.
+`Give` refuses a giving that leaves one out (`ErrNothingGiven`), naming the
+hole. An author never writes a hole: author text that starts with `$` is
+refused, and a `$` inside text is text.
+
+The giver's own numbers are holes too, not words: how many rounds a
+status the giver gives lasts, how many of the holder's turns, the saving
+throw a holder makes to throw it off. `CompileInput.Until` sets them for a
+status compiled on its own.
+
+## Writing a status in words
+
+An author picks words from a table and cannot invent one. A site writes
+them in YAML; a world's list holds the same words as JSON, and that is what
+these examples are.
+
+### Drunk, and the coffee that ends it
+
+<!-- give: drunk -->
+<!-- give: coffee -->
+```json
+{
+  "drunk": {
+    "name": "Drunk",
+    "changes": [{"disadvantage": "saves"}, {"disadvantage": "attacks"}],
+    "maintenance": [
+      {"ends_on": "rest"},
+      {"ends_after_given": {"status": "coffee", "rounds": 4}},
+      {"rounds_halve_when_given": "coffee"}
+    ],
+    "again": "refused",
+    "when_refused": "already drunk"
+  },
+  "coffee": {
+    "name": "Coffee",
+    "when_given": [{"heal": 1}]
+  }
+}
 ```
 
-| Word | What it compiles to |
-|---|---|
-| `name` | the name players see, `CompileOutput.Name` |
-| `disadvantage: saves` | a `disadvantage` part on the receiver's record: two d20s on saving throws, the lower kept |
-| `disadvantage: attacks` | a second `disadvantage` part, on the attacks the holder makes |
-| `ends_on: rest` | an `end_on` part on the giving's own record: the giving ends at a rest |
-| `ends_after_given: { status: coffee, rounds: 4 }` | an `end_after_given` part: it waits for its holder to be given `coffee`, then asks world time to arm its own count of 4 rounds |
-| `rounds_halve_when_given: coffee` | names `coffee` on the giver's `lapse` part: each time its holder is given `coffee`, world time halves the rounds left on the giver's count, rounding down |
-| `again: ignored` | `CompileOutput.Again`: a second giving does nothing. No part; whoever gives the status reads it |
+Drunk gives disadvantage on saving throws and on the holder's attacks. A
+rest ends it. Four rounds after its holder is given coffee it ends, and
+each coffee halves the rounds it has left. A second giving while it is held
+is refused, told as "already drunk".
 
-The 6 rounds the story gives Drunk are the giver's number, not a word in
-Drunk itself; see [The giver's numbers](#the-givers-numbers). The four rounds
-started by the coffee are a separate count.
+Coffee holds nothing: it is only what it does when given, so it writes no
+maintenance and no again, and every giving heals one hit point.
 
 ### Asleep, and Shaken
 
-The story is [`asleep_composed.txt`](testdata/stories/asleep_composed.txt); the
-words are the constants `asleepComposed` and `shaken` in
-[`ends_on_damaged_stories_test.go`](ends_on_damaged_stories_test.go). All four
-`cannot` values in the fixture are released.
-
-```yaml
-statuses:
-  asleep:
-    name: Asleep
-    changes:
-      - cannot: [move, act, notice, speak]
-    maintenance:
-      - ends_on: rest
-      - ends_on: damaged
-      - ends_when_given: shaken
-    again: ignored
-  shaken:
-    name: Shaken
-    maintenance:
-      - ends_on: next turn
+<!-- give: asleep -->
+<!-- give: shaken -->
+```json
+{
+  "asleep": {
+    "name": "Asleep",
+    "changes": [{"cannot": ["move", "act", "notice", "speak"]}],
+    "maintenance": [
+      {"ends_on": "rest"},
+      {"ends_on": "damaged"},
+      {"ends_when_given": "shaken"}
+    ],
+    "again": "one applies"
+  },
+  "shaken": {
+    "name": "Shaken",
+    "changes": [{"disadvantage": "checks"}],
+    "maintenance": [{"ends_on": "next turn"}],
+    "again": "starts over"
+  }
+}
 ```
 
-| Word | What it compiles to |
-|---|---|
-| `cannot: [move, act, notice, speak]` | one `cannot` part on the receiver's record. The sheet answers, for each of the four, whether it is taken away and by which statuses (`Character.CannotMove`, `CannotAct`, `CannotNotice`, `CannotSpeak`) |
-| `ends_on: damaged` | an `end_on` part that reacts to damage that lands on its holder |
-| `ends_when_given: shaken` | an `end_when_given` part: it ends when its holder is given a status or condition whose id is `shaken` |
-| `ends_on: next turn` (Shaken) | an `end_on` part that ends on its holder's next turn start or on a lapse for the part's own named count |
-
-In a fight, the status ends when the holder's next turn starts. Outside a
-fight, the session starts a one-round count on a fresh giving or when the
-holder's fight ends before their turn, so the next rise of the world clock ends
-it (see [Shaken's named lapse](testdata/stories/next_turn_awaits_its_own_count.txt)).
-[Two limits remain](https://github.com/KirkDiggler/rpg-project/issues/1803): a
-holder who joins a fight after receiving the status outside can lose it at the
-top of the round, and a status that starts over while held waits for a fight.
-
-Shaken has a name and an end and no changes. A status like that is a **mark**: it
-is held, it changes nothing, and it can still be waited for by another status.
+Asleep takes away moving, acting, noticing and speaking; damage or being
+shaken awake ends it. Shaken lasts until its holder's next turn starts, and
+a second shake starts it over.
 
 ### Kathy's blessing, kept up by its giver
 
-The story is
-[`kathy_keeps_a_blessing_up_for_alice.txt`](testdata/stories/kathy_keeps_a_blessing_up_for_alice.txt);
-the words are the constant `keptBlessingDoc` in
-[`kept_by_test.go`](kept_by_test.go).
-
-```yaml
-name: Kathy's blessing
-kept_by: giver
-changes:
-  - advantage: saves
-maintenance:
-  - ends_on: rest
-  - ends_on: damaged
-  - ends_on: dropped to zero
-again: ignored
+<!-- give: blessing {"link": "kathy-1", "giver": "kathy"} -->
+<!-- give: blessing-kept {"link": "kathy-1", "giver": "kathy"} -->
+```json
+{
+  "blessing": {
+    "name": "Kathy's blessing",
+    "kept_by": "giver",
+    "changes": [{"advantage": "saves"}],
+    "maintenance": [
+      {"ends_on": "rest"},
+      {"ends_on": "damaged"},
+      {"ends_on": "dropped to zero"}
+    ],
+    "again": "refused"
+  }
+}
 ```
 
-| Word | What it compiles to |
-|---|---|
-| `kept_by: giver` | the definition's coordinator is `user`, so whoever gives the status holds the giving's own record. `Compile` also adds an `until_empty` part to that record, so it ends when its last receiver has left. `CompileOutput.KeptByGiver` is true |
-| `advantage: saves` | an `advantage` part on the receiver's record |
-| `ends_on: rest`, `damaged`, `dropped to zero` | `end_on` parts on the giving's own record, which the giver holds. "Its holder" in each is the giver: the blessing ends when Kathy rests, takes damage or goes down. It does not end when Alice does |
+`kept_by: giver` splits the status in two under one link: `blessing` on
+each receiver holds the change, and `blessing-kept` on the giver holds the
+endings. "Its holder" in each ending is the giver: the blessing ends when
+Kathy rests, takes damage or goes down, and the kept record ends itself
+when its last receiver has left. `Game.KeptRecordOf("blessing")` names the
+record.
 
-## Every word, in one table
+### Well fed, with narrowed changes and a save
 
-The table below is built from [`words.go`](words.go) (the `table` variable) and
-[`held_back.go`](held_back.go) (the `heldBack` variable). To check it, read
-those two files, or call `status.AllWords(&status.WordsInput{})` for the whole
-table and `status.HeldBackWords()` for the list of what is held back.
-*Released* means a site may write it; *held back* means a site that writes it is
-refused (see [Held back from sites](#held-back-from-sites)).
+<!-- give: well_fed -->
+```json
+{
+  "well_fed": {
+    "name": "Well fed",
+    "changes": [
+      {"advantage": "checks", "when": {"ability": "charisma"}},
+      {"resistance": ["cold"]},
+      {"damage": 1, "when": {"attack": "melee"}},
+      {"max_hit_points": 5}
+    ],
+    "maintenance": [
+      {"ends_on": "rest"},
+      {"save_when": {"on": "turn ends", "ability": "constitution", "dc": 12, "ends_on": "failure"}}
+    ],
+    "again": "stacks"
+  }
+}
+```
 
-A word's *place* is where it is written. Words written on the status itself are
-in `status`; words inside a `changes` entry are in `change`; and so on.
+A `when` narrows the change beside it: advantage only on Charisma checks,
+one more damage only on melee attacks. At each of the holder's turn ends it
+asks a Constitution saving throw against 12, and a failure ends it. A
+second helping is held beside the first, and both count.
 
-| Word | Place | Becomes | Released |
+### The feast, which moves its guests
+
+<!-- give: feast {"place": "great-hall"} -->
+```json
+{
+  "feast": {
+    "name": "The feast",
+    "when_given": [
+      "fade_out",
+      {"words": "You eat until the candles gutter."},
+      {"rounds": 60},
+      {"heal": 5},
+      "relocate",
+      "fade_in"
+    ]
+  }
+}
+```
+
+The acts run in the order written. `fade_out`, `fade_in` and `relocate` are
+written alone, with no value. A `fade_out` is closed by a `fade_in` before
+another opens, and words are shown only between them: words written outside
+a fade are refused. For `relocate`
+the place is the giving's (`With{"place": ...}`), never the
+status's, since a world's status names no one site's region. A giving that
+names no place is refused.
+
+### Fog, and a fire in the hearth
+
+<!-- give: fog -->
+<!-- give: hearth_fire -->
+```json
+{
+  "fog": {
+    "name": "Fog",
+    "obscures": "heavy",
+    "maintenance": [{"ends_on": "doused"}]
+  },
+  "hearth_fire": {
+    "name": "Hearth fire",
+    "occupants": {
+      "on": ["entered", "turn starts"],
+      "damage": {"dice": "1d6", "type": "fire"},
+      "save": {"ability": "dexterity", "dc": 13, "success": "half"}
+    },
+    "maintenance": [{"ends_on": "doused"}]
+  }
+}
+```
+
+A status that writes `occupants` or `obscures` is a place's
+(`Game.ForPlaces`): it writes no changes, when_given or kept_by. Fog takes
+sight away from whoever looks through it. The hearth hurts whoever enters
+it or starts a turn in it, once a turn, and a Dexterity save takes half.
+
+## Every word
+
+This table is the released one ([`testdata/released_words.json`](testdata/released_words.json),
+built from [`words.go`](words.go)), and the test holds this page to it.
+
+| Where | Word | Takes | What it says |
 |---|---|---|---|
-| `name` | status | the name players see | released |
-| `changes` | status | a list of change words, each one part on the receiver's record | released |
-| `maintenance` | status | a list of ending words, each one part on the giving's own record | released |
-| `when_given` | status | a list of acts, returned as `CompileOutput.WhenGiven`; no part | released |
-| `again` | status | `CompileOutput.Again`; no part | released |
-| `kept_by` (value `giver`) | status | coordinator `user` and an `until_empty` part ([`end_parts.go`](../effects/end_parts.go)) | released |
-| `advantage`, `disadvantage` (values `checks`, `saves`, `attacks`, `attacks against you`) | change | kind `advantage` or `disadvantage` ([`attach.go`](../effects/attach.go), [`attack_advantage.go`](../effects/attack_advantage.go)) | released |
-| `resistance` (a list of damage types) | change | kind `resistance` ([`resistance_part.go`](../effects/resistance_part.go)) | released |
-| `damage` (a number) | change | kind `damage_bonus` ([`payload_parts.go`](../effects/payload_parts.go)) | released |
-| `max_hit_points` (a number) | change | kind `hit_point_maximum` ([`held_bonus.go`](../effects/held_bonus.go)) | released |
-| `initiative` (a number) | change | kind `initiative_bonus` ([`held_bonus.go`](../effects/held_bonus.go)) | released |
-| `cannot` values `move`, `act`, `notice`, `speak` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | released |
-| `when` (`ability`, `attack`) | change | a guard on the change's part: the change applies only when the roll matches | released |
-| `ends_on` values `run`, `rest`, `fight starts`, `fight ends`, `relocated`, `next turn`, `dropped to zero` | maintenance rule | kind `end_on` ([`end_parts.go`](../effects/end_parts.go)) | released |
-| `ends_on` value `damaged` | maintenance rule | kind `end_on` on the damage beat | released |
-| `ends_when_given` (an id) | maintenance rule | kind `end_when_given` ([`end_parts.go`](../effects/end_parts.go)) | released |
-| `ends_after_given` (`status`, `rounds` from 1 to 1000) | maintenance rule | kind `end_after_given` ([`end_after_given_part.go`](../effects/end_after_given_part.go)); waits for the named giving, then asks world time to arm a named round count | released |
-| `ends_after_given` (`status`, `turns` from 1 to 1000) | maintenance rule | same kind; counts the holder's turns after the named giving | held back |
-| `turns_halve_when_given` (an id) | maintenance rule | names the id on the `duration` part ([`duration_part.go`](../effects/duration_part.go)); no part of its own | held back |
-| `rounds_halve_when_given` (an id) | maintenance rule | names the id on the giver's `lapse` part ([`end_parts.go`](../effects/end_parts.go)); asks world time to halve the giver's remaining rounds, rounding down; with no giver's round count it has nothing to halve | released |
-| `concentration` (value: one of the six abilities, as `constitution`, `wisdom`) | maintenance rule | kind `concentration` ([`concentration_part.go`](../effects/concentration_part.go)); `constitution` is no parameter, any other ability is the one parameter `ability`; whoever holds the giving's own record concentrates | released |
-| `one_at_a_time` (a group name, a short id) | maintenance rule | kind `one_at_a_time` ([`one_at_a_time_part.go`](../effects/one_at_a_time_part.go)), parameter `group`; not an ending; the keeper keeps one giving of the group, and a new one by the same keeper replaces the older | released |
-| `save_when` (`on`, `ability`, `dc`, `ends_on`, all written) | maintenance rule | kind `end_on_save` ([`end_on_save_part.go`](../effects/end_on_save_part.go)) with parameters `on` (`turn_end` or `damaged`), `ability`, `dc` (a number, or `dc_from: damage` for 10 or half the damage), `ends_on` (`success` or `failure`); an ending; once per status | released |
-| `body_does` (an activity id) | change | kind `seen_as` ([`seen_as.go`](../effects/seen_as.go)), parameter `does`; what its holder's body does, one at a time on a body; the type segment is `activities`; no `when`; once per status | released |
-| `drawn_on` (a visual id) | change | kind `seen_as`, parameter `drawn`; what is drawn on its holder's body, stacking with everything else drawn; the type segment is `visuals`; no `when`; each visual once per status | released |
-| `heal`, `fade_out`, `words`, `rounds`, `relocate`, `fade_in` | when given | acts in `CompileOutput.WhenGiven`; no part. The resolution runs `heal`; the caller runs the rest | released |
+| status | `name` | text | the name players see |
+| status | `changes` | list | what the status changes |
+| status | `maintenance` | list | what ends the status; any one rule ends it |
+| status | `when_given` | list | what happens when the status is given |
+| again | `again` | one of: `refused`, `starts over`, `stacks`, `one applies` | what a second giving does |
+| status | `when_refused` | text | a refused second giving is told: {value} |
+| status | `kept_by` | one of: `giver` | who keeps it up |
+| status | `occupants` | entries | what the place does to whoever is in it |
+| status | `obscures` | one of: `heavy`, `light` | the place {value} |
+| change | `advantage` | one of: `checks`, `saves`, `attacks`, `attacks against you` | advantage on {value} |
+| change | `disadvantage` | one of: `checks`, `saves`, `attacks`, `attacks against you` | disadvantage on {value} |
+| change | `resistance` | list of: `acid`, `bludgeoning`, `cold`, `fire`, `force`, `lightning`, `necrotic`, `piercing`, `poison`, `psychic`, `radiant`, `slashing`, `thunder` | resistance to {value} damage |
+| change | `damage` | whole number (-1000 to 1000) | {value} to the damage the holder deals |
+| change | `max_hit_points` | positive whole number (1 to 1000) | raises the holder's hit point maximum by {value} |
+| change | `initiative` | positive whole number (1 to 1000) | adds {value} to the holder's initiative |
+| change | `cannot` | list of: `move`, `act`, `notice`, `see`, `speak` | the holder cannot {value} |
+| change | `body_does` | text | its body does {value} |
+| change | `drawn_on` | text | drawn on it: {value} |
+| change | `when` | entries | narrows the change it sits beside |
+| when | `ability` | one of: `strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma` | only when the ability is {value} |
+| when | `attack` | one of: `melee` | only for {value} attacks |
+| maintenance rule | `ends_on` | one of: `run`, `rest`, `fight starts`, `fight ends`, `relocated`, `next turn`, `dropped to zero`, `damaged`, `doused` | ends when {value} |
+| maintenance rule | `ends_when_given` | text | ends when its holder is given {value} |
+| maintenance rule | `rounds_halve_when_given` | text | each time its holder is given {value}, the rounds it has left are halved, an odd number rounding down, and with one left it ends |
+| maintenance rule | `ends_after_given` | entries | ends {rounds} rounds after its holder is given {status} |
+| maintenance rule | `concentration` | one of: `strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma` | the one keeping it up concentrates; the value is the saving throw it makes when it takes damage |
+| maintenance rule | `one_at_a_time` | text | a new giving of the group {value} by the same keeper replaces it |
+| maintenance rule | `save_when` | entries | when {on}, it asks its holder for a {ability} saving throw against {dc}, and {ends_on} ends it |
+| save when | `on` | one of: `turn ends`, `damaged` | when it asks |
+| save when | `ability` | one of: `strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma` | the saving throw it asks for |
+| save when | `dc` | number or words: `half the damage` | how hard the saving throw is: a number, or half the damage of the hit |
+| save when | `ends_on` | one of: `success`, `failure` | which answer ends the status |
+| ends after given | `status` | text | the id of the status it waits for |
+| ends after given | `rounds` | positive whole number (1 to 1000) | how many rounds of the world pass once it is given |
+| when given | `heal` | positive whole number (1 to 1000) | heals the holder by {value} when given |
+| when given | `fade_out` | alone | fades the holder's screen to black when given |
+| when given | `words` | text | shows the holder the words "{value}" when given |
+| when given | `rounds` | positive whole number (1 to 1000) | lets {value} rounds of the world pass when given |
+| when given | `relocate` | alone | sets the holder down in the place its giving names when given |
+| when given | `fade_in` | alone | fades the holder's screen back in when given |
+| occupants | `on` | list of: `entered`, `turn starts` | when {value} |
+| occupants | `damage` | entries | deals {dice} {type} damage to whoever is in it, once a turn |
+| occupants | `save` | entries | whoever is in it makes a {ability} saving throw against {dc}, and a success takes {success} |
+| occupant damage | `dice` | dice | the dice rolled |
+| occupant damage | `type` | one of: `acid`, `bludgeoning`, `cold`, `fire`, `force`, `lightning`, `necrotic`, `piercing`, `poison`, `psychic`, `radiant`, `slashing`, `thunder` | {value} damage |
+| occupant save | `ability` | one of: `strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma` | the saving throw it asks for |
+| occupant save | `dc` | number or words | how hard the saving throw is: a number from 1 to 30 |
+| occupant save | `success` | one of: `half`, `nothing` | what a success takes |
 
-A status writes `name` and then takes one of three shapes:
+`HeldBackWords()` lists what sites cannot write yet: the `turns` key of
+`ends_after_given` and `turns_halve_when_given`. `CompileInput.AllowUnreleased`
+lets the rulebook's own code compile them.
 
-- **It changes something.** It writes `changes`, and with them `maintenance` and
-  `again`. It may also write `when_given`.
-- **It is a mark.** It writes `maintenance` and no `changes` and no `when_given`.
-  It is held, it changes nothing, and it needs an ending.
-- **It holds nothing.** It writes `when_given` and no `changes`. It is only what
-  it does when given: it writes no `maintenance` and no `again`, and it compiles
-  to its acts and no library.
+## The four agains
 
-## The giver's numbers
+What a second giving of a held status does is one choice per status, the
+leaf's ignore, replace, stack and overlap:
 
-`CompileInput.Until` carries three numbers that belong to the one who gives a
-status, not to the status:
-
-| Field | What it becomes | Part |
+| Again | Leaf | A second giving |
 |---|---|---|
-| `Until.Rounds` | the giving ends when the world says its rounds are up | `lapse` ([`end_parts.go`](../effects/end_parts.go)) |
-| `Until.Turns` | the status counts that many of its holder's own turns and ends at the last | `duration` ([`duration_part.go`](../effects/duration_part.go)) |
-| `Until.Save` (`Ability`, `DC`) | at the end of each of its holder's turns the holder makes a saving throw; a success ends the status | `end_on_save` ([`end_on_save_part.go`](../effects/end_on_save_part.go)) |
+| `refused` | `effects.Ignore` | is refused in words before anything is paid; `when_refused` says the words |
+| `starts over` | `effects.Replace` | ends every copy held and is given again |
+| `stacks` | `effects.Stack` | is held beside the first, and both count |
+| `one applies` | `effects.Overlap` | is held beside the first, and only the first given counts while it lasts |
 
-They are fields only a caller sets. An author never writes them in a status, so
-they are not words, they are not in the table, and they are not held back. The
-session sets `Until.Rounds` from a site's grant and sets neither of the other
-two. Each is added to the endings the status writes; whichever comes first ends
-it.
+## A status written in Go
 
-## Held back from sites
-
-Two turn forms are built in the rules and not released to sites: the `turns`
-key inside `ends_after_given`, and the maintenance word `turns_halve_when_given`.
-The list is `heldBack` in [`held_back.go`](held_back.go), and
-`status.HeldBackWords()` returns it. `ends_after_given` with `status` and `rounds`,
-and `rounds_halve_when_given`, are released in this compiler. The session must
-wire the world-time messages before a server uses the release.
-
-`cannot: [act]` is released: [the fight ledger](../character/ledger.go) answers
-zero for turn slots and action-banked capacity without spending them, the
-[character sheet](../character/action_economy.go) refuses and stops offering
-its turn-slot activations, and the [encounter](../encounter/cannotact.go)
-refuses unlock, loot, world interaction, and rolled lines.
-`cannot: [speak]` is released: the [encounter's line door](../encounter/interaction_hold.go)
-refuses a line when its speaker cannot speak or its recipient cannot answer
-because it cannot speak.
-
-`cannot: [notice]` is released in this compiler. The character and monster
-sheets answer zero from `SightFeet()` and `PassivePerception()` while the
-status is held, without changing the ordinary range or score. The
-[encounter's spoken-line reader](../encounter/utterance.go) gives a listener
-who cannot notice none of the words. The next session slice forwards the
-notice fact and asks the creature sheet for passive Perception; sites need a
-server pinned to a session with that wiring.
-
-`kept_by: giver` is released in this compiler: the giver holds the giving's
-own record with its endings until it ends or the last receiver leaves (see
-[the kept-status run record](../knowledge/runs/2026-12-10-a-status-can-be-kept-up-by-its-giver.md)).
-The giver must be a member with a sheet, because that sheet holds the record.
-The next session slice wires the shared giving and its timer; sites need a
-server pinned to a session with that wiring.
-
-**What a site sees.** `status.Words()` lists only released words and values. A
-host serves that list to its authoring form (the game server's `GetStatusWords`
-does), so a studio offers only those. A site caller leaves `AllowUnreleased`
-false; `status.Compile` refuses a held-back word with a sentence such as
-
-```
-status: not a status this engine can run: maintenance[1].turns_halve_when_given: "turns_halve_when_given" is built in the rules and not yet released to sites
-```
-
-A refusal that lists the words an author may write lists only the released ones.
-
-**Where the check runs.** `checkReleased` in [`held_back.go`](held_back.go) runs
-inside `Compile` before any word is turned into a part. `endsAfterGiven` checks
-its unit choice before checking the chosen key against the same hold. The
-refusals that list words go through the `lex` type in [`words.go`](words.go),
-which is the whole table when `AllowUnreleased` is true and the released words
-otherwise.
-
-**How a word is released.** Delete its line from `heldBack`. The test that pins
-the list exactly (`TestTheHeldBackListIsPinnedExactly` in
-[`held_back_test.go`](held_back_test.go)) and the test that compares `Words()`
-with the checked-in released table must change with it, so a word cannot be
-released by accident. A word added to the table without a decision fails a test
-that asks of every word and value whether it is released or held back.
-
-This module's own tests and the story bench set `AllowUnreleased` to true.
-
-## The stories
-
-A **story** is a plain-words record of one status happening. Each story is a text
-file in [`testdata/stories/`](testdata/stories/): a title, then one block per
-thing that happens ("Alice is given Drunk.", "Alice's turn ends."), each
-followed by what every member holds and what ended. A person who has never read
-Go can read a story and see what the rules do.
-
-A story is compared whole against its file, so a change in any line fails the
-test. The file is the expected result.
-
-**How the bench plays one.** [`story_test.go`](story_test.go) holds the *bench*:
-two or three characters on one event bus, the application binding over them, and
-the story told so far. A test lists the happenings:
+The rulebook writes its statuses as Go values. This one is compiled in
+[`readme_test.go`](readme_test.go) and given there:
 
 ```go
-runStory(t, "she_throws_it_off", "Held Fast, given to Alice ...",
-    givesSaving("Alice", "Held Fast", heldFastDoc, 0, 0, conSave13),
-    benchRolls("Alice", 9, 15),
-    turnEndsAsking("Alice"),
-    turnEndsAsking("Bob"),
-    turnEndsAsking("Alice"),
-)
+var battleFury = status.Status{
+	Name:  "battle_fury",
+	Title: "Battle fury",
+	Again: effects.Replace,
+	Ends: []effects.Ending{
+		{On: []effects.Subject{status.LongRest}, Why: status.ReasonRested},
+	},
+	Effects: []status.Effect{{
+		Name: "hits harder", On: []effects.Subject{status.Damage},
+		When: []effects.When{{status.FacetReach: {status.Melee}}},
+		Do:   []status.Do{status.Bonus{Amount: 2}},
+	}},
+}
 ```
 
-The happenings are functions that return a `step`: `gives`, `givesFor`,
-`givesSaving`, `givesFrom`, `givesCondition`, `turnEnds`, `turnEndsAsking`,
-`turnStarts`, `rests`, `takesDamage`, `hitForNothing`, `fightEnds`, `roundsUp`, `saved`
-and `asks`. The bench gives a status and raises its events the way the
-resolution does, then prints what each member holds from the rules' own
-read-back (`conditions.DescribeCondition`).
+`On` names the events a status hears or the questions it answers
+([`subjects.go`](subjects.go)); `When` reads a fact the event carries;
+`Do` is one of this rulebook's kinds ([`kinds.go`](kinds.go)): an answer
+such as `Mode`, `Bonus` or `Resistance`, or a step such as `Apply`,
+`DealDamage` or `End`. Each kind's godoc is the courier's contract for it.
 
-**What the bench keeps itself, and says so.** Hit points (`takesDamage` tracks them and
-decides when a hit is the last one), the dice a story gives for a saving throw
-(`benchRolls`; the bench rolls a bare die and adds nothing), and saving and
-loading every sheet together (`saved`). Each of these adds a closing line to the
-story saying what the bench did, so a story never claims the rules did what the
-bench did.
+## What the courier reads
 
-**Run them.**
-
-```sh
-go -C rulebooks/dnd5e test ./status -count=1                      # every test and story
-go -C rulebooks/dnd5e test ./status -count=1 -run TestStory       # every story
-go -C rulebooks/dnd5e test ./status -count=1 -run TestStoryDrunkBothCoffees
-```
-
-**Regenerate one.** Run the same command with `-update`; the bench rewrites the
-story file instead of comparing. Read the file and the `git diff` before keeping
-it.
-
-```sh
-go -C rulebooks/dnd5e test ./status -count=1 -update -run TestStoryDrunkBothCoffees
-```
-
-**Six stories to read first, one per use case:**
-
-| Use case | Story |
+| File | Holds |
 |---|---|
-| Drunk, and coffee | [`drunk_both_coffees.txt`](testdata/stories/drunk_both_coffees.txt) |
-| A curse and the one who lifts it | [`curse_lifted_by_blessing.txt`](testdata/stories/curse_lifted_by_blessing.txt) |
-| Asleep until damaged or shaken | [`asleep_composed.txt`](testdata/stories/asleep_composed.txt) |
-| The rulebook's Poisoned and its cure | [`poisoned_and_its_cure.txt`](testdata/stories/poisoned_and_its_cure.txt) |
-| A save at the end of each turn | [`she_throws_it_off.txt`](testdata/stories/she_throws_it_off.txt) |
-| A blessing kept up by its giver | [`kathy_keeps_a_blessing_up_for_alice.txt`](testdata/stories/kathy_keeps_a_blessing_up_for_alice.txt) |
+| [`game.go`](game.go) | `Game`: the doors above, `Data`, `ToData` |
+| [`world.go`](world.go) | the world's list, `CheckWorld`, `CheckAuthored`, inert loading |
+| [`compile_status.go`](compile_status.go) | `CompileStatus`, the one compiler of an author's words |
+| [`decode.go`](decode.go) | `Decode` and `Encode`: a status as JSON, each do named by `"kind"` |
+| [`fill.go`](fill.go), [`template.go`](template.go) | holes, and the numbers filled at fire time |
+| [`answers.go`](answers.go) | `Tally`, `ArmorClassOf`, `CritFrom`, `UseOf`, `CannotAny`, `SeenFrom`, `CompelledBy` |
+| [`host.go`](host.go) | what a host reads of what a creature holds: `Find`, `ReadSheet`, `ReadLimits`, `View` |
+| [`rows.go`](rows.go), [`say.go`](say.go), [`fact_words.go`](fact_words.go) | a status in a player's words: `Rows`, `SayDo`, `SayGiven`, `WhyInWords` |
+| [`places.go`](places.go) | a place's statuses and what they veil: `ReadVeils` |
+| [`refusal.go`](refusal.go), [`uses.go`](uses.go) | `AgainOf`, `RefusesGiving`, `UsesOf` |
+| [`reach.go`](reach.go), [`address.go`](address.go), [`from.go`](from.go) | who a spell reached, a held copy's address, where a giving came from |
 
 ## Read the code in this order
 
-Ten stops, from an author's words to a status's ending. Each says what to open,
-what to look for, and which story shows it happening.
-
-1. **The words.** Open [`words.go`](words.go) and read the `table` variable: one
-   row per word, with where it is written, what it takes and its plain label.
-   Then read `heldBack` in [`held_back.go`](held_back.go). Story: any; the first
-   lines of each story say the status in the table's labels.
-2. **Words to a library.** Open [`compile.go`](compile.go) at `Compile`. Follow
-   `(*compiler).status`, then `holds`, then `change` and `rule`, then `library`.
-   Look for where each word becomes a part in `c.parts` and where `coordinator`
-   is written. Story: [`drunk_both_coffees.txt`](testdata/stories/drunk_both_coffees.txt).
-3. **A library to two kinds of record.** Open
-   [`../conditions/definition_bind.go`](../conditions/definition_bind.go) at
-   `BindDefinition`. Look for `coordinator := in.UserID`, switched to the
-   recipient for an ordinary status. That line decides who holds the giving's own
-   record. Story: [`kathy_keeps_a_blessing_up_for_alice.txt`](testdata/stories/kathy_keeps_a_blessing_up_for_alice.txt).
-4. **A giving on the sheets.** Open
-   [`../conditions/application.go`](../conditions/application.go) at
-   `PrepareApplication`, `CreateApplication` and `CreateRecipient`, then
-   [`../conditions/application_binding.go`](../conditions/application_binding.go)
-   at `onRemoved` and `endOwner`. Look for what happens to every record when the
-   giving's own record ends. Story:
-   [`poisoned_and_its_cure.txt`](testdata/stories/poisoned_and_its_cure.txt).
-5. **A part is built.** Open [`../effects/parts.go`](../effects/parts.go) at
-   `BindPart` and [`../effects/kinds.go`](../effects/kinds.go) at `kindTable`:
-   each kind has one row saying how to validate it, bind it and read its state.
-   Story: any.
-6. **A part that counts.** Open
-   [`../effects/duration_part.go`](../effects/duration_part.go) at
-   `bindDurationPart`. Look for the recipe: states, a bag with one key, and
-   transitions on the turn-end beat. Story:
-   [`coffee_halves_what_is_left.txt`](testdata/stories/coffee_halves_what_is_left.txt).
-7. **A part that waits for a giving.** Open
-   [`../effects/end_parts.go`](../effects/end_parts.go) at `bindEndWhenGivenPart`
-   and [`../effects/vocabulary.go`](../effects/vocabulary.go) at
-   `givenAsRecipient`. The guard matches a giving to the recipient, not the
-   coordinator's bookkeeping. "Given" means the giving was carried out: a
-   first application, a repeat that starts over, or a status that holds
-   nothing. An ignored repeat is not a giving. For a giving that attaches
-   nothing, the rules subscribe to `ConditionGivenEvent`; the caller that
-   carries out the giving must publish it with the recipient and the bare id
-   named by the rule. The rules do not publish it themselves.
-   Stories: [`an_antidote_that_holds_nothing_still_cures.txt`](testdata/stories/an_antidote_that_holds_nothing_still_cures.txt),
-   [`a_second_cup_of_coffee_still_held_halves_again.txt`](testdata/stories/a_second_cup_of_coffee_still_held_halves_again.txt),
-   and [`a_keeper_is_not_given_what_she_keeps.txt`](testdata/stories/a_keeper_is_not_given_what_she_keeps.txt).
-8. **A part the machine cannot write.** Open
-   [`../effects/end_on_save_part.go`](../effects/end_on_save_part.go) at
-   `attachEndOnSave`, then
-   [`../resolution/boundary_checks.go`](../resolution/boundary_checks.go) at
-   `turnEndChecks`. Look for the follow-up a part appends and the real saving
-   throw that answers it. Story:
-   [`she_throws_it_off.txt`](testdata/stories/she_throws_it_off.txt).
-9. **A status says itself.** Open [`../effects/say_part.go`](../effects/say_part.go)
-   at `SayPart` and `SayEndReason`, then
-   [`../conditions/linked_info.go`](../conditions/linked_info.go) at
-   `DescribeCondition`. Look for the `Does`, `Ends` and `Left` fields: the
-   words under "holds" in every story. Story: any.
-10. **The rulebook's own condition from the same parts.** Open
-    [`../conditions/poisoned.go`](../conditions/poisoned.go) at `poisonedParts`.
-    Look for three part declarations written in Go: the same kinds an author's
-    words become. Story: [`poisoned_and_its_cure.txt`](testdata/stories/poisoned_and_its_cure.txt).
+1. [`kinds.go`](kinds.go) and [`subjects.go`](subjects.go): the shape's words.
+2. [`rulebook_standard.go`](rulebook_standard.go): the conditions of the rules as statuses.
+3. [`game.go`](game.go): giving, saving and loading.
+4. [`words.go`](words.go) and [`compile_status.go`](compile_status.go): an author's words.
+5. [`world.go`](world.go): the world's list and inert loading.
+6. [`host.go`](host.go) and [`rows.go`](rows.go): what is read and shown.
 
 ## What is not here
 
-- Session wiring for the released `cannot: [notice]`: the sheets answer
-  both sense reads and the encounter gates spoken lines, but forwarding the
-  notice fact and using the creature sheet's passive Perception answer are
-  session work, not compiler work.
-  The released `cannot: [act]` is enforced by the fight ledger, the character
-  sheet's turn-slot activation and availability, and the encounter verbs
-  [listed above](#held-back-from-sites); it does not itself take away movement,
-  the free object interaction, or death saves.
-  The released `cannot: [speak]` is enforced at the
-  [encounter's line door](#held-back-from-sites), not by the status compiler.
-- A site setting a count of turns or a saving throw: the session sets only
-  `Until.Rounds`.
-- A count of turns on the world's clock or on a table's turns: a turn count
-  follows its holder's turn ends, which happen in a fight. A round count is
-  different: the keeper of world time counts it, in or out of a fight. For
-  `ends_after_given: { status: coffee, rounds: 4 }`, the record sends
-  `StatusRoundCountChangedEvent` once on the triggering giving to arm its
-  named count; `rounds_halve_when_given` asks to scale only the giver's
-  unnamed count. `StatusLapsedEvent` selects the application and count that
-  are up. Wiring the round-count messages through the session is separate
-  work; until then, the rules accept the round forms but a run does not arm
-  or scale a count from them.
-- A second giving restarting a count of turns.
-- A difficulty an author sets for concentration: it is always 10 or half the
-  damage, the higher.
-- An ending about the receiver of a status kept up by its giver.
-- Anything above the rules reading how a creature is seen: the sheet answers (`Character.SeenAs` and `Monster.SeenAs`: the body does the one thing given last, the earlier one plays again when it ends, and everything drawn is drawn, each once, naming the statuses), and the bench asks it. Carrying it to whoever sees the creature, a list of activities or visuals, and a body's walk are not built.
-- Telling a saving throw asked on a hit that is not concentration. The
-  resolution rolls it and does what its answer says, and keeps the roll on the
-  hit's outcome; nothing tells it to players. A status that a hit's save ends is
-  removed and not told either.
-- The rulebook's other conditions that have a ref and no behaviour yet (for
-  example frightened and incapacitated).
-- Releasing the two turn forms to sites.
+- A status never runs its own step and never touches a bus; the courier
+  (`rulebooks/dnd5e/resolution`) carries each out.
+- Where a place is, and who stands in it, is the encounter's.
+- `turns_halve_when_given` is held back and refused as a gap
+  (`ErrStatusGap`) until a use case brings a halving amount to the leaf's
+  pools.
+- There is no conditions package, no part library and no second shape.
+  [Statuses](../../../docs/architecture/components/rulebook-dnd5e-status-effects.md)
+  draws where a status lives and what a giving is.

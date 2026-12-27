@@ -3,6 +3,8 @@
 
 package encounter
 
+import "math"
+
 // FeetPerCell is the grid's fixed real-world scale: every cell on every grid
 // [tools/spatial] exposes — square (Chebyshev), hex (cube), or gridless — is
 // 5 feet on a side (Kirk, rpg-project#254 review). This has always been true
@@ -32,6 +34,15 @@ const FeetPerCell = 5
 // than a cell it cannot fully afford.
 func CellsFromFeet(feet int) int {
 	return feet / FeetPerCell
+}
+
+// feetOf is a grid distance in cells said in feet, whole cells at
+// [FeetPerCell]: the reverse of [CellsFromFeet], for a fact the encounter
+// hands outward in the feet a rule is written in ([NoticeContext.Feet]).
+// A hex grid's distance is already whole; anything else rounds to the
+// nearest cell.
+func feetOf(cells float64) int {
+	return int(math.Round(cells)) * FeetPerCell
 }
 
 // SecondsPerRound is the world clock's real-world scale: one unit of the

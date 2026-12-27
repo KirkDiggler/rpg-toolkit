@@ -17,11 +17,10 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // RageDescribedSuite pins that a barbarian's sheet answers Rage's description
@@ -51,8 +50,8 @@ func (s *RageDescribedSuite) SetupTest() {
 
 func (s *RageDescribedSuite) ragingCount() int {
 	count := 0
-	for _, condition := range s.char.GetConditions() {
-		if condition.Ref().String() == refs.Conditions.Raging().String() {
+	for _, held := range s.char.Statuses() {
+		if held.ID == "raging" {
 			count++
 		}
 	}
@@ -82,9 +81,9 @@ func (s *RageDescribedSuite) TestALevelOneBarbariansDescription() {
 	s.Require().NotNil(definition.Effect)
 	s.Equal(actions.EffectSelf, definition.Effect.To)
 	s.Nil(definition.Effect.Healing)
-	s.Require().NotNil(definition.Effect.Condition)
-	s.Equal(*refs.Conditions.Raging(), definition.Effect.Condition.Ref)
-	s.JSONEq(`{"damage_bonus":{"barbarian_level":true}}`, string(definition.Effect.Condition.Parameters))
+	s.Require().NotNil(definition.Effect.Status)
+	s.Equal("raging", definition.Effect.Status.ID)
+	s.Equal(map[string]any{"damage_bonus": 2}, definition.Effect.Status.With, "a level one barbarian's bonus")
 	s.Require().NoError(definition.Validate())
 }
 
@@ -156,28 +155,12 @@ func (s *RageDescribedSuite) TestUsedFromItsDescription() {
 	s.Equal(0, s.char.actionEconomy.BonusActionsRemaining, "her bonus action is spent")
 	s.Equal(1, s.char.GetResource(resources.RageCharges).Current(), "her charges go 2 to 1")
 	s.Require().Equal(1, s.ragingCount())
-	for _, condition := range s.char.GetConditions() {
-		if condition.Ref().String() != refs.Conditions.Raging().String() {
-			continue
-		}
-		composed, ok := condition.(*conditions.ComposedCondition)
-		s.Require().True(ok)
-		raw, err := composed.ToJSON()
-		s.Require().NoError(err)
-		var saved conditions.ComposedData
-		s.Require().NoError(json.Unmarshal(raw, &saved))
-		s.Equal(s.char.GetID(), saved.MemberID)
-		s.Require().NotNil(saved.Origin)
-		s.Equal(*refs.Features.Rage(), saved.Origin.Ref)
-		s.Equal(s.char.GetID(), saved.Origin.EntityID)
-	}
+	held, ok := status.Find(s.char.Statuses(), "raging")
+	s.Require().True(ok)
+	s.Equal(map[string]any{"damage_bonus": 2}, held.With, "her bonus is the table's, saved as a number")
 }
 
 func (s *RageDescribedSuite) TestTheFeaturesOwnCodeRefusesAndTouchesNothing() {
-	published := 0
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(context.Context, dnd5eEvents.ConditionAppliedEvent) error { published++; return nil })
-	s.Require().NoError(err)
 	rage := s.char.GetFeature("rage")
 	s.Require().NotNil(rage)
 
@@ -192,7 +175,6 @@ func (s *RageDescribedSuite) TestTheFeaturesOwnCodeRefusesAndTouchesNothing() {
 	s.Equal(2, s.char.GetResource(resources.RageCharges).Current(), "no charge moved")
 	s.Equal(1, s.char.actionEconomy.BonusActionsRemaining, "no bonus action moved")
 	s.Zero(s.ragingCount(), "no status was put on her")
-	s.Zero(published, "nothing was published")
 }
 
 func (s *RageDescribedSuite) TestHerRowIsAsItWas() {

@@ -32,7 +32,7 @@ func TestSheetOfRefusesAnIDOutsideTheRoster(t *testing.T) {
 				Capabilities: Capabilities{
 					Sight:         everyoneSeesTheWholeMap{},
 					Equipment:     UnobservedEquipment{},
-					Conditions:    UnobservedEquipment{},
+					HeldStatuses:  UnobservedEquipment{},
 					Sheets:        sheetFacts{"alice": {SpeedFeet: 30}},
 					Participation: everyoneStanding{},
 					Initiative:    orderAsGiven{},

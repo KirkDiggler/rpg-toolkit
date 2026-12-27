@@ -60,7 +60,7 @@ func (s *MemberDownSuite) doomed(standing encounter.Participation) *encounter.En
 			Driver:        passDriver{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: standing,
 			Actors: encounter.Actors{
@@ -135,7 +135,7 @@ func (s *MemberDownSuite) TestSetupRefusesADoomNamingNobody() {
 			Driver:        passDriver{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: &downList{},
 			Actors: encounter.Actors{
@@ -168,7 +168,7 @@ func (s *MemberDownSuite) TestTheDoomSurvivesTheRoundTrip() {
 			Driver:        passDriver{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: down,
 			Actors: encounter.Actors{
@@ -204,7 +204,7 @@ func (s *MemberDownSuite) TestLoadRefusesADoomNamingNobody() {
 			Driver:        passDriver{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: &downList{},
 			Actors: encounter.Actors{

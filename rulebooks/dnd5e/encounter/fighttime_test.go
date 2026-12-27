@@ -49,7 +49,7 @@ func (s *FightTimeTestSuite) scene(driver encounter.Driver) *encounter.Encounter
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{{Ref: testMeleeAction, RangeFeet: 5}}}, alice: {}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

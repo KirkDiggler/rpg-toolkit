@@ -169,18 +169,6 @@ room:
       26369b41-e58f-475d-963a-95086d4cd868:
         closed: true
 
-statuses:
-  held:
-    name: Held
-    changes:
-      - cannot: [move]
-    maintenance:
-      # Hand edit (rpg-project#989): the gate's seizing gives this hold too,
-      # and it ends when the one held is moved: marched to the cells.
-      - ends_on: relocated
-      - ends_on: fight starts
-      - ends_on: run
-    again: ignored
 conversations:
   the-gate:
     lines:

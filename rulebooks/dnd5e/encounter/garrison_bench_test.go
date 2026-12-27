@@ -174,7 +174,7 @@ func garrisonCapabilities() encounter.Capabilities {
 	return encounter.Capabilities{
 		Sight:         &sightList{fallback: 24},
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Sheets:        walksThirty{},
 		Participation: everyoneStanding{},
 		Initiative:    orderAsGiven{},

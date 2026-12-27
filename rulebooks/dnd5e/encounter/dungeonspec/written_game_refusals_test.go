@@ -211,10 +211,8 @@ func TestWrittenGame_AnEffectIsRefusedByItsWordsAndItsNames(t *testing.T) {
 			path: "games.drinking-contest.on[0].to", message: "\"the_dealer\" is not who an effect is for: write `to: the_player` or `to: everyone_in`"},
 		{name: "an effect names a move the game lacks", game: contest, old: "move: drink,", new: "move: drunk,",
 			path: "games.drinking-contest.on[0].move", message: "\"drunk\" is not a move of this game: the moves are drink"},
-		{name: "a status the site does not declare", game: contest, old: "give: { status: tipsy }", new: "give: { status: tispy }",
-			path: "games.drinking-contest.on[0].give.status", message: "\"tispy\" is not a status of this site: the statuses declared are tipsy"},
 		{name: "a give of no status", game: contest, old: "give: { status: tipsy }", new: "give: {}",
-			path: "games.drinking-contest.on[0].give.status", message: "`give` names the status given: write `status: <id>` (the statuses declared are tipsy)"},
+			path: "games.drinking-contest.on[0].give.status", message: "`give` names the status given: write `status: <id>`, the id of a status of the world's list or the rulebook's"},
 		{name: "an effect that gives nothing", game: contest, old: ", give: { status: tipsy } }", new: " }",
 			path: "games.drinking-contest.on[0].give", message: "an effect gives something: write `give: { status: <id> }`"},
 		{name: "a give key outside the list", game: contest, old: "give: { status: tipsy }", new: "give: { status: tipsy, item: ale }",
@@ -258,9 +256,9 @@ func TestWrittenGame_AStatusAGameGivesIsCountedAsUsedNoLineIsNeeded(t *testing.T
 	source := writtenGameSource(t, contest)
 	require.NotContains(t, source, "apply_status", "no dialogue line or row gives the status")
 	compiled, err := dungeonspec.Load([]byte(source))
-	require.NoError(t, err, "the site declares tipsy and only the game gives it")
+	require.NoError(t, err, "only the game gives tipsy")
 	effect := compiled.GameTables[0].Game.Written.On[0]
 	require.Equal(t, "tipsy", effect.Give.Status)
-	require.JSONEq(t, `{"name":"Tipsy (placeholder)","maintenance":[{"ends_on":"rest"}]}`, string(effect.Give.Block),
-		"carried in the author's words and nothing added, so the host finds it with the effect")
+	require.Equal(t, []string{"games.drinking-contest.on[0].give.status"}, namedAt(compiled, "tipsy"),
+		"named though only the game gives it")
 }

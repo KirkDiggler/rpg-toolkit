@@ -112,7 +112,10 @@ func (e *Encounter) sightOpacity() string {
 	sort.Strings(areas)
 	for _, id := range areas {
 		a := e.sightAreas[id]
-		fmt.Fprintf(&b, "|area:%s@%g,%g r%d", id, a.Center.X, a.Center.Y, a.RadiusFeet)
+		fmt.Fprintf(&b, "|area:%s", id)
+		for _, c := range a.Cells {
+			fmt.Fprintf(&b, "@%g,%g", c.X, c.Y)
+		}
 	}
 
 	sum := sha256.Sum256([]byte(b.String()))

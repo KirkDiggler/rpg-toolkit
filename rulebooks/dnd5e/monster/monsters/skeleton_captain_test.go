@@ -5,15 +5,12 @@ package monsters
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/stretchr/testify/suite"
 )
@@ -64,60 +61,18 @@ func (s *SkeletonCaptainTestSuite) TestNewSkeletonCaptain() {
 	s.Equal(refs.MonsterActions.SkeletonCaptainLongsword(), &actions[1].Ref)
 }
 
-func (s *SkeletonCaptainTestSuite) TestSkeletonCaptainTraitsIncludedInData() {
-	captain := NewSkeletonCaptain("skeleton-captain-1")
-	s.Require().NotNil(captain)
-
-	data := captain.ToData()
-	s.Require().NotNil(data)
-
-	// Should have 2 conditions: vulnerability to bludgeoning, immunity to poison
-	// (same undead traits as a rank-and-file skeleton - no Life Drain, no
-	// Undead Fortitude, no paralysis: none of those are wired in the toolkit today)
-	s.Require().Len(data.Conditions, 2, "skeleton captain should have 2 trait conditions")
-
-	var hasVulnerability, hasImmunity bool
-	for _, condJSON := range data.Conditions {
-		var peek struct {
-			Ref        string      `json:"ref"`
-			DamageType damage.Type `json:"damage_type"`
-		}
-		err := json.Unmarshal(condJSON, &peek)
-		s.Require().NoError(err)
-
-		if peek.Ref == refs.MonsterTraits.Vulnerability().String() {
-			hasVulnerability = true
-			s.Assert().Equal(damage.Bludgeoning, peek.DamageType, "vulnerability should be to bludgeoning")
-		}
-		if peek.Ref == refs.MonsterTraits.Immunity().String() {
-			hasImmunity = true
-			s.Assert().Equal(damage.Poison, peek.DamageType, "immunity should be to poison")
-		}
-	}
-
-	s.Assert().True(hasVulnerability, "skeleton captain should have vulnerability trait")
-	s.Assert().True(hasImmunity, "skeleton captain should have immunity trait")
-}
-
+// TestSkeletonCaptainTraitsLoadedFromData proves the vulnerability and immunity survive the save: loaded back from its data, the
+// monster holds the statuses it was made with, each filling intact.
 func (s *SkeletonCaptainTestSuite) TestSkeletonCaptainTraitsLoadedFromData() {
 	ctx := context.Background()
 
-	captain := NewSkeletonCaptain("skeleton-captain-1")
-	data := captain.ToData()
+	made := NewSkeletonCaptain("skeleton-captain-1")
+	data := made.ToData()
+	s.Require().NotEmpty(data.Statuses)
 
-	bus := events.NewEventBus()
-	loaded, err := monster.LoadFromData(ctx, data, bus)
+	loaded, err := monster.LoadFromData(ctx, data, events.NewEventBus())
 	s.Require().NoError(err)
-	s.Require().NotNil(loaded)
 	defer func() { _ = loaded.Cleanup(ctx) }()
 
-	err = monstertraits.LoadMonsterConditions(ctx, loaded, data.Conditions, bus, nil)
-	s.Require().NoError(err)
-
-	conditions := loaded.GetConditions()
-	s.Assert().Len(conditions, 2, "loaded skeleton captain should have 2 conditions applied")
-
-	for _, cond := range conditions {
-		s.Assert().True(cond.IsApplied(), "condition should be applied to bus")
-	}
+	s.Equal(data.Statuses, loaded.ToData().Statuses)
 }

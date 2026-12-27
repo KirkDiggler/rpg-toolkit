@@ -55,8 +55,8 @@ const (
 	SlotFact OpenSlot = "fact"
 	// SlotTopic is a topic something in the document gives: `noted:admitted`.
 	SlotTopic OpenSlot = "topic"
-	// SlotStatus is a status the document's `statuses:` declares:
-	// `status:drunk`.
+	// SlotStatus is a status the document names by id, whose words are the
+	// world's list's or the rulebook's: `status:drunk`.
 	SlotStatus OpenSlot = "status"
 	// SlotLoudness is a loudness this rulebook names ([Loudnesses]):
 	// `heard.loudness:shout`.

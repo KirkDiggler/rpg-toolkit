@@ -16,11 +16,10 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // AdvanceInput contains everything a level needs that the toolkit cannot
@@ -79,8 +78,9 @@ type GainedAtLevel struct {
 	// Features are the refs of the features this level granted.
 	Features []core.Ref
 
-	// Conditions are the refs of the conditions this level granted.
-	Conditions []core.Ref
+	// Statuses are the ids of the statuses this level gave the character to
+	// hold, leaving out any it already held.
+	Statuses []string
 
 	// HitPointGain is what this level added to maximum hit points.
 	HitPointGain int
@@ -127,16 +127,15 @@ type ResourceChange struct {
 // mutating anything; count the character level and the class level separately;
 // take the grants gained AT that class level, never the cumulative set, which
 // would grant every level-1 feature a second time (R3.2); build the features
-// and conditions those grants name; attach them; resize the class pools; add
-// the hit points; append the entry.
+// those grants name; resize the class pools; add the hit points; append the
+// entry. A built feature is a value on the sheet; nothing goes on a bus.
 //
 // **It is atomic.** Everything that can fail happens before anything is
-// mutated, except the bus attachments — and those are undone, newest first, if
-// a later one fails. A failed Advance leaves the character exactly as it was,
-// record included (R4.2). See the note on attachment ordering inside.
+// mutated. A failed Advance leaves the character exactly as it was, record
+// included (R4.2).
 //
 // It refuses a character that is in combat (R4.1): advancement is a
-// between-run act, and attaching a condition to a character mid-turn is a
+// between-run act, and granting a feature to a character mid-turn is a
 // different problem this design does not solve.
 //
 // Returns a populated output or an error, never (nil, nil) (R4.4).
@@ -186,20 +185,19 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 		}
 	}
 
-	newFeatures, newConditions, err := c.buildGranted(grants, input.ClassID)
+	newFeatures, err := c.buildGranted(grants)
+	if err != nil {
+		return nil, err
+	}
+	// The level's statuses, given now so a giving the rulebook refuses fails
+	// the level before anything is committed. One the sheet already holds is
+	// left out: a grant's status is held once.
+	newStatuses, err := c.buildGrantedStatuses(grants, input.ClassID)
 	if err != nil {
 		return nil, err
 	}
 
 	hitPointGain, err := c.rollHitPointGain(ctx, input)
-	if err != nil {
-		return nil, err
-	}
-
-	// The last thing that can fail, and the only mutation with an undo. After
-	// this line nothing below returns an error, so the sheet either takes
-	// every change this level makes or none of them.
-	attached, err := c.attachGranted(ctx, newFeatures, newConditions)
 	if err != nil {
 		return nil, err
 	}
@@ -215,8 +213,7 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 	resourceChanges := c.commitLevel(commitLevelInput{
 		entry:          entry,
 		newFeatures:    newFeatures,
-		newConditions:  newConditions,
-		attached:       attached,
+		newStatuses:    newStatuses,
 		knownCantrips:  chosenCantrips,
 		knownSpells:    chosenSpells,
 		classLevel:     classLevel,
@@ -234,7 +231,7 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 			CharacterLevel:   characterLevel,
 			ClassLevel:       classLevel,
 			Features:         grantedFeatureRefs(newFeatures),
-			Conditions:       grantedConditionRefs(newConditions),
+			Statuses:         grantedStatusIDs(newStatuses),
 			HitPointGain:     hitPointGain,
 			ProficiencyBonus: c.ProficiencyBonus(),
 			Resources:        resourceChanges,
@@ -634,17 +631,10 @@ func checkNothingUnasked(input *AdvanceInput, required []choices.ChoiceID, class
 	return nil
 }
 
-// buildGranted constructs — and does not attach — everything the grants name.
-//
-// Construction is separated from attachment because construction is the half
-// that fails on bad content and the half with nothing to undo: an unattached
-// feature is a value nobody has seen.
-func (c *Character) buildGranted(
-	grants []classes.Grant, classID classes.Class,
-) ([]features.Feature, []dnd5eEvents.ConditionBehavior, error) {
+// buildGranted constructs everything the grants name. It fails on bad content
+// and has nothing to undo: a built feature is a value nobody has seen.
+func (c *Character) buildGranted(grants []classes.Grant) ([]features.Feature, error) {
 	newFeatures := make([]features.Feature, 0)
-	newConditions := make([]dnd5eEvents.ConditionBehavior, 0)
-	classSourceRef := "dnd5e:classes:" + string(classID)
 
 	for _, grant := range grants {
 		for _, featureRef := range grant.Features {
@@ -654,98 +644,42 @@ func (c *Character) buildGranted(
 				CharacterID: c.id,
 			})
 			if err != nil {
-				return nil, nil, rpgerr.Wrapf(err, "failed to create feature from ref %s", featureRef.Ref)
+				return nil, rpgerr.Wrapf(err, "failed to create feature from ref %s", featureRef.Ref)
 			}
 			newFeatures = append(newFeatures, output.Feature)
 		}
-
-		for _, condRef := range grant.Conditions {
-			output, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{
-				Ref:       condRef.Ref,
-				Config:    condRef.Config,
-				MemberID:  c.id,
-				SourceRef: classSourceRef,
-			})
-			if err != nil {
-				return nil, nil, rpgerr.Wrapf(err, "failed to create condition from ref %s", condRef.Ref)
-			}
-			if err := requireNameable(output.Condition, c.id); err != nil {
-				return nil, nil, err
-			}
-			newConditions = append(newConditions, output.Condition)
-		}
 	}
 
-	return newFeatures, newConditions, nil
+	return newFeatures, nil
 }
 
-// attachGranted puts this level's features and conditions on the bus the sheet
-// is holding, and reports what went on so a later teardown can take it off.
-//
-// A sheet with no bus attaches nothing: effects are inert until something puts
-// them on a bus (rpg-toolkit#842), and the conditions are handed to
-// [Character.Advance]'s commit to wait in pendingEffects for the next
-// [Attach], exactly where a loaded sheet's conditions wait.
-//
-// A failure here takes back everything this call put on, newest first, so the
-// caller sees a character that never advanced rather than one carrying half a
-// level's subscriptions.
-func (c *Character) attachGranted(
-	ctx context.Context, newFeatures []features.Feature, newConditions []dnd5eEvents.ConditionBehavior,
-) ([]attachedFeature, error) {
-	if c.bus == nil {
-		return nil, nil
+// buildGrantedStatuses gives the statuses this level's grants name, from the
+// rulebook's statuses, leaving out any the sheet already holds. Like
+// [Character.buildGranted] it fails on bad content and mutates nothing. Each
+// records classID as what it came from.
+func (c *Character) buildGrantedStatuses(grants []classes.Grant, classID classes.Class) ([]status.Data, error) {
+	return statusesGained(c.statuses, grants, classID)
+}
+
+// grantedStatusIDs is the ids of the statuses a level gave, nil for none.
+func grantedStatusIDs(given []status.Data) []string {
+	if len(given) == 0 {
+		return nil
 	}
-
-	attached := make([]attachedFeature, 0, len(newFeatures))
-	applied := make([]attachedEffect, 0, len(newConditions))
-
-	rollback := func() {
-		for i := len(applied) - 1; i >= 0; i-- {
-			_ = applied[i].behavior.Remove(ctx, applied[i].bus)
-		}
-		for i := len(attached) - 1; i >= 0; i-- {
-			_ = attached[i].lifecycle.Remove(ctx, attached[i].bus)
-		}
+	ids := make([]string, len(given))
+	for i, d := range given {
+		ids[i] = d.ID
 	}
-
-	for _, feature := range newFeatures {
-		lifecycle, ok := feature.(featureLifecycle)
-		if !ok {
-			continue
-		}
-
-		featureBus := dnd5eEvents.BusForEffect(c.bus, *feature.Ref())
-		if err := lifecycle.Apply(ctx, featureBus); err != nil {
-			_ = lifecycle.Remove(ctx, featureBus)
-			rollback()
-			return nil, rpgerr.Wrapf(err, "failed to apply feature %s", feature.Ref().String())
-		}
-		attached = append(attached, attachedFeature{lifecycle: lifecycle, bus: featureBus})
-	}
-
-	for _, behavior := range newConditions {
-		ref := *behavior.Ref()
-		effectBus := dnd5eEvents.BusForEffect(c.bus, ref)
-		if err := behavior.Apply(ctx, effectBus); err != nil {
-			_ = behavior.Remove(ctx, effectBus)
-			rollback()
-			return nil, rpgerr.Wrapf(err, "failed to apply condition %s", ref.String())
-		}
-		applied = append(applied, attachedEffect{behavior: behavior, bus: effectBus})
-	}
-
-	return attached, nil
+	return ids
 }
 
 // commitLevelInput is everything a committed level writes to the sheet, named
 // rather than positional because eight parameters of which three are ints is a
 // signature two of them can be swapped in silently.
 type commitLevelInput struct {
-	entry         LevelEntry
-	newFeatures   []features.Feature
-	newConditions []dnd5eEvents.ConditionBehavior
-	attached      []attachedFeature
+	entry       LevelEntry
+	newFeatures []features.Feature
+	newStatuses []status.Data
 
 	// knownCantrips and knownSpells are what this level's choices compiled to.
 	knownCantrips []*core.Ref
@@ -757,8 +691,8 @@ type commitLevelInput struct {
 }
 
 // commitLevel performs every mutation this level makes. Nothing here can fail,
-// which is what makes [Character.Advance] atomic: by the time it is called the
-// only step with an undo has already succeeded.
+// which is what makes [Character.Advance] atomic: by the time it is called
+// every step that can fail has already succeeded.
 //
 // It returns the pools whose maximum moved, because that is knowable only here
 // — the sizing happens against the pools as they were a statement earlier.
@@ -766,18 +700,8 @@ func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
 	c.levels = append(c.levels, input.entry)
 
 	c.features = append(c.features, input.newFeatures...)
-	if len(input.attached) > 0 {
-		keeper := c.SheetKeeper()
-		keeper.attachedFeatures = append(keeper.attachedFeatures, input.attached...)
-	}
 
-	for _, effect := range input.newConditions {
-		c.conditions = append(c.conditions, effect)
-		if c.bus == nil {
-			// Waiting for a bus, in the one place Attach looks.
-			c.pendingEffects = append(c.pendingEffects, effect)
-		}
-	}
+	c.statuses = append(c.statuses, input.newStatuses...)
 
 	// The level's choices reach the sheet, not just the record (R4.4c). A spell
 	// chosen at a level-up used to be written into an append-only entry and
@@ -912,15 +836,6 @@ func grantedFeatureRefs(list []features.Feature) []core.Ref {
 	refs := make([]core.Ref, 0, len(list))
 	for _, feature := range list {
 		refs = append(refs, *feature.Ref())
-	}
-	return refs
-}
-
-// grantedConditionRefs names each condition for the derived display output.
-func grantedConditionRefs(list []dnd5eEvents.ConditionBehavior) []core.Ref {
-	refs := make([]core.Ref, 0, len(list))
-	for _, behavior := range list {
-		refs = append(refs, *behavior.Ref())
 	}
 	return refs
 }

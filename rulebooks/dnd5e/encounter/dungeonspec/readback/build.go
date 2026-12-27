@@ -18,8 +18,8 @@ import (
 type builder struct {
 	spec *dungeonspec.SingleRoomSpec
 
-	// conditions is the rulebook's readable conditions, said by their names.
-	conditions dungeonspec.ConditionNames
+	// rulebookStatuses is the rulebook's readable statuses, said by their names.
+	rulebookStatuses dungeonspec.RulebookStatusNames
 	// tools is the rulebook's tool names, said for a way's tool.
 	tools dungeonspec.ToolNames
 	// itemNames is the rulebook's item names, said for a placed thing.

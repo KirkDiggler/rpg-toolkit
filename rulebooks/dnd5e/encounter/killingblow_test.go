@@ -77,7 +77,7 @@ func (s *KillingBlowSuite) apart(standing encounter.Participation) *encounter.En
 			Driver:        passDriver{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: standing,
 			Actors: encounter.Actors{

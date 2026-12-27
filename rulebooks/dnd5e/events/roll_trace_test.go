@@ -35,7 +35,7 @@ func validRollCalculation() *RollCalculation {
 					Before:   1,
 					After:    4,
 					Source: RollSource{
-						Ref:  testRef(refs.Conditions.FightingStyleGreatWeaponFighting()),
+						Ref:  testRef(refs.Statuses.FightingStyleGreatWeaponFighting()),
 						Name: "Great Weapon Fighting",
 					},
 				}},
@@ -79,7 +79,7 @@ func TestRollCalculationValidOrderedRerollsAndKeptDice(t *testing.T) {
 		Before:   4,
 		After:    6,
 		Source: RollSource{
-			Ref:  testRef(refs.Conditions.FightingStyleGreatWeaponFighting()),
+			Ref:  testRef(refs.Statuses.FightingStyleGreatWeaponFighting()),
 			Name: "Great Weapon Fighting",
 		},
 	})
@@ -452,7 +452,7 @@ func advantageCalculation() *RollCalculation {
 			Keep: &DiceKeep{
 				Rule: KeepAdvantage,
 				Granted: []RollSource{
-					keepSource("Reckless Attack", refs.Conditions.RecklessAttack(), "hero"),
+					keepSource("Reckless Attack", refs.Statuses.RecklessAttack(), "hero"),
 				},
 			},
 		},
@@ -487,7 +487,7 @@ func TestRollCalculationValidCancelledKeep(t *testing.T) {
 	calc.Components[0].Dice.Subtotal = 11
 	calc.Components[0].Dice.Keep = &DiceKeep{
 		Rule:    KeepCancelled,
-		Granted: []RollSource{keepSource("Help", refs.Conditions.Helped(), "alice")},
+		Granted: []RollSource{keepSource("Help", refs.Statuses.Helped(), "alice")},
 		Imposed: []RollSource{keepSource("Untrained", refs.Rules.Untrained(), "hero")},
 	}
 	calc.Total = 11
@@ -560,7 +560,7 @@ func TestRollCalculationRefusesAWrongKeepRecord(t *testing.T) {
 				trace.Subtotal = 25
 				trace.Keep = &DiceKeep{
 					Rule:    KeepCancelled,
-					Granted: []RollSource{keepSource("Help", refs.Conditions.Helped(), "alice")},
+					Granted: []RollSource{keepSource("Help", refs.Statuses.Helped(), "alice")},
 					Imposed: []RollSource{keepSource("Untrained", refs.Rules.Untrained(), "hero")},
 				}
 			},
@@ -572,7 +572,7 @@ func TestRollCalculationRefusesAWrongKeepRecord(t *testing.T) {
 				trace.Subtotal = 25
 				trace.Keep = &DiceKeep{
 					Rule:    KeepCancelled,
-					Granted: []RollSource{keepSource("Help", refs.Conditions.Helped(), "alice")},
+					Granted: []RollSource{keepSource("Help", refs.Statuses.Helped(), "alice")},
 				}
 			},
 		},
@@ -581,7 +581,7 @@ func TestRollCalculationRefusesAWrongKeepRecord(t *testing.T) {
 			change: func(trace *DiceTrace) {
 				trace.Keep = &DiceKeep{
 					Rule:    KeepCancelled,
-					Granted: []RollSource{keepSource("Help", refs.Conditions.Helped(), "alice")},
+					Granted: []RollSource{keepSource("Help", refs.Statuses.Helped(), "alice")},
 					Imposed: []RollSource{keepSource("Untrained", refs.Rules.Untrained(), "hero")},
 				}
 			},
@@ -647,5 +647,5 @@ func TestCloneRollCalculationCopiesTheKeepRecord(t *testing.T) {
 
 	require.Equal(t, KeepAdvantage, calc.Components[0].Dice.Keep.Rule)
 	require.Equal(t, "Reckless Attack", calc.Components[0].Dice.Keep.Granted[0].Name)
-	require.Equal(t, refs.Conditions.RecklessAttack().ID, calc.Components[0].Dice.Keep.Granted[0].Ref.ID)
+	require.Equal(t, refs.Statuses.RecklessAttack().ID, calc.Components[0].Dice.Keep.Granted[0].Ref.ID)
 }

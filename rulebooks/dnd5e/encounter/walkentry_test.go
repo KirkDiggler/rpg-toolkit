@@ -31,7 +31,7 @@ func (s *WalkEntrySuite) sceneLit(reach map[encounter.MemberID]int) *encounter.E
 		Capabilities: encounter.Capabilities{
 			Sight:         &sightList{reach: reach, fallback: 1},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

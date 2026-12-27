@@ -27,9 +27,9 @@ files. The hot path is intentionally narrow:
 
 rpg-api creates a fresh bus per attack/round of resolution (not one global bus)
 and passes it into toolkit calls. **It does not subscribe handlers to the bus
-itself** — that's a toolkit responsibility. Conditions, features, and combat
-ability listeners are subscribed inside the toolkit (see "ConditionBehavior" in
-`core.md`).
+itself** — that's a toolkit responsibility. Feature and combat ability
+listeners are subscribed inside the toolkit; statuses are data and subscribe
+nothing (see [Statuses](rulebook-dnd5e-status-effects.md)).
 
 ## Module surface
 
@@ -150,12 +150,10 @@ modifiedAttackChain, err := attacks.PublishWithChain(ctx, attackEvent, attackCha
 finalAttackEvent, err := modifiedAttackChain.Execute(ctx, attackEvent)
 ```
 
-Subscribers along the chain include condition handlers (e.g.
-`RagingCondition.onDamageReceived` in `rulebooks/dnd5e/conditions/raging.go`)
-that were registered when the condition was Apply'd to the bus. After the
-chain returns, `ResolveAttack` resolves hit/damage and publishes a
-`DamageReceivedEvent` so condition handlers (rage resistance, etc.) modify
-incoming damage before it lands.
+Subscribers along the chain are features' handlers. A held status is not
+one: the rolling path asks the statuses through `status.Game` and adds what
+they answer (rage resistance, bless, prone). After the chain returns,
+`ResolveAttack` resolves hit/damage and publishes a `DamageReceivedEvent`.
 
 ## BusEffect — the lifecycle interface
 
@@ -168,11 +166,9 @@ type BusEffect interface {
 ```
 
 `BusEffect` is the toolkit-internal pattern for any mechanic that needs to
-subscribe and unsubscribe as it becomes active/inactive. `dnd5eEvents.ConditionBehavior`
-(in `rulebooks/dnd5e/events/events.go`) is a near-clone with one extra method
-(`ToJSON`) for the per-condition serialization pattern. Conditions in the
-dnd5e rulebook implement `ConditionBehavior`, not `BusEffect` directly — but
-the lifecycle is identical.
+subscribe and unsubscribe as it becomes active/inactive. The dnd5e
+rulebook's `ConditionBehavior`, its near-clone, was deleted with the
+conditions package (#3136): a status has no lifecycle on a bus.
 
 `BusEffect` is exported, so any consumer that imports `events` could reference
 it — but **rpg-api does not import it**. It's the contract toolkit-internal
@@ -184,14 +180,14 @@ relies on `EventBus` and `NewEventBus` only.
 The events module's old typed-event API and the former mechanics migration
 are historical context, not a current dependency path. The legacy mechanics
 modules are retired; there is no pending rewrite of them against typed topics.
-The active D&D condition/feature implementations live in the rulebook, and
+The active D&D status and feature implementations live in the rulebook, and
 `mechanics/resources` supplies generic balances without importing events.
 See [mechanics](mechanics.md) for current consumers and the linked retirement
 record; the earlier usage audit remains under `docs/journey/` as history.
 
 ## Known gaps
 
-- **No ADR for the EventBus vs. BusEffect split.** New contributors will default to whichever they find first. The right heuristic: use `EventBus` for stateless observers; use `BusEffect` (or `ConditionBehavior` inside dnd5e) for stateful game mechanics that have a lifecycle (applied/removed).
+- **No ADR for the EventBus vs. BusEffect split.** New contributors will default to whichever they find first. The right heuristic: use `EventBus` for stateless observers; use `BusEffect` for stateful game mechanics that have a lifecycle (applied/removed).
 - Example tests (`example_journey_test.go`, `example_magic_test.go`) are not in suite pattern — acceptable for examples but inconsistent with the rest of the repo.
 - Inspect current consumers' `go.mod` pins before mixing event API versions. The retired mechanics migration (#617) is not a prerequisite for active rulebook work.
 

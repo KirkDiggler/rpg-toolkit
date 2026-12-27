@@ -57,7 +57,7 @@ import (
 // world clock, round by round, waking whoever is due. Then one sight refresh
 // for everyone settles both ends: who lost them, who gained them, the cells
 // they now learn, and a fight that forms where hostile sight meets.
-// Concentration, conditions and sight areas are untouched: none of them is
+// Concentration, statuses and sight areas are untouched: none of them is
 // bound to where a member stands. Posts are bypassed: a relocation crosses
 // nothing for a post to hold.
 //
@@ -303,8 +303,16 @@ func (e *Encounter) relocate(in *RelocateInput) (*RelocateOutput, error) {
 // cause pays its rounds and [Encounter.PassRounds] pays its own: each round,
 // every one of them drives the world one round through [Encounter.advanceWorld],
 // and the creatures that fell due are woken when the clock rose.
+//
+// A BOUNDARY PAUSE STOPS THE PAYMENT: a round whose lapse is asking
+// somebody is the last paid before the answer, and the rounds still owed
+// are kept on the pause ([PauseBoundary]) and paid when it is resumed.
 func (e *Encounter) payRounds(members []MemberID, rounds int) error {
 	for r := 0; r < rounds; r++ {
+		if b := e.boundaryPaused(); b != nil {
+			b.rounds = &roundsLeft{members: append([]MemberID(nil), members...), left: rounds - r}
+			return nil
+		}
 		raised := false
 		for _, m := range members {
 			rose, err := e.advanceWorld(m, 1)

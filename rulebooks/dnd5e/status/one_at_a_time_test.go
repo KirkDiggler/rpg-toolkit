@@ -15,31 +15,17 @@ import (
 const (
 	// songDoc is Kathy's song: advantage on saving throws, kept by its giver, one
 	// at a time in the group song, ending at a rest.
-	songDoc     = `{"name":"Kathy's song","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"ignored"}`
+	songDoc     = `{"name":"Kathy's song","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"refused"}`
 	songLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"kathys-song":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"user","maintenance":[{"key":"ends-0","part":"ends-0"},{"key":"group","part":"group"},{"key":"empty","part":"empty"}],"name":"Kathy's song"}},"parts":{"change-0":{"kind":"advantage","params":{"on":"saving_throw"}},"empty":{"kind":"until_empty"},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}},"group":{"kind":"one_at_a_time","params":{"group":"song"}}}}`
-	// plainSongDoc is the same without the word.
-	plainSongDoc     = `{"name":"Kathy's song","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
-	plainSongLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"kathys-song":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"user","maintenance":[{"key":"ends-0","part":"ends-0"},{"key":"empty","part":"empty"}],"name":"Kathy's song"}},"parts":{"change-0":{"kind":"advantage","params":{"on":"saving_throw"}},"empty":{"kind":"until_empty"},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}}}}`
 )
-
-// 5. THE WORD COMPILES TO THE PART THAT CLAIMS THE GROUP; without it, today's output.
-func (s *statusSuite) TestTheOneAtATimeWordCompilesToTheGroupPart() {
-	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-song", Status: json.RawMessage(songDoc)})
-	s.Require().NoError(err)
-	s.Equal(songLibrary, string(out.Library))
-
-	plain, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-song", Status: json.RawMessage(plainSongDoc)})
-	s.Require().NoError(err)
-	s.Equal(plainSongLibrary, string(plain.Library))
-}
 
 // IT IS NOT AN ENDING: a status that writes only the word has none.
 func (s *statusSuite) TestTheOneAtATimeWordIsNotAnEnding() {
-	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-song", Status: json.RawMessage(songDoc)})
+	_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "kathys-song", Status: json.RawMessage(songDoc)})
 	s.Require().NoError(err, "with an ending beside it, it compiles")
 
-	_, err = status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-song",
-		Status: json.RawMessage(`{"name":"Kathy's song","changes":[{"advantage":"saves"}],"maintenance":[{"one_at_a_time":"song"}],"again":"ignored"}`)})
+	_, err = status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "kathys-song",
+		Status: json.RawMessage(`{"name":"Kathy's song","changes":[{"advantage":"saves"}],"maintenance":[{"one_at_a_time":"song"}],"again":"refused"}`)})
 	s.Require().ErrorIs(err, status.ErrBadStatus)
 	s.Equal(`status: not a status this engine can run: maintenance: needs at least one rule, or the status would never end`, err.Error())
 }
@@ -48,7 +34,7 @@ func (s *statusSuite) TestTheOneAtATimeWordIsNotAnEnding() {
 func (s *statusSuite) TestTheOneAtATimeWordIsRefusedByItsSentences() {
 	const bad = `status: not a status this engine can run: `
 	write := func(rules string) string {
-		return `{"name":"Focus","changes":[{"advantage":"saves"}],"maintenance":[` + rules + `],"again":"ignored"}`
+		return `{"name":"Focus","changes":[{"advantage":"saves"}],"maintenance":[` + rules + `],"again":"refused"}`
 	}
 	cases := map[string]struct {
 		doc, says  string
@@ -62,11 +48,11 @@ func (s *statusSuite) TestTheOneAtATimeWordIsRefusedByItsSentences() {
 		"with concentration":  {write(`{"concentration":"constitution"},{"one_at_a_time":"song"}`), bad + `maintenance[1].one_at_a_time: a status is one of one group, and concentration is written at maintenance[0]`, true},
 		"concentration after": {write(`{"one_at_a_time":"song"},{"concentration":"constitution"}`), bad + `maintenance[1].concentration: a status is one of one group, and one_at_a_time is written at maintenance[0]`, true},
 	}
-	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "focus", Status: json.RawMessage(write(`{"one_at_a_time":"song"},{"ends_on":"rest"}`))})
+	_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "focus", Status: json.RawMessage(write(`{"one_at_a_time":"song"},{"ends_on":"rest"}`))})
 	s.Require().NoError(err, "the word, written once with a short id, compiles")
 	for name, tc := range cases {
 		s.Run(name, func() {
-			_, err := status.Compile(&status.CompileInput{AllowUnreleased: tc.unreleased, ID: "focus", Status: json.RawMessage(tc.doc)})
+			_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: tc.unreleased, ID: "focus", Status: json.RawMessage(tc.doc)})
 			s.Require().ErrorIs(err, status.ErrBadStatus)
 			s.Equal(tc.says, err.Error())
 		})
@@ -77,5 +63,5 @@ func (s *statusSuite) TestTheOneAtATimeWordIsRefusedByItsSentences() {
 func (s *statusSuite) TestASongSaysItsGroup() {
 	said, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: "kathys-song", Status: json.RawMessage(songDoc)})
 	s.Require().NoError(err)
-	s.Equal("Kathy's song: advantage on saving throws. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.", said.Sentence)
+	s.Equal("Kathy's song: advantage on saving throws. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is refused while it is held.", said.Sentence)
 }

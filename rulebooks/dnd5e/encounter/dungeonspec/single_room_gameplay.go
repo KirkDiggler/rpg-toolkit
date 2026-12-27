@@ -623,13 +623,13 @@ func sortedPropBindingIDs(bindings map[string]RoomPropBinding) []string {
 //
 // Mutates in place, because there is one list of placements and a second
 // copy of it would be a second answer about what is on the floor.
-func applyPropBindings(key string, props []encounter.PlacedPropInput, bindings map[string]RoomPropBinding, statuses, items map[string]json.RawMessage, names ItemNames) {
+func applyPropBindings(key string, props []encounter.PlacedPropInput, bindings map[string]RoomPropBinding, items map[string]json.RawMessage, names ItemNames) {
 	for i := range props {
 		b := bindings[props[i].ID]
 		props[i].Holdable = b.Holdable
 		props[i].Holds = intelHoldingsOf(key, b.Holds)
 		props[i].Arrives = predicateOf(b.Arrives)
-		props[i].Options = optionsOf(key, b.Options, encounter.HexesArePointyTop(), statuses, items)
+		props[i].Options = optionsOf(key, b.Options, encounter.HexesArePointyTop(), items)
 		if b.Item != "" {
 			grant := itemGrantOf(b.Item, items)
 			if _, custom := items[b.Item]; !custom {

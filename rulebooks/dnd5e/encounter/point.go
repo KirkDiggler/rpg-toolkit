@@ -46,6 +46,10 @@ func (e *Encounter) SeesWithin(observer, subject MemberID, rangeFeet int) (bool,
 	if err != nil {
 		return false, false
 	}
-	reach := e.newSightReach(map[MemberID]spatial.Position{observer: from, subject: to}, ranges)
+	veils, err := e.veilsOf(ranges, e.sightAreas)
+	if err != nil {
+		return false, false
+	}
+	reach := e.newSightReach(map[MemberID]spatial.Position{observer: from, subject: to}, ranges, veils)
 	return reach.Reaches("sight", observer, subject), true
 }

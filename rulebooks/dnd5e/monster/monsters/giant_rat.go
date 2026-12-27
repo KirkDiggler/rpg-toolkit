@@ -51,5 +51,8 @@ func NewGiantRat(id string) *monster.Monster {
 	// Note: Pack Tactics trait (advantage when ally adjacent to target)
 	// is applied when the monster is loaded into combat via LoadFromData with an event bus.
 
+	// SRD 5.1: darkvision 60 ft.
+	m.AddStatus(darkvision(60))
+
 	return m
 }

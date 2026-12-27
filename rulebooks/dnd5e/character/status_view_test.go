@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
@@ -20,9 +19,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
@@ -33,6 +29,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -62,12 +59,12 @@ func TestStatusViewProjectsFighterWithoutPersistenceJSON(t *testing.T) {
 	// Exactly one row per key — no duplicates.
 	require.Equal(t, len(keys), len(uniqueKeys(keys)), "resources must not duplicate keys")
 
-	// The fighter's fighting style condition is projected as a condition view.
-	require.NotEmpty(t, view.Conditions)
-	require.Equal(t,
-		refs.Conditions.FightingStyleDefense().String(),
-		view.Conditions[0].Ref.String(),
-	)
+	// The fighter's fighting style is a held status, projected as the first
+	// status row.
+	held, err := fighter.HeldStatusView(&HeldStatusViewInput{})
+	require.NoError(t, err)
+	require.NotEmpty(t, held.Statuses)
+	require.Equal(t, status.RefOf(refs.Statuses.FightingStyleDefense().ID), held.Statuses[0].Ref)
 
 	// Features are sorted by ref string: action_surge before second_wind.
 	require.NotEmpty(t, view.Features)
@@ -168,94 +165,24 @@ func TestStatusViewRogueProjectsSneakAttackCondition(t *testing.T) {
 	require.NotNil(t, out)
 	require.NotNil(t, out.View)
 
-	// Sneak Attack is a condition named by its one condition ref.
+	// Sneak Attack is a held status, projected as a status row named by its
+	// one status ref, with its title and detail and no giver.
+	held, err := rogue.HeldStatusView(&HeldStatusViewInput{})
+	require.NoError(t, err)
 	foundSneakAttack := false
-	for _, c := range out.View.Conditions {
-		if c.Ref.String() == refs.Conditions.SneakAttack().String() {
-			require.Equal(t, "Sneak Attack", c.Name)
-			display, known := conditions.DisplayFor(c.Ref)
-			require.True(t, known)
-			require.NotEmpty(t, c.Detail)
-			require.Equal(t, display.Detail, c.Detail)
-			require.Nil(t, c.SourceMember)
+	for _, row := range held.Statuses {
+		if row.Ref.Equals(status.RefOf(refs.Statuses.SneakAttack().ID)) {
+			require.Equal(t, "Sneak Attack", row.Title)
+			require.NotEmpty(t, row.Detail)
+			require.Empty(t, row.Giver)
 			foundSneakAttack = true
 		}
 	}
-	require.True(t, foundSneakAttack, "Sneak Attack condition must be projected")
+	require.True(t, foundSneakAttack, "Sneak Attack must be projected")
 
 	// Rogue has only the owner-owned Hit Dice resource.
 	keys := resourceKeys(out.View.Resources)
 	require.ElementsMatch(t, []coreResources.ResourceKey{resources.HitDice}, keys)
-}
-
-type canonicalEffectDetailsSuite struct {
-	suite.Suite
-}
-
-func TestStatusViewProjectsCanonicalEffectDetails(t *testing.T) {
-	suite.Run(t, new(canonicalEffectDetailsSuite))
-}
-
-func (s *canonicalEffectDetailsSuite) TestReadPreservesCharacterAndEffectIdentity() {
-	ctx := context.Background()
-	draft := newBarbarianDraft(s.T())
-	char, err := draft.ToCharacter(ctx, "effect-info-barbarian", events.NewEventBus())
-	s.Require().NoError(err)
-	s.Require().NotNil(char)
-
-	// Active effects are explicit projection fixtures after normal creation;
-	// this does not claim the cast/activation path was exercised.
-	const sourceID = "cleric-ally"
-	blessed, err := namedFixture(namedFixtureInput{Ref: refs.Conditions.Blessed(),
-		MemberID: char.GetID(), SourceID: sourceID, SourceRef: refs.Spells.Bless(),
-	})
-	s.Require().NoError(err)
-	raging := composedCharacterRage(&s.Suite, char.GetID())
-	probe := events.NewEventBus()
-	s.Require().NoError(raging.Apply(ctx, probe))
-	for round := 2; round <= 4; round++ {
-		s.Require().NoError(dnd5eEvents.DamageTakenTopic.On(probe).Publish(ctx, &dnd5eEvents.DamageTakenEvent{MemberID: char.GetID(), Amount: 1}))
-		s.Require().NoError(dnd5eEvents.TurnEndTopic.On(probe).Publish(ctx, dnd5eEvents.TurnEndEvent{SubjectID: char.GetID(), Round: round}))
-	}
-	s.Require().NoError(dnd5eEvents.DamageTakenTopic.On(probe).Publish(ctx, &dnd5eEvents.DamageTakenEvent{MemberID: char.GetID(), Amount: 1}))
-	s.Require().NoError(raging.Remove(ctx, probe))
-	char.conditions = append(char.conditions, raging, blessed)
-	beforeData := mustToData(s.T(), char)
-	before, err := json.Marshal(beforeData)
-	s.Require().NoError(err)
-
-	for range 2 {
-		out, readErr := char.StatusView(&StatusViewInput{})
-		s.Require().NoError(readErr)
-		s.Require().NotNil(out)
-		s.Require().NotNil(out.View)
-		seen := make(map[string]bool)
-		for _, row := range out.View.Conditions {
-			if !row.Ref.Equals(raging.Ref()) && !row.Ref.Equals(blessed.Ref()) {
-				continue
-			}
-			display, known := conditions.DisplayFor(row.Ref)
-			s.Require().True(known)
-			s.NotEmpty(row.Detail)
-			s.Equal(display.Name, row.Name)
-			s.Equal(display.Detail, row.Detail)
-			seen[row.Ref.String()] = true
-			if row.Ref.Equals(blessed.Ref()) {
-				s.Require().NotNil(row.SourceMember)
-				s.Equal(sourceID, *row.SourceMember)
-			} else {
-				s.Nil(row.SourceMember)
-			}
-		}
-		s.Len(seen, 2, "both fixture effects must be projected")
-		afterData := mustToData(s.T(), char)
-		// ToData stamps serialization time, not a mutable character field.
-		// Normalize only that generated timestamp; compare all persisted state.
-		afterData.UpdatedAt = beforeData.UpdatedAt
-		after, marshalErr := json.Marshal(afterData)
-		s.Require().NoError(marshalErr)
-		s.Equal(before, after, "reading tooltips must not change persisted effect or character state")
-	}
 }
 
 // TestStatusViewRejectsConflictingDuplicateResourceKey confirms that a
@@ -370,21 +297,6 @@ func TestStatusViewRejectsSameKeyAndCountsWithConflictingName(t *testing.T) {
 	require.Nil(t, views)
 }
 
-// TestStatusViewRejectsUnknownConditionRef confirms an unknown condition ref
-// returns an error and no partial view.
-func TestStatusViewRejectsUnknownConditionRef(t *testing.T) {
-	fighter := newLevel3Fighter(t)
-
-	// Append a condition with a ref the registry does not hold.
-	fighter.conditions = append(fighter.conditions, &stubCondition{
-		ref: &core.Ref{Module: refs.Module, Type: refs.TypeConditions, ID: "totally_unknown"},
-	})
-
-	out, err := fighter.StatusView(&StatusViewInput{})
-	require.Error(t, err)
-	require.Nil(t, out, "no partial output on unknown condition ref")
-}
-
 // TestStatusViewRejectsMalformedFeatureStatus confirms a feature whose Status
 // returns an error fails the whole projection without partial output.
 func TestStatusViewRejectsMalformedFeatureStatus(t *testing.T) {
@@ -396,43 +308,6 @@ func TestStatusViewRejectsMalformedFeatureStatus(t *testing.T) {
 	out, err := fighter.StatusView(&StatusViewInput{})
 	require.Error(t, err)
 	require.Nil(t, out, "no partial output on malformed feature status")
-}
-
-// TestStatusViewConditionsSortedByRef confirms conditions are sorted by ref.
-func TestStatusViewConditionsSortedByRef(t *testing.T) {
-	fighter := newLevel3Fighter(t)
-	// Add a second known condition (Disengaging) alongside the fighting style.
-	fighter.conditions = append(fighter.conditions, conditions.NewDisengagingCondition(fighter.GetID()))
-
-	out, err := fighter.StatusView(&StatusViewInput{})
-	require.NoError(t, err)
-
-	condRefs := refStrings(conditionsToRefs(out.View.Conditions))
-	require.Equal(t, sortedCopy(condRefs), condRefs, "conditions sorted by ref string")
-	for _, condition := range out.View.Conditions {
-		require.Nil(t, condition.SourceMember, "unqualified conditions have no source")
-	}
-}
-
-// Dodging is a list of parts whose origin is the Dodge ability its holder
-// used, so the status view names the holder as its source member. The
-// hand-written Dodging named none.
-func TestStatusViewNamesTheDodgerAsDodgingsSource(t *testing.T) {
-	fighter := newLevel3Fighter(t)
-	fighter.conditions = append(fighter.conditions, mustNewDodgingCondition(fighter.GetID()))
-	out, err := fighter.StatusView(&StatusViewInput{})
-	require.NoError(t, err)
-	found := false
-	for _, condition := range out.View.Conditions {
-		if condition.Ref.String() != refs.Conditions.Dodging().String() {
-			continue
-		}
-		found = true
-		require.Equal(t, "Dodging", condition.Name)
-		require.NotNil(t, condition.SourceMember)
-		require.Equal(t, fighter.GetID(), *condition.SourceMember)
-	}
-	require.True(t, found, "the view lists Dodging")
 }
 
 // TestStatusViewResourcesSortedByKey confirms resources are sorted by key.
@@ -743,14 +618,6 @@ func featuresToRefs(fs []FeatureView) []core.Ref {
 	return out
 }
 
-func conditionsToRefs(cs []ConditionView) []core.Ref {
-	out := make([]core.Ref, 0, len(cs))
-	for _, c := range cs {
-		out = append(out, c.Ref)
-	}
-	return out
-}
-
 func refStrings(refs []core.Ref) []string {
 	out := make([]string, 0, len(refs))
 	for _, r := range refs {
@@ -792,38 +659,6 @@ func sortedKeysCopy(in []coreResources.ResourceKey) []coreResources.ResourceKey 
 	}
 	return out
 }
-
-// dodgingPersistedForTest is Dodging, as the Dodge ability gives it, as a
-// sheet stores it.
-func dodgingPersistedForTest(characterID string) json.RawMessage {
-	raw, err := mustNewDodgingCondition(characterID).ToJSON()
-	if err != nil {
-		panic(err)
-	}
-	return raw
-}
-
-// mustNewDodgingCondition makes Dodging as the Dodge ability gives it, for the
-// projection tests.
-func mustNewDodgingCondition(characterID string) dnd5eEvents.ConditionBehavior {
-	made, err := conditions.CreateFromRef(combatabilities.DodgingIdentity(characterID, characterID+"-dodge"))
-	if err != nil {
-		panic(err)
-	}
-	return made.Condition
-}
-
-// stubCondition is a ConditionBehavior that names itself by an arbitrary ref,
-// used to exercise the unknown-ref error path.
-type stubCondition struct {
-	ref *core.Ref
-}
-
-func (s *stubCondition) Ref() *core.Ref                                { return s.ref }
-func (s *stubCondition) IsApplied() bool                               { return true }
-func (s *stubCondition) Apply(context.Context, events.EventBus) error  { return nil }
-func (s *stubCondition) Remove(context.Context, events.EventBus) error { return nil }
-func (s *stubCondition) ToJSON() (json.RawMessage, error)              { return nil, nil }
 
 // malformedStatusFeature is a Feature whose Status always errors, used to
 // exercise the malformed-feature-status error path. It implements the full

@@ -51,7 +51,7 @@ func retryHall(t *testing.T) (*Encounter, *memberRecord) {
 		},
 		Endings: []EndingInput{{Key: "called", Trigger: TriggerExternal{}}},
 		Capabilities: Capabilities{
-			Sight: everyoneSeesTheWholeMap{}, Equipment: UnobservedEquipment{}, Conditions: UnobservedEquipment{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: UnobservedEquipment{}, HeldStatuses: UnobservedEquipment{},
 			Sheets:        sheetFacts{"alice": {SpeedFeet: 30}, "goblin": {SpeedFeet: 30}},
 			Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: BehaviorDriver{}, Roller: wakeRollsOne{},
 			Actors: Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}},

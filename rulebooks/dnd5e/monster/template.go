@@ -327,6 +327,16 @@ func CheckLets(in *CheckLetsInput) error {
 // creature with none (an absent or empty list).
 func kitOf(id string, lets json.RawMessage) (kit *kits.Kit, err error) {
 	holder := statBlockHolder(id)
+	// A `give` is a thing's, refused before the kit is read: a status it
+	// gives is found in a game, which a stat block's kit has none of.
+	var entries []map[string]json.RawMessage
+	if json.Unmarshal(lets, &entries) == nil {
+		for _, entry := range entries {
+			if _, gives := entry["give"]; gives {
+				return nil, rpgerr.New(rpgerr.CodeInvalidArgument, holder.Named+": lets writes `give`, which a thing gives its holder; a stat block's `lets` name an ability with `use`")
+			}
+		}
+	}
 	compiled, err := kits.Compile(&kits.CompileInput{Holder: holder, Lets: lets})
 	if err != nil {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, err.Error())

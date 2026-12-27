@@ -110,6 +110,23 @@ time:
 	require.Contains(t, err.Error(), "cannot name a cell or a route")
 }
 
+// TestADefaultTableNamesNoStatus (rpg-project#1932): a status is named only
+// in a version 5 site, whose host checks it against the world's list; a
+// kind's table has no host to check it, so a `status:` there is refused.
+func TestADefaultTableNamesNoStatus(t *testing.T) {
+	_, err := dungeonspec.CompileTable(`
+time:
+  - { hold: {} }
+`)
+	require.NoError(t, err, "positive first: the same table without the status compiles")
+	_, err = dungeonspec.CompileTable(`
+time:
+  - { when: { status: drunk }, hold: {} }
+`)
+	require.ErrorIs(t, err, dungeonspec.ErrBadSpec)
+	require.Contains(t, err.Error(), "`status: drunk`: a status is named only in a site of version 5, whose host checks it against the world's list")
+}
+
 // TestADefaultTableIsJudgedByTheSameValidator: the point of exporting the
 // compiler is that a rulebook's mistake reads exactly like an author's.
 func TestADefaultTableIsJudgedByTheSameValidator(t *testing.T) {
