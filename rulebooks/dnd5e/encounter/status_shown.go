@@ -28,15 +28,15 @@ type StatusShown struct {
 	Visuals []string
 }
 
-// StatusShows is the OPTIONAL question of the [Conditions] seam: what each
+// StatusShows is the OPTIONAL question of the [HeldStatuses] seam: what each
 // member's body shows because of what it holds.
 //
-// It is asked of the value installed as [Capabilities.Conditions], by a type
-// assertion, as [RetiredNumbers] is asked of a sender: a host whose Conditions
+// It is asked of the value installed as [Capabilities.HeldStatuses], by a type
+// assertion, as [RetiredNumbers] is asked of a sender: a host whose HeldStatuses
 // does not implement it is never asked, and every member is seen as showing
 // nothing, exactly as before this question existed.
 //
-// Like [Conditions] it answers TRUTH and is not told who is looking; the
+// Like [HeldStatuses] it answers TRUTH and is not told who is looking; the
 // encounter snapshots the answer into each observer's [SightTestimony] once per
 // sight refresh and never reads it live. A member the answer leaves out shows
 // nothing. A member who is not in the encounter, or an id of the wrong shape,
@@ -51,7 +51,7 @@ type StatusShows interface {
 // host that does not implement [StatusShows] is not asked and the answer is
 // nobody showing anything.
 func (e *Encounter) statusShownNow() (map[MemberID]StatusShown, error) {
-	asked, answers := e.conditions.(StatusShows)
+	asked, answers := e.heldStatuses.(StatusShows)
 	if !answers || len(e.members) == 0 {
 		return map[MemberID]StatusShown{}, nil
 	}

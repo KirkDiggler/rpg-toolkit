@@ -298,3 +298,17 @@ func (s *kingScene) seenNow(member encounter.MemberID) map[spatial.Position]bool
 
 	return cellSet(out.Cells)
 }
+
+// requireNamed fails unless the compiled site names the status id
+// ([dungeonspec.Compiled].Statuses): the site names a status by id, and its
+// words are the world's (rpg-project#1932).
+func requireNamed(t *testing.T, compiled dungeonspec.Compiled, id string) {
+	t.Helper()
+	for _, n := range compiled.Statuses {
+		if n.ID == id {
+			require.NotEmpty(t, n.At, "a named status says where it is named: %s", id)
+			return
+		}
+	}
+	t.Fatalf("the site does not name the status the grant gives: %s", id)
+}

@@ -378,6 +378,31 @@ func TestRollCalculationPersistenceShape(t *testing.T) {
 		}`, string(b))
 	})
 
+	t.Run("a status's source carries its recorded origin, and none omits the key", func(t *testing.T) {
+		blessed := encounter.RollComponent{
+			Source: encounter.RollSource{
+				Ref: "dnd5e:statuses:divine-favor", Name: "Divine Favor", SourceID: "paladin-1",
+				Origin: "ref:dnd5e:spells:divine-favor",
+			},
+			Modifier: intPtr(2),
+		}
+		b, err := json.Marshal(blessed)
+		require.NoError(t, err)
+		require.JSONEq(t, `{
+			"source": {"ref": "dnd5e:statuses:divine-favor", "name": "Divine Favor", "source_id": "paladin-1",
+				"origin": "ref:dnd5e:spells:divine-favor"},
+			"modifier": 2
+		}`, string(b))
+		var back encounter.RollComponent
+		require.NoError(t, json.Unmarshal(b, &back))
+		require.Equal(t, blessed, back)
+
+		blessed.Source.Origin = ""
+		b, err = json.Marshal(blessed)
+		require.NoError(t, err)
+		require.NotContains(t, string(b), "origin")
+	})
+
 	t.Run("rerolls and kept indices persist when present", func(t *testing.T) {
 		calc := validRollCalculation()
 		calc.Components[0].Dice.KeptIndices = []int{0}
@@ -394,7 +419,8 @@ func TestRollCalculationPersistenceShape(t *testing.T) {
 // TestRollTraceCarrierShapes pins the field sets of the neutral carriers so a
 // new field needs an argument here, where its persistence meaning is decided.
 func TestRollTraceCarrierShapes(t *testing.T) {
-	require.Equal(t, []string{"Ref", "Name", "Label", "SourceID"}, structFieldNames(encounter.RollSource{}))
+	require.Equal(t, []string{"Ref", "Name", "Label", "SourceID", "Origin"}, structFieldNames(encounter.RollSource{}),
+		"Origin is where a held status's fact came from; Ref is the status")
 	require.Equal(t, []string{"DieIndex", "Before", "After", "Source"}, structFieldNames(encounter.DiceReroll{}))
 	require.Equal(t, []string{
 		"Notation", "DieSize", "OriginalRolls", "Rerolls", "FinalRolls", "KeptIndices", "Subtotal", "Keep",
@@ -519,6 +545,23 @@ func disadvantagedCalculation() *encounter.RollCalculation {
 
 func TestRollCalculationAcceptsAWellFormedKeepRecord(t *testing.T) {
 	require.NoError(t, encounter.ValidateRollCalculation(disadvantagedCalculation()))
+}
+
+// TestAnOriginRidesEverySourceUnread: Origin is carried on a component's
+// source, a reroll's and a keep's alike, and the validator neither requires
+// nor reads it — any text passes, as Ref's meaning is never checked either.
+func TestAnOriginRidesEverySourceUnread(t *testing.T) {
+	calc := validRollCalculation()
+	calc.Components[0].Dice.Rerolls[0].Source.Origin = "ref:dnd5e:classes:fighter"
+	calc.Components[1].Source.Origin = "prop:altar"
+	require.NoError(t, encounter.ValidateRollCalculation(calc))
+
+	kept := disadvantagedCalculation()
+	kept.Components[0].Dice.Keep.Imposed[0].Origin = "place:smoke"
+	require.NoError(t, encounter.ValidateRollCalculation(kept))
+	b, err := json.Marshal(kept)
+	require.NoError(t, err)
+	require.Contains(t, string(b), `"origin":"place:smoke"`)
 }
 
 // TestRollCalculationRefusesAKeepRecordThatDoesNotDescribeItsDice is the

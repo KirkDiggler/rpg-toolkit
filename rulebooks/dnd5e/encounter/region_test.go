@@ -49,7 +49,7 @@ func (s *RegionSetupSuite) setupWith(regions []encounter.RegionInput) (*encounte
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -75,7 +75,7 @@ func (s *RegionSetupSuite) loadWith(edit func(*encounter.RegionData)) error {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -303,7 +303,7 @@ func (s *RegionSetupSuite) TestAFieldSaysWhichWayItsHexesPoint() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -329,7 +329,7 @@ func (s *RegionSetupSuite) TestAFieldSaysWhichWayItsHexesPoint() {
 			Capabilities: encounter.Capabilities{
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     encounter.UnobservedEquipment{},
-				Conditions:    encounter.UnobservedEquipment{},
+				HeldStatuses:  encounter.UnobservedEquipment{},
 				Sheets:        zeroSheets{},
 				Participation: everyoneStanding{},
 				Initiative:    orderAsGiven{},
@@ -357,7 +357,7 @@ func (s *RegionSetupSuite) TestTheOrientationSurvivesASave() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -381,7 +381,7 @@ func (s *RegionSetupSuite) TestTheOrientationSurvivesASave() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -441,7 +441,7 @@ func (s *RegionSetupSuite) TestEdges_MustBeAdjacentUnderOrientation() {
 			Capabilities: encounter.Capabilities{
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     encounter.UnobservedEquipment{},
-				Conditions:    encounter.UnobservedEquipment{},
+				HeldStatuses:  encounter.UnobservedEquipment{},
 				Sheets:        zeroSheets{},
 				Participation: everyoneStanding{},
 				Initiative:    orderAsGiven{},
@@ -503,7 +503,7 @@ func (s *RegionSetupSuite) TestEdgesMustStandOnTheFloor() {
 			Capabilities: encounter.Capabilities{
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     encounter.UnobservedEquipment{},
-				Conditions:    encounter.UnobservedEquipment{},
+				HeldStatuses:  encounter.UnobservedEquipment{},
 				Sheets:        zeroSheets{},
 				Participation: everyoneStanding{},
 				Initiative:    orderAsGiven{},

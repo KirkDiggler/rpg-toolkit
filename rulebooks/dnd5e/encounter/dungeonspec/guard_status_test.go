@@ -22,9 +22,9 @@ func statusGuard(id string) string {
 }
 
 // guardSite is the small site with a routine that moves ready -> loud on
-// `time` while its guard holds, with the statuses given.
-func guardSite(statuses, when string) string {
-	return v4With(statuses+calmWorld+"behaviorDefinitions:\n  moody:\n    recipe:\n      ref: site:behaviors:moody\n"+
+// `time` while its guard holds, with the root keys given.
+func guardSite(root, when string) string {
+	return v4With(root+calmWorld+"behaviorDefinitions:\n  moody:\n    recipe:\n      ref: site:behaviors:moody\n"+
 		"      initial: ready\n      states:\n        ready:\n          transitions:\n"+
 		"            - { on: time, when: "+when+", to: loud }\n"+
 		"            - { on: time, do: [{ pick: time }] }\n"+
@@ -47,7 +47,7 @@ func passes(t *testing.T, enc *encounter.Encounter) {
 }
 
 func TestARoutineMovesWhileItsCreatureHoldsTheStatus(t *testing.T) {
-	enc, sheets, _ := statusPlay(t, guardSite(drunkStatuses, statusGuard("drunk")))
+	enc, sheets, _ := statusPlay(t, guardSite("", statusGuard("drunk")))
 	require.Equal(t, "ready", stateOf(t, enc, "goblin-1"))
 	passes(t, enc)
 	require.Equal(t, "ready", stateOf(t, enc, "goblin-1"), "holding none, it stays")
@@ -58,7 +58,7 @@ func TestARoutineMovesWhileItsCreatureHoldsTheStatus(t *testing.T) {
 }
 
 func TestARoutineReadsItsOwnStatusAndNotAnotherMembers(t *testing.T) {
-	enc, sheets, _ := statusPlay(t, guardSite(drunkStatuses, statusGuard("drunk")))
+	enc, sheets, _ := statusPlay(t, guardSite("", statusGuard("drunk")))
 	sheets.held["goblin-2"] = []string{"drunk"}
 	sheets.held["hero"] = []string{"drunk"}
 	passes(t, enc)
@@ -70,7 +70,7 @@ func TestARoutineReadsItsOwnStatusAndNotAnotherMembers(t *testing.T) {
 }
 
 func TestANotStatusGuard(t *testing.T) {
-	enc, sheets, _ := statusPlay(t, guardSite(drunkStatuses, `{ not: `+statusGuard("drunk")+` }`))
+	enc, sheets, _ := statusPlay(t, guardSite("", `{ not: `+statusGuard("drunk")+` }`))
 	sheets.held["goblin-1"] = []string{"drunk"}
 	passes(t, enc)
 	require.Equal(t, "ready", stateOf(t, enc, "goblin-1"), "drunk: the `not` does not hold")
@@ -79,24 +79,22 @@ func TestANotStatusGuard(t *testing.T) {
 	require.Equal(t, "loud", stateOf(t, enc, "goblin-1"), "not drunk: it holds")
 }
 
-func TestAGuardNamingAnUndeclaredStatusIsRefusedAtItsPath(t *testing.T) {
+// A GUARD'S `status:<id>` IS NAMED AT ITS PATH (rpg-project#1932), exactly as
+// written, a `not`'s included: the host checks it against the world's list.
+func TestAGuardsStatusIsNamedAtItsPath(t *testing.T) {
 	const at = "behaviorDefinitions.moody.recipe.states.ready.transitions[0].when"
-	require.Empty(t, refusals(t, guardSite(drunkStatuses, statusGuard("drunk"))), "positive first: a declared id compiles")
-
-	errs := refusals(t, guardSite(drunkStatuses, statusGuard("tipsy")))
-	requireExactDefect(t, errs, at, "`status:tipsy` names a status this site does not declare: the statuses declared are drunk, sober-ish")
-	errs = refusals(t, guardSite(drunkStatuses, statusGuard("Drunk")))
-	requireExactDefect(t, errs, at, "`status:Drunk` names a status this site does not declare: the statuses declared are drunk, sober-ish")
-	errs = refusals(t, guardSite(drunkStatuses, `{ not: `+statusGuard("tipsy")+` }`))
-	requireExactDefect(t, errs, at, "`status:tipsy` names a status this site does not declare: the statuses declared are drunk, sober-ish")
-	errs = refusals(t, guardSite("", statusGuard("drunk")))
-	requireExactDefect(t, errs, at, "`status:drunk` names a status this site does not declare: this site declares no statuses")
+	for _, when := range []string{statusGuard("tipsy"), `{ not: ` + statusGuard("tipsy") + ` }`} {
+		c := loadSource(t, guardSite("", when))
+		require.Equal(t, []string{at}, namedAt(c, "tipsy"), when)
+	}
+	c := loadSource(t, guardSite("", statusGuard("Drunk")))
+	require.Equal(t, []string{at}, namedAt(c, "Drunk"), "case-exact, as the runtime match is")
 }
 
 // The machine's raw refusal for a word it does not read is an author's
 // sentence naming the word and the words that exist.
 func TestAnUnknownGuardWordIsRefusedInAnAuthorsSentence(t *testing.T) {
-	errs := refusals(t, guardSite(drunkStatuses, `{ status: drunk }`))
+	errs := refusals(t, guardSite("", `{ status: drunk }`))
 	require.NotEmpty(t, errs)
 	var found bool
 	for _, e := range errs {
@@ -109,7 +107,7 @@ func TestAnUnknownGuardWordIsRefusedInAnAuthorsSentence(t *testing.T) {
 	}
 	require.True(t, found, "%v", errs)
 
-	errs = refusals(t, guardSite(drunkStatuses, `{ mood: calm }`))
+	errs = refusals(t, guardSite("", `{ mood: calm }`))
 	requireExactDefect(t, errs, "behaviorDefinitions.moody.recipe",
 		"`mood` is not a word a routine's `when` reads: they are all, any, not, fact, flag, scope, rounds")
 }
@@ -152,7 +150,7 @@ func TestAKeyInsideAGuardWordsBodyIsToldAtItsOwnLevel(t *testing.T) {
 		"scope under all/any": {`{ all: [ { any: [ { scope: { bogus: 1 } } ] } ] }`, "`bogus` is not a key of `scope` in a routine's `when`: it takes within, regions"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			requireExactDefect(t, refusals(t, guardSite(drunkStatuses, c.when)), "behaviorDefinitions.moody.recipe", c.sentence)
+			requireExactDefect(t, refusals(t, guardSite("", c.when)), "behaviorDefinitions.moody.recipe", c.sentence)
 		})
 	}
 }

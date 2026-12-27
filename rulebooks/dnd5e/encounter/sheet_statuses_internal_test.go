@@ -47,7 +47,7 @@ func ssSetup(table Table) (*SetupInput, sheetFacts) {
 		Capabilities: Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

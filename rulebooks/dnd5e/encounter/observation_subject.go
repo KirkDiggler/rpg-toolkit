@@ -73,7 +73,7 @@ func (s memberReportStore) Report(in perception.ReportInput) (*perception.Report
 // memberPerceptionDelta keeps creature IDs on the existing public delta while
 // the private store qualifies the identity of everything it observes. A first
 // contact's payload is the delivered form ([deliveredSightPayload]): the delta
-// is handed out, and seen conditions do not leave with it.
+// is handed out, and seen statuses do not leave with it.
 // errNoDelta is memberPerceptionDelta's news that a perception change carried
 // nothing to project. The caller's loop assigns the result into its map and
 // dereferences it, so the (nil, nil) this replaces was a latent nil deref,

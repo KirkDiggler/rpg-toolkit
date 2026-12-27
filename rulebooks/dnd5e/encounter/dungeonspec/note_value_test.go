@@ -133,7 +133,7 @@ func TestDungeonspec_NoteValue_TwoStrikesCompiledAndPlayed(t *testing.T) {
 			Sheets:        hearingSheets{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
 			Driver:        encounter.BehaviorDriver{},

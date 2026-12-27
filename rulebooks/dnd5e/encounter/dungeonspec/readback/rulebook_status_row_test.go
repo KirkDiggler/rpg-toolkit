@@ -14,13 +14,13 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec/readback"
 )
 
-// A row reading a rulebook condition is said by its name (rpg-project#1654).
-func TestARowReadingAConditionIsSaidByItsName(t *testing.T) {
+// A row reading a rulebook status is said by its name (rpg-project#1654).
+func TestARowReadingARulebookStatusIsSaidByItsName(t *testing.T) {
 	raw, err := os.ReadFile("../testdata/world-builder-v4-patrols.yaml") //nolint:gosec // a test reading its own fixture
 	require.NoError(t, err)
 	source := strings.Replace(string(raw), patrolRow, patrolRow+"        - { when: [{ status: prone }], hold: {} }\n", 1)
 	require.Contains(t, source, "status: prone")
-	rb, err := readback.OfWith(&readback.OfInput{Raw: []byte(source), Conditions: dungeonspec.ConditionNames{"blessed": "Blessed", "prone": "Prone"}})
+	rb, err := readback.OfWith(&readback.OfInput{Raw: []byte(source), RulebookStatuses: dungeonspec.RulebookStatusNames{"blessed": "Blessed", "prone": "Prone"}})
 	require.NoError(t, err)
 	var said []string
 	for _, st := range rb.Statements() {

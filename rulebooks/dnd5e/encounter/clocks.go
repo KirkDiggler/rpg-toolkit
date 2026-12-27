@@ -395,7 +395,11 @@ func (e *Encounter) driveTurnsWithParticipation(
 		// because a held DIRECTIVE is not this loop's to care about: the door
 		// guard above already refused entry on one, and nothing inside a
 		// driven turn can create one.
-		if e.turnPaused() {
+		//
+		// A BOUNDARY PAUSE STOPS IT TOO: the turn that just ended handed
+		// to a member whose hearing, or the ending's, is asking somebody,
+		// and nobody acts before that answer ([PauseBoundary]).
+		if e.turnPaused() || e.boundaryPaused() != nil {
 			return wrapped, lastSeq, deltas, nil
 		}
 		if i > 0 {
@@ -762,7 +766,11 @@ func (e *Encounter) runIntents(
 			return turnDeltas, err
 		}
 
-		if done {
+		// A BOUNDARY THE INTENT CROSSED IS ASKING SOMEBODY (a fight it
+		// ended, a member it brought in): the turn ends here, as it would
+		// on a pass, and nothing more is asked of its driver before the
+		// answer ([PauseBoundary]). Its end is announced into the pause.
+		if done || e.boundaryPaused() != nil {
 			break
 		}
 
@@ -1008,11 +1016,29 @@ func (e *Encounter) announce(bubble *clock.Turn, ms []clock.Milestone) error {
 // An empty set is not announced. That is not an optimization — an advance that
 // crossed nothing is not an event, and calling a capability to tell it nothing
 // happened is how a capability learns to ignore its argument.
+//
+// A HEARING THAT PAUSES IS NOT A MALFUNCTION. An Announcer that answers
+// [ErrAnnouncePaused] holds its hearing's window; the encounter keeps a
+// [PauseBoundary] and answers nil, so the verb that crossed goes on with
+// nothing after the crossing done: every drive and world pass stops at the
+// pause, and every LATER announcement — the clock kept crossing — is kept on
+// the pause, in order, and handed to the Announcer by [Encounter.Resume]
+// rather than now. Nobody hears a crossing before the one paused ahead of it
+// is answered.
 func (e *Encounter) announceBoundaries(crossed []Boundary) error {
 	if len(crossed) == 0 {
 		return nil
 	}
-	return e.announcer.Announce(context.Background(), e, crossed)
+	if b := e.boundaryPaused(); b != nil {
+		b.rest = append(b.rest, append([]Boundary(nil), crossed...))
+		return nil
+	}
+	err := e.announcer.Announce(context.Background(), e, crossed)
+	if errors.Is(err, ErrAnnouncePaused) {
+		e.pauseAtBoundary(crossed)
+		return nil
+	}
+	return err
 }
 
 // combatEndBoundaries fans one fight's ending out to the members it ended for.
@@ -1643,7 +1669,7 @@ const meleeReachCells = 1
 // EVERY STEP, NOT THE FIRST. Any step that leaves a threatening hostile's
 // reach provokes: a goblin that slides round a fighter and leaves on its
 // second cell is leaving that fighter's reach as surely as one that backs
-// straight off. A creature Disengages once, before it moves, and the condition
+// straight off. A creature Disengages once, before it moves, and the status
 // lasts the turn — so one ask covers the whole walk. Every other body is held
 // where it stands for the decision: nobody else moves inside this walk.
 //
@@ -3269,13 +3295,20 @@ func (e *Encounter) formWithParticipation(
 	if rerr != nil {
 		return nil, fmt.Errorf("form round: %w", rerr)
 	}
+	// Each member's counts now run on this fight's rounds (status_lapse.go).
+	world := uint64(e.clock.ToData().HighWater)
+	for _, id := range in.Order {
+		if cerr := e.carryLapses(id, world, uint64(startRound), true); cerr != nil { //nolint:gosec // a fight's round is never negative
+			return nil, fmt.Errorf("form carry counts %q: %w", id, cerr)
+		}
+	}
 	if aerr := e.announceBoundaries(combatStartBoundaries(in.Order, startRound)); aerr != nil {
 		return nil, fmt.Errorf("form announce start: %w", aerr)
 	}
 
 	// The first turn of the fight starts here, and until this line nothing
 	// ever said so: SetOrder has always returned TurnStarted for whoever won
-	// initiative, and this composition has always dropped it. A condition
+	// initiative, and this composition has always dropped it. A status
 	// carried into the fight — one applied while exploring — would wait for a
 	// turn-start that only arrived after somebody else's turn had already
 	// ended.
@@ -3455,6 +3488,10 @@ func (e *Encounter) transfer(in *TransferInput, driveAfterRemove bool) (*Transfe
 		if rerr != nil {
 			return nil, fmt.Errorf("transfer %q round: %w", in.Member, rerr)
 		}
+		// The joiner's counts now run on this fight's rounds (status_lapse.go).
+		if cerr := e.carryLapses(in.Member, uint64(e.clock.ToData().HighWater), uint64(round), true); cerr != nil { //nolint:gosec // a fight's round is never negative
+			return nil, fmt.Errorf("transfer %q carry counts: %w", in.Member, cerr)
+		}
 		if aerr := e.announceBoundaries(combatStartBoundaries([]MemberID{in.Member}, round)); aerr != nil {
 			return nil, fmt.Errorf("transfer %q announce start: %w", in.Member, aerr)
 		}
@@ -3476,6 +3513,12 @@ func (e *Encounter) transfer(in *TransferInput, driveAfterRemove bool) (*Transfe
 			return nil, fmt.Errorf("transfer %q: %w", in.Member, aerr)
 		}
 		departedWasActive := wasActive == core.EntityID(in.Member)
+		// The round the leaver's counts are carried from, read while it
+		// still belongs to the fight the leaver is in.
+		leftRound, rerr := bubble.Round()
+		if rerr != nil {
+			return nil, fmt.Errorf("transfer %q round: %w", in.Member, rerr)
+		}
 
 		if _, terr := clock.Transfer(&clock.TransferInput{
 			From: bubble,
@@ -3487,6 +3530,10 @@ func (e *Encounter) transfer(in *TransferInput, driveAfterRemove bool) (*Transfe
 		delete(e.initiativeTotals[bubble], in.Member)
 		// Back on the due heap at the world's now (machine.go).
 		e.armAt(in.Member, uint64(e.clock.ToData().HighWater))
+		// And its counts back on the world's rounds (status_lapse.go).
+		if cerr := e.carryLapses(in.Member, uint64(leftRound), uint64(e.clock.ToData().HighWater), false); cerr != nil { //nolint:gosec // a fight's round is never negative
+			return nil, fmt.Errorf("transfer %q carry counts: %w", in.Member, cerr)
+		}
 		if derr := e.dropBubbleIfIdle(bubble); derr != nil {
 			return nil, fmt.Errorf("transfer %q prune bubble: %w", in.Member, derr)
 		}

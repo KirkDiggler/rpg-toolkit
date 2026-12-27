@@ -4,7 +4,6 @@
 package dungeonspec
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"gopkg.in/yaml.v3"
@@ -149,7 +148,7 @@ type CompiledTableSeat struct {
 // number being sane is skipped when that number is not.
 func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 	for _, id := range sortedKeys(s.Games) {
-		gameValues(id, s.Games[id], g.statusIDs, add)
+		gameValues(id, s.Games[id], g.named, add)
 	}
 
 	tableAt := map[string]int{}
@@ -217,7 +216,7 @@ func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 }
 
 // gameValues judges one authored game.
-func gameValues(id string, game GameSpec, statusIDs map[string]bool, add errSink) {
+func gameValues(id string, game GameSpec, named nameSink, add errSink) {
 	p := "games." + id
 	retiredGameWords(p, game, add)
 	if game.Ways.Kind != 0 {
@@ -226,7 +225,7 @@ func gameValues(id string, game GameSpec, statusIDs map[string]bool, add errSink
 	if game.Name == "" {
 		add(p+".name", "a game needs a name: the words a player sees")
 	}
-	writtenGameValues(p, game, statusIDs, add)
+	writtenGameValues(p, game, named, add)
 }
 
 // gameTablesOf compiles the authored tables, nil for none. Each table folds
@@ -236,7 +235,7 @@ func gameValues(id string, game GameSpec, statusIDs map[string]bool, add errSink
 //
 // The slices are copied, [templatesOf]'s reason: a caller holding the compile
 // cannot reach back into the spec.
-func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []MonsterPlacement, statuses map[string]json.RawMessage) []CompiledGameTable {
+func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []MonsterPlacement) []CompiledGameTable {
 	if len(tables) == 0 {
 		return nil
 	}
@@ -257,7 +256,7 @@ func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []
 			ID:   t.ID,
 			Name: t.Name,
 			Game: CompiledGame{
-				ID: t.Game, Name: spec.Name, Written: writtenGameOf(spec, statuses),
+				ID: t.Game, Name: spec.Name, Written: writtenGameOf(spec),
 			},
 			Payout:  written(t.Payout),
 			Stake:   written(t.Stake),

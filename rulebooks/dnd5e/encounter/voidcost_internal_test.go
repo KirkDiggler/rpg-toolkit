@@ -148,7 +148,7 @@ func benchSightRefreshOn(b *testing.B, field FieldInput, rooms, dim, members int
 		Capabilities: Capabilities{
 			Sight:         benchSight{1 << 20},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: benchStanding{},
 			Initiative:    benchRoller{},

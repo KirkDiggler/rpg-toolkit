@@ -32,7 +32,7 @@ func (s *HoldingsSuite) capabilities(standing encounter.Participation) encounter
 	return encounter.Capabilities{
 		Sight:         everyoneSeesTheWholeMap{},
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Sheets:        zeroSheets{},
 		Participation: standing,
 		Initiative:    orderAsGiven{},

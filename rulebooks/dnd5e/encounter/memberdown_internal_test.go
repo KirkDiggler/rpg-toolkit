@@ -51,7 +51,7 @@ func TestAClosedEncounterIsNotClosedAgainByAnArrival(t *testing.T) {
 		Capabilities: Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: standing,
 			Initiative:    orderAsGiven{},
@@ -105,7 +105,7 @@ func TestClosingEncounterDiscardsSuspendedContinuations(t *testing.T) {
 				Capabilities: Capabilities{
 					Sight:         everyoneSeesTheWholeMap{},
 					Equipment:     UnobservedEquipment{},
-					Conditions:    UnobservedEquipment{},
+					HeldStatuses:  UnobservedEquipment{},
 					Sheets:        zeroSheets{},
 					Participation: &somebodyDown{},
 					Initiative:    orderAsGiven{},
@@ -129,7 +129,7 @@ func TestClosingEncounterDiscardsSuspendedContinuations(t *testing.T) {
 			require.False(t, enc.Paused())
 			data := enc.ToData()
 			require.Nil(t, data.Pause)
-			_, err = LoadEncounter(&LoadEncounterInput{Data: data, Capabilities: Capabilities{Sight: everyoneSeesTheWholeMap{}, Equipment: UnobservedEquipment{}, Conditions: UnobservedEquipment{}, Sheets: zeroSheets{}, Participation: &somebodyDown{}, Initiative: orderAsGiven{}, Driver: passDriver{}, Actors: Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}}}})
+			_, err = LoadEncounter(&LoadEncounterInput{Data: data, Capabilities: Capabilities{Sight: everyoneSeesTheWholeMap{}, Equipment: UnobservedEquipment{}, HeldStatuses: UnobservedEquipment{}, Sheets: zeroSheets{}, Participation: &somebodyDown{}, Initiative: orderAsGiven{}, Driver: passDriver{}, Actors: Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}}}})
 			require.NoError(t, err, "an ending reached during a reaction must reload")
 		})
 	}

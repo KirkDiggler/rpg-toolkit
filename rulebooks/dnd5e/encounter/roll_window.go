@@ -98,8 +98,9 @@ type rollWindowPayload struct {
 }
 
 type reactionIdentityPayload struct {
-	Ref  string `json:"ref"`
-	Name string `json:"name"`
+	Ref    string `json:"ref"`
+	Name   string `json:"name"`
+	Origin string `json:"origin,omitempty"`
 }
 
 // RecordRollWindow appends the beat that says a roll is waiting on an answer.
@@ -179,7 +180,7 @@ func (e *Encounter) RecordRollWindow(in *RollWindowInput) (*RollWindowOutput, er
 	payload, err := json.Marshal(rollWindowPayload{
 		Beat:           BeatRollWindowOpened,
 		Audience:       in.Audience,
-		Offer:          reactionIdentityPayload{Ref: in.Offer.Ref, Name: in.Offer.Name},
+		Offer:          in.Offer.beat(),
 		Roll:           in.Roll,
 		Total:          in.Total,
 		Calculation:    in.Calculation,

@@ -20,7 +20,7 @@ func TestAppearanceSuite(t *testing.T) { suite.Run(t, new(AppearanceSuite)) }
 
 func appearanceTestCapabilities() Capabilities {
 	return Capabilities{
-		Sight: everyoneSeesTheWholeMap{}, Equipment: UnobservedEquipment{}, Conditions: UnobservedEquipment{},
+		Sight: everyoneSeesTheWholeMap{}, Equipment: UnobservedEquipment{}, HeldStatuses: UnobservedEquipment{},
 		Sheets: zeroSheets{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{},
 		Driver: passDriver{}, Actors: Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}},
 	}
@@ -98,14 +98,14 @@ func (s *AppearanceSuite) TestStrictPayloadAndUntaggedRefusal() {
 	decoded, ok := DecodeSightTestimony(payload)
 	s.True(ok)
 	s.Equal(appearanceMerchant, decoded.AppearanceRef)
-	decoded.Conditions = &ConditionSet{}
+	decoded.Statuses = &StatusSet{}
 	private, err := EncodeSightTestimony(decoded)
 	s.Require().NoError(err)
 	public, err := deliveredSightPayload(private)
 	s.Require().NoError(err)
 	delivered, ok := DecodeSightTestimony(public)
 	s.True(ok)
-	s.Nil(delivered.Conditions)
+	s.Nil(delivered.Statuses)
 	s.Equal(appearanceMerchant, delivered.AppearanceRef)
 	for _, payload := range []string{`{"state":"known","x":1,"y":2}`, `{"state":"unknown"}`} {
 		decoded, ok := DecodeSightTestimony([]byte(payload))

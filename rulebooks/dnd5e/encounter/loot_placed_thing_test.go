@@ -94,7 +94,7 @@ func (s *LootPlacedThingSuite) capabilitiesWith(
 	return encounter.Capabilities{
 		Sight:         sight,
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Sheets:        sheets,
 		Participation: standing,
 		Initiative:    orderAsGiven{},

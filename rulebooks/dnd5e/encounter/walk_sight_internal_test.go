@@ -56,7 +56,7 @@ func TestWalkSightRays(t *testing.T) {
 	require.False(t, check(t, false))
 	pillar.blocksLineOfSight = false
 	check(t, false)
-	e.sightAreas = map[string]SightArea{"fog": {Center: b, RadiusFeet: 5}}
+	e.sightAreas = map[string]SightArea{"fog": {Cells: cellsWithin(e.canvas.GetGrid(), b, 5)}}
 	check(t, false)
 	delete(e.sightAreas, "fog")
 	check(t, false)

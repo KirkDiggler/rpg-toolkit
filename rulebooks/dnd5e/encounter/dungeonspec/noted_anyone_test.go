@@ -81,7 +81,7 @@ func anyoneEncounter(t *testing.T, source string) *encounter.Encounter {
 		Retention: encounter.RetentionUnbounded,
 		Capabilities: encounter.Capabilities{
 			Sheets: hearingSheets{}, Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{},
-			Conditions: encounter.UnobservedEquipment{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{},
+			HeldStatuses: encounter.UnobservedEquipment{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{},
 			Driver: encounter.BehaviorDriver{}, Roller: rollsOne{}, CheckResolver: nothingIsEverFound{},
 			Witness: nobodyPerceivesAnything{},
 			Actors:  encounter.Actors{Striker: noAttacksExpected{}, Mover: quietMover{}, Announcer: quietAnnouncer{}},

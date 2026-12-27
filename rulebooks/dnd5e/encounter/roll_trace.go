@@ -31,12 +31,25 @@ import (
 // produced the fact; Name is its display name. Label optionally describes the
 // source's role within its calculation ("Fighter level"). SourceID optionally
 // names the entity responsible for the fact and is the sole contributor-ID
-// field in the calculation graph.
+// field in the calculation graph. Origin optionally says where a held
+// status's fact came from (below).
 type RollSource struct {
 	Ref      string `json:"ref"`
 	Name     string `json:"name"`
 	Label    string `json:"label,omitempty"`
 	SourceID string `json:"source_id,omitempty"`
+	// Origin is, for a fact a held status contributed, what that status's
+	// giving recorded it came from — a spell, a feature, a class, a prop, a
+	// member, a table or a place — in the rulebook's text form
+	// (`<kind>:<id>`, e.g. `ref:dnd5e:spells:divine-favor`), exactly as
+	// recorded. Ref still names the status itself: one meaning per field.
+	// Empty when none was recorded or the fact is not a status's, and then
+	// omitted, so such a source encodes as it did before Origin.
+	//
+	// TEXT, AND NEVER READ HERE: this module cannot import the rulebook that
+	// owns the origin's shape (C1), and carries it as it carries Ref — as a
+	// string, unvalidated beyond being present or not.
+	Origin string `json:"origin,omitempty"`
 }
 
 // DiceReroll records one ordered replacement of a die face and its source.

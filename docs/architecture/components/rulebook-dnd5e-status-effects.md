@@ -218,7 +218,7 @@ The keeper's record does not count as holding the status by itself. Each record 
 1. Two givers get separate givings, so two +5 maximum-hit-point benefits add to +10.
 2. Restarting for a different group removes the standing giving before remaking it, which can cap even a retained member's hit points in between.
 3. Adjacent due grants from different entries into the same creature's state can be grouped if their receivers do not overlap.
-4. The site loader keeps a separate top-level word list, including `kept_by`.
+4. A site writes no status words, so the loader keeps no word list of its own: `kept_by` is read from the world's list, against the one table in `status/words.go`.
 
 Damage to the keeper ends [Kathy's blessing](../../../rulebooks/dnd5e/status/testdata/stories/kathy_keeps_a_blessing_up_for_alice.txt) for every receiver; damage to a receiver does not. When the last receiver leaves, `until_empty` ends the keeper's record. A prop or table with no sheet cannot be the keeper.
 
@@ -251,7 +251,7 @@ A giving that adds nothing to a sheet can still count as given, including a rest
 | Two givers get independent givings and two +5 maximum-HP benefits add. | `TestKeptGivingTwoGiversExistingRule` |
 | In a changed-set restart the still-present character's HP can be capped when the old raising record is removed. | `resolution/give_status_group.go:startKeptGiving` (remove before delivery); `character/character.go:onConditionRemoved` (cap after filtering) |
 | Consecutive due grants from one creature/state can be grouped across entries if their receivers do not overlap. | `session/statuses.go:dueGroups`, `dueUnit`; `encounter.DueStatus` lacks an entry identity |
-| The loader has an independent top-level word list that includes `kept_by`. | `encounter/dungeonspec/statuses.go:statusWords`; `status/words.go:table`; `TestDungeonspec_AStatusCarriesKeptByInTheAuthorsWords` |
+| A site writes no status words, `kept_by` included: the loader refuses the root `statuses:` and names a status by id only, and `kept_by` is read from the world's list against the one table. | `encounter/dungeonspec/retired_words.go:statusesAreTheWorlds`; `status/words.go:table`; `TestDungeonspec_TheRootStatusesIsRefusedByName` |
 | A kept blessing's damaged ending applies to damage on the keeper, not the receiver. | `kathy_keeps_a_blessing_up_for_alice.txt`; `TestAKeptStatusReadsItsKeeperAndTheKeeperHoldsItsEndings` |
 | The keeper's record ends when its last receiver leaves. | `TestAKeptStatusWhoseReceiverIsRemovedLeavesNothingOnItsKeeper` |
 | A keeper with no sheet is refused, including props and tables. | `TestKeptGivingFromAPropRefusesWithTheGiverReason`; `TestKeptGivingFromATableRecordsTheGiverReason` |

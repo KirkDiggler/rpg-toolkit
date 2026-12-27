@@ -67,7 +67,7 @@ func (s *RecordActivationSuite) scene(standing encounter.Participation) *encount
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: standing,
 			Initiative:    orderAsGiven{},
@@ -191,9 +191,9 @@ func (s *RecordActivationSuite) TestRecordActivationMultiResultOrder() {
 		Target:  activationCleric,
 		Ability: encounter.ActivationIdentity{Ref: "dnd5e:features:many-effects", Name: "Many Effects"},
 		Results: []encounter.ActivationResult{
-			{Kind: encounter.ResultConditionApplied, Address: &encounter.ConditionAddress{MemberID: activationFighter, ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:raging"}}, Name: "Raging"},
+			{Kind: encounter.ResultStatusGiven, Address: &encounter.StatusAddress{MemberID: activationFighter, StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:raging"}}, Name: "Raging"},
 			{Kind: encounter.ResultCapacityGranted, Target: activationFighter, Description: "30ft movement"},
-			{Kind: encounter.ResultConditionRemoved, Address: &encounter.ConditionAddress{MemberID: activationCleric, ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:helped"}}, Name: "Helped", Reason: "expired"},
+			{Kind: encounter.ResultStatusEnded, Address: &encounter.StatusAddress{MemberID: activationCleric, StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:helped"}}, Name: "Helped", Reason: "expired"},
 			healingWithTotal(activationCleric, "dnd5e:features:many-effects", "Many Effects", 3, 1, 2),
 		},
 	}
@@ -215,9 +215,9 @@ func (s *RecordActivationSuite) TestRecordActivationMultiResultOrder() {
 	s.Equal("cleric", activated.Target, "the selected target stays on the activation beat")
 
 	wantKinds := []encounter.ActivationResultKind{
-		encounter.ResultConditionApplied,
+		encounter.ResultStatusGiven,
 		encounter.ResultCapacityGranted,
-		encounter.ResultConditionRemoved,
+		encounter.ResultStatusEnded,
 		encounter.ResultHealingApplied,
 	}
 	for i, want := range wantKinds {
@@ -232,9 +232,9 @@ func (s *RecordActivationSuite) TestRecordActivationMultiResultOrder() {
 		s.Equal(want, beat.Result.Kind, "result %d kept synchronous effect order", i)
 	}
 
-	s.JSONEq(`{"beat":"activation-result","actor":"fighter","result":{"kind":"condition-applied","target":"fighter","ref":"dnd5e:conditions:raging","name":"Raging"}}`, string(entries[1].Payload))
+	s.JSONEq(`{"beat":"activation-result","actor":"fighter","result":{"kind":"status-given","target":"fighter","ref":"dnd5e:conditions:raging","name":"Raging"}}`, string(entries[1].Payload))
 	s.JSONEq(`{"beat":"activation-result","actor":"fighter","result":{"kind":"capacity-granted","target":"fighter","description":"30ft movement"}}`, string(entries[2].Payload))
-	s.JSONEq(`{"beat":"activation-result","actor":"fighter","result":{"kind":"condition-removed","target":"cleric","ref":"dnd5e:conditions:helped","name":"Helped","reason":"expired"}}`, string(entries[3].Payload))
+	s.JSONEq(`{"beat":"activation-result","actor":"fighter","result":{"kind":"status-ended","target":"cleric","ref":"dnd5e:conditions:helped","name":"Helped","reason":"expired"}}`, string(entries[3].Payload))
 	s.JSONEq(`{"beat":"activation-result","actor":"fighter","result":{"kind":"healing-applied","target":"cleric","amount":3,"requested":3,"before":4,"after":7,"calculation":{"components":[{"source":{"ref":"dnd5e:features:many-effects","name":"Many Effects", "source_id": "hero-1"},"dice":{"notation":"1d10","die_size":10,"original_rolls":[1],"final_rolls":[1],"subtotal":1}},{"source":{"ref":"dnd5e:classes:fighter","name":"Fighter","label":"Fighter level"},"modifier":2}],"total":3},"ref":"dnd5e:features:many-effects","name":"Many Effects"}}`, string(entries[4].Payload))
 }
 
@@ -502,11 +502,11 @@ func (s *RecordActivationSuite) TestRecordActivationValidationBeforeAppend() {
 	})
 
 	conditionApplied := func() encounter.ActivationResult {
-		return encounter.ActivationResult{Kind: encounter.ResultConditionApplied, Address: &encounter.ConditionAddress{MemberID: activationFighter, ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:raging"}}, Name: "Raging"}
+		return encounter.ActivationResult{Kind: encounter.ResultStatusGiven, Address: &encounter.StatusAddress{MemberID: activationFighter, StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:raging"}}, Name: "Raging"}
 	}
 	add("condition applied missing ref", func(in *encounter.RecordActivationInput) {
 		in.Results = []encounter.ActivationResult{conditionApplied()}
-		in.Results[0].Address.ConditionRef = ""
+		in.Results[0].Address.StatusRef = ""
 	}, encounter.ErrInvalidData)
 	add("condition applied missing name", func(in *encounter.RecordActivationInput) {
 		in.Results = []encounter.ActivationResult{conditionApplied()}
@@ -536,11 +536,11 @@ func (s *RecordActivationSuite) TestRecordActivationValidationBeforeAppend() {
 	}
 
 	conditionRemoved := func() encounter.ActivationResult {
-		return encounter.ActivationResult{Kind: encounter.ResultConditionRemoved, Address: &encounter.ConditionAddress{MemberID: activationFighter, ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:raging"}}, Name: "Raging", Reason: "expired"}
+		return encounter.ActivationResult{Kind: encounter.ResultStatusEnded, Address: &encounter.StatusAddress{MemberID: activationFighter, StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:raging"}}, Name: "Raging", Reason: "expired"}
 	}
 	add("condition removed missing ref", func(in *encounter.RecordActivationInput) {
 		in.Results = []encounter.ActivationResult{conditionRemoved()}
-		in.Results[0].Address.ConditionRef = ""
+		in.Results[0].Address.StatusRef = ""
 	}, encounter.ErrInvalidData)
 	add("condition removed missing name", func(in *encounter.RecordActivationInput) {
 		in.Results = []encounter.ActivationResult{conditionRemoved()}
@@ -672,8 +672,8 @@ func (s *RecordActivationSuite) TestRecordActivationNoticeDownFailure() {
 // primitive carrier rather than importing or embedding root D&D event types.
 func (s *RecordActivationSuite) TestRecordActivationClosedShapes() {
 	s.Equal([]string{"Ref", "Name"}, structFieldNames(encounter.ActivationIdentity{}))
-	s.Equal([]string{"MemberID", "ConditionKey"}, structFieldNames(encounter.ConditionAddress{}))
-	s.Equal([]string{"ConditionRef", "SourceID"}, structFieldNames(encounter.ConditionKey{}))
+	s.Equal([]string{"MemberID", "StatusKey"}, structFieldNames(encounter.StatusAddress{}))
+	s.Equal([]string{"StatusRef", "Link"}, structFieldNames(encounter.StatusKey{}))
 	// The move facts are two more PRIMITIVES, which is the whole of what this
 	// assertion guards: an int and a string, not a spatial position and not a
 	// root event type. A result says how far a creature went and what stopped
@@ -681,7 +681,7 @@ func (s *RecordActivationSuite) TestRecordActivationClosedShapes() {
 	s.Equal([]string{
 		"Kind", "Target", "Address", "Ref", "Name", "Stabilization",
 		"Amount", "Requested", "Before", "After", "Calculation",
-		"DamageType", "Detail", "Description", "Reason",
+		"DamageType", "Detail", "Giver", "Given", "Description", "Reason",
 		"Moved", "StoppedBy",
 	}, structFieldNames(encounter.ActivationResult{}))
 	s.Equal([]string{
@@ -692,34 +692,34 @@ func (s *RecordActivationSuite) TestRecordActivationClosedShapes() {
 	s.Equal([]string{"Seqs", "IntelDeltas"}, structFieldNames(encounter.RecordActivationOutput{}))
 }
 
-func (s *RecordActivationSuite) TestQualifiedConditionAddressRoundTripsAndRejectsMismatch() {
+func (s *RecordActivationSuite) TestQualifiedStatusAddressRoundTripsAndRejectsMismatch() {
 	enc := s.scene(everyoneStanding{})
-	address := &encounter.ConditionAddress{
-		MemberID:     activationGoblin,
-		ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:generic-penalty", SourceID: string(activationCleric)},
+	address := &encounter.StatusAddress{
+		MemberID:  activationGoblin,
+		StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:generic-penalty", Link: string(activationCleric)},
 	}
 	out, err := enc.RecordActivation(&encounter.RecordActivationInput{
 		Actor:   activationCleric,
 		Ability: encounter.ActivationIdentity{Ref: "dnd5e:features:generic-penalty", Name: "Generic Penalty"},
 		Results: []encounter.ActivationResult{
-			{Kind: encounter.ResultConditionApplied, Address: address, Name: "Generic Penalty"},
-			{Kind: encounter.ResultConditionRemoved, Address: address, Name: "Generic Penalty", Reason: "expired"},
+			{Kind: encounter.ResultStatusGiven, Address: address, Name: "Generic Penalty"},
+			{Kind: encounter.ResultStatusEnded, Address: address, Name: "Generic Penalty", Reason: "expired"},
 		},
 	})
 	s.Require().NoError(err)
 	entries := s.storyEntries(enc, activationCleric, out.Seqs)
-	s.JSONEq(`{"beat":"activation-result","actor":"cleric","result":{"kind":"condition-applied","target":"goblin-activation","ref":"dnd5e:conditions:generic-penalty","name":"Generic Penalty","source_id":"cleric"}}`, string(entries[1].Payload))
-	s.JSONEq(`{"beat":"activation-result","actor":"cleric","result":{"kind":"condition-removed","target":"goblin-activation","ref":"dnd5e:conditions:generic-penalty","name":"Generic Penalty","source_id":"cleric","reason":"expired"}}`, string(entries[2].Payload))
+	s.JSONEq(`{"beat":"activation-result","actor":"cleric","result":{"kind":"status-given","target":"goblin-activation","ref":"dnd5e:conditions:generic-penalty","name":"Generic Penalty","link":"cleric"}}`, string(entries[1].Payload))
+	s.JSONEq(`{"beat":"activation-result","actor":"cleric","result":{"kind":"status-ended","target":"goblin-activation","ref":"dnd5e:conditions:generic-penalty","name":"Generic Penalty","link":"cleric","reason":"expired"}}`, string(entries[2].Payload))
 
 	before := enc.WorldView().Log
 	_, err = enc.RecordActivation(&encounter.RecordActivationInput{
 		Actor:   activationCleric,
 		Ability: encounter.ActivationIdentity{Ref: "dnd5e:features:generic-penalty", Name: "Generic Penalty"},
 		Results: []encounter.ActivationResult{{
-			Kind: encounter.ResultConditionRemoved,
-			Address: &encounter.ConditionAddress{
-				MemberID:     "",
-				ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:generic-penalty", SourceID: string(activationCleric)},
+			Kind: encounter.ResultStatusEnded,
+			Address: &encounter.StatusAddress{
+				MemberID:  "",
+				StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:generic-penalty", Link: string(activationCleric)},
 			},
 			Name: "Generic Penalty", Reason: "expired",
 		}},
@@ -728,21 +728,21 @@ func (s *RecordActivationSuite) TestQualifiedConditionAddressRoundTripsAndReject
 	s.Equal(before, enc.WorldView().Log)
 }
 
-// detailedCondition is a condition-applied result for the fighter that
+// detailedCondition is a status-given result for the fighter that
 // carries the given instance detail.
 func detailedCondition(detail string) encounter.ActivationResult {
 	return encounter.ActivationResult{
-		Kind: encounter.ResultConditionApplied,
-		Address: &encounter.ConditionAddress{
-			MemberID:     activationFighter,
-			ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:commanded"},
+		Kind: encounter.ResultStatusGiven,
+		Address: &encounter.StatusAddress{
+			MemberID:  activationFighter,
+			StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:commanded"},
 		},
 		Name:   "Commanded",
 		Detail: detail,
 	}
 }
 
-// resultFields records one condition-applied result and returns the keys of
+// resultFields records one status-given result and returns the keys of
 // the persisted beat's result object, undecoded.
 func (s *RecordActivationSuite) resultFields(result encounter.ActivationResult) map[string]json.RawMessage {
 	enc := s.scene(everyoneStanding{})
@@ -761,7 +761,7 @@ func (s *RecordActivationSuite) resultFields(result encounter.ActivationResult) 
 	return beat.Result
 }
 
-func (s *RecordActivationSuite) TestConditionAppliedWritesItsDetail() {
+func (s *RecordActivationSuite) TestStatusGivenWritesItsDetail() {
 	fields := s.resultFields(detailedCondition("grovel"))
 
 	var detail string
@@ -770,7 +770,7 @@ func (s *RecordActivationSuite) TestConditionAppliedWritesItsDetail() {
 	s.Equal("grovel", detail)
 }
 
-func (s *RecordActivationSuite) TestConditionAppliedWithoutDetailOmitsTheKey() {
+func (s *RecordActivationSuite) TestStatusGivenWithoutDetailOmitsTheKey() {
 	fields := s.resultFields(detailedCondition(""))
 
 	s.NotContains(fields, "detail")
@@ -779,10 +779,10 @@ func (s *RecordActivationSuite) TestConditionAppliedWithoutDetailOmitsTheKey() {
 
 func (s *RecordActivationSuite) TestDetailIsRefusedOnEveryOtherKind() {
 	removed := encounter.ActivationResult{
-		Kind: encounter.ResultConditionRemoved,
-		Address: &encounter.ConditionAddress{
-			MemberID:     activationFighter,
-			ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:commanded"},
+		Kind: encounter.ResultStatusEnded,
+		Address: &encounter.StatusAddress{
+			MemberID:  activationFighter,
+			StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:commanded"},
 		},
 		Name: "Commanded", Reason: "expired",
 	}
@@ -795,12 +795,12 @@ func (s *RecordActivationSuite) TestDetailIsRefusedOnEveryOtherKind() {
 	}
 
 	for name, result := range map[string]encounter.ActivationResult{
-		"condition-removed": removed,
-		"healing-applied":   validHealingResult(),
-		"damage-applied":    damage,
-		"stabilized":        stabilizedResult(),
-		"moved":             moved,
-		"capacity-granted":  capacity,
+		"status-ended":     removed,
+		"healing-applied":  validHealingResult(),
+		"damage-applied":   damage,
+		"stabilized":       stabilizedResult(),
+		"moved":            moved,
+		"capacity-granted": capacity,
 	} {
 		s.Run(name, func() {
 			enc := s.scene(everyoneStanding{})

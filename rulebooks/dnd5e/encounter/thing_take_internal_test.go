@@ -69,7 +69,7 @@ func tkLines() []Option {
 			Grants: []RowGrant{
 				{Row: 0, Consequence: Consequence{Take: &TakeGrant{Coins: "5 gp"}}},
 				{Row: 0, Consequence: Consequence{ApplyStatus: &StatusGrant{
-					ID: "blessed", Status: json.RawMessage(`{"name":"Blessed","changes":["anything"]}`), To: "speaker",
+					ID: "blessed", To: "speaker",
 				}}},
 			}},
 		{ID: "alternatives", Say: "Take it or leave it.", Requires: []Trigger{TriggerHas{Key: tkToll}},
