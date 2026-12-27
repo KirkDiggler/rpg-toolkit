@@ -4,7 +4,6 @@
 package effects_test
 
 import (
-	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -132,17 +131,4 @@ func (s *WhySuite) TestCheckRefusesAReasonTheLeafKeeps() {
 	st := hidden()
 	st.Ends[1].Why = effects.ByRule
 	s.Require().NoError(st.Check(), "rule may be written out")
-}
-
-func (s *WhySuite) TestWhyRoundTrips() {
-	data, err := json.Marshal(effects.Ending{Name: "e", On: on("rest"), Why: "rested"})
-	s.Require().NoError(err)
-	s.Contains(string(data), `"why":"rested"`)
-	var back effects.Ending
-	s.Require().NoError(json.Unmarshal(data, &back))
-	s.Equal(effects.Ending{Name: "e", On: on("rest"), Why: "rested"}, back)
-
-	data, err = json.Marshal(effects.Ending{On: on("rest")})
-	s.Require().NoError(err)
-	s.NotContains(string(data), "why", "empty is left out")
 }

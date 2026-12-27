@@ -5,7 +5,9 @@
 // (docs/ideas/statuses-are-data).
 //
 // The leaf, which stays: a Status is a pool of resources (package
-// effects/pools), effects and endings, written as data. An Effect says on
+// effects/pools), effects and endings, as plain Go values with no JSON:
+// how a status is written and saved is the rulebook's (in D&D 5e,
+// rulebooks/dnd5e/status decodes its own shape into these). An Effect says on
 // these events, when these facts hold, drain and fill these resources and do
 // these things; D is whatever the rulebook's effects do, and the leaf never
 // looks inside one. Held is what one creature holds: Ask says what every
@@ -201,6 +203,9 @@
 // machine's Vocabulary and the OutputVocabulary.
 //
 // Contract (design E9): this package imports only the standard library,
-// core, core/chain, events and effects/machine, and never a rulebook.
-// TestImportsStayInsideTheSeam fails on any other import.
+// core, core/chain, events, effects/machine and effects/pools, and never a
+// rulebook. TestImportsStayInsideTheSeam fails on any other import. The
+// leaf's files (status.go, when.go, held.go, ending.go) also import no
+// context and nothing from core, events or machine; TestTheLeafStaysALeaf
+// fails if one does.
 package effects

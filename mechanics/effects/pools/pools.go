@@ -4,7 +4,6 @@
 package pools
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -21,7 +20,7 @@ import (
 type Resource struct {
 	Max  int
 	Have int
-	From string `json:"from,omitempty"`
+	From string
 }
 
 // Pool is resources by name. A Pool is a value to Apply: Apply returns a new
@@ -30,29 +29,13 @@ type Pool map[string]Resource
 
 // Amount is how much to drain or fill: exactly N, or all of it, or up to the
 // number the caller supplies under the name From. Draining exactly N from a
-// resource with less is the one thing that can fail. Written as data it is a
-// number, "all", or any other word, which is taken as From.
+// resource with less, and draining or filling a resource the pool does not
+// hold, are the things that can fail. How an amount is written as data is
+// the rulebook's business; the leaf holds Go values.
 type Amount struct {
 	N    int
 	All  bool
 	From string
-}
-
-// UnmarshalJSON reads a number into N, "all" into All, or any other word into
-// From. It fails on anything that is neither a number nor a string.
-func (a *Amount) UnmarshalJSON(data []byte) error {
-	if err := json.Unmarshal(data, &a.N); err == nil {
-		return nil
-	}
-	var word string
-	if err := json.Unmarshal(data, &word); err != nil {
-		return fmt.Errorf("an amount is a number, \"all\" or a name, not %s", data)
-	}
-	a.All, a.From = word == "all", ""
-	if !a.All {
-		a.From = word
-	}
-	return nil
 }
 
 // asked is the amount as a number, where all of it is all.
@@ -91,6 +74,18 @@ func (s *Short) Error() string {
 	return fmt.Sprintf("%q has %d, and %d was wanted", s.Name, s.Have, s.Want)
 }
 
+// Undeclared is the error for a Change that drains or fills a resource the
+// pool does not hold: Verb is "drains" or "fills". Use errors.As to find it.
+type Undeclared struct {
+	Verb string
+	Name string
+}
+
+// Error says what was asked of which resource the pool does not hold.
+func (u *Undeclared) Error() string {
+	return fmt.Sprintf("%s %q, which is not a declared resource", u.Verb, u.Name)
+}
+
 // Check reports the first resource, by name in sorted order, that starts
 // outside 0 to its Max, or that sets From and also a non-zero Max or Have. A
 // resource sized by From is not range checked: its size is not known until
@@ -123,9 +118,9 @@ func (p Pool) Unresolved() error {
 	return nil
 }
 
-// Declares reports the first name c uses that p does not hold: what it
-// drains first, then what it fills, each in sorted order. It returns nil
-// when p holds every name c uses.
+// Declares reports the first name c uses that p does not hold, as an
+// *Undeclared: what it drains first, then what it fills, each in sorted
+// order. It returns nil when p holds every name c uses.
 func (p Pool) Declares(c Change) error {
 	uses := []struct {
 		verb  string
@@ -137,7 +132,7 @@ func (p Pool) Declares(c Change) error {
 	for _, use := range uses {
 		for _, name := range use.names {
 			if _, ok := p[name]; !ok {
-				return fmt.Errorf("%s %q, which is not a declared resource", use.verb, name)
+				return &Undeclared{Verb: use.verb, Name: name}
 			}
 		}
 	}
@@ -147,10 +142,15 @@ func (p Pool) Declares(c Change) error {
 // Apply applies c and returns a new pool, drained and filled. Draining all,
 // or a named number, takes what is there, down to 0. Draining an exact
 // number from a resource with less takes nothing: Apply returns p unchanged
-// and a *Short, and the caller decides what that means. Filling adds up to
-// Max. numbers are what an Amount's From names; a name missing from numbers
-// is 0. p is left alone.
+// and a *Short, and the caller decides what that means. A Change that names
+// a resource p does not hold takes nothing either: Apply returns p unchanged
+// and an *Undeclared, and never adds the resource. Filling adds up to Max.
+// numbers are what an Amount's From names; a name missing from numbers is
+// 0. p is left alone; a nil p is a pool with nothing in it.
 func (p Pool) Apply(c Change, numbers map[string]int) (Pool, error) {
+	if err := p.Declares(c); err != nil {
+		return p, err
+	}
 	after := maps.Clone(p)
 	for _, name := range slices.Sorted(maps.Keys(c.Drain)) {
 		r := after[name]

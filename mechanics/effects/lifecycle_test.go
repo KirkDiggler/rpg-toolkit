@@ -4,7 +4,6 @@
 package effects_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -54,52 +53,6 @@ func (s *OncePerSuite) TestCheckStillNeedsAName() {
 	st := anyonesTurn()
 	st.Effects[0].Name = ""
 	s.EqualError(st.Check(), "effect 0 is once per turn_start or other_turn_start and has no name to keep its mark under")
-}
-
-func (s *OncePerSuite) TestOncePerReadsAStringOrAList() {
-	var one effects.Effect[string]
-	s.Require().NoError(json.Unmarshal([]byte(`{"name": "sneak_attack", "On": ["hit"], "once_per": "turn_start"}`), &one))
-	s.Equal(effects.Subjects{"turn_start"}, one.OncePer)
-	s.Equal("sneak_attack", one.Name)
-
-	var two effects.Effect[string]
-	s.Require().NoError(json.Unmarshal([]byte(`{"name": "x", "once_per": ["turn_start", "other_turn_start"]}`), &two))
-	s.Equal(effects.Subjects{"turn_start", "other_turn_start"}, two.OncePer)
-
-	var bad effects.Effect[string]
-	s.EqualError(json.Unmarshal([]byte(`{"once_per": 3}`), &bad), "subjects are a string or a list of strings, not 3")
-}
-
-func (s *OncePerSuite) TestOncePerWritesOneAsAString() {
-	write := func(e effects.Effect[string]) map[string]json.RawMessage {
-		data, err := json.Marshal(e)
-		s.Require().NoError(err)
-		var fields map[string]json.RawMessage
-		s.Require().NoError(json.Unmarshal(data, &fields))
-		return fields
-	}
-	s.JSONEq(`"turn_start"`, string(write(effects.Effect[string]{Name: "a", OncePer: on("turn_start")})["once_per"]))
-	s.JSONEq(`["turn_start","other_turn_start"]`,
-		string(write(effects.Effect[string]{Name: "a", OncePer: on("turn_start", "other_turn_start")})["once_per"]))
-	s.NotContains(write(effects.Effect[string]{Name: "a"}), "once_per", "none is left out")
-}
-
-// A status saved before once_per became a list, with its mark, loads and
-// is still spent.
-func (s *OncePerSuite) TestMarksWrittenBeforeStillLoad() {
-	var st effects.Status[string]
-	s.Require().NoError(json.Unmarshal([]byte(`{
-		"Name": "sneak", "Again": "replace",
-		"Effects": [{"name": "sneak_attack", "On": ["hit"], "once_per": "turn_start", "Do": ["extra"]}],
-		"Marks": {"once sneak_attack": true}
-	}`), &st))
-	s.Require().NoError(st.Check())
-
-	do, h := effects.Held[string]{st}.Fire(effects.Event{Subject: "hit"})
-	s.Empty(do, "still spent")
-	_, h = h.Fire(effects.Event{Subject: "turn_start"})
-	do, _ = h.Fire(effects.Event{Subject: "hit"})
-	s.Equal([]string{"extra"}, do)
 }
 
 // EmptiedSuite covers EndsWhenEmpty as a drain that empties a resource:
@@ -348,14 +301,6 @@ func (s *TakenSuite) TestUnderOverlapTheOlderAnswersTaken() {
 	s.Len(h, 2)
 }
 
-func (s *TakenSuite) TestFleetingLoadsFromData() {
-	var st effects.Status[string]
-	s.Require().NoError(json.Unmarshal([]byte(`{"Name": "m", "fleeting": true,
-		"Effects": [{"On": ["taken"], "Do": ["relocate"]}]}`), &st))
-	s.True(st.Fleeting)
-	s.Require().NoError(st.Check())
-}
-
 // GraceSuite covers an Unless ending that starts put off, and the words a
 // status carries for players.
 type GraceSuite struct{ suite.Suite }
@@ -418,16 +363,6 @@ func (s *GraceSuite) TestCheckRefusesGraceWithoutUnless() {
 	st := raging()
 	st.Ends = []effects.Ending{{Name: "calm", On: on("turn_end"), Grace: true}}
 	s.EqualError(st.Check(), "ending 0 has grace and no unless; grace puts off an unless ending once")
-}
-
-func (s *GraceSuite) TestGraceAndWordsLoadFromData() {
-	var st effects.Status[string]
-	s.Require().NoError(json.Unmarshal([]byte(`{"Name": "raging", "title": "Raging", "detail": "Primal ferocity.",
-		"Again": "replace", "Ends": [{"name": "calm", "On": ["turn_end"], "Unless": ["attack"], "grace": true}]}`), &st))
-	s.Require().NoError(st.Check())
-	s.True(st.Ends[0].Grace)
-	s.Equal("Raging", st.Title)
-	s.Equal("Primal ferocity.", st.Detail)
 }
 
 func (s *GraceSuite) TestTitleIsCarriedAndNameIsReported() {

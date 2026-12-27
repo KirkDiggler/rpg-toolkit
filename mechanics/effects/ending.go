@@ -12,7 +12,7 @@ package effects
 type Ending struct {
 	// Name keys the mark an Unless ending keeps, so the mark survives the
 	// ending moving in the list. Endings without Unless may stay unnamed.
-	Name   string `json:"name"`
+	Name   string
 	On     []Subject
 	When   []When
 	Unless []Subject
@@ -20,12 +20,12 @@ type Ending struct {
 	// status is given, so the first time it comes up it is put off without
 	// the holder having heard an Unless event. Rage does not end at the end
 	// of the turn it was entered on. Check refuses Grace without Unless.
-	Grace bool `json:"grace,omitempty"`
+	Grace bool
 	// Why is the reason a status ended by this ending reports, as Gone.Why
 	// and as the Reason fact its own Ends effects read, such as "rested" or
 	// "fight_ended". Empty means ByRule. Check refuses the leaf's other
 	// reasons (Emptied, Ended, Replaced, Done), which mean something else.
-	Why Value `json:"why,omitempty"`
+	Why Value
 }
 
 // Gone is one status that ended: its name, its link, and why (one of the

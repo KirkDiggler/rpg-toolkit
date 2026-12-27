@@ -185,12 +185,6 @@ func wanted(vs []Value) string {
 	return strings.Join(words, " or ")
 }
 
-// covers reports whether w accepts e for certain.
-func (w When) covers(e Event) bool {
-	state, _ := w.judge(e)
-	return state == Applies
-}
-
 // judge is whether any of whens accepts e: Applies if one does, Depends if
 // none does but one might, and otherwise the first one's reason. None at
 // all always applies. When one applies, the first that does is the one

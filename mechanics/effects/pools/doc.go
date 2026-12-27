@@ -9,10 +9,11 @@
 // A Pool is resources by name. A Change says what moves: each Drain is taken,
 // down to 0, and each Fill added, up to Max. Pool.Apply returns a new Pool
 // and never changes its receiver. Draining an exact number that is not there
-// takes nothing and returns a *Short, a typed error; the caller decides what
-// that means. An Amount is a number, all of it, or a number the caller
-// supplies by name; written as data it is a number, "all", or any other word,
-// which names the number.
+// takes nothing and returns a *Short, a typed error; a Change naming a
+// resource the pool does not hold takes nothing and returns an *Undeclared.
+// The caller decides what each means. An Amount is a number, all of it, or a
+// number the caller supplies by name. The package holds Go values and reads
+// no data: how a pool is written is the rulebook's business.
 //
 // The package knows no events, no rules, and no idea of why a count moves or
 // of what follows when one is empty. Package effects decides when to ask it.

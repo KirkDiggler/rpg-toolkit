@@ -175,6 +175,11 @@ func (s *CheckSuite) TestRefusals() {
 		change func(*effects.Status[string])
 		err    string
 	}{
+		{"no name", func(c *effects.Status[string]) { c.Name = "" },
+			"a status has no name: Again, From, Pay, Gone and Answer all tell statuses apart by it"},
+		{"an effect on no event", func(c *effects.Status[string]) {
+			c.Effects = []effects.Effect[string]{{Do: []string{"x"}}}
+		}, "effect 0 is on no event, so it never does anything"},
 		{"a resource out of range", func(c *effects.Status[string]) { c.Resources = pools.Pool{"ki": {Max: 3, Have: 4}} },
 			`resource "ki" starts at 4, outside 0 to 3`},
 		{"ends when an undeclared resource is empty", func(c *effects.Status[string]) { c.EndsWhenEmpty = []string{"rage"} },

@@ -105,24 +105,27 @@ func (s *HeldSuite) TestOncePerResetsOnItsNamedEvent() {
 }
 
 func (s *HeldSuite) TestPayIsAllOrNothing() {
+	// Pay walks the cost in name order: aaa_monk pays first, then zzz_caster
+	// is short, so the ki already taken must be handed back.
 	h := effects.Held[string]{
-		{Name: "monk", Again: effects.Replace, Resources: pools.Pool{"ki": {Max: 3, Have: 3}}},
-		{Name: "caster", Again: effects.Replace, Resources: pools.Pool{"slots": {Max: 2, Have: 1}}},
+		{Name: "aaa_monk", Again: effects.Replace, Resources: pools.Pool{"ki": {Max: 3, Have: 3}}},
+		{Name: "zzz_caster", Again: effects.Replace, Resources: pools.Pool{"slots": {Max: 2, Have: 1}}},
 	}
 
-	do, after, gone, err := h.Pay(effects.Cost{"monk": {"ki": 1}, "caster": {"slots": 2}})
+	do, after, gone, err := h.Pay(effects.Cost{"aaa_monk": {"ki": 1}, "zzz_caster": {"slots": 2}})
 	s.Empty(do)
 	s.Empty(gone)
 	var short *pools.Short
 	s.Require().ErrorAs(err, &short)
 	s.Equal(pools.Short{Name: "slots", Want: 2, Have: 1}, *short)
-	s.EqualError(err, `caster: "slots" has 1, and 2 was wanted`)
-	s.Equal(h, after, "the ki is not taken either")
+	s.EqualError(err, `zzz_caster: "slots" has 1, and 2 was wanted`)
+	s.Equal(3, after[0].Resources["ki"].Have, "the ki paid first is not taken")
+	s.Equal(h, after)
 
 	_, _, _, err = h.Pay(effects.Cost{"rage": {"uses": 1}})
 	s.EqualError(err, `"rage" is not held`)
 
-	do, after, gone, err = h.Pay(effects.Cost{"monk": {"ki": 2}, "caster": {"slots": 1}})
+	do, after, gone, err = h.Pay(effects.Cost{"aaa_monk": {"ki": 2}, "zzz_caster": {"slots": 1}})
 	s.Require().NoError(err)
 	s.Empty(do)
 	s.Empty(gone, "neither ends without its resource")

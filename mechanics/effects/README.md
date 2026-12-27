@@ -18,7 +18,8 @@ For the length of the "statuses are data" wave this package holds two APIs.
 - **The leaf (staying):** `Status`, `Effect`, `When`, `Ending`, `Held` and
   their walk (`Ask`, `Hear`, `Take`, `Leave`, `Pay`), with the status's own
   counts in `mechanics/effects/pools`. A status is pools, effects and endings
-  written as data; firing an event returns values and changes nothing; asking
+  as plain Go values (no JSON: the rulebook owns how a status is written and
+  saved); firing an event returns values and changes nothing; asking
   and hearing walk the same path. No context, no bus, no state machine.
   `Preview` (and `PreviewAt`) says what an event would do without doing it:
   the answers, what would be done, and which statuses would end and why. An

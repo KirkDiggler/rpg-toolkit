@@ -4,7 +4,6 @@
 package pools_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -133,25 +132,6 @@ func (s *PoolsSuite) TestCheckRefusesAResourceOutOfRange() {
 	s.EqualError(pools.Pool{"ki": {Max: 3, Have: -1}}.Check(), `resource "ki" starts at -1, outside 0 to 3`)
 }
 
-func (s *PoolsSuite) TestAmountReadsANumberAllOrAName() {
-	var c struct{ Drain map[string]pools.Amount }
-	s.Require().NoError(json.Unmarshal([]byte(`{"drain": {"a": 2, "b": "all", "c": "damage"}}`), &c))
-	s.Equal(map[string]pools.Amount{"a": {N: 2}, "b": {All: true}, "c": {From: "damage"}}, c.Drain)
-
-	var a pools.Amount
-	s.EqualError(json.Unmarshal([]byte(`true`), &a), `an amount is a number, "all" or a name, not true`)
-}
-
-func (s *PoolsSuite) TestFromRoundTrips() {
-	p := pools.Pool{"rounds": {From: "duration"}, "ki": {Max: 3, Have: 3}}
-	data, err := json.Marshal(p)
-	s.Require().NoError(err)
-	s.JSONEq(`{"rounds": {"Max": 0, "Have": 0, "from": "duration"}, "ki": {"Max": 3, "Have": 3}}`, string(data))
-	var back pools.Pool
-	s.Require().NoError(json.Unmarshal(data, &back))
-	s.Equal(p, back)
-}
-
 func (s *PoolsSuite) TestCheckAcceptsASizeFromTheGiving() {
 	s.Require().NoError(pools.Pool{"rounds": {From: "duration"}}.Check())
 }
@@ -167,4 +147,33 @@ func (s *PoolsSuite) TestUnresolvedNamesTheResource() {
 	s.Require().NoError(pools.Pool{"rounds": {Max: 10, Have: 10}}.Unresolved())
 	s.EqualError(pools.Pool{"ki": {Max: 1}, "rounds": {From: "duration"}}.Unresolved(),
 		`resource "rounds" is still sized by "duration": the giver fills its max and have before the status is held`)
+}
+
+func (s *PoolsSuite) TestApplyRefusesAnUndeclaredResource() {
+	p := pools.Pool{"ki": {Max: 3, Have: 3}}
+	for name, c := range map[string]pools.Change{
+		"drain all":            drain("slots", pools.Amount{All: true}),
+		"drain a named number": drain("slots", pools.Amount{From: "n"}),
+		"drain 0":              drain("slots", pools.Amount{}),
+		"fill":                 fill("slots", pools.Amount{N: 1}),
+	} {
+		s.Run(name, func() {
+			after, err := p.Apply(c, nil)
+			var undeclared *pools.Undeclared
+			s.Require().ErrorAs(err, &undeclared)
+			s.Equal("slots", undeclared.Name)
+			s.Equal(p, after, "nothing is planted")
+		})
+	}
+	s.Run("a nil pool refuses and does not panic", func() {
+		var empty pools.Pool
+		s.NotPanics(func() {
+			after, err := empty.Apply(fill("x", pools.Amount{N: 1}), nil)
+			s.EqualError(err, `fills "x", which is not a declared resource`)
+			s.Nil(after)
+		})
+		after, err := empty.Apply(pools.Change{}, nil)
+		s.Require().NoError(err)
+		s.Nil(after)
+	})
 }

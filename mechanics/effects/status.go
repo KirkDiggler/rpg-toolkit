@@ -4,7 +4,6 @@
 package effects
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -22,7 +21,7 @@ type Effect[D any] struct {
 	// Answer.Effect use it, never the effect's position, so a status whose
 	// definition changes keeps what was saved against it. Effects that
 	// store no mark may stay unnamed.
-	Name string `json:"name"`
+	Name string
 	// On is the events it listens for; any one.
 	On []Subject
 	// When is alternatives; any one is enough, and none means always.
@@ -37,42 +36,12 @@ type Effect[D any] struct {
 	// OncePer names events. The effect then does its things at most once
 	// between any one of those events and the next: once per turn is
 	// OncePer "turn_start", once per anyone's turn is "turn_start" and
-	// "other_turn_start". Empty means every time. Written as data it is
-	// once_per, a single subject or a list.
-	OncePer Subjects `json:"once_per,omitempty"`
-}
-
-// Subjects is a list of subjects that reads from data as a single string or
-// a list of strings, and writes a single string when it holds one.
-type Subjects []Subject
-
-// MarshalJSON writes one subject as a string and any other number of them
-// as a list.
-func (ss Subjects) MarshalJSON() ([]byte, error) {
-	if len(ss) == 1 {
-		return json.Marshal(string(ss[0]))
-	}
-	return json.Marshal([]Subject(ss))
-}
-
-// UnmarshalJSON reads a single string or a list of strings. It fails on
-// anything else.
-func (ss *Subjects) UnmarshalJSON(data []byte) error {
-	var one Subject
-	if err := json.Unmarshal(data, &one); err == nil {
-		*ss = Subjects{one}
-		return nil
-	}
-	var list []Subject
-	if err := json.Unmarshal(data, &list); err != nil {
-		return fmt.Errorf("subjects are a string or a list of strings, not %s", data)
-	}
-	*ss = list
-	return nil
+	// "other_turn_start". Empty means every time.
+	OncePer []Subject
 }
 
 // words is ss as words: "turn_start", or "turn_start or other_turn_start".
-func (ss Subjects) words() string {
+func words(ss []Subject) string {
 	words := make([]string, len(ss))
 	for i, subject := range ss {
 		words[i] = string(subject)
@@ -93,6 +62,11 @@ func (r Effect[D]) applies(e Event) bool {
 type Answer[D any] struct {
 	Status string
 	Effect string
+	// Ending reports that the answer is about one of the status's Ends,
+	// named in Effect, not about an effect. An ending answers only when its
+	// When Depends on a fact the event does not carry: it then neither ends
+	// the status nor is skipped silently, and Facet names the fact.
+	Ending bool
 	State  State
 	Why    string
 	// Facet is the fact, or the status's own resource, that Why is about,
@@ -161,8 +135,8 @@ type Status[D any] struct {
 	// Title is what players call it and Detail is what it says about
 	// itself. The leaf carries both and never reads them; Name stays the
 	// id that Gone and Answer report.
-	Title  string `json:"title,omitempty"`
-	Detail string `json:"detail,omitempty"`
+	Title  string
+	Detail string
 	// Link ties it to the other statuses given by the same thing, such as
 	// one casting of a spell. The leaf carries it and never reads it.
 	Link string
@@ -186,14 +160,14 @@ type Status[D any] struct {
 	// Taken, its effects on Taken do their things, and it is gone with the
 	// reason Done. Check refuses a fleeting status that could hear anything
 	// else.
-	Fleeting bool `json:"fleeting,omitempty"`
+	Fleeting bool
 	// Marks is what it remembers between events: which once-per effects
 	// have been used ("once <effect name>"), and which endings have been put
 	// off ("kept <ending name>"). The walk keeps it; nil means nothing.
 	Marks map[string]bool
 }
 
-// Check reports the first thing wrong with c: a resource that starts
+// Check reports the first thing wrong with c: no Name; a resource that starts
 // outside 0 to its Max; an EndsWhenEmpty that names no resource; a fleeting
 // status with resources, endings, EndsWhenEmpty or an effect on any subject
 // but Taken; an Again that is not Replace, Stack, Overlap or Ignore
@@ -205,6 +179,9 @@ type Status[D any] struct {
 // declare. A status read from data is checked once, when it is loaded; the
 // walk assumes a checked status.
 func (c Status[D]) Check() error {
+	if c.Name == "" {
+		return fmt.Errorf("a status has no name: Again, From, Pay, Gone and Answer all tell statuses apart by it")
+	}
 	if err := c.Resources.Check(); err != nil {
 		return err
 	}
@@ -229,8 +206,10 @@ func (c Status[D]) Check() error {
 	named := map[string]bool{}
 	for i, effect := range c.Effects {
 		switch {
+		case len(effect.On) == 0:
+			return fmt.Errorf("effect %d is on no event, so it never does anything", i)
 		case effect.Name == "" && len(effect.OncePer) > 0:
-			return fmt.Errorf("effect %d is once per %s and has no name to keep its mark under", i, effect.OncePer.words())
+			return fmt.Errorf("effect %d is once per %s and has no name to keep its mark under", i, words(effect.OncePer))
 		case effect.Name != "" && named[effect.Name]:
 			return fmt.Errorf("two effects are named %q", effect.Name)
 		}
@@ -277,6 +256,9 @@ func (c Status[D]) checkFleeting() error {
 				return fmt.Errorf("effect %d is on %q, which a fleeting status never hears; it hears only %q", i, subject, Taken)
 			}
 		}
+		if len(effect.When) > 0 {
+			return fmt.Errorf("effect %d has a when, which a fleeting status can never meet: %q carries no facts and it holds no resources", i, Taken)
+		}
 	}
 	return nil
 }
@@ -290,8 +272,9 @@ func (c Status[D]) checkFleeting() error {
 // nothing; otherwise the pool is drained and filled and the effect does its
 // things. If the status ends, its effects on Ends do their things last. It
 // returns what was done, the status with its pool and marks afterwards, and
-// whether it ended. An effect with a From does nothing here, since no other
-// status is held. c is left alone.
+// whether it ended, but not why: a caller that shows or acts on why uses
+// Held.Hear. An effect with a From does nothing here, since no other status
+// is held. c is left alone.
 func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 	dos, left, marks, over, _ := Held[D]{c}.fire(e, everyone)
 	return dos[0], c.with(left[0], marks[0]), over[0] != ""
