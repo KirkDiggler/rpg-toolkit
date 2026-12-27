@@ -13,6 +13,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -367,4 +368,34 @@ func (s *BurningPitSuite) TestABrokenWorldStatusIsRefusedAtAPlacesOpening() {
 	s.Contains(err.Error(), brokenWorldSays, "in the rules' own words")
 	s.NotContains(s.areas(), "Burning floor", "and the pit does not stand")
 	s.NotContains(s.scene.sess.byID["sess"].Places, "pit", "nor is it saved")
+}
+
+// shownTo is the words-shown bodies told to recipient, in order.
+func (s *BurningPitSuite) shownTo(recipient string) []map[string]any {
+	var shown []map[string]any
+	for _, body := range s.toldTo(recipient) {
+		if body["Show"] == "words" {
+			shown = append(shown, body)
+		}
+	}
+	return shown
+}
+
+// Catches a passed-over offer told to nobody (tellPassed silent), told to
+// someone other than its holder, or told without its offer, its reason or
+// its status: a world round cannot pause, so alice's Resistance die, met in
+// the pit's save there, is passed over and shown to her alone, once.
+func (s *BurningPitSuite) TestAnOfferAWorldRoundCannotAskIsShownToItsHolder() {
+	s.launch(pitOnTheRow, false, 2, 1, 1, 2, 2, 2, 2, 3, 3)
+	s.step("alice", -4, 12)
+	s.Empty(s.shownTo("alice"), "positive first: nothing is passed over before she holds the die")
+	alice := s.scene.chars.byID["alice"]
+	alice.Statuses = append(alice.Statuses, status.Data{ID: "resistance"})
+	s.wait()
+	shown := s.shownTo("alice")
+	s.Require().Len(shown, 1, "the passed-over die is told once")
+	s.Equal("Resistance: "+string(resolution.PassedCannotPause), shown[0]["Words"])
+	s.Equal(status.RefOf("resistance").String(), shown[0]["Cause"])
+	s.Empty(s.shownTo("bob"), "to its holder alone")
+	s.Equal(startingHP-2-4, s.hp("alice"), "the round still burns her: the die was not asked, not spent")
 }

@@ -265,7 +265,7 @@ func tellPassed(enc *encounter.Encounter, passed []resolution.PassedOffer) error
 	}
 	status, err := enc.Status()
 	if err != nil {
-		return err
+		return fmt.Errorf("offers passed over: %w", translate(err))
 	}
 	if !status.Open {
 		return nil

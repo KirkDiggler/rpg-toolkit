@@ -286,7 +286,7 @@ func castHeldReads(
 			continue
 		}
 		read, err := participantStatuses(ctx, p, game)
-		if err != nil || read == nil {
+		if err != nil {
 			return heldReads{}, false
 		}
 		return read.heldReads(), true

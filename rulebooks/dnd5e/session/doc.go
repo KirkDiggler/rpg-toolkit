@@ -191,8 +191,8 @@
 // capabilities a concealed world refuses to build without are supplied from
 // here the way Participation is
 // (conceal.go): a check resolver that stages the member's stored record and
-// hands it to resolution — which loads the character, attaches their
-// conditions, selects the best listed approach, and rolls with the check
+// hands it to resolution — which loads the character with the statuses it
+// holds, selects the best listed approach, and rolls with the check
 // chain firing on its own lawful bus; records in, answers out — and a
 // witness answered from the same sight seam the percepts use.
 // Member-shaped reads — Atlas,
@@ -270,7 +270,7 @@
 // StatusActivityRef and StatusVisualRefs are what a held status shows on a
 // body: the one activity its statuses say it does (the status given last
 // plays) and the visuals drawn on it. The seam answers the encounter's optional
-// StatusShows question on the same value it installs as the conditions seam,
+// StatusShows question on the same value it installs as the HeldStatuses seam,
 // from each sheet's own SeenAs, and the encounter captures the answer into each
 // observer's sight testimony. The roster hands each viewer what THAT viewer
 // captured, for creatures and for players, so a member no longer in sight keeps
@@ -299,8 +299,8 @@
 //
 // The same seam carries holds on noticing to the encounter's speech audience.
 // Sight already asks the sheet for its range. Hearing reads the sheet's
-// passive Perception: for a creature with held conditions, this is the answer
-// of the sheet already loaded for those conditions; otherwise it is the
+// passive Perception: for a creature that holds statuses, this is the answer
+// of the sheet already loaded with those statuses; otherwise it is the
 // stored stat block's number. Noticing adds no refusals or offers.
 //
 // # Permitted prop presentation

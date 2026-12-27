@@ -135,20 +135,20 @@ func (d compelledDriver) compulsionOn(member encounter.MemberID) (compulsion, bo
 	if err != nil {
 		return compulsion{}, false, fmt.Errorf("compelled turn %q: %w", member, err)
 	}
-	for _, record := range append(slices.Clone(characters), monsters...) {
-		read, err := participantStatuses(d.ctx, record, game)
-		if err != nil {
-			return compulsion{}, false, fmt.Errorf("compelled turn %q: %w", member, err)
-		}
-		if read == nil {
-			continue
-		}
-		if read.read.Compelled == nil {
-			return compulsion{}, false, nil
-		}
-		return compulsion{word: read.read.Compelled.Word, caster: read.read.Compelled.By}, true, nil
+	// One member asked: its one record, a character's or a monster's; a
+	// member with no record holds nothing that compels it.
+	records := append(slices.Clone(characters), monsters...)
+	if len(records) == 0 {
+		return compulsion{}, false, nil
 	}
-	return compulsion{}, false, nil
+	read, err := participantStatuses(d.ctx, records[0], game)
+	if err != nil {
+		return compulsion{}, false, fmt.Errorf("compelled turn %q: %w", member, err)
+	}
+	if read.read.Compelled == nil {
+		return compulsion{}, false, nil
+	}
+	return compulsion{word: read.read.Compelled.Word, caster: read.read.Compelled.By}, true, nil
 }
 
 // obey asks resolution what the word means, on an interaction built exactly as

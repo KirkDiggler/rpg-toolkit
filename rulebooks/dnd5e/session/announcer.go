@@ -217,6 +217,16 @@ func (a announcerSeam) hear(ctx context.Context, enc *encounter.Encounter, h hea
 // outside a fight standing in a place that holds something. Nobody else
 // can, so a round with no such occupant is not sent, and a long rest in an
 // empty room makes no courier call per round.
+//
+// THE PREDICATE IS THE COURIER'S, copied: who hears a world round is
+// resolution's [resolution.BoundaryInput].WorldRound (its
+// boundaryMachine.hearWorldRound: every participant not in CombatTurns
+// standing in a place the courier holds). This copy only spares the call
+// when it would hear nothing; the day the courier widens who hears a
+// round, this must widen with it or the round is never asked.
+// TestPlacesPlayedSuite/TestARoundIsHeardOnlyWhenAPlaceHasAnOccupant pins
+// it. (Sending every round instead costs a short rest in an empty room
+// about four times as long, measured by TestAShortRestsCostWithAnOccupiedPlace.)
 func roundHeard(enc *encounter.Encounter, data *SessionData, roster []encounter.Member, combatTurns map[string]int) bool {
 	if len(data.Places) == 0 {
 		return false
@@ -376,10 +386,12 @@ func boundaryConcentration(crossed []encounter.Boundary, told concentration) []c
 // writes back only what resolution hands over.
 //
 // A player whose sheet the store cannot produce is refused (the store's own
-// error). The boundary runs inside a write verb, and every write verb stages
-// each seated player when it opens and refuses an absent one before any
-// boundary is crossed (TestTheBoundaryPathRefuses), so there is no absent
-// player for the boundary to pass over.
+// error). The guard is the verb's staging, not this: the boundary runs
+// inside a write verb, and every write verb stages each seated player when
+// it opens and refuses an absent one before any boundary is crossed
+// (TestTheBoundaryPathRefuses proves the staging's refusal). This refusal
+// is the backstop, failing closed should a boundary ever be cast without
+// that staging; no test reaches it, as no verb does.
 func (a announcerSeam) boundaryCast(
 	ctx context.Context, roster []encounter.Member,
 ) ([]resolution.Participant, error) {

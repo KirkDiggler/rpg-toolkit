@@ -553,9 +553,10 @@ func (r *statusSheet) heldReads() heldReads {
 }
 
 // participantStatuses is a resolution participant's held statuses read the
-// rulebook's way, over its loaded sheet's facts, or nil for a participant
-// with no sheet.
-// Errors: a sheet that will not load, and those of [readStatuses].
+// rulebook's way, over its loaded sheet's facts.
+// Errors: a sheet that will not load, and those of [readStatuses];
+// [ErrInvalidSession] for a participant that is neither a character nor a
+// monster, which no cast holds.
 func participantStatuses(ctx context.Context, p resolution.Participant, game *status.Game) (*statusSheet, error) {
 	switch {
 	case p.Character != nil:
@@ -571,7 +572,7 @@ func participantStatuses(ctx context.Context, p resolution.Participant, game *st
 		}
 		return readStatuses(game, p.Monster.Statuses, sheet.SheetFacts())
 	default:
-		return nil, nil //nolint:nilnil // no sheet, nothing held
+		return nil, fmt.Errorf("%w: a participant that is neither a character nor a monster has no statuses to read", ErrInvalidSession)
 	}
 }
 

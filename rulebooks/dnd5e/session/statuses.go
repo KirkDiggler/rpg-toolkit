@@ -88,8 +88,10 @@ const (
 	statusRefType   = "statuses"
 )
 
-// statusSourceRef is the ref a given status names as its source: the site's
-// status, in the `site:` namespace site content already uses for its refs.
+// statusSourceRef is the ref a giving's shown pieces name as their Cause
+// ([carryOutTogether]): the status by id, under `site:statuses`. A site
+// writes no status words (rpg-project#1932); this names the giving, not a
+// status the site holds.
 func statusSourceRef(id string) core.Ref {
 	return core.Ref{Module: statusRefModule, Type: statusRefType, ID: id}
 }
@@ -970,6 +972,13 @@ func (e missingStatusKeeperSheet) Unwrap() error { return e.error }
 // receiver already holds the status ([resolution.ErrSecondGivingRefused]),
 // as a held-status refusal of the use ([CannotActivateError]) in the
 // rules' words, which follow the sentinel's text.
+//
+// A BACKSTOP: both doors that make a chosen giving ask the rules first and
+// refuse in their words before anything is paid ([refuseSecondGivingAhead]
+// for a thing, the cast's offered refusal for a spell, both
+// [status.Game.RefusesGiving]), so no test reaches this. resolution gives
+// the words only inside the error's text (`%w: %s`), so they are read off
+// it; a typed carrier from resolution is owed to read them with errors.As.
 func secondGivingRefusal(err error) error {
 	words := err.Error()
 	if at := strings.LastIndex(words, resolution.ErrSecondGivingRefused.Error()+": "); at >= 0 {

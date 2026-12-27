@@ -18,10 +18,7 @@ import (
 // giver with no sheet, with statuses live: the game keeps the content it
 // started with (the world's statuses read at launch), so a status a prop or
 // a table game would keep up is refused when the run launches, in the giver's
-// words, and no running run is ever asked to give it. The legacy twins
-// (TestKeptGivingFromAPropRefusesWithTheGiverReason,
-// TestKeptGivingFromATableRecordsTheGiverReason) change a running site and
-// keep their own claims.
+// words, and no running run is ever asked to give it.
 
 // liveLaunch launches compiled with statuses live and answers the launch's error.
 func liveLaunch(t *testing.T, compiled *dungeonspec.Compiled) error {
