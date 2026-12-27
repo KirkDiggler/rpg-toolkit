@@ -39,7 +39,7 @@ func namesScene(members []encounter.MemberInput) (*encounter.Encounter, error) {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -136,7 +136,7 @@ func (s *NamesTestSuite) TestNameRoundTripsThroughPersistence() {
 			Participation: everyoneStanding{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Driver:        passDriver{},
 			Actors: encounter.Actors{

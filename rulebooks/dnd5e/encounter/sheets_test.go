@@ -43,7 +43,7 @@ func hallSetup(sheets encounter.Sheets, extra ...encounter.MemberInput) *encount
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -115,7 +115,7 @@ func (s *SheetsTestSuite) drivenPair(sheets encounter.Sheets) (*encounter.Encoun
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -236,7 +236,7 @@ func (s *SheetsTestSuite) TestABlobCarryingTheOldCopiesLoadsAndTheSheetWins() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -351,7 +351,7 @@ func (s *SheetsTestSuite) TestSetupAndLoadRefuseWithoutSheets() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
 			Driver:        passDriver{},

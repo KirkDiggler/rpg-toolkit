@@ -26,7 +26,7 @@ func symbolsCaps(members []encounter.MemberInput) encounter.Capabilities {
 	return turntest.Wrap(encounter.Capabilities{
 		Sight:         everyoneSeesTheWholeMap{},
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Sheets:        silenceSheets(members),
 		Participation: everyoneStanding{},
 		Initiative:    orderAsGiven{},

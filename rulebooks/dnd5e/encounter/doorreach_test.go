@@ -94,7 +94,7 @@ func (s *DoorReachSuite) edgeDoorAt(state encounter.DoorState, seat spatial.Posi
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -140,7 +140,7 @@ func (s *DoorReachSuite) placedDoorAt(field encounter.FieldInput, seat spatial.P
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -456,7 +456,7 @@ func (s *DoorReachSuite) TestTheProbeLawStillOutranksReach() {
 			Capabilities: encounter.Capabilities{
 				Sight:         everyoneSeesTheWholeMap{},
 				Equipment:     encounter.UnobservedEquipment{},
-				Conditions:    encounter.UnobservedEquipment{},
+				HeldStatuses:  encounter.UnobservedEquipment{},
 				Sheets:        zeroSheets{},
 				Participation: everyoneStanding{},
 				Initiative:    orderAsGiven{},

@@ -35,9 +35,9 @@ func zoneOnlyYard(t *testing.T, passive int) *Encounter {
 		},
 		Endings: []EndingInput{{Key: "called", Trigger: TriggerExternal{}}},
 		Capabilities: Capabilities{
-			Sight:      everyoneSeesTheWholeMap{},
-			Equipment:  UnobservedEquipment{},
-			Conditions: UnobservedEquipment{},
+			Sight:        everyoneSeesTheWholeMap{},
+			Equipment:    UnobservedEquipment{},
+			HeldStatuses: UnobservedEquipment{},
 			Sheets: sheetFacts{
 				"rogue":  {SpeedFeet: 30, PassivePerception: 12},
 				"sentry": {SpeedFeet: 30, PassivePerception: passive},

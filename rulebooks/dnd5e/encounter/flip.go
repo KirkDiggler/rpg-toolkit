@@ -318,6 +318,11 @@ func (e *Encounter) noticeRounds(bubble *clock.Turn, ms []clock.Milestone) error
 			if aerr != nil {
 				return fmt.Errorf("round %d: %w", m.Round, aerr)
 			}
+			// The round the fighters lived runs down their counts
+			// (status_lapse.go): a fight's count reads its round.
+			if lerr := e.fightLapsesDue(bubble, m.Round); lerr != nil {
+				return fmt.Errorf("round %d lapses: %w", m.Round, lerr)
+			}
 			// THE FIGHT'S ROUND IS A CLOCK'S ROUND (rpg-project#766 S4, R5):
 			// `clock: fight` lands once for every faction engaged, so a
 			// faction's reserves outside the fight hear each round of it.

@@ -155,7 +155,7 @@ func dwellLoadInput(data encounter.EncounterData, mover encounter.Mover) *encoun
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        adjacentSkeletonSheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

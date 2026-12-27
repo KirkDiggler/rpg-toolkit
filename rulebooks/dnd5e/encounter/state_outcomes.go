@@ -137,7 +137,7 @@ func beatsEntering(r *machine.Recipe, state string) []machine.Beat {
 func validateStateConsequence(what, state string, c Consequence, entering []machine.Beat, naming []string) error {
 	kinds := 0
 	for _, set := range []bool{c.Recognize != nil,
-		c.Tells != "", c.Relocate != nil, c.ApplyStatus != nil, c.Take != nil, c.Prop != ""} {
+		c.Tells != "", c.Relocate != nil, c.ApplyStatus != nil, c.Take != nil, c.Prop != "", c.OpenPlace != "", c.ClosePlace != ""} {
 		if set {
 			kinds++
 		}
@@ -150,6 +150,8 @@ func validateStateConsequence(what, state string, c Consequence, entering []mach
 			return err
 		}
 		return namesSomeone(what, "gives a status to", c.ApplyStatus.To, state, entering, naming)
+	case c.OpenPlace != "" || c.ClosePlace != "":
+		return nil
 	case c.Prop != "":
 		return fmt.Errorf("%s hands a prop over: a line's row hands over what the creature or its speaker holds; a state hands over nothing", what)
 	case c.Take != nil:
@@ -159,7 +161,7 @@ func validateStateConsequence(what, state string, c Consequence, entering []mach
 	case c.Relocate != nil:
 		return fmt.Errorf("%s relocates: a line's row moves the speaker; a state moves nobody yet", what)
 	case c.Recognize == nil:
-		return fmt.Errorf("%s is of no kind: the kinds are recognize and apply_status", what)
+		return fmt.Errorf("%s is of no kind: the kinds are recognize, apply_status, open_place and close_place", what)
 	}
 	r := c.Recognize
 	switch {
@@ -239,6 +241,9 @@ func (e *Encounter) refuseUnknownThings(outcomes map[string][]Consequence, roles
 	for _, set := range notesOf(outcomes, roles) {
 		for _, state := range slices.Sorted(maps.Keys(set)) {
 			for _, c := range set[state] {
+				if err := e.field.checkPlaceNamed(fmt.Sprintf("state outcome %q", state), c); err != nil {
+					return err
+				}
 				if c.Recognize == nil {
 					continue
 				}
@@ -262,9 +267,15 @@ func (e *Encounter) refuseUnknownThings(outcomes map[string][]Consequence, roles
 // entered, with no option.
 func (e *Encounter) enteredState(m *memberRecord, to string, outcomes []Consequence, named MemberID, now uint64) ([]pendingRead, error) {
 	var batch []DueStatus
+	var places []DuePlace
 	var reads []pendingRead
 	for _, c := range outcomes {
 		line := recognitionLine{state: to, spokenTo: m.ID, named: named, at: now, holdersOnly: true}
+		if change, ok := placeChangeOf(c); ok {
+			// HELD DUE, as a status is: the host opens or closes it.
+			places = append(places, DuePlace{By: m.ID, State: to, Change: change})
+			continue
+		}
 		if c.ApplyStatus != nil {
 			// WHO IS WORKED OUT NOW, AND HELD DUE (rpg-project#989): the
 			// encounter applies nothing, and nothing here calls out of it.
@@ -293,6 +304,7 @@ func (e *Encounter) enteredState(m *memberRecord, to string, outcomes []Conseque
 		}
 	}
 	e.dueStatuses = append(e.dueStatuses, batch...)
+	e.duePlaces = append(e.duePlaces, places...)
 	return reads, nil
 }
 

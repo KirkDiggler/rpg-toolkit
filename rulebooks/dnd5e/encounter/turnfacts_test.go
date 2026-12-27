@@ -81,7 +81,7 @@ func (s *TurnFactsSuite) build(sc turnScene) *encounter.Encounter {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: everyoneStanding{},
 			Initiative:    arrivalOrder{},
@@ -443,7 +443,7 @@ func (s *TurnFactsSuite) TestARoundOfTheWorldIsAsItWas() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        host,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -499,7 +499,7 @@ func (s *TurnFactsSuite) TestAStrikeThatPausesSavesNoCount() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        host,
 			Participation: everyoneStanding{},
 			Initiative:    arrivalOrder{},
@@ -546,7 +546,7 @@ func (s *TurnFactsSuite) TestAWalkThatPausesSavesItsMovementOnly() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        host,
 			Participation: everyoneStanding{},
 			Initiative:    arrivalOrder{},

@@ -85,7 +85,7 @@ func bookCapabilities(standing *castleStanding) encounter.Capabilities {
 		Sheets:        hearingSheets{},
 		Sight:         everyoneSeesTheWholeMap{},
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Participation: standing,
 		Initiative:    orderAsGiven{},
 		Driver:        encounter.BehaviorDriver{},

@@ -47,6 +47,7 @@ world's list, and `CheckAuthored` checks what a site writes against it.
 | A held status whose entry does not compile loads inert as broken. | `TestAnEntryThatDoesNotCompileLoadsInertAsBroken`; `TestABrokenEntryAlreadyHeldLoadsInertAsBroken` |
 | Every reader reads an inert status as nothing. | `TestEveryReaderReadsAnInertStatusAsNothing` |
 | A site's blocks and a world entry are checked as they are written. | `TestCheckAuthored`; `TestCheckWorld` |
+| A site writes no status words, `kept_by` included: the loader refuses the root `statuses:` and names a status by id only, and `kept_by` is read from the world's list against the one table. | `encounter/dungeonspec/retired_words.go:statusesAreTheWorlds`; `status/words.go:table`; `TestDungeonspec_TheRootStatusesIsRefusedByName` |
 
 </details>
 

@@ -103,7 +103,7 @@ func (s *CombatEndTestSuite) fightWithStanding(
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: standing,
 			Initiative:    orderAsGiven{},

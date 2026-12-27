@@ -41,7 +41,7 @@ func showHall(t *testing.T, more ...MemberInput) *Encounter {
 		Members: members,
 		Endings: []EndingInput{{Key: "withdrawn", Trigger: TriggerExternal{}}},
 		Capabilities: Capabilities{
-			Sight: everyoneSeesTheWholeMap{}, Equipment: UnobservedEquipment{}, Conditions: UnobservedEquipment{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: UnobservedEquipment{}, HeldStatuses: UnobservedEquipment{},
 			Sheets: zeroSheets{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{},
 			Actors: Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}},
 		},

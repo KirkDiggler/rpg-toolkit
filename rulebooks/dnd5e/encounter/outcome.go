@@ -284,7 +284,7 @@ type RecordInput struct {
 	// ConcentrationBreaks are the concentrations this outcome ended, in the
 	// order the rulebook ended them. Their beats are appended AFTER this
 	// outcome's own, so one blow produces one train — struck, the failed
-	// check, the break, and the conditions it stripped — and a reader finds
+	// check, the break, and the statuses it stripped — and a reader finds
 	// the whole break inside the hit that caused it.
 	//
 	// Legal on every kind rather than only [OutcomeStruck]. Which outcomes can
@@ -590,7 +590,7 @@ func experienceSubjects(subjects []MemberID, detail *ExperienceDetail) []MemberI
 // required, and any dice trace present is replayed for structural and
 // arithmetic consistency. The multiplier's MEANING is never interpreted here.
 type DamageComponent struct {
-	// Source is the damage category — "weapon", "monster_trait" — in the
+	// Source is the damage category — "weapon", "status" — in the
 	// rulebook's own words, carried through like DamageType below.
 	Source string `json:"source"`
 
@@ -627,6 +627,12 @@ func validateDamageComponentRoll(component DamageComponent) error {
 type AttackModifierSource struct {
 	SourceRef string `json:"source_ref,omitempty"`
 	SourceID  string `json:"source_id,omitempty"`
+	// Origin is, for an advantage or disadvantage a held status granted,
+	// what that status's giving recorded it came from, in the rulebook's
+	// text form — [RollSource.Origin]'s meaning exactly: SourceRef names the
+	// status, Origin where it came from. Empty when none was recorded or the
+	// source is not a status's; carried unread.
+	Origin string `json:"origin,omitempty"`
 }
 
 // AttackIdentity names what was swung — ref, display name, and damage type —
@@ -690,12 +696,29 @@ type AttackIdentity struct {
 // this answers "under which of the rulebook's rules", which it must not. Shield
 // and Uncanny Dodge join without a change here.
 type ReactionIdentity struct {
-	// Ref is the rulebook ref of the condition or feature that reacted —
-	// "dnd5e:conditions:opportunity_attack".
+	// Ref is the rulebook ref of the held status that reacted —
+	// "dnd5e:statuses:opportunity_attack", "dnd5e:statuses:warding_flare".
+	// A reaction is offered by a status its reactor holds.
 	Ref string
 
 	// Name is the display name for Ref — "Opportunity Attack".
 	Name string
+
+	// Origin is what the reacting status's giving recorded it came from —
+	// a feature, a class, a spell — in the rulebook's text form, exactly as
+	// [RollSource.Origin] carries it: Ref names the status, Origin where it
+	// came from. Optional; carried unread, and written onto a beat as
+	// `origin` only when set.
+	Origin string
+}
+
+// beat is the identity as a beat writes it — `{ref, name, origin}`, origin
+// omitted when empty — the one spelling the struck/missed beat, the
+// window-opened beat and the roll-window beat share. A conversion: the two
+// hold the same fields, and a field added to one without the other stops it
+// compiling.
+func (r ReactionIdentity) beat() reactionIdentityPayload {
+	return reactionIdentityPayload(r)
 }
 
 // SequenceIdentity names the sequence a swing was performed inside — the goblin
@@ -1142,7 +1165,7 @@ type TellConcentrationInput struct {
 
 // TellConcentration appends the beats [Encounter.RecordTrain] appends behind a
 // unit's own beat, with no unit: every check's saved beat, then every break's
-// train (the failed check if there was one, the break, the conditions it
+// train (the failed check if there was one, the break, the statuses it
 // stripped).
 //
 // IT IS NOT A KIND OF OUTCOME, and a [TrainUnit] still requires one. Some
@@ -1198,7 +1221,7 @@ func (e *Encounter) TellConcentration(in *TellConcentrationInput) (*TellConcentr
 type TellEndedInput struct {
 	// Ended are the removals to tell, in the order the rules ended them, each
 	// naming the member it ended on (its address's member). Each must be a
-	// [ResultConditionRemoved] with a name, and is validated as every removal
+	// [ResultStatusEnded] with a name, and is validated as every removal
 	// is ([Encounter.RecordRest]'s Ended is the same shape).
 	Ended []ActivationResult
 }
@@ -1224,7 +1247,7 @@ type TellEndedOutput struct {
 
 // TellEnded tells what ended on members outside any member's own verb: a
 // status whose rounds are up, or that a fight's start or end ended. It records
-// one condition-removed result for each entry — the same result a rest's
+// one status-ended result for each entry — the same result a rest's
 // ended status becomes ([RestingMember.Ended]), as an activation-result beat —
 // and tells it to those a rest's ending is told to: the member it ended on and
 // everyone whose sight reaches them.
@@ -1243,7 +1266,7 @@ type TellEndedOutput struct {
 // ALL OR NOTHING: every entry is checked before any beat is appended.
 //
 // Errors: [ErrNilInput]; [ErrClosed]; [ErrInvalidData] for no entries, an
-// entry that is not a condition removal, or one with no name (or whatever
+// entry that is not a status ending, or one with no name (or whatever
 // the shared removal validation refuses); [ErrNoMember] for an entry that
 // names nobody; [ErrNotMember] for one that names someone no longer, or not
 // yet, a member; [ErrNoField] for one not placed on the map.
@@ -1266,9 +1289,9 @@ func (e *Encounter) TellEnded(in *TellEndedInput) (*TellEndedOutput, error) {
 	}
 	prepared := make([]preparedEnded, 0, len(in.Ended))
 	for i, removed := range in.Ended {
-		if removed.Kind != ResultConditionRemoved {
+		if removed.Kind != ResultStatusEnded {
 			return nil, fmt.Errorf("%s: ended[%d] is a %q, and only a %q is told here: %w",
-				verb, i, removed.Kind, ResultConditionRemoved, ErrInvalidData)
+				verb, i, removed.Kind, ResultStatusEnded, ErrInvalidData)
 		}
 		member := activationResultTarget(removed)
 		if member == "" {
@@ -1412,8 +1435,8 @@ func (e *Encounter) TellSaved(in *TellSavedInput) (*TellSavedOutput, error) {
 type TellGivenInput struct {
 	// Given are the givings to tell, in the order the rules gave them, each
 	// naming who now holds it (its address's member). Each must be a
-	// [ResultConditionApplied] with a name, and is validated as every applied
-	// condition is; its Detail, when handed in, is carried unread.
+	// [ResultStatusGiven] with a name, and is validated as every applied
+	// status is; its Detail, when handed in, is carried unread.
 	Given []ActivationResult
 }
 
@@ -1440,8 +1463,8 @@ type TellGivenOutput struct {
 
 // TellGiven tells what was given to someone outside any member's own verb: a
 // status a line gave, or that a used thing gave. It records one
-// condition-applied result for each entry — the same result an activation's
-// applied condition becomes, as an activation-result beat.
+// status-given result for each entry — the same result an activation's
+// given status becomes, as an activation-result beat.
 //
 // WHO IS TOLD DEPENDS ON WHO HOLDS IT. A party member's ([KindPlayer])
 // giving is told as [Encounter.TellEnded] tells an ending: the holder and
@@ -1462,8 +1485,8 @@ type TellGivenOutput struct {
 // ALL OR NOTHING: every entry is checked before any beat is appended.
 //
 // Errors: [ErrNilInput]; [ErrClosed]; [ErrInvalidData] for no entries, an
-// entry that is not an applied condition, or one with no name (or whatever
-// the shared applied-condition validation refuses); [ErrNoMember] for an
+// entry that is not a given status, or one with no name (or whatever
+// the shared given-status validation refuses); [ErrNoMember] for an
 // entry that names no one; [ErrNotMember] for one that names someone not in
 // the encounter now; [ErrNoField] for a party member not placed on the map.
 func (e *Encounter) TellGiven(in *TellGivenInput) (*TellGivenOutput, error) {
@@ -1485,9 +1508,9 @@ func (e *Encounter) TellGiven(in *TellGivenInput) (*TellGivenOutput, error) {
 	}
 	prepared := make([]preparedGiven, 0, len(in.Given))
 	for i, given := range in.Given {
-		if given.Kind != ResultConditionApplied {
+		if given.Kind != ResultStatusGiven {
 			return nil, fmt.Errorf("%s: given[%d] is a %q, and only a %q is told here: %w",
-				verb, i, given.Kind, ResultConditionApplied, ErrInvalidData)
+				verb, i, given.Kind, ResultStatusGiven, ErrInvalidData)
 		}
 		member := activationResultTarget(given)
 		if member == "" {
@@ -1933,10 +1956,7 @@ func (e *Encounter) prepareRecord(in *RecordInput) ([]preparedActivationBeat, er
 		if in.Reaction.Name == "" {
 			return nil, fmt.Errorf("record: reaction name: %w", ErrInvalidData)
 		}
-		payload["reaction"] = map[string]string{
-			"ref":  in.Reaction.Ref,
-			"name": in.Reaction.Name,
-		}
+		payload["reaction"] = in.Reaction.beat()
 	}
 	if in.Sequence != nil {
 		if in.Sequence.Ref == "" {

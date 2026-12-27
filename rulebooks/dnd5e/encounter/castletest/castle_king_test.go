@@ -318,7 +318,7 @@ func (host castleHost) capabilities(strikes *[]cellsStrike, standing *castleStan
 	return turntest.Wrap(encounter.Capabilities{
 		Sight:         castleSight{feet: host.sightFt, own: host.sightOf},
 		Equipment:     encounter.UnobservedEquipment{},
-		Conditions:    encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
 		Sheets:        castleSheets{passive: host.passive, arcs: host.arcs, speed: host.speedFt},
 		Participation: standing,
 		Initiative:    orderAsGiven{},

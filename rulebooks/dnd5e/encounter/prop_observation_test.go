@@ -38,7 +38,7 @@ func (s *PropObservationSuite) setupMaterialChannels(channels []encounter.Materi
 		Capabilities: encounter.Capabilities{
 			Sight:         s.sight,
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -87,7 +87,7 @@ func (s *PropObservationSuite) reload() {
 		Capabilities: encounter.Capabilities{
 			Sight:         s.sight,
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -116,7 +116,7 @@ func (s *PropObservationSuite) TestFootprintMemoryKeepsItsShapeAndNeedsCompleteE
 		Capabilities: encounter.Capabilities{
 			Sight:         s.sight,
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -189,7 +189,7 @@ func (s *PropObservationSuite) TestRoomLayoutDoesNotDiscloseAnOccludedProp() {
 		Capabilities: encounter.Capabilities{
 			Sight:         s.sight,
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

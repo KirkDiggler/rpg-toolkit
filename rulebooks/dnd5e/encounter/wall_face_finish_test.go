@@ -36,7 +36,7 @@ func (s *StructuralWallSuite) TestWallFaceChoicesSurviveColdSiteReload() {
 		Data: data, Site: &site, Sites: encounter.NewMemorySites(nil),
 		Capabilities: encounter.Capabilities{
 			Sheets: zeroSheets{}, Sight: everyoneSeesTheWholeMap{},
-			Equipment: encounter.UnobservedEquipment{}, Conditions: encounter.UnobservedEquipment{},
+			Equipment: encounter.UnobservedEquipment{}, HeldStatuses: encounter.UnobservedEquipment{},
 			Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{},
 			CheckResolver: findsNothing{}, Witness: nobodyPerceives{},
 			Actors: encounter.Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}},

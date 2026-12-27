@@ -737,7 +737,7 @@ func TestAStatusAStateGivesOnASendersMomentIsDueOnce(t *testing.T) {
 	landOn(t, enc, "dealt", "alice", nil)
 
 	due := enc.TakeDueStatuses()
-	require.Equal(t, []DueStatus{{By: soGuard, State: "wary", Status: GrantedStatus{Member: "alice", Grant: ssGrant(WhoTheOneNamed)}}}, due,
+	require.Equal(t, []DueStatus{{By: soGuard, State: "wary", Status: GrantedStatus{Member: "alice", Grant: ssGrant(WhoTheOneNamed), From: StatusOrigin{Kind: StatusOriginMember, ID: string(soGuard)}}}}, due,
 		"due exactly as when a world beat moved him, and once")
 	require.Empty(t, enc.TakeDueStatuses())
 }

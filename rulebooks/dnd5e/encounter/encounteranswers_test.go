@@ -27,12 +27,12 @@ func TestEncounterAnswersSuite(t *testing.T) {
 	suite.Run(t, new(EncounterAnswersSuite))
 }
 
-// fogAt is a labelled area the spell would have declared: its membership
-// label is content's, carried and never read here.
+// fogAt is a told area the spell would have declared: its words are
+// content's, carried and never read here.
 func fogAt(center spatial.Position) *encounter.SightAreaInput {
 	return &encounter.SightAreaInput{
 		ID: "fog", SourceID: "caster", Center: center, RadiusFeet: 5,
-		MembershipRef: "dnd5e:conditions:in_fog", MembershipName: "In Fog", MembershipSourceID: "spell",
+		Ref: "dnd5e:spells:fog-cloud", Told: "In Fog",
 	}
 }
 
@@ -75,7 +75,7 @@ func (s *EncounterAnswersSuite) loadData(data encounter.EncounterData) *encounte
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -107,8 +107,8 @@ func (s *EncounterAnswersSuite) TestAWalkInAndOutIsToldBothFromTheAreaChangesFun
 
 	told := s.tellingsAbout(enc, "p1")
 	s.Require().Len(told, 2, "one walk in, one walk out")
-	s.Equal(string(encounter.ResultConditionApplied), told[0].kind)
-	s.Equal(string(encounter.ResultConditionRemoved), told[1].kind)
+	s.Equal(string(encounter.ResultStatusGiven), told[0].kind)
+	s.Equal(string(encounter.ResultStatusEnded), told[1].kind)
 	s.Equal("left area", told[1].reason, "it walked out; the area did not end")
 
 	// The same member, opened on by the area instead of walking in: the
@@ -135,22 +135,45 @@ func (s *EncounterAnswersSuite) TestAddingAndRemovingAnAreaTellsEveryMemberInsid
 	enc := s.loadData(data)
 
 	s.Require().NoError(enc.AddSightArea(fogAt(spatial.Position{X: 4, Y: 1})))
-	removed, err := enc.RemoveSightArea("caster")
+	removed, err := enc.RemoveSightArea(&encounter.RemoveSightAreaInput{SourceID: "caster"})
 	s.Require().NoError(err)
 	s.Require().True(removed)
 
 	for _, inside := range []encounter.MemberID{"centre", "edge"} {
 		told := s.tellingsAbout(enc, inside)
 		s.Require().Len(told, 2, string(inside))
-		s.Equal(string(encounter.ResultConditionApplied), told[0].kind, string(inside))
-		s.Equal(string(encounter.ResultConditionRemoved), told[1].kind, string(inside))
+		s.Equal(string(encounter.ResultStatusGiven), told[0].kind, string(inside))
+		s.Equal(string(encounter.ResultStatusEnded), told[1].kind, string(inside))
 		s.Equal("area ended", told[1].reason, string(inside))
 	}
 	s.Empty(s.tellingsAbout(enc, "p1"), "a member outside the area is told nothing about itself")
 
-	again, err := enc.RemoveSightArea("caster")
+	again, err := enc.RemoveSightArea(&encounter.RemoveSightAreaInput{SourceID: "caster"})
 	s.Require().NoError(err)
 	s.False(again, "a source with no area open removes nothing")
+}
+
+// An area ended for a reason tells every member inside that reason, and
+// only the ended area's leaving carries it: a nil input is refused.
+func (s *EncounterAnswersSuite) TestAnAreaEndedForAReasonTellsTheReason() {
+	data := validEncounterData()
+	data.Members = append(data.Members,
+		encounter.MemberData{ID: "centre", Kind: encounter.KindPlayer, Cell: &encounter.PositionData{X: 4, Y: 1}})
+	data.EverMembers = append(data.EverMembers, "centre")
+	enc := s.loadData(data)
+
+	s.Require().NoError(enc.AddSightArea(fogAt(spatial.Position{X: 4, Y: 1})))
+	removed, err := enc.RemoveSightArea(&encounter.RemoveSightAreaInput{SourceID: "caster", Reason: "expired"})
+	s.Require().NoError(err)
+	s.Require().True(removed)
+	told := s.tellingsAbout(enc, "centre")
+	s.Require().Len(told, 2)
+	s.Equal(string(encounter.ResultStatusEnded), told[1].kind)
+	s.Equal("expired", told[1].reason, "the ending's own reason")
+	s.Empty(s.tellingsAbout(enc, "p1"), "told to the same audience: nobody outside about itself")
+
+	_, err = enc.RemoveSightArea(nil)
+	s.ErrorIs(err, encounter.ErrNilInput)
 }
 
 // An aim at a remembered location out of range answers not in range; an aim
@@ -349,7 +372,7 @@ func (s *EncounterAnswersSuite) TestAnAreaBeatSurvivesASave() {
 	reloaded := s.loadData(enc.ToData())
 	told := s.tellingsAbout(reloaded, "p1")
 	s.Require().Len(told, 1, "the entering was saved with the area")
-	s.Equal(string(encounter.ResultConditionApplied), told[0].kind)
+	s.Equal(string(encounter.ResultStatusGiven), told[0].kind)
 }
 
 // A step right after an area change is told after the change, never before
@@ -364,8 +387,8 @@ func (s *EncounterAnswersSuite) TestAStepAfterAnAreaChangeIsToldInOrder() {
 
 	told := s.tellingsAbout(enc, "p1")
 	s.Require().Len(told, 2)
-	s.Equal(string(encounter.ResultConditionApplied), told[0].kind)
-	s.Equal(string(encounter.ResultConditionRemoved), told[1].kind)
+	s.Equal(string(encounter.ResultStatusGiven), told[0].kind)
+	s.Equal(string(encounter.ResultStatusEnded), told[1].kind)
 	s.Equal("left area", told[1].reason)
 }
 
@@ -378,7 +401,7 @@ func (s *EncounterAnswersSuite) TestAnAreaEndedBeatOutlivesAnExit() {
 	data.EverMembers = append(data.EverMembers, "inside")
 	enc := s.loadData(data)
 	s.Require().NoError(enc.AddSightArea(fogAt(spatial.Position{X: 4, Y: 1})))
-	_, err := enc.RemoveSightArea("caster")
+	_, err := enc.RemoveSightArea(&encounter.RemoveSightAreaInput{SourceID: "caster"})
 	s.Require().NoError(err)
 	_, err = enc.Exit(&encounter.ExitInput{Member: "inside"})
 	s.Require().NoError(err)

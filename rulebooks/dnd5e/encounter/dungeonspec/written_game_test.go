@@ -113,7 +113,7 @@ func TestWrittenGame_TheContestWrittenCompilesToTheExpectedGame(t *testing.T) {
 	    {"settle": {"from": "kitty"}}],
 	  "moves": {"drink": {"onYourTurn": true, "asks": {"save": "constitution"}, "sets": "drinks", "outBelow": "dc"}},
 	  "on": [{"moment": "ask_failed", "move": "drink", "to": "the_player",
-	    "give": {"status": "tipsy", "block": {"name": "Tipsy (placeholder)", "maintenance": [{"ends_on": "rest"}]}}}],
+	    "give": {"status": "tipsy"}}],
 	  "winner": {"highest": "total"},
 	  "tie": "split"
 	}`

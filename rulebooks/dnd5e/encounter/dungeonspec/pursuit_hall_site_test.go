@@ -77,7 +77,7 @@ func openThePursuitHall(t *testing.T, heroAt spatial.Position) (*encounter.Encou
 		Capabilities: turntest.Wrap(encounter.Capabilities{
 			Sight:         pursuitSight{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        pursuitSheets{},
 			Participation: &castleStanding{down: map[encounter.MemberID]bool{}},
 			Initiative:    orderAsGiven{},
