@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 )
 
 // statuses.go says the statuses a site names (rpg-project#1024,
@@ -77,7 +78,7 @@ func (b *builder) statusStatements() []Statement {
 // placeOf is the place a grant's `with` names (rpg-project#1932), "" for
 // none: the one hole a site's giving fills.
 func placeOf(with map[string]any) string {
-	place, _ := with["place"].(string)
+	place, _ := with[dungeonspec.PlaceHole].(string)
 	return place
 }
 

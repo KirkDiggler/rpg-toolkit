@@ -160,10 +160,11 @@ func statusGrantOf(a ApplyStatusSpec) *encounter.StatusGrant {
 	return grant
 }
 
-// placeHole is the hole of a status a giving's `place` fills: word for word
-// the rules' own name for it (the root's status.PlaceHole), which this module
-// may not import (C1).
-const placeHole = "place"
+// PlaceHole is the hole of a status a giving's `place` fills, the one key of
+// a compiled giving's [encounter.StatusGrant].With: word for word the rules'
+// own name for it (the root's status.PlaceHole), which this module may not
+// import (C1). It is spelt once, here; the read-back reads this constant.
+const PlaceHole = "place"
 
 // placeWith is a giving's `place` as the encounter carries it: the giving's
 // `with`, {place: <region>}; nil when the giving names no place.
@@ -171,7 +172,7 @@ func placeWith(place string) map[string]any {
 	if place == "" {
 		return nil
 	}
-	return map[string]any{placeHole: place}
+	return map[string]any{PlaceHole: place}
 }
 
 // placeDefects judges a giving's `place`, at its path: written, it names a

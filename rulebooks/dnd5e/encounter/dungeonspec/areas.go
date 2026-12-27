@@ -8,15 +8,17 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
+	"gopkg.in/yaml.v3"
 )
 
 // areas.go reads a site's `areas:`: stretches of floor that hold a status
 // while they stand (smoke in the chapel, a burning pit), compiled to
 // [encounter.PlaceInput]. The author writes an AREA; the encounter calls what
 // it runs a PLACE ("a place holds a status"), so the words here are the
-// author's and the types they lower to are the runtime's. One list at the root of each dialect, beside
-// `exits:`, in the same words; only the spelling of a cell differs, which is
-// the dialect's own.
+// author's and the types they lower to are the runtime's. One list at the
+// root, beside `exits:`, in a site of version 5 only: an area holds a status,
+// and a version 2 site names none, so its `areas:` is refused by name
+// ([areasAreVersion5s]), as its rows are for naming a status.
 //
 //	areas:
 //	  - id: pit-fire
@@ -34,8 +36,7 @@ import (
 // count, and that every `open_area:` and `close_area:` names a listed area
 // and every `opens: named` area is opened by something.
 
-// AreaWords are the words an area is written with in either dialect, every
-// one but its cells.
+// AreaWords are the words an area is written with, every one but its cells.
 type AreaWords struct {
 	// ID names the area in this site. REQUIRED and unique.
 	ID string `yaml:"id" json:"id"`
@@ -61,12 +62,19 @@ type AreaUntilSpec struct {
 	Rounds int `yaml:"rounds" json:"rounds"`
 }
 
-// AuthoredAreaSpec is one entry of the v2 root's `areas:`. Its cells are
-// written as a region's are ([RegionSpec.Cells]): rows of [col,row] pairs.
-type AuthoredAreaSpec struct {
-	AreaWords `yaml:",inline"`
-	// Cells are the area's cells, in rows of [col,row] pairs.
-	Cells [][][2]int `yaml:"cells,omitempty"`
+// areasAreVersion5s is the refusal of an area in a version 2 site: the root's
+// `areas:` ([v2Areas]) and a row's `open_area:` or `close_area:`. A version
+// 2 site names no status ([noStatusesHere]), and an area exists only to hold
+// one, so the dialect answers once: no.
+const areasAreVersion5s = "an area holds a status, and " + noStatusesHere
+
+// v2Areas is a version 2 site's `areas:`, refused by name
+// ([areasAreVersion5s]).
+type v2Areas struct{}
+
+// UnmarshalYAML refuses the key, saying why the dialect has no areas.
+func (*v2Areas) UnmarshalYAML(node *yaml.Node) error {
+	return retiredAt(node, "`areas`: "+areasAreVersion5s)
 }
 
 // RoomAreaSpec is one entry of the single-room root's `areas:`. Its cells
@@ -114,15 +122,6 @@ func areaWords(areas []AreaWords, hasCells []bool, regionIDs map[string]bool, na
 		}
 	}
 	return ids
-}
-
-// areaWordsOf is the v2 areas' words, in order.
-func areaWordsOf(areas []AuthoredAreaSpec) []AreaWords {
-	out := make([]AreaWords, len(areas))
-	for i, p := range areas {
-		out[i] = p.AreaWords
-	}
-	return out
 }
 
 // roomAreaWords is the single-room areas' words, in order.
@@ -187,6 +186,10 @@ func placeInputsOf(areas []AreaWords, cellsOf func(i int) []spatial.Position, re
 // [grammar.areasOpenedCheck]. An empty name is no word written.
 func (g *grammar) areaNamed(at, area string, opens bool) {
 	if area == "" {
+		return
+	}
+	if g.named == nil {
+		g.fail(at, "%q: %s", area, areasAreVersion5s)
 		return
 	}
 	if !g.areaIDs[area] {

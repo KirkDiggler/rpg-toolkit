@@ -269,10 +269,12 @@ type Spec struct {
 	// says so in one line.
 	Exits []ExitSpec `yaml:"exits,omitempty"`
 
-	// Areas are the stretches of floor that hold a status while they stand
-	// (areas.go): opened at launch or by an `open_area:`. Optional;
-	// omitted means none.
-	Areas []AuthoredAreaSpec `yaml:"areas,omitempty"`
+	// NoAreas is never set: it is here so a version 2 site writing `areas:`
+	// is refused by name ([areasAreVersion5s]). An area holds a status, and
+	// a status is named only in a site of version 5, whose host checks it
+	// against the world's list; this dialect's rows are refused for naming
+	// one for the same reason ([noStatusesHere]).
+	NoAreas *v2Areas `yaml:"areas,omitempty" json:"-"`
 
 	// Scenarios binds this dungeon to the scenarios it is authored for: a
 	// map from scenario id to that scenario's bindings, each binding a field

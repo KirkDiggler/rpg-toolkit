@@ -152,17 +152,14 @@ func (s *AreasSuite) TestARowOpensOneAreaAndOnlyOnALinesRow() {
 	})
 }
 
-// tombAreas is the v2 reference tomb with an area over the hall from the
-// start and one on two written cells of the entrance.
-const tombAreas = `areas:
-  - { id: dust, name: Dust, region: hall, holds: heavily-obscured, opens: launch }
-  - { id: draught, cells: [[[1,1],[2,1]]], holds: chilled, opens: launch }
-`
+// tombAreas is an area over the v2 reference tomb's hall from the start.
+const tombAreas = "areas:\n  - { id: dust, name: Dust, region: hall, holds: misspelt-statuos-id, opens: launch }\n"
 
+// tomb is the v2 reference tomb, with old replaced by replacement (once).
 func (s *AreasSuite) tomb(old, replacement string) string {
 	raw, err := os.ReadFile("testdata/reference-tomb.yaml")
 	s.Require().NoError(err)
-	src := strings.Replace(string(raw), "\nregions:\n", "\n"+tombAreas+"regions:\n", 1)
+	src := string(raw)
 	if old != "" {
 		s.Require().Equal(1, strings.Count(src, old))
 		src = strings.Replace(src, old, replacement, 1)
@@ -170,40 +167,40 @@ func (s *AreasSuite) tomb(old, replacement string) string {
 	return src
 }
 
-func (s *AreasSuite) TestAV2SitesAreasCompile() {
+// A VERSION 2 SITE HAS NO AREAS (review F1 on rpg-toolkit#3138): an area
+// holds a status, a version 2 site names none (its rows are refused for
+// naming one), and the host's one judge of a status ranges only what the
+// site names. A v2 area used to compile with its `holds` named nowhere, so a
+// misspelt id stood a place under a status no world has. Now the dialect
+// answers once: `areas:` is refused by name, with the reason.
+func (s *AreasSuite) TestAV2SitesAreasAreRefusedByName() {
 	c := loadSource(s.T(), s.tomb("", ""))
+	s.Empty(c.Field.Places, "positive first: the tomb without areas loads, and stands no place")
+	s.Empty(c.Statuses, "and names no status")
 
-	s.Require().Len(c.Field.Places, 2)
-	for _, r := range c.Field.Regions {
-		if r.ID == "hall" {
-			s.Equal(r.Cells, c.Field.Places[0].Cells)
-		}
-	}
-	s.Len(c.Field.Places[1].Cells, 2)
-	s.Equal("chilled", c.Field.Places[1].Holds)
+	_, err := dungeonspec.Load([]byte(s.tomb("\nregions:\n", "\n"+tombAreas+"regions:\n")))
+	s.Require().Error(err)
+	s.Contains(err.Error(), "`areas`: an area holds a status, and a status is named only in a site of version 5, "+
+		"whose host checks it against the world's list")
 }
 
-func (s *AreasSuite) TestAV2NamedAreaNothingOpensIsRefused() {
-	src := s.tomb("", "")
-	src = strings.Replace(src, "  - { id: draught, cells: [[[1,1],[2,1]]], holds: chilled, opens: launch }\n",
-		"  - { id: draught, cells: [[[1,1],[2,1]]], holds: chilled, opens: named }\n", 1)
-	requireRefusedAt(s.T(), s.refusals(src), "areas[1].opens", "no `open_area:`")
-}
-
-func (s *AreasSuite) TestAV2RowNamesItsAreaAtTheRow() {
+// A v2 row that opens or closes an area is refused at the row, in the same
+// reason, rather than told to list the area under an `areas:` it may not
+// write.
+func (s *AreasSuite) TestAV2RowThatOpensAnAreaIsRefusedAtTheRow() {
 	skeleton := `  - { ref: "dnd5e:monsters:skeleton", at: [11,3], targeting: lowest-health }` + "\n"
-	row := func(place string) string {
+	row := func(word string) string {
 		return `  - { id: bones, ref: "dnd5e:monsters:skeleton", at: [11,3], targeting: lowest-health,` +
-			` options: [{ id: rattle, say: Rattle., success: [{ say: Clack., open_area: ` + place + ` }] }] }` + "\n"
+			` options: [{ id: rattle, say: Rattle., success: [{ say: Clack., ` + word + `: draught }] }] }` + "\n"
 	}
-	c := loadSource(s.T(), s.tomb(skeleton, row("draught")))
-	s.Equal([]encounter.RowGrant{{Consequence: encounter.Consequence{OpenPlace: "draught"}}}, monsterNamed(s.T(), c, "bones").Options[0].Grants)
-	requireRefusedAt(s.T(), s.refusals(s.tomb(skeleton, row("gale"))), "place[8].options[0].success[0].open_area", `"gale" is not an area`)
-}
-
-func (s *AreasSuite) TestAV2AreaIsRefusedWhereItIsWritten() {
-	requireRefusedAt(s.T(), s.refusals(s.tomb("region: hall,", "region: nave,")), "areas[0].region", "not a region")
-	requireRefusedAt(s.T(), s.refusals(s.tomb("[[[1,1],[2,1]]]", "[[[90,90]]]")), "areas[1].cells", "not floor")
+	s.Require().Empty(s.refusals(s.tomb(skeleton,
+		`  - { id: bones, ref: "dnd5e:monsters:skeleton", at: [11,3], targeting: lowest-health,`+
+			` options: [{ id: rattle, say: Rattle., success: [{ say: Clack. }] }] }`+"\n")),
+		"positive first: the same row without the area loads")
+	for _, word := range []string{"open_area", "close_area"} {
+		requireRefusedAt(s.T(), s.refusals(s.tomb(skeleton, row(word))), "place[8].options[0].success[0]."+word,
+			`"draught": an area holds a status, and a status is named only in a site of version 5`)
+	}
 }
 
 // THE OLD WORDS ARE GONE, WITH NO ALIAS (rpg-project#1932, 2026-12-25): a

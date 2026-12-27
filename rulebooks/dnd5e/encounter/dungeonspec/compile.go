@@ -161,7 +161,10 @@ type Compiled struct {
 	// every path it is named at (rpg-project#1932, statuses.go): a line's or
 	// a state's `apply_status`, a thing's `give`, a written game's `give`, an
 	// area's `holds`, and a `status:` read or a step on `status_given:` /
-	// `status_ended:`. Nil when it names none.
+	// `status_ended:`. Nil when it names none, and always nil for a site of
+	// version 2, which may name none: every one of those places is refused
+	// there ([noStatusesHere], [areasAreVersion5s]), so no id reaches a host
+	// unnamed.
 	//
 	// IDS ONLY. A status's words live once, in the world's list, and a site
 	// cannot write them (the root `statuses:` is refused). A host checks every
@@ -554,17 +557,6 @@ func Compile(spec *Spec) (Compiled, error) {
 			return Compiled{}, &ValidationError{Errors: []FieldError{{Path: "start.facing", Message: err.Error()}}}
 		}
 	}
-
-	// THE PLACES, after the regions a `region:` place takes its cells from.
-	field.Places = placeInputsOf(areaWordsOf(spec.Areas), func(i int) []spatial.Position {
-		var cells []spatial.Position
-		for _, row := range spec.Areas[i].Cells {
-			for _, at := range row {
-				cells = append(cells, authored(at))
-			}
-		}
-		return cells
-	}, field.Regions)
 
 	out := Compiled{
 		Key:         spec.Key,
