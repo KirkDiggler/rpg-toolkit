@@ -193,9 +193,10 @@ var (
 // The courier's refusals.
 var (
 	// ErrStatusCannotAnswer refuses a firing at which a held status's
-	// answer depends on a fact the event leaves out (law 9): nothing is
-	// heard and nothing changes. The error names the holder, the status, the
-	// subject and the fact.
+	// answer depends on a fact the event leaves out (law 9): an effect's
+	// When or an ending's, at any event a status hears, a giving's taken
+	// included. Nothing is heard, nothing is taken and nothing changes. The
+	// error names the holder, the status, the subject and the fact.
 	ErrStatusCannotAnswer = errors.New("resolution: a held status cannot answer")
 
 	// ErrAskHearDisagree means the leaf's asking and hearing of one event

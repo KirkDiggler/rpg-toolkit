@@ -158,6 +158,22 @@ func (s *CheckNoticeTestSuite) TestANoticeTheSmokeDoesNotDimRollsStraight() {
 	}
 }
 
+// TestANoticeAtZeroFeetWithoutReachIsDimmed: what stands in the haze
+// beside the hero, zero feet off, is still dimmed: she perceives nothing
+// without sight, so zero is a distance, never "no distance given";
+// blindsight at zero feet is not dimmed. Catches: zero feet read as
+// within a reach the observer does not have.
+func (s *CheckNoticeTestSuite) TestANoticeAtZeroFeetWithoutReachIsDimmed() {
+	out := s.looks(route(skills.Perception, 10), 0, nil, hazeID)
+	s.Equal(4, out.Result.Roll, "the lower of 15 and 4")
+	s.Require().NotNil(out.Dimmed)
+	s.True(out.Dimmed.Disadvantage)
+
+	through := s.looks(route(skills.Perception, 10), 0, []status.Data{blindsight}, hazeID)
+	s.Equal(15, through.Result.Roll, "blindsight perceives it without sight")
+	s.Nil(through.Dimmed)
+}
+
 // TestBlindsightBeyondItsFeetIsDimmed: what stands in the haze 90 feet off
 // is past the hero's 60 feet of blindsight, so she relies on sight there.
 // Catches: blindsight's feet ignored.

@@ -132,7 +132,10 @@ type CheckNotice struct {
 	// In is every place what is noticed stands in, each handed in on
 	// [CheckInput.Places]; empty when it stands in none.
 	In []string
-	// Feet is how far what is noticed is from the observer.
+	// Feet is how far what is noticed is from the observer. Zero is a
+	// distance, not "unknown": an observer who perceives nothing without
+	// sight is dimmed at zero feet too ([status.Veils.Notice]), so a caller
+	// fills it.
 	Feet int
 }
 
