@@ -126,6 +126,17 @@ func (s *ThinSmokeSuite) TestOnlyPerceivingWithoutSightCountersIt() {
 	s.Equal(rolledAtDisadvantage, veils.Notice(active("bat", 90, "smoke")), "beyond it, sight is all there is")
 }
 
+// Perceiving without sight reaches as far as its feet, the reach itself
+// included; an observer with none perceives nothing without sight, even at
+// zero feet.
+func (s *ThinSmokeSuite) TestTheReachIsInclusiveAndNoReachDimsAtZeroFeet() {
+	veils := s.veils()
+	s.Equal(untouched, veils.Notice(active("bat", 60, "smoke")), "at its blindsight's reach it is perceived without sight")
+	s.Equal(rolledAtDisadvantage, veils.Notice(active("bat", 65, "smoke")), "five feet beyond it, sight is all there is")
+	s.Equal(rolledAtDisadvantage, veils.Notice(active("plain", 0, "smoke")), "no blindsight: dimmed at zero feet")
+	s.Equal(untouched, veils.Notice(active("bat", 0, "smoke")), "blindsight: perceived at zero feet")
+}
+
 func (s *ThinSmokeSuite) TestHeavyIsUnchanged() {
 	veils := s.veils()
 	feet, veiled := veils.Through("bat", "fog")

@@ -88,7 +88,9 @@ type NoticeRead struct {
 // (rpg-project#1932: thin smoke follows the rulebook): a Wisdom (Perception)
 // check that relies on sight, of something standing in a place that lightly
 // obscures it, is at disadvantage, unless the observer perceives it without
-// sight from where it is (within its [Veils.Dims] feet). A rolled notice is
+// sight from where it is (within its [Veils.Dims] feet, its reach included;
+// an observer whose Dims is zero perceives nothing without sight, so a
+// notice at zero feet is dimmed too). A rolled notice is
 // rolled at disadvantage; a passive one is its score plus
 // [PassiveDisadvantage]. Something outside every dimmed place, and a check
 // that does not rely on sight, are untouched. Whether a heavily obscured
@@ -99,7 +101,7 @@ func (v Veils) Notice(in *NoticeInput) NoticeRead {
 		return NoticeRead{}
 	}
 	for _, place := range in.In {
-		if feet, dimmed := v.Dims(in.Observer, place); dimmed && in.Feet > feet {
+		if feet, dimmed := v.Dims(in.Observer, place); dimmed && (feet == 0 || in.Feet > feet) {
 			if in.Passive {
 				return NoticeRead{PassiveShift: PassiveDisadvantage}
 			}

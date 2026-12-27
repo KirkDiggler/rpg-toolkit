@@ -252,7 +252,7 @@ func CheckWorld(words map[string]json.RawMessage, id string) []error {
 }
 
 // Authored is one status block a site writes: a line's or a state's
-// grant, a table game's giving, a custom item's defined status. The site
+// grant, a table game's giving. The site
 // lists it; the world owns it (rpg-project#1932). At is where it is
 // written (a site path), named in every refusal.
 type Authored struct {
@@ -418,6 +418,13 @@ func inert(saved Data, why InertReason) Status {
 // false for every status that plays. A reader shows an inert one as what
 // its reason says, never as a working status; whether it then ends, and
 // is told, or waits for its entry is the host's.
+//
+// It reads the reason from st's Detail, the words the inert load writes
+// there, because the leaf's Status has no field to carry it. A status with
+// an effect or an ending is never inert whatever its Detail says. A mark
+// (no effects, no endings) whose Detail is a reason's exact words would
+// read as inert; no author can write a detail and no rulebook status
+// carries those words, and a field for the reason is the leaf's to add.
 func InertOf(st Status) (InertReason, bool) {
 	if len(st.Effects) > 0 || len(st.Ends) > 0 {
 		return "", false

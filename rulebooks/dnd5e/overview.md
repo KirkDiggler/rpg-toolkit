@@ -82,14 +82,15 @@ path evaluates it. That does not claim all historical condition handlers already
 legacy rolling paths are not templates or permission for a second Bane execution path.
 
 The current attachment contract is concrete: `core.Ref` identifies content with its `ID` field;
-`ConditionBehavior.Ref()` returns that canonical identity; and `Apply(ctx, bus)` attaches behavior to
-the bus resolution owns for the interaction.
+a status is data (`status.Status`), named `dnd5e:statuses:<id>` by `refs.Statuses`, and never
+attaches itself to a bus: it answers the questions the interaction's rolling path asks of it
+through `status.Game`, and says what is to be done; the courier does it.
 
 | Status | Thing | Lifetime / authority |
 |---|---|---|
 | **EXISTING** | Compiled definition and price | Data describing this offered operation; does not spend itself |
-| **EXISTING** | Character/monster condition list | Authoritative recipient state; ordered and serialized by its owner |
-| **EXISTING** | Condition's persisted blob | Rule state and provenance, not a bus, roller, or live pointer |
+| **EXISTING** | Character/monster status list | Authoritative recipient state; ordered and serialized by its owner |
+| **EXISTING** | A status's saved `status.Data` | Rule state and provenance, not a bus, roller, or live pointer |
 | **EXISTING/CHANGED** | Attached condition behavior | Runtime behavior reconstructed for the interaction; new Bane behavior supplies a rule description |
 | **IMPLEMENTED** | Selected dice contribution | Unresolved operation input; has source and notation, no face |
 | **IMPLEMENTED** | Resolved calculation | Settled facts carry operator and source-entity details while preserving actual faces and checked total |
@@ -256,7 +257,7 @@ Follow the owning package's contract and its real-path tests:
 - [`encounter/doc.go`](encounter/doc.go) — composition and supplied capabilities.
 - [`resolution/doc.go`](resolution/doc.go) and [`resolution/cost_test.go`](resolution/cost_test.go) — bus lifetime, data boundary, steps and payment.
 - [`session/doc.go`](session/doc.go) — the ID-and-repository host seam.
-- [`../../core/ref.go`](../../core/ref.go) and [`events/events.go`](events/events.go) — canonical `Ref.ID` and the current `ConditionBehavior` contract.
+- [`../../core/ref.go`](../../core/ref.go) and [`status/doc.go`](status/doc.go) — canonical `Ref.ID` and what a status is.
 - [`character/ledger_test.go`](character/ledger_test.go) — recoverable-resource payment and atomicity.
 
 As **NEW/CHANGED** portions land, update their labels and bind the worked example to the production

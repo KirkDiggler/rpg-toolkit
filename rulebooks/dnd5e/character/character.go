@@ -685,8 +685,10 @@ type LongRestOutput struct {
 }
 
 // LongRest performs a long rest, restoring HP to maximum and all long-rest resources.
-// It publishes RestEvent for conditions to handle their own removal if appropriate,
+// It publishes RestEvent for the recoverable resources subscribed to it,
 // then leaves any prior combat turn, and reports which resources refilled.
+// A held status's rest ending is not this: it is the status's own ending
+// on status.LongRest, which the courier carries to it.
 func (c *Character) LongRest(ctx context.Context) (*LongRestOutput, error) {
 	if c.bus == nil {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "character has no event bus")
@@ -716,7 +718,7 @@ func (c *Character) LongRest(ctx context.Context) (*LongRestOutput, error) {
 	// place, because a rest is one change to the sheet.
 	c.poolChanged()
 
-	// Publish RestEvent for conditions to react (e.g., composed Raging ends itself)
+	// Publish RestEvent for the recoverable resources subscribed to it
 	restTopic := dnd5eEvents.RestTopic.On(c.bus)
 	err = restTopic.Publish(ctx, dnd5eEvents.RestEvent{
 		RestType:    coreResources.ResetLongRest,

@@ -209,6 +209,27 @@ func (s *WorldSuite) TestAHeldStatusGoneFromTheListLoadsInert() {
 	s.EqualError(err, `status: no status called "drunk" on the world's list`, "a giving's words, not a held status's")
 }
 
+// InertOf reads the reason from a status's Detail; a status that plays
+// (an effect, or an ending) is never inert, whatever its Detail says.
+func (s *WorldSuite) TestAPlayingStatusWithAnInertDetailIsNotInert() {
+	held, err := status.RulebookGame().LoadHeld([]status.Data{s.drunkSaved()})
+	s.Require().NoError(err)
+	words := held[0].Detail
+	s.Require().NotEmpty(words, "the inert load writes its reason as the Detail")
+
+	withEffect := given(s.T(), status.RulebookGame(), "dodging", nil)
+	withEffect.Detail = words
+	s.Require().NotEmpty(withEffect.Effects)
+	_, inert := status.InertOf(withEffect)
+	s.False(inert, "a status with an effect plays")
+
+	withEnd := withEffect
+	withEnd.Effects = nil
+	s.Require().NotEmpty(withEnd.Ends)
+	_, inert = status.InertOf(withEnd)
+	s.False(inert, "a status with an ending plays")
+}
+
 func (s *WorldSuite) TestTheEntryReturningRevivesIt() {
 	saved := s.drunkSaved()
 	inert, err := status.RulebookGame().LoadHeld([]status.Data{saved})

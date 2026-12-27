@@ -94,5 +94,3 @@ func (f *figure) label(x, y int, text, tone string) {
 func (s *svgText) flag(p point, n int) {
 	s.linef(`<circle class="flagc" cx="%d" cy="%d" r="%g"/><text class="flagt" x="%d" y="%d">%d</text>`, p.x, p.y, flagRadius, p.x, p.y+4, n)
 }
-
-func (f *figure) flag(x, y, n int) { f.last.flag(point{x, y}, n) }
