@@ -21,9 +21,9 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
 
-const markedMarkChange = "  marked:\n    name: Marked\n    changes:\n      - disadvantage: attacks against you\n    maintenance: [ { ends_on: rest } ]\n    again: ignored\n"
+const markedMarkChange = "  marked:\n    name: Marked\n    changes:\n      - disadvantage: attacks against you\n    maintenance: [ { ends_on: rest } ]\n    again: refused\n"
 const markedMarkWritten = "  marked:\n    name: Marked (placeholder)\n    maintenance: [ { ends_on: rest } ]\n"
-const steadyChange = "  steady:\n    name: Steady\n    changes:\n      - advantage: checks\n        when: { ability: strength }\n    maintenance: [ { ends_on: rest } ]\n    again: ignored\n"
+const steadyChange = "  steady:\n    name: Steady\n    changes:\n      - advantage: checks\n        when: { ability: strength }\n    maintenance: [ { ends_on: rest } ]\n    again: refused\n"
 const steadyMarkWritten = "  steady:\n    name: Steady (placeholder)\n    maintenance: [ { ends_on: rest } ]\n"
 
 func newMarkScene(t *testing.T) *disScene {

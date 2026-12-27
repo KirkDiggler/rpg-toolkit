@@ -10,6 +10,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // This file holds the four story record functions — attack, step, cast and
@@ -106,8 +107,8 @@ func (m *Manager) attackLanding(
 // the output settled and tells them as ONE train.
 //
 // A lone strike is its hit, unless it is the [resolution.StrikeOutcome]
-// Continued half of a post-hit pause whose hit was told when it paused, then
-// its retaliation. A sequence is every settled step the same way, each with
+// Continued half of a post-hit pause whose hit was told when it paused: then
+// only the concentration the resume settled is told. A sequence is every settled step the same way, each with
 // its own concentration. One call, because a landing writes every sheet before
 // it records: asking who is standing between two swings would answer from the
 // end state of the whole output and tell the fall ahead of the blow that
@@ -127,25 +128,19 @@ func (m *Manager) recordAttack(
 	switch o := outcome.(type) {
 	case resolution.StrikeOutcome:
 		if o.Continued {
-			retaliation, err := retaliationUnit(o.Retaliation, told)
-			if err != nil && !errors.Is(err, errNoRetaliation) {
-				return nil, err
+			// Its hit was told at the pause; what a held status did on the
+			// resume is told by the acts ([recordTakes]). The concentration
+			// its blow forced and the resume settled (a save that paused for
+			// a die) is told on its own, the attacker's blow its cause
+			// ([tellConcentration]): it has no beat of the strike's to follow.
+			if err := tellConcentration(story.Attacker)(enc, told); err != nil {
+				return nil, translate(err)
 			}
-			if retaliation != nil {
-				units = append(units, *retaliation)
-			}
-			break
+			return nil, errNoUnit
 		}
 		lone = true
 		units = append(units, encounter.TrainUnit{Outcome: recordStrike(story.Attacker, story.Target, o,
 			attackRefFor(story.Definition), story.PresentationID, told.Checks, told.Breaks)})
-		retaliation, err := retaliationUnit(o.Retaliation, concentration{})
-		if err != nil && !errors.Is(err, errNoRetaliation) {
-			return nil, err
-		}
-		if retaliation != nil {
-			units = append(units, *retaliation)
-		}
 	case resolution.SequenceOutcome:
 		var err error
 		if units, err = sequenceUnits(story, o); err != nil {
@@ -185,7 +180,8 @@ func (m *Manager) recordAttack(
 // Each step carries its OWN concentration (Kirk's ruling, 2026-09-20), and the
 // output-level lists are empty for a sequence, so reading both places cannot
 // record one save twice. A Continued step's hit was told at its pause; it
-// contributes only its retaliation.
+// contributes no unit, and what a held status did on the resume is told by
+// the acts ([recordTakes]).
 func sequenceUnits(story windowStory, sequence resolution.SequenceOutcome) ([]encounter.TrainUnit, error) {
 	if len(sequence.Steps) == 0 {
 		// A finished sequence that swung nothing is a machine defect, and a
@@ -202,14 +198,10 @@ func sequenceUnits(story windowStory, sequence resolution.SequenceOutcome) ([]en
 	identity := &encounter.SequenceIdentity{Ref: sequence.Action.String(), Name: story.Definition.Name}
 	units := make([]encounter.TrainUnit, 0, 2*len(sequence.Steps))
 	for _, step := range sequence.Steps {
-		told := concentration{Checks: step.ConcentrationChecks, Breaks: step.ConcentrationBreaks}
+		told := toldConcentration(step.ConcentrationChecks, step.ConcentrationBreaks)
 		if step.Strike.Continued {
-			retaliation, err := continuedUnit(step.Strike.Retaliation, told)
-			if err != nil {
+			if err := continuedUnit(told); err != nil {
 				return nil, err
-			}
-			if retaliation != nil {
-				units = append(units, *retaliation)
 			}
 			continue
 		}
@@ -225,13 +217,6 @@ func sequenceUnits(story windowStory, sequence resolution.SequenceOutcome) ([]en
 			attackRefFor(component), "", told.Checks, told.Breaks)
 		swing.Sequence = identity
 		units = append(units, encounter.TrainUnit{Outcome: swing})
-		retaliation, err := retaliationUnit(step.Strike.Retaliation, concentration{})
-		if err != nil && !errors.Is(err, errNoRetaliation) {
-			return nil, err
-		}
-		if retaliation != nil {
-			units = append(units, *retaliation)
-		}
 	}
 	return units, nil
 }
@@ -276,7 +261,7 @@ func (m *Manager) stepLanding(
 	for _, pause := range pauses {
 		windows = append(windows, encounter.PausedWindow{
 			Audience: encounter.MemberID(pause.Ask.Audience),
-			Reaction: encounter.ReactionIdentity{Ref: pause.Ask.Offer.Ref.String(), Name: pause.Ask.Offer.Name},
+			Reaction: encounter.ReactionIdentity{Ref: pause.Ask.Offer.Ref.String(), Name: pause.Ask.Offer.Name, Origin: originText(pause.Ask.Offer.Origin)},
 		})
 	}
 	if len(pauses) > 0 {
@@ -293,35 +278,31 @@ func (m *Manager) stepLanding(
 }
 
 // stepRecord is the step story's record function: one strike beat per
-// reaction the step provoked, named AS the reaction it was, then its
-// retaliation; a Continued reaction's hit was told at its pause, so it
-// records only its retaliation. Every reaction of the step is ONE train: the
-// step is one landing, and a mover felled by the second reaction is told
-// after both.
+// reaction the step provoked, named AS the reaction it was; a Continued
+// reaction's hit was told at its pause, so it records nothing (what a held
+// status did on the resume is told by the acts, [recordTakes]). Every
+// reaction of the step is ONE train: the step is one landing, and a mover
+// felled by the second reaction is told after both.
 //
 // EVERY UNIT IS BUILT BEFORE ANYTHING IS WRITTEN. The only ways building one
-// can fail are a reaction with no display name and a retaliation whose save
-// cannot be told, and those refusals cost nothing durable when they come
-// first.
+// can fail are a reaction with no display name and a Continued reaction
+// carrying concentration with no beat to follow, and those refusals cost
+// nothing durable when they come first.
 func stepRecord(moved resolution.MovementOutcome) (func(*encounter.Encounter, concentration) error, error) {
 	var units []encounter.TrainUnit
 	for _, reaction := range moved.Reactions {
-		own := concentration{Checks: reaction.ConcentrationChecks, Breaks: reaction.ConcentrationBreaks}
+		own := toldConcentration(reaction.ConcentrationChecks, reaction.ConcentrationBreaks)
 		if reaction.Struck.Continued {
-			retaliation, err := continuedUnit(reaction.Struck.Retaliation, own)
-			if err != nil {
+			if err := continuedUnit(own); err != nil {
 				return nil, err
-			}
-			if retaliation != nil {
-				units = append(units, *retaliation)
 			}
 			continue
 		}
-		if reaction.ConditionName == "" {
+		if reaction.StatusName == "" {
 			// The composition refuses a reaction identity with no name, and
 			// inventing one from the ref would ship whatever the id spells.
 			return nil, fmt.Errorf("move: reactor %q reacted with %q: %w: no display name",
-				reaction.ReactorID, reaction.ConditionRef, ErrInvalidWorld)
+				reaction.ReactorID, reaction.StatusRef, ErrInvalidWorld)
 		}
 		// NO PRESENTATION TOKEN: a reaction is a roll the server took inside
 		// somebody else's step, so no client simulated its die.
@@ -331,16 +312,12 @@ func stepRecord(moved resolution.MovementOutcome) (func(*encounter.Encounter, co
 			own.Checks, own.Breaks,
 		)
 		// What the beat was taken AS — the only thing that explains why a
-		// fighter dealt damage on a skeleton's turn.
-		beat.Reaction = &encounter.ReactionIdentity{Ref: reaction.ConditionRef, Name: reaction.ConditionName}
+		// fighter dealt damage on a skeleton's turn — and where that status
+		// came from, as its offer said.
+		beat.Reaction = &encounter.ReactionIdentity{
+			Ref: reaction.StatusRef, Name: reaction.StatusName, Origin: originText(reaction.Origin),
+		}
 		units = append(units, encounter.TrainUnit{Outcome: beat})
-		retaliation, err := retaliationUnit(reaction.Struck.Retaliation, concentration{})
-		if err != nil && !errors.Is(err, errNoRetaliation) {
-			return nil, err
-		}
-		if retaliation != nil {
-			units = append(units, *retaliation)
-		}
 	}
 	return func(enc *encounter.Encounter, _ concentration) error {
 		return recordTrain(enc, units)
@@ -356,61 +333,32 @@ func recordTrain(enc *encounter.Encounter, units []encounter.TrainUnit) error {
 	return translate(err)
 }
 
-// continuedUnit is a continued strike's half of the train: its retaliation, as
-// a unit carrying the concentration its damage tested. The hit was told at the
-// pause, so the retaliation is the only beat concentration can ride behind;
-// without one the checks and breaks would be dropped, so it refuses.
-func continuedUnit(r *resolution.RetaliationOutcome, told concentration) (*encounter.TrainUnit, error) {
-	unit, err := retaliationUnit(r, told)
-	if err != nil && !errors.Is(err, errNoRetaliation) {
-		return nil, err
+// continuedUnit checks a continued strike's half of the train. Its hit was
+// told at the pause and what a held status did on the resume is told by the
+// acts ([recordTakes]), so it adds no unit; concentration it carries would
+// have no beat to follow, so it refuses.
+func continuedUnit(told concentration) error {
+	if !told.empty() {
+		return fmt.Errorf("strike: %w: concentration with no beat to follow", ErrInvalidWorld)
 	}
-	if unit == nil && !told.empty() {
-		return nil, fmt.Errorf("strike: %w: concentration with no beat to follow", ErrInvalidWorld)
-	}
-	return unit, nil
+	return nil
 }
 
-// errNoRetaliation is retaliationUnit's news that nothing struck back: the
-// strike carried no taken reaction, so there is no unit to record (#2220:
-// an error may carry the news, not the blame).
-var errNoRetaliation = errors.New("nothing struck back")
-
-// retaliationUnit is the save and effects a taken post-hit reaction imposed,
-// as an activation unit carrying the concentration its damage tested. Nil
-// builds nothing.
-func retaliationUnit(r *resolution.RetaliationOutcome, told concentration) (*encounter.TrainUnit, error) {
-	if r == nil {
-		return nil, errNoRetaliation
-	}
-	ref := SpellRef{Ref: r.Offer.Ref.String(), Name: r.Offer.Name}
-	save, err := castSave(resolution.CastTargetOutcome{TargetID: r.TargetID, Save: &r.Result}, r.Offer.Ref)
-	if err != nil {
-		return nil, err
-	}
-	results := make([]encounter.ActivationResult, 0, len(r.Result.Imposed))
-	for _, applied := range r.Result.Imposed {
-		if applied.Kind == resolution.ImposedConditionRemoved {
-			// Told after the landing's record step ([removalsCarriedBy]).
-			continue
-		}
-		result, e := imposedResult(applied, ref)
-		if e != nil {
-			return nil, e
-		}
-		results = append(results, result)
-	}
-	return &encounter.TrainUnit{Activation: &encounter.RecordActivationInput{
-		Actor: encounter.MemberID(r.Offer.ReactorID), Target: encounter.MemberID(r.TargetID),
-		Ability: encounter.ActivationIdentity{Ref: ref.Ref, Name: ref.Name}, Save: save, Results: results,
-		ConcentrationChecks: told.Checks, ConcentrationBreaks: told.Breaks,
-	}}, nil
+// statusOffer says whether a pause asks a held status's offer: its Offer
+// names a status ref ([status.RefOf]). A pause's Kind is the moment it was
+// asked at (before_roll, post_roll, check_roll, save_roll, post_hit, or
+// status_offer for any other moment), never that a status asked, so this is
+// how a status's offer is told apart.
+func statusOffer(pause resolution.Pause) bool {
+	ref := pause.Ask.Offer.Ref
+	return ref.Module == status.RefModule && ref.Type == status.RefType
 }
 
 // openWindow poses a pause through [poseWindow] and tells the roll-window
 // beat that asks, where the story has one: a player's own attack paused on
-// its d20, and a cast's save offered a die with no choices. Every other
-// window is told by the composition's own beats.
+// its d20, a status's offer on a roll ([statusOffer] with Ask.Roll set), and
+// a cast's save offered a die with no choices. Every other window is told by
+// the composition's own beats.
 // errNoWindow is openWindow's news that this story kind poses no roll
 // window — the caller resumes without a beat (#2220: an error may carry the
 // news, not the blame).
@@ -423,9 +371,9 @@ func openWindow(
 		return nil, err
 	}
 	ask := pause.Ask
-	offer := encounter.ReactionIdentity{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name}
+	offer := encounter.ReactionIdentity{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name, Origin: originText(ask.Offer.Origin)}
 	switch {
-	case story.Kind == storyAttack && pause.Kind == resolution.PausePostRoll:
+	case story.Kind == storyAttack && pause.Kind == resolution.PausePostRoll && !statusOffer(pause):
 		// The presentation id the declaring client has been correlating its
 		// throw against since before the dice fell.
 		return enc.RecordRollWindow(&encounter.RollWindowInput{
@@ -435,7 +383,25 @@ func openWindow(
 			Roll:           ask.Roll,
 			Total:          ask.Total,
 		})
-	case story.Kind == storyCast && len(ask.Offer.Choices) == 0:
+	case statusOffer(pause) && ask.Roll != 0:
+		// A STATUS'S OFFER ON A ROLL (Guidance, Resistance, Bardic
+		// Inspiration on `rolled`) is a roll window, asked of whoever the
+		// status names. The presentation id is the attacker's own throw, so
+		// it rides only when the attacker is the one asked.
+		in := &encounter.RollWindowInput{
+			Audience: encounter.MemberID(ask.Audience),
+			Offer:    offer,
+			Roll:     ask.Roll,
+			Total:    ask.Total,
+		}
+		if story.Kind == storyAttack && ask.Audience == story.Attacker {
+			in.PresentationID = story.PresentationID
+		}
+		return enc.RecordRollWindow(in)
+	case story.Kind == storyCast && len(ask.Offer.Choices) == 0 && !statusOffer(pause):
+		// A status's offer is the case above or none: one posed before the
+		// cast's roll (Warding Flare against a spell attack) has no roll to
+		// show, and opens no window, as the strike's pre-roll offer does.
 		return enc.RecordRollWindow(&encounter.RollWindowInput{
 			Audience: encounter.MemberID(ask.Audience),
 			Offer:    offer,
@@ -494,6 +460,11 @@ const (
 // with askRest the next question is posed as a window of its own and nothing
 // lands; with declineRest every remaining offer is declined at once and the
 // plain verdict lands.
+//
+// REACH DROPPED: a seated monster with no stat block is passed over and
+// named to the courier ([reachOf]); a reach the courier lets go of through
+// it is told to the host's log, one Warn line per drop
+// ([Manager.logReachDropped]).
 func (m *Manager) landCheck(
 	ctx context.Context, scope *writeScope, w pendingWindow, answer resolution.Answer,
 	end encounter.RollWindowEnd, rest restOfOffers,
@@ -504,24 +475,42 @@ func (m *Manager) landCheck(
 		if err != nil {
 			return err
 		}
-		others, err := m.checkOthers(ctx, scope, w.Audience)
+		others, passed, err := m.checkOthers(ctx, scope, w.Audience)
+		if err != nil {
+			return err
+		}
+		game, err := scope.game()
 		if err != nil {
 			return err
 		}
 		out, err = resolution.ResumeCheck(ctx, &resolution.CheckResumeInput{
-			Pause:     w.Pause,
-			Answer:    answer,
-			Character: data,
-			Others:    others,
-			Roller:    &diceSeam{roller: m.dice},
+			Game:        game,
+			Pause:       w.Pause,
+			Answer:      answer,
+			Character:   data,
+			Others:      others,
+			Roller:      &diceSeam{roller: m.dice},
+			Chooser:     m.statusChooser(scope),
+			Places:      placesOf(scope.data),
+			NotHandedIn: notHandedIn(data, others, placesOf(scope.data), passed),
 		})
 		if err != nil {
 			return translateResolution(err)
 		}
+		m.logReachDropped("check", out.ReachDropped)
 		// EVERY SHEET THE ANSWER CHANGED IS STORED, between two questions as
 		// at the verdict: a die the answer spent must be gone from the sheet
 		// the next answer loads, and the cast that kept it up must be told.
+		takes, err := checkActs(whenGivenCarried{}, out.Acts)
+		if err != nil {
+			return err
+		}
 		if err := m.saveCheckDirty(ctx, scope, out); err != nil {
+			return err
+		}
+		// WHAT THE ANSWER TOOK is told at once: the check's own beat, or the
+		// next question's window, is what it caused, and comes after.
+		if err := recordTakes(scope.enc, takes); err != nil {
 			return err
 		}
 		if out.Posed == nil {
@@ -590,7 +579,7 @@ func (m *Manager) askNextOffer(
 		opened, err := scope.enc.RecordRollWindow(&encounter.RollWindowInput{
 			Has:         has,
 			Audience:    encounter.MemberID(ask.Audience),
-			Offer:       encounter.ReactionIdentity{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name},
+			Offer:       encounter.ReactionIdentity{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name, Origin: originText(ask.Offer.Origin)},
 			Roll:        ask.Roll,
 			Total:       ask.Total,
 			Calculation: rollCalculationFor(ask.Calculation),

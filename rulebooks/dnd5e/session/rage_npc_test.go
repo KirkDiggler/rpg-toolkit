@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // rage_npc_test.go plays "a creature rages" (rpg-project#1131, slice
@@ -55,7 +56,7 @@ func rageVariant(t *testing.T, from, to string) []byte {
 func TestTheContentCheckAndTheLaunchJudgeARagingCreature(t *testing.T) {
 	check := func(raw []byte) *session.CheckContentOutput {
 		compiled := compileSite(t, raw)
-		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 		require.NoError(t, err)
 		return out
 	}
@@ -114,7 +115,7 @@ func TestARageRowForACreatureThatCannotRageIsNotRefusedAndNeverOffered(t *testin
 	older = strings.Replace(older, lets, "", 1)
 	compiled := compileSite(t, []byte(older))
 
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Empty(t, checked.Activations)
 	require.Empty(t, checked.Templates)
@@ -149,15 +150,16 @@ func TestTheLieutenantRagesOnHisFirstTurnAndStillFights(t *testing.T) {
 	results := by(turn, "lieutenant", encounter.BeatActivationResult)
 	require.Len(t, results, 1)
 	result := resultOf(t, results[0])
-	require.Equal(t, encounter.ResultConditionApplied, result.Kind)
+	require.Equal(t, encounter.ResultStatusGiven, result.Kind)
 	require.Equal(t, "lieutenant", result.Target)
-	require.Equal(t, refs.Conditions.Raging().String(), result.Ref)
+	// The raging status's ref, as every held status is named on statuses.
+	require.Equal(t, status.RefOf(refs.Statuses.Raging().ID).String(), result.Ref)
 	require.Equal(t, "Raging", result.Name)
 
 	sheet := s.sheet("lieutenant")
 	require.Equal(t, 1, sheet.Left["rage"], "one use is left")
 	require.Zero(t, sheet.SlotsLeft(coreCombat.ActionBonus), "the bonus action is spent")
-	status := ragingStatusOf(t, sheet.Conditions)
+	status := ragingStatusOf(t, s.mgr, "lieutenant")
 	require.NotNil(t, status, "his stored sheet holds the raging status")
 	require.Equal(t, refs.Features.Rage().String(), status.Origin.Ref)
 	require.Equal(t, "lieutenant", status.Origin.EntityID)
@@ -182,7 +184,7 @@ func TestThePlayerIsToldTheLieutenantsRageAsAPlayersIs(t *testing.T) {
 	require.Equal(t, "Rage", told[0].Ability.Name)
 	require.Equal(t, session.Party{}, told[0].Target)
 	require.Len(t, told[0].Results, 1)
-	require.Equal(t, string(encounter.ResultConditionApplied), told[0].Results[0].Kind)
+	require.Equal(t, string(encounter.ResultStatusGiven), told[0].Results[0].Kind)
 	require.Equal(t, session.Party{Kind: session.PartyMember, ID: "lieutenant"}, told[0].Results[0].Target)
 	require.Equal(t, "Raging", told[0].Results[0].Name)
 	t.Logf("sent to her: %+v", told[0])
@@ -200,7 +202,7 @@ func TestTheLieutenantIsNotAskedToRageAgainWhileHeRages(t *testing.T) {
 	sheet := s.sheet("lieutenant")
 	require.Equal(t, 1, sheet.Left["rage"], "the use is still there")
 	require.Equal(t, 1, sheet.SlotsLeft(coreCombat.ActionBonus), "his bonus action came back")
-	require.NotNil(t, ragingStatusOf(t, sheet.Conditions), "he is still raging")
+	require.NotNil(t, ragingStatusOf(t, s.mgr, "lieutenant"), "he is still raging")
 	read, err := monster.AbilitiesOf(&monster.AbilitiesOfInput{Sheet: sheet})
 	require.NoError(t, err)
 	require.Len(t, read.Abilities, 1)
@@ -235,7 +237,9 @@ func TestTheRagingLieutenantsHitCarriesTheRagingStatusDamage(t *testing.T) {
 
 	var raging []int
 	for _, c := range struck.Components {
-		if c.Source == "condition" && c.Roll.Source.Ref == refs.Conditions.Raging().String() {
+		// The component is worded "status", and its ref is the raging
+		// status's.
+		if c.Source == "status" && c.Roll.Source.Ref == status.RefOf(refs.Statuses.Raging().ID).String() {
 			require.Equal(t, "lieutenant", c.Roll.Source.SourceID)
 			raging = append(raging, c.Roll.Modifier)
 		}

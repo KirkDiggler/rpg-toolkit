@@ -17,7 +17,7 @@ package session_test
 
 import (
 	"context"
-	"strings"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -25,7 +25,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -33,6 +32,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -330,7 +330,7 @@ func (s *ConcealSuite) wire(driver session.TurnDriver, world scene, cast ...*cha
 	stockAuthoredPlayers(world, characters)
 	s.sessions, s.encounters, s.characters = sessions, encounters, characters
 	s.characterConfig = newFakeCharacterConfig()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream),
 		Seats: newFakeSeats(), CharacterConfig: s.characterConfig, PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: driver,
 		Sessions: s.sessions, Encounters: s.encounters,
@@ -364,7 +364,7 @@ func (s *ConcealSuite) startBounded(world scene, cast ...*character.Data) {
 			Sheets:        encStandStill{},
 			Sight:         encEveryoneSees{},
 			Equipment:     encNoHandsObserved{},
-			Conditions:    encNoHandsObserved{},
+			HeldStatuses:  encNoHandsObserved{},
 			Initiative:    encOrderAsGiven{},
 			Driver:        encPassDriver{},
 			Participation: encEveryoneStanding{},
@@ -923,7 +923,7 @@ func (s *ConcealSuite) TestTheProbeLawHoldsAtTheSeam() {
 	characters := newFakeCharacters(sharpEyed("alice"), dullEyed("bob"))
 	stockAuthoredPlayers(world, characters)
 	s.characters = characters
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{calls: &rolled}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -931,6 +931,7 @@ func (s *ConcealSuite) TestTheProbeLawHoldsAtTheSeam() {
 	s.Require().NoError(err)
 	s.mgr = mgr
 	launchScene(s.T(), mgr, world)
+	lookAgainLive(s.T(), mgr, characters, s.sessions.(*fakeSessions), "sess")
 
 	_, hidden := s.mgr.Unlock(ctx, &session.UnlockInput{Session: "sess", Member: "bob", Door: "veil"})
 	s.Require().ErrorIs(hidden, session.ErrNoConnection)
@@ -1506,13 +1507,7 @@ func (s *ConcealSuite) TestAGuidanceDieHeldDuringADiscoveryIsKept() {
 	s.startWith(concealedWorld(encounter.DoorIsClosed()), sharpEyed("alice"))
 	stored, err := s.characters.GetCharacter(ctx, "alice")
 	s.Require().NoError(err)
-	guided, err := conditions.NewGuidedCondition(conditions.NewGuidedConditionInput{
-		MemberID: "alice", SourceID: "cleric-1", SourceRef: refs.Spells.Guidance(),
-	})
-	s.Require().NoError(err)
-	raw, err := guided.ToJSON()
-	s.Require().NoError(err)
-	stored.Conditions = append(stored.Conditions, raw)
+	stored.Statuses = append(stored.Statuses, offeredDie("guided")...)
 	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
 
 	_, err = s.find(ctx, "alice")
@@ -1521,10 +1516,9 @@ func (s *ConcealSuite) TestAGuidanceDieHeldDuringADiscoveryIsKept() {
 
 	after, err := s.characters.GetCharacter(ctx, "alice")
 	s.Require().NoError(err)
-	kept := false
-	for _, condition := range after.Conditions {
-		kept = kept || strings.Contains(string(condition), refs.Conditions.Guided().ID)
-	}
+	kept := slices.ContainsFunc(after.Statuses, func(held status.Data) bool {
+		return held.ID == refs.Statuses.Guided().ID
+	})
 	s.True(kept, "declining costs nothing: the die is still held")
 	offered, err := s.mgr.Afford(ctx, &session.AffordInput{Session: "sess", Member: "alice"})
 	s.Require().NoError(err)

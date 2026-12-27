@@ -160,11 +160,11 @@ func (s *AppendedRecordSuite) SetupTest() {
 }
 
 func (s *AppendedRecordSuite) managerOver(encounters session.EncounterRepository) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: s.store.seats,
+	sessions := storeSessions{store: s.store.fencedStore}
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: s.store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
-		Sessions: storeSessions{store: s.store.fencedStore}, Encounters: encounters, Characters: s.store.chars,
+		Sessions: sessions, Encounters: encounters, Characters: s.store.chars,
 	})
 	s.Require().NoError(err)
 	return mgr
@@ -172,8 +172,10 @@ func (s *AppendedRecordSuite) managerOver(encounters session.EncounterRepository
 
 func (s *AppendedRecordSuite) launched() *session.Manager {
 	mgr := s.managerOver(s.store)
-	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	onStatusesBeforeLaunch(s.store.chars)
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
+	requireReadOnStatuses(s.T(), mgr, s.store.chars, "sess")
 	return mgr
 }
 
@@ -317,8 +319,10 @@ func (s *AppendedRecordSuite) TestAHostWithoutTheCapabilityGetsTheWholeWorld() {
 	var saved []*session.SaveFencedInput
 	s.store.onSave = func(in *session.SaveFencedInput) { saved = append(saved, in) }
 	mgr := s.managerOver(fencedOnly{store: s.store})
-	_, err := mgr.Launch(context.Background(), sceneInput(authoredWorld()))
+	onStatusesBeforeLaunch(s.store.chars)
+	_, err := hostLaunch(mgr, context.Background(), sceneInput(authoredWorld()))
 	s.Require().NoError(err)
+	requireReadOnStatuses(s.T(), mgr, s.store.chars, "sess")
 	s.move(mgr, spatial.Position{X: 2, Y: 1})
 
 	s.Empty(s.store.appends, "a hidden capability is never called")

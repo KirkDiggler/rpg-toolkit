@@ -40,18 +40,6 @@ behaviorDefinitions:
     table:
       time:
         - { when: { enemy: reach }, attack: enemy }
-statuses:
-  bulls-strength:
-    name: Bull's strength
-    changes:
-      - advantage: checks
-        when: { ability: strength }
-    when_given:
-      - fade_out
-      - words: Your arms feel like oak.
-      - fade_in
-    maintenance: [ { ends_on: rest } ]
-    again: ignored
 room:
   version: 3
   id: a-thing-gives-a-status-room

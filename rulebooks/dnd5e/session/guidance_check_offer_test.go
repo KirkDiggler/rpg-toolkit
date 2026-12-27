@@ -13,15 +13,14 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 type GuidedUnlockSuite struct {
@@ -51,43 +50,29 @@ func (s *GuidedUnlockSuite) guide() {
 	ctx := context.Background()
 	stored, err := s.characters.GetCharacter(ctx, "alice")
 	s.Require().NoError(err)
-	condition, err := conditions.NewGuidedCondition(conditions.NewGuidedConditionInput{
-		MemberID: "alice", SourceID: "cleric-1", SourceRef: refs.Spells.Guidance(),
-	})
-	s.Require().NoError(err)
-	raw, err := condition.ToJSON()
-	s.Require().NoError(err)
-	stored.Conditions = append(stored.Conditions, raw)
+	stored.Statuses = append(stored.Statuses, offeredDie("guided")...)
 	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
 }
 
-// holdsTheDie reads whether alice's stored sheet still carries the Guidance
-// condition.
+// holdsTheDie reads whether alice's stored sheet still holds the Guidance
+// status.
 func (s *GuidedUnlockSuite) holdsTheDie() bool {
 	stored, err := s.characters.GetCharacter(context.Background(), "alice")
 	s.Require().NoError(err)
-	for _, raw := range stored.Conditions {
-		var peek struct {
-			Ref *core.Ref `json:"ref"`
-		}
-		if json.Unmarshal(raw, &peek) != nil || peek.Ref == nil {
-			continue
-		}
-		if peek.Ref.ID == refs.Conditions.Guided().ID {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(stored.Statuses, func(held status.Data) bool {
+		return held.ID == refs.Statuses.Guided().ID
+	})
 }
 
 func (s *GuidedUnlockSuite) sceneOverStores() *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	launchScene(s.T(), mgr, gatedWorld(tombLock()))
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	return mgr
 }
 
@@ -162,8 +147,8 @@ func (s *GuidedUnlockSuite) TestTheDockOffersTheGuidanceRow() {
 	s.Require().NotEmpty(row.ID)
 	s.True(row.Available)
 	s.Require().NotNil(row.Reaction)
-	s.Equal(conditions.GuidedName, row.Reaction.Name, "the server authors the label")
-	s.Equal(refs.Conditions.Guided().String(), row.Reaction.Ref)
+	s.Equal("Guidance", row.Reaction.Name, "the server authors the label")
+	s.Equal(status.RefOf(refs.Statuses.Guided().ID).String(), row.Reaction.Ref)
 	s.Equal(session.TargetNone, row.TargetKind, "there is no step and nobody to aim at")
 	s.Empty(row.Candidates)
 	s.Equal(session.SlotNone, row.Slot, "answering costs no reaction")
@@ -228,7 +213,7 @@ func (s *GuidedUnlockSuite) TestTheWindowSurvivesAReload() {
 	s.guide()
 	s.tryLock(mgr)
 
-	restarted, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	restarted, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -237,7 +222,7 @@ func (s *GuidedUnlockSuite) TestTheWindowSurvivesAReload() {
 
 	row := s.reactRow(restarted, "alice")
 	s.Require().NotEmpty(row.ID, "the question is still being asked")
-	s.Equal(conditions.GuidedName, row.Reaction.Name)
+	s.Equal("Guidance", row.Reaction.Name)
 
 	_, err = restarted.React(context.Background(), &session.ReactInput{
 		Session: "sess", Member: "alice", DeclarationID: row.ID, Answer: session.Take(""),

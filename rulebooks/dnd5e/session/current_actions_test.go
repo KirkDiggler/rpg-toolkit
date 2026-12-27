@@ -19,8 +19,7 @@ func actionReader(t *testing.T, sessions *fakeSessions, encounters *fakeEncounte
 	t.Helper()
 	repo := &currentReadRepo{fakeEncounters: encounters}
 	t.Cleanup(func() { require.Zero(t, repo.fullReads, "action reads fetched the story") })
-	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: repo, Characters: characters,
 	})
@@ -46,7 +45,7 @@ func compareActions(t *testing.T, full, current *session.Manager, member string)
 }
 
 func (s *TurnTestSuite) TestCurrentActionsAcrossClockChange() {
-	reader := actionReader(s.T(), s.sessions, s.encounters, testCharacters())
+	reader := actionReader(s.T(), s.sessions, s.encounters, s.characters)
 	compareActions(s.T(), s.mgr, reader, "alice")
 	s.fight()
 	compareActions(s.T(), s.mgr, reader, "alice")
@@ -98,7 +97,7 @@ func (s *CastSuite) TestCurrentCastPreviewAndStaleSelector() {
 
 func (s *TurnTestSuite) TestCurrentActionsFailWithoutRetry() {
 	repo := &currentReadRepo{fakeEncounters: s.encounters}
-	reader := managerOverRepos(s.T(), s.sessions, repo)
+	reader := managerOverStores(s.T(), s.sessions, repo, s.characters)
 	for _, tc := range []struct{ failure, want error }{
 		{session.ErrNotFound, session.ErrNoEncounter}, {context.Canceled, context.Canceled}, {nil, session.ErrBadRepository},
 	} {

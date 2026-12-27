@@ -6,6 +6,7 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -14,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -46,7 +48,7 @@ func (s *CastSuite) TestBlessKnownDyingAndStabilizedRecipientsPersistWithConcent
 			applied := 0
 			for _, event := range s.beats(encounter.BeatActivationResult) {
 				body := resultOf(s.T(), event)
-				if body.Kind != encounter.ResultConditionApplied {
+				if body.Kind != encounter.ResultStatusGiven {
 					continue
 				}
 				applied++
@@ -55,16 +57,16 @@ func (s *CastSuite) TestBlessKnownDyingAndStabilizedRecipientsPersistWithConcent
 			}
 			s.Positive(applied, "the cast must have applied Blessed at least once for this to prove anything")
 			for _, member := range []string{"patient", "cleric"} {
-				raw, err := json.Marshal(s.characters.byID[member].Conditions)
+				held := heldOf(s.T(), s.mgr, "sess", member)
+				raw, err := json.Marshal(held.Saved)
 				s.Require().NoError(err)
 				s.Contains(string(raw), "blessed")
 				if member == "cleric" {
-					loaded, err := character.Load(context.Background(), s.characters.byID[member])
-					s.Require().NoError(err)
-					view, err := loaded.Concentration()
-					s.Require().NoError(err)
-					s.True(view.Held)
-					s.Equal(refs.Spells.Bless().String(), view.SourceRef)
+					// Her concentration is the concentrating status, naming
+					// the spell it keeps.
+					s.True(slices.ContainsFunc(held.Saved, func(d status.Data) bool {
+						return d.ID == status.ConcentratingID && d.With[status.ConcentratingSpellRef] == refs.Spells.Bless().String()
+					}))
 				}
 			}
 			s.Equal(0, s.characters.byID["patient"].HitPoints)
@@ -75,7 +77,7 @@ func (s *CastSuite) TestBlessKnownDyingAndStabilizedRecipientsPersistWithConcent
 
 func (s *CastSuite) configureBless(policy session.StaleTargetPolicy) {
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), StaleTargetPolicy: policy,
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), StaleTargetPolicy: policy,
 		PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 	s.Require().NoError(err)
@@ -99,7 +101,7 @@ func (s *CastSuite) TestBlessMissingPolicyExplainsBothOfferAndCast() {
 
 func (s *CastSuite) TestBlessInvalidPolicyFailsConfiguration() {
 	s.scene(blessCleric(), 3)
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), StaleTargetPolicy: "typo",
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), StaleTargetPolicy: "typo",
 		PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 	s.Nil(mgr)

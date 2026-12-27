@@ -291,6 +291,11 @@ func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableV
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
+	// A FAULT THE STATUS GIVER MET ends the verb before anything is written:
+	// no purse paid, no step recorded, no sheet saved ([tableStatuses.failure]).
+	if err := out.statuses.failure(); err != nil {
+		return nil, fmt.Errorf("table move: %w", err)
+	}
 	// A NUDGE WITH NOTHING DUE (no hand, no guard's cup down, the wait not yet
 	// over) changes nothing and is no refusal: it answers the table as it was,
 	// and the run saves and tells nothing, so two clients nudging at once
@@ -321,9 +326,6 @@ func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableV
 		if err := sheets.save(ctx, record); err != nil {
 			return nil, fmt.Errorf("table move: %w", err)
 		}
-	}
-	if err := out.statuses.failure(); err != nil {
-		return nil, fmt.Errorf("table move: %w", err)
 	}
 	m.logFaults(in.Table, out.faults)
 	if err := contextFault(out.faults); err != nil {
@@ -647,7 +649,9 @@ func applyWallets(
 			}
 			dirty := *sheet
 			dirty.Wallet = wallet
-			scope.replaceMonsterSheet(&dirty)
+			if err := scope.replaceMonsterSheet(&dirty); err != nil {
+				return err
+			}
 			continue
 		}
 		record, err := held.load(ctx, sheets, "table seat", change.Member)

@@ -16,8 +16,6 @@ package session_test
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -55,21 +53,16 @@ func newEffectSceneWith(
 	s := &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &secondWindDice{}, run: "sess"}
 	s.chars = newFakeCharacters(sheets...)
 	s.manager(driver)
-	raw, err := os.ReadFile(effectSitePath)
-	require.NoError(t, err)
-	text := string(raw)
-	for i := 0; i < len(changes); i += 2 {
-		require.Contains(t, text, changes[i], "the site has the text being changed")
-		text = strings.Replace(text, changes[i], changes[i+1], 1)
-	}
+	text, world := editSiteAndWorld(t, effectSitePath, changes)
+	var err error
 	s.compiled, err = dungeonspec.Load([]byte(text))
 	require.NoError(t, err)
 	party := make([]string, 0, len(sheets))
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "effect-site", Dungeon: &s.compiled, Party: party,
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
+		Session: s.run, DungeonKey: "effect-site", Dungeon: withWorld(&s.compiled, world), Party: party,
 	})
 	require.NoError(t, err)
 	return s

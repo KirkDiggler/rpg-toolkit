@@ -39,6 +39,7 @@ func TestPlaceNPCSuite(t *testing.T) { suite.Run(t, new(PlaceNPCTestSuite)) }
 func (s *PlaceNPCTestSuite) SetupTest() {
 	s.wire()
 	launchScene(s.T(), s.mgr, hexWorld())
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 }
 
 // wire builds a fresh manager over fresh stores, with nothing launched yet.
@@ -46,7 +47,7 @@ func (s *PlaceNPCTestSuite) wire() {
 	s.sessions = newFakeSessions()
 	s.encounters = newFakeEncounters()
 	s.characters = testCharacters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
@@ -138,6 +139,7 @@ func (s *PlaceNPCTestSuite) TestExistingSpawnedMonsterBehaviorIsUnchanged() {
 		monsterAt("skel-1", refs.Monsters.Skeleton().String(), 1, 0),
 	}
 	launchScene(s.T(), s.mgr, withMonster)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 
 	_, err := s.place("vendor-1", merchantData(), hexCell(3, 0))
 	s.Require().NoError(err)

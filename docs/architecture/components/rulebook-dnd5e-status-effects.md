@@ -34,7 +34,7 @@ asks of it (a roll, armor class, a giving) and says what is to be done
 status by id and owns none: the words of a world's status live only on the
 world's list, and `CheckAuthored` checks what a site writes against it.
 
-<details><summary>Proof: 9 claims</summary>
+<details><summary>Proof: 11 claims</summary>
 
 | Claim | Proof |
 |---|---|
@@ -48,6 +48,7 @@ world's list, and `CheckAuthored` checks what a site writes against it.
 | Every reader reads an inert status as nothing. | `TestEveryReaderReadsAnInertStatusAsNothing` |
 | A site's blocks and a world entry are checked as they are written. | `TestCheckAuthored`; `TestCheckWorld` |
 | A site writes no status words, `kept_by` included: the loader refuses the root `statuses:` and names a status by id only, and `kept_by` is read from the world's list against the one table. | `encounter/dungeonspec/retired_words.go:statusesAreTheWorlds`; `status/words.go:table`; `TestDungeonspec_TheRootStatusesIsRefusedByName` |
+| A status its giver keeps, given by a prop or a table game (no sheet to keep it on), is refused at the content check and at launch, in the giver's words. | `TestALiveKeptStatusASheetlessGiverWouldKeepIsRefusedAtLaunch`; `TestCheckKeptStatusGivers` |
 
 </details>
 
@@ -60,12 +61,14 @@ in the status that starts with `$`; only a giving fills one (the giver, the
 link, a relocate's place). An author's words cannot leave one by accident:
 author text that starts with `$` is refused.
 
-<details><summary>Proof: 8 claims</summary>
+<details><summary>Proof: 10 claims</summary>
 
 | Claim | Proof |
 |---|---|
 | A second giving of a status whose again is refused is refused in words. | `TestRagingHeldIsRefusedAsTheOldFeatureWas`; `TestASiteStatusIsRefusedByItsName` |
 | Every other again is not refused. | `TestEveryOtherAgainIsNotRefused`; `TestAgainOfReadsEachOfTheFour` |
+| Two givers of a status whose again stacks are both held and both count: two +5 maximum-HP benefits add. | `TestTwoGiversOfAStackingStatusBothCountOnStatuses` |
+| A giving that starts over starts its count over: the wait is armed again, and one Wait ends the renewed holding. | `TestNextTurnR9OrdinaryRestartRearmsTheWait` |
 | A held status that stops a giving refuses it, in its own words. | `TestAHeldStatusThatStopsTheGivingRefusesIt`; `TestTheCooldownRefusesItselfInTheSameWords` |
 | A relocate sets its holder down where the giving says. | `TestTheGivingNamesThePlace`; `TestTheSameStatusSetsDownWhereEachGivingSays` |
 | A giving that names no place is refused. | `TestAGivingThatNamesNoPlaceIsRefused` |

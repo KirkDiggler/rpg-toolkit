@@ -20,6 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -76,7 +77,7 @@ func (s *StabilizationSessionSuite) TestCompiledProfilePersistsAndDeliversReplay
 			encounters := &strikeEncounters{byID: map[string]*encounter.EncounterData{}}
 			stream := &stabilizationStream{}
 			dice := &scriptedDice{}
-			mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: dice, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters, Characters: characters})
+			mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: dice, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters, Characters: characters})
 			s.Require().NoError(err)
 			sc := scene{
 				Field:   encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 5, 5)}},
@@ -84,6 +85,7 @@ func (s *StabilizationSessionSuite) TestCompiledProfilePersistsAndDeliversReplay
 				Endings: []encounter.EndingInput{{Key: "done", Trigger: encounter.TriggerExternal{}}},
 			}
 			launchScene(s.T(), mgr, sc)
+			lookAgainLiveInternal(s.T(), mgr, characters, sessions, "sess")
 			// Launch rests whoever it seats, so the dying sheet is written
 			// once they are on the board: it is the state under test.
 			characters.byID["bob"] = bob
@@ -99,8 +101,12 @@ func (s *StabilizationSessionSuite) TestCompiledProfilePersistsAndDeliversReplay
 			s.Require().NoError(err)
 			participants := []resolution.Participant{{Character: alice}, {Character: bob}}
 			definition := stabilizationProfile()
+			// The verb's game, as every caller hands it: the courier's
+			// stabilization answer requires one.
+			game, err := scope.game()
+			s.Require().NoError(err)
 			input := &compileCastOfferInput{Encounter: scope.enc, SessionID: "sess", Member: "alice", SpellTurn: "turn1", Sheet: sheet, Definition: definition, Roster: roster, Positions: positions,
-				Holdings: []perception.Holding{{Subject: "bob"}}, Participants: participants}
+				Holdings: []perception.Holding{{Subject: "bob"}}, Participants: participants, Game: game}
 			// No CurrentVia: touch uses known identity, not current sight.
 			offer, err := mgr.compileCastOffer(ctx, input)
 			s.Require().NoError(err)
@@ -113,6 +119,7 @@ func (s *StabilizationSessionSuite) TestCompiledProfilePersistsAndDeliversReplay
 			s.Require().NoError(err)
 			out, err := resolution.Resolve(ctx, &resolution.Input{
 				Live:         scope.enc,
+				Game:         status.RulebookGame(),
 				Participants: participants,
 				Machine:      machine,
 				Cost:         &resolution.Cost{PayerID: "alice", Profile: definition.Cost, SpellTurn: "turn1", Turn: &resolution.Turn{Number: 1}},
@@ -123,7 +130,7 @@ func (s *StabilizationSessionSuite) TestCompiledProfilePersistsAndDeliversReplay
 					Participation: scope.standing,
 					Sight:         aggregateRecordEveryoneSees{},
 					Equipment:     encNoHandsObserved{},
-					Conditions:    encNoHandsObserved{},
+					HeldStatuses:  encNoHandsObserved{},
 					Sheets:        sheetsBeside(scope.standing),
 					Actors:        resolution.Actors,
 				},

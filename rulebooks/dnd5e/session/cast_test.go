@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"testing"
@@ -14,8 +13,8 @@ import (
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
@@ -24,6 +23,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -47,13 +47,37 @@ type CastSuite struct {
 	characters *fakeCharacters
 	stream     *fakeStream
 	dice       *sequenceDice
+	// seats is the scene's seat store, which a reloaded manager shares as a
+	// restarted host shares its repositories: the launch seats the party, and
+	// a status's offer to a seated character is asked, not taken for her.
+	seats *fakeSeats
 	// from is the last record seq the member held when the scene was set:
 	// [CastSuite.beats] reads what came after it.
 	from uint64
+	// foeRef, when set, is the stat block the scene's one foe is minted
+	// from, still under the member id "skeleton"; empty is the skeleton's.
+	// Each test starts with it empty.
+	foeRef string
+	// areaEnd, when set, is the reason the scene's area end is told
+	// ([CastSuite.areaEndedFor]): a statuses twin's place ending's reason
+	// ("concentration_broken"). Empty is the legacy path's "area ended".
+	// Each test starts with it empty.
+	areaEnd string
+	// watcherCells, when positive, places a second skeleton ("watcher")
+	// that many cells from the caster, so the fight forms by its sight
+	// when the scene's foe does not perceive the party (the animated armor
+	// beyond its blindsight). Each test starts with it zero.
+	watcherCells int
 }
 
 func TestCastSuite(t *testing.T) {
 	suite.Run(t, new(CastSuite))
+}
+
+// SetupTest starts each test with the skeleton for a foe, no area-end
+// reason and no watcher.
+func (s *CastSuite) SetupTest() {
+	s.foeRef, s.areaEnd, s.watcherCells = "", "", 0
 }
 
 // castingBard is levelOneBard with cantrips written onto the sheet — the sheet
@@ -63,6 +87,7 @@ func TestCastSuite(t *testing.T) {
 // CHA 16 and proficiency 2 make the spell save DC 13: 8 + 2 + 3.
 func castingBard(id string, cantrips ...spells.Spell) *character.Data {
 	bard := levelOneBard(id, 2)
+	bard.Statuses = session.CreatedStatusesForTest(classes.Bard, 1)
 	for _, cantrip := range cantrips {
 		ref := refs.Spells.ByID(string(cantrip))
 		if ref == nil {
@@ -148,6 +173,9 @@ func (s *CastSuite) build(
 	// caster leads whatever its allies' and the skeleton's Dexterity add
 	// (rpg-project#990).
 	asked := []string{bard.ID, "skeleton"}
+	if s.watcherCells > 0 {
+		asked = append(asked, "watcher")
+	}
 	for _, ally := range allies {
 		asked = append(asked, ally.ID)
 	}
@@ -169,7 +197,8 @@ func (s *CastSuite) build(
 	s.encounters = newFakeEncounters()
 	s.stream = &fakeStream{}
 	s.dice = &sequenceDice{rolls: scripted}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	s.seats = newFakeSeats()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Pass{},
 		Sessions:   s.sessions, Encounters: s.encounters,
@@ -183,19 +212,26 @@ func (s *CastSuite) build(
 		party = append(party, seatAt(ally.ID, 2+i, 1))
 	}
 
+	foe := refs.Monsters.Skeleton().String()
+	if s.foeRef != "" {
+		foe = s.foeRef
+	}
 	ctx := context.Background()
+	monsters := []dungeonspec.MonsterPlacement{monsterAt("skeleton", foe, 1+cells, 1)}
+	if s.watcherCells > 0 {
+		monsters = append(monsters, monsterAt("watcher", refs.Monsters.Skeleton().String(), 1+s.watcherCells, 1))
+	}
 	launched := launchScene(s.T(), mgr, scene{
 		Field: encounter.FieldInput{
 			Canvas:  pointyCanvas(),
 			Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 40, 8)},
 			Props:   props,
 		},
-		Party: party,
-		Monsters: []dungeonspec.MonsterPlacement{
-			monsterAt("skeleton", refs.Monsters.Skeleton().String(), 1+cells, 1),
-		},
+		Party:    party,
+		Monsters: monsters,
 	})
 	s.Require().NotEmpty(launched.Formed, "standing in plain sight must start a fight")
+	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	turn, err := mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: bard.ID})
 	s.Require().NoError(err)
@@ -222,15 +258,14 @@ func (s *CastSuite) spendFirstLevelSlots(member string) {
 // holdInspiration puts a Bardic Inspiration die on the member's stored sheet.
 // The grant itself is exercised elsewhere; the freeze scene starts from a
 // member who already holds one, so a change to the grant cannot quietly
-// rewrite what this scene is testing.
+// rewrite what this scene is testing. The die is the status the rulebook
+// gives.
 func (s *CastSuite) holdInspiration(member string) {
 	s.T().Helper()
 	ctx := context.Background()
 	stored, err := s.characters.GetCharacter(ctx, member)
 	s.Require().NoError(err)
-	raw, err := conditions.NewInspiredCondition(member, member, conditions.InspiredDie).ToJSON()
-	s.Require().NoError(err)
-	stored.Conditions = append(stored.Conditions, raw)
+	stored.Statuses = append(stored.Statuses, offeredDie("inspired")...)
 	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
 }
 
@@ -347,8 +382,8 @@ func (s *CastSuite) TestCanonicalTargetsCastBaneAndLegacyConflictIsRejectedBefor
 	results := s.beats(encounter.BeatActivationResult)
 	s.Require().Len(results, 1)
 	applied := resultOf(s.T(), results[0])
-	s.Equal(encounter.ResultConditionApplied, applied.Kind)
-	s.Equal("bard", applied.SourceID)
+	s.Equal(encounter.ResultStatusGiven, applied.Kind)
+	s.Equal("bard", applied.Giver, "the giving names its giver")
 
 	before := s.dice.next
 	_, err = s.mgr.Cast(context.Background(), &session.CastInput{
@@ -457,7 +492,7 @@ func (s *CastSuite) TestBaneAffectsTheTargetsNextAttackWithSourceQualifiedSubtra
 	var bane *session.RollComponent
 	for i := range attack.Calculation.Components {
 		component := &attack.Calculation.Components[i]
-		if component.Source.Ref == refs.Spells.Bane().String() {
+		if component.Source.Ref == status.RefOf(refs.Statuses.Baned().ID).String() {
 			bane = component
 			break
 		}
@@ -764,7 +799,8 @@ type activationResult struct {
 	Target      string                         `json:"target"`
 	Ref         string                         `json:"ref"`
 	Name        string                         `json:"name"`
-	SourceID    string                         `json:"source_id"`
+	Link        string                         `json:"link"`
+	Giver       string                         `json:"giver"`
 	Detail      *string                        `json:"detail"`
 	DamageType  session.DamageType             `json:"damage_type"`
 	Amount      *int                           `json:"amount"`
@@ -812,10 +848,10 @@ func (s *CastSuite) TestTrueStrikeIsACastBeatAndAConditionOnTheCaster() {
 	s.Equal([]string{"skeleton"}, cast.Targets, "the creature it was pointed at is on the beat")
 
 	result := resultOf(s.T(), events[1])
-	s.Equal(encounter.ResultConditionApplied, result.Kind)
+	s.Equal(encounter.ResultStatusGiven, result.Kind)
 	s.Equal("bard", result.Target,
 		"True Strike's advantage is the CASTER's, keyed to the creature named")
-	s.Equal(refs.Conditions.TrueStrike().String(), result.Ref)
+	s.Equal(status.RefOf(refs.Statuses.TrueStrike().ID).String(), result.Ref, "told by its status ref")
 }
 
 // TestAFailedSaveAgainstViciousMockeryDeliversBothHalves is the gated half: the
@@ -857,10 +893,10 @@ func (s *CastSuite) TestAFailedSaveAgainstViciousMockeryDeliversBothHalves() {
 		"the 1d4 face reaches the client, not only its total")
 
 	rider := resultOf(s.T(), results[1])
-	s.Equal(encounter.ResultConditionApplied, rider.Kind)
+	s.Equal(encounter.ResultStatusGiven, rider.Kind)
 	s.Equal("skeleton", rider.Target,
 		"Vicious Mockery's disadvantage is the TARGET's")
-	s.Equal(refs.Conditions.ViciousMockery().String(), rider.Ref)
+	s.Equal(status.RefOf(refs.Statuses.ViciousMockery().ID).String(), rider.Ref, "told by its status ref")
 
 	s.Less(s.storedSkeleton(), before, "the psychic damage reached the stored sheet")
 }
@@ -1310,18 +1346,12 @@ func (s *CastSuite) TestTheShoveReachesTheClientAsATypedResult() {
 	s.Equal("Thunderwave", pushed.Name)
 }
 
-// storedSkeletonConditions reads the NPC's condition blobs back out of the
-// session record — what the repository actually holds after the verb returned,
-// rather than what a beat said had happened.
-func (s *CastSuite) storedSkeletonConditions() []json.RawMessage {
+// skeletonCompulsion is Command's compulsion on the skeleton as the session
+// reads the skeleton: its commanded status.
+func (s *CastSuite) skeletonCompulsion() (*compulsion, bool, error) {
 	s.T().Helper()
-	for _, npc := range s.sessions.byID["sess"].NPCs {
-		if npc.ID == "skeleton" {
-			return npc.Conditions
-		}
-	}
-	s.FailNow("no skeleton in the record")
-	return nil
+	found, ok := commandedIn(heldOf(s.T(), s.mgr, "sess", "skeleton").Saved, "skeleton")
+	return found, ok, nil
 }
 
 // TestCommandIsOneRowCarryingItsThreeWords is the shape §3 of the design chose
@@ -1370,7 +1400,7 @@ func (s *CastSuite) TestTheChosenWordReachesTheCompulsionOnAFailedSave() {
 	})
 	s.Require().NoError(err)
 
-	commanded, held, err := conditions.DecodeCommanded(s.storedSkeletonConditions())
+	commanded, held, err := s.skeletonCompulsion()
 	s.Require().NoError(err)
 	s.Require().True(held, "a failed Wisdom save leaves the compulsion on the sheet")
 	s.Equal(spells.CommandWordFlee, commanded.Word)
@@ -1392,7 +1422,7 @@ func (s *CastSuite) TestEachWordOnTheMenuIsTheWordThatLands() {
 			})
 			s.Require().NoError(err)
 
-			commanded, held, err := conditions.DecodeCommanded(s.storedSkeletonConditions())
+			commanded, held, err := s.skeletonCompulsion()
 			s.Require().NoError(err)
 			s.Require().True(held)
 			s.Equal(word, commanded.Word)
@@ -1415,7 +1445,7 @@ func (s *CastSuite) TestAMadeSaveLeavesNoCompulsion() {
 	s.Require().Len(saves, 1)
 	s.True(savedOf(s.T(), saves[0]).Succeeded, "20 beats DC 13")
 
-	_, held, err := conditions.DecodeCommanded(s.storedSkeletonConditions())
+	_, held, err := s.skeletonCompulsion()
 	s.Require().NoError(err)
 	s.False(held, "a made save leaves no word behind")
 }
@@ -1459,7 +1489,7 @@ func (s *CastSuite) TestAMenuMustBeAnsweredAndAnsweredFromTheMenu() {
 			s.Equal(beforePool,
 				s.characters.byID["bard"].Resources[resources.SpellSlotLevel1].Current,
 				"a refused cast spends no slot")
-			_, held, decodeErr := conditions.DecodeCommanded(s.storedSkeletonConditions())
+			_, held, decodeErr := s.skeletonCompulsion()
 			s.Require().NoError(decodeErr)
 			s.False(held, "and leaves no compulsion on the target")
 		})
@@ -1601,10 +1631,10 @@ func (s *CastSuite) TestFaerieFirePreviewSavePaymentAndPersistedCondition() {
 			for _, beat := range s.beats(encounter.BeatActivationResult) {
 				body := resultOf(s.T(), beat)
 				s.NotEqual(encounter.ResultDamageApplied, body.Kind)
-				if body.Kind == encounter.ResultConditionApplied && body.Ref == refs.Conditions.FaerieFire().String() {
+				if body.Kind == encounter.ResultStatusGiven && body.Ref == status.RefOf(refs.Statuses.FaerieFire().ID).String() {
 					found = true
 					s.Equal("skeleton", body.Target)
-					s.Equal("bard", body.SourceID)
+					s.Equal("bard", body.Giver, "the giving names its giver")
 				}
 			}
 			s.Equal(save == 1, found)

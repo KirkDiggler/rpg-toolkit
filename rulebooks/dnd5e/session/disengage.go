@@ -76,23 +76,25 @@ func (s strikerSeam) Disengage(ctx context.Context, enc *encounter.Encounter, me
 		return fmt.Errorf("disengage: %w", err)
 	}
 
-	machine, err := resolution.NewActivation(&resolution.ActivationInput{
+	machine, err := s.m.newActivation(s.scope, &resolution.ActivationInput{
 		MemberID: string(member),
 		Ability:  refs.CombatAbilities.Disengage(),
 		Driven:   true,
 		Roller:   &diceSeam{roller: s.m.dice},
+		// The link what it gives (disengaging) is held under (activate.go).
+		ApplicationID: activationApplicationID(s.scope.session, refs.CombatAbilities.Disengage().ID, member),
 	})
 	if err != nil {
 		return fmt.Errorf("disengage: %w", translateResolution(err))
 	}
 
 	// THE VERB'S OWN ENCOUNTER, lent, mid-verb (rpg-project#753, T12).
-	out, err := resolution.Resolve(ctx, s.m.resolutionInput(ctx, s.scope, resolutionAsk{
+	out, err := s.m.resolve(ctx, s.scope, resolutionAsk{
 		Live:         enc,
 		Participants: cast,
 		Machine:      machine,
 		Cost:         &resolution.Cost{PayerID: string(member), Profile: price.Cost},
-	}))
+	})
 	if err != nil {
 		return fmt.Errorf("disengage: %w", translateResolution(err))
 	}

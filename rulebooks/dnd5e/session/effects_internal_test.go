@@ -5,7 +5,6 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -13,12 +12,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -71,7 +70,7 @@ func TestAbsentCandidateKeepsItsRowAndThePanel(t *testing.T) {
 			Sheets:        encStandStill{},
 			Sight:         shortSight{"alice": 1},
 			Equipment:     encNoHandsObserved{},
-			Conditions:    encNoHandsObserved{},
+			HeldStatuses:  encNoHandsObserved{},
 			Participation: aggregateRecordEveryoneStanding{},
 			Initiative:    aggregateRecordOrderAsGiven{},
 			Driver:        passDriver{},
@@ -90,9 +89,7 @@ func TestAbsentCandidateKeepsItsRowAndThePanel(t *testing.T) {
 		require.NotEqual(t, encounter.MemberID("goblin-2"), member.ID, "precondition: goblin two is not observed")
 	}
 
-	sneak, err := conditions.NewSneakAttackCondition(conditions.SneakAttackInput{MemberID: "alice"}).ToJSON()
-	require.NoError(t, err)
-	sheet, err := character.Load(ctx, &character.Data{
+	sheet, err := playCharacter(ctx, &character.Data{
 		ID: "alice", PlayerID: "player-alice", Name: "alice", Level: 1, ClassID: classes.Rogue, RaceID: races.Human,
 		AbilityScores: shared.AbilityScores{
 			abilities.STR: 10, abilities.DEX: 16, abilities.CON: 12,
@@ -104,8 +101,8 @@ func TestAbsentCandidateKeepsItsRowAndThePanel(t *testing.T) {
 			{Type: shared.EquipmentTypeWeapon, ID: string(weapons.Shortsword), Quantity: 1},
 		},
 		EquipmentSlots: character.EquipmentSlots{character.SlotMainHand: string(weapons.Shortsword)},
-		Conditions:     []json.RawMessage{sneak},
-	})
+		Statuses:       givenStatuses([]classes.StatusRef{{ID: refs.Statuses.SneakAttack().ID}}),
+	}, status.RulebookGame())
 	require.NoError(t, err)
 	definition, err := character.AssembleAttack(sheet, &character.AssembleAttackInput{Slot: character.SlotMainHand})
 	require.NoError(t, err)
@@ -118,20 +115,22 @@ func TestAbsentCandidateKeepsItsRowAndThePanel(t *testing.T) {
 		attack: &definition,
 	}}
 	require.NoError(t, attachEffects(&attachEffectsInput{
-		Encounter: enc, Member: "alice", Actor: sheet, Offers: offers,
+		Encounter: enc, Member: "alice", Actor: sheet, Offers: offers, Game: status.RulebookGame(),
 	}), "an unobserved candidate is not an error")
 
 	declaration := offers[0].declaration
-	sneakID := refs.Conditions.SneakAttack().String()
-	require.Len(t, declaration.Effects, 1)
-	require.Equal(t, sneakID, declaration.Effects[0].ID)
-	require.Equal(t, EffectDepends, declaration.Effects[0].State)
+	require.Len(t, declaration.StatusRows, 1)
+	sneak := declaration.StatusRows[0]
+	require.Equal(t, "alice", sneak.Holder)
+	require.Equal(t, status.RefOf(refs.Statuses.SneakAttack().ID).String(), sneak.Ref)
+	require.Equal(t, "Sneak Attack", sneak.Title)
+	require.Equal(t, EffectDepends, sneak.State)
+	require.Equal(t, "+1d6", sneak.Does)
+	require.Equal(t, "Depends on whether the attack has advantage", sneak.Why)
 
 	require.Len(t, declaration.Candidates, 2, "the unobserved candidate is never dropped")
 	absent := declaration.Candidates[1]
 	require.Equal(t, "goblin-2", absent.Member)
-	require.Equal(t, []TargetEffect{{
-		ID: sneakID, State: EffectDepends,
-		Reason: "Needs advantage or another enemy of the target within 5 feet",
-	}}, absent.Effects, "what the actor cannot see stays unresolved, never negative")
+	require.Empty(t, absent.StatusRows,
+		"what the actor cannot see stays unresolved, never negative: it reads as the declaration's depending row")
 }

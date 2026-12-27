@@ -94,7 +94,7 @@ func walkWorld(t *testing.T) *encounter.Encounter {
 			Sheets:        encStandStill{},
 			Sight:         encStatedSight{},
 			Equipment:     encNoHandsObserved{},
-			Conditions:    encNoHandsObserved{},
+			HeldStatuses:  encNoHandsObserved{},
 			Initiative:    walkOrderAsGiven{},
 			Driver:        passDriver{},
 			Participation: walkEveryoneStanding{},

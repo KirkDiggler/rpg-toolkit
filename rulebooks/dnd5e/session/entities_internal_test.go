@@ -5,7 +5,6 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -13,9 +12,10 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // TestProjectCharacterFoldsFromTheRecord is the last of three generations of
@@ -39,13 +39,6 @@ import (
 // 15 is what the chain folds to — 10 base + 3 DEX + 2 WIS, Unarmored Defense
 // for a monk — and there is no stored scalar for a projection to fall back to.
 func TestProjectCharacterFoldsFromTheRecord(t *testing.T) {
-	ud := conditions.NewUnarmoredDefenseCondition(conditions.UnarmoredDefenseInput{
-		MemberID: "unattached", Type: conditions.UnarmoredDefenseMonk,
-		Source: "dnd5e:classes:monk",
-	})
-	raw, err := ud.ToJSON()
-	require.NoError(t, err)
-
 	record := &character.Data{
 		ID: "unattached", PlayerID: "p1", Name: "Unattached Monk",
 		Level: 1, ProficiencyBonus: 2,
@@ -56,15 +49,18 @@ func TestProjectCharacterFoldsFromTheRecord(t *testing.T) {
 		},
 		HitPoints: 9, MaxHitPoints: 9,
 		EquipmentSlots: character.EquipmentSlots{},
-		Conditions:     []json.RawMessage{raw},
+		Statuses: []status.Data{{ID: refs.Statuses.UnarmoredDefense().ID,
+			With: map[string]any{"mod": "wis_mod", "with_shield": "no", status.FromHole: "ref:dnd5e:classes:monk"}}},
 	}
 
-	projected, err := projectCharacter(context.Background(), "unattached", record)
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
+	require.NoError(t, err)
+	projected, err := projectCharacter(context.Background(), "unattached", record, game)
 	require.NoError(t, err)
 
 	state := characterStateFrom(projected)
 	require.Equal(t, 15, state.ArmorClass,
-		"10 base + 3 DEX + 2 WIS: resolution folded the condition in")
+		"10 base + 3 DEX + 2 WIS: resolution folded the status in")
 
 	require.Equal(t, 30, state.Speed,
 		"and Speed came off the loaded sheet — it is on no record, so echoing bytes cannot produce it")
@@ -80,7 +76,7 @@ func TestProjectCharacterFoldsFromTheRecord(t *testing.T) {
 // with itself.
 func TestProjectCharacterRefusesARecordItCannotUse(t *testing.T) {
 	t.Run("no record at all", func(t *testing.T) {
-		projected, err := projectCharacter(context.Background(), "hero", nil)
+		projected, err := projectCharacter(context.Background(), "hero", nil, nil)
 
 		require.ErrorIs(t, err, ErrBadCharacter)
 		require.Nil(t, projected)
@@ -89,7 +85,7 @@ func TestProjectCharacterRefusesARecordItCannotUse(t *testing.T) {
 	t.Run("a record resolution refuses", func(t *testing.T) {
 		// No ID: the entry validates its participant, and a sheet with no ID
 		// cannot be read back out of the cast it was just put into.
-		projected, err := projectCharacter(context.Background(), "hero", &character.Data{})
+		projected, err := projectCharacter(context.Background(), "hero", &character.Data{}, nil)
 
 		require.ErrorIs(t, err, ErrBadCharacter)
 		require.Nil(t, projected)

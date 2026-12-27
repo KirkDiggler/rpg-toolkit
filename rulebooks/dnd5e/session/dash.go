@@ -69,23 +69,26 @@ func (s strikerSeam) Dash(ctx context.Context, enc *encounter.Encounter, member 
 		return fmt.Errorf("dash: %w", err)
 	}
 
-	machine, err := resolution.NewActivation(&resolution.ActivationInput{
+	machine, err := s.m.newActivation(s.scope, &resolution.ActivationInput{
 		MemberID: string(member),
 		Ability:  refs.CombatAbilities.Dash(),
 		Driven:   true,
 		Roller:   &diceSeam{roller: s.m.dice},
+		// The link what it gives is held under (activate.go); a Dash's
+		// movement is the turn economy's and is not given under it.
+		ApplicationID: activationApplicationID(s.scope.session, refs.CombatAbilities.Dash().ID, member),
 	})
 	if err != nil {
 		return fmt.Errorf("dash: %w", translateResolution(err))
 	}
 
 	// THE VERB'S OWN ENCOUNTER, lent, mid-verb (rpg-project#753, T12).
-	out, err := resolution.Resolve(ctx, s.m.resolutionInput(ctx, s.scope, resolutionAsk{
+	out, err := s.m.resolve(ctx, s.scope, resolutionAsk{
 		Live:         enc,
 		Participants: cast,
 		Machine:      machine,
 		Cost:         &resolution.Cost{PayerID: string(member), Profile: price.Cost},
-	}))
+	})
 	if err != nil {
 		return fmt.Errorf("dash: %w", translateResolution(err))
 	}

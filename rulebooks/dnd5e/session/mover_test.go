@@ -10,11 +10,12 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -41,7 +42,7 @@ func (s *MoverSeamSuite) SetupTest() {
 
 // managerWith builds this suite's manager over one turn driver.
 func (s *MoverSeamSuite) managerWith(driver session.TurnDriver) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: driver,
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -76,12 +77,9 @@ func (s *MoverSeamSuite) inCombat(id string, reactions int) {
 // the sheet so this scene is about the walk rather than about how the condition
 // got there.
 func (s *MoverSeamSuite) disengaging(id string) {
-	blob, err := conditions.NewDisengagingCondition(id).ToJSON()
-	s.Require().NoError(err)
-
 	stored, err := s.characters.GetCharacter(context.Background(), id)
 	s.Require().NoError(err)
-	stored.Conditions = append(stored.Conditions, blob)
+	stored.Statuses = append(stored.Statuses, session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Disengaging().ID, With: map[string]any{status.GiverHole: id}})...)
 	s.Require().NoError(s.characters.SaveCharacter(context.Background(), stored))
 }
 
@@ -107,8 +105,9 @@ type reactedBeat struct {
 	Actor    string   `json:"actor"`
 	Targets  []string `json:"targets"`
 	Reaction *struct {
-		Ref  string `json:"ref"`
-		Name string `json:"name"`
+		Ref    string `json:"ref"`
+		Name   string `json:"name"`
+		Origin string `json:"origin"`
 	} `json:"reaction"`
 }
 
@@ -133,8 +132,9 @@ func (s *MoverSeamSuite) reactionBeats(mgr *session.Manager, member string) []re
 	return out
 }
 
-// oaRef is the one reaction a step can provoke today.
-func oaRef() string { return refs.Conditions.OpportunityAttack().String() }
+// oaStatusRef is the opportunity attack as statuses name it, by its status
+// ref: how a live run offers and tells it.
+func oaStatusRef() string { return status.RefOf(refs.Statuses.OpportunityAttack().ID).String() }
 
 // duel starts the standard scene: one fighter and one skeleton standing next to
 // each other in an open tomb, in a fight, with the fighter holding a reaction.
@@ -147,6 +147,7 @@ func (s *MoverSeamSuite) duel(mgr *session.Manager, fighterAt, skeletonAt spatia
 		monsterAt("skel-1", refs.Monsters.Skeleton().String(), int(at.X), int(at.Y)),
 	}
 	launched := launchScene(s.T(), mgr, sc)
+	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
 	s.Require().NotEmpty(launched.Formed, "adjacent and in sight starts the fight")
 	// After the launch: its first-admission rest would refill what this sets.
 	s.inCombat("fighter", reactions)
@@ -191,7 +192,7 @@ func (s *MoverSeamSuite) TestAMonsterLeavingTheFightersReachAsksTheFighter() {
 	}
 	s.Require().NotNil(asked, "the fighter is asked whether she swings")
 	s.Require().NotNil(asked.Reaction)
-	s.Equal(oaRef(), asked.Reaction.Ref)
+	s.Equal(status.RefOf(refs.Statuses.OpportunityAttack().ID).String(), asked.Reaction.Ref)
 	s.Equal([]session.TargetCandidate{{Member: "skel-1", Available: true}}, asked.Candidates)
 
 	where, err := mgr.Where(ctx, &session.WhereInput{Session: "sess", Member: "skel-1"})
@@ -237,7 +238,7 @@ func (s *MoverSeamSuite) TestANimbleGoblinLeavingTheFightersReachAsksNobody() {
 			var body activatedBeat
 			beat.decode(s.T(), &body)
 			s.Equal("gob-1", body.Actor)
-			s.Equal(refs.MonsterTraits.NimbleEscape().String(), body.Ability.Ref)
+			s.Equal(status.RefOf(refs.Statuses.NimbleEscape().ID).String(), body.Ability.Ref, "told by its status ref")
 			s.Equal("Nimble Escape", body.Ability.Name)
 			s.Empty(body.Target)
 		case encounter.BeatMoved:
@@ -263,6 +264,7 @@ func (s *MoverSeamSuite) nimbleRetreat() *session.Manager {
 		monsterAt("gob-1", refs.Monsters.Goblin().String(), int(at.X), int(at.Y)),
 	}
 	launched := launchScene(s.T(), mgr, sc)
+	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
 	s.Require().NotEmpty(launched.Formed, "adjacent and in sight starts the fight")
 	s.inCombat("fighter", 1)
 
@@ -297,15 +299,13 @@ func (s *MoverSeamSuite) TestANimbleGoblinStopsDisengagingAtItsTurnEnd() {
 		if stored.NPCs[i].ID != "gob-1" {
 			continue
 		}
-		addresses, err := conditions.HeldAddresses("gob-1", stored.NPCs[i].Conditions)
-		s.Require().NoError(err)
-		for _, address := range addresses {
-			held = append(held, address.ConditionRef)
+		for _, d := range stored.NPCs[i].Statuses {
+			held = append(held, d.ID)
 		}
 	}
-	s.Contains(held, refs.MonsterTraits.NimbleEscape().String(), "the trait stays on the stat block")
-	s.Contains(held, oaRef(), "and so do its free reactions")
-	s.NotContains(held, refs.Conditions.Disengaging().String(), "Disengaging ended with its turn")
+	s.Contains(held, refs.Statuses.NimbleEscape().ID, "the trait stays on the stat block")
+	s.Contains(held, refs.Statuses.OpportunityAttack().ID, "and so do its free reactions")
+	s.NotContains(held, refs.Statuses.Disengaging().ID, "Disengaging ended with its turn")
 }
 
 // TestTheFighterLeavingAMonstersReachTakesTheBite is the same rule read from
@@ -327,7 +327,7 @@ func (s *MoverSeamSuite) TestTheFighterLeavingAMonstersReachTakesTheBite() {
 	s.Require().Len(beats, 1)
 	s.Equal("skel-1", beats[0].Actor, "the skeleton swings")
 	s.Equal([]string{"fighter"}, beats[0].Targets)
-	s.Equal(oaRef(), beats[0].Reaction.Ref)
+	s.Equal(status.RefOf(refs.Statuses.OpportunityAttack().ID).String(), beats[0].Reaction.Ref)
 }
 
 // TestADisengagingMoverProvokesNothing proves the design's claim that Disengage
@@ -362,6 +362,7 @@ func (s *MoverSeamSuite) TestAnAlliedReactorDoesNotSwing() {
 	sc := tombRoom(12, 6)
 	sc.Party = []sceneSeat{seatAt("fighter", 2, 0), seatAt("ally", 3, 0)}
 	launchScene(s.T(), mgr, sc)
+	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
 	s.inCombat("ally", 1)
 
 	// Free roam: two players and no monster, so no fight forms and no

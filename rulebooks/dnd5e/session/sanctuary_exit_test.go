@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // TestAWardEndsWithTheClericWhoLeft: in this build Sanctuary is the cleric's
@@ -53,21 +54,21 @@ func (s *CastSuite) TestAWardEndsWithTheClericWhoLeft() {
 	exited[0].decode(s.T(), &body)
 	var offWarded []string
 	for _, removed := range body.Ended {
-		if removed.Kind == encounter.ResultConditionRemoved && removed.Target == "warded" {
+		if removed.Kind == encounter.ResultStatusEnded && removed.Target == "warded" {
 			offWarded = append(offWarded, removed.Ref)
 		}
 	}
 	s.NotEmpty(offWarded, "the ward came off the fighter, told on the exit beat")
 	stored, err := s.characters.GetCharacter(ctx, "warded")
 	s.Require().NoError(err)
-	for _, raw := range stored.Conditions {
+	for _, held := range stored.Statuses {
 		for _, ref := range offWarded {
-			s.NotContains(string(raw), `"`+ref+`"`, "the stored sheet no longer carries the ward")
+			s.NotEqual(status.RefOf(held.ID).String(), ref, "the stored sheet no longer carries the ward")
 		}
 	}
 
 	// From here the skeleton swings at the fighter, who is no longer warded.
-	s.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: s.dice, TurnDriver: swingsAt{target: "warded"},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})

@@ -12,7 +12,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -36,7 +35,7 @@ func receiverLine(id, to string) encounter.Option {
 		ID: id, Say: "Let us through.",
 		Success: []encounter.Answer{{Weight: 1, Say: "Stay right there, all of you."}},
 		Grants: []encounter.RowGrant{{Row: 0, Consequence: encounter.Consequence{
-			ApplyStatus: &encounter.StatusGrant{ID: "held", Status: json.RawMessage(heldStatus), To: to},
+			ApplyStatus: &encounter.StatusGrant{ID: "held", To: to},
 		}}},
 	}
 }
@@ -81,13 +80,14 @@ func TestPartyStatusSuite(t *testing.T) { suite.Run(t, new(PartyStatusSuite)) }
 func (s *PartyStatusSuite) SetupTest() {
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"), armedFighter("carol"))
 	s.encounters, s.sessions = newFakeEncounters(), newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
 	launched := launchScene(s.T(), s.mgr, partyKitchen())
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	s.Require().Empty(launched.Formed, "nobody hostile is in sight at the start")
 }
 
@@ -107,31 +107,14 @@ func (s *PartyStatusSuite) say(option string) error {
 
 // held counts the Held rows on who's saved sheet, as the host reads it.
 func (s *PartyStatusSuite) held(who string) int {
-	return heldRowsOf(s.T(), s.characters, who)
+	return heldRowsOf(s.T(), s.mgr, "sess", s.characters, who)
 }
 
 // heldRowsOf counts the Held rows a saved sheet shows: one status is one row.
-func heldRowsOf(t *testing.T, characters *fakeCharacters, who string) int {
+func heldRowsOf(t *testing.T, mgr *session.Manager, run string, characters *fakeCharacters, who string) int {
 	t.Helper()
-	stored, err := characters.GetCharacter(context.Background(), who)
-	if err != nil {
-		t.Fatalf("reading %s: %v", who, err)
-	}
-	loaded, err := character.Load(context.Background(), stored)
-	if err != nil {
-		t.Fatalf("loading %s: %v", who, err)
-	}
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	if err != nil {
-		t.Fatalf("viewing %s: %v", who, err)
-	}
-	n := 0
-	for _, condition := range view.View.Conditions {
-		if condition.Name == "Held" {
-			n++
-		}
-	}
-	return n
+	held := heldOf(t, mgr, run, who)
+	return titled(held.Rows, "Held")
 }
 
 // Catches a receiver dropped, given twice, or given out of sight.
@@ -227,15 +210,16 @@ func (s *PartyStatusSuite) TestAnOldSavedGameIsRefusedPlainly() {
 func TestAPartyHoldOnAFencedStoreIsAllOrNothing(t *testing.T) {
 	store := newFencedStore()
 	store.chars = newFakeCharacters(armedFighter("alice"), armedFighter("bob"), armedFighter("carol"))
-	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: store.seats,
+	liveSessions := storeSessions{store: store}
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: store.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{},
-		TurnDriver: session.Pass{}, Sessions: storeSessions{store: store}, Encounters: store, Characters: store.chars,
+		TurnDriver: session.Pass{}, Sessions: liveSessions, Encounters: store, Characters: store.chars,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	launchScene(t, mgr, partyKitchen())
+	lookAgainLive(t, mgr, store.chars, store.sessions, "sess")
 	stored, err := store.sessions.GetSession(context.Background(), "sess")
 	if err != nil {
 		t.Fatal(err)
@@ -253,7 +237,7 @@ func TestAPartyHoldOnAFencedStoreIsAllOrNothing(t *testing.T) {
 	if store.fencedSaves != landed {
 		t.Fatalf("a fenced save landed: %d, was %d", store.fencedSaves, landed)
 	}
-	if n := heldRowsOf(t, store.chars, "alice"); n != 0 {
+	if n := heldRowsOf(t, mgr, "sess", store.chars, "alice"); n != 0 {
 		t.Fatalf("alice is held %d times; nothing of the line may be kept", n)
 	}
 }

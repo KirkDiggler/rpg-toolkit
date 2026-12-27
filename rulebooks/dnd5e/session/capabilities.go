@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"errors"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
@@ -47,7 +48,7 @@ func (m *Manager) writeCapabilities(ctx context.Context, scope *writeScope) enco
 		Participation: scope.standing,
 		Sight:         sheetsBeside(scope.standing),
 		Equipment:     equipmentBeside(scope.standing),
-		Conditions:    equipmentBeside(scope.standing),
+		HeldStatuses:  equipmentBeside(scope.standing),
 		Sheets:        sheetsBeside(scope.standing),
 		Driver:        m.compelledDriverFor(ctx, scope),
 		Roller:        m.encounterDice(),
@@ -83,7 +84,7 @@ func (m *Manager) readCapabilities(standing standingSeam, driver encounter.Drive
 		Participation: standing,
 		Sight:         sheetsBeside(standing),
 		Equipment:     equipmentBeside(standing),
-		Conditions:    equipmentBeside(standing),
+		HeldStatuses:  equipmentBeside(standing),
 		Sheets:        sheetsBeside(standing),
 		Driver:        driver,
 		CheckResolver: encounter.RefusingCheckResolver{},
@@ -105,6 +106,46 @@ type resolutionAsk struct {
 	Machine      resolution.Machine
 	// Cost is nil for a free action, which is the common case.
 	Cost *resolution.Cost
+	// NotHandedIn are the holders the door affirms it cannot hand in
+	// ([resolution.Input.NotHandedIn], from [reachOf]): the sheetless
+	// monsters the boundary passed over. Nil at every other door.
+	NotHandedIn []resolution.HolderNotHandedIn
+}
+
+// gameInput is [Manager.resolutionInput] carrying the verb's game of
+// statuses ([writeScope.game]), as every resolution entry the verbs make
+// takes it. Errors: the game cannot be built ([gameOf]).
+func (m *Manager) gameInput(ctx context.Context, scope *writeScope, ask resolutionAsk) (*resolution.Input, error) {
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
+	in := m.resolutionInput(ctx, scope, ask)
+	in.Game = game
+
+	return in, nil
+}
+
+// resolve is [resolution.Resolve] over [Manager.gameInput]. What the call
+// settled, the acts its held statuses asked for included, is the verb's
+// landing's ([Manager.land]). Errors: the game cannot be built, or
+// resolution's own.
+func (m *Manager) resolve(ctx context.Context, scope *writeScope, ask resolutionAsk) (*resolution.Output, error) {
+	in, err := m.gameInput(ctx, scope, ask)
+	if err != nil {
+		return nil, err
+	}
+
+	// A PAYMENT A HELD STATUS REFUSES (resolution.ErrCannotAct, wrapped in
+	// ErrCannotPay) is told as the legacy path tells it: the payer and what
+	// holds it, by the names the rulebook answers for its statuses.
+	out, err := resolution.Resolve(ctx, in)
+	if err != nil && ask.Cost != nil && errors.Is(err, resolution.ErrCannotAct) {
+		if reads, ok := castHeldReads(ctx, scope, ask.Participants, ask.Cost.PayerID); ok {
+			return nil, &CannotActError{Member: ask.Cost.PayerID, HeldBy: reads.cannotAct}
+		}
+	}
+	return out, err
 }
 
 // resolutionInput is the only constructor of [resolution.Input] in this
@@ -130,5 +171,8 @@ func (m *Manager) resolutionInput(ctx context.Context, scope *writeScope, ask re
 		// provider rides anyway, so a load there would never fall back to
 		// the process default behind an injected one (rpg-project#879 S5).
 		Sites: m.sites,
+		// Every standing place, as every sheet (rpg-project#1932).
+		Places:      placesOf(scope.data),
+		NotHandedIn: ask.NotHandedIn,
 	}
 }

@@ -71,12 +71,13 @@ func newUsesScene(t *testing.T, compiled dungeonspec.Compiled) *usesScene {
 	acts := &actCapture{}
 	l := &lieutenantScene{t: t, sessions: newFakeSessions(), enc: newFakeEncounters()}
 	var err error
-	l.mgr, err = session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: acts, Seats: newFakeSeats(),
+	characters := newFakeCharacters(fighter)
+	l.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &secondWindDice{},
-		TurnDriver: session.Driver(), Sessions: l.sessions, Encounters: l.enc, Characters: newFakeCharacters(fighter),
+		TurnDriver: session.Driver(), Sessions: l.sessions, Encounters: l.enc, Characters: characters,
 	})
 	require.NoError(t, err)
-	_, err = l.mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(l.mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
 	require.NoError(t, err)
 	turn, err := l.mgr.Turn(context.Background(), &session.TurnInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
@@ -276,7 +277,7 @@ func refusalMessage(word string, t *testing.T) string {
 func TestTheContentCheckRefusesARowWhoseWordIsNoAbility(t *testing.T) {
 	check := func(raw []byte) *session.CheckContentOutput {
 		compiled := compileSite(t, raw)
-		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+		out, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 		require.NoError(t, err)
 		return out
 	}
@@ -338,7 +339,7 @@ func TestARowForAnAbilityItsCreatureLacksIsNotRefusedAndNeverOffered(t *testing.
 	older = strings.Replace(older, lets, "", 1)
 
 	compiled := compileSite(t, []byte(older))
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Empty(t, checked.Activations)
 	require.Empty(t, checked.Refusals)

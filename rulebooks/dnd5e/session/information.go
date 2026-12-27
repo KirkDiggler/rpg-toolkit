@@ -9,8 +9,8 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Action information: what a declaration IS, for the card a player reads
@@ -125,11 +125,38 @@ func describedInformation(definition *combatActions.Definition) (ActionInformati
 	if err != nil {
 		return ActionInformation{}, fmt.Errorf("%w: %v", ErrBadInformation, err)
 	}
-	details, err := renderFacts(described.Facts)
+	details, err := renderFacts(described.Facts, statusesGiven(definition))
 	if err != nil {
 		return ActionInformation{}, err
 	}
 	return ActionInformation{Description: described.Description, Details: details}, nil
+}
+
+// rulebookStatuses is every rulebook status by its id ([status.Rulebook]):
+// what a cast row names a given status by, its title and its detail.
+func rulebookStatuses() map[string]status.Status {
+	out := map[string]status.Status{}
+	for _, st := range status.Rulebook() {
+		out[st.Name] = st
+	}
+	return out
+}
+
+// statusesGiven is, by cast effect in the definition's order (the order
+// [combatActions.Describe] states their facts in), the id of the status the
+// effect gives, or "" for one that gives none; nil for a definition that is
+// not a cast.
+func statusesGiven(definition *combatActions.Definition) []string {
+	if definition == nil || definition.Cast == nil {
+		return nil
+	}
+	out := make([]string, len(definition.Cast.Effects))
+	for i, effect := range definition.Cast.Effects {
+		if effect.Status != nil {
+			out[i] = effect.Status.ID
+		}
+	}
+	return out
 }
 
 // renderFacts renders typed base facts into rows, in this fixed order: base
@@ -138,7 +165,12 @@ func describedInformation(definition *combatActions.Definition) (ActionInformati
 // range is what the player reads), the cast's range, targets, area,
 // concentration. An enum value this renderer has no word for fails closed
 // rather than rendering a guess.
-func renderFacts(facts combatActions.BaseFacts) ([]ActionInformationDetail, error) {
+//
+// given is, by effect, the id of the status a cast effect gives, or "" for
+// one that gives none ([statusesGiven]): an effect is named by the
+// rulebook's title and detail for its status ([rulebookStatuses]), and one
+// giving none is refused ([ErrUnknownContent]).
+func renderFacts(facts combatActions.BaseFacts, given []string) ([]ActionInformationDetail, error) {
 	var rows []ActionInformationDetail
 	add := func(label, value string) {
 		rows = append(rows, ActionInformationDetail{Label: label, Value: value})
@@ -169,19 +201,30 @@ func renderFacts(facts combatActions.BaseFacts) ([]ActionInformationDetail, erro
 		add("Save", save)
 	}
 	if cast != nil {
-		for _, effect := range cast.Effects {
-			display, known := conditions.DisplayFor(effect.Ref)
+		statuses := rulebookStatuses()
+		for i, effect := range cast.Effects {
+			// An effect is named by the rulebook's title and detail for the
+			// status it gives; one that gives none has no words to name it
+			// by, and fails closed.
+			if i >= len(given) || given[i] == "" {
+				return nil, fmt.Errorf("%w: cast effect %d gives no status", ErrUnknownContent, i)
+			}
+			st, known := statuses[given[i]]
 			if !known {
-				return nil, fmt.Errorf("%w: applied condition %s has no display catalogue entry",
-					ErrUnknownContent, effect.Ref.String())
+				return nil, fmt.Errorf("%w: given status %q is not a rulebook status",
+					ErrUnknownContent, given[i])
+			}
+			name, detail := st.Title, st.Detail
+			if name == "" {
+				name = st.Name
 			}
 			label, err := effectLabel(effect)
 			if err != nil {
 				return nil, err
 			}
-			add(label, display.Name)
-			if display.Detail != "" {
-				add(display.Name, display.Detail)
+			add(label, name)
+			if detail != "" {
+				add(name, detail)
 			}
 		}
 		if cast.Healing != nil {
@@ -211,7 +254,7 @@ func renderFacts(facts combatActions.BaseFacts) ([]ActionInformationDetail, erro
 		}
 		add("Area", area)
 	}
-	if cast.Maintenance.Concentration {
+	if cast.Concentration {
 		add("Concentration", "Required")
 	}
 	return rows, nil

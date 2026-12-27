@@ -20,20 +20,23 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/intel"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// inspiredRow is a real Bardic Inspiration die for a member, as a sheet holds it.
-func inspiredRow(t *testing.T, member string) []byte {
-	t.Helper()
-	raw, err := conditions.NewInspiredCondition(member, "bard-1", conditions.InspiredDie).ToJSON()
-	require.NoError(t, err)
-	return raw
+// inspiredStatus is a real Bardic Inspiration die for a member, as a sheet
+// holds it on statuses: the inspired status, given by bard-1.
+func inspiredStatus() []status.Data {
+	return session.GivenStatusesForTest(classes.StatusRef{
+		ID:   refs.Statuses.Inspired().ID,
+		With: map[string]any{status.GiverHole: "bard-1", "die": "1d6"},
+	})
 }
 
 func affordedRows(t *testing.T, mgr *session.Manager, member string) map[session.Verb]session.Declaration {
@@ -117,10 +120,11 @@ func newGiveScene(t *testing.T, rolls []int) *giveScene {
 	s.manager()
 	compiled, err := dungeonspec.Load([]byte(givenSiteText(t)))
 	require.NoError(t, err)
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "gift-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, s.repo.fakeCharacters, s.sess, "sess")
 	return s
 }
 
@@ -128,8 +132,7 @@ func newGiveScene(t *testing.T, rolls []int) *giveScene {
 // restart over the same saved world.
 func (s *giveScene) manager() {
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.repo,
 	})
@@ -291,22 +294,23 @@ func TestASiteGivingAnUnknownCoinUnitDoesNotLaunch(t *testing.T) {
 	text := givenSiteText(t, "give:\n              - { coins: 5 gp, to: speaker }\n      # A list", "give:\n              - { coins: 5 zz, to: speaker }\n      # A list")
 	compiled, err := dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the encounter checks the shape only")
-	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	characters := newFakeCharacters(talkingFighter("alice"))
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{},
-		TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
-		Characters: newFakeCharacters(talkingFighter("alice")),
+		TurnDriver: session.Pass{}, Sessions: sessions, Encounters: newFakeEncounters(),
+		Characters: characters,
 	})
 	require.NoError(t, err)
 
-	_, err = mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "gift-site", Dungeon: &compiled, Party: []string{"alice"},
 	})
 
 	require.ErrorIs(t, err, session.ErrUnknownContent)
 	require.Contains(t, err.Error(), `"ask-pay"`, "names the line")
 	require.Contains(t, err.Error(), `5 zz`, "and the amount")
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Len(t, checked.Coins, 1)
 }
@@ -327,7 +331,7 @@ func TestAPropsOptionGivesAKey(t *testing.T) {
 func TestAGiveOfAWaitingCheckLandsWhenTheVerdictLands(t *testing.T) {
 	s := newGiveScene(t, []int{3, 1})
 	sheet := s.stored("alice")
-	sheet.Conditions = append(sheet.Conditions, inspiredRow(t, "alice"))
+	sheet.Statuses = append(sheet.Statuses, inspiredStatus()...)
 	require.NoError(t, s.chars.SaveCharacter(context.Background(), sheet))
 	before := s.coins("alice")
 
@@ -347,7 +351,7 @@ func TestAGiveOfAWaitingCheckLandsWhenTheVerdictLands(t *testing.T) {
 func TestAKeptRollThatMissesGivesNothing(t *testing.T) {
 	s := newGiveScene(t, []int{3, 1})
 	sheet := s.stored("alice")
-	sheet.Conditions = append(sheet.Conditions, inspiredRow(t, "alice"))
+	sheet.Statuses = append(sheet.Statuses, inspiredStatus()...)
 	require.NoError(t, s.chars.SaveCharacter(context.Background(), sheet))
 
 	require.NoError(t, s.search("alice"))

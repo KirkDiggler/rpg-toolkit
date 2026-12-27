@@ -77,7 +77,7 @@ const (
 	// faction's temperament deal.
 	FamilyTableAnswer Family = "table_answer"
 	// FamilyState is a change of standing an act caused: a fall, a stance, a
-	// concentration ended, a condition lifted, experience paid.
+	// concentration ended, a status ended, experience paid.
 	FamilyState Family = "state"
 	// FamilyPerception is what one observer newly perceived. It is folded
 	// from that observer's own entries only.
@@ -101,8 +101,8 @@ type Act struct {
 	// the resume point: [Manager.Acts] after it returns what follows.
 	//
 	// ACTS SHARING AN ID ARE ONE DELIVERY UNIT. One record entry can fold
-	// into several acts — a rest and the concentrations and conditions it
-	// ended, a departure or an ending and the conditions it lifted — and
+	// into several acts — a rest and the concentrations and statuses it
+	// ended, a departure or an ending and the statuses it ended — and
 	// each carries that entry's id. They are always adjacent, a transport
 	// never splits them, and resuming after the id skips them all. A broker
 	// closes a lagging subscriber, and a paged read ends a page, only

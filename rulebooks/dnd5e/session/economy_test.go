@@ -96,7 +96,7 @@ func aFight(
 	scripted := append(slices.Repeat([]int{1}, initiativeRolls), rolls...)
 	roller := &sequenceDice{rolls: scripted}
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: roller, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: characters,
 	})
@@ -113,7 +113,7 @@ func aFight(
 	})
 
 	ctx := context.Background()
-	launched, err := mgr.Launch(ctx, in)
+	launched, err := hostLaunch(mgr, ctx, in)
 	if err != nil {
 		t.Fatalf("launching the scene: %v", err)
 	}
@@ -123,6 +123,14 @@ func aFight(
 	// The swings get exactly the dice the caller scripted, whatever the
 	// launch's initiative drew.
 	roller.next = initiativeRolls
+	allOnStatuses(characters, sessions, "sess")
+	// A re-look at both, so each sighting is of the sheets as stripped.
+	if _, err := mgr.Recheck(ctx, &session.RecheckInput{Session: "sess", Members: []string{alice.ID, "skeleton"}}); err != nil {
+		t.Fatalf("looking again after the sheets are stripped: %v", err)
+	}
+	if _, err := mgr.HeldForTest(ctx, "sess", alice.ID); err != nil {
+		t.Fatalf("precondition: %s is read from her statuses (err %v)", alice.ID, err)
+	}
 
 	turn, err := mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: alice.ID})
 	if err != nil {

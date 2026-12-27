@@ -63,6 +63,7 @@ func withHitDice(data *character.Data, n int) *character.Data {
 func (s *EquipSuite) start(world scene, seated bool, dice session.Roller) {
 	s.open(dice)
 	launchScene(s.T(), s.mgr, world)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	s.settle(seated)
 }
 
@@ -70,6 +71,7 @@ func (s *EquipSuite) start(world scene, seated bool, dice session.Roller) {
 func (s *EquipSuite) startDuel(seated bool, dice session.Roller) {
 	s.open(dice)
 	launchDuel(s.T(), s.mgr, s.encounters)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	s.settle(seated)
 }
 
@@ -78,7 +80,7 @@ func (s *EquipSuite) open(dice session.Roller) {
 	s.characters = newFakeCharacters(quickFighter("alice"), quickFighter("bob"))
 	s.seats = newFakeSeats()
 	s.stream = &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream, Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: s.seats, CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
 	})

@@ -36,7 +36,7 @@ func twoGatesWorld() scene {
 func (s *waitingCheckBase) aliceWorksTheGate() {
 	s.characters = newFakeCharacters(deftCharacter("alice", 10), deftCharacter("bob", 10))
 	s.dice = &sequenceDice{rolls: []int{10, 10, 10, 10, 10, 10}}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: s.dice, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
@@ -44,6 +44,7 @@ func (s *waitingCheckBase) aliceWorksTheGate() {
 	s.Require().NoError(err)
 	s.mgr = mgr
 	launchScene(s.T(), mgr, twoGatesWorld())
+	s.onStatuses()
 	s.guide("alice")
 	out, err := mgr.Unlock(context.Background(), &session.UnlockInput{Session: "sess", Member: "alice", Door: "gate"})
 	s.Require().NoError(err)

@@ -102,8 +102,10 @@ func (s *AutomaticDiscoverySDKSuite) TestAPrivateChoiceSeedsANewEncounterWithout
 	profiles := newFakeCharacterConfig()
 	profiles.choose("alice", false)
 	encounters := newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
-		Sessions: newFakeSessions(), Encounters: encounters, Characters: testCharacters(),
+	characters := testCharacters()
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
+		Sessions: sessions, Encounters: encounters, Characters: characters,
 		CharacterConfig: profiles, Dice: testDice{},
 		PresentationIDs: testPresentationIDs{}, TurnDriver: session.Pass{},
 	})
@@ -112,6 +114,7 @@ func (s *AutomaticDiscoverySDKSuite) TestAPrivateChoiceSeedsANewEncounterWithout
 	sc.Session = "fresh"
 	sc.Party = []sceneSeat{seatAt("alice", 0, 1)}
 	launchScene(s.T(), mgr, sc)
+	lookAgainLive(s.T(), mgr, characters, sessions, sc.Session)
 	stored, err := encounters.GetEncounter(ctx, "fresh")
 	s.Require().NoError(err)
 	s.Empty(stored.Discovery["alice"].Attempts)
@@ -134,10 +137,10 @@ func (s *AutomaticDiscoverySDKSuite) TestDiscoveryBelongsToTheEncounterNotTheCha
 			ctx := context.Background()
 			profiles := newFakeCharacterConfig()
 			sessions, encounters := newFakeSessions(), newFakeEncounters()
-			cfg := &session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), Sessions: sessions, Encounters: encounters, Characters: testCharacters(),
+			cfg := &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), Sessions: sessions, Encounters: encounters, Characters: testCharacters(),
 				CharacterConfig: profiles, Dice: testDice{},
 				PresentationIDs: testPresentationIDs{}, TurnDriver: session.Pass{}}
-			mgr, err := session.NewManager(cfg)
+			mgr, err := newTestManager(cfg)
 			s.Require().NoError(err)
 			world := discoveryRunWorld(tc.dc)
 			start := func(run string, party ...sceneSeat) {
@@ -146,8 +149,9 @@ func (s *AutomaticDiscoverySDKSuite) TestDiscoveryBelongsToTheEncounterNotTheCha
 				sc.Party = append([]sceneSeat{seatAt("alice", 0, 1)}, party...)
 				in := sceneInput(sc)
 				in.DungeonKey = "same-dungeon"
-				_, startErr := mgr.Launch(ctx, in)
+				_, startErr := hostLaunch(mgr, ctx, in)
 				s.Require().NoError(startErr)
+				lookAgainLive(s.T(), mgr, cfg.Characters.(*fakeCharacters), sessions, run)
 			}
 			approach := func(run string) {
 				_, moveErr := mgr.Move(ctx, &session.MoveInput{Session: run, Member: "alice", Path: []spatial.Position{{X: 1, Y: 1}, {X: 2, Y: 1}}})
@@ -171,7 +175,7 @@ func (s *AutomaticDiscoverySDKSuite) TestDiscoveryBelongsToTheEncounterNotTheCha
 			}
 
 			// A new Manager is a repository reload, not a new playthrough.
-			mgr, err = session.NewManager(cfg)
+			mgr, err = newTestManager(cfg)
 			s.Require().NoError(err)
 			_, err = mgr.Move(ctx, &session.MoveInput{Session: "first", Member: "alice", Path: []spatial.Position{{X: 1, Y: 1}, {X: 0, Y: 1}}})
 			s.Require().NoError(err)
@@ -217,7 +221,7 @@ type sharingRig struct {
 }
 
 func newSharingRig(profiles *characterConfigStore) *sharingRig {
-	return &sharingRig{profiles: profiles, cfg: &session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	return &sharingRig{profiles: profiles, cfg: &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: testCharacters(),
 		CharacterConfig: profiles, Dice: testDice{},
 		PresentationIDs: testPresentationIDs{}, TurnDriver: session.Pass{},
@@ -225,12 +229,13 @@ func newSharingRig(profiles *characterConfigStore) *sharingRig {
 }
 
 func (s *AutomaticDiscoverySDKSuite) launchSharing(rig *sharingRig) *session.Manager {
-	mgr, err := session.NewManager(rig.cfg)
+	mgr, err := newTestManager(rig.cfg)
 	s.Require().NoError(err)
 	sc := discoveryRunWorld(99)
 	sc.Session = sharingRun
 	sc.Party = []sceneSeat{seatAt("alice", 0, 1), seatAt("bob", 2, 4)}
 	launchScene(s.T(), mgr, sc)
+	lookAgainLive(s.T(), mgr, rig.cfg.Characters.(*fakeCharacters), rig.cfg.Sessions.(*fakeSessions), sc.Session)
 	return mgr
 }
 
@@ -239,7 +244,7 @@ func (s *AutomaticDiscoverySDKSuite) launchSharing(rig *sharingRig) *session.Man
 // reader rather than what the previous verb left on the encounter.
 func (s *AutomaticDiscoverySDKSuite) sharingAfterPrepare(rig *sharingRig) bool {
 	ctx := context.Background()
-	mgr, err := session.NewManager(rig.cfg)
+	mgr, err := newTestManager(rig.cfg)
 	s.Require().NoError(err)
 	knowledge, err := mgr.Knowledge(ctx,
 		&session.KnowledgeInput{Session: sharingRun, Member: "alice", Player: sharingPlayer})

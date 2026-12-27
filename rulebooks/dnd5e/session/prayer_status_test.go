@@ -25,7 +25,7 @@ import (
 // Persuasion proficiency. DC 12 therefore needs a d20 of 13 or more. The
 // scripted d20s are 5 (total 4, a miss) and 18 (total 17, a pass).
 
-const prayed = `{"name":"Prayed","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+const prayed = `{"name":"Prayed","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 
 const (
 	prayerLow  = 5
@@ -65,7 +65,7 @@ func TestPrayerStatusSuite(t *testing.T) { suite.Run(t, new(PrayerStatusSuite)) 
 // manager builds a Manager over the suite's own stores, so a second one is a
 // reload of everything saved.
 func (s *PrayerStatusSuite) manager(rolls ...int) *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream, Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &d20Script{faces: rolls},
 		TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -81,7 +81,7 @@ func (s *PrayerStatusSuite) SetupTest() {
 	priest := monsterAt("priest", refs.Monsters.Goblin().String(), 0, 0)
 	priest.Faction = "chapel"
 	priest.Options = []encounter.Option{
-		cookLine("pray", "prayed", prayed),
+		cookLine("pray", "prayed"),
 		{
 			ID: "ask", Say: "Will you vouch for us?",
 			Check:   []encounter.CheckApproach{{Ability: "persuasion", DC: 12}},
@@ -97,6 +97,7 @@ func (s *PrayerStatusSuite) SetupTest() {
 	}}
 	launched := launchScene(s.T(), s.mgr, sc)
 	s.Require().Empty(launched.Formed, "nobody hostile is in sight at the start")
+	lookAgainOnStatuses(s.T(), s.mgr, s.characters, s.sessions, "sess")
 }
 
 func (s *PrayerStatusSuite) say(mgr *session.Manager, option string) *session.SpeakOutput {

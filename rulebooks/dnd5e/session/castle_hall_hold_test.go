@@ -11,7 +11,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -86,7 +85,7 @@ func playHallHold() error {
 	if c.mgr, err = c.newManager(); err != nil {
 		return err
 	}
-	if _, err := c.mgr.Launch(ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: hallHoldParty}); err != nil {
+	if _, err := hostLaunch(c.mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: withWorld(&compiled, castleWorld), Party: hallHoldParty}); err != nil {
 		return fmt.Errorf("launch: %w", err)
 	}
 	guard, err := c.mgr.Where(ctx, &session.WhereInput{Session: "sess", Member: "hall-1"})
@@ -151,25 +150,11 @@ func playHallHold() error {
 // heldRows counts Held among the conditions member's saved sheet shows, as
 // the host reads it: one status is one row, whatever halves it is stored as.
 func (c *freeRoamCastle) heldRows(member string) (int, error) {
-	stored, err := c.characters.GetCharacter(context.Background(), member)
+	held, err := c.mgr.HeldForTest(context.Background(), "sess", member)
 	if err != nil {
 		return 0, err
 	}
-	loaded, err := character.Load(context.Background(), stored)
-	if err != nil {
-		return 0, err
-	}
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	if err != nil {
-		return 0, err
-	}
-	n := 0
-	for _, condition := range view.View.Conditions {
-		if condition.Name == heldName {
-			n++
-		}
-	}
-	return n, nil
+	return titled(held.Rows, heldName), nil
 }
 
 // attackRowFor is member's Attack row id with target among its candidates.

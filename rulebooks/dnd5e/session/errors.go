@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 var (
@@ -57,6 +59,27 @@ var (
 	// somebody's turn — the failure S8's total construction exists to prevent,
 	// now that a driver arrives per verb rather than at NewManager.
 	ErrNoTurnDriver = errors.New("no turn driver for this session")
+
+	// ErrUnlandedAct is returned by a verb whose resolution asked for an act of
+	// a held status that session has no way to carry out: a move a status
+	// directs (a creature driven away from someone), or what a status does when
+	// given ([resolution.WhenGivenDone]) from a giving whose verb does not carry
+	// those acts out. The verb is refused and nothing it did is saved: an act
+	// silently dropped would leave the table wrong with nothing said (a creature
+	// that "simply does not move", words nobody is shown).
+	ErrUnlandedAct = errors.New("a held status asked for an act this game cannot carry out")
+
+	// ErrStatusCannotAnswer is returned by a verb at which a held status's
+	// answer depends on a fact the moment did not carry: an effect's or an
+	// ending's when reading something this event leaves out. The rules
+	// refuse rather than read the fact as false, so nothing was heard,
+	// nothing was taken and nothing changed; the message names the holder,
+	// the status and the fact. Content or wiring being wrong, not a player's
+	// choice: a host reports it as a fault. The translation of record for
+	// the courier's refusal (S2). An Afford row whose ending depends on such
+	// a fact is not this error: it is shown as a "may end" row (state
+	// depends).
+	ErrStatusCannotAnswer = errors.New("a held status cannot answer here")
 
 	// ErrNotFound is what a repository returns when the requested ID does not
 	// exist. Implementations must return an error satisfying errors.Is against
@@ -478,6 +501,18 @@ var (
 	// see ErrNoProp.
 	ErrAlreadyHeld = errors.New("prop is already held")
 
+	// ErrNoWorld is returned when Launch is given no world id
+	// ([LaunchInput.World]): every run plays in a world the host names, whose
+	// list of statuses the host keeps.
+	ErrNoWorld = errors.New("no world id")
+
+	// ErrNotOnWorldList is returned when Launch is given a site naming a
+	// status neither the rulebook nor the world's list has: a site names
+	// statuses without their words (rpg-project#1932), and the host writes
+	// the words into its world's list before launching it. The error names
+	// the world, the status and the first path the site names it at.
+	ErrNotOnWorldList = errors.New("status not on the world's list")
+
 	// ErrNoSessionID is returned when a verb is given an empty session ID.
 	ErrNoSessionID = errors.New("empty session id")
 
@@ -720,10 +755,11 @@ var (
 	// malformed declared action, or a weapon the strike has no semantics for.
 	ErrBadAttack = errors.New("attack cannot be made")
 
-	// ErrConflictingOffers is returned when two of the attacker's conditions
-	// each offer a replacement for the same swing and none was picked. The
-	// offer blocks Attack as unavailable, and naming it as the verb's refusal
-	// lets a caller tell this state from an unreadable sheet.
+	// ErrConflictingOffers is returned when two of the attacker's statuses
+	// each change how the same swing attacks and none was picked (the rules'
+	// [status.ErrUseConflict], wrapped beside it). The offer blocks Attack as
+	// unavailable, and naming it as the verb's refusal lets a caller tell this
+	// state from an unreadable sheet.
 	ErrConflictingOffers = errors.New("competing attack offers for one swing")
 
 	// ErrBadInformation is returned by Afford when an offer's action
@@ -1222,11 +1258,25 @@ type CannotActError struct {
 	Member string
 	// HeldBy names the holds in their sheet's order.
 	HeldBy []string
+	// Unread is why what holds the member could not be read, when it could
+	// not: a sheet whose holds cannot be read cannot act (it fails closed),
+	// and it is told why rather than as a hold it may not be under. Nil
+	// when HeldBy answers.
+	Unread error
 }
 
-// Error is the sentence the acting member is shown.
+// Error is the sentence the acting member is shown: what holds them, or, when
+// that could not be read, why (a status this game does not have,
+// [status.ErrNotInGame], is said so).
 func (e *CannotActError) Error() string {
-	return heldSentence("You", "you", "act", e.HeldBy)
+	switch {
+	case e.Unread == nil:
+		return heldSentence("You", "you", "act", e.HeldBy)
+	case errors.Is(e.Unread, status.ErrNotInGame):
+		return "You hold a status this game does not have; you cannot act."
+	default:
+		return "What holds you cannot be read; you cannot act."
+	}
 }
 
 // Unwrap exposes the refusal's sentinel.

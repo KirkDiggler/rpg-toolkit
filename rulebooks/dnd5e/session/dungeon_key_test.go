@@ -35,9 +35,10 @@ func TestDungeonKeySuite(t *testing.T) { suite.Run(t, new(DungeonKeySuite)) }
 
 func (s *DungeonKeySuite) SetupTest() {
 	s.sessions = newFakeSessions()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	characters := testCharacters()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: s.sessions, Encounters: newFakeEncounters(), Characters: testCharacters(),
+		Sessions: s.sessions, Encounters: newFakeEncounters(), Characters: characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
@@ -51,7 +52,7 @@ func (s *DungeonKeySuite) start(sessionID, dungeon string) {
 	sc.Session = sessionID
 	in := sceneInput(sc)
 	in.DungeonKey = dungeon
-	_, err := s.mgr.Launch(context.Background(), in)
+	_, err := hostLaunch(s.mgr, context.Background(), in)
 	s.Require().NoError(err)
 }
 

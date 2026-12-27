@@ -180,7 +180,13 @@ func (m *Manager) equipUnseated(
 	if err != nil {
 		return nil, err
 	}
-	changed, err := resolution.Equip(ctx, &resolution.EquipInput{Character: record, Slot: slot, ItemID: item})
+	// UNSEATED, the character plays in no run: the game, when statuses are
+	// live, is the rulebook's statuses alone.
+	game, err := m.statusesGame(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := resolution.Equip(ctx, &resolution.EquipInput{Character: record, Slot: slot, ItemID: item, Game: game})
 	if err != nil {
 		return nil, translateResolution(err)
 	}
@@ -228,19 +234,29 @@ func (m *Manager) equipSeated(
 	// EVERYONE THE CHANGE CAN TOUCH IS HANDED IN (rpg-project#989): a member
 	// who keeps a cast up on someone else holds a record that binds to them,
 	// and the change is saved for every sheet it changed, not only this one.
-	others, err := m.othersOf(ctx, scope, sheets, &pendingSheets{}, id, true)
+	others, err := m.othersOf(ctx, scope, sheets, &pendingSheets{}, id)
+	if err != nil {
+		return nil, err
+	}
+	game, err := scope.game()
 	if err != nil {
 		return nil, err
 	}
 	changed, err := resolution.Equip(ctx, &resolution.EquipInput{
-		Character: record, Slot: slot, ItemID: item, Fight: fight, Others: others,
+		Character: record, Slot: slot, ItemID: item, Fight: fight, Others: others, Game: game,
 	})
 	if err != nil {
 		// PriceEquipment puts at most the remaining object interactions in
 		// this profile, plus action slots, and no other currency. The same
 		// readied ledger pays it, so only an action slot can run short.
-		if actor != nil && errors.Is(err, resolution.ErrCannotPay) && rpgerr.GetCode(err) == rpgerr.CodeResourceExhausted {
-			if refusal := wordActShortfall(actor); refusal != nil {
+		// A held status that keeps the payer from acting is refused by the
+		// door itself on the statuses path ([resolution.ErrCannotAct]); it is
+		// told in the session's words, naming what holds the member, as the
+		// spent action slot above is on conditions.
+		cannotAct := errors.Is(err, resolution.ErrCannotAct)
+		exhausted := errors.Is(err, resolution.ErrCannotPay) && rpgerr.GetCode(err) == rpgerr.CodeResourceExhausted
+		if actor != nil && (cannotAct || exhausted) {
+			if refusal := wordActShortfall(actor, game); refusal != nil {
 				return nil, refusal
 			}
 		}
@@ -318,7 +334,7 @@ func (m *Manager) equipTurn(
 	if string(clock.Active) != id {
 		return nil, nil, fmt.Errorf("character %q: %w", id, ErrNotYourTurn)
 	}
-	sheet, err := character.Load(ctx, record)
+	sheet, err := scope.playCharacter(ctx, record)
 	if err != nil {
 		return nil, nil, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
 	}

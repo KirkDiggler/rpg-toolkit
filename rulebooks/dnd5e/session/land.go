@@ -14,12 +14,13 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // This file is the only reader of a resolution output's World,
 // DirtyCharacters, DirtyMonsters, UsedUp, DueStatuses, OpenedAreas, ClosedAreas,
-// ConcentrationChecks, ConcentrationBreaks, Saved, Ended, StatusRoundCountChanges,
-// and NextTurnsAwaited. A verb reads Outcome and Posed to choose what it
+// ConcentrationChecks, ConcentrationBreaks, Saved, Ended and
+// StatusRoundCountChanges. A verb reads Outcome and Posed to choose what it
 // records and which window it poses, and hands the rest to [Manager.land].
 // land_only_test.go holds the helpers below to this file.
 
@@ -31,6 +32,11 @@ type landing struct {
 	// adopts the encounter it lent the resolution ([Manager.adopt]). A Live landing never commits: the encounter
 	// that called the seam is mid-verb, and the calling verb commits.
 	Live *encounter.Encounter
+
+	// Carried names the giving whose when-given acts the verb carries out
+	// itself after its record ([checkActs]); zero for every landing but a
+	// thing's use and a giving's.
+	Carried whenGivenCarried
 	// Record tells the outcome's beats on enc, given the interaction's
 	// concentration, and owns what it tells. Nil records nothing, and then a
 	// landing handed concentration tells it itself ([tellConcentrations]).
@@ -39,6 +45,11 @@ type landing struct {
 	// The window a resume answered was consumed before the resume
 	// ([Manager.answerWindow]), so there is nothing to answer here.
 	Window func(enc *encounter.Encounter) error
+	// ArmGivingAfter arms the giving's own count AFTER the rules' counts are
+	// applied, so a count the rules clear in the same landing (the holding a
+	// giving that starts over replaces) does not take the new one with it.
+	// Nil arms nothing.
+	ArmGivingAfter func(enc *encounter.Encounter) error
 	// ArmGiving sets or clears the giving's own timer before the counts
 	// the rules listed are applied. Nil for landings other than a giving.
 	ArmGiving func(enc *encounter.Encounter) error
@@ -48,6 +59,16 @@ type landing struct {
 	// no record step to tell: they are told after the record step, before
 	// [resolution.Output.Ended], the way an ending is told.
 	Ended []encounter.ActivationResult
+	// RecordTellsEnded is a record step that tells [resolution.Output.Ended]
+	// itself, with its beat and to that beat's audience (an activation's
+	// endings ride its record, [activationInput]), so the landing does not
+	// tell them a second time.
+	RecordTellsEnded bool
+	// DueFrom is what gave the statuses the output says are due
+	// ([resolution.Output.DueStatuses]): the used thing's ref, else the
+	// definition used. Zero for a landing whose output owes none; a due
+	// status given with no origin is refused by the rules (rpg-project#1932).
+	DueFrom status.Origin
 }
 
 // concentration is the interaction's concentration checks and breaks, handed
@@ -114,6 +135,52 @@ func withoutBroken(ended []encounter.ActivationResult, told concentration) []enc
 	})
 }
 
+// bookkeepingRecord reports whether a giving or an ending result is a
+// bookkeeping record's ([status.IsBookkeeping] on a status ref): a keeper's
+// record of a status kept by its giver, or a group's record. Its holder was
+// never under a status by that id, so its giving is no status given and its
+// ending no status ended, and neither is ever told as one.
+func bookkeepingRecord(r encounter.ActivationResult) bool {
+	if (r.Kind != encounter.ResultStatusEnded && r.Kind != encounter.ResultStatusGiven) || r.Address == nil {
+		return false
+	}
+	ref, err := core.ParseString(r.Address.StatusRef)
+	if err != nil || ref.Type != status.RefType {
+		return false
+	}
+	return status.IsBookkeeping(ref.ID)
+}
+
+// withoutBookkeeping is results less every bookkeeping record's giving or
+// ending ([bookkeepingRecord]).
+func withoutBookkeeping(ended []encounter.ActivationResult) []encounter.ActivationResult {
+	if !slices.ContainsFunc(ended, bookkeepingRecord) {
+		return ended
+	}
+	return slices.DeleteFunc(slices.Clone(ended), bookkeepingRecord)
+}
+
+// breaksWithoutBookkeeping is breaks with each break's removals less every
+// bookkeeping record's ([bookkeepingRecord]); the breaks themselves are kept.
+func breaksWithoutBookkeeping(breaks []encounter.ConcentrationBreak) []encounter.ConcentrationBreak {
+	if !slices.ContainsFunc(breaks, func(b encounter.ConcentrationBreak) bool {
+		return slices.ContainsFunc(b.Removed, bookkeepingRecord)
+	}) {
+		return breaks
+	}
+	out := slices.Clone(breaks)
+	for i := range out {
+		out[i].Removed = withoutBookkeeping(out[i].Removed)
+	}
+	return out
+}
+
+// toldConcentration is the concentration a landing tells: its checks, and its
+// breaks less every bookkeeping record ([breaksWithoutBookkeeping]).
+func toldConcentration(checks []encounter.ConcentrationCheck, breaks []encounter.ConcentrationBreak) concentration {
+	return concentration{Checks: checks, Breaks: breaksWithoutBookkeeping(breaks)}
+}
+
 // empty reports that there is no concentration to tell.
 func (c concentration) empty() bool {
 	return len(c.Checks) == 0 && len(c.Breaks) == 0
@@ -156,6 +223,14 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 			ErrInvalidWorld)
 	}
 
+	// 0b. EVERY ACT A HELD STATUS ASKED FOR IS LANDED OR REFUSED, before
+	// anything is written ([checkActs]); the offers taken are told below, by
+	// the one function that tells them ([recordTakes]), where they belong.
+	takes, err := checkActs(l.Carried, out.Acts)
+	if err != nil {
+		return nil, err
+	}
+
 	// 1. Adopt: the encounter the verb lent the resolution is the world the
 	// interaction ran in. A seam's landing adopts nothing, because the
 	// encounter that called it is mid-verb.
@@ -165,6 +240,28 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 			return nil, err
 		}
 		enc = scope.enc
+	}
+
+	// 1a. WHAT WAS TAKEN is told between the beat it answered and what it
+	// caused ([placeTakes]): a take that acts on someone, asked a save or
+	// did something follows the record (3a), with its save and results;
+	// every other take caused what the record tells and is told now, while
+	// the sheets still stand as the reactor took it: a swing that drops her
+	// is written in step 2.
+	saved, ended := out.Saved, out.Ended
+	if boundary, ok := out.Outcome.(resolution.BoundaryOutcome); ok {
+		saved, ended = boundary.Saved, boundary.Ended
+	}
+	gating, saved := gatingSaves(saved)
+	first, after, saved := placeTakes(takes, saved)
+	if err := recordTakes(enc, first); err != nil {
+		return nil, err
+	}
+	// A SAVE THAT GATED THE ACT is told before it ([gatingSaves]): the ward's
+	// save reads before the swing it let through or stopped, after the take
+	// that helped it.
+	if err := tellSaved(enc, gating); err != nil {
+		return nil, err
 	}
 
 	// 1b. WHAT WAS USED UP is worded now, while the sheets still hold the
@@ -180,12 +277,25 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, err
 	}
 
+	// 2b. A COUNT THE RULES CLEARED STOPS BEFORE THE RECORD. The record step
+	// may move the world on (an activation outside a fight is a world step),
+	// and a cleared count left running would fire on that step: the count of
+	// a holding the interaction renewed (a second Dodge, a giving that
+	// starts over) would end the renewed holding. Clearing arms nothing, so
+	// it is safe this early; the arms and scales stay with the counts below.
+	if err := clearStatusRoundCounts(enc, out); err != nil {
+		return nil, unrecorded(err)
+	}
+
 	// 3. Record, with the interaction's concentration. A landing with no
 	// record step tells it through [tellConcentrations], for the landings that
 	// can be handed some (a giving, a compelled turn, a driven Disengage or
 	// Dash); a landing that can never be handed any declares
 	// [refusesConcentration]. No landing drops it.
-	told := concentration{Checks: out.ConcentrationChecks, Breaks: out.ConcentrationBreaks}
+	told := toldConcentration(out.ConcentrationChecks, out.ConcentrationBreaks)
+	if l.RecordTellsEnded {
+		ended = nil
+	}
 	if l.Record != nil {
 		if err := l.Record(enc, told); err != nil {
 			return nil, unrecorded(err)
@@ -197,9 +307,9 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	// 3a. SAVES ARE TOLD before the endings they caused. Resolution gives
 	// these in roll order, already converted and without concentration saves.
 	// A boundary carries its saves and endings on its outcome, not the output.
-	saved, ended := out.Saved, out.Ended
-	if boundary, ok := out.Outcome.(resolution.BoundaryOutcome); ok {
-		saved, ended = boundary.Saved, boundary.Ended
+	// A take's own save is told inside it (1a), before what it did.
+	if err := recordTakes(enc, after); err != nil {
+		return nil, unrecorded(err)
 	}
 	if err := tellSaved(enc, saved); err != nil {
 		return nil, unrecorded(err)
@@ -213,6 +323,12 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, unrecorded(err)
 	}
 
+	// 3b'. WHAT WAS PASSED OVER is told to its holder, after the record and
+	// the saves it went without ([tellPassed]): never dropped.
+	if err := tellPassed(enc, out.Passed); err != nil {
+		return nil, unrecorded(err)
+	}
+
 	// 3c. WHAT WAS USED UP is told after the beat of what used it, to the
 	// member whose spend used it up, alone.
 	if err := tellUsedUp(enc, used); err != nil {
@@ -223,7 +339,7 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	// beat of the use is told (3): each status the resolution says is due is
 	// given down the one road a line's status takes, which loads the sheet the
 	// payment wrote, so the pre-resolution sheet is never written over.
-	if err := m.giveDueOf(ctx, scope, out); err != nil {
+	if err := m.giveDueOf(ctx, scope, out, l.DueFrom); err != nil {
 		return nil, unrecorded(err)
 	}
 
@@ -256,10 +372,11 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, unrecorded(err)
 	}
 	out.StatusRoundCountChanges = nil // Consumed, even if this output reaches a second landing.
-	if err := m.landNextTurnsAwaited(ctx, enc, scope, out.NextTurnsAwaited); err != nil {
-		return nil, unrecorded(err)
+	if l.ArmGivingAfter != nil {
+		if err := l.ArmGivingAfter(enc); err != nil {
+			return nil, unrecorded(err)
+		}
 	}
-	out.NextTurnsAwaited = nil
 
 	// 6. The verb's continuation.
 	if l.Continue != nil {
@@ -282,11 +399,35 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 }
 
 // statusCountMayLapse reports whether landing an answer may synchronously
-// change other sheets: arming cannot, but scaling a count may end a giving.
+// change other sheets: arming and clearing cannot, but scaling a count may
+// end a giving.
 func statusCountMayLapse(out *resolution.Output) bool {
 	return slices.ContainsFunc(out.StatusRoundCountChanges, func(c resolution.StatusRoundCountChange) bool {
-		return c.Rounds <= 0
+		return c.Rounds <= 0 && !c.Cleared
 	})
+}
+
+// clearStatusRoundCounts applies the clearings among out's round count
+// changes on enc, in the rules' order, and leaves the rest of the changes on
+// out for [Manager.landStatusRoundCounts]. A count not running is no error.
+func clearStatusRoundCounts(enc *encounter.Encounter, out *resolution.Output) error {
+	if !slices.ContainsFunc(out.StatusRoundCountChanges, func(c resolution.StatusRoundCountChange) bool { return c.Cleared }) {
+		return nil
+	}
+	rest := make([]resolution.StatusRoundCountChange, 0, len(out.StatusRoundCountChanges))
+	for _, change := range out.StatusRoundCountChanges {
+		if !change.Cleared {
+			rest = append(rest, change)
+			continue
+		}
+		if err := enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{
+			Application: change.ApplicationID, Member: encounter.MemberID(change.Member), Count: change.CountName,
+		}); err != nil {
+			return statusRoundCountError(change, err)
+		}
+	}
+	out.StatusRoundCountChanges = rest
+	return nil
 }
 
 func (m *Manager) landStatusRoundCounts(
@@ -297,6 +438,18 @@ func (m *Manager) landStatusRoundCounts(
 	// belongs to. Then apply the changes in the exact order the rules gave them.
 	labels := make([]string, len(changes))
 	for i, change := range changes {
+		if change.Cleared {
+			continue // A clearing needs no label: it arms nothing.
+		}
+		if change.Rounds > 0 && change.OutsideFight {
+			inFight, err := inFightTurnOrder(enc, change.Member)
+			if err != nil {
+				return statusRoundCountError(change, err)
+			}
+			if inFight { // A count only outside a fight starts nothing in one.
+				continue
+			}
+		}
 		if change.Rounds > 0 {
 			label, err := m.statusIDAtApplication(ctx, scope, change.Member, change.ApplicationID)
 			if skipGone && errors.Is(err, errNoStatusAtApplication) {
@@ -311,6 +464,16 @@ func (m *Manager) landStatusRoundCounts(
 		}
 	}
 	for i, change := range changes {
+		if change.Cleared {
+			// The status that counted it has ended: stop the one count and
+			// send back no lapse. A count not running is no error.
+			if err := enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{
+				Application: change.ApplicationID, Member: encounter.MemberID(change.Member), Count: change.CountName,
+			}); err != nil {
+				return statusRoundCountError(change, err)
+			}
+			continue
+		}
 		if change.Rounds > 0 {
 			if labels[i] == "" { // A wait for an application that is already gone.
 				continue
@@ -331,50 +494,17 @@ func (m *Manager) landStatusRoundCounts(
 	return nil
 }
 
-// landNextTurnsAwaited uses one world round for a wait without a turn clock.
-// Read the holder's clock now: a fight's end puts the holder back on the
-// world clock before the boundary resolves. A fight already has a turn start
-// for the holder; a world count could lapse before that turn comes.
-// A wait may outlive its application in the same resolution. If the record
-// is absent from the saved sheet, skip the wait without arming anything;
-// a record found without a site status origin is still a refusal.
-//
-// A rulebook condition's wait (a record found only by [ruleRecordAtApplication],
-// such as Dodging) first clears every count already armed under its
-// application, in a fight as well as outside one. Its application is the
-// same on every use, and no giving clears it as a site status's giving does
-// ([armOrClear]), so an old count would otherwise end a later holding. A
-// site status's wait is found by the first look and clears nothing here.
-// The clear takes every count under that application, for any member and any
-// count name: right for an ability's own id (Dodging's is "<member>-dodge",
-// one member's own), and wrong for a giving that shares one application
-// between a keeper's round count and a receiver's next-turn wait.
-func (m *Manager) landNextTurnsAwaited(
-	ctx context.Context, enc *encounter.Encounter, scope *writeScope, waits []resolution.NextTurnAwaited,
-) error {
-	var arms []resolution.StatusRoundCountChange
-	for _, wait := range waits {
-		arm := resolution.StatusRoundCountChange{
-			Member: wait.Member, ApplicationID: wait.ApplicationID, CountName: wait.CountName, Rounds: 1,
-		}
-		rule, err := m.ruleWaitAt(ctx, scope, wait.Member, wait.ApplicationID)
-		if err != nil {
-			return statusRoundCountError(arm, err)
-		}
-		if rule {
-			if err := enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{Application: wait.ApplicationID}); err != nil {
-				return statusRoundCountError(arm, err)
-			}
-		}
-		clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(wait.Member)})
-		if err != nil {
-			return statusRoundCountError(arm, err)
-		}
-		if clock.Kind == encounter.ClockWorld {
-			arms = append(arms, arm)
-		}
+// inFightTurnOrder reports whether member is in a fight's turn order: on a
+// clock that is not the world's. A count the rules start only outside a
+// fight (OutsideFight) starts nothing for such a member; whoever keeps world
+// time knows which clock the holder is on, and in this stack that is the
+// encounter.
+func inFightTurnOrder(enc *encounter.Encounter, member string) (bool, error) {
+	clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(member)})
+	if err != nil {
+		return false, err
 	}
-	return m.landStatusRoundCounts(ctx, enc, scope, arms, true)
+	return clock.Kind != encounter.ClockWorld, nil
 }
 
 func statusRoundCountError(change resolution.StatusRoundCountChange, err error) error {
@@ -404,14 +534,15 @@ func tellSaved(enc *encounter.Encounter, saved []resolution.SaveToTell) error {
 
 // giveDueOf gives each status an output says is due, down the one road a
 // line's status takes ([Manager.giveStatusGroup]): from a grant built from what
-// the output says, to the member the output names, as given by that member.
+// the output says, to the member the output names, as given by that member,
+// recording from as what gave it.
 // One group per status, retaining the member-ended ID already checked before
 // use. Called by [Manager.land] after the paid sheet is saved.
-func (m *Manager) giveDueOf(ctx context.Context, scope *writeScope, out *resolution.Output) error {
+func (m *Manager) giveDueOf(ctx context.Context, scope *writeScope, out *resolution.Output, from status.Origin) error {
 	for _, due := range out.DueStatuses {
 		member := encounter.MemberID(due.CharacterID)
-		granted := []encounter.GrantedStatus{thingStatusGrant(member, due.ID, due.Defined, due.Rounds)}
-		if _, err := m.giveStatusGroup(ctx, scope, due.CharacterID, granted, statusFromThing); err != nil {
+		granted := []encounter.GrantedStatus{thingStatusGrant(member, due.ID, due.Rounds)}
+		if _, err := m.giveStatusGroup(ctx, scope, due.CharacterID, granted, statusFromThing, from); err != nil {
 			return err
 		}
 	}
@@ -529,8 +660,11 @@ func (m *Manager) saveDirty(ctx context.Context, scope *writeScope, out *resolut
 		if dirty == nil {
 			continue
 		}
-		scope.replaceMonsterSheet(dirty)
+		if err := scope.replaceMonsterSheet(dirty); err != nil {
+			return err
+		}
 	}
+	scope.landPlaces(out.DirtyPlaces)
 	return nil
 }
 
@@ -559,7 +693,10 @@ func (m *Manager) landAreas(enc *encounter.Encounter, scope *writeScope, out *re
 		return nil
 	}
 	for _, source := range out.ClosedAreas {
-		if _, err := enc.RemoveSightArea(source); err != nil {
+		// A place's area is told its ending's reason; a caster's (the
+		// legacy path's) is told "area ended".
+		end := &encounter.RemoveSightAreaInput{SourceID: source, Reason: placeEndReason(out.PlacesEnded, source)}
+		if _, err := enc.RemoveSightArea(end); err != nil {
 			return translate(err)
 		}
 	}

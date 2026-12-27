@@ -30,7 +30,7 @@ func checkerScene(t *testing.T) (*tableChecker, *scriptedDice, *SessionData) {
 		"alice": strikeFixtureFighter("alice"), "bob": strikeFixtureFighter("bob"),
 	}}
 	dice := &scriptedDice{rolls: []int{10, 12, 4}}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: &stabilizationStream{}, Seats: newFakeSeats(),
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(&stabilizationStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: Pass{}, Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
@@ -40,6 +40,7 @@ func checkerScene(t *testing.T) (*tableChecker, *scriptedDice, *SessionData) {
 		Party:    []sceneSeat{seatAt("alice", 1, 0), seatAt("bob", 1, 3)},
 		Monsters: []dungeonspec.MonsterPlacement{monsterAt("ogre", refs.Monsters.Goblin().String(), 5, 3)},
 	})
+	lookAgainLiveInternal(t, mgr, characters, sessions, "sess")
 	scope, err := mgr.openForChangeBy(context.Background(), "table_move", "sess", "alice")
 	require.NoError(t, err)
 	dice.rolls, dice.next = nil, 0
@@ -78,11 +79,13 @@ func TestTheCheckerReadsPassivePerception(t *testing.T) {
 	require.True(t, ok)
 	passive, err := checker.Passive(ctx, "ogre")
 	require.NoError(t, err)
-	require.Equal(t, guard.Senses.PassivePerception, passive, "a guard's is the number on its stat block")
+	require.Equal(t, guard.Senses.PassivePerception, passive, "a guard holding nothing reads the number on its stat block")
 
+	game, err := checker.scope.game()
+	require.NoError(t, err)
 	record, err := checker.held.load(ctx, checker.sheets, "table seat", "alice")
 	require.NoError(t, err)
-	want, _, err := characterSheetReads(ctx, "alice", record)
+	want, _, err := characterSheetReads(ctx, "alice", record, game)
 	require.NoError(t, err)
 	got, err := checker.Passive(ctx, "alice")
 	require.NoError(t, err)

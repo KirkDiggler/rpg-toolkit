@@ -39,14 +39,21 @@ const (
 // newLandingEndedScene launches the site in free roam for the sheets given.
 func newLandingEndedScene(t *testing.T, sheets ...*character.Data) *statusScene {
 	t.Helper()
+	return launchLandingEndedScene(t, sheets...)
+}
+
+// launchLandingEndedScene is [newLandingEndedScene], every sheet read from its
+// statuses (the only path since the flip).
+func launchLandingEndedScene(t *testing.T, sheets ...*character.Data) *statusScene {
+	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
 		acts:        &actCapture{}, d20: &queueDice{},
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
@@ -59,8 +66,8 @@ func newLandingEndedScene(t *testing.T, sheets ...*character.Data) *statusScene 
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "landing-ended-site", Dungeon: &s.compiled, Party: party,
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
+		Session: s.run, DungeonKey: "landing-ended-site", Dungeon: withWorld(&s.compiled, worldFile(landingEndedSitePath)), Party: party,
 	})
 	require.NoError(t, err)
 	return s
@@ -85,13 +92,13 @@ func (s *statusScene) tellsAfter(viewer string, from int) []statusTell {
 		switch body := act.Body.(type) {
 		case session.ActivateAct:
 			for _, r := range body.Results {
-				if r.Kind == string(encounter.ResultConditionApplied) {
+				if r.Kind == string(encounter.ResultStatusGiven) {
 					out = append(out, statusTell{Holder: r.Target.ID, Name: r.Name})
 				}
 			}
 		case session.StateChange:
-			if body.Change == session.StateConditionRemoved && body.Condition != nil {
-				out = append(out, statusTell{Holder: body.Party.ID, Name: body.Condition.Name, Ended: true, Reason: body.Condition.Reason})
+			if body.Change == session.StateStatusEnded && body.Status != nil {
+				out = append(out, statusTell{Holder: body.Party.ID, Name: body.Status.Name, Ended: true, Reason: body.Status.Reason})
 			}
 		}
 	}
@@ -112,9 +119,9 @@ func (s *statusScene) storyTellsAfter(viewer string, afterSeq uint64) []statusTe
 		name, _ := result["name"].(string)
 		reason, _ := result["reason"].(string)
 		switch kind {
-		case string(encounter.ResultConditionApplied):
+		case string(encounter.ResultStatusGiven):
 			out = append(out, statusTell{Holder: holder, Name: name})
-		case string(encounter.ResultConditionRemoved):
+		case string(encounter.ResultStatusEnded):
 			out = append(out, statusTell{Holder: holder, Name: name, Ended: true, Reason: reason})
 		}
 	}
@@ -144,7 +151,7 @@ func TestACureIsToldToTheHolderAndWitnessesButNotAcrossAWall(t *testing.T) {
 
 	cured := []statusTell{
 		{Holder: "alice", Name: remedyName},
-		{Holder: "alice", Name: sickName, Ended: true, Reason: "given_remedy"},
+		{Holder: "alice", Name: sickName, Ended: true, Reason: givenEnding("remedy").reason(t, s.mgr, s.run, "alice")},
 	}
 	assert.Equal(t, cured, s.storyTellsAfter("alice", aliceMark), "alice's story: the remedy, then the ending")
 	assert.Equal(t, cured, s.storyTellsAfter("bob", bobMark), "bob, who sees her, is told the same")
@@ -166,7 +173,7 @@ func TestACreaturesEndingIsToldToWitnessesButNotAcrossAWall(t *testing.T) {
 
 	s.say("alice", "guard-1", "remedy-guard")
 
-	ended := []statusTell{{Holder: "guard-1", Name: sickName, Ended: true, Reason: "given_remedy"}}
+	ended := []statusTell{{Holder: "guard-1", Name: sickName, Ended: true, Reason: givenEnding("remedy").reason(t, s.mgr, s.run, "guard-1")}}
 	assert.Equal(t, ended, s.storyTellsAfter("alice", aliceMark), "alice's story: only the ending, the giving to a creature is told to nobody")
 	assert.Equal(t, ended, s.storyTellsAfter("bob", bobMark), "bob's story: the same")
 	assert.Empty(t, s.storyTellsAfter("carol", carolMark), "carol, behind the wall, is told nothing (after bob's positive from the same reader)")
@@ -182,7 +189,7 @@ func TestAGivingThatEndsNothingTellsNothingMore(t *testing.T) {
 	s.say("alice", "guard-1", "sick-guard")
 	cureMark := s.storyMark("alice")
 	s.say("alice", "guard-1", "remedy-guard")
-	require.Equal(t, []statusTell{{Holder: "guard-1", Name: sickName, Ended: true, Reason: "given_remedy"}},
+	require.Equal(t, []statusTell{{Holder: "guard-1", Name: sickName, Ended: true, Reason: givenEnding("remedy").reason(t, s.mgr, s.run, "guard-1")}},
 		s.storyTellsAfter("alice", cureMark), "a giving that ends a status is told its ending (the same reader's positive)")
 	aliceFrom, bobFrom := s.actsTold("alice"), s.actsTold("bob")
 	aliceMark, bobMark := s.storyMark("alice"), s.storyMark("bob")
@@ -218,7 +225,7 @@ func TestAHitThatDefeatsThePartyAndEndsAStatusSucceedsAndTheRunIsOver(t *testing
 	alice := fighter("alice", 1)
 	s := newUsedUpSceneWith(t, session.Driver(), []string{
 		"stance: neutral # sparrers", "stance: hostile # sparrers",
-		"templates:\n", "statuses:\n  fragile:\n    name: Fragile\n    maintenance: [ { ends_on: dropped to zero } ]\n    again: ignored\ntemplates:\n",
+		worldAt, "statuses:\n  fragile:\n    name: Fragile\n    maintenance: [ { ends_on: dropped to zero } ]\n    again: refused\n",
 		"    lines:\n      - id: give-draught",
 		"    lines:\n      - id: fragile-me\n        say: Make me fragile\n        success:\n          - say: Done.\n            apply_status: { status: fragile, to: speaker }\n      - id: give-draught",
 	}, alice)
@@ -267,10 +274,10 @@ func TestAnEndingInsideAnAbilityIsToldOnce(t *testing.T) {
 
 	s.activate("alice", s.rowsNamed("alice", "Dodge")[0].ID)
 
-	dodged := []statusTell{
-		{Holder: "alice", Name: "Wary", Ended: true, Reason: "given_dodging"},
-		{Holder: "alice", Name: "Dodging"},
-	}
+	wary := statusTell{Holder: "alice", Name: "Wary", Ended: true, Reason: givenEnding("dodging").reason(t, s.mgr, s.run, "alice")}
+	// Ruled kept: a giving is told before the ending it causes, Dodging and
+	// then Wary ended.
+	dodged := []statusTell{{Holder: "alice", Name: "Dodging"}, wary}
 	require.Equal(t, dodged, s.storyTellsAfter("alice", aliceMark), "alice's story: Wary ended once, then Dodging")
 	require.Equal(t, dodged, s.storyTellsAfter("bob", bobMark), "bob's story: the same")
 	require.Equal(t, dodged, s.storyTellsAfter("carol", carolMark), "carol's story: the ability's own removal and result, once")
