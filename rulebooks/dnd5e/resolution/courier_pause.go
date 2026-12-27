@@ -14,6 +14,7 @@ import (
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -629,11 +630,18 @@ func addSlot(slots map[coreCombat.ActionType]int, slot coreCombat.ActionType, n 
 // ([downAt]): a blow that drops Wrath of the Storm's holder is offered
 // nothing, though the storm hears its hurt.
 //
-// Errors: a turn cost the economy cannot price ([ErrBadCost]); the
-// question cannotAct asks.
+// An offer's own cost naming a resource its status does not declare is the
+// content being wrong, never the chooser being short: it is refused
+// ([ErrBadCost], wrapping the leaf's *pools.Undeclared), not passed over.
+//
+// Errors: a turn cost the economy cannot price, or an offer's cost naming
+// an undeclared resource ([ErrBadCost]); the question cannotAct asks.
 func (c *courier) canPay(chooser string, cost *Cost, pool generic.Cost) (bool, error) {
 	if len(pool) > 0 {
 		if _, _, _, err := c.heldBy(chooser).Pay(pool); err != nil {
+			if undeclared := (*pools.Undeclared)(nil); errors.As(err, &undeclared) {
+				return false, fmt.Errorf("%w: %s's offer costs %v: %w", ErrBadCost, chooser, pool, err)
+			}
 			return false, nil
 		}
 	}

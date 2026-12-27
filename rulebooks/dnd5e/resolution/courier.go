@@ -353,7 +353,7 @@ func (c *courier) numbered(at courierEvent) generic.Event {
 }
 
 // said is what held (or only the status at only) answers to e, refused
-// when any answer Depends on a fact e leaves out.
+// when any answer Depends on a fact e leaves out ([answerable]).
 func (c *courier) said(holder string, held status.Held, only int, e generic.Event) ([]status.Answer, error) {
 	var said []status.Answer
 	if only < 0 {
@@ -361,12 +361,25 @@ func (c *courier) said(holder string, held status.Held, only int, e generic.Even
 	} else {
 		said = held.AskAt(only, e)
 	}
-	for _, a := range said {
-		if a.State == generic.Depends {
-			return nil, fmt.Errorf("%w: %s's %s cannot answer %q: %s", ErrStatusCannotAnswer, holder, a.Status, e.Subject, a.Why)
-		}
+	if err := answerable(holder, e.Subject, said); err != nil {
+		return nil, err
 	}
 	return said, nil
+}
+
+// answerable refuses said, holder's answers to subject, when any of them
+// Depends on a fact the event leaves out: an effect's When or an ending's
+// (Answer.Ending, which the leaf says only when its When Depends). A
+// missing fact refuses the firing; it never fires as though false.
+//
+// Errors: [ErrStatusCannotAnswer], naming the status and the fact.
+func answerable(holder string, subject generic.Subject, said []status.Answer) error {
+	for _, a := range said {
+		if a.State == generic.Depends {
+			return fmt.Errorf("%w: %s's %s cannot answer %q: %s", ErrStatusCannotAnswer, holder, a.Status, subject, a.Why)
+		}
+	}
+	return nil
 }
 
 // fillSpoken fills each status's dos with e's numbers and the numbers it
