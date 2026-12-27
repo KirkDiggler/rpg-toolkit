@@ -31,7 +31,10 @@ func (s *CastStatusTestSuite) TestASecondGuidanceOrResistanceOnTheHolderIsRefuse
 
 		_, err = s.castIn(tc.spell, "second", []string{heroID}, "", dice.NewRoller(), s.party(first)...)
 		s.Require().ErrorIs(err, ErrSecondGivingRefused, tc.spell)
-		s.Contains(err.Error(), tc.words, tc.spell)
+		var refused *SecondGivingRefusedError
+		s.Require().ErrorAs(err, &refused, "%s: the words are read, not cut out of the text", tc.spell)
+		s.Contains(refused.Words, tc.words, tc.spell)
+		s.NotContains(refused.Words, "resolution:", "%s: the words are the status's alone", tc.spell)
 	}
 }
 

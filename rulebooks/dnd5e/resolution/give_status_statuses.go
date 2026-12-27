@@ -131,7 +131,7 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 // ([GiveStatusInput.Chosen]) refused to every receiver is refused whole;
 // one nobody chose is never refused.
 //
-// Errors: [ErrSecondGivingRefused] in the reader's words when a chosen
+// Errors: [SecondGivingRefusedError] in the reader's words when a chosen
 // giving is refused to every receiver; [ErrBadAction] for a held status
 // that does not save, or a status the game cannot read.
 func (m *giveStatusMachine) refusedReceivers(c *courier, receivers []string) (map[string]bool, error) {
@@ -150,7 +150,7 @@ func (m *giveStatusMachine) refusedReceivers(c *courier, receivers []string) (ma
 		}
 	}
 	if m.in.Chosen && len(refused) == len(receivers) {
-		return nil, fmt.Errorf("%w: %s", ErrSecondGivingRefused, words)
+		return nil, &SecondGivingRefusedError{Words: words}
 	}
 	return refused, nil
 }

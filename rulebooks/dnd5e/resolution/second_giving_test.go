@@ -128,7 +128,10 @@ func (s *GiveStatusStatusesTestSuite) TestAChosenGivingRefusesARefusedStatusInTh
 	}, s.party(first.Resolved)...)
 
 	s.Require().ErrorIs(err, ErrSecondGivingRefused)
-	s.ErrorContains(err, "already holding Toughened")
+	var refused *SecondGivingRefusedError
+	s.Require().ErrorAs(err, &refused, "the words are read, not cut out of the text")
+	s.Contains(refused.Words, "already holding Toughened")
+	s.NotContains(refused.Words, "resolution:", "the words are the reader's alone")
 	s.Nil(out)
 }
 

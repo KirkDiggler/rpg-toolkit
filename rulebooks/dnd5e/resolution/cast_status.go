@@ -177,7 +177,7 @@ func (m *castMachine) statusPreflight(ctx context.Context, cast *Participants, f
 // refuse goes on, and each holder is skipped where its giving is made
 // ([castMachine.statusDeliver]), as a chosen giving skips its holders.
 //
-// Errors: [ErrSecondGivingRefused] in the first refusal's words;
+// Errors: [SecondGivingRefusedError] in the first refusal's words;
 // [courier.refusesGiving]'s.
 func (m *castMachine) statusRefused(c *courier) error {
 	givings, refused, said := 0, 0, ""
@@ -200,7 +200,7 @@ func (m *castMachine) statusRefused(c *courier) error {
 		}
 	}
 	if givings > 0 && refused == givings {
-		return fmt.Errorf("%w: %s", ErrSecondGivingRefused, said)
+		return &SecondGivingRefusedError{Words: said}
 	}
 	return nil
 }

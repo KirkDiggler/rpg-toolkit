@@ -273,15 +273,7 @@ func (m *boundaryMachine) hearWorldRound(ctx context.Context) error {
 	if live == nil {
 		return nil
 	}
-	inside := map[string][]string{}
-	for _, who := range c.cast.order {
-		if _, fighting := m.combatTurns[who]; fighting {
-			continue
-		}
-		for _, place := range c.heldPlaces(live.PlacesAt(encounter.MemberID(who))) {
-			inside[place] = append(inside[place], who)
-		}
-	}
+	inside := roundOccupants(live, c.cast.order, m.combatTurns, c.isPlace)
 	for _, place := range slices.Clone(c.places.order) {
 		for _, who := range inside[place] {
 			if len(c.heldBy(place)) == 0 {
@@ -293,6 +285,61 @@ func (m *boundaryMachine) hearWorldRound(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// WorldRoundHeardInput is what [WorldRoundHeard] reads: the same live
+// world, places, members and fight clocks a [BoundaryInput] with WorldRound
+// would carry.
+type WorldRoundHeardInput struct {
+	// Live is the host's encounter, which says what place each member
+	// stands in.
+	Live LiveWorld
+	// Places is every place the call would be handed, with what each holds.
+	Places []Place
+	// Members is every member the call would be handed.
+	Members []string
+	// CombatTurns names the members on a fight's clock, as
+	// [BoundaryInput.CombatTurns] does.
+	CombatTurns map[string]int
+}
+
+// WorldRoundHeard says whether a world round outside a fight has anyone
+// to hear it ([BoundaryInput.WorldRound]): a member not on a fight's clock
+// standing in a place that holds something. It is the rule the boundary
+// itself hears a round by ([roundOccupants]), asked before a cast is
+// built, so a host sends no boundary for a round nobody hears (a long rest
+// in an empty room makes no call per round). A nil input or no live world
+// hears nothing.
+func WorldRoundHeard(in *WorldRoundHeardInput) bool {
+	if in == nil || in.Live == nil {
+		return false
+	}
+	holding := make(map[string]bool, len(in.Places))
+	for _, p := range in.Places {
+		if len(p.Statuses) > 0 {
+			holding[p.ID] = true
+		}
+	}
+	return len(roundOccupants(in.Live, in.Members, in.CombatTurns, func(place string) bool { return holding[place] })) > 0
+}
+
+// roundOccupants is, by place, each of members standing in it who is not
+// on a fight's clock (combatTurns), in members' order: who hears a world
+// round at each place isPlace admits. It is the one rule a world round is
+// heard by ([WorldRoundHeard], [boundaryMachine.hearWorldRound]).
+func roundOccupants(live LiveWorld, members []string, combatTurns map[string]int, isPlace func(string) bool) map[string][]string {
+	inside := map[string][]string{}
+	for _, who := range members {
+		if _, fighting := combatTurns[who]; fighting {
+			continue
+		}
+		for _, place := range live.PlacesAt(encounter.MemberID(who)) {
+			if isPlace(place) {
+				inside[place] = append(inside[place], who)
+			}
+		}
+	}
+	return inside
 }
 
 // hearAtEntry raises subject ([status.ShortRest], [status.LongRest] or

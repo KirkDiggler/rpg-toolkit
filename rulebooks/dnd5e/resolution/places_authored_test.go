@@ -688,3 +688,44 @@ func (s *PlacesTestSuite) TestAPlaceWhoseCountRanOutIsToldExpired() {
 		Reason: string(status.ReasonExpired)}}, closed.Resolved.PlacesEnded, "its count ran out: expired")
 	s.Equal([]Place{{ID: pitID}}, closed.Resolved.DirtyPlaces)
 }
+
+// liveWorld is world loaded as the host holds it, for a question asked
+// before any call.
+func (s *PlacesTestSuite) liveWorld(world encounter.EncounterData) LiveWorld {
+	enc, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{
+		Data: world,
+		Capabilities: encounter.Capabilities{
+			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
+			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
+			Sheets: noSheetsAsked{}, Actors: Actors,
+		},
+	})
+	s.Require().NoError(err)
+	return enc
+}
+
+// TestAWorldRoundIsHeardOnlyByAnOccupantOutsideAFight: the hero stands in
+// the pit, the ally across the room. A round is heard when someone not
+// fighting stands in a place that holds something, and by no one when the
+// hero is on a fight's clock, the pit holds nothing, there is no place, or
+// only the ally is asked; the boundary hears a round by the same rule
+// (TestAWorldRoundBurnsWhoeverIsInsideOnceARound, TestAWorldRoundTouchesNoFighter).
+func (s *PlacesTestSuite) TestAWorldRoundIsHeardOnlyByAnOccupantOutsideAFight() {
+	places, area := s.pit()
+	live := s.liveWorld(s.placesWorld(floorCentre, area))
+	everyone := []string{heroID, allyID, courierClericID}
+
+	s.True(WorldRoundHeard(&WorldRoundHeardInput{Live: live, Places: places, Members: everyone}),
+		"the hero in a holding pit hears the round")
+	s.False(WorldRoundHeard(&WorldRoundHeardInput{
+		Live: live, Places: places, Members: everyone, CombatTurns: map[string]int{heroID: 1},
+	}), "a fighter hears no world round")
+	s.False(WorldRoundHeard(&WorldRoundHeardInput{
+		Live: live, Places: []Place{{ID: pitID}}, Members: everyone,
+	}), "a place holding nothing is not heard in")
+	s.False(WorldRoundHeard(&WorldRoundHeardInput{Live: live, Members: everyone}), "no place, no hearing")
+	s.False(WorldRoundHeard(&WorldRoundHeardInput{Live: live, Places: places, Members: []string{allyID}}),
+		"the ally across the room stands in no place")
+	s.False(WorldRoundHeard(&WorldRoundHeardInput{Places: places, Members: everyone}), "no live world, no hearing")
+	s.False(WorldRoundHeard(nil))
+}

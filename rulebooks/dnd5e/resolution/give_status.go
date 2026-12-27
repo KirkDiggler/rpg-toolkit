@@ -26,6 +26,23 @@ var (
 	ErrSecondGivingRefused = errors.New("resolution: a second giving of the status is refused")
 )
 
+// SecondGivingRefusedError is [ErrSecondGivingRefused] with the words of
+// the status that refuses the giving ([status.Game.RefusesGiving]): what a
+// host shows the player as they are, read with errors.As and never cut out
+// of the error's text. errors.Is matches ErrSecondGivingRefused.
+type SecondGivingRefusedError struct {
+	// Words is the refusing status's own sentence ("already guided").
+	Words string
+}
+
+// Error is ErrSecondGivingRefused's text, then the words.
+func (e *SecondGivingRefusedError) Error() string {
+	return ErrSecondGivingRefused.Error() + ": " + e.Words
+}
+
+// Unwrap is ErrSecondGivingRefused.
+func (e *SecondGivingRefusedError) Unwrap() error { return ErrSecondGivingRefused }
+
 // GiveStatusInput gives one authored status to one or more members.
 type GiveStatusInput struct {
 	// Interaction is the cast, the world and the seams, built exactly as a verb
