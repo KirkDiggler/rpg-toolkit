@@ -151,10 +151,10 @@ var resolutionSentinels = map[string]error{
 	// package's own vocabulary with %v, so neither is in the chain a host
 	// sees.
 	"resolution.ErrActivationRefused": resolution.ErrActivationRefused,
-	"resolution.ErrBadActivation":     resolution.ErrBadActivation,
-	// A Sanctuary ward that carries no DC (rpg-toolkit#1965): translated to
-	// ErrBadCharacter with %v, so it is not in the chain a host sees.
-	"resolution.ErrWardUnreadable": resolution.ErrWardUnreadable,
+	// A held status's when reading a fact the moment left out, an ending's
+	// as an effect's: translated to ErrStatusCannotAnswer with %v.
+	"resolution.ErrStatusCannotAnswer": resolution.ErrStatusCannotAnswer,
+	"resolution.ErrBadActivation":      resolution.ErrBadActivation,
 }
 
 // refSentinels is core's identifier vocabulary — what a malformed ref is
@@ -236,6 +236,7 @@ var sessionSentinels = map[string]error{
 	"ErrAmbiguousConfig":          session.ErrAmbiguousConfig,
 	"ErrNoTurnDriver":             session.ErrNoTurnDriver,
 	"ErrUnlandedAct":              session.ErrUnlandedAct,
+	"ErrStatusCannotAnswer":       session.ErrStatusCannotAnswer,
 	"ErrNotFound":                 session.ErrNotFound,
 	"ErrBadRepository":            session.ErrBadRepository,
 	"ErrNoSession":                session.ErrNoSession,

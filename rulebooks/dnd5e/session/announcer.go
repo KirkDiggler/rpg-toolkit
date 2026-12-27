@@ -139,7 +139,7 @@ func restOf(hearings []hearing) []encounter.Boundary {
 // closed, and then, unless there is nothing to hear, the crossings, lapses
 // and round are one courier boundary, landed on the encounter that crossed
 // them. A round is heard only when a standing place has an occupant outside
-// a fight ([roundHeard]); a hearing with no crossing, no lapse and no round
+// a fight ([roundHeard], the courier's rule); a hearing with no crossing, no lapse and no round
 // to hear makes no call. paused is whether the hearing stopped on an offer.
 func (a announcerSeam) hear(ctx context.Context, enc *encounter.Encounter, h hearing, rest []encounter.Boundary) (bool, error) {
 	for _, place := range h.places {
@@ -213,35 +213,19 @@ func (a announcerSeam) hear(ctx context.Context, enc *encounter.Encounter, h hea
 	return out.Posed != nil, nil
 }
 
-// roundHeard is whether a world round has anyone to hear it: a member
-// outside a fight standing in a place that holds something. Nobody else
-// can, so a round with no such occupant is not sent, and a long rest in an
-// empty room makes no courier call per round.
-//
-// THE PREDICATE IS THE COURIER'S, copied: who hears a world round is
-// resolution's [resolution.BoundaryInput].WorldRound (its
-// boundaryMachine.hearWorldRound: every participant not in CombatTurns
-// standing in a place the courier holds). This copy only spares the call
-// when it would hear nothing; the day the courier widens who hears a
-// round, this must widen with it or the round is never asked.
-// TestPlacesPlayedSuite/TestARoundIsHeardOnlyWhenAPlaceHasAnOccupant pins
-// it. (Sending every round instead costs a short rest in an empty room
-// about four times as long, measured by TestAShortRestsCostWithAnOccupiedPlace.)
+// roundHeard is whether a world round has anyone to hear it, asked of the
+// courier before any cast is built ([resolution.WorldRoundHeard]: the rule
+// its boundary hears a round by), over the same places, members and fight
+// clocks the boundary would be handed. A round nobody hears is not sent, so
+// a long rest in an empty room makes no courier call per round.
 func roundHeard(enc *encounter.Encounter, data *SessionData, roster []encounter.Member, combatTurns map[string]int) bool {
-	if len(data.Places) == 0 {
-		return false
+	members := make([]string, len(roster))
+	for i, member := range roster {
+		members[i] = string(member.ID)
 	}
-	for _, member := range roster {
-		if _, fighting := combatTurns[string(member.ID)]; fighting {
-			continue
-		}
-		for _, place := range enc.PlacesAt(member.ID) {
-			if len(data.Places[place]) > 0 {
-				return true
-			}
-		}
-	}
-	return false
+	return resolution.WorldRoundHeard(&resolution.WorldRoundHeardInput{
+		Live: enc, Places: placesOf(data), Members: members, CombatTurns: combatTurns,
+	})
 }
 
 // combatTurnsOf is every member of roster on a fight's clock, with its

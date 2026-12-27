@@ -69,6 +69,18 @@ var (
 	// that "simply does not move", words nobody is shown).
 	ErrUnlandedAct = errors.New("a held status asked for an act this game cannot carry out")
 
+	// ErrStatusCannotAnswer is returned by a verb at which a held status's
+	// answer depends on a fact the moment did not carry: an effect's or an
+	// ending's when reading something this event leaves out. The rules
+	// refuse rather than read the fact as false, so nothing was heard,
+	// nothing was taken and nothing changed; the message names the holder,
+	// the status and the fact. Content or wiring being wrong, not a player's
+	// choice: a host reports it as a fault. The translation of record for
+	// the courier's refusal (S2). An Afford row whose ending depends on such
+	// a fact is not this error: it is shown as a "may end" row (state
+	// depends).
+	ErrStatusCannotAnswer = errors.New("a held status cannot answer here")
+
 	// ErrNotFound is what a repository returns when the requested ID does not
 	// exist. Implementations must return an error satisfying errors.Is against
 	// this sentinel — the manager distinguishes "no such session" (a clean

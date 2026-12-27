@@ -101,8 +101,12 @@ func (s *StabilizationSessionSuite) TestCompiledProfilePersistsAndDeliversReplay
 			s.Require().NoError(err)
 			participants := []resolution.Participant{{Character: alice}, {Character: bob}}
 			definition := stabilizationProfile()
+			// The verb's game, as every caller hands it: the courier's
+			// stabilization answer requires one.
+			game, err := scope.game()
+			s.Require().NoError(err)
 			input := &compileCastOfferInput{Encounter: scope.enc, SessionID: "sess", Member: "alice", SpellTurn: "turn1", Sheet: sheet, Definition: definition, Roster: roster, Positions: positions,
-				Holdings: []perception.Holding{{Subject: "bob"}}, Participants: participants}
+				Holdings: []perception.Holding{{Subject: "bob"}}, Participants: participants, Game: game}
 			// No CurrentVia: touch uses known identity, not current sight.
 			offer, err := mgr.compileCastOffer(ctx, input)
 			s.Require().NoError(err)
