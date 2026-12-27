@@ -48,18 +48,26 @@ type StabilizationTargetsInput struct {
 	Candidates   []string
 	Participants []Participant
 
-	// Game is the game's statuses, built by the host's session. It is not
-	// read yet: stabilization loads no sheet's statuses (no status answers
-	// whether a creature can be stabilized), so held statuses are carried
-	// untouched with or without it.
+	// Game is the game's statuses, built by the host's session, and is
+	// required ([ErrNoGame]) as on every call. Each candidate's sheet reads
+	// its statuses in it as it loads ([loadCharacterIn]); no status answers
+	// whether a creature can be stabilized, so a held status the game does
+	// not know is not refused here, where the target readers that hear
+	// statuses refuse it.
 	Game *status.Game
 }
 
 // StabilizationTargets asks the character provider for eligibility, then checks
 // touch reach. It neither spends resources nor changes the supplied sheets.
+//
+// Errors: [ErrNilInput]; [ErrNoGame] with no game; a candidate sheet that
+// does not load; [TouchReach]'s.
 func StabilizationTargets(ctx context.Context, input *StabilizationTargetsInput) (map[string]bool, error) {
 	if input == nil {
 		return nil, ErrNilInput
+	}
+	if input.Game == nil {
+		return nil, fmt.Errorf("%w: every call is given the game", ErrNoGame)
 	}
 	sheets := make(map[string]*character.Data)
 	for _, participant := range input.Participants {

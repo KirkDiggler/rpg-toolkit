@@ -12,7 +12,7 @@ import (
 
 // pay_others_twin_test.go is the statuses twin of pay_others_test.go: a
 // payer blessed by another member pays, on the statuses path, with the
-// caster handed in.
+// caster handed in or not.
 
 // twinBlessedPayer is the hero, blessed by the cleric, carrying 20 copper,
 // and the cleric keeping the blessing up.
@@ -67,23 +67,31 @@ func (s *CastStatusTestSuite) TestTwinPayChargesAPayerBlessedByAnotherMember() {
 	s.Equal(20, hero.Wallet.Copper, "the sheet handed in is not changed")
 }
 
-// TestTwinPayRefusesABlessedPayerWhoseCasterIsNotInOthers twins
-// TestPayRefusesABlessedPayerWhoseCasterIsNotInOthers: with the caster the
-// payer pays; without her, Pay and CanPay refuse alike.
-func (s *CastStatusTestSuite) TestTwinPayRefusesABlessedPayerWhoseCasterIsNotInOthers() {
+// TestTwinPayAsksNoCasterOfABlessedPayer twins
+// TestPayRefusesABlessedPayerWhoseCasterIsNotInOthers, whose claim the
+// statuses path does not keep: a payment asks the payer's statuses
+// nothing ([PayInput.Others]), so a blessed payer pays the same with the
+// caster handed in or not, and CanPay answers alike. Catches: a payment
+// that loads a held status's keeper and refuses one it cannot find.
+func (s *CastStatusTestSuite) TestTwinPayAsksNoCasterOfABlessedPayer() {
 	hero, cleric := s.twinBlessedPayer()
-	_, err := Pay(s.ctx, &PayInput{
+	with, err := Pay(s.ctx, &PayInput{
 		Character: hero, Others: []Participant{{Character: cleric}}, Cost: coinCost(heroID, 20), Game: s.scenes.game,
 	})
 	s.Require().NoError(err, "with the caster it pays")
 
-	_, err = Pay(s.ctx, &PayInput{Character: hero, Cost: coinCost(heroID, 20), Game: s.scenes.game})
-	if err == nil {
-		s.T().Skip("FINDING: on the statuses path a payer holding a blessing whose caster is not handed in " +
-			"pays (Pay returned no error); the legacy Pay refuses with ErrBadParticipant \"no matching live " +
-			"owner\". A held status loads alone, so nothing binds the blessing to its keeper at a payment")
+	without, err := Pay(s.ctx, &PayInput{Character: hero, Cost: coinCost(heroID, 20), Game: s.scenes.game})
+	s.Require().NoError(err, "without the caster it pays")
+	s.Equal(len(with.DirtyCharacters), len(without.DirtyCharacters), "the same sheets come back")
+	for _, out := range []*PayOutput{with, without} {
+		for _, data := range out.DirtyCharacters {
+			if data.ID == heroID {
+				s.Zero(data.Wallet.Copper, "all 20 copper was charged")
+			}
+		}
 	}
-	s.Require().ErrorIs(err, ErrBadParticipant)
-	_, err = CanPay(s.ctx, &PayInput{Character: hero, Cost: coinCost(heroID, 20), Game: s.scenes.game})
-	s.Require().ErrorIs(err, ErrBadParticipant, "CanPay refuses the same way")
+
+	can, err := CanPay(s.ctx, &PayInput{Character: hero, Cost: coinCost(heroID, 20), Game: s.scenes.game})
+	s.Require().NoError(err)
+	s.True(can, "CanPay answers the same way")
 }

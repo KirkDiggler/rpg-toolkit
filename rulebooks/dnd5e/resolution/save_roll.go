@@ -88,9 +88,10 @@ type SaveRollOutput struct {
 }
 
 // RollSave rolls a saving throw for its total, with no difficulty. It is made
-// on the same chain as [NewSave] (through [saves.MakeSavingThrow]) and through
-// the same door as [RollSkill], for a character or a monster: a status that
-// gives advantage on saves is folded, and the keep record names it. What it
+// on the same test road as [NewSave] (the saver's held statuses answer it,
+// [courier.carryTest]) and through the same door as [RollSkill], for a
+// character or a monster: a status that gives advantage on saves is heard,
+// and the keep record names it. What it
 // returns is a number for the caller to compare with its own DC, never a pass
 // or a fail.
 //

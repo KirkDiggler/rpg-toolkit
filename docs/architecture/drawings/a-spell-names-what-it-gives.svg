@@ -1,5 +1,5 @@
 <!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 690" role="img" aria-label="A spell&#39;s cast profile names each condition it gives in Effects, or on a hit in its attack&#39;s OnHit, with who receives it and which parameter carries the other party; resolution carries the profile out.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 690" role="img" aria-label="A spell&#39;s cast profile names each condition it gives in Effects, or on a hit in its attack&#39;s OnHit, with who receives it and which parameter carries the other party; resolution&#39;s cast door carries the profile out.">
 <style>
 svg {
   --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
@@ -117,14 +117,14 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="bx note" x="30" y="495" width="1260" height="136" rx="6"/>
 <path class="hd h5" d="M30 523 V501 a6 6 0 0 1 6 -6 H1284 a6 6 0 0 1 6 6 V523 Z"/>
 <text class="ttl note" x="42" y="514">Who reads each field</text>
-<text class="fn" x="42" y="537">RecipientBlockedBy</text><text class="ft" x="272" y="537">resolution: validateRecipientCooldown refuses a blocked target before payment</text>
+<text class="fn" x="42" y="537">RecipientBlockedBy</text><text class="ft" x="272" y="537">resolution: not read; a status the target holds refuses a second giving before payment</text>
 <line class="sep" x1="30" y1="543" x2="1290" y2="543"/>
-<text class="fn" x="42" y="557">Save</text><text class="ft" x="272" y="557">resolution: newGatedCast contests the save; it delivers at most one effect, to the target</text>
+<text class="fn" x="42" y="557">Save</text><text class="ft" x="272" y="557">resolution: statusCarried allows one effect on a save, to the target; a failed save gives it</text>
 <circle class="flagc" cx="1276" cy="553" r="8.5"/><text class="flagt" x="1276" y="557">2</text>
 <line class="sep" x1="30" y1="563" x2="1290" y2="563"/>
-<text class="fn" x="42" y="577">Maintenance</text><text class="ft" x="272" y="577">resolution: bindApplication makes one giving: the caster keeps it, each effect is a receiver&#39;s record</text>
+<text class="fn" x="42" y="577">Maintenance</text><text class="ft" x="272" y="577">resolution: the caster is given spell_lasting and concentrating under the cast&#39;s link</text>
 <line class="sep" x1="30" y1="583" x2="1290" y2="583"/>
-<text class="fn" x="42" y="597">Attack.OnHit</text><text class="ft" x="272" y="597">resolution: the strike gives each condition after a hit</text>
+<text class="fn" x="42" y="597">Attack.OnHit</text><text class="ft" x="272" y="597">resolution: the strike gives the attack&#39;s on-hit statuses after a hit</text>
 <line class="sep" x1="30" y1="603" x2="1290" y2="603"/>
 <text class="fn" x="42" y="617">Area.MembershipRef</text><text class="ft" x="272" y="617">the encounter tells a member it entered the &#34;In Fog&#34; area; no condition is held</text>
 <circle class="flagc" cx="1276" cy="613" r="8.5"/><text class="flagt" x="1276" y="617">4</text>

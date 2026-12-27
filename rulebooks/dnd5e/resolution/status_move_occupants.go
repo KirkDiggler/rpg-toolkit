@@ -239,7 +239,7 @@ func resumeMovementOccupant(h frozenHeader, in *ResumeInput) (Machine, error) {
 }
 
 // statusOccupant finishes a step paused at an occupant event's offer: a
-// yes pays its price at the door, the answer is fired back at the offering
+// yes that lands pays its price at the door ([payIfLands]), the answer is fired back at the offering
 // status, the crossings after it are heard, and the step lands.
 type statusOccupant struct {
 	frozen  frozenMovementOccupant
@@ -266,10 +266,8 @@ func (o *statusOccupant) Start(_ context.Context, cast *Participants) (Step, err
 	return Gather{
 		name: fmt.Sprintf("%s answers what %s's crossing offered", f.Mover, f.Crossings[f.Crossed-1].Place),
 		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-			if o.answer.Taken() {
-				if err := payAtTheDoor(ctx, f.Cost, cast); err != nil {
-					return nil, err
-				}
+			if err := payIfLands(ctx, f.Cost, f.Courier, o.answer, cast); err != nil {
+				return nil, err
 			}
 			c := cast.courier
 			c.chooser = o.chooser

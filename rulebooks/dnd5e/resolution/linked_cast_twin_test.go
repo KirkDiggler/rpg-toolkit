@@ -172,19 +172,6 @@ func (s *CastStatusTestSuite) TestTwinLongRestPersistsEveryAffectedHolder() {
 	s.Nil(refused)
 }
 
-// TestTwinUnfinalizedActualDeliveryCannotLeaveASuccessfulInteraction twins
-// TestUnfinalizedActualDeliveryCannotLeaveASuccessfulInteraction (in
-// LinkedApplicationSuite): a source that applies a prepared application and
-// never finalizes it must not hand back a saveable output. The statuses path
-// has no prepared application and no finalization to omit: the courier gives
-// a status in one step under its link, so no machine can reach Done with a
-// delivery half made. There is nothing here to break.
-func (s *CastStatusTestSuite) TestTwinUnfinalizedActualDeliveryCannotLeaveASuccessfulInteraction() {
-	s.T().Skip("FINDING (no counterpart): the claim is about the legacy two-phase delivery " +
-		"(conditions.PrepareApplication, then finalization); a statuses-path giving is one courier step, " +
-		"so no source can leave a delivery unfinalized. The claim dies with the legacy path")
-}
-
 // TestAFrozenCastsChangedLinkIsRefused: a link swapped for another, not
 // emptied, disagrees with what the cast already landed under its own.
 func (s *CastStatusTestSuite) TestAFrozenCastsChangedLinkIsRefused() {

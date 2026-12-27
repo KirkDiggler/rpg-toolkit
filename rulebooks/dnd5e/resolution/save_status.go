@@ -157,17 +157,15 @@ func (m *saveMachine) statusThrow(ctx context.Context, cast *Participants) (Step
 	return Done{Outcome: SaveOutcome{Result: c.savingThrow(open.Test)}}, nil
 }
 
-// statusResume carries the frozen save on with the answer (a yes paying the
-// turn's price at the door first), and finishes or pauses again.
+// statusResume carries the frozen save on with the answer (a yes that
+// lands paying the turn's price at the door first, [payIfLands]), and finishes or pauses again.
 //
 // Errors: the price's; the save's ([courier.saveTest],
 // [courier.resumeTest]).
 func (m *saveMachine) statusResume(ctx context.Context, cast *Participants) (Step, error) {
 	f, answer := m.status.frozen, m.status.answer
-	if answer.Taken() {
-		if err := payAtTheDoor(ctx, f.Cost, cast); err != nil {
-			return nil, err
-		}
+	if err := payIfLands(ctx, f.Cost, f.Courier, answer, cast); err != nil {
+		return nil, err
 	}
 	c := cast.courier
 	in := m.statusDoor()

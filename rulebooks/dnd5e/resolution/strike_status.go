@@ -211,8 +211,8 @@ func (m *strikeMachine) statusStart(ctx context.Context, cast *Participants) (St
 	return Gather{name: "attack, resumed", run: m.statusResume}, nil
 }
 
-// statusResume takes a frozen strike up again: a yes pays the turn's price
-// at the door, the courier carries on with the answer, and what it gathered
+// statusResume takes a frozen strike up again: a yes that lands pays the
+// turn's price at the door ([payIfLands]), the courier carries on with the answer, and what it gathered
 // joins the phase the strike froze in.
 func (m *strikeMachine) statusResume(ctx context.Context, bus events.EventBus) (Step, error) {
 	frozen := m.status.frozen
@@ -222,10 +222,8 @@ func (m *strikeMachine) statusResume(ctx context.Context, bus events.EventBus) (
 	st.frozen = nil
 	st.gateFrom = len(m.cast.saved)
 	m.outcome = frozen.Outcome
-	if st.answer.Taken() {
-		if err := payAtTheDoor(ctx, frozen.Cost, m.cast); err != nil {
-			return nil, err
-		}
+	if err := payIfLands(ctx, frozen.Cost, frozen.Courier, st.answer, m.cast); err != nil {
+		return nil, err
 	}
 	if st.phase == strikeOnHitSave {
 		return m.statusResumeOnHit(ctx, frozen.Courier)

@@ -972,6 +972,28 @@ func (c *courier) resume(ctx context.Context, f *frozenCourier, a Answer) ([]sou
 	}
 }
 
+// lands says whether the answer a to the frozen courier f will be heard:
+// a yes lands only while its holder still holds the status that offered
+// it ([courier.holds]); [courier.resume] hears no other. A door charges a
+// yes's price only when it lands, so a reaction is never spent on an offer
+// whose status ended while the pause waited.
+func (c *courier) lands(f *frozenCourier, a Answer) bool {
+	return a.Taken() && f != nil && c.holds(f.By)
+}
+
+// payIfLands charges cost at the door ([payAtTheDoor]) when the answer a
+// to the frozen courier f lands ([courier.lands]), and charges nothing
+// when it does not: every door that resumes a frozen offer pays through
+// it.
+//
+// Errors: [payAtTheDoor]'s.
+func payIfLands(ctx context.Context, cost *Cost, f *frozenCourier, a Answer, cast *Participants) error {
+	if !cast.courier.lands(f, a) {
+		return nil
+	}
+	return payAtTheDoor(ctx, cost, cast)
+}
+
 // holds says whether src's holder still holds src.
 func (c *courier) holds(src heldSource) bool {
 	for _, st := range c.heldBy(src.Holder) {

@@ -1,6 +1,7 @@
 package main
 
-const partInPlayClaim = "A concentration recipe ends on a drop to zero, while its output asks for a save on a hit and resolution ends the giving on failure."
+const partInPlayClaim = "A concentration recipe ends on a drop to zero, while its output appends a save question on a hit; " +
+	"resolution reads no such question, as the concentrating status asks its own save."
 
 const (
 	bagField         = "Bag"
@@ -22,10 +23,9 @@ const (
 
 func partInPlay() figure {
 	const (
-		machine    = "mechanics/effects/machine"
-		effects    = "mechanics/effects"
-		events     = "rulebooks/dnd5e/events"
-		resolution = "rulebooks/dnd5e/resolution"
+		machine = "mechanics/effects/machine"
+		effects = "mechanics/effects"
+		events  = "rulebooks/dnd5e/events"
 	)
 	f := figure{name: "a-part-in-play", file: "docs/architecture/draw/a_part_in_play.go", claim: partInPlayClaim, width: 1260, height: 690}
 	f.band(1, 10, 20, 1240, 360, "", "THE CONCENTRATION PART, FILLED IN", "")
@@ -59,13 +59,12 @@ func partInPlay() figure {
 		{name: "SaverID", value: "holder ID"}, {name: "Ability", value: "CON (default)"}, {name: "DC", value: "10"},
 		{name: "Cause", value: "concentration"}, {name: "OnFailure", value: "owner; reason damage"},
 	}}
-	answer := box{ref: typeRef{resolution, "FollowUpOutcome"}, layer: 4, x: 965, y: 450, w: 265, nameWidth: 74, rows: []row{
-		{name: "SaverID"}, {name: "Ability"}, {name: "Save", flag: 3}, {name: "Cause"},
+	unread := box{kind: noteBox, title: "Resolution at this head", layer: 4, x: 645, y: 450, w: 585, nameWidth: 110, rows: []row{
+		{name: "FollowUps", value: "not read: resolution carries held statuses", flag: 2},
+		{name: "Instead", value: "concentrating asks its holder's save when hurt"},
+		{name: "On failure", value: "concentrating ends, and its link with it"},
 	}}
-	removed := box{kind: exampleBox, ref: typeRef{events, "ConditionRemovedEvent"}, layer: 4, x: 645, y: 450, w: 296, nameWidth: 99, rows: []row{
-		{name: memberIDField, value: "keeper"}, {name: "ConditionRef", value: "owner's ref"}, {name: reasonField, value: "damage", flag: 2},
-	}}
-	f.boxes = []box{recipe, active, ended, output, transition, attach, hit, question, removed, answer}
+	f.boxes = []box{recipe, active, ended, output, transition, attach, hit, question, unread}
 	f.curve(recipe.right(4), active.titleLeft(), "1")
 	f.curve(recipe.right(4), ended.titleLeft(), "1")
 	f.curve(active.right(0), output.titleLeft(), "2")
@@ -73,9 +72,6 @@ func partInPlay() figure {
 	f.curve(output.titleRight(), attach.titleLeft(), "4")
 	f.curve(transition.left(3), ended.titleRight(), "n")
 	f.curve(hit.right(3), question.titleLeft(), "1")
-	f.curve(question.titleRight(), removed.titleLeft(), "4")
-	f.curve(removed.titleRight(), answer.titleLeft(), "4")
-	f.label(661, 588, "On failure the owner is removed,", "4")
-	f.label(661, 605, "then the binding ends its receivers.", "4")
+	f.curve(question.titleRight(), unread.titleLeft(), "4")
 	return f
 }

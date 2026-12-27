@@ -81,7 +81,11 @@ func (s *GameInputsTestSuite) TestHealingAndKnownTargetsAndStabilization() {
 			CasterID: heroID, Candidates: []string{heroID}, Participants: cast, StaleTargetPolicy: StaleTargetRefuse, Game: game})
 		_, err := StabilizationTargets(s.ctx, &StabilizationTargetsInput{
 			CasterID: heroID, Candidates: []string{heroID}, Participants: cast, Game: game})
-		s.NotErrorIs(err, ErrBadParticipant, "stabilization reads no statuses, with or without the game")
+		if game != nil {
+			s.NotErrorIs(err, ErrBadParticipant, "stabilization asks no status, so it refuses none it cannot read")
+		} else {
+			s.ErrorIs(err, ErrNoGame, "stabilization with no game is refused")
+		}
 		for name, err := range calls {
 			if game != nil {
 				s.ErrorIs(err, ErrBadParticipant, "%s with the game loads the statuses", name)

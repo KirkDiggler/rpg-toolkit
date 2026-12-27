@@ -27,15 +27,12 @@ import (
 // is [ContestInput.Removal], a held status named by its address (member,
 // status ref, link), ended with the removal's reason the way any ending
 // is ([courier.leave]): recorded, its link told, and told in the call's
-// endings. A removal naming anything but a status is refused before
-// anything is rolled.
+// endings.
 
 // statusPreflight refuses what a contest over statuses does not deliver:
-// a removal naming anything but a status, and a giving the statuses path
-// does not carry ([statusGivingCarried]).
+// a giving the statuses path does not carry ([statusGivingCarried]).
 //
-// Errors: a removal naming anything but a status ([ErrStatusesUnheard]); a
-// giving for rounds ([ErrBadAction]).
+// Errors: [ErrBadAction] for a giving the statuses path does not carry.
 func (m *contestMachine) statusPreflight(cast *Participants) error {
 	in := m.in
 	refuse := func(what string) error {

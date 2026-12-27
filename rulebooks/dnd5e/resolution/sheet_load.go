@@ -20,7 +20,8 @@ import (
 // use, the Dodge's spend), its maximum hit points. A world status
 // (asleep, say) only the call's game can read; a sheet left without it
 // reads the rulebook's alone and fails closed on a world status
-// ([status.ErrNotInGame]). With no game (the legacy path) nothing is set.
+// ([status.ErrNotInGame]). Every call is given the game, and one given
+// none is refused ([ErrNoGame]) before any sheet it loaded is asked.
 // TestEverySheetIsLoadedThroughTheOneLoader keeps a new load site from
 // going around it.
 
@@ -33,7 +34,7 @@ func loadCharacterIn(ctx context.Context, data *character.Data, game *status.Gam
 	if err != nil {
 		return nil, err
 	}
-	readCharacterIn(ch, game)
+	ch.ReadStatusesIn(game)
 	return ch, nil
 }
 
@@ -50,7 +51,7 @@ func loadCharacterLenientIn(
 	if err != nil {
 		return nil, err
 	}
-	readCharacterIn(ch, game)
+	ch.ReadStatusesIn(game)
 	return ch, nil
 }
 
@@ -64,15 +65,6 @@ func loadMonsterIn(ctx context.Context, data *monster.Data, game *status.Game) (
 	if err != nil {
 		return nil, err
 	}
-	if game != nil {
-		m.ReadStatusesIn(game)
-	}
+	m.ReadStatusesIn(game)
 	return m, nil
-}
-
-// readCharacterIn gives ch game to read its statuses in; no game, nothing.
-func readCharacterIn(ch *character.Character, game *status.Game) {
-	if game != nil {
-		ch.ReadStatusesIn(game)
-	}
 }

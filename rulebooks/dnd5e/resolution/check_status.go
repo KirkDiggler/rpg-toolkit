@@ -221,7 +221,7 @@ func readStatusCheck(h frozenHeader, cost *Cost) (*frozenCheckStatus, error) {
 
 // resumeStatusCheck is [ResumeCheck] for a check the statuses path froze,
 // the checker attached and the truth installed ([resumeCheckOn]): the
-// turn's price of a yes paid at the door, the frozen test carried on with
+// turn's price of a yes that lands paid at the door ([payIfLands]), the frozen test carried on with
 // the answer; it finishes or pauses again. It tears the surface down on
 // every exit.
 //
@@ -231,10 +231,8 @@ func resumeStatusCheck(
 	ctx context.Context, in *CheckResumeInput, f *frozenCheckStatus, cast *Participants, surf *surface,
 ) (*CheckOutput, error) {
 	out, err := func() (*CheckOutput, error) {
-		if in.Answer.Taken() {
-			if err := payAtTheDoor(ctx, f.Cost, cast); err != nil {
-				return nil, err
-			}
+		if err := payIfLands(ctx, f.Cost, f.Courier, in.Answer, cast); err != nil {
+			return nil, err
 		}
 		door, err := f.door(cast, in.Roller, in.Chooser)
 		if err != nil {

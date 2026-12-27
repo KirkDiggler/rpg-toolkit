@@ -118,7 +118,8 @@ func resumeBoundaryStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 	}, nil
 }
 
-// resume goes on from the pause: a yes pays its price at the door, the
+// resume goes on from the pause: a yes that lands pays its price at the
+// door ([payIfLands]), the
 // courier carries the answer on, and the hearings go on from the hearer
 // after the one that paused.
 //
@@ -130,10 +131,8 @@ func (m *boundaryMachine) resume(cast *Participants) (Step, error) {
 	r := m.resumed
 	f := r.frozen
 	return Gather{name: "boundary, resumed", run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-		if r.answer.Taken() {
-			if err := payAtTheDoor(ctx, f.Cost, cast); err != nil {
-				return nil, err
-			}
+		if err := payIfLands(ctx, f.Cost, f.Courier, r.answer, cast); err != nil {
+			return nil, err
 		}
 		c := cast.courier
 		c.chooser = m.chooser

@@ -239,10 +239,10 @@ type CheckOutput struct {
 }
 
 // MakeCheck is the lawful way to make an ability check for a stored character:
-// load the character, attach their conditions, select their best listed
-// approach, and roll it with the AbilityCheckChain firing on resolution's own
-// bus. Records in, answers out — the caller holds no sheet, no bus, and no
-// rule.
+// load the character, hear their held statuses, select their best listed
+// approach, and roll it on the one test road, the courier throwing the die
+// once the statuses answered ([courier.carryTest]). Records in, answers out
+// — the caller holds no sheet, no bus, and no rule.
 //
 // THERE IS NO UNAIDED CHECK. For a real character nobody can prove no
 // condition applies, so a check made without the chain is a claim the rules

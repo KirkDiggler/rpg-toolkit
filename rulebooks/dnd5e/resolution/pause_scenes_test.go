@@ -122,13 +122,21 @@ func (s *MovementTestSuite) askedStep() *Output {
 
 // TestATakenOpportunityThatCannotPayIsRefused: a player's Take is the whole
 // of its call, so a reaction spent in the meantime refuses the answer with
-// ErrCannotPay rather than passing it over.
+// ErrCannotPay rather than passing it over. Alice comes back still holding
+// what offered the swing, so the yes lands ([payIfLands]), and with her
+// reaction spent.
 func (s *MovementTestSuite) TestATakenOpportunityThatCannotPayIsRefused() {
 	asked := s.askedStep().Outcome.(MovementOutcome).Asked[0]
 	machine, err := Resume(&ResumeInput{Pause: asked, Answer: Take(""), Roller: dice.NewRoller()})
 	s.Require().NoError(err)
 
-	_, err = s.runMachine(machine, nil, "zara") // alice comes back with no economy
+	in := s.input(machine, "alice", "zara")
+	for _, p := range in.Participants {
+		if p.Character != nil && p.Character.ID == "alice" {
+			p.Character.ActionEconomy.ReactionsRemaining = 0
+		}
+	}
+	_, err = resolveOn(s.ctx, in, newSurface(events.NewEventBus()))
 	s.Require().ErrorIs(err, ErrCannotPay)
 }
 

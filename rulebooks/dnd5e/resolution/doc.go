@@ -21,8 +21,9 @@
 //	    World:        worldData,
 //	    Participants: sheets,
 //	    Machine:      resolution.NewSave(&resolution.SaveInput{...}),
+//	    Game:         game, // the host's statuses; every call is given it
 //	    Capabilities: encounter.Capabilities{
-//	        // Initiative, Participation, Sight, Equipment, Conditions, Sheets, Driver, Roller...
+//	        // Initiative, Participation, Sight, Equipment, HeldStatuses, Sheets, Driver, Roller...
 //	        Actors: resolution.Actors,
 //	    },
 //	})
@@ -117,11 +118,14 @@
 // so it appears in the registration list under the participant that made it
 // instead of as the zero-Ref entries this paragraph used to describe.
 //
-// Two behaviours ride in with it. Loading is strict: a persisted effect blob
-// this build cannot route fails the resolution and names the blob, where the
-// legacy path logged and carried on — and since [Resolve] hands sheets back to
-// be persisted, an effect dropped on the way in is an effect deleted on the way
-// out. And a failed attach is a no-op: whatever attached before the failure
+// Two behaviours ride in with it. A held status is never dropped on the way
+// in: one the game can read loads, and a world status whose entry is gone,
+// does not compile, or no longer fits what it was saved with loads INERT
+// ([status.Game.Load]) — it answers and hears nothing, and the courier carries
+// it back to its sheet as it was saved — because [Resolve] hands sheets back to
+// be persisted, and a status dropped on the way in is a status deleted on the
+// way out. Every call is given the game ([ErrNoGame]). And a failed attach is
+// a no-op: whatever attached before the failure
 // comes back off, by the entity's contract and again by this package's teardown
 // on the error path, so a refused resolution leaves nothing on a bus and no
 // half-written sheet.
@@ -138,11 +142,9 @@
 // do exactly that and hand back the folded event. The post-attack-roll chain
 // folds too but hands back only the next step: its subscribers do the
 // remembering (Rage's sustain tracking is why it exists), so the folded event
-// has nobody to go back to. The saving throw hands the bus to
-// [saves.MakeSavingThrow] instead and hands back that entry's result, because
-// rpg-toolkit#1382 sealed the rules packages' bus-free entries — a save or
-// check that skips its chain is a claim they refuse to express — and folding
-// here before calling there would fold the chain twice. One more does
+// has nobody to go back to. A saving throw and an ability check fold nothing
+// on the bus: the held statuses of whoever rolls answer the test, and the
+// courier throws its die ([courier.rollTest]). One more does
 // something on the bus and hands back nothing but the next step — imposing a
 // contest's consequence. All are built by constructors here, all run on
 // resolution's bus, and each is named for what it does.
@@ -195,17 +197,15 @@
 // worklist that tracked it — every call site marked "divestment debt — #965
 // slice 2" — is empty.
 //
-// The saving-throw and ability-check folds moved the OTHER way, and the
-// difference is a ruling rather than a drift. rpg-toolkit#1357 ruled that no
-// unaided character check may be expressible — nobody can prove no condition
-// applies — so #1382 made the bus REQUIRED in [saves.MakeSavingThrow] and
-// [checks.MakeAbilityCheck] and removed the bus-free arithmetic a
-// settlement-style divestment would need. Custody of those two folds
-// therefore follows the ruling: the rules entries fold, exactly once, and
-// this package is their one lawful bus supplier — the save machine's Gather
-// and [MakeCheck] hand over the interaction's own bus and take the result.
-// What the ruling protects is not WHERE the fold runs but that no call site
-// can skip it, and both custody shapes keep that true.
+// The saving-throw and ability-check folds left the bus altogether.
+// rpg-toolkit#1357 ruled that no unaided check may be expressible — nobody can
+// prove no condition applies — and #1382 made the bus REQUIRED in
+// saves.MakeSavingThrow and checks.MakeAbilityCheck for that reason. This
+// package no longer calls either: every test a door makes is answered by the
+// roller's held statuses ([courier.carryTest]) before the courier throws the
+// die, and no door can throw one without that hearing. What the ruling
+// protects — that no call site can skip what applies — holds by construction
+// of the one test road rather than by a required bus.
 //
 // # What this package does not do yet
 //
@@ -281,7 +281,7 @@
 // session, who is not standing anywhere yet and so gets a context whose room
 // is honestly ABSENT rather than invented. [Participation] asks for root
 // life-state policy and progress. [MakeCheck] makes one character's ability check
-// with their conditions attached — the living-world rung (rpg-toolkit#1380),
+// with their statuses heard — the living-world rung (rpg-toolkit#1380),
 // and the check chain's first live production audience. [LongRest] publishes
 // the root rest rule to one attached character, and [ShortRest] its sibling,
 // rolling the hit dice it is handed a roller for. [Equip] charges an in-fight

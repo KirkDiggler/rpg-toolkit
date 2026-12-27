@@ -148,7 +148,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="ttl" x="816" y="544">resolution.GiveStatusReceiverOutcome</text>
 <text class="fn" x="816" y="567">Member</text><text class="ft" x="975" y="567">string</text>
 <line class="sep" x1="804" y1="573" x2="1230" y2="573"/>
-<text class="fn" x="816" y="587">Address</text><text class="ft" x="975" y="587">dnd5eEvents.ConditionAddress</text>
+<text class="fn" x="816" y="587">Address</text><text class="ft" x="975" y="587">status.Address</text>
 <line class="sep" x1="804" y1="593" x2="1230" y2="593"/>
 <text class="fn" x="816" y="607">AlreadyHeld</text><text class="ft" x="975" y="607">bool</text>
 <line class="sep" x1="804" y1="613" x2="1230" y2="613"/>

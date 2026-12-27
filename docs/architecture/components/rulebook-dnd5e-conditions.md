@@ -298,7 +298,7 @@ A named entry of parts says for itself how it is told. By default it answers for
 
 ## A spell names the condition it gives
 
-![A spell's cast profile names each condition it gives in Effects, or on a hit in its attack's OnHit, with who receives it and which parameter carries the other party; resolution carries the profile out.](../drawings/a-spell-names-what-it-gives.svg)
+![A spell's cast profile names each condition it gives in Effects, or on a hit in its attack's OnHit, with who receives it and which parameter carries the other party; resolution's cast door carries the profile out.](../drawings/a-spell-names-what-it-gives.svg)
 
 **Key.** Violet lines leave a field that holds the shape at the other end. A **cast profile** is a spell's declaration: what it targets, any save, any attack, and what it gives. The note at the bottom names the code that reads each field.
 
@@ -345,7 +345,7 @@ Each row is read from its entry in `castContent` in `spells/cast.go`, except Shi
 | The maintenance parts are concentration, a turn count, until empty, and endings at a rest and at combat end. | `spells/maintenance.go:spellMaintenance` |
 | A maintained cast makes one giving: the caster keeps its record, each effect is a receiver's record, and `IndependentDuration` sets an independent lifetime. | `resolution/cast_application.go:castMachine.bindApplication` |
 | A cast with a save gives at most one condition, to the target. | `resolution/action.go:newGatedCast` |
-| `RecipientBlockedBy` is checked before payment; Sanctuary is refused to a holder of Sanctuary Immune. | `resolution/cast_recipient.go:validateRecipientCooldown`; `combat/actions/cast.go:CastProfile.AllowsRecipient`; `(*CastActionTestSuite).TestSanctuaryRecipientCooldownSurvivesWardAndExpiresAfterReload` |
+| A second Sanctuary is refused before payment to a holder of Sanctuary Immune: the held status refuses the giving, and `RecipientBlockedBy` is not read. | `resolution/cast_status.go:castMachine.statusRefused`; `TestASecondWardOnAnImmuneCreatureChangesNothing` |
 | The other party's parameter is `source_id` for most, `target_id` for True Strike and `caster_id` for Command. | `spells/cast.go:castContent`, `TrueStrikeTargetParameter`, `CommandCasterParameter`, `ViciousMockeryCasterParameter` |
 | Bless and Bane reach up to three targets; Guidance, Resistance and Sanctuary are touch. | `spells/cast.go:castContent`; `(*CastContentSuite).TestBlessDeclaresKnownTargetsAndOwnedConcentration`; `(*CastContentSuite).TestSanctuaryDeclaresTouchBonusActionAndOwnedConcentration` |
 | The spells with a save gate deliver on a failed save: Faerie Fire (Dexterity), Bane (Charisma), Command and Vicious Mockery (Wisdom). | `spells/cast.go:castContent`; `(*CastContentSuite).TestBaneCompilesItsCompleteLevelOneProfile`; `(*CastContentSuite).TestViciousMockeryCarriesItsSaveGateAndDamage` |

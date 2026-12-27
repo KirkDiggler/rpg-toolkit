@@ -322,7 +322,8 @@ func resumeCastStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 
 // Start checks the targets the cast has still to reach and goes on from
 // the pause: the strike resumed, or the courier carried on with the answer
-// (a yes paying the turn's price at the door first).
+// (a yes that lands paying the turn's price at the door first,
+// [payIfLands]).
 //
 // Errors: a call on the legacy path ([ErrBadFrozen]: the pause was the
 // statuses path's); the targets' checks; the strike's preflight.
@@ -350,10 +351,8 @@ func (r *castStatusResumed) Start(ctx context.Context, cast *Participants) (Step
 		return m.statusStrike(r.strike, targets, f.Index), nil
 	}
 	return Gather{name: "cast " + m.spell.String() + ", resumed", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-		if r.answer.Taken() {
-			if err := payAtTheDoor(ctx, f.Cost, cast); err != nil {
-				return nil, err
-			}
+		if err := payIfLands(ctx, f.Cost, f.Courier, r.answer, cast); err != nil {
+			return nil, err
 		}
 		c := cast.courier
 		if f.Phase == castPhaseDropped {

@@ -111,7 +111,7 @@ func callOnStatuses(cast *Participants, game *status.Game) (bool, error) {
 
 // useRoller makes r the dice of everything the courier throws from here
 // on. A door that rolls carries its own roller, and it is the one source
-// of the call's dice, as it is on the legacy path; [Input]'s Roller only
+// of the call's dice; [Input]'s Roller only
 // reconstitutes effects at attach. A nil r, a door that names none, leaves
 // the call's.
 func (c *courier) useRoller(r dice.Roller) {
@@ -120,14 +120,11 @@ func (c *courier) useRoller(r dice.Roller) {
 	}
 }
 
-// loadCourier builds cast's courier from game when the call is on the
-// statuses path ([callOnStatuses]): each participant's saved statuses, in
-// cast order, loaded through [status.Game.Load]. On the legacy path it builds
-// none, and the statuses held are carried untouched: never loaded, read or
-// written.
+// loadCourier builds cast's courier from game ([callOnStatuses]): each
+// participant's saved statuses, in cast order, loaded through
+// [status.Game.Load]. A nil cast has nothing to load and builds none.
 //
-// Errors: a sheet whose conditions cannot be read; a saved status the game
-// refuses, naming the participant and the status id.
+// Errors: [ErrNoGame] with no game; [courier.load]'s.
 func loadCourier(cast *Participants, game *status.Game) error {
 	on, err := callOnStatuses(cast, game)
 	if err != nil || !on {

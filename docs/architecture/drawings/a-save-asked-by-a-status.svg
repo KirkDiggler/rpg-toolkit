@@ -1,5 +1,5 @@
 <!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 1030" role="img" aria-label="Parts ask and resolution rolls; a hit-based status asks only on positive damage that does not drop its holder to zero.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 1030" role="img" aria-label="Statuses ask and the courier rolls; a hit-based status asks only on positive damage that does not drop its holder to zero.">
 <style>
 svg {
   --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
@@ -43,38 +43,27 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 </style>
 <rect class="bg" width="100%" height="100%"/>
 <rect class="band b4" x="10" y="20" width="1240" height="614" rx="14"/>
-<text class="bandt c4" x="30" y="50">THE PART ASKS; RESOLUTION ROLLS</text>
+<text class="bandt c4" x="30" y="50">THE STATUS ASKS; THE COURIER ROLLS</text>
 <rect class="band b5" x="10" y="650" width="1240" height="360" rx="14"/>
 <text class="bandt c5" x="30" y="680">RECORD THE ROLL, THEN READ THE STORY</text>
 <path class="e e4" d="M245 81 C262.5 81,262.5 81,273 81"/>
 <circle class="f4" cx="245" cy="81" r="3.2"/>
 <polygon class="f4" points="280,81 273,77 273,85"/>
-<path class="e e4" d="M245 177 C262.5 177,262.5 177,273 177"/>
+<path class="e e4" d="M245 177 C262.5 177,262.5 236,273 236"/>
 <circle class="f4" cx="245" cy="177" r="3.2"/>
-<polygon class="f4" points="280,177 273,173 273,181"/>
-<path class="e e4" d="M504 105 C583 105,583 217,655 217"/>
-<circle class="f4" cx="504" cy="105" r="3.2"/>
-<polygon class="f4" points="662,217 655,213 655,221"/>
-<path class="e e4" d="M504 201 C583 201,583 223,655 223"/>
-<circle class="f4" cx="504" cy="201" r="3.2"/>
-<polygon class="f4" points="662,223 655,219 655,227"/>
-<path class="e e4 dash" d="M430 290 H590 V229 H655"/>
-<circle class="f4" cx="430" cy="290" r="3.2"/>
-<polygon class="f4" points="662,229 655,225 655,233"/>
-<text class="elab c4" x="438" y="282">appends a save question</text>
-<path class="e e4 dash" d="M430 447 H610 V235 H655"/>
-<circle class="f4" cx="430" cy="447" r="3.2"/>
-<polygon class="f4" points="662,235 655,231 655,239"/>
-<text class="elab c4" x="438" y="439">appends a contest question</text>
-<path class="e e4" d="M948 224 C969 224,969 224,983 224"/>
-<circle class="f4" cx="948" cy="224" r="3.2"/>
-<polygon class="f4" points="990,224 983,220 983,228"/>
-<path class="e e4" d="M948 234 C969 234,969 354,983 354"/>
-<circle class="f4" cx="948" cy="234" r="3.2"/>
-<polygon class="f4" points="990,354 983,350 983,358"/>
-<path class="e e4" d="M800 476 C842 476,842 476,877 476"/>
-<circle class="f4" cx="800" cy="476" r="3.2"/>
-<polygon class="f4" points="884,476 877,472 877,480"/>
+<polygon class="f4" points="280,236 273,232 273,240"/>
+<path class="e e4" d="M610 81 C636 81,636 154,655 154"/>
+<circle class="f4" cx="610" cy="81" r="3.2"/>
+<polygon class="f4" points="662,154 655,150 655,158"/>
+<path class="e e4" d="M610 236 C636 236,636 159,655 159"/>
+<circle class="f4" cx="610" cy="236" r="3.2"/>
+<polygon class="f4" points="662,159 655,155 655,163"/>
+<path class="e e4" d="M948 154 C969 154,969 154,983 154"/>
+<circle class="f4" cx="948" cy="154" r="3.2"/>
+<polygon class="f4" points="990,154 983,150 983,158"/>
+<path class="e e4" d="M1104 210 C1161 210,1161 394,1211 394"/>
+<circle class="f4" cx="1104" cy="210" r="3.2"/>
+<polygon class="f4" points="1218,394 1211,390 1211,398"/>
 <path class="e e4" d="M365 714 C405.5 714,405.5 714,439 714"/>
 <circle class="f4" cx="365" cy="714" r="3.2"/>
 <polygon class="f4" points="446,714 439,710 439,718"/>
@@ -89,76 +78,52 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <path class="hd h4" d="M30 191 V169 a6 6 0 0 1 6 -6 H239 a6 6 0 0 1 6 6 V191 Z"/>
 <text class="ttl" x="42" y="182">resolution.BoundaryInput</text>
 <text class="fn" x="42" y="205">Roller</text><text class="ft" x="119" y="205">dice.Roller</text>
-<rect class="bx" x="280" y="67" width="224" height="56" rx="6"/>
-<path class="hd h4" d="M280 95 V73 a6 6 0 0 1 6 -6 H498 a6 6 0 0 1 6 6 V95 Z"/>
-<text class="ttl" x="292" y="86">events.DamageTakenEvent</text>
-<text class="fn" x="292" y="109">FollowUps</text><text class="ft" x="393" y="109">[]FollowUp</text>
-<rect class="bx" x="280" y="163" width="224" height="56" rx="6"/>
-<path class="hd h4" d="M280 191 V169 a6 6 0 0 1 6 -6 H498 a6 6 0 0 1 6 6 V191 Z"/>
-<text class="ttl" x="292" y="182">events.TurnEndChecksEvent</text>
-<text class="fn" x="292" y="205">FollowUps</text><text class="ft" x="393" y="205">[]FollowUp</text>
-<rect class="bx" x="30" y="276" width="400" height="136" rx="6"/>
-<path class="hd h2" d="M30 304 V282 a6 6 0 0 1 6 -6 H424 a6 6 0 0 1 6 6 V304 Z"/>
-<text class="ttl" x="42" y="295">effects.endOnSaveParams</text>
-<text class="fn" x="42" y="318">Ability</text><text class="ft" x="152" y="318">abilities.Ability</text>
-<line class="sep" x1="30" y1="324" x2="430" y2="324"/>
-<text class="fn" x="42" y="338">DC</text><text class="ft" x="152" y="338">int</text>
-<line class="sep" x1="30" y1="344" x2="430" y2="344"/>
-<text class="fn" x="42" y="358">On</text><text class="ft" x="152" y="358">string</text>
-<line class="sep" x1="30" y1="364" x2="430" y2="364"/>
-<text class="fn" x="42" y="378">DCFrom</text><text class="ft" x="152" y="378">string</text>
-<line class="sep" x1="30" y1="384" x2="430" y2="384"/>
-<text class="fn" x="42" y="398">EndsOn</text><text class="ft" x="152" y="398">string</text>
-<rect class="bx" x="30" y="433" width="400" height="56" rx="6"/>
-<path class="hd h2" d="M30 461 V439 a6 6 0 0 1 6 -6 H424 a6 6 0 0 1 6 6 V461 Z"/>
-<text class="ttl" x="42" y="452">effects.concentrationParams</text>
-<text class="fn" x="42" y="475">Ability</text><text class="ft" x="152" y="475">*abilities.Ability</text>
-<rect class="bx" x="662" y="210" width="286" height="156" rx="6"/>
-<path class="hd h4" d="M662 238 V216 a6 6 0 0 1 6 -6 H942 a6 6 0 0 1 6 6 V238 Z"/>
-<text class="ttl" x="674" y="229">events.FollowUp</text>
-<text class="fn" x="674" y="252">SaverID</text><text class="ft" x="779" y="252">string</text>
-<line class="sep" x1="662" y1="258" x2="948" y2="258"/>
-<text class="fn" x="674" y="272">Ability</text><text class="ft" x="779" y="272">abilities.Ability</text>
-<line class="sep" x1="662" y1="278" x2="948" y2="278"/>
-<text class="fn" x="674" y="292">DC</text><text class="ft" x="779" y="292">int</text>
-<line class="sep" x1="662" y1="298" x2="948" y2="298"/>
-<text class="fn" x="674" y="312">Cause</text><text class="ft" x="779" y="312">SaveCause</text>
-<line class="sep" x1="662" y1="318" x2="948" y2="318"/>
-<text class="fn" x="674" y="332">OnSuccess</text><text class="ft" x="779" y="332">Consequence</text>
-<line class="sep" x1="662" y1="338" x2="948" y2="338"/>
-<text class="fn" x="674" y="352">OnFailure</text><text class="ft" x="779" y="352">Consequence</text>
-<rect class="bx" x="990" y="210" width="228" height="116" rx="6"/>
-<path class="hd h4" d="M990 238 V216 a6 6 0 0 1 6 -6 H1212 a6 6 0 0 1 6 6 V238 Z"/>
-<text class="ttl" x="1002" y="229">resolution.SaveInput</text>
-<text class="fn" x="1002" y="252">SaverID</text><text class="ft" x="1077" y="252">string</text>
-<line class="sep" x1="990" y1="258" x2="1218" y2="258"/>
-<text class="fn" x="1002" y="272">Ability</text><text class="ft" x="1077" y="272">abilities.Ability</text>
-<line class="sep" x1="990" y1="278" x2="1218" y2="278"/>
-<text class="fn" x="1002" y="292">DC</text><text class="ft" x="1077" y="292">int</text>
-<line class="sep" x1="990" y1="298" x2="1218" y2="298"/>
-<text class="fn" x="1002" y="312">Roller</text><text class="ft" x="1077" y="312">dice.Roller</text>
-<rect class="bx" x="990" y="340" width="228" height="76" rx="6"/>
-<path class="hd h4" d="M990 368 V346 a6 6 0 0 1 6 -6 H1212 a6 6 0 0 1 6 6 V368 Z"/>
-<text class="ttl" x="1002" y="359">resolution.ContestInput</text>
-<text class="fn" x="1002" y="382">Gate</text><text class="ft" x="1077" y="382">*saves.SaveGate</text>
-<line class="sep" x1="990" y1="388" x2="1218" y2="388"/>
-<text class="fn" x="1002" y="402">Roller</text><text class="ft" x="1077" y="402">dice.Roller</text>
-<rect class="bx" x="490" y="462" width="310" height="56" rx="6"/>
-<path class="hd h4" d="M490 490 V468 a6 6 0 0 1 6 -6 H794 a6 6 0 0 1 6 6 V490 Z"/>
-<text class="ttl" x="502" y="481">resolution.SaveOutcome</text>
-<text class="fn" x="502" y="504">Result</text><text class="ft" x="586" y="504">*saves.SavingThrowResult</text>
-<rect class="bx" x="884" y="462" width="334" height="76" rx="6"/>
-<path class="hd h4" d="M884 490 V468 a6 6 0 0 1 6 -6 H1212 a6 6 0 0 1 6 6 V490 Z"/>
-<text class="ttl" x="896" y="481">resolution.ConditionRemoval</text>
-<text class="fn" x="896" y="504">Owner</text><text class="ft" x="980" y="504">dnd5eEvents.ConditionAddress</text>
-<line class="sep" x1="884" y1="510" x2="1218" y2="510"/>
-<text class="fn" x="896" y="524">Reason</text><text class="ft" x="980" y="524">string</text>
+<rect class="bx note" x="280" y="67" width="330" height="96" rx="6"/>
+<path class="hd h4" d="M280 95 V73 a6 6 0 0 1 6 -6 H604 a6 6 0 0 1 6 6 V95 Z"/>
+<text class="ttl note" x="292" y="86">concentrating asks</text>
+<text class="fn" x="292" y="109">On</text><text class="ft" x="362" y="109">hurt: heard by its holder</text>
+<line class="sep" x1="280" y1="115" x2="610" y2="115"/>
+<text class="fn" x="292" y="129">Asks</text><text class="ft" x="362" y="129">the holder, CON unless named</text>
+<line class="sep" x1="280" y1="135" x2="610" y2="135"/>
+<text class="fn" x="292" y="149">DC</text><text class="ft" x="362" y="149">10, or half the damage, higher</text>
+<rect class="bx note" x="280" y="222" width="330" height="76" rx="6"/>
+<path class="hd h4" d="M280 250 V228 a6 6 0 0 1 6 -6 H604 a6 6 0 0 1 6 6 V250 Z"/>
+<text class="ttl note" x="292" y="241">an end-on-save status asks</text>
+<text class="fn" x="292" y="264">On</text><text class="ft" x="362" y="264">its holder&#39;s turn end, or a hit</text>
+<line class="sep" x1="280" y1="270" x2="610" y2="270"/>
+<text class="fn" x="292" y="284">Asks</text><text class="ft" x="362" y="284">its named ability and DC</text>
+<rect class="bx" x="662" y="140" width="286" height="136" rx="6"/>
+<path class="hd h4" d="M662 168 V146 a6 6 0 0 1 6 -6 H942 a6 6 0 0 1 6 6 V168 Z"/>
+<text class="ttl" x="674" y="159">resolution.doorSave</text>
+<text class="fn" x="674" y="182">Saver</text><text class="ft" x="779" y="182">string</text>
+<line class="sep" x1="662" y1="188" x2="948" y2="188"/>
+<text class="fn" x="674" y="202">Ability</text><text class="ft" x="779" y="202">abilities.Ability</text>
+<line class="sep" x1="662" y1="208" x2="948" y2="208"/>
+<text class="fn" x="674" y="222">DC</text><text class="ft" x="779" y="222">int</text>
+<line class="sep" x1="662" y1="228" x2="948" y2="228"/>
+<text class="fn" x="674" y="242">By</text><text class="ft" x="779" y="242">*heldSource</text>
+<line class="sep" x1="662" y1="248" x2="948" y2="248"/>
+<text class="fn" x="674" y="262">Dice</text><text class="ft" x="779" y="262">dice.Roller</text>
+<rect class="bx note" x="990" y="140" width="228" height="96" rx="6"/>
+<path class="hd h4" d="M990 168 V146 a6 6 0 0 1 6 -6 H1212 a6 6 0 0 1 6 6 V168 Z"/>
+<text class="ttl note" x="1002" y="159">Fired back</text>
+<text class="fn" x="1002" y="182">Subject</text><text class="ft" x="1077" y="182">save_result</text>
+<line class="sep" x1="990" y1="188" x2="1218" y2="188"/>
+<text class="fn" x="1002" y="202">With</text><text class="ft" x="1077" y="202">for, save</text>
+<line class="sep" x1="990" y1="208" x2="1218" y2="208"/>
+<text class="fn" x="1002" y="222">At</text><text class="ft" x="1077" y="222">its asker</text>
+<rect class="bx note" x="662" y="380" width="556" height="76" rx="6"/>
+<path class="hd h4" d="M662 408 V386 a6 6 0 0 1 6 -6 H1212 a6 6 0 0 1 6 6 V408 Z"/>
+<text class="ttl note" x="674" y="399">On the answer</text>
+<text class="fn" x="674" y="422">Its own ending</text><text class="ft" x="802" y="422">a failed concentration save ends concentrating</text>
+<line class="sep" x1="662" y1="428" x2="1218" y2="428"/>
+<text class="fn" x="674" y="442">With it</text><text class="ft" x="802" y="442">everything carrying its link ends</text>
 <rect class="bx note" x="30" y="538" width="780" height="76" rx="6"/>
 <path class="hd h4" d="M30 566 V544 a6 6 0 0 1 6 -6 H804 a6 6 0 0 1 6 6 V566 Z"/>
 <text class="ttl note" x="42" y="557">On damage</text>
 <text class="fn" x="42" y="580">Ask only if</text><text class="ft" x="170" y="580">positive damage to the holder, without a drop to zero</text>
 <line class="sep" x1="30" y1="586" x2="810" y2="586"/>
-<text class="fn" x="42" y="600">Resolution</text><text class="ft" x="170" y="600">these follow-up saves do not pause for reactions</text>
+<text class="fn" x="42" y="600">Courier</text><text class="ft" x="170" y="600">a save a status asked can pause on an offer at its die</text>
 <circle class="flagc" cx="796" cy="596" r="8.5"/><text class="flagt" x="796" y="600">1</text>
 <rect class="bx" x="30" y="700" width="335" height="76" rx="6"/>
 <path class="hd h5" d="M30 728 V706 a6 6 0 0 1 6 -6 H359 a6 6 0 0 1 6 6 V728 Z"/>

@@ -23,8 +23,8 @@ import (
 // HasAdvantage/HasDisadvantage for advantage "the caller already knows about"
 // — a pair of booleans nothing ever set true, and which could name neither the
 // rule nor the entity a keep record requires (rpg-project#462 R7). Every
-// source now arrives on the SavingThrowChain, where Dodging, Raging and the
-// rest already come from.
+// source now arrives from the saver's held statuses, which answer the save
+// ([courier.carryTest]).
 type SaveInput struct {
 	// SaverID names the participant making the save.
 	SaverID string
@@ -60,10 +60,9 @@ type SaveOutcome struct {
 	// the whole point of a bus.
 	//
 	// This used to travel alongside a second field, Folded, carrying the chain
-	// event resolution folded itself before rolling bus-free. The fold lives
-	// inside [saves.MakeSavingThrow] now — see [NewSave] — and the result's
-	// source lists are that fold's own record, so a second copy of it would be
-	// the dual representation this repo's rules name as a defect.
+	// event resolution folded before rolling. The statuses that answered the
+	// save are the result's own source lists, so a second copy of them would
+	// be the dual representation this repo's rules name as a defect.
 	Result *saves.SavingThrowResult
 }
 
@@ -71,19 +70,9 @@ func (SaveOutcome) isOutcome() {}
 
 // NewSave returns the machine for a saving throw: one Gather, then Done.
 //
-// This is the smallest interaction that genuinely folds a chain, which is why
-// it was the first. Custody of the fold has moved once since: this machine
-// used to fold the SavingThrowChain itself and then roll through the rules
-// package bus-free. rpg-toolkit#1382 removed the bus-free entry — for a real
-// character nobody can prove no condition applies, so a save that skips the
-// chain must not be expressible — which made "fold here, roll there" a
-// double-fold waiting to happen. So the Gather now hands resolution's bus to
-// [saves.MakeSavingThrow] and the chain folds exactly once, inside the rules
-// entry that owns the arithmetic. The machine still never touches the bus
-// (R6): the closure receives it from the driver, the same way every Gather
-// does. The precedent is the damage chain's slice-1 shape — hand the lawful
-// bus to the rules entry that requires one (see "The bus-effect tally" in this
-// package's doc).
+// The saver's held statuses answer the save and the courier throws its die
+// ([courier.saveTest], [courier.carryTest]); no chain is folded on the bus.
+// The machine never touches the bus (R6).
 func NewSave(in *SaveInput) Machine {
 	return &saveMachine{in: in}
 }

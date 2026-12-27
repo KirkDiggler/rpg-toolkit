@@ -1,7 +1,7 @@
 package main
 
 const spellGivesClaim = "A spell's cast profile names each condition it gives in Effects, or on a hit in its attack's OnHit, " +
-	"with who receives it and which parameter carries the other party; resolution carries the profile out."
+	"with who receives it and which parameter carries the other party; resolution's cast door carries the profile out."
 
 const counterpartField = "CounterpartKey"
 
@@ -38,10 +38,10 @@ func aSpellNamesWhatItGives() figure {
 		{name: refField}, {name: counterpartField}, {name: "Parameters"}, {name: saveField},
 	}}
 	carried := box{kind: noteBox, title: "Who reads each field", layer: 5, x: 30, y: 495, w: 1260, nameWidth: 230, rows: []row{
-		{name: "RecipientBlockedBy", value: "resolution: validateRecipientCooldown refuses a blocked target before payment"},
-		{name: saveField, value: "resolution: newGatedCast contests the save; it delivers at most one effect, to the target", flag: oneOnASave},
-		{name: maintenanceField, value: "resolution: bindApplication makes one giving: the caster keeps it, each effect is a receiver's record"},
-		{name: "Attack.OnHit", value: "resolution: the strike gives each condition after a hit"},
+		{name: "RecipientBlockedBy", value: "resolution: not read; a status the target holds refuses a second giving before payment"},
+		{name: saveField, value: "resolution: statusCarried allows one effect on a save, to the target; a failed save gives it", flag: oneOnASave},
+		{name: maintenanceField, value: "resolution: the caster is given spell_lasting and concentrating under the cast's link"},
+		{name: "Attack.OnHit", value: "resolution: the strike gives the attack's on-hit statuses after a hit"},
 		{name: "Area.MembershipRef", value: "the encounter tells a member it entered the \"In Fog\" area; no condition is held", flag: notHeld},
 	}}
 	f.boxes = []box{profile, effect, recipient, attack, onHit, carried}

@@ -26,10 +26,8 @@ type PayInput struct {
 	// Monster is the payer when it is a monster.
 	Monster *monster.Data
 
-	// Others are the other participants of the scene, as [CheckInput.Others]:
-	// whoever keeps up a status or spell on the payer (the cleric whose Bless
-	// the payer carries) must stand here, or the status has no live owner and
-	// the payment is refused (ErrBadParticipant). [CanPay] takes the same.
+	// Others are the other participants of the scene, as [CheckInput.Others].
+	// [CanPay] takes the same.
 	//
 	// There is no NotHandedIn beside it, as there is on every door that can
 	// end a link ([Input.NotHandedIn]): a payment spends the sheet's slots

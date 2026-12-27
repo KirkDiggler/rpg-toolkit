@@ -69,10 +69,10 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="bx" x="30" y="278" width="346" height="56" rx="6"/>
 <path class="hd h4" d="M30 306 V284 a6 6 0 0 1 6 -6 H370 a6 6 0 0 1 6 6 V306 Z"/>
 <text class="ttl" x="42" y="297">resolution.StrikeOutcome</text>
-<text class="fn" x="42" y="320">Conditions</text><text class="ft" x="147" y="320">[]ConditionOutcome</text>
+<text class="fn" x="42" y="320">Statuses</text><text class="ft" x="147" y="320">[]OnHitStatusOutcome</text>
 <rect class="bx" x="450" y="278" width="346" height="76" rx="6"/>
 <path class="hd h4" d="M450 306 V284 a6 6 0 0 1 6 -6 H790 a6 6 0 0 1 6 6 V306 Z"/>
-<text class="ttl" x="462" y="297">resolution.ConditionOutcome</text>
+<text class="ttl" x="462" y="297">resolution.OnHitStatusOutcome</text>
 <text class="fn" x="462" y="320">Imposed</text><text class="ft" x="567" y="320">[]ImposedEffect</text>
 <line class="sep" x1="450" y1="326" x2="796" y2="326"/>
 <text class="fn" x="462" y="340">Contest</text><text class="ft" x="567" y="340">*ContestOutcome</text>

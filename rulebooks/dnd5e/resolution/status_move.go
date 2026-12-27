@@ -460,7 +460,7 @@ func resumeMovementStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 }
 
 // statusOpportunity finishes an asked opportunity attack on the statuses
-// path: a yes pays the turn's price at the door, the answer is fired back
+// path: a yes that lands pays the turn's price at the door ([payIfLands]), the answer is fired back
 // at the offering status, and the swing it makes runs; then the step.
 type statusOpportunity struct {
 	frozen  frozenMovementStatus
@@ -492,10 +492,8 @@ func (o *statusOpportunity) Start(_ context.Context, cast *Participants) (Step, 
 	return Gather{
 		name: fmt.Sprintf("%s answers the opportunity on %s", f.Reactor, f.Mover),
 		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-			if o.answer.Taken() {
-				if err := payAtTheDoor(ctx, f.Cost, cast); err != nil {
-					return nil, err
-				}
+			if err := payIfLands(ctx, f.Cost, f.Courier, o.answer, cast); err != nil {
+				return nil, err
 			}
 			c := cast.courier
 			c.chooser = st.chooser.on(c)
