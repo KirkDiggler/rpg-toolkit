@@ -19,7 +19,11 @@ import (
 // ID names the row for one copy's one answer: "who:status@link:effect", or
 // "who:status#at:effect" for a copy with no link (at its index in the held
 // asked, valid for that held only), with "(ends)" in place of the effect on
-// the row that says the status would end. An unnamed effect is named by
+// the row that says the status would end, and "(may end:<ending>)" on the
+// row for an ending whose When depends on a fact the moment did not carry
+// (the ending's name, or "#" and its index): its State is
+// [effects.Depends], its Does "may end", its Takes [TakesNow] and its Why
+// what it depends on. An unnamed effect is named by
 // "#" and its index in the status's effects, in definition order: an
 // unnamed answer is matched to the first unnamed effect on an asked
 // subject that does the same kinds and no earlier answer of the copy took
@@ -72,6 +76,15 @@ const (
 // rowEnds is the effect part of the ID of a row that says a status would
 // end.
 const rowEnds = "(ends)"
+
+// rowMayEnd is the start of the effect part of the ID of a row that says
+// a status may end, on one of its endings whose When depends on a fact
+// the moment did not carry; the ending's name, or "#" and its index,
+// follows it, then ")".
+const rowMayEnd = "(may end:"
+
+// mayEnd is the Does of a row for an ending that depends.
+const mayEnd = "may end"
 
 // rowUnread is the effect part of the ID of a row for a status that cannot
 // be read ([UnreadRow]).
@@ -185,6 +198,10 @@ func Rows(in *RowsInput) []Row {
 		said := byCopy[i]
 		taken := map[int]bool{}
 		for _, a := range said {
+			if a.Ending {
+				rows = append(rows, endingRow(head, copyID, st, a, in.Asked))
+				continue
+			}
 			at := answerEffect(st, a, in.Asked, taken)
 			if a.State == effects.Applies && len(a.Do) == 0 {
 				continue
@@ -216,6 +233,24 @@ func Rows(in *RowsInput) []Row {
 		}
 	}
 	return rows
+}
+
+// endingRow is the row for a, an answer the leaf gives for one of st's
+// endings whose When depends on a fact the moment did not carry: the
+// status may end, now, and Why says on what. It is never dropped: an
+// ending that cannot be decided is shown as one.
+func endingRow(head Row, copyID string, st Status, a Answer, asked []effects.Subject) Row {
+	row := head
+	key := a.Effect
+	at := slices.IndexFunc(st.Ends, func(e effects.Ending) bool { return e.Name == a.Effect && len(e.When) > 0 })
+	if key == "" && at >= 0 {
+		key = "#" + strconv.Itoa(at)
+	}
+	row.ID, row.State, row.Does, row.Takes, row.Why = copyID+rowMayEnd+key+")", effects.Depends, mayEnd, TakesNow, WhyInWords(a, "")
+	if at >= 0 {
+		row.To = subjectsWords(slices.DeleteFunc(slices.Clone(st.Ends[at].On), func(on effects.Subject) bool { return !slices.Contains(asked, on) }))
+	}
+	return row
 }
 
 // copyOf is the index in held of the copy that gave an answer naming name

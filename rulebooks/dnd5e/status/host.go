@@ -405,7 +405,10 @@ func shown(held Held) Held {
 // askSheet is held's answers to e, a keeper's records left out ([shown]), each one's steps filled from numbers
 // with the numbers its own status was given over them. Held.Ask says once for each effect on
 // e's subject, status by status in order, so each answer is matched to the
-// status that said it by walking held the same way.
+// status that said it by walking held the same way; the leaf says an
+// ending whose When depends after every effect's answer, and a sheet
+// question has no fact to give it, so such an ending fails the read as an
+// effect that depends does.
 func askSheet(held Held, e effects.Event, numbers map[string]int) ([]Answer, error) {
 	held = shown(held)
 	answers := held.Ask(e)
@@ -431,6 +434,11 @@ func askSheet(held Held, e effects.Event, numbers map[string]int) ([]Answer, err
 				return nil, fmt.Errorf("status: %q on %s: %w", st.Name, e.Subject, err)
 			}
 			a.Do = filled
+		}
+	}
+	for _, a := range answers[at:] {
+		if a.Ending {
+			return nil, fmt.Errorf("status: %q cannot be read on the sheet: its ending %q on %s depends: %s", a.Status, a.Effect, e.Subject, a.Why)
 		}
 	}
 	return answers, nil

@@ -54,7 +54,7 @@ type endingData struct {
 // effectData is one effect as it is written.
 type effectData struct {
 	Name    string                       `json:"name,omitempty"`
-	OncePer effects.Subjects             `json:"once_per,omitempty"`
+	OncePer subjectList                  `json:"once_per,omitempty"`
 	On      []effects.Subject            `json:"on,omitempty"`
 	When    []effects.When               `json:"when,omitempty"`
 	From    string                       `json:"from,omitempty"`
@@ -67,9 +67,53 @@ type effectData struct {
 // name of a number the event carries.
 type amountData pools.Amount
 
-// UnmarshalJSON reads a as pools.Amount reads it.
+// UnmarshalJSON reads a number, "all", or any other text as the name of a
+// number the event carries. It fails on anything else.
 func (a *amountData) UnmarshalJSON(data []byte) error {
-	return (*pools.Amount)(a).UnmarshalJSON(data)
+	var n int
+	if err := json.Unmarshal(data, &n); err == nil {
+		*a = amountData{N: n}
+		return nil
+	}
+	var word string
+	if err := json.Unmarshal(data, &word); err != nil {
+		return fmt.Errorf("an amount is a number, \"all\" or a name, not %s", data)
+	}
+	if word == "all" {
+		*a = amountData{All: true}
+		return nil
+	}
+	*a = amountData{From: word}
+	return nil
+}
+
+// subjectList is an effect's once_per as it is written: one event as a
+// string, or a list of them.
+type subjectList []effects.Subject
+
+// UnmarshalJSON reads a single string or a list of strings, and fails on
+// anything else.
+func (ss *subjectList) UnmarshalJSON(data []byte) error {
+	var one effects.Subject
+	if err := json.Unmarshal(data, &one); err == nil {
+		*ss = subjectList{one}
+		return nil
+	}
+	var list []effects.Subject
+	if err := json.Unmarshal(data, &list); err != nil {
+		return fmt.Errorf("once_per is an event or a list of them, not %s", data)
+	}
+	*ss = list
+	return nil
+}
+
+// MarshalJSON writes one subject as a string and any other number as a
+// list.
+func (ss subjectList) MarshalJSON() ([]byte, error) {
+	if len(ss) == 1 {
+		return json.Marshal(string(ss[0]))
+	}
+	return json.Marshal([]effects.Subject(ss))
 }
 
 // MarshalJSON writes a as a number, "all", or a name.
@@ -83,7 +127,7 @@ func (a amountData) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a.N)
 }
 
-// Decode reads one status written as data: its "title" and "detail" (what
+// Decode reads the status called name, written as data: its "title" and "detail" (what
 // players call it and what it says of itself), whether it is "fleeting"
 // (never held: it does what it does on "taken" and is gone), what happens
 // when it is given "again" ("replace", "stack", "overlap" or "ignore"; it
@@ -104,8 +148,9 @@ func (a amountData) MarshalJSON() ([]byte, error) {
 // on an event or fact name this package does not have (a "when" may also
 // name one of the status's own resources, and anything at all under
 // "from"), and on whatever [effects.Status.Check] refuses. The status it
-// returns has no Name: [Game.Give] names it.
-func Decode(data []byte) (Status, error) {
+// returns is named name, which the leaf's check needs before anything else:
+// a status is told apart by its name.
+func Decode(name string, data []byte) (Status, error) {
 	var in statusData
 	if err := strict(data, &in); err != nil {
 		return Status{}, fmt.Errorf("decode status: %w", err)
@@ -156,7 +201,7 @@ func Decode(data []byte) (Status, error) {
 				return Status{}, fmt.Errorf("effect %d: once per unknown event %q", i, subject)
 			}
 		}
-		effect := Effect{Name: r.Name, On: r.On, When: r.When, From: r.From, OncePer: r.OncePer,
+		effect := Effect{Name: r.Name, On: r.On, When: r.When, From: r.From, OncePer: []effects.Subject(r.OncePer),
 			Change: pools.Change{Drain: amounts(r.Drain), Fill: amounts(r.Fill)}}
 		for j, rec := range r.Do {
 			d, err := decodeDo(rec)
@@ -170,6 +215,7 @@ func Decode(data []byte) (Status, error) {
 		}
 		out.Effects = append(out.Effects, effect)
 	}
+	out.Name = name
 	if err := out.Check(); err != nil {
 		return Status{}, err
 	}
@@ -238,7 +284,7 @@ func encode(st Status, refused string) ([]byte, error) {
 			Grace: ending.Grace, Why: ending.Why})
 	}
 	for i, effect := range st.Effects {
-		written := effectData{Name: effect.Name, OncePer: effect.OncePer, On: effect.On, When: effect.When,
+		written := effectData{Name: effect.Name, OncePer: subjectList(effect.OncePer), On: effect.On, When: effect.When,
 			From: effect.From, Drain: writtenAmounts(effect.Drain), Fill: writtenAmounts(effect.Fill)}
 		for j, d := range effect.Do {
 			rec, err := encodeDo(d)

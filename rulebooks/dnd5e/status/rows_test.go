@@ -244,3 +244,34 @@ func (s *RowsSuite) TestAnUnreadRowNamesItsCopyAsRowsDo() {
 	s.Equal("goblin:guiding_bolt#0:", strings.TrimSuffix(unread.ID, "(unread)"))
 	s.True(strings.HasPrefix(rows[0].ID, "goblin:guiding_bolt#0:"))
 }
+
+// frozen is a status whose ending decides on a fact a moment may not
+// carry: it thaws when its holder takes fire damage.
+var frozen = status.Status{
+	Name: "frozen", Title: "Frozen", Again: effects.Replace,
+	Ends: []effects.Ending{
+		{On: []effects.Subject{status.LongRest}, Why: status.ReasonRested},
+		{Name: "thaws", On: []effects.Subject{status.Damaged}, When: []effects.When{{status.FacetType: {"fire"}}}},
+	},
+	Effects: []status.Effect{{Name: "stiff", On: []effects.Subject{status.Can}, Do: []status.Do{status.Cannot{What: []effects.Value{"move"}}}}},
+}
+
+// An ending that cannot be decided, because the moment did not say the
+// damage's type, is a row of its own: it may end, now, and the row says
+// on what. It is never dropped.
+func (s *RowsSuite) TestAnEndingThatDependsSaysItMayEnd() {
+	g, err := status.NewGame(&status.GameInput{Rulebook: append(status.Rulebook(), frozen)})
+	s.Require().NoError(err)
+	_, held, _ := took(s.T(), nil, given(s.T(), g, "frozen", nil))
+	rows := rowsAt("goblin", held, event(status.Damaged, nil))
+	s.Equal([]string{
+		"goblin:frozen#0:(may end:thaws) depends: may end to the damage it takes",
+		"goblin:frozen#0:stiff not bearing: cannot move to what it can do",
+	}, rowStates(rows))
+	s.Equal(status.TakesNow, rows[0].Takes)
+	s.Equal("Depends on the type of damage", rows[0].Why)
+
+	rows = rowsAt("goblin", held, event(status.Damaged, facts{status.FacetType: "cold"}))
+	s.Equal([]string{"goblin:frozen#0:stiff not bearing: cannot move to what it can do"}, rowStates(rows),
+		"a fact that decides it leaves no ending row")
+}

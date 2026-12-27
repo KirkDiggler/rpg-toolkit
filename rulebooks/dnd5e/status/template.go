@@ -21,6 +21,8 @@ import (
 // either: a giving copies what is its own ([copyStatus]) and shares the
 // rest.
 type template struct {
+	// name is the id the status is given under; [Decode] names it so.
+	name string
 	// text is the status as written, holes and all.
 	text json.RawMessage
 	// keys is [withKeys] of text, and keysErr what it refused. Never
@@ -44,8 +46,8 @@ type cut struct {
 }
 
 // templateOf reads text once for every giving of it.
-func templateOf(text json.RawMessage) *template {
-	t := &template{text: text}
+func templateOf(name string, text json.RawMessage) *template {
+	t := &template{name: name, text: text}
 	t.keys, t.keysErr = withKeys(text)
 	var tree any
 	if json.Unmarshal(text, &tree) != nil {
@@ -56,7 +58,7 @@ func templateOf(text json.RawMessage) *template {
 		return t
 	}
 	if !holed {
-		if st, err := Decode(text); err == nil {
+		if st, err := Decode(t.name, text); err == nil {
 			t.plain = &st
 		}
 		return t

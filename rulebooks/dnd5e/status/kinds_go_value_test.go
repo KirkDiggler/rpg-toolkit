@@ -117,7 +117,7 @@ func (s *GoValueSuite) TestEveryKindRoundTrips() {
 		},
 		Effects: []status.Effect{
 			{
-				Name: "all of it", OncePer: effects.Subjects{status.TurnStart}, On: []effects.Subject{status.Damage, status.Attack},
+				Name: "all of it", OncePer: []effects.Subject{status.TurnStart}, On: []effects.Subject{status.Damage, status.Attack},
 				When: []effects.When{{status.FacetReach: {status.Melee}}, {"uses": {effects.Some}}},
 				Change: pools.Change{
 					Drain: map[string]pools.Amount{"uses": {N: 1}, "ward": {From: "damage"}},
@@ -147,8 +147,9 @@ func (s *GoValueSuite) TestEveryKindRoundTrips() {
 	}
 	text, err := status.Encode(every)
 	s.Require().NoError(err)
-	back, err := status.Decode(text)
+	back, err := status.Decode("every", text)
 	s.Require().NoError(err)
+	every.Name = "every" // Encode writes no name; Decode names what it reads
 	s.Equal(every, back)
 }
 
@@ -163,11 +164,11 @@ func (s *GoValueSuite) TestEveryBenchStatusRoundTrips() {
 			if strings.Contains(string(text), `"$`) {
 				continue // a status with holes is read only once they are filled
 			}
-			st, err := status.Decode(text)
+			st, err := status.Decode("decoded", text)
 			s.Require().NoError(err, id)
 			again, err := status.Encode(st)
 			s.Require().NoError(err, id)
-			back, err := status.Decode(again)
+			back, err := status.Decode("decoded", again)
 			s.Require().NoError(err, id)
 			s.Equal(st, back, id)
 		}
@@ -181,9 +182,9 @@ func (s *GoValueSuite) TestEncodeWritesTheDefinitionOnly() {
 	held.Link, held.Given, held.Marks = "rage#1", map[string]any{"x": "y"}, map[string]bool{"kept keeps going": true}
 	text, err := status.Encode(held)
 	s.Require().NoError(err)
-	back, err := status.Decode(text)
+	back, err := status.Decode("decoded", text)
 	s.Require().NoError(err)
 	want := rage
-	want.Name = ""
+	want.Name = "decoded" // the name is Decode's to give, never Encode's to write
 	s.Equal(want, back)
 }

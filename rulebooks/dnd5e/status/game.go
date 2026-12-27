@@ -103,7 +103,7 @@ func newGame(in *GameInput, shared map[string]*template) (*Game, error) {
 		if t, ok := shared[st.Name]; ok && bytes.Equal(t.text, text) {
 			g.written[st.Name] = t
 		} else {
-			g.written[st.Name] = templateOf(text)
+			g.written[st.Name] = templateOf(st.Name, text)
 		}
 		if keys, ok := hostReads[st.Name]; ok {
 			if g.hostRead == nil {
@@ -215,7 +215,7 @@ func give(t *template, with map[string]any, read ...string) (Status, error) {
 		// always has.
 		if out, ok := cutsFill(t.text, t.cuts, with); ok {
 			var err error
-			st, err = Decode(out)
+			st, err = Decode(t.name, out)
 			decoded = err == nil
 		}
 	}
@@ -232,7 +232,7 @@ func give(t *template, with map[string]any, read ...string) (Status, error) {
 		if err != nil {
 			return Status{}, err
 		}
-		if st, err = Decode(out); err != nil {
+		if st, err = Decode(t.name, out); err != nil {
 			return Status{}, err
 		}
 	}
@@ -502,7 +502,7 @@ func (g *Game) check(ids []string) []error {
 		if t, ok := textOf(id); ok {
 			text = t.text
 		}
-		if err := checkShape(text); err != nil {
+		if err := checkShape(id, text); err != nil {
 			bad("%w", err)
 		}
 		w := all[id]
@@ -632,7 +632,7 @@ func (g *Game) check(ids []string) []error {
 // a resource's max or start that is a hole as 1, a relocate's place that
 // is a hole as its own name ([Decode] refuses a relocate to no place),
 // every other hole as nothing.
-func checkShape(text []byte) error {
+func checkShape(name string, text []byte) error {
 	var tree any
 	if err := json.Unmarshal(text, &tree); err != nil {
 		return err
@@ -667,7 +667,7 @@ func checkShape(text []byte) error {
 	if err != nil {
 		return err
 	}
-	_, err = Decode(stood)
+	_, err = Decode(name, stood)
 	return err
 }
 
@@ -904,7 +904,7 @@ func (g *Game) withShapes(shapes map[string]json.RawMessage) (*Game, error) {
 		if err := CheckID(id); err != nil {
 			return nil, fmt.Errorf("status: %w", err)
 		}
-		out.written[id] = templateOf(slices.Clone(shapes[id]))
+		out.written[id] = templateOf(id, slices.Clone(shapes[id]))
 	}
 	if g.world != nil {
 		return out.WithWorld(g.world.handed)

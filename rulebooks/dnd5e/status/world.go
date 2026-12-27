@@ -191,7 +191,7 @@ func (w *world) compile(g *Game, id string) error {
 	}
 	for at, text := range out.Statuses {
 		if _, ok := g.written[at]; !ok {
-			w.compiled[at] = templateOf(text)
+			w.compiled[at] = templateOf(at, text)
 		}
 	}
 	return nil

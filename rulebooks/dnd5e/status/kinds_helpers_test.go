@@ -75,7 +75,7 @@ func holdingFrom(t *testing.T, site string, ids ...string) status.Held {
 // decoded is one status written alone, read.
 func decoded(t *testing.T, text string) status.Status {
 	t.Helper()
-	st, err := status.Decode([]byte(text))
+	st, err := status.Decode("decoded", []byte(text))
 	require.NoError(t, err)
 	return st
 }

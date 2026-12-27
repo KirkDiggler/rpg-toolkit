@@ -59,8 +59,9 @@ func (s *WordsSuite) TestEveryNewKindRoundTrips() {
 	}
 	text, err := status.Encode(every)
 	s.Require().NoError(err)
-	back, err := status.Decode(text)
+	back, err := status.Decode("every", text)
 	s.Require().NoError(err)
+	every.Name = "every" // Encode writes no name; Decode names what it reads
 	s.Equal(every, back)
 }
 
@@ -99,9 +100,9 @@ func (s *WordsSuite) TestTheDataForm() {
 		status.Reroll{Below: 2, Weapon: true},
 	}, dos)
 
-	_, err := status.Decode([]byte(`{"again": "replace", "effects": [{"on": ["can"], "do": [{"kind": "cannot", "what": ["move"], "why": "asleep"}]}]}`))
+	_, err := status.Decode("decoded", []byte(`{"again": "replace", "effects": [{"on": ["can"], "do": [{"kind": "cannot", "what": ["move"], "why": "asleep"}]}]}`))
 	s.EqualError(err, `effect 0, do 0 (cannot): json: unknown field "why"`)
-	_, err = status.Decode([]byte(`{"again": "replace", "effects": [{"on": ["can"], "when": [{"wat": ["move"]}]}]}`))
+	_, err = status.Decode("decoded", []byte(`{"again": "replace", "effects": [{"on": ["can"], "when": [{"wat": ["move"]}]}]}`))
 	s.EqualError(err, `effect 0: unknown fact "wat"`)
 }
 

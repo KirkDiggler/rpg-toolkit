@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -24,6 +25,44 @@ func (s *RulebookSuite) TestTheSetIsSound() {
 	g, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
 	s.Require().NoError(err)
 	s.Empty(g.Check())
+}
+
+// The leaf refuses a drain, a fill or an offer's price that names a
+// resource no status declares (pools.Undeclared): every rulebook status
+// names only resources its owner declares, the status itself or the one
+// its effect draws From, so none leans on a pool being planted.
+func (s *RulebookSuite) TestEveryResourceNamedIsDeclared() {
+	byName := map[string]status.Status{}
+	for _, st := range status.Rulebook() {
+		byName[st.Name] = st
+	}
+	declared := func(owner, name string) bool {
+		_, ok := byName[owner].Resources[name]
+		return ok
+	}
+	for _, st := range status.Rulebook() {
+		for _, e := range st.Effects {
+			owner := st.Name
+			if e.From != "" {
+				owner = e.From
+			}
+			for _, change := range []map[string]pools.Amount{e.Drain, e.Fill} {
+				for name := range change {
+					s.True(declared(owner, name), "%s, effect %q: %s declares %q", st.Name, e.Name, owner, name)
+				}
+			}
+			for _, offer := range status.Of[status.Offer](e.Do) {
+				for payer, price := range offer.Costs {
+					for name, n := range price {
+						s.GreaterOrEqual(n, 0, "%s's offer: a price is never negative", st.Name)
+						if payer != status.TurnCost {
+							s.True(declared(payer, name), "%s's offer: %s declares %q", st.Name, payer, name)
+						}
+					}
+				}
+			}
+		}
+	}
 }
 
 func (s *RulebookSuite) TestIdsAreUnique() {
@@ -40,7 +79,7 @@ func (s *RulebookSuite) TestEveryStatusRoundTrips() {
 	for _, st := range status.Rulebook() {
 		text, err := status.Encode(st)
 		s.Require().NoError(err, st.Name)
-		back, err := status.Decode(text)
+		back, err := status.Decode("decoded", text)
 		s.Require().NoError(err, "%s: %s", st.Name, text)
 		back.Name = st.Name
 		s.Equal(st, back, st.Name)

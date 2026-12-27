@@ -183,7 +183,7 @@ func (s *PlacesSuite) TestTheKindsAreData() {
 		st.Effects[0].Do)
 	text, err := status.Encode(st)
 	s.Require().NoError(err)
-	back, err := status.Decode(text)
+	back, err := status.Decode("decoded", text)
 	s.Require().NoError(err)
 	s.Equal(st, back)
 
@@ -193,7 +193,7 @@ func (s *PlacesSuite) TestTheKindsAreData() {
 		"negative feet":  `{"kind": "sees_through", "veil": "any", "feet": -5}`,
 		"obscures fails": `{"kind": "obscures", "veil": "heavy", "unknown": 1}`,
 	} {
-		_, err := status.Decode([]byte(`{"again": "replace", "effects": [{"on": ["sight"], "do": [` + bad + `]}]}`))
+		_, err := status.Decode("decoded", []byte(`{"again": "replace", "effects": [{"on": ["sight"], "do": [`+bad+`]}]}`))
 		s.Error(err, name)
 	}
 

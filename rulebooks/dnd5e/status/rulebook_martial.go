@@ -281,7 +281,7 @@ var martialSneakAttack = Status{
 	Again:  effects.Ignore,
 	Effects: []Effect{{
 		Name: "sneak attack", On: []effects.Subject{Damage},
-		OncePer: effects.Subjects{TurnEnd, LongRest},
+		OncePer: []effects.Subject{TurnEnd, LongRest},
 		When: []effects.When{
 			{FacetWeapon: {Yes}, FacetFinesse: {Yes}, FacetMode: {ModeAdvantage}},
 			{FacetWeapon: {Yes}, FacetWeaponKind: {Ranged}, FacetMode: {ModeAdvantage}},

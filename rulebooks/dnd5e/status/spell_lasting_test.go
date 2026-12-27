@@ -204,8 +204,8 @@ func (s *SpellLastingSuite) TestAnEndTellsWhy() {
 		s.Equal(status.ReasonLetGo, kept.Reason(why), "let go: %s", why)
 	}
 
-	_, err := status.Decode([]byte(`{"again":"replace","effects":[{"on":["ends"],"do":[{"kind":"end","link":"x","to":"everyone","why":"bored"}]}]}`))
+	_, err := status.Decode("decoded", []byte(`{"again":"replace","effects":[{"on":["ends"],"do":[{"kind":"end","link":"x","to":"everyone","why":"bored"}]}]}`))
 	s.ErrorContains(err, `why cannot be "bored"`)
-	_, err = status.Decode([]byte(`{"again":"replace","effects":[{"on":["ends"],"do":[{"kind":"end","link":"x","to":"everyone","why":"as_ended"}]}]}`))
+	_, err = status.Decode("decoded", []byte(`{"again":"replace","effects":[{"on":["ends"],"do":[{"kind":"end","link":"x","to":"everyone","why":"as_ended"}]}]}`))
 	s.NoError(err)
 }

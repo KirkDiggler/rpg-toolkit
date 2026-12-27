@@ -30,7 +30,7 @@ func (s *DecodeSuite) TestBadData() {
 		{`{"again": "replace", "effects": [{"on": ["atack"]}]}`, `effect 0: unknown event "atack"`},
 		{`{"again": "replace", "effects": [{"on": ["attack"], "when": [{"reech": ["melee"]}]}]}`, `effect 0: unknown fact "reech"`},
 	} {
-		_, err := status.Decode([]byte(bad.data))
+		_, err := status.Decode("decoded", []byte(bad.data))
 		s.EqualError(err, bad.err, bad.data)
 	}
 }
@@ -46,15 +46,15 @@ func (s *DecodeSuite) TestTheLeafsRefusals() {
 		{`{"again": "stack", "ends": [{"on": []}]}`, `ending 0 is on no event`},
 		{`{"again": "stack", "effects": [{"name": "a", "once_per": "tern_start", "on": ["attack"]}]}`, `effect 0: once per unknown event "tern_start"`},
 	} {
-		_, err := status.Decode([]byte(bad.data))
+		_, err := status.Decode("decoded", []byte(bad.data))
 		s.EqualError(err, bad.err, bad.data)
 	}
 }
 
 // A when may read the status's own pool by name, and refuses a typo of it.
 func (s *DecodeSuite) TestOwnPoolIsAFact() {
-	_, err := status.Decode([]byte(`{"again": "replace", "resources": {"dice": {"max": 1}}, "effects": [{"on": ["damage"], "when": [{"dise": ["some"]}]}]}`))
+	_, err := status.Decode("decoded", []byte(`{"again": "replace", "resources": {"dice": {"max": 1}}, "effects": [{"on": ["damage"], "when": [{"dise": ["some"]}]}]}`))
 	s.EqualError(err, `effect 0: unknown fact "dise"`)
-	_, err = status.Decode([]byte(`{"again": "replace", "resources": {"dice": {"max": 1}}, "effects": [{"on": ["damage"], "when": [{"dice": ["some"]}]}]}`))
+	_, err = status.Decode("decoded", []byte(`{"again": "replace", "resources": {"dice": {"max": 1}}, "effects": [{"on": ["damage"], "when": [{"dice": ["some"]}]}]}`))
 	s.Require().NoError(err)
 }

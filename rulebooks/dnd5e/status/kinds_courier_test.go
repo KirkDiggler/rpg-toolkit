@@ -240,7 +240,7 @@ func (s *CourierSuite) TestSizedByTheGiving() {
 	text, err := status.Encode(commanded)
 	s.Require().NoError(err)
 	s.Contains(string(text), `"turns":{"max":0,"start":0,"from":"turns"}`)
-	back, err := status.Decode(text)
+	back, err := status.Decode("decoded", text)
 	s.Require().NoError(err)
 	back.Name = commanded.Name
 	s.Equal(commanded, back)
@@ -271,7 +271,7 @@ func (s *CourierSuite) TestEndingReasons() {
 	s.Equal(status.ReasonRested, st.Ends[0].Why)
 	text, err := status.Encode(st)
 	s.Require().NoError(err)
-	back, err := status.Decode(text)
+	back, err := status.Decode("decoded", text)
 	s.Require().NoError(err)
 	s.Equal(st, back)
 
@@ -279,9 +279,9 @@ func (s *CourierSuite) TestEndingReasons() {
 	_, _, gone := status.Held{st}.Hear(event(status.FightEnd, nil))
 	s.Equal([]effects.Gone{{Status: "inspired", Why: status.ReasonFightEnded}}, gone)
 
-	_, err = status.Decode([]byte(`{"again": "replace", "ends": [{"on": ["long_rest"], "why": "napped"}]}`))
+	_, err = status.Decode("decoded", []byte(`{"again": "replace", "ends": [{"on": ["long_rest"], "why": "napped"}]}`))
 	s.EqualError(err, `ending 0: unknown reason "napped"`)
-	_, err = status.Decode([]byte(`{"again": "replace", "ends": [{"on": ["long_rest"], "why": "emptied"}]}`))
+	_, err = status.Decode("decoded", []byte(`{"again": "replace", "ends": [{"on": ["long_rest"], "why": "emptied"}]}`))
 	s.Error(err, "the leaf's own reasons are the leaf's")
 }
 
@@ -299,7 +299,7 @@ func (s *CourierSuite) TestAFilledHoleIsHeldToItsValues() {
 	_, err := g.Give(&status.GiveInput{ID: "warded-against", With: map[string]any{"type": "poisn"}})
 	s.EqualError(err, `warded-against: effect 0: "type" cannot be "poisn"`)
 
-	_, err = status.Decode([]byte(`{"again": "replace", "effects": [{"on": ["save"], "do": [{"kind": "save", "to": "holder", "ability": "luck", "dc": 10}]}]}`))
+	_, err = status.Decode("decoded", []byte(`{"again": "replace", "effects": [{"on": ["save"], "do": [{"kind": "save", "to": "holder", "ability": "luck", "dc": 10}]}]}`))
 	s.EqualError(err, `effect 0, do 0 ("save"): ability cannot be "luck"`)
 	values, closed := status.Values(status.FacetRollKind)
 	s.True(closed)

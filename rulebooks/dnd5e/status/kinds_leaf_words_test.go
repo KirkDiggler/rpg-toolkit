@@ -78,10 +78,10 @@ func (s *LeafWordsSuite) TestMarchedToTheCells() {
 
 // A fleeting status that could hear anything but taken is refused.
 func (s *LeafWordsSuite) TestAFleetingStatusHearsOnlyTaken() {
-	_, err := status.Decode([]byte(`{"fleeting": true, "effects": [{"on": ["turn_start"], "do": [{"kind": "heal", "amount": 1}]}]}`))
+	_, err := status.Decode("decoded", []byte(`{"fleeting": true, "effects": [{"on": ["turn_start"], "do": [{"kind": "heal", "amount": 1}]}]}`))
 	s.EqualError(err, `effect 0 is on "turn_start", which a fleeting status never hears; it hears only "taken"`)
 
-	_, err = status.Decode([]byte(`{"fleeting": true, "again": "stack", "effects": [{"on": ["taken"], "do": [{"kind": "heal", "amount": 1}]}]}`))
+	_, err = status.Decode("decoded", []byte(`{"fleeting": true, "again": "stack", "effects": [{"on": ["taken"], "do": [{"kind": "heal", "amount": 1}]}]}`))
 	s.Error(err, "a fleeting status is never given again, so it writes no again")
 }
 
@@ -131,7 +131,7 @@ func (s *LeafWordsSuite) TestRageWithGrace() {
 
 // Grace needs an unless: the leaf refuses it, through Decode.
 func (s *LeafWordsSuite) TestGraceNeedsUnless() {
-	_, err := status.Decode([]byte(`{"again": "replace", "ends": [{"name": "fades", "on": ["turn_end"], "grace": true}]}`))
+	_, err := status.Decode("decoded", []byte(`{"again": "replace", "ends": [{"name": "fades", "on": ["turn_end"], "grace": true}]}`))
 	s.EqualError(err, `ending 0 has grace and no unless; grace puts off an unless ending once`)
 }
 
@@ -142,14 +142,15 @@ func (s *LeafWordsSuite) TestTheNewFieldsRoundTrip() {
 		Title: "Sneak attack", Detail: "Once per turn, extra damage.", Again: effects.Ignore,
 		Ends: []effects.Ending{{Name: "fades", On: []effects.Subject{status.TurnEnd}, Unless: []effects.Subject{status.Attack}, Grace: true}},
 		Effects: []status.Effect{{
-			Name: "sneak", On: []effects.Subject{status.Damage}, OncePer: effects.Subjects{status.TurnStart, status.OtherTurnStart},
+			Name: "sneak", On: []effects.Subject{status.Damage}, OncePer: []effects.Subject{status.TurnStart, status.OtherTurnStart},
 			Do: []status.Do{status.Bonus{Dice: "1d6"}},
 		}},
 	}
 	text, err := status.Encode(st)
 	s.Require().NoError(err)
-	back, err := status.Decode(text)
+	back, err := status.Decode("sneak_attack", text)
 	s.Require().NoError(err)
+	st.Name = "sneak_attack" // Encode writes no name; Decode names what it reads
 	s.Equal(st, back)
 
 	fleeting := status.Status{Fleeting: true, Effects: []status.Effect{
@@ -157,12 +158,13 @@ func (s *LeafWordsSuite) TestTheNewFieldsRoundTrip() {
 	}}
 	text, err = status.Encode(fleeting)
 	s.Require().NoError(err)
-	back, err = status.Decode(text)
+	back, err = status.Decode("tonic", text)
 	s.Require().NoError(err)
+	fleeting.Name = "tonic"
 	s.Equal(fleeting, back)
 
 	one := decoded(s.T(), `{"again": "stack", "effects": [{"name": "a", "once_per": "turn_start", "on": ["attack"]}]}`)
-	s.Equal(effects.Subjects{status.TurnStart}, one.Effects[0].OncePer)
+	s.Equal([]effects.Subject{status.TurnStart}, one.Effects[0].OncePer)
 }
 
 // Rows show a status by its title, and by its id when it has none.

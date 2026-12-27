@@ -142,6 +142,20 @@ func (s *HostSuite) TestReadSheetRefusesADependsAnswer() {
 	s.EqualError(err, `status: "picky" cannot be read on the sheet: its "strong start" on initiative depends: ability is missing`)
 }
 
+// An ending whose When depends fails the read as an answer that depends
+// does: a sheet question has no fact to give it, and it is never dropped.
+// A game's check refuses an ending on a question ("a question that is
+// never heard"), so only a held list built outside a game can carry one;
+// the read still fails closed on it.
+func (s *HostSuite) TestReadSheetRefusesAnEndingThatDepends() {
+	fickle := status.Status{Name: "fickle", Title: "Fickle", Again: effects.Ignore,
+		Ends: []effects.Ending{{Name: "loses heart", On: []effects.Subject{status.Initiative},
+			When: []effects.When{{status.FacetAbility: {status.Str}}}}}}
+	held := append(s.holding(status.Data{ID: "warmed-up"}), fickle)
+	_, err := status.ReadSheet(held, status.SheetFacts{})
+	s.EqualError(err, `status: "fickle" cannot be read on the sheet: its ending "loses heart" on initiative depends: ability is missing`)
+}
+
 // The armor class is the sheet's own, raised by a Base, plus every bonus:
 // unarmored defense reads its modifier from the sheet's numbers, and
 // defense asks whether armor is worn.

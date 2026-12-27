@@ -1,6 +1,6 @@
 # Run — 2026-12-27 — The root runs on statuses
 
-[rpg-toolkit#3136](https://github.com/KirkDiggler/rpg-toolkit/pull/3136), the root module's half of [rpg-project#1932](https://github.com/KirkDiggler/rpg-project/issues/1932) (statuses are data). Base: `rpg-toolkit` `main` at [`48f7f158`](https://github.com/KirkDiggler/rpg-toolkit/commit/48f7f158). The leaf, `mechanics/effects`, is [#3135](https://github.com/KirkDiggler/rpg-toolkit/pull/3135), pinned at its pushed commit [`75a20fc7`](https://github.com/KirkDiggler/rpg-toolkit/commit/75a20fc74770). The courier, the session and the encounter move in their own pull requests: [#3137](https://github.com/KirkDiggler/rpg-toolkit/pull/3137), [#3139](https://github.com/KirkDiggler/rpg-toolkit/pull/3139) and [#3138](https://github.com/KirkDiggler/rpg-toolkit/pull/3138).
+[rpg-toolkit#3136](https://github.com/KirkDiggler/rpg-toolkit/pull/3136), the root module's half of [rpg-project#1932](https://github.com/KirkDiggler/rpg-project/issues/1932) (statuses are data). Base: `rpg-toolkit` `main` at [`48f7f158`](https://github.com/KirkDiggler/rpg-toolkit/commit/48f7f158). The leaf, `mechanics/effects`, is [#3135](https://github.com/KirkDiggler/rpg-toolkit/pull/3135), merged and pinned at its tag `mechanics/effects/v0.10.0`. The courier, the session and the encounter move in their own pull requests: [#3137](https://github.com/KirkDiggler/rpg-toolkit/pull/3137), [#3139](https://github.com/KirkDiggler/rpg-toolkit/pull/3139) and [#3138](https://github.com/KirkDiggler/rpg-toolkit/pull/3138).
 
 ## Shipped
 
@@ -18,6 +18,9 @@
 - A world entry that does not compile is had, keeps no record, and fails every door loudly with `ErrBroken` — [`ca117a2c`](https://github.com/KirkDiggler/rpg-toolkit/commit/ca117a2c3).
 - The review round: the architecture drawings of deleted shapes are retired or redrawn to the code, the status page and README are rewritten, every README example is compiled and given by `readme_test.go`, a notice at zero feet in thin smoke is dimmed, and `InertOf` says it reads prose — [#3136](https://github.com/KirkDiggler/rpg-toolkit/pull/3136).
 
+- The leaf's tag is pinned: the root reads its own JSON for `once_per` (one event or a list) and for a pool amount (a number, `all`, or a name), since the leaf has none; `Decode` takes the status's name, so the leaf's check, which refuses a nameless status first, sees it named; every rulebook status names only declared resources (`TestEveryResourceNamedIsDeclared`) — [#3136](https://github.com/KirkDiggler/rpg-toolkit/pull/3136).
+- An ending whose When depends on a fact the moment did not carry, which the leaf now answers, is a row of its own: `(may end:<ending>)`, State depends, Does "may end", Takes now, Why what it depends on; a sheet read fails on one as it fails on an effect that depends — [#3136](https://github.com/KirkDiggler/rpg-toolkit/pull/3136).
+
 ## Decided
 
 Calls made on the operator's behalf, by the team lead or by this builder with the team lead's yes; none is the operator's own ruling unless it says so.
@@ -29,6 +32,8 @@ Calls made on the operator's behalf, by the team lead or by this builder with th
 - `Has` stays true for a broken entry, so its giving fails loudly rather than a host dropping it silently — [`ca117a2c`](https://github.com/KirkDiggler/rpg-toolkit/commit/ca117a2c3).
 - A second giving that replaces reports the leaf's `effects.Replaced`; no rulebook `ReasonReplaced` is added — [`af76b1cc`](https://github.com/KirkDiggler/rpg-toolkit/commit/af76b1ccd).
 - `combat.DefaultMeleeReach` stays: the courier's trial reads it for leaving reach — [#3136](https://github.com/KirkDiggler/rpg-toolkit/pull/3136).
+- An ending that depends is worded, never dropped: a row says the status may end and on what, as the leaf's fix asked — [#3136](https://github.com/KirkDiggler/rpg-toolkit/pull/3136).
+- `Decode` takes the name rather than checking a nameless status with a stand-in: the status it returns is the named one its caller gives — [#3136](https://github.com/KirkDiggler/rpg-toolkit/pull/3136).
 - Drawings that only the courier's or the encounter's renames break (`two-clocks`, `where-an-ending-is-told`) stay as they are for those modules' builders — [#3136](https://github.com/KirkDiggler/rpg-toolkit/pull/3136).
 
 ## Found

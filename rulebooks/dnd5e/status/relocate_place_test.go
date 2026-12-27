@@ -93,7 +93,7 @@ func (s *RelocatePlaceSuite) TestARelocateToNoPlaceDoesNotDecode() {
 		"no to":    `{"fleeting":true,"effects":[{"name":"when_given","on":["taken"],"do":[{"kind":"relocate"}]}]}`,
 		"blank to": `{"fleeting":true,"effects":[{"name":"when_given","on":["taken"],"do":[{"kind":"relocate","to":" "}]}]}`,
 	} {
-		_, err := status.Decode([]byte(doc))
+		_, err := status.Decode("decoded", []byte(doc))
 
 		s.Require().Error(err, name)
 		s.Contains(err.Error(), "relocate names no place", name)
