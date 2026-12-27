@@ -8,9 +8,10 @@ import (
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/events"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // The words this package knows how to obey.
@@ -148,6 +149,35 @@ type obeyMachine struct {
 	in *ObeyInput
 }
 
+// statusGrovel is Grovel on the statuses path: the rulebook's prone is
+// GIVEN to the creature through the courier, the compulsion as its source
+// and the caster as its giver, under no link, as a hit's prone is
+// ([strikeMachine.statusGiveOnHit]). So every status of the creature's
+// hears prone given (Given), and one that ends when prone is given ends,
+// by the one road every ending takes: recorded, its link told, a hold's
+// break and its removal on the output, as any giving's. Publishing the
+// legacy prone condition here instead left the creature's statuses deaf
+// to it, and put a condition on a sheet the call reads by its statuses.
+func (m *obeyMachine) statusGrovel(cast *Participants) (Step, error) {
+	if _, err := cast.entity(m.in.Member); err != nil {
+		return nil, err
+	}
+	return Gather{name: "impose prone", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+		c := cast.courier
+		mark := len(c.given)
+		from := sourced{Holder: m.in.CasterID, Status: m.in.Source.ID, From: status.OriginOfRef(&m.in.Source)}
+		apply := status.Apply{Status: proneStatus, To: m.in.Member}
+		if _, err := c.giveOne(ctx, from, apply, courierEvent{Holder: m.in.CasterID}); err != nil {
+			return nil, err
+		}
+		return Done{Outcome: ObeyOutcome{Effects: appliedStatuses(c, mark)}}, nil
+	}}, nil
+}
+
+// proneStatus is the rulebook's prone, as Grovel gives it on the statuses
+// path.
+var proneStatus = refs.Statuses.Prone().ID
+
 // newObey validates the order and refuses a word nothing can obey, before any
 // interaction is opened.
 func newObey(in *ObeyInput) (Machine, error) {
@@ -243,25 +273,5 @@ func (m *obeyMachine) walk(policy combatActions.MovePolicy) ImposedEffect {
 // statement is what the next word to apply a condition that DOES keep one will
 // inherit, rather than a guarantee this one can make.
 func (m *obeyMachine) grovel(cast *Participants) (Step, error) {
-	prepared, err := prepareCondition(
-		combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()},
-		m.in.Member, m.in.Source.String(),
-	)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := cast.entity(m.in.Member); err != nil {
-		return nil, err
-	}
-
-	return publishPreparedCondition(
-		prepared, cast, m.in.Member, dnd5eEvents.ConditionSourceSpell,
-		func(replaced []ImposedEffect) (Step, error) {
-			effects := append([]ImposedEffect(nil), replaced...)
-
-			return Done{Outcome: ObeyOutcome{
-				Effects: append(effects, prepared.atStake(m.in.Member)),
-			}}, nil
-		},
-	), nil
+	return m.statusGrovel(cast)
 }

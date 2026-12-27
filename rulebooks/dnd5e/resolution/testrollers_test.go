@@ -56,8 +56,12 @@ func TestSequenceRollerRefusesExhaustedScripts(t *testing.T) {
 // back the order it was given and stays out of the way.
 type orderAsGiven struct{}
 
-func (orderAsGiven) RollInitiative(members []encounter.MemberID) ([]encounter.MemberID, error) {
-	return members, nil
+func (orderAsGiven) RollInitiative(members []encounter.MemberID) ([]encounter.InitiativeRoll, error) {
+	out := make([]encounter.InitiativeRoll, len(members))
+	for i, m := range members {
+		out[i] = encounter.InitiativeRoll{Member: m}
+	}
+	return out, nil
 }
 
 // everyoneParticipates is the deterministic Participation every fixture wires.

@@ -36,7 +36,7 @@ func (s *ResolveTestSuite) siteCaps() encounter.Capabilities {
 		Participation: everyoneParticipates{},
 		Sight:         everyoneSeesTheWholeMap{},
 		Equipment:     noHandsAreObserved{},
-		Conditions:    noHandsAreObserved{},
+		HeldStatuses:  noHandsAreObserved{},
 		Sheets:        noSheetsAsked{},
 		Roller:        dice.NewRoller(),
 		Actors:        Actors,
@@ -44,7 +44,7 @@ func (s *ResolveTestSuite) siteCaps() encounter.Capabilities {
 }
 
 func (s *ResolveTestSuite) resolveOn(world encounter.EncounterData, sites encounter.SiteProvider, piece *encounter.SiteData) (*Output, error) {
-	return Resolve(s.ctx, &Input{
+	return Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        world,
 		Sites:        sites,
 		Site:         piece,
@@ -97,7 +97,7 @@ func (s *ResolveTestSuite) TestTheProcessDefaultServesAHostThatInjectsNothing() 
 func (s *ResolveTestSuite) TestASitePieceBesideALentWorldIsRefused() {
 	enc := s.encounterOn(nil)
 	piece := enc.Site().Data()
-	_, err := Resolve(s.ctx, &Input{
+	_, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		Live:         enc,
 		Site:         &piece,
 		Participants: []Participant{{Character: s.barbarian()}},

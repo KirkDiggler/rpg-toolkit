@@ -107,7 +107,7 @@ func walledWorld(t *testing.T) encounter.EncounterData {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -135,7 +135,7 @@ func runProbe(t *testing.T, world encounter.EncounterData, participants []Partic
 	t.Helper()
 
 	probe := &worldProbe{}
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World:        world,
 		Participants: participants,
 		Machine:      probe,
@@ -145,7 +145,7 @@ func runProbe(t *testing.T, world encounter.EncounterData, participants []Partic
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,

@@ -9,6 +9,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dndEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 )
 
@@ -35,12 +36,18 @@ type frozenSequence struct {
 // freezeSequence turns the paused swing's pause into the sequence's. Kind and
 // price are the swing's. What settled in this call — every earlier swing, and
 // the paused swing's own hit when it paused after one — rides the pause to the
-// driver, so it is told now, once.
-func (m *sequenceMachine) freezeSequence(index int, inner Pause) (Step, error) {
+// driver, so it is told now, once. from is where the courier's record stood
+// as the paused swing began ([sequenceMachine.settledWith]).
+func (m *sequenceMachine) freezeSequence(index int, from recordMark, inner Pause) (Step, error) {
 	steps := make([]frozenSequenceStep, len(m.steps))
 	for i, step := range m.steps {
 		steps[i] = frozenSequenceStep{Definition: step.definition, Imposed: step.imposed}
 	}
+	checks, breaks, err := m.courier.concentrationIn(0, from, m.courier.mark())
+	if err != nil {
+		return nil, err
+	}
+	settled := m.settledWith(index, inner.settled, checks, breaks)
 	frozen, err := writeFrozen(machineSequence, inner.Kind, frozenSequence{
 		Action: m.action, Name: m.name, AttackerID: m.attackerID, TargetID: m.targetID,
 		Steps: steps, Index: index, Inner: inner.Frozen,
@@ -49,18 +56,21 @@ func (m *sequenceMachine) freezeSequence(index int, inner Pause) (Step, error) {
 		return nil, err
 	}
 	return Pause{Kind: inner.Kind, Ask: inner.Ask, Cost: inner.Cost, Frozen: frozen,
-		settled: m.settledWith(index, inner.settled), followUps: inner.followUps}, nil
+		settled: settled}, nil
 }
 
 // settledWith is the sequence as it settled in this call, with the paused
-// swing's own settled half appended when it has one. Nil when nothing settled.
-func (m *sequenceMachine) settledWith(index int, inner Outcome) Outcome {
+// swing's own settled half appended when it has one, carrying checks and
+// breaks, the concentration its blow made before the pause: each swing's
+// are told behind its own blow. Nil when nothing settled.
+func (m *sequenceMachine) settledWith(
+	index int, inner Outcome, checks []encounter.ConcentrationCheck, breaks []encounter.ConcentrationBreak,
+) Outcome {
 	out := m.outcome
 	out.Steps = append([]SequenceStepOutcome(nil), m.outcome.Steps...)
-	out.FollowUps = append([]FollowUpOutcome(nil), m.outcome.FollowUps...)
 	if struck, ok := inner.(StrikeOutcome); ok {
-		out.Steps = append(out.Steps, SequenceStepOutcome{Action: m.steps[index].action, Strike: struck})
-		out.FollowUps = append(out.FollowUps, struck.FollowUps...)
+		out.Steps = append(out.Steps, SequenceStepOutcome{Action: m.steps[index].action, Strike: struck,
+			ConcentrationChecks: checks, ConcentrationBreaks: breaks})
 	}
 	if len(out.Steps) == 0 {
 		return nil

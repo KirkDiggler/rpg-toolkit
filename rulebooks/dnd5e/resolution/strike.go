@@ -15,19 +15,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/rolls"
 )
-
-// criticalThreshold is the roll at or above which an attack crits. A flat 20
-// here rather than a field: nothing in slice 1 lowers it, and the attack chain
-// carries the number so an effect that does will be read from the folded event
-// rather than from this constant.
-const criticalThreshold = 20
 
 // StrikeInput describes one attack over an inert shared definition.
 type StrikeInput struct {
@@ -57,6 +49,13 @@ type StrikeInput struct {
 	// that read it.
 	Opportunity bool
 
+	// Chooser answers a status's offer made during this strike without
+	// pausing (courier plan decision Q5): a creature nobody plays answers
+	// with the default chooser, which takes every offer it can pay. Nil
+	// pauses the strike at the first offer ([PauseStatusOffer]). Read only
+	// on the statuses path.
+	Chooser StatusChooser
+
 	Roller dice.Roller
 }
 
@@ -68,9 +67,6 @@ type StrikeInput struct {
 // it succeeded. All of that is here, and the miss case carries the same
 // breakdown rather than an empty struct.
 type StrikeOutcome struct {
-	// Retaliation is the optional save and damage produced after this strike.
-	Retaliation *RetaliationOutcome
-
 	// AttackerID and TargetID name the two sides.
 	AttackerID string
 	TargetID   string
@@ -97,7 +93,8 @@ type StrikeOutcome struct {
 	// Folded is the attack chain after every subscriber had its say — the
 	// record of which effects granted advantage or imposed disadvantage. Its
 	// Frame is always zero here: the execution frame the rules read stays
-	// inside resolution.
+	// inside resolution. Zero on the statuses path, which folds no chain:
+	// the advantage there is named on Calculation's d20.
 	Folded dnd5eEvents.AttackChainEvent
 
 	// Damage is what was dealt. Zero on a miss.
@@ -114,18 +111,20 @@ type StrikeOutcome struct {
 	// a multiplier factor. Empty on a miss.
 	DamageComponents []dnd5eEvents.DamageComponent
 
-	// Conditions records each declared on-hit application in declaration order.
-	Conditions []ConditionOutcome
-
-	// FollowUps are the checks the damage came back with, in append order —
-	// a concentrating defender's Constitution check and what failing it ended.
-	// Empty on a miss and on a hit against nobody holding an ongoing rule.
-	FollowUps []FollowUpOutcome
+	// Statuses records each on-hit status giving in declaration order.
+	Statuses []OnHitStatusOutcome `json:"statuses,omitempty"`
 
 	// Continued marks the half of a strike reported after a post-hit pause:
-	// AttackerID, TargetID and Retaliation are set and every hit field is
+	// AttackerID and TargetID are set, with what came after the hit (the
+	// status damage of that call, what the hit gave), and every hit field is
 	// zero, because the hit was told in the output that paused.
 	Continued bool
+
+	// StatusDamage is the damage a status's own step dealt during this
+	// strike, in the order it was dealt: wrath of the storm's lightning at
+	// the attacker, say. Statuses path only; empty on the old path and when
+	// no status dealt any.
+	StatusDamage []StatusDamage
 
 	// Warded is set when the target's Sanctuary ward stopped this attack
 	// before any roll — the attacker failed a Wisdom save against the
@@ -135,13 +134,13 @@ type StrikeOutcome struct {
 	Warded *WardOutcome
 }
 
-// ConditionOutcome records whether one declared on-hit condition landed.
-type ConditionOutcome struct {
+// OnHitStatusOutcome records whether one on-hit status giving was given.
+type OnHitStatusOutcome struct {
 	// Imposed preserves authoritative application and replacement addresses.
 	Imposed []ImposedEffect `json:"imposed,omitempty"`
 	Ref     core.Ref        `json:"ref"`
 	Contest *ContestOutcome `json:"contest,omitempty"`
-	Applied bool            `json:"applied"`
+	Given   bool            `json:"given"`
 }
 
 func (StrikeOutcome) isOutcome() {}
@@ -192,21 +191,11 @@ type strikeMachine struct {
 
 	attack    *combatActions.AttackProfile
 	sourceRef *core.Ref
-	prepared  []preparedCondition
 
 	// target and longRange are what preflight found, kept because the first
 	// step is built after it rather than inside it.
 	target    combat.Combatant
 	longRange bool
-
-	// resume is the frozen half and the answer to a pause this machine
-	// already made, or nil for a fresh strike. See [Resume].
-	resume *strikeResume
-
-	// whole makes a post-hit resume report the whole strike rather than its
-	// continued half. Set by a cast resuming its inner strike: a cast is one
-	// told unit, and told nothing at its pause.
-	whole bool
 
 	// rollFrame is the attack-roll frame, built once before the attack chain
 	// folds. See [strikeMachine.attackRollFrame].
@@ -220,6 +209,10 @@ type strikeMachine struct {
 	// outcome accumulates across phases. It is the machine's whole state, and
 	// the reason a suspension between any two phases would need nothing else.
 	outcome StrikeOutcome
+
+	// status is the statuses path's own state ([strikeMachine.statusStart]);
+	// nil on the old path, and on a fresh strike until it starts.
+	status *statusStrike
 }
 
 // Start validates the profile and produces the first post-payment resolution step.
@@ -230,95 +223,12 @@ type strikeMachine struct {
 // records an attempt would record two — and re-rolling would throw away the
 // number the player was asked about.
 func (m *strikeMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
-	if m.resume != nil && m.resume.postHit != nil {
-		m.cast = cast
-		m.outcome = m.resume.postHit.Outcome
-		m.outcome.FollowUps = nil
-		return m.answerPostHit(ctx)
-	}
-	if err := m.preflight(ctx, cast); err != nil {
-		return nil, err
-	}
-	if m.resume != nil {
-		if m.resume.beforeRoll != nil {
-			return m.answerBeforeRoll(), nil
-		}
-		return m.resumeStep(), nil
-	}
-	return m.sanctuaryStep(cast), nil
-}
-
-// sanctuaryStep runs before the effective-AC/roll steps: it ends the
-// attacker's OWN Sanctuary first if they hold one — RAW's self-break,
-// unconditional for a Strike, which is always an attack — then works
-// through every Sanctuary ward the target holds that the attacker is not
-// already immune to. See docs/ideas/cleric/plan.md's Sanctuary section for
-// why this lives here rather than as a subscription on the condition
-// itself, and why the self-break fires on the attempt regardless of
-// whether THIS attack is itself warded off.
-//
-// The strike's attack-roll frame is built here, after the self-break and
-// before ward selection, so the wards are chosen by the held rule from the
-// same frame the attack chain and the damage fold read (rpg-project#520).
-// A held rule that cannot answer fails the strike (R13).
-func (m *strikeMachine) sanctuaryStep(cast *Participants) Step {
-	next := m.effectiveACStep(m.target, m.longRange)
-	return Gather{
-		name: "sanctuary self-break",
-		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-			if err := endSanctuaryIfHeld(ctx, bus, cast, m.in.AttackerID); err != nil {
-				return nil, err
-			}
-			frame, err := m.attackRollFrame(ctx)
-			if err != nil {
-				return nil, err
-			}
-			pending, err := strikeWards(frame, cast, m.in.TargetID)
-			if err != nil {
-				return nil, err
-			}
-			return m.wardCheckStep(cast, pending, 0, next)
-		},
-	}
-}
-
-// wardCheckStep works through pending Sanctuary wards one at a time as
-// nested saving throws, [requestSave]'s own shape. A save can itself be
-// posed (an attacker holding a Resistance die, say); this step sets no
-// onPause, so a colliding offer surfaces as [Request]'s existing "a
-// requester cannot be suspended" refusal — a named error, not silent
-// corruption — rather than a freeze/resume shape for this new interruption
-// point. Documented as a known gap, not assumed absent.
-//
-// Errors: [ErrWardUnreadable] from [wardSaveDC] — the strike fails rather than
-// skipping the ward.
-func (m *strikeMachine) wardCheckStep(
-	cast *Participants, pending []*conditions.SanctuaryCondition, index int, next Step,
-) (Step, error) {
-	if index >= len(pending) {
-		return next, nil
-	}
-	ward := pending[index]
-	dc, err := wardSaveDC(m.in.TargetID, ward)
-	if err != nil {
-		return nil, err
-	}
-	return requestSave(wardSaveInput(m.in.AttackerID, ward, dc, m.in.Roller),
-		func(_ context.Context, out SaveOutcome) (Step, error) {
-			if !out.Result.Success {
-				m.outcome = StrikeOutcome{
-					AttackerID: m.in.AttackerID, TargetID: m.in.TargetID,
-					Warded: &WardOutcome{SourceID: ward.SourceID, Ability: abilities.WIS, Save: out.Result},
-				}
-				return Done{Outcome: m.reported()}, nil
-			}
-			return m.wardCheckStep(cast, pending, index+1, next)
-		}), nil
+	return m.statusStart(ctx, cast)
 }
 
 // preflight is everything both a fresh and a resumed strike need before
 // anything is published: the profile read off the definition, both combatants
-// found in the cast, and the on-hit riders prepared.
+// found in the cast.
 func (m *strikeMachine) preflight(ctx context.Context, cast *Participants) error {
 	if m.in == nil {
 		return ErrNilInput
@@ -365,127 +275,7 @@ func (m *strikeMachine) preflight(ctx context.Context, cast *Participants) error
 	}
 	m.longRange = longRange
 
-	m.prepared = make([]preparedCondition, len(m.attack.OnHit))
-	for index, application := range m.attack.OnHit {
-		if application.Save != nil {
-			// The zero shape, and every field of it is the statement: an
-			// on-hit rider IS a condition, so it is not damage-only and it
-			// declares no damage pools at all.
-			//
-			// The Half arm it implies is UNREACHABLE from here, and that is
-			// worth saying rather than leaving as a claim: Definition.Validate
-			// above refuses a halving rider first, because half of a condition
-			// is not a smaller condition. What still reaches this call is a
-			// gate content admits and this module cannot execute — a recurring
-			// one. The shape is passed honestly anyway, so the day a rider may
-			// declare damage of its own, this line already answers correctly
-			// instead of being the one that was never updated.
-			if gateErr := validateGate(application.Save, contestShape{}); gateErr != nil {
-				return fmt.Errorf("validate on-hit condition %s: %w", application.Ref.String(), gateErr)
-			}
-		}
-		if application.CounterpartKey != "" {
-			bound, bindErr := writeParameter(application.Ref, application.Parameters, application.CounterpartKey, m.in.AttackerID)
-			if bindErr != nil {
-				return bindErr
-			}
-			application.Parameters = bound
-		}
-		prepared, prepareErr := prepareCondition(application, m.in.TargetID, m.in.Definition.Ref.String())
-		if prepareErr != nil {
-			return prepareErr
-		}
-		m.prepared[index] = prepared
-	}
-
 	return nil
-}
-
-// effectiveACStep performs the first event-backed work only after the door has
-// accepted payment, then builds the attack event from that folded AC.
-//
-// It takes a [combat.Member] because asking a target for its AC is a read, and
-// the parameter should say so. The target still arrives as a combatant from
-// combatantFor and still IS the live sheet; narrowing here is the signature
-// declining a power the body never uses, and the compiler agreeing.
-func (m *strikeMachine) effectiveACStep(target combat.Member, longRange bool) Gather {
-	return Gather{
-		name: "effective AC",
-		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
-			// The AC the target actually has — armor worn and every effect folded onto
-			// the AC chain — rather than the flat number the sheet happens to carry.
-			//
-			// combat.GetEffectiveAC is bus-free at its signature and dispatches on the
-			// sheet: a character folds combat.ACChain, a monster has no such method and
-			// falls through to its stat block's AC, which is correct for a stat block.
-			//
-			// The character's fold rides the bus parked on the sheet, and under Resolve
-			// that bus IS this interaction's participant view — Attach was handed it —
-			// so the fold runs among the same subscribers everything else in this strike
-			// folds among. Running that read inside this first Gather is load-bearing:
-			// Start is pure preflight, and an action the door refuses publishes nothing.
-			//
-			// THE CHAIN EVENT'S COPY IS THE ONE THAT MATTERS. afterAttackChain compares
-			// against the FOLDED event and then assigns m.outcome.TargetAC from it, so
-			// the event's number both decides the hit and replaces whatever the outcome
-			// was built with. Setting only the outcome would report the effective AC
-			// and roll against the flat one — a strike that tells the truth and does
-			// something else. Pinned by TestTheFoldedACDecidesTheHitNotJustTheReport.
-			// A target that cannot report its AC stops the strike rather than
-			// being swung at with a guess. combat.GetEffectiveAC used to fall
-			// back to the flat sheet number whenever the fold could not run,
-			// which meant an unattached or broken defender was attacked at base
-			// armour and the log said nothing — the strike would report a
-			// TargetAC it had not actually derived (rpg-toolkit#1276).
-			effectiveAC, err := combat.GetEffectiveAC(ctx, target)
-			if err != nil {
-				return nil, fmt.Errorf("effective AC for target %s: %w", m.in.TargetID, err)
-			}
-
-			m.outcome = StrikeOutcome{
-				AttackerID: m.in.AttackerID,
-				TargetID:   m.in.TargetID,
-				TargetAC:   effectiveAC,
-			}
-
-			frame, err := m.attackRollFrame(ctx)
-			if err != nil {
-				return nil, err
-			}
-			event := dnd5eEvents.AttackChainEvent{
-				AttackerID:        m.in.AttackerID,
-				TargetID:          m.in.TargetID,
-				AttackBonus:       m.attack.AttackBonus,
-				TargetAC:          effectiveAC,
-				CriticalThreshold: criticalThreshold,
-				Frame:             frame,
-			}
-			if longRange {
-				// Cloned like the weapon identity: the folded event must survive the
-				// caller mutating the retained strike input's definition afterward.
-				event.DisadvantageSources = append(event.DisadvantageSources, dnd5eEvents.AttackModifierSource{
-					SourceRef: cloneCoreRef(&m.in.Definition.Ref),
-					SourceID:  m.in.AttackerID,
-					Reason:    "target is beyond normal range",
-				})
-			}
-			// The caller's own, cloned for the same reason and appended after
-			// the machine's so a strike that is both far away and a second
-			// swing reports them in that order.
-			for _, imposed := range m.in.Imposed {
-				event.DisadvantageSources = append(event.DisadvantageSources, dnd5eEvents.AttackModifierSource{
-					SourceRef: cloneCoreRef(imposed.SourceRef),
-					SourceID:  imposed.SourceID,
-					Reason:    imposed.Reason,
-				})
-			}
-
-			if err := applySightAttackModifiers(frame, &event, m.in.AttackerID, m.in.TargetID, m.sourceRef); err != nil {
-				return nil, err
-			}
-			return gatherAttack(event, m.afterAttackChain), nil
-		},
-	}
 }
 
 // reported is the outcome as it leaves this machine: a copy, with the folded
@@ -493,186 +283,21 @@ func (m *strikeMachine) effectiveACStep(target combat.Member, longRange bool) Ga
 // — every member's conditions and sight — built for the rules this strike
 // asked; nothing above resolution reads it, and handing it out would hand the
 // host every member's hidden state (rpg-toolkit#1958 item 11).
+//
+// A strike resumed at its target's hurt ([statusStrike.continued]) reports
+// the Continued half: who struck whom, what the hit gave and the status
+// damage dealt in this call, the hit itself having been told at the pause.
 func (m *strikeMachine) reported() StrikeOutcome {
 	out := m.outcome
+	if m.status != nil && m.status.continued {
+		out = StrikeOutcome{Continued: true, AttackerID: m.outcome.AttackerID, TargetID: m.outcome.TargetID,
+			Statuses: m.outcome.Statuses}
+	}
 	out.Folded.Frame = contributions.Frame{}
+	if m.cast != nil && m.cast.courier != nil {
+		out.StatusDamage = append([]StatusDamage(nil), m.cast.courier.dealt...)
+	}
 	return out
-}
-
-// afterAttackChain rolls the die the fold decided the shape of, and decides
-// whether the blow lands.
-//
-// The advantage rules are 5e's and are mirrored from combat.ResolveAttackHit
-// rather than invented: advantage and disadvantage cancel exactly, a natural 1
-// always misses, a natural 20 always hits. Rolling here rather than calling
-// combat is not a preference — every exported attack entry point in that
-// package requires an event bus, and there is no bus-free roll to call.
-//
-// Slice 2 left it that way on purpose. Exporting a bus-free attack roll would
-// be a second divestment with its own evidence to produce, and the old attack
-// path is the one that would have to give it up; it retires with #966, which
-// is when this stops being a mirror and starts being the only copy.
-func (m *strikeMachine) afterAttackChain(ctx context.Context, folded dnd5eEvents.AttackChainEvent) (Step, error) {
-	m.outcome.TargetAC = folded.TargetAC
-	m.outcome.Folded = folded
-	if folded.IsCancelled() {
-		return Done{Outcome: m.reported()}, nil
-	}
-
-	if len(folded.BeforeRollOffers) > 0 {
-		return m.poseBeforeRoll(folded)
-	}
-
-	if m.in.Roller == nil {
-		return nil, fmt.Errorf("%w: an attack rolls with no roller", ErrNoRoller)
-	}
-	roller := m.in.Roller
-
-	hasAdvantage := len(folded.AdvantageSources) > 0
-	hasDisadvantage := len(folded.DisadvantageSources) > 0
-	// The frame every rule this strike asks reads, built here — after the
-	// fold, before anything is rolled or offered — and reused by the damage
-	// fold.
-	frame, err := m.executionFrame(ctx)
-	if err != nil {
-		return nil, err
-	}
-	rollContributions, err := describeRollContributions(m.cast, m.in.AttackerID, dnd5eEvents.RollKindAttack)
-	if err != nil {
-		return nil, fmt.Errorf("describe attack contributions: %w", err)
-	}
-	if err := rolls.ValidateContributions(rollContributions); err != nil {
-		return nil, fmt.Errorf("validate attack contributions: %w", err)
-	}
-	// ONE D20 ROLLER for the rulebook. The fold's own source records go
-	// through as the rules that granted and imposed, so the keep record can
-	// name Reckless Attack or Pack Tactics instead of a boolean losing it —
-	// and the d20 is the ATTACKER's die, not the weapon definition's
-	// (rpg-project#462 R7).
-	d20Source := dnd5eEvents.RollSource{
-		Ref: cloneCoreRef(&m.in.Definition.Ref), Name: m.in.Definition.Name, SourceID: m.in.AttackerID,
-	}
-	d20, err := rolls.RollD20(ctx, &rolls.RollD20Input{
-		Roller:  roller,
-		Source:  d20Source,
-		Granted: attackRollSources(folded.AdvantageSources),
-		Imposed: attackRollSources(folded.DisadvantageSources),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("roll attack: %w", err)
-	}
-	roll := d20.Face
-	resolved, err := rolls.ResolveContributions(ctx, &rolls.ResolveContributionsInput{
-		Roller: roller, Contributions: rollContributions,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("resolve attack contributions: %w", err)
-	}
-	bonus := folded.AttackBonus
-	components := make([]dnd5eEvents.RollComponent, 0, 2+len(resolved.Components))
-	components = append(components,
-		dnd5eEvents.RollComponent{Source: d20Source, Dice: d20.Trace},
-		dnd5eEvents.RollComponent{
-			Source:   dnd5eEvents.RollSource{Ref: cloneCoreRef(&m.in.Definition.Ref), Name: m.in.Definition.Name},
-			Modifier: &bonus,
-		},
-	)
-	components = append(components, resolved.Components...)
-	calculation := dnd5eEvents.NewRollCalculation(components)
-	if err := dnd5eEvents.ValidateRollCalculation(calculation); err != nil {
-		return nil, fmt.Errorf("attack calculation: %w", err)
-	}
-
-	m.outcome.Roll = roll
-	m.outcome.Total = calculation.Total
-	m.outcome.Calculation = dnd5eEvents.CloneRollCalculation(calculation)
-
-	// A natural 20 is the only automatic hit and a natural 1 the only
-	// automatic miss; everything between is arithmetic. The crit range is
-	// not a hit range: an effect that widens CriticalThreshold to 19–20
-	// widens which HITS crit, never which rolls hit — a 19 that cannot
-	// reach the AC is still a miss.
-	m.settleHit(roll, folded)
-
-	// THE OFFER BOUNDARY, and it is here rather than after the post-roll chain
-	// on purpose (rpg-project#398 R2). Shield subscribes to
-	// PostAttackRollChain and reads WouldHit; a window opened after that chain
-	// would let Shield react to a total an offered die had not yet joined, and
-	// WouldHit would be answered twice with two different answers.
-	//
-	// A roll nobody offers anything on folds an empty chain and continues
-	// exactly as it did before this existed.
-	offerEvent := &dnd5eEvents.PostRollOfferEvent{
-		AttackerID:  m.outcome.AttackerID,
-		TargetID:    m.outcome.TargetID,
-		Roll:        roll,
-		AttackBonus: folded.AttackBonus,
-		Total:       m.outcome.Total,
-		Frame:       frame,
-	}
-	return gatherPostRollOffers(offerEvent, func(_ context.Context, offers []dnd5eEvents.Offer) (Step, error) {
-		if len(offers) == 0 {
-			return m.afterOffers(folded, roll, hasAdvantage, hasDisadvantage), nil
-		}
-		return m.pose(folded, roll, offers)
-	}), nil
-}
-
-// settleHit decides whether the blow lands, from a d20 and the fold it was
-// rolled under.
-//
-// Extracted because a RESUMED strike has to answer the same question against a
-// total the offered die joined, and answering it twice in two places is how
-// the natural 1 and the natural 20 would eventually disagree with themselves.
-// The crit range is not a hit range: an effect that widens CriticalThreshold
-// to 19-20 widens which HITS crit, never which rolls hit.
-func (m *strikeMachine) settleHit(roll int, folded dnd5eEvents.AttackChainEvent) {
-	switch roll {
-	case 20:
-		m.outcome.Hit = true
-	case 1:
-		m.outcome.Hit = false
-	default:
-		m.outcome.Hit = m.outcome.Total >= folded.TargetAC
-	}
-	m.outcome.Critical = m.outcome.Hit && roll >= folded.CriticalThreshold
-}
-
-// afterOffers is the rest of the strike once the offer question is settled —
-// nobody offered anything, or somebody answered. It publishes the post-roll
-// chain ONCE, whichever of those two happened.
-func (m *strikeMachine) afterOffers(
-	folded dnd5eEvents.AttackChainEvent, roll int, hasAdvantage, hasDisadvantage bool,
-) Step {
-	// PostAttackRollChain is the reaction boundary for both hits and misses.
-	// Shield and rage-attempt subscribers need the actual d20 result before
-	// phase two can decide damage, so publish it before the miss short-circuit.
-	postRoll := &dnd5eEvents.PostAttackRollEvent{
-		AttackerID:          m.outcome.AttackerID,
-		TargetID:            m.outcome.TargetID,
-		OriginalAC:          folded.TargetAC,
-		AttackRoll:          roll,
-		AttackBonus:         folded.AttackBonus,
-		TotalAttack:         m.outcome.Total,
-		WouldHit:            m.outcome.Hit,
-		IsNaturalTwenty:     roll == 20,
-		IsNaturalOne:        roll == 1,
-		HasAdvantage:        hasAdvantage,
-		HasDisadvantage:     hasDisadvantage,
-		AdvantageSources:    attackModifierRefs(folded.AdvantageSources),
-		DisadvantageSources: attackModifierRefs(folded.DisadvantageSources),
-	}
-
-	return publishPostAttackRoll(postRoll, func(nextCtx context.Context) (Step, error) {
-		if !m.outcome.Hit {
-			// A miss ends the strike here: no damage, and no save. The rider the
-			// action declares is gated on the blow landing, so a bite that misses
-			// rolls no save (rpg-toolkit#962's residual).
-			return Done{Outcome: m.reported()}, nil
-		}
-
-		return m.rollDamage(nextCtx, m.in.Roller)
-	})
 }
 
 // attackRollSources maps the fold's own source records onto the calculation's
@@ -691,44 +316,38 @@ func attackRollSources(sources []dnd5eEvents.AttackModifierSource) []dnd5eEvents
 	return mapped
 }
 
-// attackModifierRefs projects the richer attack-chain source records onto the
-// post-roll snapshot's established reference-only narration contract. The
-// strike fold owns source reasons/IDs; the older post-roll event intentionally
-// exposes only refs, so no source metadata is duplicated across that boundary.
-func attackModifierRefs(sources []dnd5eEvents.AttackModifierSource) []*core.Ref {
-	refs := make([]*core.Ref, 0, len(sources))
-	for _, source := range sources {
-		refs = append(refs, source.SourceRef)
-	}
-	return refs
+// receivedBlow records what the target received on the outcome.
+func (m *strikeMachine) receivedBlow(received receivedDamage) {
+	m.outcome.DamageInstances = received.Instances
+	m.outcome.DamageComponents = received.Trace
+	m.outcome.Damage = received.Applied.TotalDamage
 }
 
-// rollDamage rolls the action's damage dice and yields the fold that lets
-// effects modify it (ADR-0026's Resolve).
-func (m *strikeMachine) rollDamage(ctx context.Context, roller dice.Roller) (Step, error) {
-	if len(m.attack.Damage) == 0 {
-		return m.nextCondition(0)
-	}
-	// The same frame the offers read — or, on a resumed strike, one built from
-	// current truth and the frozen fold — settled before any damage die is
-	// thrown. Its advantage is the fold's effective answer, so the event's flag
-	// and the frame cannot disagree.
-	frame, err := m.executionFrame(ctx)
-	if err != nil {
-		return nil, err
-	}
+// rollBlow rolls the action's damage under frame: one component per
+// declared pool, in order, and the ability modifier as a component of its
+// own with the primary's type when it participates. It returns the dealt
+// event (not published) and the index of the weapon's own component, or -1
+// when the attack has none.
+//
+// Errors: a pool that is not pure NdM ([ErrBadAttack]); the roller's; a
+// frame that leaves the base damage facts unknown.
+func (m *strikeMachine) rollBlow(
+	ctx context.Context, roller dice.Roller, frame contributions.Frame,
+) (*dnd5eEvents.DamageChainEvent, int, error) {
 	components := make([]dnd5eEvents.DamageComponent, 0, len(m.attack.Damage)+1)
 	var primary *damage.Damage
+	primaryIndex := -1
 	for i := range m.attack.Damage {
 		declared := &m.attack.Damage[i]
 		component, err := m.rollDamageComponent(ctx, roller, *declared)
 		if err != nil {
-			return nil, err
+			return nil, -1, err
 		}
 		components = append(components, component)
 
-		if declared.HasProperty(damage.AddsAttackAbilityModifier) {
+		if declared.HasProperty(primaryDamageProperty) {
 			primary = declared
+			primaryIndex = len(components) - 1
 		}
 	}
 
@@ -747,7 +366,7 @@ func (m *strikeMachine) rollDamage(ctx context.Context, roller dice.Roller) (Ste
 	// component graph must never alias one.
 	ability, modifier, offHand, err := baseDamageFacts(frame.Action)
 	if err != nil {
-		return nil, err
+		return nil, -1, err
 	}
 	if primary != nil && damage.IncludesAbilityModifier(damage.AbilityModifierInput{Modifier: modifier, OffHand: offHand}) {
 		components = append(components, dnd5eEvents.DamageComponent{
@@ -771,7 +390,7 @@ func (m *strikeMachine) rollDamage(ctx context.Context, roller dice.Roller) (Ste
 		weaponDamageType = primary.Type
 	}
 
-	event := dnd5eEvents.NewDamageChainEvent(dnd5eEvents.DamageChainInput{
+	return dnd5eEvents.NewDamageChainEvent(dnd5eEvents.DamageChainInput{
 		AttackerID:       m.in.AttackerID,
 		TargetID:         m.in.TargetID,
 		Components:       components,
@@ -782,25 +401,12 @@ func (m *strikeMachine) rollDamage(ctx context.Context, roller dice.Roller) (Ste
 		// two-handed facts: all ride the frame's Action, the one place a
 		// damage rule reads them (rpg-toolkit#1958).
 		Frame: frame,
-	})
-	return foldDamage(targetStepInput{
-		Dealt:      event,
-		Cast:       m.cast,
-		IsCritical: m.outcome.Critical,
-		Apply:      m.applyDamage,
-		Cause:      m.damageCause(),
-		Roller:     m.in.Roller,
-		Received: func(received receivedDamage) {
-			m.outcome.DamageInstances = received.Instances
-			m.outcome.DamageComponents = received.Trace
-			m.outcome.Damage = received.Applied.TotalDamage
-		},
-		FollowUp: func(followUp FollowUpOutcome) {
-			m.outcome.FollowUps = append(m.outcome.FollowUps, followUp)
-		},
-		Then: func(context.Context) (Step, error) { return m.nextCondition(0) },
-	}), nil
+	}), primaryIndex, nil
 }
+
+// primaryDamageProperty marks the attack's own (weapon) damage pool: the one
+// the ability modifier joins.
+const primaryDamageProperty = damage.AddsAttackAbilityModifier
 
 // baseDamageFacts reads the swing's ability, its modifier and whether it is
 // the off-hand attack off the frame. Errors: any of the three unknown,
@@ -946,47 +552,15 @@ func (m *strikeMachine) damageCause() dnd5eEvents.SaveCause {
 	return cause
 }
 
-func (m *strikeMachine) nextCondition(index int) (Step, error) {
-	if index >= len(m.prepared) {
-		if !m.outcome.Hit {
-			return Done{Outcome: m.reported()}, nil
-		}
-		return collectPostHitOffers(m.outcome.AttackerID, m.outcome.TargetID, func(_ context.Context, offers []dnd5eEvents.PostHitOffer) (Step, error) {
-			if len(offers) == 0 {
-				return Done{Outcome: m.reported()}, nil
-			}
-			return m.posePostHit(offers[0])
-		}), nil
-	}
-	prepared := m.prepared[index]
-	application := prepared.declaration
-	if application.Save == nil {
-		return publishPreparedCondition(
-			prepared, m.cast, m.in.TargetID, dnd5eEvents.ConditionSourceDamage,
-			func(replaced []ImposedEffect) (Step, error) {
-				imposed := replaced
-				imposed = append(imposed, prepared.atStake(m.in.TargetID))
-				m.outcome.Conditions = append(m.outcome.Conditions, ConditionOutcome{
-					Ref: application.Ref, Applied: true, Imposed: imposed,
-				})
-				return m.nextCondition(index + 1)
-			},
-		), nil
-	}
-
-	return requestContest(&ContestInput{
-		Gate:        application.Save,
-		SaverID:     m.in.TargetID,
-		Application: application,
-		DamageTaken: m.outcome.Damage,
-		Roller:      m.in.Roller,
-		prepared:    &prepared,
-	}, func(_ context.Context, contest ContestOutcome) (Step, error) {
-		m.outcome.Conditions = append(m.outcome.Conditions, ConditionOutcome{
-			Ref: application.Ref, Contest: &contest, Applied: !contest.Succeeded, Imposed: contest.Imposed,
-		})
-		return m.nextCondition(index + 1)
-	}), nil
+// givenOnHit is the step after the blow: what the hit gives, given
+// ([strikeMachine.statusOnHit]).
+func (m *strikeMachine) givenOnHit() (Step, error) {
+	// No post-hit chain is published: wrath of the storm is a status,
+	// heard on hit. What the hit gives is given last
+	// ([strikeMachine.statusOnHit]).
+	return Gather{name: "on hit, given", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+		return m.statusOnHit(ctx)
+	}}, nil
 }
 
 // combatantFor finds a participant's sheet as something that can be hit.
@@ -999,58 +573,6 @@ func combatantFor(cast *Participants, id string) (combat.Combatant, error) {
 	}
 
 	return nil, fmt.Errorf("%w: %q", ErrNoCombatant, id)
-}
-
-// gatherAttack builds the step that folds the attack chain.
-//
-// A genuine fold, and the phase where prone's range predicate fires: it reads
-// both combatants' positions out of the room this interaction installed, and
-// answers advantage from within five feet, disadvantage from beyond.
-func gatherAttack(
-	event dnd5eEvents.AttackChainEvent,
-	next func(context.Context, dnd5eEvents.AttackChainEvent) (Step, error),
-) Gather {
-	return Gather{
-		name: "attack chain",
-		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-			chain := events.NewStagedChain[dnd5eEvents.AttackChainEvent](combat.ModifierStages)
-
-			modified, err := dnd5eEvents.AttackChain.On(bus).PublishWithChain(ctx, event, chain)
-			if err != nil {
-				return nil, fmt.Errorf("publish attack chain: %w", err)
-			}
-
-			folded, err := modified.Execute(ctx, event)
-			if err != nil {
-				return nil, fmt.Errorf("execute attack chain: %w", err)
-			}
-
-			return next(ctx, folded)
-		},
-	}
-}
-
-// publishPostAttackRoll runs the post-roll reaction chain on the interaction's
-// bus. It deliberately executes for misses as well as hits: subscribers such
-// as Rage record an attack attempt, while Shield simply ignores misses.
-func publishPostAttackRoll(
-	event *dnd5eEvents.PostAttackRollEvent,
-	next func(context.Context) (Step, error),
-) Gather {
-	return Gather{
-		name: "post attack roll",
-		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-			chain := events.NewStagedChain[*dnd5eEvents.PostAttackRollEvent](combat.ModifierStages)
-			modified, err := dnd5eEvents.PostAttackRollChain.On(bus).PublishWithChain(ctx, event, chain)
-			if err != nil {
-				return nil, fmt.Errorf("publish post attack roll: %w", err)
-			}
-			if _, err := modified.Execute(ctx, event); err != nil {
-				return nil, fmt.Errorf("execute post attack roll: %w", err)
-			}
-			return next(ctx)
-		},
-	}
 }
 
 // pureNdMNotation matches the pure NdM shape damage.Validate guarantees for a
@@ -1096,36 +618,4 @@ func flattenDice(groups [][]int) []int {
 	}
 
 	return dice
-}
-
-// requestContest builds the Request step for a contested rider, typed so the
-// requester resumes with a ContestOutcome.
-func requestContest(in *ContestInput, next func(context.Context, ContestOutcome) (Step, error)) Request {
-	return Request{
-		name:    "contest",
-		machine: NewContest(in),
-		next: func(ctx context.Context, out Outcome) (Step, error) {
-			contest, ok := out.(ContestOutcome)
-			if !ok {
-				return nil, fmt.Errorf("%w: contest produced %T", ErrBadStep, out)
-			}
-
-			return next(ctx, contest)
-		},
-	}
-}
-
-func collectPostHitOffers(attackerID, targetID string, next func(context.Context, []dnd5eEvents.PostHitOffer) (Step, error)) Gather {
-	return Gather{name: "post hit reactions", run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-		event := &dnd5eEvents.PostHitEvent{AttackerID: attackerID, TargetID: targetID}
-		chain := events.NewStagedChain[*dnd5eEvents.PostHitEvent](combat.ModifierStages)
-		modified, err := dnd5eEvents.PostHitChain.On(bus).PublishWithChain(ctx, event, chain)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := modified.Execute(ctx, event); err != nil {
-			return nil, err
-		}
-		return next(ctx, event.Offers)
-	}}
 }

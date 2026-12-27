@@ -11,6 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ParticipantParticipation is the root rulebook's complete participation
@@ -32,6 +33,11 @@ type ParticipantParticipation struct {
 // ParticipationInput is the ordered persisted cast to assess.
 type ParticipationInput struct {
 	Participants []Participant
+
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]).
+	Game *status.Game
 }
 
 // ParticipationOutput carries exactly one answer per input participant, in
@@ -89,6 +95,7 @@ func participationOn(
 		Participants:    in.Participants,
 		Roller:          refusingRoller{},
 		DropUnreadable:  true,
+		Game:            in.Game,
 	})
 	if err != nil {
 		return nil, err

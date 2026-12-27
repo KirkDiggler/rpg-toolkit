@@ -12,15 +12,12 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -29,6 +26,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 const (
@@ -61,13 +59,13 @@ func (s *LongRestTestSuite) TestNilInputAndDataAreRefused() {
 	})
 
 	s.Run("nil character data", func() {
-		out, err := LongRest(s.ctx, &LongRestInput{})
+		out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame()})
 		s.Require().ErrorIs(err, ErrBadParticipant)
 		s.Require().Nil(out)
 	})
 
 	s.Run("character data with no id", func() {
-		out, err := LongRest(s.ctx, &LongRestInput{Character: &character.Data{}})
+		out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: &character.Data{}})
 		s.Require().ErrorIs(err, ErrBadParticipant)
 		s.Require().Nil(out)
 	})
@@ -76,15 +74,12 @@ func (s *LongRestTestSuite) TestNilInputAndDataAreRefused() {
 // A rest writes the sheet back, so its load must be strict. Dropping this blob
 // would turn an unrelated rest into a persisted condition deletion.
 func (s *LongRestTestSuite) TestMalformedPersistedEffectIsRefusedStrictly() {
-	data := s.barbarian()
-	data.Conditions = append(data.Conditions,
-		json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"raging"},"x":`))
+	data := savedWithConditions(s.T(), s.barbarian(),
+		json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"raging"}}`))
 
-	out, err := LongRest(s.ctx, &LongRestInput{Character: data})
+	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: data})
 
-	s.Require().Error(err)
-	s.Require().Contains(err.Error(), "condition")
-	s.Require().Contains(err.Error(), "raging")
+	s.Require().ErrorIs(err, character.ErrHoldsCondition, "a sheet holds statuses, not conditions")
 	s.Require().Nil(out)
 }
 
@@ -95,7 +90,7 @@ func (s *LongRestTestSuite) TestFighterRecoveryIsCompleteAndIndependent() {
 	before, err := json.Marshal(input)
 	s.Require().NoError(err)
 
-	out, err := LongRest(s.ctx, &LongRestInput{Character: input})
+	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: input})
 	s.Require().NoError(err)
 	s.Require().NotNil(out)
 	s.Require().NotNil(out.Character)
@@ -131,14 +126,8 @@ func (s *LongRestTestSuite) TestFighterRecoveryIsCompleteAndIndependent() {
 	s.Require().Equal(1, got.Resources[resources.ActionSurge].Current, "action surge's uses are the shared pool's")
 	s.Require().Equal(1, got.Resources[resources.ActionSurge].Maximum)
 
-	s.Require().Len(got.Conditions, 1)
-	var opportunity conditions.OpportunityAttackConditionData
-	s.Require().NoError(json.Unmarshal(
-		conditionWithRef(s.T(), got.Conditions, refs.Conditions.OpportunityAttack()), &opportunity))
-	s.Require().Equal(longRestFighterID, opportunity.MemberID,
-		"the reactor is retained across a long rest, still seated on its holder")
-	s.Require().Nil(conditionWithRefOrNil(got.Conditions, refs.Conditions.Prone()),
-		"the temporary prone condition ends on a long rest")
+	s.Require().Equal(status.FreeReactions(), got.Statuses,
+		"the reactor is retained across a long rest; the temporary prone ends")
 
 	after, err := json.Marshal(input)
 	s.Require().NoError(err)
@@ -171,7 +160,7 @@ func (s *LongRestTestSuite) TestPersistedMetadataSurvivesAndUpdatedAtRefreshes()
 	data.UpdatedAt = persistedUpdatedAt
 
 	startedAt := time.Now()
-	out, err := LongRest(s.ctx, &LongRestInput{Character: data})
+	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: data})
 	finishedAt := time.Now()
 
 	s.Require().NoError(err)
@@ -191,7 +180,7 @@ func (s *LongRestTestSuite) TestPersistedMetadataSurvivesAndUpdatedAtRefreshes()
 // The Barbarian pins the other class-owned pool and both retained/removed
 // condition outcomes, including odd-level hit-die rounding.
 func (s *LongRestTestSuite) TestBarbarianRecoveryIsComplete() {
-	out, err := LongRest(s.ctx, &LongRestInput{Character: s.barbarian()})
+	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: s.barbarian()})
 	s.Require().NoError(err)
 	s.Require().NotNil(out)
 	got := out.Character
@@ -212,12 +201,8 @@ func (s *LongRestTestSuite) TestBarbarianRecoveryIsComplete() {
 	s.Require().Equal(3, got.Resources[resources.RageCharges].Maximum)
 	s.Require().Equal(2, got.Resources[barbarianRestPool].Current)
 
-	s.Require().ElementsMatch([]string{refs.Conditions.UnarmoredDefense().String()},
-		storedRefs(s.T(), got.Conditions))
-	s.Require().NotNil(conditionWithRefOrNil(got.Conditions, refs.Conditions.UnarmoredDefense()),
-		"the passive condition is retained")
-	s.Require().Nil(conditionWithRefOrNil(got.Conditions, refs.Conditions.Raging()),
-		"the temporary raging condition ends")
+	s.Require().Equal([]string{"unarmored_defense"}, twinHeldNames(got.Statuses),
+		"the passive status is retained; the temporary raging ends")
 }
 
 // R5 at the new entry: a retained condition is live during the rest and no
@@ -226,13 +211,12 @@ func (s *LongRestTestSuite) TestHeldSurfaceSuccessLeavesNoRegistrations() {
 	bus := newLongRestFaultBus()
 	surf := newSurface(bus)
 
-	out, err := longRestOn(s.ctx, &LongRestInput{Character: s.retainedSheet()}, surf)
+	out, err := longRestOn(s.ctx, &LongRestInput{Game: rulebookGame(), Character: s.retainedSheet()}, surf)
 
 	s.Require().NoError(err)
 	s.Require().NotNil(out)
 	s.Require().NotEmpty(surf.registrations(), "the held surface observed real attachment")
 	s.Require().Empty(bus.active, "every granted registration was revoked")
-	s.assertNoUnarmoredDefense(bus)
 }
 
 // A root rule error and a teardown error stay jointly reachable. The fault bus
@@ -245,7 +229,7 @@ func (s *LongRestTestSuite) TestHeldSurfaceRuleErrorJoinsTeardownAndLeavesNoRegi
 	bus.unsubscribeErr = teardownErr
 	surf := newSurface(bus)
 
-	out, err := longRestOn(s.ctx, &LongRestInput{Character: s.retainedSheet()}, surf)
+	out, err := longRestOn(s.ctx, &LongRestInput{Game: rulebookGame(), Character: s.retainedSheet()}, surf)
 
 	s.Require().ErrorIs(err, ruleErr)
 	s.Require().ErrorIs(err, teardownErr)
@@ -253,7 +237,6 @@ func (s *LongRestTestSuite) TestHeldSurfaceRuleErrorJoinsTeardownAndLeavesNoRegi
 	s.Require().NotEmpty(surf.registrations(), "the rule failed only after attachment")
 	s.Require().Empty(bus.active,
 		"the injected teardown error is reported after the real registration was removed")
-	s.assertNoUnarmoredDefense(bus)
 }
 
 func (s *LongRestTestSuite) TestHeldSurfaceTeardownErrorRefusesAnOtherwiseSuccessfulResult() {
@@ -262,14 +245,13 @@ func (s *LongRestTestSuite) TestHeldSurfaceTeardownErrorRefusesAnOtherwiseSucces
 	bus.unsubscribeErr = teardownErr
 	surf := newSurface(bus)
 
-	out, err := longRestOn(s.ctx, &LongRestInput{Character: s.retainedSheet()}, surf)
+	out, err := longRestOn(s.ctx, &LongRestInput{Game: rulebookGame(), Character: s.retainedSheet()}, surf)
 
 	s.Require().ErrorIs(err, teardownErr)
 	s.Require().Contains(err.Error(), "resolution: teardown")
 	s.Require().Nil(out, "a call that failed to tear down is not reported as successful")
 	s.Require().Empty(bus.active,
 		"the injected error is returned after each real registration was removed")
-	s.assertNoUnarmoredDefense(bus)
 }
 
 // Refusing a Subscribe after the keeper has partially attached exercises the
@@ -278,17 +260,16 @@ func (s *LongRestTestSuite) TestHeldSurfaceTeardownErrorRefusesAnOtherwiseSucces
 func (s *LongRestTestSuite) TestHeldSurfaceAttachErrorLeavesNoRegistrations() {
 	attachErr := errors.New("subscription refused")
 	bus := newLongRestFaultBus()
-	bus.failSubscribeAt = 5 // two transport subscriptions, then a partial keeper
+	bus.failSubscribeAt = 2 // the keeper's first subscription lands, its second is refused
 	bus.subscribeErr = attachErr
 	surf := newSurface(bus)
 
-	out, err := longRestOn(s.ctx, &LongRestInput{Character: s.retainedSheet()}, surf)
+	out, err := longRestOn(s.ctx, &LongRestInput{Game: rulebookGame(), Character: s.retainedSheet()}, surf)
 
 	s.Require().ErrorIs(err, attachErr)
 	s.Require().Nil(out)
-	s.Require().NotEmpty(surf.registrations(), "two keeper registrations landed before refusal")
+	s.Require().NotEmpty(surf.registrations(), "the keeper's first registration landed before refusal")
 	s.Require().Empty(bus.active, "attach rollback and surface teardown leave nothing registered")
-	s.assertNoUnarmoredDefense(bus)
 }
 
 func (s *LongRestTestSuite) fighter() *character.Data {
@@ -301,12 +282,6 @@ func (s *LongRestTestSuite) fighter() *character.Data {
 		Ref: refs.Features.ActionSurge(), ID: "fighter-action-surge", Name: "Action Surge",
 		CharacterID: longRestFighterID,
 	})
-	s.Require().NoError(err)
-	opportunity, err := (&conditions.OpportunityAttackCondition{
-		MemberID: longRestFighterID,
-	}).ToJSON()
-	s.Require().NoError(err)
-	prone, err := conditions.NewProneCondition(longRestFighterID).ToJSON()
 	s.Require().NoError(err)
 
 	return &character.Data{
@@ -331,21 +306,12 @@ func (s *LongRestTestSuite) fighter() *character.Data {
 			resources.SecondWind:  {Current: 0, Maximum: 1, ResetType: coreResources.ResetShortRest},
 			resources.ActionSurge: {Current: 0, Maximum: 1, ResetType: coreResources.ResetShortRest},
 		},
-		Features:   []json.RawMessage{secondWind, actionSurge},
-		Conditions: []json.RawMessage{opportunity, prone},
+		Features: []json.RawMessage{secondWind, actionSurge},
+		Statuses: append(status.FreeReactions(), status.Data{ID: "prone"}),
 	}
 }
 
 func (s *LongRestTestSuite) barbarian() *character.Data {
-	unarmored, err := (&conditions.UnarmoredDefenseCondition{
-		MemberID: longRestBarbarianID,
-		Type:     conditions.UnarmoredDefenseBarbarian,
-		Source:   "dnd5e:classes:barbarian",
-	}).ToJSON()
-	s.Require().NoError(err)
-	raging, err := ragingForTest(s.T(), longRestBarbarianID).ToJSON()
-	s.Require().NoError(err)
-
 	return &character.Data{
 		ID: longRestBarbarianID, PlayerID: "rest-player", Name: "Spent Barbarian",
 		Level: 5, ProficiencyBonus: 3, RaceID: races.Human, ClassID: classes.Barbarian,
@@ -361,72 +327,22 @@ func (s *LongRestTestSuite) barbarian() *character.Data {
 			resources.RageCharges: {Current: 0, Maximum: 3, ResetType: coreResources.ResetLongRest},
 			barbarianRestPool:     {Current: 0, Maximum: 2, ResetType: coreResources.ResetShortRest},
 		},
-		Conditions: []json.RawMessage{unarmored, raging},
+		Statuses: []status.Data{
+			{ID: "unarmored_defense", With: map[string]any{"mod": "con_mod", "with_shield": "yes"}},
+			raging("rage-1"),
+		},
 	}
 }
 
 func (s *LongRestTestSuite) retainedSheet() *character.Data {
 	data := s.barbarian()
 	data.HitPoints = 11
-	data.Conditions = data.Conditions[:1]
+	data.Statuses = data.Statuses[:1]
 	return data
-}
-
-func (s *LongRestTestSuite) assertNoUnarmoredDefense(bus events.EventBus) {
-	s.T().Helper()
-
-	event := &combat.ACChainEvent{
-		CharacterID: longRestBarbarianID,
-		Breakdown:   &combat.ACBreakdown{Components: []combat.ACComponent{}},
-	}
-	chain := events.NewStagedChain[*combat.ACChainEvent](combat.ModifierStages)
-	modified, err := combat.ACChain.On(bus).PublishWithChain(s.ctx, event, chain)
-	s.Require().NoError(err)
-	folded, err := modified.Execute(s.ctx, event)
-	s.Require().NoError(err)
-	s.Require().Empty(folded.Breakdown.Components,
-		"the retained condition no longer answers after the entry returns")
 }
 
 func TestLongRestSuite(t *testing.T) {
 	suite.Run(t, new(LongRestTestSuite))
-}
-
-func conditionWithRef(t *testing.T, blobs []json.RawMessage, want *core.Ref) json.RawMessage {
-	t.Helper()
-	if got := effectWithRefOrNil(t, blobs, want); got != nil {
-		return got
-	}
-	t.Fatalf("condition %s not found", want.String())
-	return nil
-}
-
-func conditionWithRefOrNil(blobs []json.RawMessage, want *core.Ref) json.RawMessage {
-	for _, raw := range blobs {
-		var envelope struct {
-			Ref core.Ref `json:"ref"`
-		}
-		if json.Unmarshal(raw, &envelope) == nil && envelope.Ref.Equals(want) {
-			return raw
-		}
-	}
-	return nil
-}
-
-func effectWithRefOrNil(t *testing.T, blobs []json.RawMessage, want *core.Ref) json.RawMessage {
-	t.Helper()
-	for _, raw := range blobs {
-		var envelope struct {
-			Ref core.Ref `json:"ref"`
-		}
-		if err := json.Unmarshal(raw, &envelope); err != nil {
-			t.Fatalf("read persisted effect ref: %v", err)
-		}
-		if envelope.Ref.Equals(want) {
-			return raw
-		}
-	}
-	return nil
 }
 
 // longRestFaultBus is a real bus with narrow, opt-in failure points and an

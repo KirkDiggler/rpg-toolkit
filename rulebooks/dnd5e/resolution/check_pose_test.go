@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -13,13 +12,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 const guidedCheckerID = "rogue-1"
@@ -39,7 +37,7 @@ func (s *CheckPoseTestSuite) SetupTest() {
 // checker is a lone WIS 12 (+1) rogue, proficient in Perception (+3), with
 // PROFICIENCYBonus 2 — arithmetic chosen so a offered 1d4 lands on a visibly
 // different total from the straight roll.
-func (s *CheckPoseTestSuite) checker(conds ...json.RawMessage) *character.Data {
+func (s *CheckPoseTestSuite) checker(held ...status.Data) *character.Data {
 	return &character.Data{
 		ID:       guidedCheckerID,
 		PlayerID: "player-1",
@@ -55,22 +53,17 @@ func (s *CheckPoseTestSuite) checker(conds ...json.RawMessage) *character.Data {
 		MaxHitPoints:     9,
 		ProficiencyBonus: 2,
 		Skills:           map[skills.Skill]shared.ProficiencyLevel{skills.Perception: shared.Proficient},
-		Conditions:       conds,
+		Statuses:         held,
 	}
 }
 
-func (s *CheckPoseTestSuite) guided() json.RawMessage {
-	condition, err := conditions.NewGuidedCondition(conditions.NewGuidedConditionInput{
-		MemberID: guidedCheckerID, SourceID: "cleric-1", SourceRef: refs.Spells.Guidance(),
-	})
-	s.Require().NoError(err)
-	raw, err := condition.ToJSON()
-	s.Require().NoError(err)
-	return raw
+// guided is a Guidance die the cleric gave the checker.
+func (s *CheckPoseTestSuite) guided() status.Data {
+	return status.Data{ID: "guided", With: map[string]any{status.GiverHole: "cleric-1"}, Have: map[string]int{"die": 1}}
 }
 
 func (s *CheckPoseTestSuite) check(data *character.Data) (*CheckOutput, error) {
-	return MakeCheck(s.ctx, &CheckInput{
+	return MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  data,
 		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
 		Roller:     s.roller,
@@ -99,8 +92,7 @@ func (s *CheckPoseTestSuite) TestAGuidedCheckerPoses() {
 	s.Require().Nil(out.Result, "a posed check carries no result yet")
 	s.Require().NotNil(out.Posed)
 	s.Equal(guidedCheckerID, out.Posed.Ask.Audience)
-	s.Equal(refs.Conditions.Guided().String(), out.Posed.Ask.Offer.Ref.String())
-	s.Equal(conditions.GuidedDie, out.Posed.Ask.Offer.Die)
+	s.Equal(status.RefOf("guided").String(), out.Posed.Ask.Offer.Ref.String())
 	s.Equal(straightRoll, out.Posed.Ask.Roll)
 	s.Equal(straightRoll+3, out.Posed.Ask.Total, "the offer is against the pre-offer total")
 	s.NotEmpty(out.Posed.Frozen)
@@ -114,8 +106,8 @@ func (s *CheckPoseTestSuite) TestSpendingAppendsTheDieAndEndsTheCondition() {
 	s.Require().NoError(err)
 	s.Require().NotNil(posed.Posed)
 
-	dieRoller := &scriptedRoller{single: 2}
-	out, err := ResumeCheck(s.ctx, &CheckResumeInput{
+	dieRoller := &scriptedRoller{single: 2, pair: []int{2}}
+	out, err := ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(),
 		Pause:     *posed.Posed,
 		Answer:    Take(""),
 		Character: s.checker(s.guided()),
@@ -142,7 +134,7 @@ func (s *CheckPoseTestSuite) TestKeepingLeavesTheDieUnspent() {
 	s.Require().NoError(err)
 	s.Require().NotNil(posed.Posed)
 
-	out, err := ResumeCheck(s.ctx, &CheckResumeInput{
+	out, err := ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(),
 		Pause:     *posed.Posed,
 		Answer:    Decline(),
 		Character: s.checker(s.guided()),
@@ -162,7 +154,7 @@ func (s *CheckPoseTestSuite) TestResumeRefusesABadAnswer() {
 	s.Require().NoError(err)
 
 	for _, answer := range []Answer{{}, Take("maybe")} {
-		_, err = ResumeCheck(s.ctx, &CheckResumeInput{
+		_, err = ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(),
 			Pause: *posed.Posed, Answer: answer, Character: s.checker(s.guided()),
 		})
 		s.Require().ErrorIs(err, ErrNotOffered)
@@ -170,7 +162,7 @@ func (s *CheckPoseTestSuite) TestResumeRefusesABadAnswer() {
 }
 
 func (s *CheckPoseTestSuite) TestResumeRefusesGarbageFrozenBytes() {
-	_, err := ResumeCheck(s.ctx, &CheckResumeInput{
+	_, err := ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(),
 		Pause: Pause{Kind: PauseCheckRoll, Frozen: []byte("not json")}, Answer: Decline(), Character: s.checker(s.guided()),
 	})
 	s.Require().ErrorIs(err, ErrBadFrozen)
@@ -184,12 +176,12 @@ func (s *CheckPoseTestSuite) TestResumeCheckRefusesAnyOtherMachine() {
 	s.Require().NoError(err)
 	h, err := readFrozen(posed.Posed.Frozen)
 	s.Require().NoError(err)
-	foreign, err := writeFrozen(machinePostRoll, PauseCheckRoll, h.State)
+	foreign, err := writeFrozen("strike.post_roll", PauseCheckRoll, h.State)
 	s.Require().NoError(err)
 	pause := *posed.Posed
 	pause.Frozen = foreign
 
-	_, err = ResumeCheck(s.ctx, &CheckResumeInput{Pause: pause, Answer: Decline(), Character: s.checker(s.guided())})
+	_, err = ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(), Pause: pause, Answer: Decline(), Character: s.checker(s.guided())})
 	s.Require().ErrorIs(err, ErrBadFrozen)
 }
 
@@ -199,7 +191,7 @@ func (s *CheckPoseTestSuite) TestResumeRefusesTheWrongCheckersSheet() {
 
 	other := s.checker()
 	other.ID = "somebody-else"
-	_, err = ResumeCheck(s.ctx, &CheckResumeInput{
+	_, err = ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(),
 		Pause: *posed.Posed, Answer: Decline(), Character: other,
 	})
 	s.Require().ErrorIs(err, ErrBadParticipant)
@@ -213,7 +205,7 @@ func TestCheckPoseSuite(t *testing.T) {
 // frozen d20 stays recorded through a pause and the d20 is never rolled twice.
 func (s *CheckPoseTestSuite) TestASituationSurvivesAPause() {
 	roller := &scriptedRoller{single: straightRoll, pair: []int{18, 5}}
-	posed, err := MakeCheck(s.ctx, &CheckInput{
+	posed, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  s.checker(s.guided()),
 		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
 		Imposed:    []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once", guidedCheckerID)},
@@ -223,11 +215,11 @@ func (s *CheckPoseTestSuite) TestASituationSurvivesAPause() {
 	s.Require().NotNil(posed.Posed)
 	s.Equal(5, posed.Posed.Ask.Roll, "the d20 was rolled at disadvantage")
 
-	out, err := ResumeCheck(s.ctx, &CheckResumeInput{
+	out, err := ResumeCheck(s.ctx, &CheckResumeInput{Game: rulebookGame(),
 		Pause:     *posed.Posed,
 		Answer:    Take(""),
 		Character: s.checker(s.guided()),
-		Roller:    &scriptedRoller{single: 2},
+		Roller:    &scriptedRoller{single: 2, pair: []int{2}},
 	})
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Result)

@@ -9,14 +9,10 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
@@ -49,17 +45,6 @@ func (s *ContestHalfTestSuite) SetupTest() {
 // second interaction.
 func (s *ContestHalfTestSuite) fixtures() *ContestDamageTestSuite {
 	fixtures := &ContestDamageTestSuite{}
-	fixtures.SetT(s.T())
-	fixtures.ctx = s.ctx
-
-	return fixtures
-}
-
-// holds reaches the concentration suite's fixture for a sheet already holding
-// a spell, so the scene that proves a made save still owes a check does not
-// re-derive the hold's JSON.
-func (s *ContestHalfTestSuite) holds() *ConcentrationTestSuite {
-	fixtures := &ConcentrationTestSuite{}
 	fixtures.SetT(s.T())
 	fixtures.ctx = s.ctx
 
@@ -266,60 +251,6 @@ func (s *ContestHalfTestSuite) TestAMadeSaveAgainstANegatedGateStillDeliversNoth
 	s.NotContains(dirtied(out), heroID, "and the saver's sheet was never written to")
 }
 
-// The scene that fails if the success branch returns Done instead of running
-// the same continuation the failure branch does. Half is still damage taken,
-// and damage taken is still what a concentrating creature answers for.
-func (s *ContestHalfTestSuite) TestHalfDamageStillOwesAConcentrationCheck() {
-	fixtures := s.fixtures()
-	holds := s.holds()
-
-	machine, err := NewAction(&ActionInput{
-		Definition: whisperDefinition(saves.Half),
-		AttackerID: bardID,
-		TargetIDs:  []string{heroID},
-		// singles: the spell's own save, which the hero MAKES, then the
-		// concentration check, which the hero also makes. pair: the 3d6.
-		Roller: &sequenceRoller{singles: []int{advantageRoll, 18}, pair: []int{4, 5, 4}},
-	})
-	s.Require().NoError(err)
-
-	out, err := resolveOn(s.ctx, &Input{
-		World: fixtures.world(),
-		Participants: []Participant{
-			{Character: fixtures.saver(40, holds.holding(heroID, wolfID)...)},
-			{Monster: fixtures.wolfData()},
-			{Character: fixtures.bard(1)},
-		},
-		Machine: machine,
-		Cost:    castCost(),
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Driver:        passDriver{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Roller:        dice.NewRoller(),
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Actors:        Actors,
-		},
-	}, newSurface(events.NewEventBus()))
-	s.Require().NoError(err)
-
-	outcome := s.castOutcome(out)
-	s.Require().NotNil(outcome.Targets[0].Save)
-	s.Require().True(outcome.Targets[0].Save.Succeeded, "the save was MADE, and half still landed")
-
-	s.Require().Len(outcome.FollowUps, 1, "half the damage is still damage taken")
-	followUp := outcome.FollowUps[0]
-	s.Equal(heroID, followUp.SaverID)
-	s.Equal(abilities.CON, followUp.Ability)
-	s.Require().NotNil(followUp.Save.Result)
-	s.Equal(conditions.ConcentrationDCFloor, followUp.Save.Result.DC, "six psychic asks for the floor")
-	s.True(followUp.Save.Result.Success)
-	s.Require().Len(out.ConcentrationChecks, 1, "and the roll that kept it is the record")
-}
-
 // A second damage type is refused AT THE DOOR, not mid-delivery.
 //
 // The halving is one component and FinalDamage groups per damage type, so a
@@ -368,13 +299,13 @@ func (s *ContestHalfTestSuite) TestAHalfGateWithAConditionIsRefusedAtTheContest(
 	gate.OnSuccess = saves.Half
 
 	_, err := fixtures.resolve(fixtures.saver(14), NewContest(&ContestInput{
-		Gate:        gate,
-		SaverID:     heroID,
-		Application: prone(),
-		Damage:      psychic(),
-		SourceName:  mockeryName,
-		Cause:       mockedCause(),
-		Roller:      facedRoller{d20: advantageRoll, other: psychicFace},
+		Gate:       gate,
+		SaverID:    heroID,
+		Statuses:   prone(),
+		Damage:     psychic(),
+		SourceName: mockeryName,
+		Cause:      mockedCause(),
+		Roller:     facedRoller{d20: advantageRoll, other: psychicFace},
 	}), nil, nil)
 
 	s.Require().ErrorIs(err, ErrBadGate)

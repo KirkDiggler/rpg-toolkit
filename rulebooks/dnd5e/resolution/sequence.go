@@ -42,7 +42,7 @@ type SequenceOutcome struct {
 	From int
 
 	// Unswung is how many declared steps never happened because the target
-	// went down, and zero when the whole script ran.
+	// or the attacker went down, and zero when the whole script ran.
 	//
 	// A FIELD RATHER THAN AN INFERENCE. Without it, a two-step sequence that
 	// stopped after one blow is indistinguishable from a one-step sequence
@@ -51,17 +51,24 @@ type SequenceOutcome struct {
 	// and reconstructions lie.
 	Unswung int
 
-	// FollowUps are every step's follow-ups in the order they were produced —
-	// a defender's concentration check against each blow's damage. Flattened
-	// rather than kept per-step because [followUpsOf] reads one list off an
-	// outcome and a sequence is the fourth damage source it reads.
-	//
-	// The RECORD of those checks is not flattened: it rides each step, see
-	// [SequenceStepOutcome.ConcentrationChecks]. This list is the raw rolls,
-	// still reachable whole for anything that reads an outcome's follow-ups
-	// without knowing what produced them.
-	FollowUps []FollowUpOutcome
+	// Stopped is why the script stopped short: [SequenceTargetDown] or
+	// [SequenceAttackerDown]; empty when every declared step was swung (or
+	// the sequence paused, which is not stopping).
+	Stopped SequenceStop
 }
+
+// SequenceStop is why a sequence stopped before its last declared step.
+type SequenceStop string
+
+const (
+	// SequenceTargetDown is a sequence whose target went down: there is
+	// nothing left to swing at.
+	SequenceTargetDown SequenceStop = "target_down"
+	// SequenceAttackerDown is a sequence whose attacker went down between
+	// swings (a retaliation felled it): a creature that is down does not
+	// swing.
+	SequenceAttackerDown SequenceStop = "attacker_down"
+)
 
 func (SequenceOutcome) isOutcome() {}
 
@@ -87,10 +94,8 @@ type SequenceStepOutcome struct {
 	//
 	// PER SWING, NOT PER ACTION (Kirk's ruling, 2026-09-20). A concentration
 	// check is a roll made against ONE blow, so it belongs on that blow's
-	// beat, exactly as a lone strike's does. They are filled by
-	// [concentrationCollector.attributeToSteps] after the machine has run,
-	// because a hold ends on the bus and only the collector subscribes
-	// to its ending; see its doc for how a fact finds its swing.
+	// beat, exactly as a lone strike's does: each swing takes the checks
+	// thrown and the holds ended while it ran ([sequenceMachine.resolveStep]).
 	//
 	// THE INTERACTION-LEVEL LISTS ARE EMPTY FOR A SEQUENCE. [Output] carries
 	// ConcentrationChecks and ConcentrationBreaks for every other machine and
@@ -152,6 +157,7 @@ func newSequence(in *ActionInput, normalizedTargetIDs []string) (Machine, error)
 				Definition: component.Definition,
 				Imposed:    imposedFor(definition.Ref, in.AttackerID, component.Step),
 				Roller:     in.Roller,
+				Chooser:    in.Chooser,
 			}),
 		})
 	}
@@ -218,6 +224,14 @@ type sequenceMachine struct {
 	// script whose first swing would fail halfway rather than at Start.
 	roller dice.Roller
 
+	// courier is the call's courier, whose record each swing reads its
+	// concentration checks and breaks from; nil off the statuses path.
+	courier *courier
+
+	// attacker is the attacker's live sheet, which the stop rule reads
+	// between steps as it reads the target's.
+	attacker combat.Member
+
 	// target is the live sheet the stop rule reads between steps.
 	//
 	// A [combat.Member] because asking whether somebody is still up is a
@@ -260,6 +274,12 @@ func (m *sequenceMachine) Start(ctx context.Context, cast *Participants) (Step, 
 		return nil, err
 	}
 	m.target = target
+	attacker, err := combatantFor(cast, m.attackerID)
+	if err != nil {
+		return nil, err
+	}
+	m.attacker = attacker
+	m.courier = cast.courier
 	// Only what settles in this call: a resumed sequence reports from the
 	// swing it paused on, because the swings before it were already told.
 	m.outcome = SequenceOutcome{Action: m.action, AttackerID: m.attackerID, TargetID: m.targetID, From: m.resumeIndex}
@@ -283,20 +303,24 @@ func (m *sequenceMachine) resolveStep(index int) Step {
 		return Done{Outcome: m.outcome}
 	}
 	step := m.steps[index]
+	from := m.courier.mark()
 
 	return Request{
 		name:    fmt.Sprintf("sequence %s step %d: %s", m.action.String(), index, step.action.String()),
-		onPause: func(_ context.Context, pause Pause) (Step, error) { return m.freezeSequence(index, pause) },
+		onPause: func(_ context.Context, pause Pause) (Step, error) { return m.freezeSequence(index, from, pause) },
 		machine: startedMachine{first: step.first},
 		next: func(_ context.Context, out Outcome) (Step, error) {
 			struck, ok := out.(StrikeOutcome)
 			if !ok {
 				return nil, fmt.Errorf("%w: sequence step %d produced %T", ErrBadStep, index, out)
 			}
+			checks, breaks, err := m.courier.concentrationIn(0, from, m.courier.mark())
+			if err != nil {
+				return nil, err
+			}
 			m.outcome.Steps = append(m.outcome.Steps, SequenceStepOutcome{
-				Action: step.action, Strike: struck,
+				Action: step.action, Strike: struck, ConcentrationChecks: checks, ConcentrationBreaks: breaks,
 			})
-			m.outcome.FollowUps = append(m.outcome.FollowUps, struck.FollowUps...)
 
 			// THE STOP RULE, and it is about the TARGET rather than the blow.
 			//
@@ -312,9 +336,22 @@ func (m *sequenceMachine) resolveStep(index int) Step {
 			// Asked HERE rather than at Start because the answer changes with
 			// every blow, and asked of the live sheet because that is where
 			// the damage just landed.
-			if index+1 < len(m.steps) && combat.IsDown(m.target) {
-				m.outcome.Unswung = len(m.steps) - (index + 1)
-				return Done{Outcome: m.outcome}, nil
+			//
+			// And a downed ATTACKER ends it: a creature that is down does not
+			// swing. A retaliation taken against a blow (Wrath of the Storm)
+			// can fell the attacker between its swings, and the swings it has
+			// left are then neither made nor rolled.
+			if index+1 < len(m.steps) {
+				switch {
+				case combat.IsDown(m.target):
+					m.outcome.Stopped = SequenceTargetDown
+				case combat.IsDown(m.attacker):
+					m.outcome.Stopped = SequenceAttackerDown
+				}
+				if m.outcome.Stopped != "" {
+					m.outcome.Unswung = len(m.steps) - (index + 1)
+					return Done{Outcome: m.outcome}, nil
+				}
 			}
 
 			return m.resolveStep(index + 1), nil

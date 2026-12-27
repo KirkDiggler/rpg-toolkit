@@ -8,9 +8,9 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // InformAttackInput is everything effect information for one attack may draw
@@ -38,6 +38,11 @@ type InformAttackInput struct {
 	// Each must be non-empty and appear once. Empty asks only the no-target
 	// question.
 	Targets []string
+
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]).
+	Game *status.Game
 }
 
 // InformAttackOutput is each loaded effect's answer for the attack. It holds
@@ -60,6 +65,23 @@ type InformAttackOutput struct {
 	// nothing that bears. These rows are never in Effects or ByTarget, whose
 	// rows are the actor's own (R18). Non-nil, with one entry per target.
 	HeldByTarget map[string][]contributions.Effect
+
+	// StatusRows, StatusRowsByTarget, StatusRowsHeldByTarget and
+	// StatusRowsOthersByTarget are the preview on the statuses path
+	// ([InformAttack] chooses the path per call): what each status in the
+	// actor's view would say to the attack, as [status.Row]s. They are nil on
+	// the legacy path, and the four lists above are nil on the statuses path.
+	// See [informStatuses] for what each holds.
+	StatusRows []status.Row
+	// StatusRowsByTarget is the actor's own statuses' rows per candidate.
+	StatusRowsByTarget map[string][]status.Row
+	// StatusRowsHeldByTarget is, per candidate, the rows of the statuses the
+	// actor saw that candidate hold.
+	StatusRowsHeldByTarget map[string][]status.Row
+	// StatusRowsOthersByTarget is, per candidate, the rows of the statuses the
+	// actor saw anyone else hold that hear another creature attacked (a
+	// protector's), each row naming its holder.
+	StatusRowsOthersByTarget map[string][]status.Row
 }
 
 // InformAttack answers which of the actor's own effects bear on an attack and
@@ -74,6 +96,12 @@ type InformAttackOutput struct {
 // Reading spends, rolls and publishes nothing, and rows never grant or refuse
 // the attack.
 //
+// The path is chosen per call until the legacy path is deleted (R13): with a
+// Game and no condition on the actor or in any sighting, the call is on the
+// statuses path ([informStatuses]: the Status* fields) ([informOnStatuses]).
+// Otherwise it is on the legacy path described above, and statuses held or
+// seen are carried untouched.
+//
 // Errors: a nil input, a nil Observed, Actor or Attack, an actor that is not
 // Observed's observer, an empty or repeated target, an information frame that
 // fails validation, or any error from [conditions.AssessActionEffects] or
@@ -86,69 +114,8 @@ func InformAttack(in *InformAttackInput) (*InformAttackOutput, error) {
 		return nil, fmt.Errorf("inform attack: observed context is %q's, not the actor %q's",
 			in.Observed.Observer, in.Actor.GetID())
 	}
-	loaded := in.Actor.GetConditions()
-	actorData, err := in.Actor.ToData()
-	if err != nil {
+	if err := informOnStatuses(in); err != nil {
 		return nil, fmt.Errorf("inform attack: %w", err)
 	}
-	actorHeld, err := sheetHeld(in.Actor.GetID(), actorData.Conditions)
-	if err != nil {
-		return nil, fmt.Errorf("inform attack: %w", err)
-	}
-
-	assess := func(target string) ([]contributions.Effect, contributions.Frame, error) {
-		framed, err := informationFrame(&informationFrameInput{
-			Observed: in.Observed, Attack: in.Attack, Target: target, ActorHeld: actorHeld,
-			ActorClassLevels: in.Actor.ClassLevels(),
-		})
-		if err != nil {
-			return nil, contributions.Frame{}, err
-		}
-		assessed, err := conditions.AssessActionEffects(&conditions.AssessActionEffectsInput{
-			Conditions: loaded, Frame: framed.Frame,
-		})
-		if err != nil {
-			return nil, contributions.Frame{}, fmt.Errorf("assess attack effects: %w", err)
-		}
-		return assessed.Effects, framed.Frame, nil
-	}
-
-	effects, _, err := assess("")
-	if err != nil {
-		return nil, err
-	}
-	out := &InformAttackOutput{
-		Effects:      effects,
-		ByTarget:     make(map[string][]contributions.Effect, len(in.Targets)),
-		HeldByTarget: make(map[string][]contributions.Effect, len(in.Targets)),
-	}
-	for _, target := range in.Targets {
-		if target == "" {
-			return nil, fmt.Errorf("inform attack: an empty target")
-		}
-		if _, repeated := out.ByTarget[target]; repeated {
-			return nil, fmt.Errorf("inform attack: target %q appears twice", target)
-		}
-		answers, frame, err := assess(target)
-		if err != nil {
-			return nil, err
-		}
-		if len(answers) != len(effects) {
-			return nil, fmt.Errorf("inform attack: target %q answered %d effects, not %d", target, len(answers), len(effects))
-		}
-		for i := range answers {
-			if answers[i].ID != effects[i].ID {
-				return nil, fmt.Errorf("inform attack: target %q row %d is %q, not %q", target, i, answers[i].ID, effects[i].ID)
-			}
-		}
-		out.ByTarget[target] = answers
-
-		held, err := conditions.AssessTargetHeldEffects(&conditions.AssessTargetHeldEffectsInput{Frame: frame})
-		if err != nil {
-			return nil, fmt.Errorf("assess effects %q holds: %w", target, err)
-		}
-		out.HeldByTarget[target] = held.Effects
-	}
-
-	return out, nil
+	return informStatuses(in)
 }

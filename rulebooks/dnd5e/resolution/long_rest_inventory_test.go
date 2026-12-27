@@ -62,7 +62,7 @@ func authoredRow(data *character.Data, id string) *magicitems.Data {
 }
 
 func (s *LongRestTestSuite) rested(data *character.Data) *character.Data {
-	out, err := LongRest(s.ctx, &LongRestInput{Character: data})
+	out, err := LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: data})
 	s.Require().NoError(err)
 
 	return out.Character
@@ -116,12 +116,12 @@ func (s *LongRestTestSuite) TestARestKeepsTheStampTheFormatAndTheWorth() {
 // TestARefusedRestLeavesTheSheetHandedInUnchanged: a rest that errors changes
 // nothing of the record it was given, authored rows included.
 func (s *LongRestTestSuite) TestARefusedRestLeavesTheSheetHandedInUnchanged() {
-	original := s.sheetWithTheCloakWorn()
-	original.Conditions = append(original.Conditions, json.RawMessage(`{"ref":"dnd5e:conditions:nonexistent"}`))
+	original := savedWithConditions(s.T(), s.sheetWithTheCloakWorn(),
+		json.RawMessage(`{"ref":"dnd5e:conditions:nonexistent"}`))
 	before, err := json.Marshal(original)
 	s.Require().NoError(err)
 
-	_, err = LongRest(s.ctx, &LongRestInput{Character: original})
+	_, err = LongRest(s.ctx, &LongRestInput{Game: rulebookGame(), Character: original})
 	s.Require().Error(err, "a condition nobody could load refuses the rest")
 
 	after, err := json.Marshal(original)

@@ -17,8 +17,8 @@ func whereAnEndingIsTold() figure {
 	}
 	boundary := out("BoundaryOutcome", 30, 70, endedField)
 	give := out("GiveStatusOutput", 30, 174, "Resolved")
-	strike := out("StrikeOutcome", 30, 278, "Conditions")
-	condition := out("ConditionOutcome", 450, 278, "Imposed", "Contest")
+	strike := out("StrikeOutcome", 30, 278, "Statuses")
+	condition := out("OnHitStatusOutcome", 450, 278, "Imposed", "Contest")
 	contest := out("ContestOutcome", 884, 359, "Imposed")
 	result := out(outputType, 450, 174, endedField)
 	short := out("ShortRestOutput", 884, 70, endedField)

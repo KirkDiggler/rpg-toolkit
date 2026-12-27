@@ -55,7 +55,7 @@ func resolveSequenceAgainst(
 	})
 	require.NoError(t, err)
 
-	return Resolve(context.Background(), &Input{
+	return Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 2),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},
@@ -67,7 +67,7 @@ func resolveSequenceAgainst(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),
@@ -114,8 +114,6 @@ func TestSequenceRollsOneD20PerStepAndOnlyTheDeclaredOneKeepsLowest(t *testing.T
 	first := sequence.Steps[0].Strike
 	require.Equal(t, 18, first.Roll)
 	require.True(t, first.Hit)
-	require.Empty(t, first.Folded.DisadvantageSources,
-		"the first swing of a multiattack is an ordinary attack")
 	firstDice := first.Calculation.Components[0].Dice
 	require.Equal(t, []int{18}, firstDice.OriginalRolls, "one die, because nothing was imposed on it")
 	require.Nil(t, firstDice.Keep, "no rule met on this pool, and the zero value says so")
@@ -123,20 +121,17 @@ func TestSequenceRollsOneD20PerStepAndOnlyTheDeclaredOneKeepsLowest(t *testing.T
 	second := sequence.Steps[1].Strike
 	require.Equal(t, 4, second.Roll, "the low face is the one that counts")
 	require.False(t, second.Hit)
-	require.Len(t, second.Folded.DisadvantageSources, 1)
-	imposed := second.Folded.DisadvantageSources[0]
-	require.Equal(t, secondSwingReason, imposed.Reason)
-	require.Equal(t, wolfID, imposed.SourceID, "whose die it is")
-	require.Equal(t, &sequenceRef, imposed.SourceRef, "and whose rule threw it — the script, not the claw")
-
 	secondDice := second.Calculation.Components[0].Dice
 	require.Equal(t, []int{17, 4}, secondDice.OriginalRolls)
 	require.Equal(t, []int{1}, secondDice.KeptIndices)
 	require.NotNil(t, secondDice.Keep)
 	require.Equal(t, dnd5eEvents.KeepDisadvantage, secondDice.Keep.Rule)
 	require.Len(t, secondDice.Keep.Imposed, 1)
-	require.Equal(t, secondSwingReason, secondDice.Keep.Imposed[0].Name,
+	imposed := secondDice.Keep.Imposed[0]
+	require.Equal(t, secondSwingReason, imposed.Name,
 		"the reason the content declared is the name a player reads on the keep record")
+	require.Equal(t, wolfID, imposed.SourceID, "whose die it is")
+	require.Equal(t, &sequenceRef, imposed.Ref, "and whose rule threw it — the script, not the claw")
 
 	require.Empty(t, roller.singles, "the first step rolled its single d20")
 	require.Empty(t, roller.pairs, "the second step rolled its pair")
@@ -192,6 +187,7 @@ func TestAMissDoesNotEndASequence(t *testing.T) {
 	require.False(t, sequence.Steps[0].Strike.Hit)
 	require.True(t, sequence.Steps[1].Strike.Hit)
 	require.Zero(t, sequence.Unswung, "nothing was cancelled, so nothing is reported as cancelled")
+	require.Empty(t, sequence.Stopped)
 }
 
 // TestADownedTargetEndsASequence is the other half, and the roller is the
@@ -213,6 +209,7 @@ func TestADownedTargetEndsASequence(t *testing.T) {
 	require.Equal(t, 8, sequence.Steps[0].Strike.Damage, "1d6+2 rolled 6, against four hit points")
 	require.Equal(t, 1, sequence.Unswung,
 		"the swing that never came is reported, not left to be reconstructed")
+	require.Equal(t, SequenceTargetDown, sequence.Stopped, "and why it never came")
 	require.Empty(t, roller.pairs, "no second d20 was ever asked for")
 }
 
@@ -247,7 +244,7 @@ func TestSequencePreflightsEveryStepBeforeAnythingIsRolled(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	out, err := Resolve(context.Background(), &Input{
+	out, err := Resolve(context.Background(), &Input{Game: rulebookGame(),
 		World: actionWorld(t, 3),
 		Participants: []Participant{
 			{Monster: monsters.NewWolf(wolfID).ToData()},
@@ -259,7 +256,7 @@ func TestSequencePreflightsEveryStepBeforeAnythingIsRolled(t *testing.T) {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Driver:        passDriver{},
 			Roller:        dice.NewRoller(),
