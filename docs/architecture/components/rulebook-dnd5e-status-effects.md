@@ -114,8 +114,10 @@ Every status's ref is `refs.Statuses`, `dnd5e:statuses:<id>`, the same ref
 
 These two drawings read `rulebooks/dnd5e/resolution` and
 `rulebooks/dnd5e/encounter` as they are on `main`; those modules move onto
-these statuses in their own pull requests, and their builders bring the
-drawings' words with them.
+these statuses in their own pull requests
+([#3137](https://github.com/KirkDiggler/rpg-toolkit/pull/3137),
+[#3138](https://github.com/KirkDiggler/rpg-toolkit/pull/3138)), and their
+builders bring the drawings' words with them.
 
 ![A next-turn part can end on its holder's fight turn or on a one-round deadline kept by the encounter.](../drawings/two-clocks.svg)
 
