@@ -57,7 +57,7 @@ func grantedKey(key combat.CapacityType) GrantedActionKey {
 }
 
 // SlotsLeft reports the per-turn slots remaining. It answers zero without
-// spending when the holder cannot act or its held conditions cannot be read.
+// spending when the holder cannot act or its held statuses cannot be read.
 //
 // Only the three slots the sheet keeps can answer. Free and movement report
 // zero — free because a free action costs no slot and so can have no slot cost,
@@ -133,7 +133,7 @@ func (c *Character) SpendSlots(slot coreCombat.ActionType, n int) {
 
 // CapacityLeft reports how much of a keyed capacity remains. For a capacity
 // only an action or bonus action banks, it answers zero without spending when
-// the holder cannot act or its held conditions cannot be read.
+// the holder cannot act or its held statuses cannot be read.
 //
 // Movement is read from MovementRemaining; other counts come from Granted.
 //

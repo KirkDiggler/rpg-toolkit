@@ -93,7 +93,7 @@ func TestResolveContributionsValidatesEveryDescriptionBeforeRolling(t *testing.T
 			},
 			{
 				Source: dnd5eEvents.RollSource{
-					Ref: refs.Conditions.ViciousMockery(), Name: "Vicious Mockery", SourceID: "bard-b",
+					Ref: refs.Statuses.ViciousMockery(), Name: "Vicious Mockery", SourceID: "bard-b",
 				},
 				Dice: "-1d4", Subtract: true,
 			},

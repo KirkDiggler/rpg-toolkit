@@ -5,6 +5,7 @@ package monster_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -12,10 +13,8 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 const rageAndSecondWindLets = `[` +
@@ -23,8 +22,8 @@ const rageAndSecondWindLets = `[` +
 	`{"use":"second wind","with":{"level":1},"uses":{"max":1,"refills":{"on":["short rest","long rest"]}}}]`
 
 // ragingCreature loads a creature with Rage and Second Wind and puts the
-// raging status on it the way the door does: built with the ability and its
-// user as the origin, then published to the creature as a feature's.
+// raging status on it the way the door does: given from the description, then
+// held on the creature.
 func ragingCreature(t *testing.T) *monster.Monster {
 	t.Helper()
 	ctx := context.Background()
@@ -37,17 +36,15 @@ func ragingCreature(t *testing.T) *monster.Monster {
 
 	granted, err := creature.GrantedAbility(&monster.GrantedAbilityInput{Grant: "rage"})
 	require.NoError(t, err, "not raging: the description")
-	status := granted.Definition.Effect.Condition
-	built, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{
-		Ref: status.Ref.String(), Config: status.Parameters, MemberID: creature.GetID(),
-		Origin: &dnd5eEvents.ConditionOrigin{Ref: granted.Definition.Ref, EntityID: creature.GetID()},
-	})
+	giving := granted.Definition.Effect.Status
+	require.NotNil(t, giving)
+	out, err := status.RulebookGame().Give(&status.GiveInput{ID: giving.ID, With: giving.With})
 	require.NoError(t, err)
-	require.NoError(t, dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target: creature, Source: dnd5eEvents.ConditionSourceFeature, Condition: built.Condition,
-	}))
-	require.Len(t, creature.GetConditions(), 1)
-	require.Equal(t, refs.Conditions.Raging().String(), creature.GetConditions()[0].Ref().String())
+	held, err := status.ToData(out.Status)
+	require.NoError(t, err)
+	creature.AddStatus(held)
+	_, raging := status.Find(creature.Statuses(), "raging")
+	require.True(t, raging)
 	return creature
 }
 
@@ -82,6 +79,11 @@ func TestAStoredRagingSheetListsRageRefusedAndStillPayable(t *testing.T) {
 	assert.Equal(t, "already raging", raging["rage"].Refused)
 	assert.True(t, raging["second-wind"].Payable)
 	assert.Empty(t, raging["second-wind"].Refused)
+	require.Error(t, raging["rage"].Err, "the refusal keeps its error beside its text")
+	assert.Equal(t, raging["rage"].Refused, raging["rage"].Err.Error())
+	assert.Equal(t, rpgerr.CodeConflictingState, rpgerr.GetCode(raging["rage"].Err))
+	assert.False(t, errors.Is(raging["rage"].Err, status.ErrNotInGame), "a refusal is not a status the game lacks")
+	assert.NoError(t, raging["second-wind"].Err)
 
 	in := humanOver(rageAndSecondWindLets)
 	made, err := monster.FromTemplate(&in)

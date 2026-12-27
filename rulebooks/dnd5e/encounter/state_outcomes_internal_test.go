@@ -371,7 +371,7 @@ func TestStateOutcomesAreRefused(t *testing.T) {
 		{"a relocation", soRecipe(t), one(Consequence{Relocate: &RelocateGrant{}}),
 			`state outcome "wary" consequence 0 relocates: a line's row moves the speaker; a state moves nobody yet`},
 		{"no kind", soRecipe(t), one(Consequence{}),
-			`state outcome "wary" consequence 0 is of no kind: the kinds are recognize and apply_status`},
+			`state outcome "wary" consequence 0 is of no kind: the kinds are recognize, apply_status, open_place and close_place`},
 		{"no topic", soRecipe(t), with(func(r *Recognition) { r.Topic = "" }),
 			`state outcome "wary" consequence 0 recognizes on no topic`},
 		{"another holder", soRecipe(t), with(func(r *Recognition) { r.Holder = RecognitionSpokenTo }),

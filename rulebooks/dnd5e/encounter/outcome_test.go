@@ -41,7 +41,7 @@ func (s *OutcomeTestSuite) scene() *encounter.Encounter {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -116,7 +116,7 @@ func (s *OutcomeTestSuite) wardScene() *encounter.Encounter {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -425,6 +425,7 @@ func (s *OutcomeTestSuite) TestARecordedStrikeCarriesOrderedDetail() {
 		},
 		AdvantageSources: []encounter.AttackModifierSource{
 			{SourceRef: "dnd5e:conditions:hidden", SourceID: "alice"},
+			{SourceRef: "dnd5e:statuses:reckless", SourceID: "alice", Origin: "ref:dnd5e:features:reckless_attack"},
 		},
 		DisadvantageSources: []encounter.AttackModifierSource{
 			{SourceRef: "dnd5e:conditions:dodging", SourceID: "goblin"},
@@ -1046,7 +1047,7 @@ func (s *OutcomeTestSuite) TestTheTableStepBeatIsItsOutcomeKind() {
 // vocabulary the rulebook owns — the same shape [CastSave.Ability] has carried
 // since the save beat landed. What the break carries is not free either: its
 // removals are [encounter.ActivationResult] values under the closed result
-// kinds, refused unless they are condition-removed, so the one thing a caller
+// kinds, refused unless they are status-ended, so the one thing a caller
 // can put in a break is facts this module can check. A check that held carries
 // less still: a spell identity and the save itself.
 func (s *OutcomeTestSuite) TestAnOutcomeCarriesNoProse() {
@@ -1238,6 +1239,26 @@ func (s *OutcomeTestSuite) TestTheBeatSaysWhichReactionItWas() {
 		s.Require().True(ok, "the beat carries the reaction: %+v", beat)
 		s.Equal("dnd5e:conditions:opportunity_attack", reaction["ref"])
 		s.Equal("Opportunity Attack", reaction["name"])
+		s.NotContains(reaction, "origin", "no origin recorded, no key")
+	})
+
+	s.Run("a status's reaction says where the status came from", func() {
+		enc := s.scene()
+		_, err := recordOne(enc, &encounter.RecordInput{
+			Kind: encounter.OutcomeMissed, Actor: alice, Targets: []encounter.MemberID{goblin},
+			Reaction: &encounter.ReactionIdentity{
+				Ref: "dnd5e:statuses:warding_flare", Name: "Warding Flare", Origin: "ref:dnd5e:features:warding_flare",
+			},
+		})
+		s.Require().NoError(err)
+
+		story, serr := enc.Story(&encounter.StoryInput{Audience: goblin})
+		s.Require().NoError(serr)
+		var beat map[string]any
+		s.Require().NoError(json.Unmarshal(lastTold(story).Payload, &beat))
+		s.Equal(map[string]any{
+			"ref": "dnd5e:statuses:warding_flare", "name": "Warding Flare", "origin": "ref:dnd5e:features:warding_flare",
+		}, beat["reaction"])
 	})
 
 	s.Run("an ordinary swing carries no reaction key", func() {
@@ -1539,7 +1560,7 @@ func (s *OutcomeTestSuite) bossScene(standing encounter.Participation) *encounte
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: standing,
 			Initiative:    orderAsGiven{},
@@ -1814,7 +1835,7 @@ func (s *OutcomeTestSuite) TestAGrantSurvivesTheRoundTrip() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

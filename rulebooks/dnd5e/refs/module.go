@@ -4,11 +4,11 @@
 //
 //	import "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 //
-//	// Type refs.<tab> to discover namespaces: Features, Conditions, Classes, etc.
+//	// Type refs.<tab> to discover namespaces: Features, Statuses, Classes, etc.
 //	// Type refs.Features.<tab> to discover features: Rage, SecondWind, etc.
 //
 //	source := refs.Features.Rage()        // *core.Ref for the Rage feature
-//	condition := refs.Conditions.Raging() // *core.Ref for the Raging condition
+//	held := refs.Statuses.Raging()        // *core.Ref for the raging status
 //	class := refs.Classes.Barbarian()     // *core.Ref for the Barbarian class
 //
 // This package is a leaf package - it only imports core to ensure all other
@@ -23,7 +23,7 @@ const Module core.Module = "dnd5e"
 // Type constants for different content categories
 const (
 	TypeFeatures        core.Type = "features"
-	TypeConditions      core.Type = "conditions"
+	TypeStatuses        core.Type = "statuses"
 	TypeClasses         core.Type = "classes"
 	TypeRaces           core.Type = "races"
 	TypeWeapons         core.Type = "weapons"
@@ -36,7 +36,6 @@ const (
 	TypeDamageTypes     core.Type = "damage_types"
 	TypeTools           core.Type = "tools"
 	TypeArmor           core.Type = "armor"
-	TypeMonsterTraits   core.Type = "monster_traits"
 	TypeMonsters        core.Type = "monsters"
 	TypeNPCs            core.Type = "npcs"
 	TypeCombatAbilities core.Type = "combat_abilities"

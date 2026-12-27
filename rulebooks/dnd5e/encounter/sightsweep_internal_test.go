@@ -54,7 +54,7 @@ func sweepCapabilities() Capabilities {
 	return Capabilities{
 		Sight:         everyoneSeesTheWholeMap{},
 		Equipment:     UnobservedEquipment{},
-		Conditions:    UnobservedEquipment{},
+		HeldStatuses:  UnobservedEquipment{},
 		Sheets:        sheetFacts{sweepWatchA: speed, sweepWatchB: speed, sweepEast: speed, sweepWalker: speed},
 		Participation: everyoneStanding{},
 		Initiative:    orderAsGiven{},
@@ -127,7 +127,7 @@ func unlearned(t *testing.T, enc *Encounter, observer MemberID) []spatial.Positi
 			positions[id] = at
 		}
 	}
-	reach := enc.newSightReach(positions, cells)
+	reach := enc.newSightReach(positions, cells, nil)
 	hidden := enc.hiddenFrom(observer)
 	known := enc.world.knownCells(observer)
 	var out []spatial.Position
@@ -260,7 +260,7 @@ func TestAClearedAreaReSweepsOnTheNextVerb(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, enc.world.knownCells(sweepWatchA)[farEast], "precondition: the fog in the neck hides the east room")
 
-	removed, err := enc.RemoveSightArea("a-spell")
+	removed, err := enc.RemoveSightArea(&RemoveSightAreaInput{SourceID: "a-spell"})
 	require.NoError(t, err)
 	require.True(t, removed)
 	walkAround(t, enc, 1)

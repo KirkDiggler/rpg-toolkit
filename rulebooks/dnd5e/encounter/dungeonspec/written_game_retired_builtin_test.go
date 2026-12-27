@@ -46,16 +46,14 @@ func TestWrittenGame_TheTablesOwnCountOfAFaceTurningMoveIsRefusedByName(t *testi
 	require.NoError(t, err, "a move that turns no face has no count of the table's")
 }
 
-// A STATUS THE WRITTEN GAME GIVES IS CARRIED WHOLE, in the author's words and
-// nothing added (what the built-in's `gives:` was proven to do).
-func TestWrittenGame_AGivenStatusWithAnEffectIsCarriedWhole(t *testing.T) {
-	source := strings.Replace(writtenGameSource(t, "drinking-contest"),
-		"    maintenance:\n      - ends_on: rest\n",
-		"    changes:\n      - disadvantage: attacks\n    maintenance:\n      - ends_on: rest\n    again: starts over\n", 1)
-	compiled, err := dungeonspec.Load([]byte(source))
-	require.NoError(t, err)
-	give := compiled.GameTables[0].Game.Written.On[0].Give
-	require.NotNil(t, give)
-	require.JSONEq(t, `{"name":"Tipsy (placeholder)","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"}],"again":"starts over"}`,
-		string(give.Block), "every word the author wrote, and nothing added")
+// A WRITTEN GAME'S GIVE TAKES NO PLACE (rpg-project#1932): in a game a
+// place is one of the game's own, so `place` on its give is not read as a
+// region and is refused as a key the give does not take.
+func TestWrittenGame_AGiveTakesNoPlace(t *testing.T) {
+	source := writtenGameSource(t, "drinking-contest")
+	_, err := dungeonspec.Load([]byte(source))
+	require.NoError(t, err, "positive first: the give with only its status loads")
+	_, err = dungeonspec.Load([]byte(strings.Replace(source, "give: { status: tipsy }", "give: { status: tipsy, place: region-cells }", 1)))
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "games.drinking-contest.on[0].give.place")
 }

@@ -34,10 +34,6 @@ const (
 	// PlaceUntil is how long a status a `give` writes lasts. It is written only
 	// beside `status`.
 	PlaceUntil Place = "until"
-	// PlaceDefined is the status a `give` writes, in full. Its words are the
-	// status table's own (the status package's `Words`), and the table itself has
-	// no rows of this place.
-	PlaceDefined Place = "defined"
 	// PlaceUses is an entry's own count: how many times it can be used and when
 	// they come back.
 	PlaceUses Place = "uses"
@@ -231,7 +227,6 @@ var table = []entry{
 	{place: PlaceGive, name: wordHeal, shape: ShapeAmount, orWord: wordStatus, bounds: &Bounds{Min: features.HealFixedMin, Max: features.HealFixedMax}, label: "regains {value} hit points"},
 	{place: PlaceGive, name: wordStatus, shape: ShapeText, orWord: wordHeal, label: "gives its holder the status {value}"},
 	{place: PlaceGive, name: wordUntil, shape: ShapeEntries, holds: PlaceUntil, label: "how long this giving lasts"},
-	{place: PlaceGive, name: wordDefined, shape: ShapeEntries, holds: PlaceDefined, label: "the status itself, in the words of a status"},
 
 	{place: PlaceUntil, name: wordRounds, shape: ShapeWholeNumber, required: true, bounds: &Bounds{Min: status.UntilRoundsMin, Max: status.UntilRoundsMax}, label: "lasts {value} rounds"},
 }

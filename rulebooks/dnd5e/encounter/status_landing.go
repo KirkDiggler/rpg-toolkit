@@ -24,7 +24,7 @@ import (
 // nothing here reads a status; the session is the courier.
 
 // StatusChange is one status given to or ended on a member in a verb: its id
-// (a site status's, or a rulebook condition's), which way, and who gave it
+// (a site status's, or a rulebook status's), which way, and who gave it
 // when anybody did.
 type StatusChange struct {
 	// ID is the status's id.

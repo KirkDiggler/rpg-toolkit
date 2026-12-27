@@ -6,7 +6,6 @@ import (
 	"time"
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
@@ -22,6 +21,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Data represents the serializable form of a character
@@ -139,8 +139,20 @@ type Data struct {
 	// Features (rage, second wind, etc)
 	Features []json.RawMessage `json:"features,omitempty"`
 
-	// Conditions (raging, poisoned, stunned, etc)
-	Conditions []json.RawMessage `json:"conditions,omitempty"`
+	// savedConditions is the "conditions" key of a decoded sheet saved
+	// before characters held statuses ([Data.UnmarshalJSON]): runtime only,
+	// never written.
+	savedConditions []json.RawMessage
+
+	// Statuses are the statuses this character holds, as they are saved:
+	// which status each one is and where it has got to (see [status.Data]).
+	// The sheet carries them from load to save, and reads them for its own
+	// limits (can it act, move, notice, speak; its maximum hit points) over
+	// the game the host gives it ([Character.ReadStatusesIn]). Whoever holds
+	// the game's statuses reads the rest through
+	// [Character.Statuses] and writes them back with
+	// [Character.SetStatuses].
+	Statuses []status.Data `json:"statuses,omitempty"`
 
 	// Action economy state (nil outside combat)
 	ActionEconomy *ActionEconomyData `json:"action_economy,omitempty"`
@@ -148,6 +160,25 @@ type Data struct {
 	// Metadata
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// UnmarshalJSON decodes a saved sheet: encoding/json's own decode, in one
+// pass, plus one key no field holds. "conditions" is the list a sheet was
+// saved with before characters held statuses; it is kept unexported, so only a
+// decoded sheet can carry it, and [Load] refuses a sheet carrying it,
+// by name, while [LoadFromData] drops it ([ErrHoldsCondition]). Nothing writes
+// the key back. The error is the decode's.
+func (d *Data) UnmarshalJSON(b []byte) error {
+	type plain Data
+	wire := struct {
+		*plain
+		Conditions []json.RawMessage `json:"conditions"`
+	}{plain: (*plain)(d)}
+	if err := json.Unmarshal(b, &wire); err != nil {
+		return err
+	}
+	d.savedConditions = wire.Conditions
+	return nil
 }
 
 // HitPointMethod names how a level's hit point gain was produced.
@@ -238,19 +269,6 @@ type RecoverableResourceData struct {
 // missing something nobody removed (rpg-toolkit#948). Load refuses instead,
 // and names the blob.
 func LoadFromData(ctx context.Context, d *Data, bus events.EventBus) (*Character, error) {
-	return LoadFromDataWithRoller(ctx, d, bus, nil)
-}
-
-// LoadFromDataWithRoller is [LoadFromData] with the runtime dice roller the
-// interaction owns: the sheet is built and attached exactly as [LoadFromData]
-// builds and attaches it, and the roller is offered to every condition that
-// accepts one, so the lenient path reaches the interaction's randomness
-// without reimplementing Character loading policy. Read [AttachWithRoller]
-// for what supplying a roller does and does not change; nil is
-// [LoadFromData] exactly.
-func LoadFromDataWithRoller(
-	ctx context.Context, d *Data, bus events.EventBus, roller dice.Roller,
-) (*Character, error) {
 	if bus == nil {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "event bus is required")
 	}
@@ -260,7 +278,7 @@ func LoadFromDataWithRoller(
 		return nil, err
 	}
 
-	if err := AttachWithRoller(ctx, char, bus, roller); err != nil {
+	if err := Attach(ctx, char, bus); err != nil {
 		return nil, err
 	}
 

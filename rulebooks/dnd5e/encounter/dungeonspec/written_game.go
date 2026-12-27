@@ -4,7 +4,6 @@
 package dungeonspec
 
 import (
-	"encoding/json"
 	"maps"
 	"slices"
 )
@@ -174,7 +173,9 @@ type OnSpec struct {
 	Give   *GameGiveSpec `yaml:"give,omitempty" json:"give,omitempty"`
 }
 
-// GameGiveSpec is what an effect gives: a status the site declares.
+// GameGiveSpec is what an effect gives: a status by its id (the world's or
+// the rulebook's, which the host checks, statuses.go). It takes no `place`:
+// in a game, a place is one of the game's own (`places:`).
 type GameGiveSpec struct {
 	Status string `yaml:"status" json:"status"`
 }
@@ -198,9 +199,9 @@ type WordForms struct {
 }
 
 // CompiledWrittenGame is a game as its author wrote it, in the author's keys.
-// Every key a game left out is left out of it. The one thing added is the
-// status block an effect gives ([CompiledGive]), so the host that plays the
-// game finds the status where it finds the effect.
+// Every key a game left out is left out of it. A status an effect gives is
+// named by its id ([CompiledGive]); the status itself is the site's listed one
+// ([Compiled.Statuses]).
 type CompiledWrittenGame struct {
 	Pieces           map[string]PieceSpec     `json:"pieces,omitempty"`
 	Places           map[string]GamePlaceSpec `json:"places,omitempty"`
@@ -226,11 +227,10 @@ type CompiledEffect struct {
 	Give   *CompiledGive `json:"give,omitempty"`
 }
 
-// CompiledGive is the status an effect gives: its id, and the site's block for
-// it, canonical JSON in the author's words, carried unread.
+// CompiledGive is the status an effect gives, by its id. It carries nothing
+// of the status: its words are the world's.
 type CompiledGive struct {
-	Status string          `json:"status"`
-	Block  json.RawMessage `json:"block,omitempty"`
+	Status string `json:"status"`
 }
 
 // isWritten is whether the game carries any key of the written form.
@@ -242,8 +242,8 @@ func (g GameSpec) isWritten() bool {
 
 // writtenGameOf compiles a written game: a copy that shares nothing with the
 // spec ([templatesOf]'s reason), nil for a game that writes none of the keys.
-// Each effect's status carries the site's block for it.
-func writtenGameOf(g GameSpec, statuses map[string]json.RawMessage) *CompiledWrittenGame {
+// Each effect's status is named by its id.
+func writtenGameOf(g GameSpec) *CompiledWrittenGame {
 	if !g.isWritten() {
 		return nil
 	}
@@ -265,7 +265,7 @@ func writtenGameOf(g GameSpec, statuses map[string]json.RawMessage) *CompiledWri
 	for _, e := range g.On {
 		c := CompiledEffect{Moment: e.Moment, Move: e.Move, To: e.To, When: cloneTests(e.When)}
 		if e.Give != nil {
-			c.Give = &CompiledGive{Status: e.Give.Status, Block: slices.Clone(statuses[e.Give.Status])}
+			c.Give = &CompiledGive{Status: e.Give.Status}
 		}
 		out.On = append(out.On, c)
 	}

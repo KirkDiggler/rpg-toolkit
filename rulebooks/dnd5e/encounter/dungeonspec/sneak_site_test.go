@@ -148,7 +148,7 @@ func openTheSneakSite(t *testing.T, d20s ...int) *sneakSite {
 		Capabilities: encounter.Capabilities{
 			Sight:         sneakSiteSight{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sneakSiteSheets{enc: &site.enc, speeds: site.speeds},
 			Participation: &castleStanding{down: map[encounter.MemberID]bool{}},
 			Initiative:    orderAsGiven{},

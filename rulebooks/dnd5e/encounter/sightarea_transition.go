@@ -1,6 +1,8 @@
 package encounter
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -11,7 +13,7 @@ import (
 
 // Who is in a runtime area is this module's answer, asked at the moment it
 // matters and never stored (rpg-project#539, "Who is in an area"). No sheet,
-// condition or pass holds a copy, so there is nothing to reconcile: a member
+// status or pass holds a copy, so there is nothing to reconcile: a member
 // is in an area exactly when [Encounter.inSightArea] says so.
 //
 // ONE MEMBERSHIP FUNCTION, TWO CALLERS. A step asks it of the cell a member
@@ -21,17 +23,16 @@ import (
 // [Encounter.sightAreaTransitions], so a step and an area change cannot
 // disagree about who entered, who left and who saw the area end.
 //
-// The labels are content's: the area carries its MembershipRef, Name and
-// SourceID as the spell declared them, and this module interprets geometry
-// only (C1).
+// The words are content's: the area carries its Told words and Ref as the
+// cast declared them, and this module interprets geometry only (C1).
 
 type sightAreaTransition struct {
 	payload  []byte
 	audience []MemberID
 }
 
-// inSightArea is THE membership answer: whether a point lies inside a runtime
-// area, by the same hex distance and feet-to-cell conversion sight reach uses.
+// inSightArea is THE membership answer: whether a point is one of a runtime
+// area's cells.
 func (e *Encounter) inSightArea(area SightArea, point spatial.Position) bool {
 	return areaHolds(area, point, e.canvas.GetGrid())
 }
@@ -39,11 +40,8 @@ func (e *Encounter) inSightArea(area SightArea, point spatial.Position) bool {
 // areaHolds is the one point-in-area test: membership, the footprint a member
 // sees from inside ([Encounter.SightAreasFor]) and a sight lane's crossing
 // ([areaCrosses]) all answer through it.
-func areaHolds(area SightArea, point spatial.Position, grid spatial.Grid) bool {
-	if area.RadiusFeet <= 0 {
-		return false
-	}
-	return grid.Distance(area.Center, point) <= float64(area.RadiusFeet)/float64(FeetPerCell)
+func areaHolds(area SightArea, point spatial.Position, _ spatial.Grid) bool {
+	return area.holdsCell(point)
 }
 
 // sightAreaTransitions diffs one member's membership of every labelled area
@@ -53,9 +51,10 @@ func areaHolds(area SightArea, point spatial.Position, grid spatial.Grid) bool {
 //
 // The reason a membership ends is told from the area set, not the member: a
 // member who walked out "left area"; a member whose area went away, or whose
-// area's label changed under them, saw the "area ended".
+// area's label changed under them, saw the area end: for ended, the
+// ending's own reason when the caller names one, else "area ended".
 func (e *Encounter) sightAreaTransitions(
-	member MemberID, from, to spatial.Position, before, after map[string]SightArea,
+	member MemberID, from, to spatial.Position, before, after map[string]SightArea, ended string,
 ) ([]sightAreaTransition, error) {
 	ids := make([]string, 0, len(before)+len(after))
 	for id := range before {
@@ -72,14 +71,13 @@ func (e *Encounter) sightAreaTransitions(
 	for _, id := range ids {
 		was, hadWas := before[id]
 		now, hasNow := after[id]
-		in := hadWas && was.MembershipRef != "" && e.inSightArea(was, from)
-		is := hasNow && now.MembershipRef != "" && e.inSightArea(now, to)
-		same := hadWas && hasNow &&
-			was.MembershipRef == now.MembershipRef && was.MembershipSourceID == now.MembershipSourceID
+		in := hadWas && was.Told != "" && e.inSightArea(was, from)
+		is := hasNow && now.Told != "" && e.inSightArea(now, to)
+		same := hadWas && hasNow && was.Ref == now.Ref && was.Told == now.Told
 		if in && (!is || !same) {
 			reason := "left area"
 			if !same {
-				reason = "area ended"
+				reason = areaEnded(ended)
 			}
 			transition, err := e.makeSightAreaTransition(member, was, false, reason, from, to, before, after)
 			if err != nil {
@@ -99,17 +97,18 @@ func (e *Encounter) sightAreaTransitions(
 }
 
 // areaChangeTransitions is an area change's half: every member, at its one
-// shared placement, diffed across the area set before and after the change.
+// shared placement, diffed across the area set before and after the change,
+// an ended area told for ended ([Encounter.sightAreaTransitions]).
 // Computed before the change is applied, so a refusal leaves both the area
 // set and the story untouched.
-func (e *Encounter) areaChangeTransitions(before, after map[string]SightArea) ([]sightAreaTransition, error) {
+func (e *Encounter) areaChangeTransitions(before, after map[string]SightArea, ended string) ([]sightAreaTransition, error) {
 	members, err := e.Members()
 	if err != nil {
 		return nil, fmt.Errorf("area membership: %w", err)
 	}
 	out := make([]sightAreaTransition, 0)
 	for _, m := range members {
-		transitions, err := e.sightAreaTransitions(m.ID, m.Position, m.Position, before, after)
+		transitions, err := e.sightAreaTransitions(m.ID, m.Position, m.Position, before, after, ended)
 		if err != nil {
 			return nil, fmt.Errorf("area membership: %w", err)
 		}
@@ -135,7 +134,7 @@ func (e *Encounter) appendSightAreaTransitions(transitions []sightAreaTransition
 // set, records even a walk that enters and leaves an area before the host
 // saves.
 func (e *Encounter) appendStepAreaTransitions(member MemberID, from, to spatial.Position) error {
-	transitions, err := e.sightAreaTransitions(member, from, to, e.sightAreas, e.sightAreas)
+	transitions, err := e.sightAreaTransitions(member, from, to, e.sightAreas, e.sightAreas, "")
 	if err != nil {
 		return err
 	}
@@ -143,12 +142,12 @@ func (e *Encounter) appendStepAreaTransitions(member MemberID, from, to spatial.
 }
 
 func (e *Encounter) makeSightAreaTransition(member MemberID, area SightArea, entered bool, reason string, from, to spatial.Position, before, after map[string]SightArea) (sightAreaTransition, error) {
-	kind := ResultConditionRemoved
+	kind := ResultStatusEnded
 	if entered {
-		kind = ResultConditionApplied
+		kind = ResultStatusGiven
 	}
 	result, err := e.prepareActivationResult("area membership", 0, ActivationResult{
-		Kind: kind, Address: &ConditionAddress{MemberID: member, ConditionKey: ConditionKey{ConditionRef: area.MembershipRef, SourceID: area.MembershipSourceID}}, Name: area.MembershipName, Reason: reason,
+		Kind: kind, Address: &StatusAddress{MemberID: member, StatusKey: StatusKey{StatusRef: area.Ref, Link: toldLink(area.ID)}}, Name: area.Told, Reason: reason,
 	})
 	if err != nil {
 		return sightAreaTransition{}, err
@@ -158,6 +157,10 @@ func (e *Encounter) makeSightAreaTransition(member MemberID, area SightArea, ent
 		return sightAreaTransition{}, err
 	}
 	ranges, err := e.sightNow()
+	if err != nil {
+		return sightAreaTransition{}, err
+	}
+	veils, err := e.veilsOf(ranges, before, after)
 	if err != nil {
 		return sightAreaTransition{}, err
 	}
@@ -174,10 +177,10 @@ func (e *Encounter) makeSightAreaTransition(member MemberID, area SightArea, ent
 			continue
 		}
 		positions[member] = from
-		beforeReach := sightReach{positions: positions, cells: ranges, canvas: e.canvas, areas: before}
+		beforeReach := sightReach{positions: positions, cells: ranges, canvas: e.canvas, areas: before, veils: veils}
 		visibleBefore := beforeReach.Reaches("sight", observer, member)
 		positions[member] = to
-		afterReach := sightReach{positions: positions, cells: ranges, canvas: e.canvas, areas: after}
+		afterReach := sightReach{positions: positions, cells: ranges, canvas: e.canvas, areas: after, veils: veils}
 		if visibleBefore || afterReach.Reaches("sight", observer, member) {
 			audience = append(audience, observer)
 		}
@@ -188,4 +191,21 @@ func (e *Encounter) makeSightAreaTransition(member MemberID, area SightArea, ent
 func (e *Encounter) appendSightAreaTransition(transition sightAreaTransition) error {
 	_, err := e.appendBeat(&record.AppendInput{At: uint64(e.clock.ToData().HighWater), Audience: transition.audience, Tags: map[string]string{"tag": "outcome"}, Payload: transition.payload})
 	return err
+}
+
+// toldLink is the opaque source a told beat names the area by: a digest
+// of the area's id, so a beat others hear never spells the id (a caster's
+// "<caster>/concentration", a cast's link).
+func toldLink(areaID string) string {
+	sum := sha256.Sum256([]byte(areaID))
+	return hex.EncodeToString(sum[:16])
+}
+
+// areaEnded is the reason an ended area is told for: reason, or "area
+// ended" when none is named.
+func areaEnded(reason string) string {
+	if reason == "" {
+		return "area ended"
+	}
+	return reason
 }

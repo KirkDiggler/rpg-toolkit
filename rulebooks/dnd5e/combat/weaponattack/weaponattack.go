@@ -32,7 +32,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
@@ -105,9 +104,6 @@ type Input struct {
 	// wielder. Everyone is proficient with an unarmed strike, and that is
 	// the rule rather than a training the sheet records.
 	AlwaysProficient bool
-
-	// Override changes only the primary weapon pool and optionally its ability.
-	Override *Override
 }
 
 // Assemble derives an inert shared attack definition from a weapon and its
@@ -136,10 +132,6 @@ func Assemble(in *Input) (combatActions.Definition, error) {
 	}
 
 	ability := AbilityFor(in.Wielder, weapon)
-	if in.Override != nil && in.Override.Ability != "" &&
-		in.Wielder.GetAbilityModifier(in.Override.Ability) > in.Wielder.GetAbilityModifier(ability) {
-		ability = in.Override.Ability
-	}
 	modifier := in.Wielder.GetAbilityModifier(ability)
 	attackBonus := modifier
 	if in.AlwaysProficient || in.Wielder.IsProficientWith(weapon) {
@@ -149,21 +141,6 @@ func Assemble(in *Input) (combatActions.Definition, error) {
 	pools, err := weapon.DamageForGrip(in.TwoHanded)
 	if err != nil {
 		return combatActions.Definition{}, rpgerr.Wrap(err, "cannot compile weapon damage")
-	}
-
-	pools = copyDamagePools(pools)
-	if in.Override != nil {
-		for i := range pools {
-			if !pools[i].HasProperty(damage.AddsAttackAbilityModifier) {
-				continue
-			}
-			if in.Override.Dice != "" {
-				pools[i].Dice = in.Override.Dice
-			}
-			if in.Override.Magical && !pools[i].HasProperty(damage.MagicalWeapon) {
-				pools[i].Properties = append(pools[i].Properties, damage.MagicalWeapon)
-			}
-		}
 	}
 
 	description := "Make a ranged attack against a creature within range."
@@ -261,31 +238,4 @@ func copyDamagePools(pools []damage.Damage) []damage.Damage {
 		copied[index].Properties = append([]damage.Property(nil), pool.Properties...)
 	}
 	return copied
-}
-
-// Override describes a held weapon's pre-roll enchantment. Dice replaces the
-// primary pool (including a versatile grip), never rider pools. Ability is an
-// optional alternative; the compiler uses it only when its modifier is better.
-// No catalog weapon is mutated and no discarded damage dice are rolled.
-type Override struct {
-	Dice    string
-	Ability abilities.Ability
-	Magical bool
-}
-
-// OverrideInput is what a sheet hands conditions.WeaponAttackOverride during
-// its own attack assembly: the hand the swing is made from, the item ID that
-// hand holds ("" for an empty hand), and the sheet's level record, asked
-// through the named class-level question. A condition whose die scales with a
-// class reads it here, at the moment of the swing, and stores no copy.
-type OverrideInput struct {
-	Slot   string
-	ItemID string
-	Levels classes.LevelHolder
-}
-
-// OverrideOutput carries a condition's offer for the swing. A nil Override is
-// the condition making no offer for this hand.
-type OverrideOutput struct {
-	Override *Override
 }

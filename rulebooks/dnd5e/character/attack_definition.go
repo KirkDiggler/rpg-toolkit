@@ -4,15 +4,11 @@
 package character
 
 import (
-	"errors"
-	"fmt"
-
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/weaponattack"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
@@ -55,12 +51,7 @@ func assembleWeaponAttack(
 	unarmed bool,
 	in *AssembleAttackInput,
 ) (combatActions.Definition, error) {
-	override, err := weaponAttackOverride(c, in.Slot)
-	if err != nil {
-		return combatActions.Definition{}, err
-	}
 	return weaponattack.Assemble(&weaponattack.Input{
-		Override:         override,
 		Wielder:          c,
 		Weapon:           weapon,
 		TwoHanded:        in.TwoHanded,
@@ -69,46 +60,6 @@ func assembleWeaponAttack(
 		Slot:             string(in.Slot),
 		AlwaysProficient: unarmed,
 	})
-}
-
-// ErrConflictingOffers reports two attack offers for one swing: the pick is the
-// player's and none was taken. Match it with errors.Is; the refusal also
-// carries rpgerr.CodeConflictingState.
-var ErrConflictingOffers = errors.New("competing attack offers for one swing")
-
-// weaponAttackOverride returns the one ability-or-die offer a loaded condition
-// makes for the swing from slot, or nil when none does.
-//
-// Two offers for the same swing — a monk's Martial Arts and Shillelagh on the
-// club in that hand — fail closed. Design R22 makes that pick the player's
-// (rpg-project#535), and until the pick exists the assembly refuses rather
-// than letting the order conditions sit on the sheet choose one, because an
-// order-chosen offer is a die the player never picked.
-//
-// Each condition's descriptor is handed this sheet as its level record, so a
-// die that scales with a class (Martial Arts) reads the level at this swing. A
-// condition that should offer but cannot answer fails the assembly.
-func weaponAttackOverride(c *Character, slot InventorySlot) (*weaponattack.Override, error) {
-	var override *weaponattack.Override
-	var offeredBy []string
-	in := &weaponattack.OverrideInput{Slot: string(slot), ItemID: c.equipmentSlots.Get(slot), Levels: c}
-	for _, condition := range c.conditions {
-		offer, err := conditions.WeaponAttackOverride(&conditions.WeaponAttackOverrideInput{Condition: condition, Swing: in})
-		if err != nil {
-			return nil, rpgerr.Wrapf(err, "%s cannot offer for %q", condition.Ref(), slot)
-		}
-		if offer == nil || offer.Override == nil {
-			continue
-		}
-		override = offer.Override
-		offeredBy = append(offeredBy, condition.Ref().String())
-	}
-	if len(offeredBy) > 1 {
-		return nil, rpgerr.WrapWithCode(ErrConflictingOffers, rpgerr.CodeConflictingState,
-			fmt.Sprintf("%q has competing attack offers %v; the pick is the player's and none was taken (R22)",
-				slot, offeredBy))
-	}
-	return override, nil
 }
 
 func otherHandWeaponRef(c *Character, slot InventorySlot) *core.Ref {

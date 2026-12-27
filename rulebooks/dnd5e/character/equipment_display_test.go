@@ -88,7 +88,7 @@ func (s *EquipmentDisplayTestSuite) TestStatLine_GearHasNoCombatStatLine() {
 
 func (s *EquipmentDisplayTestSuite) TestACNote() {
 	dexRef := refs.Abilities.Dexterity()
-	unarmoredDefenseRef := refs.Conditions.UnarmoredDefense()
+	unarmoredDefenseRef := refs.Statuses.UnarmoredDefense()
 	armorRef := func(id shared.EquipmentID) *core.Ref {
 		return &core.Ref{Module: refs.Module, Type: "armor", ID: id}
 	}
@@ -163,7 +163,7 @@ func (s *EquipmentDisplayTestSuite) TestACNote_NilOrEmpty() {
 
 // TestEquipmentView proves the full wiring: a real character's equipped
 // gear projects into quantity-bearing items with composed stat_line and an
-// authoritative slot map, plus AC total + note derived from EffectiveAC — the
+// authoritative slot map, plus AC total + note derived from SheetAC — the
 // shape rpg-api consumes with zero rules knowledge.
 func (s *EquipmentDisplayTestSuite) TestEquipmentView() {
 	chainMail := armor.All[armor.ChainMail]
@@ -186,9 +186,8 @@ func (s *EquipmentDisplayTestSuite) TestEquipmentView() {
 		},
 	}
 
-	view, viewErr := char.EquipmentView(s.ctx)
+	view := char.EquipmentView()
 
-	s.Require().NoError(viewErr)
 	s.Require().NotNil(view)
 	s.Assert().Equal(18, view.ACTotal)
 	s.Assert().Equal("16 chain mail + 2 shield", view.ACNote)
@@ -246,9 +245,8 @@ func (s *EquipmentDisplayTestSuite) TestEquipmentView_ProjectsStackQuantityAndEv
 		},
 	}
 
-	view, err := char.EquipmentView(s.ctx)
+	view := char.EquipmentView()
 
-	s.Require().NoError(err)
 	s.Require().Len(view.Items, 1)
 	s.Equal(2, view.Items[0].Quantity)
 	s.Equal(EquipmentSlots{
@@ -272,9 +270,8 @@ func (s *EquipmentDisplayTestSuite) TestEquipmentView_AggregatesLegacyDuplicateR
 		equipmentSlots: EquipmentSlots{SlotMainHand: weapons.Handaxe},
 	}
 
-	view, err := char.EquipmentView(s.ctx)
+	view := char.EquipmentView()
 
-	s.Require().NoError(err)
 	s.Require().Len(view.Items, 1)
 	s.Equal(string(weapons.Handaxe), view.Items[0].ItemID)
 	s.Equal(3, view.Items[0].Quantity)
@@ -292,8 +289,7 @@ func (s *EquipmentDisplayTestSuite) TestEquipmentView_EquippedIsDefensiveCopy() 
 		equipmentSlots: EquipmentSlots{SlotMainHand: weapons.Longsword},
 	}
 
-	view, err := char.EquipmentView(s.ctx)
-	s.Require().NoError(err)
+	view := char.EquipmentView()
 
 	view.Equipped[SlotMainHand] = weapons.Handaxe
 	view.Equipped[SlotOffHand] = weapons.Handaxe
@@ -315,15 +311,13 @@ func (s *EquipmentDisplayTestSuite) TestEquipmentView_SlotsIsDefensiveCopy() {
 		equipmentSlots: make(EquipmentSlots),
 	}
 
-	first, viewErr := char.EquipmentView(s.ctx)
+	first := char.EquipmentView()
 
-	s.Require().NoError(viewErr)
 	first.Slots[0].Accepts[0] = "MUTATED"
 	first.Slots = append(first.Slots, SlotDefView{Key: "mutated_slot"})
 
-	second, viewErr := char.EquipmentView(s.ctx)
+	second := char.EquipmentView()
 
-	s.Require().NoError(viewErr)
 	s.Require().Len(second.Slots, 3)
 	s.Assert().Equal("weapon", second.Slots[0].Accepts[0])
 	s.Assert().Equal([]SlotDefView{
@@ -347,9 +341,8 @@ func (s *EquipmentDisplayTestSuite) TestEquipmentView_CarriedItemIsAbsentFromEqu
 		equipmentSlots: make(EquipmentSlots),
 	}
 
-	view, viewErr := char.EquipmentView(s.ctx)
+	view := char.EquipmentView()
 
-	s.Require().NoError(viewErr)
 	s.Require().Len(view.Items, 1)
 	s.Assert().Empty(view.Equipped)
 	s.Assert().Equal(1, view.Items[0].Quantity)
@@ -372,9 +365,8 @@ func (s *EquipmentDisplayTestSuite) TestEquipmentView_SlotlessGear() {
 		equipmentSlots: make(EquipmentSlots),
 	}
 
-	view, viewErr := char.EquipmentView(s.ctx)
+	view := char.EquipmentView()
 
-	s.Require().NoError(viewErr)
 	s.Require().Len(view.Items, 1)
 	s.Assert().Equal("gear", view.Items[0].Kind)
 	s.Assert().Nil(view.Items[0].SlotKeys)
@@ -397,9 +389,8 @@ func (s *EquipmentDisplayTestSuite) TestEquipmentView_VersatileFreeOffHand() {
 		},
 	}
 
-	view, viewErr := char.EquipmentView(s.ctx)
+	view := char.EquipmentView()
 
-	s.Require().NoError(viewErr)
 	s.Assert().Equal("1d10 slashing damage", view.MainHandDamage)
 }
 
@@ -420,9 +411,8 @@ func (s *EquipmentDisplayTestSuite) TestEquipmentView_DualWield() {
 		},
 	}
 
-	view, viewErr := char.EquipmentView(s.ctx)
+	view := char.EquipmentView()
 
-	s.Require().NoError(viewErr)
 	s.Assert().Equal("1d4 piercing damage · off-hand 1d4 piercing damage", view.MainHandDamage)
 }
 

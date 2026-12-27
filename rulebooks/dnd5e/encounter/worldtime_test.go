@@ -86,7 +86,7 @@ func (s *WorldTimeSuite) hallSheets(
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -441,7 +441,7 @@ func (s *WorldTimeSuite) TestAnAttackOffTheTurnClockIsAnError() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{alice: {SpeedFeet: 30}, goblin: {SpeedFeet: 30}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -665,7 +665,7 @@ func (s *WorldTimeSuite) TestTheDefaultTableClosesAndThenSwings() {
 		Capabilities: turntest.Wrap(encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{alice: {SpeedFeet: 30}, goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{{Ref: testMeleeAction, RangeFeet: 5}}}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -753,7 +753,7 @@ func (s *WorldTimeSuite) TestASpentCreatureIsNotAskedToSwingAgain() {
 		Capabilities: turntest.Wrap(encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{alice: {SpeedFeet: 30}, goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{{Ref: testMeleeAction, RangeFeet: 5}}}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -851,7 +851,7 @@ func (s *WorldTimeSuite) TestAnOrderedCellSomebodyIsStandingOnIsStillWalkedTowar
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheetFacts{alice: {SpeedFeet: 30}, "squatter": {SpeedFeet: 30}, "bandit": {SpeedFeet: 30}},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

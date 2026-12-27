@@ -76,5 +76,8 @@ func NewGhoul(id string) *monster.Monster {
 	// A paralyzing condition declaration belongs here when that condition's
 	// parameter and lifecycle contract is ready.
 
+	// SRD 5.1: darkvision 60 ft.
+	m.AddStatus(darkvision(60))
+
 	return m
 }

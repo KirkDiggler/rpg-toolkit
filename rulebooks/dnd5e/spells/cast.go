@@ -4,10 +4,6 @@
 package spells
 
 import (
-	"encoding/json"
-	"github.com/KirkDiggler/rpg-toolkit/core"
-	"strconv"
-
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
@@ -18,17 +14,19 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// fogCloudMembershipName is the name the story gives a Fog Cloud area's
-// membership label when a member enters or leaves it.
-const fogCloudMembershipName = "In Fog"
+// fogCloudTold is the words a creature is told on entering and leaving a
+// Fog Cloud's place.
+const fogCloudTold = "In Fog"
 
 // BaneRangeFeet is how far a caster may point Bane (PHB p.216).
 const BaneRangeFeet = 30
 
-// BaneTurnEnds is the ten subsequent caster turn ends in Bane's one-minute duration.
-const BaneTurnEnds = 10
+// BaneRounds is Bane's "Concentration, up to 1 minute" (PHB p.216) in
+// rounds: ten.
+const BaneRounds = 10
 
 // TrueStrikeRangeFeet is how far a caster may point True Strike (PHB p.283).
 const TrueStrikeRangeFeet = 30
@@ -50,11 +48,6 @@ const BladeWardRangeFeet = 5
 // TurnEndEvent may carry no round at all and Round 0 means "unknown" rather
 // than "round zero" -- see conditions/raging.go, which paid for that once.
 const BladeWardTurnEnds = 2
-
-// bladeWardParameters is the ward's clock, declared by content and read by the
-// condition factory. Duration is the spell's to state, not the factory's to
-// default.
-var bladeWardParameters = json.RawMessage(`{"turn_ends":2}`)
 
 // ViciousMockeryRangeFeet is how far a caster may point Vicious Mockery
 // (PHB p.285).
@@ -141,22 +134,14 @@ const (
 	CommandWordGrovel = "grovel"
 )
 
-// commandedParameters is the compulsion's clock, the one parameter content can
-// fill in: the caster and the word both arrive by binding.
-//
-// Derived from [CommandTurnEnds] rather than typed out a second time beside
-// it, so the constant the rest of the module reads and the JSON the factory
-// reads cannot drift apart.
-var commandedParameters = json.RawMessage(`{"turn_ends":` + strconv.Itoa(CommandTurnEnds) + `}`)
-
 // CommandCasterParameter is the Commanded condition's parameter naming the
-// caster who said the word. Bound by the cast effect's CounterpartKey, because
-// Approach and Flee are measured from a creature rather than from a spell.
+// caster who said the word. No cast binds it since the flip (the commanded
+// status's giver is the caster); it stays for the condition's legacy readers.
 const CommandCasterParameter = "caster_id"
 
-// CommandWordParameter is the Commanded condition's parameter naming which
-// word was chosen. Bound by the cast effect's OptionKey from what the request
-// carried, which is the first cast-time choice in this catalogue.
+// CommandWordParameter is the hole naming which word was chosen: the
+// commanded status's, written by each of the cast's options
+// (CastEffect.WithByOption), and the Commanded condition's of the same name.
 const CommandWordParameter = "word"
 
 // PoisonSprayRangeFeet is the 2014 spell's single-creature reach.
@@ -191,11 +176,9 @@ const SpareTheDyingReachFeet = 5
 // GuidanceReachFeet is Guidance's touch reach.
 const GuidanceReachFeet = 5
 
-// GuidanceTurnEnds is "up to one minute" expressed the way this rulebook's
-// concentration owns duration: ten of the caster's subsequent turn ends,
-// [BaneTurnEnds]'s and Bless's own reason — there is no minute or round
-// boundary in this build's vocabulary, only turn ends.
-const GuidanceTurnEnds = 10
+// GuidanceRounds is Guidance's "Concentration, up to 1 minute" (PHB p.248)
+// in rounds: ten, counted on the caster's clock by spell_lasting.
+const GuidanceRounds = 10
 
 // ResistanceReachFeet is Resistance's touch reach.
 const ResistanceReachFeet = 5
@@ -219,23 +202,30 @@ const WordOfRadianceDamage = "1d6"
 // exactly as every other ranged cast already is.
 const WordOfRadianceMaxTargets = 32
 
-// ResistanceTurnEnds is "up to one minute", [GuidanceTurnEnds]'s own reading
-// applied to Resistance's identical duration.
-const ResistanceTurnEnds = 10
+// ResistanceRounds is Resistance's "Concentration, up to 1 minute" (PHB
+// p.272) in rounds: ten.
+const ResistanceRounds = 10
 
 // SanctuaryReachFeet is Sanctuary's touch reach.
 const SanctuaryReachFeet = 5
 
-// SanctuaryTurnEnds is "up to one minute", [GuidanceTurnEnds]'s own reading
-// applied to Sanctuary's identical duration.
-const SanctuaryTurnEnds = 10
+// SanctuaryRounds is Sanctuary's "1 minute" (PHB p.272) in rounds: ten.
+const SanctuaryRounds = 10
 
 // TrueStrikeTargetParameter is the True Strike condition's parameter naming
 // the creature the advantage is good against.
 const TrueStrikeTargetParameter = "target_id"
 
-// TrueStrikeTurnEnds is how many of the caster's turn ends the concentration
-// survives: the end of the turn it was cast on, and the end of the next one.
+// TrueStrikeTargetHole is the true_strike status's hole naming the creature
+// the advantage is good against: the cast's other party, bound by the
+// effect's CounterpartHole.
+const TrueStrikeTargetHole = "target"
+
+// TrueStrikeTurnEnds is how many of the caster's turn ends the true_strike
+// status survives, given with it as its "turn_ends": the end of the turn it
+// was cast on, and the end of the next one (PHB p.284, "until the end of
+// your next turn"). Outside a fight it goes after one round instead
+// (the true_strike status's one-round count).
 //
 // Two, and the first one is the reason. A cantrip costs an action, so True
 // Strike is always cast DURING the caster's turn — the very next turn end on
@@ -358,7 +348,9 @@ var castContent = map[Spell]castProfileBuilder{
 					Category: actions.AttackCategorySpell,
 					Delivery: actions.AttackDelivery{Ranged: &actions.RangedDelivery{NormalFeet: 120, LongFeet: 120}},
 					Damage:   []damage.Damage{{Dice: "4d6", Type: damage.Radiant}},
-					OnHit:    []actions.ConditionApplication{{Ref: *refs.Conditions.GuidingBolt(), CounterpartKey: "source_id"}},
+					// The glow is a status; who cast it is the courier's to
+					// fill.
+					OnHitStatuses: []actions.StatusGiving{{ID: statusGuidingBolt}},
 				},
 			}
 		},
@@ -370,9 +362,11 @@ var castContent = map[Spell]castProfileBuilder{
 			return actions.CastProfile{
 				RangeFeet: 30, Target: actions.CastTargetKnownCreature, MinTargets: 1, MaxTargets: 3,
 				Effects: []actions.CastEffect{{
-					Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.Blessed(),
+					Recipient: actions.CastRecipientTarget,
+					Status:    rulebookStatus(statusBlessed, nil),
 				}},
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
+				Concentrating: concentrating(),
+				Lasting:       lasting(10), // "Concentration, up to 1 minute" (PHB p.219)
 			}
 		},
 	},
@@ -386,9 +380,11 @@ var castContent = map[Spell]castProfileBuilder{
 					Footprint: actions.Footprint{Shape: actions.AreaBox, SizeFeet: 20, Origin: actions.AreaOriginPoint},
 					Catches:   actions.AreaCatchesEveryone,
 				},
-				Save:        &saves.SaveGate{Abilities: []abilities.Ability{abilities.DEX}, DC: saves.DCStatic(spellSaveDC), OnSuccess: saves.Negated, Recurrence: saves.RecurrenceNone},
-				Effects:     []actions.CastEffect{{Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.FaerieFire(), CounterpartKey: "source_id"}},
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
+				Save: &saves.SaveGate{Abilities: []abilities.Ability{abilities.DEX}, DC: saves.DCStatic(spellSaveDC), OnSuccess: saves.Negated, Recurrence: saves.RecurrenceNone},
+				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientTarget,
+					Status: rulebookStatus(statusFaerieFire, nil)}},
+				Concentrating: concentrating(),
+				Lasting:       lasting(10), // "Concentration, up to 1 minute" (PHB p.239)
 			}
 		},
 	},
@@ -399,14 +395,17 @@ var castContent = map[Spell]castProfileBuilder{
 			return actions.CastProfile{
 				RangeFeet: 120, Target: actions.CastTargetArea,
 				Area: &actions.CastArea{
-					Footprint:      actions.Footprint{Shape: actions.AreaRadius, SizeFeet: 20, Origin: actions.AreaOriginPoint},
-					Catches:        actions.AreaCatchesEveryone,
-					ObscuresSight:  true,
-					MembershipRef:  refs.Conditions.InFog().String(),
-					MembershipName: fogCloudMembershipName,
+					Footprint: actions.Footprint{Shape: actions.AreaRadius, SizeFeet: 20, Origin: actions.AreaOriginPoint},
+					Catches:   actions.AreaCatchesEveryone,
+					// The cloud is a place holding fog_cloud under the cast's
+					// link: concentrating and spell_lasting under the same
+					// link end it (rpg-project#1932).
+					Place: &actions.PlaceGiving{Status: *rulebookStatus(status.FogCloudID, nil), Anchor: actions.PlaceAnchorPoint, Told: fogCloudTold},
 				},
-				// One hour in the current turn-count model. Wind dispersal is deferred.
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: 600, skipFirst: true}),
+				// "Concentration, up to 1 hour" (PHB p.243): 600 rounds. Wind
+				// dispersal is deferred.
+				Concentrating: concentrating(),
+				Lasting:       lasting(600),
 			}
 		},
 	},
@@ -419,8 +418,10 @@ var castContent = map[Spell]castProfileBuilder{
 		build: func(_ int) actions.CastProfile {
 			return actions.CastProfile{
 				RangeFeet: 5, Target: actions.CastTargetSelf,
-				Effects:     []actions.CastEffect{{Recipient: actions.CastRecipientCaster, Ref: *refs.Conditions.DivineFavor()}},
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: 10, skipFirst: true}),
+				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientCaster,
+					Status: rulebookStatus(statusDivineFavor, nil)}},
+				Concentrating: concentrating(),
+				Lasting:       lasting(10), // "Concentration, up to 1 minute" (PHB p.234)
 			}
 		},
 	},
@@ -433,8 +434,10 @@ var castContent = map[Spell]castProfileBuilder{
 		build: func(_ int) actions.CastProfile {
 			return actions.CastProfile{
 				RangeFeet: 60, Target: actions.CastTargetKnownCreature, MinTargets: 1, MaxTargets: 1,
-				Effects:     []actions.CastEffect{{Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.ShieldOfFaith(), CounterpartKey: "source_id"}},
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: 100, skipFirst: true}),
+				Effects: []actions.CastEffect{{Recipient: actions.CastRecipientTarget,
+					Status: rulebookStatus(statusShieldOfFaith, nil)}},
+				Concentrating: concentrating(),
+				Lasting:       lasting(100), // "Concentration, up to 10 minutes" (PHB p.275)
 			}
 		},
 	},
@@ -457,25 +460,31 @@ var castContent = map[Spell]castProfileBuilder{
 			Slots: map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1},
 			Pools: map[coreResources.ResourceKey]int{resources.SpellSlotLevel1: 1},
 		},
-		build: func(_ int) actions.CastProfile {
+		build: func(spellSaveDC int) actions.CastProfile {
 			// Self is a legal touch recipient, [Guidance]'s own reason: CastTargetSelf
 			// is a no-picker mode and cannot stand for "choose yourself among others".
-			// The ward itself — the save an attacker rolls, the retarget, the
-			// self-break, the earned immunity — lives entirely in resolution
-			// (docs/ideas/cleric plan's Sanctuary section); this profile only
-			// delivers the marker condition resolution reads.
+			// The ward itself (the save an attacker rolls, the self-break, the
+			// earned immunity, which also refuses the next sanctuary) is the
+			// sanctuary and sanctuary_immune statuses'.
+			//
+			// The statuses: the ward with the caster's
+			// DC (status.NumberCasterSaveDC, which only a giving supplies),
+			// then the immunity, after the ward it would otherwise stop, and
+			// concentrating last, as this build's maintenance holds the ward
+			// by concentration (RAW does not; ported as this build has it).
 			return actions.CastProfile{
 				RangeFeet: SanctuaryReachFeet, Target: actions.CastTargetTouch,
 				MinTargets: 1, MaxTargets: 1,
 				Effects: []actions.CastEffect{{
-					Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.Sanctuary(), CounterpartKey: "source_id",
-					SaveDCKey: "save_dc",
+					Recipient: actions.CastRecipientTarget,
+					Status:    rulebookStatus(statusSanctuary, map[string]any{status.NumberCasterSaveDC: spellSaveDC}),
 				}, {
-					Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.SanctuaryImmune(), CounterpartKey: "source_id",
+					Recipient:           actions.CastRecipientTarget,
 					IndependentDuration: true,
+					Status:              rulebookStatus(statusSanctuaryImmune, nil),
 				}},
-				RecipientBlockedBy: []core.Ref{*refs.Conditions.SanctuaryImmune()},
-				Maintenance:        spellMaintenance(spellMaintenanceInput{turnEnds: SanctuaryTurnEnds, skipFirst: true}),
+				Concentrating: concentrating(),
+				Lasting:       lasting(SanctuaryRounds),
 			}
 		},
 	},
@@ -504,9 +513,10 @@ var castContent = map[Spell]castProfileBuilder{
 				},
 				Effects: []actions.CastEffect{{
 					Recipient: actions.CastRecipientTarget,
-					Ref:       *refs.Conditions.Baned(),
+					Status:    rulebookStatus(statusBaned, nil),
 				}},
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: BaneTurnEnds, skipFirst: true}),
+				Concentrating: concentrating(),
+				Lasting:       lasting(BaneRounds),
 			}
 		},
 	},
@@ -666,8 +676,8 @@ var castContent = map[Spell]castProfileBuilder{
 				},
 				// THE MENU, and this spell is the reason the field exists. The
 				// caster picks the word as they cast, the way Thunderwave's
-				// caster picks a cell, and the id travels to the condition
-				// under OptionKey below.
+				// caster picks a cell, and the id travels to the status
+				// through WithByOption below.
 				//
 				// Three words in the first slice, chosen because they are the
 				// three different mechanisms: Approach walks toward, Flee
@@ -703,14 +713,10 @@ var castContent = map[Spell]castProfileBuilder{
 				},
 				Effects: []actions.CastEffect{{
 					Recipient: actions.CastRecipientTarget,
-					Ref:       *refs.Conditions.Commanded(),
-					// The clock is the only parameter content can fill. The
-					// other two are bindings: the caster arrives under
-					// CounterpartKey and the word under OptionKey, neither of
-					// which a spell can know when it is written.
-					Parameters:     commandedParameters,
-					CounterpartKey: CommandCasterParameter,
-					OptionKey:      CommandWordParameter,
+					// The commanded status: its clock, and the word each
+					// option writes; the caster is its giver.
+					Status:       rulebookStatus(statusCommanded, map[string]any{status.NumberTurnEnds: CommandTurnEnds}),
+					WithByOption: commandWords(),
 				}},
 			}
 		},
@@ -735,15 +741,17 @@ var castContent = map[Spell]castProfileBuilder{
 			// is a no-picker mode and cannot stand for "choose yourself among others",
 			// Cure Wounds's own reason. Which later check the die joins, and whether
 			// it is spent or kept, is the checker's own post-roll offer
-			// (PostCheckRollOfferChain) — this profile only delivers the condition
+			// (PostCheckRollOfferChain) — this profile only gives the status
 			// that holds it.
 			return actions.CastProfile{
 				RangeFeet: GuidanceReachFeet, Target: actions.CastTargetTouch,
 				MinTargets: 1, MaxTargets: 1,
 				Effects: []actions.CastEffect{{
-					Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.Guided(), CounterpartKey: "source_id",
+					Recipient: actions.CastRecipientTarget,
+					Status:    rulebookStatus(statusGuided, nil),
 				}},
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: GuidanceTurnEnds, skipFirst: true}),
+				Concentrating: concentrating(),
+				Lasting:       lasting(GuidanceRounds),
 			}
 		},
 	},
@@ -754,14 +762,16 @@ var castContent = map[Spell]castProfileBuilder{
 			// [Guidance]'s own shape, for its own reason: which saving throw
 			// the die joins, and whether it is spent or kept, is the saver's
 			// own post-roll offer (PostSaveRollOfferChain) — this profile
-			// only delivers the condition that holds it.
+			// only gives the status that holds it.
 			return actions.CastProfile{
 				RangeFeet: ResistanceReachFeet, Target: actions.CastTargetTouch,
 				MinTargets: 1, MaxTargets: 1,
 				Effects: []actions.CastEffect{{
-					Recipient: actions.CastRecipientTarget, Ref: *refs.Conditions.Resistance(), CounterpartKey: "source_id",
+					Recipient: actions.CastRecipientTarget,
+					Status:    rulebookStatus(statusResistance, nil),
 				}},
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: ResistanceTurnEnds, skipFirst: true}),
+				Concentrating: concentrating(),
+				Lasting:       lasting(ResistanceRounds),
 			}
 		},
 	},
@@ -864,10 +874,9 @@ var castContent = map[Spell]castProfileBuilder{
 				// by the damage it resists.
 				Effects: []actions.CastEffect{{
 					Recipient: actions.CastRecipientCaster,
-					Ref:       *refs.Conditions.BladeWard(),
-					// NO CounterpartKey. A self-targeted cast has no other
+					// NO counterpart. A self-targeted cast has no other
 					// party to bind, and CastEffect.validate refuses one.
-					Parameters: bladeWardParameters,
+					Status: rulebookStatus(statusBladeWard, map[string]any{status.NumberTurnEnds: BladeWardTurnEnds}),
 				}},
 			}
 		},
@@ -886,14 +895,17 @@ var castContent = map[Spell]castProfileBuilder{
 				// of the cast door.
 				//
 				// RAW's True Strike is a concentration cantrip, and here it is
-				// one: the caster holds it for two turn ends and the advantage
-				// ends with the hold.
-				Maintenance: spellMaintenance(spellMaintenanceInput{turnEnds: TrueStrikeTurnEnds}),
+				// one. Its clock is the status's own, the caster's turn ends
+				// (TrueStrikeTurnEnds), so it gives no spell_lasting: the
+				// status lets concentrating go as it ends.
 				Effects: []actions.CastEffect{{
-					Recipient:      actions.CastRecipientCaster,
-					Ref:            *refs.Conditions.TrueStrike(),
-					CounterpartKey: TrueStrikeTargetParameter,
+					Recipient: actions.CastRecipientCaster,
+					// Beside it, the status, whose target is the creature
+					// named.
+					Status:          rulebookStatus(statusTrueStrike, map[string]any{status.NumberTurnEnds: TrueStrikeTurnEnds}),
+					CounterpartHole: TrueStrikeTargetHole,
 				}},
+				Concentrating: concentrating(),
 			}
 		},
 	},
@@ -922,9 +934,8 @@ var castContent = map[Spell]castProfileBuilder{
 					Type: damage.Psychic,
 				}},
 				Effects: []actions.CastEffect{{
-					Recipient:      actions.CastRecipientTarget,
-					Ref:            *refs.Conditions.ViciousMockery(),
-					CounterpartKey: ViciousMockeryCasterParameter,
+					Recipient: actions.CastRecipientTarget,
+					Status:    rulebookStatus(statusViciousMockery, nil),
 				}},
 			}
 		},
@@ -976,6 +987,12 @@ func CastDefinition(input CastDefinitionInput) *actions.Definition {
 	profile := content.build(input.SpellSaveDC)
 	if input.Spell == Shillelagh && !bindShillelagh(&profile, input) {
 		return nil
+	}
+	if profile.Concentrating != nil {
+		// concentrating says which spell it keeps up, so a break the record
+		// tells later names it: the cast knows its own ref and name.
+		profile.Concentrating.With[status.ConcentratingSpellRef] = ref.String()
+		profile.Concentrating.With[status.ConcentratingSpellName] = data.Name
 	}
 	casting := content.casting
 	profile.Casting = &casting

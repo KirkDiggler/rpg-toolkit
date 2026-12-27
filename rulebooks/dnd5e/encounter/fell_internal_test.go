@@ -37,7 +37,7 @@ func fellEnc(t *testing.T, standing *somebodyDown) *Encounter {
 		Capabilities: Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        sheetFacts{"alice": {SpeedFeet: 30}, "watcher": {SpeedFeet: 30}, "friend": {SpeedFeet: 30}},
 			Participation: standing,
 			Initiative:    orderAsGiven{},

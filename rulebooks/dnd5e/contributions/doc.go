@@ -14,10 +14,10 @@
 // [ErrRuleCannotAnswer].
 //
 // A frame also says what members hold and what they see. [Frame.Held] lists
-// each known member's conditions; a member it does not list is unknown, never
+// each known member's statuses; a member it does not list is unknown, never
 // one holding nothing. [PairFacts.Sees] says its From member can see its To
 // member. A rule for an effect a target holds reads these, keyed by the
-// condition's reference, and contributes advantage or disadvantage as an
+// status's reference, and contributes advantage or disadvantage as an
 // [AttackMode] on its answer. Configured holdings additionally carry value-only
 // [Frame.HeldEffects] details: absent is unknown, explicit empty is known-none.
 // The frame validates their structure and owns copies; only the rulebook

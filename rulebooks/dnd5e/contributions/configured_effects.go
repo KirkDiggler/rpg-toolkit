@@ -6,7 +6,6 @@ package contributions
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -26,7 +25,7 @@ type ConfiguredOutput struct {
 // Origin describes the source, not the member, address or application identity.
 type HeldEffectDetail struct {
 	MemberID      string
-	Held          HeldCondition
+	Held          HeldStatus
 	ApplicationID string
 	DisplayName   string
 	OriginRef     core.Ref
@@ -36,7 +35,7 @@ type HeldEffectDetail struct {
 
 type heldDetailKey struct {
 	member string
-	held   HeldCondition
+	held   HeldStatus
 }
 
 func (f Frame) validateHeldEffects() error {
@@ -49,7 +48,7 @@ func (f Frame) validateHeldEffects() error {
 		}
 		details[key] = true
 		held, known := f.HeldBy(detail.MemberID)
-		if !known || !slices.Contains(held, detail.Held) {
+		if !known || !HoldsAt(held, detail.Held) {
 			return fmt.Errorf("configured detail lacks its matching holding for %q", detail.MemberID)
 		}
 		if strings.TrimSpace(detail.ApplicationID) == "" || strings.TrimSpace(detail.DisplayName) == "" || strings.TrimSpace(detail.OriginID) == "" {

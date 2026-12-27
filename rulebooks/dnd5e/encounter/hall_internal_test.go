@@ -99,7 +99,7 @@ func (searchFindsNothing) ResolveDiscoveryCheck(in *ResolveCheckInput) (*Resolve
 // nobody falls, and nothing acts on a table.
 func escapeCapabilities() Capabilities {
 	return Capabilities{
-		Sight: everyoneSeesTheWholeMap{}, Equipment: UnobservedEquipment{}, Conditions: UnobservedEquipment{},
+		Sight: everyoneSeesTheWholeMap{}, Equipment: UnobservedEquipment{}, HeldStatuses: UnobservedEquipment{},
 		Sheets: zeroSheets{}, Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{},
 		Actors: Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}},
 	}

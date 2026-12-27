@@ -4,106 +4,128 @@
 package features
 
 import (
-	"encoding/json"
-	"strings"
+	"errors"
+	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// refuseWhileHoldingInput names the activating owner, the condition a
-// self-applied feature puts on it, and the refusal's reason.
+// refuseWhileHoldingInput names the activating owner and the status a
+// self-giving feature puts on it.
 type refuseWhileHoldingInput struct {
 	Owner  core.Entity
-	Ref    *core.Ref
-	Reason string
+	Status string
 }
 
-// refuseWhileHolding refuses activating a self-applied feature while its owner
-// already holds the condition that feature applies. The sheet would replace
-// the held condition with the new one (one condition per identity); the
-// operator ruled on #1944 that an already-active Rage or Reckless Attack is
-// refused instead, so activating it again burns no charge and no action. The
-// refusal is CodeConflictingState with the given reason. An owner that cannot
-// report its conditions is refused too — not knowing is not "not holding".
+// statusHolder is a live sheet that can say which statuses it holds.
+type statusHolder interface {
+	Statuses() []status.Data
+}
+
+// refuseWhileHolding refuses activating a self-giving feature while its owner
+// already holds the status that feature gives. The operator ruled on #1944
+// that an already-active Rage or Reckless Attack is refused, so activating it
+// again burns no charge and no action. Whether a second giving is refused,
+// and in what words, is the status's own again ([status.Game.RefusesGiving]):
+// CodeConflictingState in those words. An owner that cannot report its
+// statuses is refused too: not knowing is not "not holding".
 func refuseWhileHolding(in *refuseWhileHoldingInput) error {
-	holder, ok := in.Owner.(interface {
-		GetConditions() []dnd5eEvents.ConditionBehavior
-	})
+	holder, ok := in.Owner.(statusHolder)
 	if !ok {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "owner does not expose its conditions")
+		return rpgerr.New(rpgerr.CodeInvalidArgument, "owner does not expose its statuses")
 	}
-	for _, condition := range holder.GetConditions() {
-		if condition != nil && condition.Ref() != nil && condition.Ref().String() == in.Ref.String() {
-			return rpgerr.New(rpgerr.CodeConflictingState, in.Reason)
-		}
-	}
-	return nil
-}
-
-// heldStatusReason is the one place the words of "she already holds it" are
-// written: "already " and the status's display name in lower case, so Raging
-// reads "already raging". A status with no display reads "already holding"
-// and its ref.
-func heldStatusReason(ref core.Ref) string {
-	if display, ok := conditions.DisplayFor(ref); ok && display.Name != "" {
-		return "already " + strings.ToLower(display.Name)
-	}
-	return "already holding " + ref.String()
+	return refusedGiving(status.RulebookGame(), holder.Statuses(), in.Status)
 }
 
 // RefuseHeldStatusInput names a description and the live holder who would use it.
 type RefuseHeldStatusInput struct {
 	// Definition is the description about to be used. Required.
 	Definition *actions.Definition
-	// Holder is the live user, asked through GetConditions. Required.
+	// Holder is the live user, asked through Statuses. Required.
 	Holder core.Entity
+	// Game is the game the user plays, whose statuses say what a second
+	// giving does ([RefuseHeldStatusesInput.Game]); nil is the rulebook's
+	// alone. A site's status the holder holds is told only by its game.
+	Game *status.Game
 }
 
-// RefuseHeldStatus refuses a description that puts a status on its user while
-// the user holds that status. A description that puts none, and a user who does
-// not hold it, are not refused. The refusal is CodeConflictingState and its
-// whole text is the reason, "already raging" for Rage. A holder that cannot
-// report its conditions is refused: not knowing is not "not holding".
+// RefuseHeldStatus asks [RefuseHeldStatuses] of a live holder's statuses. A
+// holder that cannot report its statuses is refused: not knowing is not "not
+// holding".
 func RefuseHeldStatus(in *RefuseHeldStatusInput) error {
 	if in == nil || in.Definition == nil {
 		return rpgerr.New(rpgerr.CodeNil, "no description to ask whether its status is held")
 	}
-	ref, puts := in.Definition.StatusOnUser()
-	if !puts {
-		return nil
+	holder, ok := in.Holder.(statusHolder)
+	if !ok {
+		return rpgerr.New(rpgerr.CodeInvalidArgument, "owner does not expose its statuses")
 	}
-	return refuseWhileHolding(&refuseWhileHoldingInput{Owner: in.Holder, Ref: &ref, Reason: heldStatusReason(ref)})
+	return RefuseHeldStatuses(&RefuseHeldStatusesInput{Definition: in.Definition, Statuses: holder.Statuses(), Game: in.Game})
 }
 
-// RefuseHeldStatusStoredInput names a description and a stored sheet's statuses.
-type RefuseHeldStatusStoredInput struct {
+// RefuseHeldStatusesInput names a description and the statuses its user
+// holds, as they are saved.
+type RefuseHeldStatusesInput struct {
 	// Definition is the description about to be used. Required.
 	Definition *actions.Definition
-	// Stored is the sheet's stored conditions.
-	Stored []json.RawMessage
+	// Statuses are the user's held statuses.
+	Statuses []status.Data
+	// Game is the game the user plays, whose statuses say what a second
+	// giving does; nil is the rulebook's alone ([status.RulebookGame]).
+	Game *status.Game
 }
 
-// RefuseHeldStatusStored asks [RefuseHeldStatus]'s question of a stored sheet
-// through [conditions.HoldsRef]. A stored condition that cannot be read is an
-// error, never a "not holding".
-func RefuseHeldStatusStored(in *RefuseHeldStatusStoredInput) error {
+// RefuseHeldStatuses is the rulebook's rule for using a description that
+// gives its user a status (its Effect, to itself) the user's statuses
+// refuse ([status.Game.RefusesGiving]): refused when the user already
+// holds that status and its own again says a second giving is refused, or
+// when a status the user holds stops the giving, in the refusing status's
+// words. A
+// thing's status is a world status, so the game must be the one the user
+// plays, with the world's list. A
+// description that gives its user no status, and a giving nothing the user
+// holds refuses, are not refused. The
+// refusal is CodeConflictingState and its whole text is the reason
+// ("already raging").
+//
+// Errors: a nil input or Definition (CodeNil); a world status that does
+// not compile, or a status the game does not have
+// (CodeInvalidArgument: not knowing is not "not refused"); the refusal
+// above.
+func RefuseHeldStatuses(in *RefuseHeldStatusesInput) error {
 	if in == nil || in.Definition == nil {
 		return rpgerr.New(rpgerr.CodeNil, "no description to ask whether its status is held")
 	}
-	ref, puts := in.Definition.StatusOnUser()
-	if !puts {
+	effect := in.Definition.Effect
+	if effect == nil || effect.To != actions.EffectSelf || effect.Status == nil {
 		return nil
 	}
-	held, err := conditions.HoldsRef(in.Stored, &ref)
-	if err != nil {
-		return rpgerr.Wrapf(err, "cannot tell whether the sheet already holds %s", ref.String())
+	game := in.Game
+	if game == nil {
+		game = status.RulebookGame()
 	}
-	if held {
-		return rpgerr.New(rpgerr.CodeConflictingState, heldStatusReason(ref))
+	return refusedGiving(game, in.Statuses, effect.Status.ID)
+}
+
+// refusedGiving is [status.Game.RefusesGiving] as a feature's refusal:
+// CodeConflictingState in the status's words, nil when not refused, and
+// CodeInvalidArgument when the game cannot say. A status the game does not
+// have ([status.ErrNotInGame]) is passed through as it is, in the world
+// list's words, as [status.Game.Give] refuses it: the player reads "no
+// status called … on the world's list", not the machinery.
+func refusedGiving(game *status.Game, held []status.Data, id string) error {
+	words, refused, err := game.RefusesGiving(held, id)
+	switch {
+	case errors.Is(err, status.ErrNotInGame):
+		return err
+	case err != nil:
+		return rpgerr.WrapWithCode(err, rpgerr.CodeInvalidArgument, fmt.Sprintf("cannot tell whether a second giving of %q is refused", id))
+	}
+	if refused {
+		return rpgerr.New(rpgerr.CodeConflictingState, words)
 	}
 	return nil
 }

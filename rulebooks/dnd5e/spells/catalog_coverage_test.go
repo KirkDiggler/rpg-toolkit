@@ -1,12 +1,13 @@
 package spells
 
 import (
+	"maps"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -137,16 +138,27 @@ func (s *CatalogCoverageSuite) TestShillelaghOptionNamesItsWeapon() {
 	}
 }
 
+// Every status a cast gives is shown to a player with a title and an
+// authored detail.
 func (s *CatalogCoverageSuite) TestEveryCastAppliedConditionHasDetail() {
 	for id := range castContent {
 		s.Run(id, func() {
-			definition := CastDefinition(coverageInput(id, false))
+			definition := CastDefinition(coverageInput(id, true))
 			s.Require().NotNil(definition)
 			for _, effect := range definition.Cast.Effects {
-				display, ok := conditions.DisplayFor(effect.Ref)
-				s.Require().True(ok, "%s applies %s, which has no display entry", id, effect.Ref.String())
-				s.NotEmpty(display.Name)
-				s.NotEmpty(display.Detail, "%s applies %s, a condition with no authored detail", id, effect.Ref.String())
+				s.Require().NotNil(effect.Status, "%s gives no status", id)
+				with := map[string]any{status.GiverHole: "caster-1"}
+				maps.Copy(with, effect.Status.With)
+				if effect.CounterpartHole != "" {
+					with[effect.CounterpartHole] = "other-1"
+				}
+				if len(definition.Cast.Options) > 0 {
+					maps.Copy(with, effect.WithByOption[definition.Cast.Options[0].ID])
+				}
+				out, err := status.RulebookGame().Give(&status.GiveInput{ID: effect.Status.ID, With: with})
+				s.Require().NoError(err, "%s gives %s", id, effect.Status.ID)
+				s.NotEmpty(out.Status.Title, "%s gives %s, which has no title", id, effect.Status.ID)
+				s.NotEmpty(out.Status.Detail, "%s gives %s, a status with no authored detail", id, effect.Status.ID)
 			}
 		})
 	}

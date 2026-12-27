@@ -103,7 +103,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="bx" x="450" y="495" width="346" height="96" rx="6"/>
 <path class="hd h5" d="M450 523 V501 a6 6 0 0 1 6 -6 H790 a6 6 0 0 1 6 6 V523 Z"/>
 <text class="ttl" x="462" y="514">encounter.ActivationResult</text>
-<text class="fn" x="462" y="537">Address</text><text class="ft" x="557" y="537">*ConditionAddress</text>
+<text class="fn" x="462" y="537">Address</text><text class="ft" x="557" y="537">*StatusAddress</text>
 <line class="sep" x1="450" y1="543" x2="796" y2="543"/>
 <text class="fn" x="462" y="557">Name</text><text class="ft" x="557" y="557">string</text>
 <line class="sep" x1="450" y1="563" x2="796" y2="563"/>

@@ -11,7 +11,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -121,11 +120,8 @@ func (s *FighterFinalizeSuite) TestFighterWithArcheryFightingStyle() {
 	data := mustToData(s.T(), char)
 	s.Equal(classes.Fighter, data.ClassID)
 
-	// Verify fighting style condition was applied
-	charConditions := char.GetConditions()
-	archeryCondition, ok := conditionOfType[*conditions.FightingStyleArcheryCondition](charConditions)
-	s.Require().True(ok, "Condition should be FightingStyleArcheryCondition")
-	s.Equal("fighter-1", archeryCondition.CharacterID)
+	// Verify the fighting style is held, as its status
+	s.True(hasStatus(char, "fighting_style_archery"), "the archery style is held")
 }
 
 // TestFighterWithGWFFightingStyle tests Great Weapon Fighting style application
@@ -198,11 +194,8 @@ func (s *FighterFinalizeSuite) TestFighterWithGWFFightingStyle() {
 	s.Require().NoError(err)
 	s.Require().NotNil(char)
 
-	// Verify fighting style condition was applied
-	charConditions := char.GetConditions()
-	gwfCondition, ok := conditionOfType[*conditions.FightingStyleGreatWeaponFightingCondition](charConditions)
-	s.Require().True(ok, "Condition should be FightingStyleGreatWeaponFightingCondition")
-	s.Equal("gwf-fighter", gwfCondition.MemberID)
+	// Verify the fighting style is held, as its status
+	s.True(hasStatus(char, "fighting_style_great_weapon_fighting"), "the great weapon fighting style is held")
 }
 
 // TestFighterWithoutFightingStyle tests that a Fighter cannot be created without

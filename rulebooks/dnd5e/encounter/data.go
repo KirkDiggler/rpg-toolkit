@@ -165,11 +165,6 @@ type EncounterData struct {
 	// DefaultRetention.
 	Retention int `json:"retention,omitempty"`
 
-	// GameStatuses are the statuses only a game gives ([SetupInput.GameStatuses]):
-	// omitted when there are none, so a run that has none writes the bytes every
-	// earlier run wrote and a run saved before this field loads with none.
-	GameStatuses []StatusGrant `json:"game_statuses,omitempty"`
-
 	// Pause is the one walk stopped mid-route because a reactor is being
 	// asked about a step — a driven turn or a directed walk, told apart by
 	// its Kind (pause.go). PRESENT EXACTLY WHILE A FIGHT IS WAITING ON AN
@@ -281,6 +276,10 @@ type FieldData struct {
 	// omitempty rule: omitted and empty are the same fact, so a blob written
 	// before exits existed simply loads with none.
 	Exits []ExitData `json:"exits,omitempty"`
+
+	// Places are the authored places ([FieldInput.Places]), in authored
+	// order, cells in the AUTHORED offset frame. Omitted when none.
+	Places []PlaceData `json:"places,omitempty"`
 
 	// Start is the authored way in, with its cell in the AUTHORED offset
 	// frame ([FieldInput.Start], rpg-project#374). Omitted when the field
@@ -2759,7 +2758,6 @@ func (e *Encounter) snapshot(log record.LogData) EncounterData {
 		Endings:            endingsData,
 		EverMembers:        everMembersSlice,
 		Retention:          e.retention,
-		GameStatuses:       cloneGameStatuses(e.gameStatuses),
 		Pause:              pauseDataFrom(e.pause),
 	}
 }
@@ -2902,6 +2900,8 @@ func fieldDataFrom(f *field) FieldData {
 			out.Exits[i] = ExitData{ID: ex.ID, At: PositionData{X: ex.At.X, Y: ex.At.Y}}
 		}
 	}
+
+	out.Places = placesData(f.places)
 
 	if f.start != nil {
 		out.Start = &StartData{
@@ -3117,9 +3117,6 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 	}
 
 	// R5: Validate everything before constructing
-	if err := validateGameStatuses(data.GameStatuses); err != nil {
-		return nil, fmt.Errorf("load encounter: %w: %w", ErrInvalidData, err)
-	}
 	// No endings
 	if len(data.Endings) == 0 {
 		return nil, fmt.Errorf("load encounter: bad endings: %w: %w", ErrInvalidData, ErrNoEnding)
@@ -3750,7 +3747,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		participation: input.Participation,
 		sight:         input.Sight,
 		equipment:     input.Equipment,
-		conditions:    input.Conditions,
+		heldStatuses:  input.HeldStatuses,
 		sheets:        input.Sheets,
 		driver:        input.Driver,
 		roller:        input.Roller,
@@ -3762,7 +3759,6 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		announcer:     input.Announcer,
 		endings:       nil,
 		retention:     normalizeRetention(data.Retention),
-		gameStatuses:  cloneGameStatuses(data.GameStatuses),
 		logFloor:      logFloorOf(data.Log),
 		field:         f,
 		site:          site,
@@ -4448,6 +4444,7 @@ func fieldInputFrom(fd FieldData) (FieldInput, error) {
 	for _, ed := range fd.Exits {
 		in.Exits = append(in.Exits, FieldExit{ID: ed.ID, At: spatial.Position{X: ed.At.X, Y: ed.At.Y}})
 	}
+	in.Places = placesFromData(fd.Places)
 
 	if fd.Start != nil {
 		in.Start = &FieldStart{

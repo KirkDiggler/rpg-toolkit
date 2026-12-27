@@ -1,7 +1,35 @@
 // Copyright (C) 2026 Kirk Diggler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package effects is the composer. It builds a condition from a recipe by
+// Package effects holds two APIs while the "statuses are data" wave is built
+// (docs/ideas/statuses-are-data).
+//
+// The leaf, which stays: a Status is a pool of resources (package
+// effects/pools), effects and endings, as plain Go values with no JSON:
+// how a status is written and saved is the rulebook's (in D&D 5e,
+// rulebooks/dnd5e/status decodes its own shape into these). An Effect says on
+// these events, when these facts hold, drain and fill these resources and do
+// these things; D is whatever the rulebook's effects do, and the leaf never
+// looks inside one. Held is what one creature holds: Ask says what every
+// effect would do and changes nothing, Preview adds what would be done and
+// what would end, Hear fires an event and returns what
+// was done, what is held afterwards and what ended, Take gives a status by
+// its Again (replace, stack, overlap or ignore), Leave ends statuses with a
+// reason, and Pay takes a Cost all or nothing. A status given hears Taken; a
+// Fleeting one acts on it and is not held. A status ends when a drain, an
+// effect's or Pay's, empties a resource named in EndsWhenEmpty, so a count may
+// start empty and be filled later. Marks are keyed by an effect's
+// or ending's Name, never its position; Status.Check refuses a status that
+// stores a mark without one. The leaf takes no context, publishes nothing,
+// holds no state machine and returns its results as values.
+//
+// The composer, which is leaving: Assemble, Compose, Lifetime and package
+// effects/machine, described below. It is deleted once rulebooks/dnd5e no
+// longer imports it.
+//
+// # The composer
+//
+// The composer builds a condition from a recipe by
 // running a machine (package effects/machine) and attaching the current
 // state's outputs to the chains while the machine sits in that state.
 //
@@ -175,6 +203,9 @@
 // machine's Vocabulary and the OutputVocabulary.
 //
 // Contract (design E9): this package imports only the standard library,
-// core, core/chain, events and effects/machine, and never a rulebook.
-// TestImportsStayInsideTheSeam fails on any other import.
+// core, core/chain, events, effects/machine and effects/pools, and never a
+// rulebook. TestImportsStayInsideTheSeam fails on any other import. The
+// leaf's files (status.go, when.go, held.go, ending.go) also import no
+// context and nothing from core, events or machine; TestTheLeafStaysALeaf
+// fails if one does.
 package effects

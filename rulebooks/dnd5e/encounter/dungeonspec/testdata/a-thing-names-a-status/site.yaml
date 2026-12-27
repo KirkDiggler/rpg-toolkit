@@ -3,7 +3,7 @@ key: a-thing-names-a-status-site
 play: { void: transparent, lighting: bright, standing: centre-covered }
 
 # A THING NAMES A STATUS (rpg-project#1551, story #1448): one tonic whose `lets`
-# gives the site's status `bulls-strength` for ten rounds, and one line that
+# gives the status `bulls-strength` for ten rounds, and one line that
 # gives the same status, so the two can be compared byte for byte. The tonic is
 # carried every way a thing is carried: equipped by goblin-1, a prop (table), a
 # line's give and a line's take.
@@ -14,20 +14,6 @@ customItems:
     lets:
       - give: { status: bulls-strength, until: { rounds: 10 } }
         cost: { charges: 1, action: bonus }
-statuses:
-  bulls-strength:
-    name: Bull's strength
-    changes:
-      - advantage: checks
-        when: { ability: strength }
-    maintenance: [ { ends_on: rest } ]
-    again: ignored
-  ox-hide:
-    name: Ox hide
-    changes:
-      - armor_class: 1
-    maintenance: [ { ends_on: rest } ]
-    again: ignored
 room:
   version: 3
   id: room-1
