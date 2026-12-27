@@ -1277,8 +1277,28 @@ type CheckContentInput struct {
 	Dungeon *dungeonspec.Compiled
 	// World is the world's list the site is checked against, by id in the
 	// author's words. Nil is a world with no list: every id the site names
-	// that the rulebook lacks is refused.
+	// that the rulebook lacks is refused, unless NoWorldYet says otherwise.
 	World map[string]json.RawMessage
+
+	// NoWorldYet says the site belongs to no world yet, so no world's list
+	// is known to check it against. ONLY for a host loading content that
+	// belongs to no world until it is launched in one (a shipped site loaded
+	// at the server's boot); NEVER for a save into a world, which checks
+	// against that world's World. It must come with a nil World (a refusal
+	// otherwise, [ErrInvalidWorld]).
+	//
+	// Every check still runs, against the rulebook's statuses, except what
+	// needs a world's list: an id the rulebook lacks is not refused as off the
+	// list, and nothing is asked of its words (whether its giver keeps it,
+	// whether it sets its holder down where its giving says, whether a place
+	// may hold it), and a custom item that gives such a status is not
+	// compiled. All of that is left to Launch, which checks the site against
+	// the world it is launched in and refuses an id that world lacks
+	// ([ErrNotOnWorldList]) and a giving that names no place where its
+	// status needs one. A rulebook status is checked as ever, and so is what
+	// the site's compiler checks itself (a giving's `place` is a region of
+	// the site).
+	NoWorldYet bool
 }
 
 // CheckContentOutput is every refusal the content check found; empty when
@@ -1380,6 +1400,9 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 	if in == nil || in.Dungeon == nil {
 		return nil, fmt.Errorf("check content: %w", ErrNilInput)
 	}
+	if in.NoWorldYet && in.World != nil {
+		return nil, fmt.Errorf("check content: %w: a site that belongs to no world yet is checked with no world's list", ErrInvalidWorld)
+	}
 	out := &CheckContentOutput{}
 	// Every path a status is given at ([creatureGivings]): a compiled
 	// option keeps no path of its own, so a refusal is placed by these.
@@ -1399,9 +1422,16 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 	if err != nil {
 		out.Refusals = append(out.Refusals, StatusRefusal{Message: err.Error()})
 	}
+	// unknown is every status the site names that no world is known to
+	// write yet ([CheckContentInput].NoWorldYet): left to Launch.
+	unknown := map[string]bool{}
 	for _, named := range in.Dungeon.Statuses {
 		if game == nil {
 			break
+		}
+		if in.NoWorldYet && !game.Has(named.ID) {
+			unknown[named.ID] = true
+			continue
 		}
 		if r, unlisted := unlistedRefusal(named, game); unlisted {
 			out.Refusals = append(out.Refusals, r)
@@ -1436,6 +1466,9 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 	sort.Strings(ids)
 	for _, id := range ids {
 		grant := items[id]
+		if itemGivesUnknown(in.Dungeon, id, unknown) {
+			continue // its status's words are a world's, not known yet.
+		}
 		if _, rulebook := grant.Ref(); rulebook {
 			if _, err := rulebookItemByRef(id); err != nil {
 				out.Items = append(out.Items, ItemRefusal{ItemID: id, Message: err.Error()})
@@ -1567,6 +1600,26 @@ func propStatusGivings(field *encounter.FieldInput, givings []creatureGiving) ma
 		visit(prop.ID, prop.Options)
 	}
 	return out
+}
+
+// itemGivesUnknown is whether the custom item id gives a status in unknown
+// (one no world is known to write yet): a giving of it under the item's own
+// path (`customItems.<id>.`).
+func itemGivesUnknown(dungeon *dungeonspec.Compiled, id string, unknown map[string]bool) bool {
+	if len(unknown) == 0 {
+		return false
+	}
+	for _, named := range dungeon.Statuses {
+		if !unknown[named.ID] {
+			continue
+		}
+		for _, giving := range named.Givings {
+			if strings.HasPrefix(giving.At, "customItems."+id+".") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // unplacedRefusals is the refusal of each giving of named, at the
