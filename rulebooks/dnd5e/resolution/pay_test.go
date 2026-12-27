@@ -70,7 +70,7 @@ func guardWithCopper(t *testing.T, copper int) *monster.Data {
 }
 
 func TestPayChargesCoinFromTheSheet(t *testing.T) {
-	out, err := Pay(context.Background(), &PayInput{
+	out, err := Pay(context.Background(), &PayInput{Game: rulebookGame(),
 		Character: seekerWithCopper(t, 20), Cost: coinCost(seekerID, 20),
 	})
 
@@ -84,14 +84,14 @@ func TestPayChargesCoinFromTheSheet(t *testing.T) {
 func TestPayRefusesWhatTheSheetCannotCoverWithErrCannotPay(t *testing.T) {
 	// Positive first: the very same sheet CAN pay a cost it covers.
 	sheet := seekerWithCopper(t, 10)
-	ok, err := Pay(context.Background(), &PayInput{Character: sheet, Cost: coinCost(seekerID, 10)})
+	ok, err := Pay(context.Background(), &PayInput{Game: rulebookGame(), Character: sheet, Cost: coinCost(seekerID, 10)})
 	require.NoError(t, err)
 	require.Len(t, ok.DirtyCharacters, 1, "a covered cost comes back dirty, so the check below can see a dirty sheet")
 
 	// Then the refusal, on a fresh sheet.
 	fresh := seekerWithCopper(t, 10)
 	before := asJSON(t, fresh)
-	out, err := Pay(context.Background(), &PayInput{Character: fresh, Cost: coinCost(seekerID, 20)})
+	out, err := Pay(context.Background(), &PayInput{Game: rulebookGame(), Character: fresh, Cost: coinCost(seekerID, 20)})
 
 	require.ErrorIs(t, err, ErrCannotPay)
 	require.ErrorContains(t, err, "coin", "the reason names the pool that ran short")
@@ -106,12 +106,12 @@ func TestPayTakesAPoolFromTheBudget(t *testing.T) {
 	}}
 
 	// Positive first: without a budget the sheet owns no palm-uses and refuses.
-	_, err := Pay(context.Background(), &PayInput{Character: seekerWithCopper(t, 5), Cost: cost})
+	_, err := Pay(context.Background(), &PayInput{Game: rulebookGame(), Character: seekerWithCopper(t, 5), Cost: cost})
 	require.ErrorIs(t, err, ErrCannotPay)
 
 	budget := &palmBudget{left: 2}
 	sheet := seekerWithCopper(t, 5)
-	out, err := Pay(context.Background(), &PayInput{Character: sheet, Cost: cost, Budget: budget})
+	out, err := Pay(context.Background(), &PayInput{Game: rulebookGame(), Character: sheet, Cost: cost, Budget: budget})
 
 	require.NoError(t, err)
 	require.Equal(t, 1, budget.left, "the budget was debited 1")
@@ -129,11 +129,11 @@ func TestPayMixesSheetCoinAndBudgetPoolInOnePayment(t *testing.T) {
 	budget := &palmBudget{left: 1}
 
 	// The sheet is short: neither the sheet nor the budget is charged.
-	_, err := Pay(context.Background(), &PayInput{Character: seekerWithCopper(t, 10), Cost: cost, Budget: budget})
+	_, err := Pay(context.Background(), &PayInput{Game: rulebookGame(), Character: seekerWithCopper(t, 10), Cost: cost, Budget: budget})
 	require.ErrorIs(t, err, ErrCannotPay)
 	require.Equal(t, 1, budget.left, "all or none: the budget kept its use")
 
-	out, err := Pay(context.Background(), &PayInput{Character: seekerWithCopper(t, 25), Cost: cost, Budget: budget})
+	out, err := Pay(context.Background(), &PayInput{Game: rulebookGame(), Character: seekerWithCopper(t, 25), Cost: cost, Budget: budget})
 	require.NoError(t, err)
 	require.Zero(t, budget.left)
 	require.Equal(t, 5, out.DirtyCharacters[0].Wallet.Copper)
@@ -147,7 +147,7 @@ func TestCanPayChangesNothing(t *testing.T) {
 		Pools: map[coreResources.ResourceKey]int{palmUses: 1, combat.CoinPool: 20},
 	}}
 
-	can, err := CanPay(context.Background(), &PayInput{Character: sheet, Cost: cost, Budget: budget})
+	can, err := CanPay(context.Background(), &PayInput{Game: rulebookGame(), Character: sheet, Cost: cost, Budget: budget})
 	require.NoError(t, err)
 	require.True(t, can)
 	require.Equal(t, before, asJSON(t, sheet), "the sheet is as it was, economy and wallet")
@@ -155,17 +155,17 @@ func TestCanPayChangesNothing(t *testing.T) {
 	require.Zero(t, budget.spends)
 
 	// Asking twice answers the same: the first ask spent nothing.
-	again, err := CanPay(context.Background(), &PayInput{Character: sheet, Cost: cost, Budget: budget})
+	again, err := CanPay(context.Background(), &PayInput{Game: rulebookGame(), Character: sheet, Cost: cost, Budget: budget})
 	require.NoError(t, err)
 	require.True(t, again)
 
 	short := seekerWithCopper(t, 19)
-	can, err = CanPay(context.Background(), &PayInput{Character: short, Cost: cost, Budget: budget})
+	can, err = CanPay(context.Background(), &PayInput{Game: rulebookGame(), Character: short, Cost: cost, Budget: budget})
 	require.NoError(t, err, "cannot pay is an answer, not an error")
 	require.False(t, can)
 
 	// A malformed ask is an error, not a no.
-	_, err = CanPay(context.Background(), &PayInput{Cost: cost})
+	_, err = CanPay(context.Background(), &PayInput{Game: rulebookGame(), Cost: cost})
 	require.ErrorIs(t, err, ErrBadParticipant)
 }
 
@@ -190,16 +190,16 @@ func TestPayRefusesBothOrNeitherSheet(t *testing.T) {
 }
 
 func TestPayNamesTheOneSheetAsPayer(t *testing.T) {
-	_, err := Pay(context.Background(), &PayInput{Character: seekerWithCopper(t, 5), Cost: coinCost("somebody-else", 1)})
+	_, err := Pay(context.Background(), &PayInput{Game: rulebookGame(), Character: seekerWithCopper(t, 5), Cost: coinCost("somebody-else", 1)})
 	require.ErrorIs(t, err, ErrNoPayer)
 
-	_, err = Pay(context.Background(), &PayInput{Character: seekerWithCopper(t, 5), Cost: &Cost{Profile: &combat.SpendProfile{}}})
+	_, err = Pay(context.Background(), &PayInput{Game: rulebookGame(), Character: seekerWithCopper(t, 5), Cost: &Cost{Profile: &combat.SpendProfile{}}})
 	require.ErrorIs(t, err, ErrBadCost, "a price nobody pays is refused")
 }
 
 func TestPayWithNoCostIsFree(t *testing.T) {
 	sheet := seekerWithCopper(t, 5)
-	out, err := Pay(context.Background(), &PayInput{Character: sheet})
+	out, err := Pay(context.Background(), &PayInput{Game: rulebookGame(), Character: sheet})
 
 	require.NoError(t, err)
 	require.NotNil(t, out)
@@ -208,7 +208,7 @@ func TestPayWithNoCostIsFree(t *testing.T) {
 }
 
 func TestAMonsterPaysCoinFromItsWallet(t *testing.T) {
-	out, err := Pay(context.Background(), &PayInput{Monster: guardWithCopper(t, 30), Cost: coinCost(guardID, 12)})
+	out, err := Pay(context.Background(), &PayInput{Game: rulebookGame(), Monster: guardWithCopper(t, 30), Cost: coinCost(guardID, 12)})
 
 	require.NoError(t, err)
 	require.Empty(t, out.DirtyCharacters)
@@ -216,7 +216,7 @@ func TestAMonsterPaysCoinFromItsWallet(t *testing.T) {
 	require.Equal(t, 18, out.DirtyMonsters[0].Wallet.Copper)
 
 	fresh := guardWithCopper(t, 5)
-	refused, err := Pay(context.Background(), &PayInput{Monster: fresh, Cost: coinCost(guardID, 12)})
+	refused, err := Pay(context.Background(), &PayInput{Game: rulebookGame(), Monster: fresh, Cost: coinCost(guardID, 12)})
 	require.ErrorIs(t, err, ErrCannotPay)
 	require.ErrorContains(t, err, "12 needed, 5 left")
 	require.Nil(t, refused)
@@ -229,12 +229,12 @@ func TestAMonsterPaysFromASecondBudget(t *testing.T) {
 	}}
 	budget := &palmBudget{left: 1}
 
-	can, err := CanPay(context.Background(), &PayInput{Monster: guardWithCopper(t, 0), Cost: cost, Budget: budget})
+	can, err := CanPay(context.Background(), &PayInput{Game: rulebookGame(), Monster: guardWithCopper(t, 0), Cost: cost, Budget: budget})
 	require.NoError(t, err)
 	require.True(t, can)
 	require.Equal(t, 1, budget.left)
 
-	_, err = Pay(context.Background(), &PayInput{Monster: guardWithCopper(t, 0), Cost: cost, Budget: budget})
+	_, err = Pay(context.Background(), &PayInput{Game: rulebookGame(), Monster: guardWithCopper(t, 0), Cost: cost, Budget: budget})
 	require.NoError(t, err)
 	require.Zero(t, budget.left)
 }
@@ -252,7 +252,7 @@ func TestPayNamesWhatItUsedUp(t *testing.T) {
 	data := a.holder(a.draught("draught-1"), tonic)
 
 	// Positive first: the last charge of a draught that never refills is used up.
-	out, err := Pay(a.ctx, &PayInput{
+	out, err := Pay(a.ctx, &PayInput{Game: rulebookGame(),
 		Character: data,
 		Cost:      &Cost{PayerID: activationFighterID, Profile: definitionOf(data, "draught-1")},
 	})
@@ -261,7 +261,7 @@ func TestPayNamesWhatItUsedUp(t *testing.T) {
 	require.Equal(t, []string{"tonic-1"}, ownedIDs(out.DirtyCharacters[0]), "the draught is gone from the sheet")
 
 	// A charge that refills is spent and not named.
-	again, err := Pay(a.ctx, &PayInput{
+	again, err := Pay(a.ctx, &PayInput{Game: rulebookGame(),
 		Character: data,
 		Cost:      &Cost{PayerID: activationFighterID, Profile: definitionOf(data, "tonic-1")},
 	})
@@ -273,7 +273,7 @@ func TestPayNamesWhatItUsedUp(t *testing.T) {
 }
 
 func TestABudgetWithNoCostIsRefusedByPayAndCanPayAsResolveRefusesIt(t *testing.T) {
-	in := &PayInput{Character: seekerWithCopper(t, 5), Budget: &palmBudget{left: 1}}
+	in := &PayInput{Game: rulebookGame(), Character: seekerWithCopper(t, 5), Budget: &palmBudget{left: 1}}
 
 	_, err := Pay(context.Background(), in)
 	require.ErrorIs(t, err, ErrBadCost)
@@ -303,7 +303,7 @@ func TestACharacterOutOfAFightPaysCoin(t *testing.T) {
 	ctx := context.Background()
 
 	// Positive first: a cost that names only coin is paid with no turn.
-	paid, err := Pay(ctx, &PayInput{Character: outOfAFight(20), Cost: coinCost(seekerID, 20)})
+	paid, err := Pay(ctx, &PayInput{Game: rulebookGame(), Character: outOfAFight(20), Cost: coinCost(seekerID, 20)})
 	require.NoError(t, err)
 	require.Len(t, paid.DirtyCharacters, 1)
 	require.Zero(t, paid.DirtyCharacters[0].Wallet.Copper, "all of it was charged")
@@ -311,17 +311,17 @@ func TestACharacterOutOfAFightPaysCoin(t *testing.T) {
 	// Then a cost that mixes coin with an action is refused whole.
 	sheet := outOfAFight(20)
 	before := asJSON(t, sheet)
-	out, err := Pay(ctx, &PayInput{Character: sheet, Cost: mixed})
+	out, err := Pay(ctx, &PayInput{Game: rulebookGame(), Character: sheet, Cost: mixed})
 	require.ErrorIs(t, err, ErrCannotPay)
 	require.ErrorContains(t, err, "not in combat", "the reason is that an action needs a turn")
 	require.Nil(t, out, "a refused payment returns no output, and no dirty sheet")
 	require.Equal(t, before, asJSON(t, sheet), "the coin is unspent and nothing is dirty")
 
 	// CanPay agrees with Pay for both, and changes nothing.
-	can, err := CanPay(ctx, &PayInput{Character: sheet, Cost: coinCost(seekerID, 20)})
+	can, err := CanPay(ctx, &PayInput{Game: rulebookGame(), Character: sheet, Cost: coinCost(seekerID, 20)})
 	require.NoError(t, err)
 	require.True(t, can)
-	can, err = CanPay(ctx, &PayInput{Character: sheet, Cost: mixed})
+	can, err = CanPay(ctx, &PayInput{Game: rulebookGame(), Character: sheet, Cost: mixed})
 	require.NoError(t, err, "cannot pay is an answer, not an error")
 	require.False(t, can)
 	require.Equal(t, before, asJSON(t, sheet), "asking spent nothing")

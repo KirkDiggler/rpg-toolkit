@@ -116,12 +116,27 @@ Every status's ref is `refs.Statuses`, `dnd5e:statuses:<id>`, the same ref
 
 ## The courier's side
 
-These two drawings read `rulebooks/dnd5e/resolution` and
-`rulebooks/dnd5e/encounter` as they are on `main`; those modules move onto
-these statuses in their own pull requests
-([#3137](https://github.com/KirkDiggler/rpg-toolkit/pull/3137),
-[#3138](https://github.com/KirkDiggler/rpg-toolkit/pull/3138)), and their
-builders bring the drawings' words with them.
+`rulebooks/dnd5e/resolution` carries these statuses: its courier holds
+what each creature and place holds, raises events at them, and does the
+steps they answer with. A status never rolls; it asks, and the courier
+rolls and fires the result back at the status that asked.
+
+![A status asks a save as a step and the courier rolls it, then fires the result back at the status that asked; a missing fact refuses the firing, through an effect or an ending.](../drawings/the-courier-rolls-what-a-status-asks.svg)
+
+<details><summary>Proof: 6 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| A save a status asks is rolled by the courier with the call's roller. | `TestATurnEndSaveIsRolledWithTheBoundarysRoller` |
+| The result is fired back at the status that asked, not at every holder that hears saves. | `TestAResultFiresAtTheStatusThatAsked` |
+| A failed save ends the status that asked it. | `TestAFailedTurnEndSaveEndsItsStatus` |
+| A save a status asked can pause on an offer at its die. | `TestAResistedConcentrationSavePausesOnTheDie` |
+| A fact an effect's When reads and the event leaves out refuses the firing, naming the status. | `TestAMissingFactRefusesTheFiringAndNamesTheStatus` |
+| An ending's missing fact refuses the firing too, and on a giving's taken nothing is taken. | `TestAnEndingMissingItsFactRefusesTheFiring`; `TestAnEndingMissingItsFactOnTakenRefusesTheGiving` |
+
+</details>
+
+The encounter keeps a part's clocks and tells what ended:
 
 ![A next-turn part can end on its holder's fight turn or on a one-round deadline kept by the encounter.](../drawings/two-clocks.svg)
 

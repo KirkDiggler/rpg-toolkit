@@ -47,7 +47,7 @@ func (s *ActivationTestSuite) resolveDash(in *ActivationInput, sheet *monster.Da
 // effect, no capacity, no condition, no movement on the sheet.
 func (s *ActivationTestSuite) TestADrivenDashChargesOneActionAndLandsNothingElse() {
 	sheet := monsters.NewGoblin(goblinID).ToData()
-	before := monsterConditionRefs(sheet)
+	before := twinHeldNames(sheet.Statuses)
 
 	out, err := s.resolveDash(drivenDash(), sheet, s.dashCost(goblinID, sheet))
 	s.Require().NoError(err)
@@ -62,7 +62,7 @@ func (s *ActivationTestSuite) TestADrivenDashChargesOneActionAndLandsNothingElse
 	s.Equal(0, goblin.SlotsLeft(coreCombat.ActionStandard), "the action was paid at the door")
 	s.Equal(1, goblin.SlotsLeft(coreCombat.ActionBonus))
 	s.Equal(1, goblin.SlotsLeft(coreCombat.ActionReaction))
-	s.Equal(before, monsterConditionRefs(goblin), "no condition it did not have")
+	s.Equal(before, twinHeldNames(goblin.Statuses), "no status it did not have")
 	s.Require().NotNil(goblin.Economy)
 	s.Equal(0, goblin.Economy.MovementRemaining, "no movement is banked on a monster's sheet")
 }
@@ -115,7 +115,7 @@ func (s *ActivationTestSuite) TestADrivenDashWithNoPaymentIsRefusedBeforeAnythin
 		s.Run(name, func() {
 			machine, err := NewActivation(drivenDash())
 			s.Require().NoError(err)
-			in := &Input{Machine: machine, Cost: cost, Roller: dice.NewRoller()}
+			in := &Input{Game: s.theGame(), Machine: machine, Cost: cost, Roller: dice.NewRoller()}
 
 			err = in.Validate()
 
@@ -131,7 +131,7 @@ func (s *ActivationTestSuite) TestADrivenDashIsPaidByTheOneWhoRuns() {
 	sheet := monsters.NewGoblin(goblinID).ToData()
 	machine, err := NewActivation(drivenDash())
 	s.Require().NoError(err)
-	in := &Input{Machine: machine, Cost: s.dashCost(heroID, sheet), Roller: dice.NewRoller()}
+	in := &Input{Game: s.theGame(), Machine: machine, Cost: s.dashCost(heroID, sheet), Roller: dice.NewRoller()}
 
 	err = in.Validate()
 

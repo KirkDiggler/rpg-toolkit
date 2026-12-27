@@ -5,214 +5,203 @@ package resolution
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// withoutReceiverAddresses preserves all legacy receipt assertions. The new
-// address tests check the field independently against the saved sheets.
-func withoutReceiverAddresses(answers []GiveStatusReceiverOutcome) []GiveStatusReceiverOutcome {
-	copyAnswers := slices.Clone(answers)
-	for i := range copyAnswers {
-		copyAnswers[i].Address = dndevents.ConditionAddress{}
-	}
-	return copyAnswers
+// The receiver's Address ([GiveStatusReceiverOutcome.Address]) on the
+// statuses path, every form the legacy receiver-address tests held (adddf575
+// give_status_receiver_address_test.go): the record the receiver holds after
+// the give, fresh or already held, ignored, refused or started over; zero
+// only for a receiver the standing giving was not given to and for a status
+// that holds nothing.
+
+// restartWords is an ordinary status that starts over at a second giving.
+const restartWords = `{"name":"Restart","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"starts over"}`
+
+// emptyWords is a status that only heals as it is taken and holds nothing.
+const emptyWords = `{"name":"Snack","when_given":[{"heal":2}]}`
+
+// withAddressStatuses is the suite's site with restart and snack compiled
+// in, beside fed and kept-blessing.
+func (s *GiveStatusStatusesTestSuite) withAddressStatuses() {
+	var site map[string]json.RawMessage
+	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
+	maps.Copy(site, s.compiled("fed", fedWords))
+	maps.Copy(site, s.compiled("kept-blessing", keptWords))
+	maps.Copy(site, s.compiled("restart", restartWords))
+	maps.Copy(site, s.compiled("snack", emptyWords))
+	held, err := status.CompileStatus(&status.CompileInput{ID: "held", Status: json.RawMessage(heldWords), Until: &status.Until{Rounds: 2}})
+	s.Require().NoError(err)
+	maps.Copy(site, held.Statuses)
+	game, err := shapesGame(site, nil)
+	s.Require().NoError(err)
+	s.scenes.game = game
 }
 
-// receiptRecords loads the stored records from the resolved sheet. A clean
-// receiver has no writeback, so the input sheet is still its resolved state.
-func (s *GiveStatusTestSuite) receiptRecords(in *Input, out *Output, member string) []*conditions.LinkedCondition {
-	var stored []json.RawMessage
-	found := false
-	for _, participant := range in.Participants {
-		if participant.ID() != member {
-			continue
-		}
-		found = true
-		if participant.Character != nil {
-			stored = participant.Character.Conditions
-		} else {
-			stored = participant.Monster.Conditions
-		}
-		break
-	}
-	s.Require().True(found, "the receiver has a sheet")
-	for _, sheet := range out.DirtyCharacters {
-		if sheet.ID == member {
-			stored = sheet.Conditions
+// heldOn is what member holds after out over cast: out's write, else its
+// sheet in cast.
+func heldOn(cast []Participant, out *Output, member string) []status.Data {
+	for _, ch := range out.DirtyCharacters {
+		if ch.ID == member {
+			return ch.Statuses
 		}
 	}
-	for _, sheet := range out.DirtyMonsters {
-		if sheet.ID == member {
-			stored = sheet.Conditions
+	for _, p := range cast {
+		if p.Character != nil && p.Character.ID == member {
+			return p.Character.Statuses
 		}
 	}
-	var records []*conditions.LinkedCondition
-	for _, raw := range stored {
-		condition, err := conditions.LoadJSON(raw)
-		s.Require().NoError(err)
-		if linked, ok := condition.(*conditions.LinkedCondition); ok {
-			records = append(records, linked)
-		}
-	}
-	return records
+	return nil
 }
 
-func (s *GiveStatusTestSuite) requireReceiverAddress(
-	in *Input, out *GiveStatusOutput, member, application string, role conditions.LinkedRole, fresh bool,
-) dndevents.ConditionAddress {
+// requireAddress asserts member's answer names the record of id under app
+// it holds after out, on the output's receivers and the outcome's alike,
+// and, when fresh, that a giving effect names it too.
+func (s *GiveStatusStatusesTestSuite) requireAddress(
+	cast []Participant, out *GiveStatusOutput, member, id, app string, fresh bool,
+) status.Address {
 	s.Require().NotNil(out.Resolved)
-	var addresses []dndevents.ConditionAddress
-	for _, record := range s.receiptRecords(in, out.Resolved, member) {
-		info := record.LinkedApplicationInfo()
-		if info.ID == application && info.Role == role {
-			addresses = append(addresses, record.ConditionAddress())
-		}
-	}
-	s.Require().Len(addresses, 1, "exactly one matching record is held by %s", member)
-	want := addresses[0]
-	index := slices.IndexFunc(out.Receivers, func(answer GiveStatusReceiverOutcome) bool { return answer.Member == member })
-	s.Require().NotEqual(-1, index, "the receiver has an answer")
-	s.Equal(want, out.Receivers[index].Address)
+	s.Require().True(slices.ContainsFunc(heldOn(cast, out.Resolved, member), func(d status.Data) bool {
+		return d.ID == id && d.Link == app
+	}), "%s holds %s under %s", member, id, app)
+	want := status.Address{Holder: member, Status: id, Link: app}
+	i := slices.IndexFunc(out.Receivers, func(a GiveStatusReceiverOutcome) bool { return a.Member == member })
+	s.Require().NotEqual(-1, i, "the receiver has an answer")
+	s.Equal(want, out.Receivers[i].Address)
 	outcome, ok := out.Resolved.Outcome.(GiveStatusOutcome)
 	s.Require().True(ok)
 	s.Require().Len(outcome.Receivers, len(out.Receivers))
-	s.Equal(want, outcome.Receivers[index].Address)
+	s.Equal(want, outcome.Receivers[i].Address)
 	if fresh {
-		index := slices.IndexFunc(out.Effects, func(effect ImposedEffect) bool {
-			return effect.Kind == ImposedCondition && effect.RecipientID == member && effect.Address == want
-		})
-		s.Require().NotEqual(-1, index, "a fresh giving reports this record in Effects")
+		s.True(slices.ContainsFunc(out.Effects, func(e ImposedEffect) bool {
+			return e.Kind == ImposedStatusGiven && e.RecipientID == member && e.Address == want
+		}), "a fresh giving reports this record in Effects: %+v", out.Effects)
 	}
 	return want
 }
 
-func (s *GiveStatusTestSuite) TestReceiverAddressFreshSingleInBothForms() {
-	for _, tc := range []struct {
-		name string
-		list bool
-	}{{"Member", false}, {"Members", true}} {
-		s.Run(tc.name, func() {
-			in := s.keptParty()
-			compiled := s.keptStatus(keptWords)
-			const id = "single-address"
-			out, err := GiveStatus(s.ctx, singleStatusRequest(in, compiled, id, heroID, tc.list))
-			s.Require().NoError(err)
-			s.requireReceiverAddress(in, out, heroID, id, conditions.LinkedRecipient, true)
-		})
-	}
-}
-
-func (s *GiveStatusTestSuite) TestReceiverAddressFreshGroupAndKeeperAsReceiver() {
-	in := s.keptParty()
-	const id = "group-address"
-	out := s.giveToParty(in, s.keptStatus(keptWords), id, heroID, bardID, wolfID)
-	for _, member := range []string{heroID, bardID, wolfID} {
-		s.requireReceiverAddress(in, out, member, id, conditions.LinkedRecipient, true)
-	}
-	s.Len(s.receiptRecords(in, out.Resolved, bardID), 2, "the keeper also holds a coordinator that is not its receipt")
-}
-
-func (s *GiveStatusTestSuite) TestReceiverAddressOrdinarySelfGiveNamesTheCoordinator() {
-	in := s.keptParty()
-	compiled := s.compileStatus("restored", restoredWords)
-	const id = "ordinary-address"
-	out, err := GiveStatus(s.ctx, singleStatusRequest(in, compiled, id, bardID, false))
-	s.Require().NoError(err)
-	s.Require().Len(s.receiptRecords(in, out.Resolved, bardID), 2, "ordinary has a coordinator and benefit on the same sheet")
-	s.requireReceiverAddress(in, out, bardID, id, conditions.LinkedCoordinator, true)
-}
-
-func (s *GiveStatusTestSuite) TestReceiverAddressStandsOnIgnoredRepeatOrSameSetRestart() {
-	for _, tc := range []struct {
-		name    string
-		members []string
-		list    bool
-	}{
-		{"Member", []string{bardID}, false},
-		{"Members of one", []string{heroID}, true},
-		{"Members of two", []string{heroID, companionID}, true},
+func (s *GiveStatusStatusesTestSuite) TestReceiverAddressFreshSingleInBothForms() {
+	for name, in := range map[string]GiveStatusInput{
+		"Member":  {Member: heroID, StatusID: "kept-blessing", ApplicationID: "single"},
+		"Members": {Members: []string{heroID}, StatusID: "kept-blessing", ApplicationID: "single"},
 	} {
-		s.Run(tc.name, func() {
-			for _, again := range []status.Again{status.AgainIgnored, status.AgainStartsOver} {
-				s.Run(string(again), func() {
-					in := s.keptParty()
-					compiled := s.partyHeals(again)
-					const id = "standing-address"
-					input := partyGiveInput(in, compiled, id, tc.members...)
-					if !tc.list {
-						input.Member, input.Members = tc.members[0], nil
-					}
-					first, err := GiveStatus(s.ctx, input)
-					s.Require().NoError(err)
-					s.Require().Len(first.Effects, len(tc.members)+1, "first give establishes the records")
-					saveParty(in, first.Resolved.DirtyCharacters)
-					out, err := GiveStatus(s.ctx, input)
-					s.Require().NoError(err)
-					s.Empty(out.Effects, "a repeat is not a delivery")
-					for i, member := range tc.members {
-						s.Require().True(out.Receivers[i].AlreadyHeld)
-						s.Equal(again == status.AgainStartsOver, out.Receivers[i].StartedOver)
-						s.requireReceiverAddress(in, out, member, id, conditions.LinkedRecipient, false)
-					}
-				})
-			}
+		s.Run(name, func() {
+			cast := s.party(nil)
+			out, err := s.give(in, cast...)
+			s.Require().NoError(err)
+			s.requireAddress(cast, out, heroID, "kept-blessing", "single", true)
 		})
 	}
 }
 
-func (s *GiveStatusTestSuite) TestReceiverAddressChangedSetNamesRetainedAndNewButNotOmitted() {
-	in := s.keptParty()
-	compiled := s.partyHeals(status.AgainStartsOver)
-	const id = "restart-address"
-	s.giveToParty(in, compiled, id, heroID, companionID)
-	out := s.giveToParty(in, compiled, id, heroID, bardID)
+func (s *GiveStatusStatusesTestSuite) TestReceiverAddressFreshGroupAndKeeperAsReceiver() {
+	cast := s.party(nil)
+	out, err := s.give(GiveStatusInput{Members: []string{heroID, allyID, courierClericID}, StatusID: "kept-blessing", ApplicationID: "group"}, cast...)
+	s.Require().NoError(err)
+	for _, member := range []string{heroID, allyID, courierClericID} {
+		s.requireAddress(cast, out, member, "kept-blessing", "group", true)
+	}
+	kept := slices.ContainsFunc(heldOn(cast, out.Resolved, courierClericID), func(d status.Data) bool {
+		return d.ID == "kept-blessing"+status.KeptSuffix
+	})
+	s.True(kept, "the keeper also keeps a record that is not its receipt")
+}
+
+func (s *GiveStatusStatusesTestSuite) TestReceiverAddressOrdinarySelfGiveNamesItsRecord() {
+	s.withAddressStatuses()
+	cast := s.party(nil)
+	out, err := s.give(GiveStatusInput{Member: courierClericID, StatusID: "restart", ApplicationID: "ordinary"}, cast...)
+	s.Require().NoError(err)
+	s.requireAddress(cast, out, courierClericID, "restart", "ordinary", true)
+}
+
+func (s *GiveStatusStatusesTestSuite) TestReceiverAddressStandsOnIgnoredRepeatOrSameSetRestart() {
+	s.withAddressStatuses()
+	for _, again := range []struct {
+		id         string
+		startsOver bool
+		kept       bool
+	}{{"kept-blessing", false, true}, {"held", true, true}, {"fed", false, false}, {"restart", true, false}} {
+		for name, members := range map[string][]string{
+			"Member": {courierClericID}, "Members of one": {heroID}, "Members of two": {heroID, allyID},
+		} {
+			if len(members) > 1 && !again.kept {
+				continue // only a status kept by its giver is given to several
+			}
+			s.Run(again.id+"/"+name, func() {
+				in := GiveStatusInput{Members: members, StatusID: again.id, ApplicationID: "standing"}
+				if name == "Member" {
+					in.Member, in.Members = members[0], nil
+				}
+				first, err := s.give(in, s.party(nil)...)
+				s.Require().NoError(err)
+				cast := s.party(first.Resolved)
+				out, err := s.give(in, cast...)
+				s.Require().NoError(err)
+				for i, member := range members {
+					s.Require().True(out.Receivers[i].AlreadyHeld)
+					s.Equal(again.startsOver, out.Receivers[i].StartedOver)
+					s.requireAddress(cast, out, member, again.id, "standing", false)
+				}
+			})
+		}
+	}
+}
+
+func (s *GiveStatusStatusesTestSuite) TestReceiverAddressChangedSetNamesRetainedAndNewButNotOmitted() {
+	s.withAddressStatuses()
+	first, err := s.give(GiveStatusInput{Members: []string{heroID, allyID}, StatusID: "held", ApplicationID: "restart-address"}, s.party(nil)...)
+	s.Require().NoError(err)
+	cast := s.party(first.Resolved)
+	out, err := s.give(GiveStatusInput{Members: []string{heroID, courierClericID}, StatusID: "held", ApplicationID: "restart-address"}, cast...)
+	s.Require().NoError(err)
 	s.Require().Len(out.Receivers, 2, "an omitted receiver has no answer")
 	s.Equal(heroID, out.Receivers[0].Member)
-	s.Equal(bardID, out.Receivers[1].Member)
-	s.Require().True(out.Receivers[0].StartedOver)
-	s.requireReceiverAddress(in, out, heroID, id, conditions.LinkedRecipient, false)
-	s.requireReceiverAddress(in, out, bardID, id, conditions.LinkedRecipient, true)
-	s.Require().Len(out.Effects, 1, "a renewed record is not returned as an effect")
-	s.keptRemovals(out.Resolved.Ended, "Kept blessing", "restarted", companionID)
+	s.Equal(courierClericID, out.Receivers[1].Member)
+	s.True(out.Receivers[0].StartedOver)
+	s.requireAddress(cast, out, heroID, "held", "restart-address", false)
+	s.requireAddress(cast, out, courierClericID, "held", "restart-address", true)
 }
 
-func (s *GiveStatusTestSuite) TestReceiverAddressAbsentForIgnoredNewcomer() {
-	in := s.keptParty()
-	compiled := s.partyHeals(status.AgainIgnored)
-	const id = "ignored-address"
-	s.giveToParty(in, compiled, id, heroID, companionID)
-	out := s.giveToParty(in, compiled, id, wolfID)
-	s.Require().Len(out.Receivers, 1)
-	s.True(out.Receivers[0].NotGivenGivingStands)
-	s.Equal(dndevents.ConditionAddress{}, out.Receivers[0].Address)
-	s.Empty(s.receiptRecords(in, out.Resolved, wolfID))
+func (s *GiveStatusStatusesTestSuite) TestReceiverAddressAbsentForIgnoredNewcomer() {
+	first, err := s.give(GiveStatusInput{Member: heroID, StatusID: "kept-blessing", ApplicationID: "ignored"}, s.party(nil)...)
+	s.Require().NoError(err)
+	out, err := s.give(GiveStatusInput{Members: []string{heroID, allyID}, StatusID: "kept-blessing", ApplicationID: "ignored"}, s.party(first.Resolved)...)
+	s.Require().NoError(err)
+	s.Require().Len(out.Receivers, 2)
+	s.True(out.Receivers[1].NotGivenGivingStands)
+	s.Equal(status.Address{}, out.Receivers[1].Address)
+	s.Empty(statusesOf(out.Resolved, allyID))
 }
 
-func (s *GiveStatusTestSuite) TestReceiverAddressAbsentForStatusThatHoldsNothing() {
-	in := s.keptParty()
-	out, err := s.giveHoldingNothing(in, heroID, []status.WhenGivenAct{{Kind: status.WhenGivenHeal, Amount: 2}})
+func (s *GiveStatusStatusesTestSuite) TestReceiverAddressAbsentForStatusThatHoldsNothing() {
+	s.withAddressStatuses()
+	party := s.party(nil)
+	party[0].Character.HitPoints = party[0].Character.MaxHitPoints - 5
+	out, err := s.give(GiveStatusInput{Member: heroID, StatusID: "snack", ApplicationID: "nothing"}, party...)
 	s.Require().NoError(err)
 	s.Require().Len(out.Receivers, 1)
 	s.Len(out.Receivers[0].WhenGiven, 1, "the status did run its act")
-	s.Equal(dndevents.ConditionAddress{}, out.Receivers[0].Address)
-	s.Empty(s.receiptRecords(in, out.Resolved, heroID))
+	s.Equal(status.Address{}, out.Receivers[0].Address)
+	s.NotContains(links(statusesOf(out.Resolved, heroID)), "snack")
 }
 
-func (s *GiveStatusTestSuite) TestReceiverAddressDistinguishesTwoKeepersOfTheSameStatus() {
-	in := s.keptParty()
-	compiled := s.keptStatus(keptWords)
-	const firstID, secondID = "bard-address", "companion-address"
-	first := s.giveToParty(in, compiled, firstID, heroID)
-	firstAddress := s.requireReceiverAddress(in, first, heroID, firstID, conditions.LinkedRecipient, true)
-	request := singleStatusRequest(in, compiled, secondID, heroID, false)
-	request.SourceID = companionID
-	second, err := GiveStatus(s.ctx, request)
+// TestReceiverAddressNamesTheCopyThatRefusedIt: a second keeper's giving of
+// a refused status is refused by name (by design on statuses: refusal reads
+// the status, not the application), and the receiver's answer names the
+// first keeper's record it holds — the copy that refused it.
+func (s *GiveStatusStatusesTestSuite) TestReceiverAddressNamesTheCopyThatRefusedIt() {
+	cast := s.party(nil)
+	first, err := s.give(GiveStatusInput{Member: heroID, StatusID: "kept-blessing", ApplicationID: "first-keeper"}, cast...)
 	s.Require().NoError(err)
-	secondAddress := s.requireReceiverAddress(in, second, heroID, secondID, conditions.LinkedRecipient, true)
-	s.NotEqual(firstAddress, secondAddress)
-	s.Require().Len(s.receiptRecords(in, second.Resolved, heroID), 2)
+	firstAddress := s.requireAddress(cast, first, heroID, "kept-blessing", "first-keeper", true)
+
+	then := s.party(first.Resolved)
+	second, err := s.give(GiveStatusInput{Member: heroID, StatusID: "kept-blessing", ApplicationID: "second-keeper", SourceID: allyID}, then...)
+	s.Require().NoError(err)
+	s.True(second.Receivers[0].AlreadyHeld)
+	s.Equal(firstAddress, second.Receivers[0].Address)
 }

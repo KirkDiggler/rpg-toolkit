@@ -45,8 +45,9 @@ out, err := resolution.Resolve(ctx, &resolution.Input{
     },
     Machine: machine,
     Cost: cost,
+    Game: game, // the host's statuses; every call is given it (ErrNoGame)
     Capabilities: encounter.Capabilities{
-        // Initiative, Participation, Sight, Equipment, Conditions, Sheets, Driver, Roller...
+        // Initiative, Participation, Sight, Equipment, HeldStatuses, Sheets, Driver, Roller...
         Actors: resolution.Actors,
     },
 })
@@ -56,9 +57,10 @@ Order:
 
 1. validate input;
 2. load the active encounter world and take its room;
-3. attach all sheets/effects on one instrumented bus;
-4. install the game context through the one door, `installTruth` — the room,
-   the cast, and the reaction readiness derived from that cast;
+3. attach all sheets on one instrumented bus, each reading its statuses in the
+   call's game, and load every participant's held statuses into the courier;
+4. install the game context through the one door, `installTruth` — the room
+   and the cast;
 5. call `Machine.Start` as pure preflight;
 6. pay the declared cost only after preflight succeeds;
 7. drive `Gather | Request | Done` steps;
@@ -86,21 +88,20 @@ empty for the giving's own count. If scaling depleted the count, echo `Cause`.
 Lapse endings are read at `BoundaryOutcome.Ended`, not `Output.Ended`.
 
 `Start` may validate and read attached sheets. It may not roll, spend, publish,
-or mutate. Invalid definitions, participants, delivery range, or condition
-construction therefore consume nothing.
+or mutate. Invalid definitions, participants, delivery range, or a status giving
+the statuses path does not carry therefore consume nothing.
 
 ## Cast
 
 A cast validates the complete ordered target list before the resolution door
-pays. Cardinality, empty/duplicate IDs, participant eligibility, range, save
-construction, and condition construction are all preflight-only. After one
-payment, a concentration recast removes only the caster's qualified old owner
-and children, resolves each target in caller order, and installs one qualified
-new owner even when every target saves and it owns zero children.
+pays. Cardinality, empty/duplicate IDs, participant eligibility, range, and the
+statuses the spell gives are all preflight-only: a save delivers at most one
+effect, and only to its target. After one payment the cast gives each target
+its statuses in caller order, under the cast's link.
 
-Each save asks its recipient's current condition owner for contributions when
-that save executes. Descriptions are never cached during whole-cast preflight,
-so a recast cannot apply a contribution from the concentration it just ended.
+Each save is answered by the saver's held statuses when it is rolled. Nothing
+is read ahead during whole-cast preflight, so a status a cast ends before a
+save is not heard by it.
 
 ## Giving statuses
 
@@ -116,12 +117,11 @@ holds nothing have a zero address; an omitted receiver has no receipt.
 `Effects` still describes delivery, not the records that simply stood or were
 renewed.
 
-A giving that is carried out counts as given. A fresh attachment or a
-changed-set restart speaks through the recipient's `ConditionAppliedEvent`.
-A restart that keeps the same receivers, or a status that holds nothing,
-publishes one `ConditionGivenEvent` per receiver after its acts, with no
-reapplication. An ignored repeat, `NotGivenGivingStands`, or a refusal publishes
-neither. A site status counts under its authored origin ID on either path.
+A giving the courier carries out is heard by the receiver's held statuses as
+`status.Given` before it lands: a status that stops it refuses that giving and
+the receiver keeps what it holds, and a cure that ends on a giving ends. What
+landed is told in the call's own outcome — these receipts for `GiveStatus`, a
+strike's or cast's `Statuses` — never by a published condition event.
 
 A giver-kept status whose giver has no sheet is refused before anything lands.
 `errors.Is` matches both `ErrNoStatusKeeperSheet` and `ErrBadAction`. Other
@@ -136,21 +136,22 @@ Strike interprets `Definition.Attack`:
 - long-range attacks seed attributable disadvantage;
 - attack/damage events carry the actual delivery kind;
 - ordered typed damage pools fold once and apply once;
-- a condition-only attack skips damage and still processes on-hit declarations;
-- `ConditionApplication` behavior is prepared during Start, before payment;
-- automatic and save-gated conditions execute in declaration order and produce
-  ordered `StrikeOutcome.Conditions`;
+- a status-only attack skips damage and still gives its on-hit statuses;
+- an on-hit giving the path does not carry is refused during Start, before payment;
+- automatic and save-gated on-hit statuses are given in declaration order and
+  produce ordered `StrikeOutcome.Statuses`;
 - attack, ordinary save, concentration save, and death-save results carry a
   strict sourced calculation; selected contribution dice retain positive faces
   and a separate add/subtract operator;
 - post-roll Inspiration freezes strike version 2 with that settled calculation.
   Keep reuses it unchanged; spend appends only the offered die component.
 
-A save-gated condition requests Contest. The declaration names the condition,
-parameters, and `SaveGate`; the condition implementation owns executable
-behavior and lifecycle.
+A save-gated on-hit status (`OnHitSave`) has the target save through the one
+save door before `OnHitStatuses` are given; the status itself owns what it does
+and how it ends.
 
-A rolled follow-up save names what asked for it in `FollowUpOutcome.Source`, on a hit or at turn end, whether or not it ends the status.
+A save a held status asked for, on a hit or at turn end, names what asked in
+`SaveToTell.Source`, whether or not it ends the status.
 The saves to tell come back once each in roll order in one list, `Output.Saved` for an interaction or `BoundaryOutcome.Saved` for turn-end saves.
 Concentration questions stay out of that list because their rolls are already told as concentration checks or inside their breaks.
 A status name that cannot be read is an error, never the machinery's name.

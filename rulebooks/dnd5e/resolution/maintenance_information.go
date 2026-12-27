@@ -9,6 +9,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // The current native record contract names spells. Generic root maintenance may
@@ -25,13 +26,16 @@ func nativeMaintenanceSpell(ref core.Ref, name string) (encounter.SpellIdentity,
 }
 
 // nativeMaintenanceHold names what a member can be CONCENTRATING on when an
-// interaction loads or a break is told: a spell, or a status an author wrote.
-// A cast never uses it; a cast stays spell-only through nativeMaintenanceSpell.
+// interaction loads or a break is told: a spell, or a status, named either as
+// the session gives it ([StatusSourceRef]) or as the status package refs it
+// ([status.RefOf]: a status that keeps itself up by concentration names
+// itself so). A cast never uses it; a cast stays spell-only through
+// nativeMaintenanceSpell.
 func nativeMaintenanceHold(ref core.Ref, name string) (encounter.SpellIdentity, error) {
 	if ref.Module == refs.Module && ref.Type == refs.TypeSpells {
 		return nativeMaintenanceSpell(ref, name)
 	}
-	if ref.Module != statusSource.Module || ref.Type != statusSource.Type {
+	if !isStatusRef(ref) {
 		return encounter.SpellIdentity{}, fmt.Errorf("%w: unsupported native maintenance source %q: neither a spell nor a status", ErrBadAction, ref.String())
 	}
 	if err := ref.IsValid(); err != nil {
@@ -41,6 +45,14 @@ func nativeMaintenanceHold(ref core.Ref, name string) (encounter.SpellIdentity, 
 		return encounter.SpellIdentity{}, fmt.Errorf("%w: status maintenance source %q has no name", ErrBadAction, ref.String())
 	}
 	return encounter.SpellIdentity{Ref: ref.String(), Name: name}, nil
+}
+
+// isStatusRef reports whether ref names a status: as the session gives one
+// ([StatusSourceRef]) or as the status package refs one ([status.RefOf]).
+func isStatusRef(ref core.Ref) bool {
+	own := status.RefOf(ref.ID)
+	return (ref.Module == statusSource.Module && ref.Type == statusSource.Type) ||
+		(ref.Module == own.Module && ref.Type == own.Type)
 }
 
 // StatusSourceRef is the ref a status an author wrote names as its source; the

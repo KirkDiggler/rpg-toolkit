@@ -79,7 +79,7 @@ func (s *UntrainedTestSuite) talker() *character.Data {
 }
 
 func (s *UntrainedTestSuite) check(approaches ...encounter.CheckApproach) *CheckOutput {
-	out, err := MakeCheck(s.ctx, &CheckInput{
+	out, err := MakeCheck(s.ctx, &CheckInput{Game: rulebookGame(),
 		Character:  s.talker(),
 		Approaches: approaches,
 		Roller:     s.roller,

@@ -40,14 +40,12 @@ which part is [`../CLAUDE.md`](../CLAUDE.md).
   altered what it was dealt), combat's settlement, the sheet, then the damage
   taken report. It poses no question. Both outcomes carry its one trace, and
   it refuses to apply a number the trace does not explain.
-- **One instance per ADDRESS per member.** `replaceSameAddress`
-  ([`contest.go`](./contest.go)) takes off what the recipient already holds at
-  the address a condition is about to land on. The key is the address and not
-  the ref, and the doc there records why: ref-keying would let one caster's
-  Bane strip another caster's, ending a hold that was never theirs. It governs
-  every delivery through `publishCondition`, including the gated cast, a
-  strike's save-less condition, `Obey`'s grovel, and gateless casts. Activation
-  captures replacement removals before applications in the delivered effects.
+- **A second giving at one address is the status's own Again.** When a
+  holder already holds a status at the address a giving lands on, the status's
+  Again (`effects.Again`: replace, stack, overlap, ignore) decides, and the
+  courier carries it for every giving door — a cast, a strike's on-hit
+  statuses, a contest's statuses, `GiveStatus`, `Obey`'s word. Nothing here
+  keys a giving by ref.
 - **The door, and the door pays.** `Machine.Start` is pure preflight; the cost
   is charged after it and before the first step — [`resolve.go:452-459`](./resolve.go),
   `payAtTheDoor` at [`cost.go:148`](./cost.go). A resolution nobody can pay for
@@ -128,7 +126,7 @@ runtime object crosses either way.
 
 It ASKS the caller for everything else, through the embedded
 `encounter.Capabilities`, whose godoc on `Input` says so: `Initiative`,
-`Participation`, `Sight`, `Equipment`, `Conditions`, `Sheets`, `Driver`, `CheckResolver`,
+`Participation`, `Sight`, `Equipment`, `HeldStatuses`, `Sheets`, `Driver`, `CheckResolver`,
 `Witness` and the `Actors` are **carried, never consulted** — handed to the
 composition so a world can be loaded at all. `resolution.Actors` is the value
 for the three actors. `Roller` is REQUIRED and
@@ -139,9 +137,9 @@ result that looks fine.
 everyone. Applicability is the effect's own predicate; scope is the caller's
 business. Deciding relevance out in the wiring is how a rule ends up somewhere
 no rulebook can see it, and it fails in the direction nobody looks: the effect
-that would have applied never receives the event. `defaultReadiness`
-([`truth.go:137`](./truth.go)) makes the same move — it readies every
-participant for every free reaction and lets each condition refuse itself.
+that would have applied never receives the event. A reaction makes the same
+move: every held status hears the event, and its own When decides whether it
+answers.
 
 ## Whose question is it?
 
@@ -276,11 +274,11 @@ here.
 | A new rule (what Rage does, what a condition does) | `../conditions`, `../combat`, `../features` — the rules packages | They know the rule; they do not know what a session is. This package drives them, it does not hold them. |
 | A machine that waits for a person — an offer, a reaction, a choice | here: one [`Pause`](./pause.go), frozen through `writeFrozen`, resumed through one `resumers` entry | `Pause` is the only suspension and `Resume` the only way back. What settled before the wait rides `Output.Outcome`; the pause carries only the question, its price and the frozen state. A new frozen type writes the one header, never its own kind or version. |
 | The price of a reaction | here: [`reactionCost`](./cost.go), charged by `payAtTheDoor` | One table, one door. A pause states its price as `Cost` and the resume charges exactly that; a reaction a machine takes without asking is charged through the same door as it is taken. A character and a monster each pay from their own sheet through the one gate (`combat.Pay`), all of a price or none; since 2026-11-26 (rpg-project#1131) a monster's sheet holds an action, a bonus action and a reaction. Never publish a spend request for a reaction. |
-| A new die roll inside an interaction | here, in a machine | Machines roll with the roller they were handed. `saves.MakeSavingThrow` and `checks.MakeAbilityCheck` REQUIRE a bus (rpg-toolkit#1382) and this package is their only lawful supplier. |
-| A new condition | `../conditions` + its loader | It is data on a sheet plus a behaviour that attaches. This package routes the blob and attaches it; it never learns the condition's name. |
-| A reaction or follow-up a subscriber wants | `events.FollowUp` ([`../events/damage_taken.go:50`](../events/damage_taken.go)) | **SUBSCRIBERS DESCRIBE, MACHINES ROLL.** The subscriber appends data — settled DC, settled consequence — to the fact delivered to it; `runFollowUps` ([`damagetaken.go:131`](./damagetaken.go)) rolls it nested, in the same interaction. The concentration part ([`../effects/concentration_part.go`](../effects/concentration_part.go)) is the worked example. |
-| A new cast shape | content first, then an arm in `newCast` | `newCast` ([`action.go:106`](./action.go)) reads the profile and splits: a profile with a `Save` gate goes to `newGatedCast` → `NewContest` ([`action.go:535`](./action.go)); one without goes to `newGatelessCast` → `NewActivation` ([`action.go:584`](./action.go)). Fit the shape or add an arm — never a spell name. |
-| A monster ability its driver decided — Nimble Escape's Disengage, a run's Dash | here: a case in `startDriven` ([`activation.go`](./activation.go)), reached by `ActivationInput.Driven` | **The driver decides, the door charges, resolution lands, the composition tells.** Since 2026-11-26 (rpg-project#1131) a driven activation may carry a `Cost`, which the door charges to the monster's own sheet before the step runs; with no `Cost` it charges nothing. Until the session's slice lands, encounter's `TurnBudget` still counts the bonus action beside the sheet and the session sends no `Cost` (rpg-project#1194). Session calls `NewActivation` with `Driven: true`; this arm publishes the SAME condition the player's ability publishes, through the monster side of the cast. Driven today: Disengage, which lands its condition, and Dash (2026-11-27, rpg-project#1207), which lands nothing on the sheet and must carry a `Cost` paid by the one who runs (`Input.Validate` refuses it otherwise): an NPC's movement is the encounter's, not the sheet's. Anything else is refused by name until its use case adds its case. A driven activation for a character is refused: characters declare. |
+| A new die roll inside an interaction | here, in a machine | Machines roll with the roller they were handed. A test (a save, a check, an attack roll) is thrown by the courier after the roller's held statuses answer it (`courier.rollTest`), so no door can roll one unheard. |
+| A new status | the game's list: `../status` for the rulebook, a world's entries for a site | It is data: the game compiles it and the courier carries its steps. This package never learns its name. |
+| A save or roll a status wants | the status's own step (`status.AskSave`, `status.AskRoll`) | **STATUSES ASK, THE COURIER ROLLS.** The status names the save; the courier rolls it nested in the same interaction and fires the result back at the status that asked (`courier.fireBack`). Concentration (`status.ConcentratingID`) is the worked example. |
+| A new cast shape | content first, then the one cast door ([`cast_status.go`](./cast_status.go)) | `statusCarried` reads the profile and refuses what the door cannot deliver: a save delivers at most one effect, and only to its target; a spell attack gives its `OnHitStatuses`. Fit the shape or extend the door — never a spell name. |
+| A monster ability its driver decided — Nimble Escape's Disengage, a run's Dash | here: a case in `startDriven` ([`activation.go`](./activation.go)), reached by `ActivationInput.Driven` | **The driver decides, the door charges, resolution lands, the composition tells.** Since 2026-11-26 (rpg-project#1131) a driven activation may carry a `Cost`, which the door charges to the monster's own sheet before the step runs; with no `Cost` it charges nothing. Until the session's slice lands, encounter's `TurnBudget` still counts the bonus action beside the sheet and the session sends no `Cost` (rpg-project#1194). Session calls `NewActivation` with `Driven: true`; this arm gives the SAME status the player's ability gives, to the monster's held statuses. Driven today: Disengage, which gives its status, and Dash (2026-11-27, rpg-project#1207), which lands nothing on the sheet and must carry a `Cost` paid by the one who runs (`Input.Validate` refuses it otherwise): an NPC's movement is the encounter's, not the sheet's. Anything else is refused by name until its use case adds its case. A driven activation for a character is refused: characters declare. |
 | A monster ability its stat block lets it use — Second Wind from `lets` | the action door: `NewAction` with the definition from `(*monster.Monster).GrantedAbility`, the monster as `AttackerID` and as the `Cost` payer | **A described ability is an action, whoever has it.** Since 2026-11-28 (rpg-project#1231) a monster's own described ability (an action definition with an effect) runs as a strike does: `newEffect` delivers it through the activation machine's gateless arm, the door charges the monster's bonus action and its pool use both or neither, the heal lands on the monster, and its sheet comes back in `Output.DirtyMonsters`. The driven arm above is for what a monster's driver decides and carries out itself (Disengage, Dash); a declared activation of a monster is still refused. |
 | An ability that is only its price — Action Surge's shape | the action door: `NewAction` on a description with no profile whose cost gives a turn slot (`Definition.OnlyItsPrice`), the gift machine in [`gift.go`](./gift.go) | **The price is the whole ability.** Since 2026-11-28 (rpg-project#1258) the door charges and gives in one `combat.Pay` before the step, which lands nothing and reports `GrantedCapacity` (`combat.GrantedWords`, "1 action") and one `capacity-granted` effect naming the actor. Its payment is not optional: `Input.Validate` refuses no cost, a price that charges nothing, another payer, or a gift unlike the description's (`ErrBadAction`). A description with a profile is run by that profile, whatever its cost gives. |
 | A target's answer to damage — immunity, resistance, vulnerability, a fixed reduction | the rules packages, on `IncomingDamageChain` | The target step folds it and combat settles it. A condition that answers on both sides — Rage's bonus and Rage's resistance — subscribes to each fold separately; the dealt fold carries nothing a target answers. |
@@ -319,7 +317,8 @@ here.
   decision in a subscription order and hides the roll from the record. Several
   survive, and several reach for a process-global roller when theirs is nil —
   `../features/deflect_missiles.go:186`, `../conditions/sneak_attack.go:230`.
-  Bring them to `FollowUp` when you touch them; do not copy them.
+  Bring them to a status's `AskSave` or `AskRoll` when you touch them; do not
+  copy them.
 - **Don't cite ADR-0007 for sealed enumerations.** Its actual subject is generic
   restoration triggers, and the link in [`doc.go`](./doc.go) points at a file
   that does not exist. Check an ADR's title before repeating a citation.

@@ -10,8 +10,13 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // DeathSaveInput is the persisted character and authoritative d20 for one
@@ -24,9 +29,18 @@ type DeathSaveInput struct {
 	// strict loading so neither the rule nor its snapshot can alias the caller.
 	Character *character.Data
 
-	// Roller is required and is threaded to character.MakeDeathSave unchanged.
-	// No default randomness is substituted for missing session wiring.
+	// Roller is required: it throws the d20 and every die a held status
+	// adds or takes away. No default randomness is substituted for missing
+	// session wiring.
 	Roller dice.Roller
+
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]).
+	Game *status.Game
+	// NotHandedIn are holders the host affirms it cannot hand in
+	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
+	NotHandedIn []HolderNotHandedIn
 }
 
 // DeathSaveOutput contains the changed record and the root rulebook's complete
@@ -42,6 +56,10 @@ type DeathSaveOutput struct {
 	// Result is character.MakeDeathSave's answer by value. Its outcome and
 	// continuation are provider vocabulary, never reclassified here.
 	Result character.MakeDeathSaveOutput
+
+	// ReachDropped is every reach let go of because a holder (or a giver)
+	// was named in NotHandedIn ([Output.ReachDropped]).
+	ReachDropped []ReachDrop
 }
 
 // DeathSave strictly clones, loads, attaches, executes, snapshots, and tears
@@ -96,6 +114,8 @@ func deathSaveOn(
 		Roller:       refusingRoller{},
 		// The zero value is deliberately strict. This operation writes the
 		// sheet back, so dropping an unreadable effect would persist deletion.
+		Game:        in.Game,
+		NotHandedIn: in.NotHandedIn,
 	})
 	if err != nil {
 		return nil, err
@@ -110,28 +130,79 @@ func deathSaveOn(
 		return nil, fmt.Errorf("%w: %q attached but is not in the cast", ErrBadParticipant, one.ID())
 	}
 
-	result, err := ch.MakeDeathSave(ctx, &character.MakeDeathSaveInput{Roller: in.Roller})
+	// Eligibility is the root's, and it is asked before any die: a
+	// creature not dying, or with its death save spent, is handed an empty
+	// throw, which the root refuses with its own sentence before reading it.
+	thrown := &dnd5eEvents.RollCalculation{}
+	if deathSaveDue(ch) {
+		thrown, err = throwDeathSave(ctx, cast.courier, one.ID(), in.Roller)
+		if err != nil {
+			return nil, fmt.Errorf("resolution: death save for %q: %w", one.ID(), err)
+		}
+	}
+	result, err := ch.MakeDeathSave(ctx, &character.MakeDeathSaveInput{Thrown: thrown})
 	if err != nil {
 		return nil, fmt.Errorf("resolution: death save for %q: %w", one.ID(), err)
 	}
 
+	// The statuses are written back first ([dirtyCharacters]): a hold the
+	// save let go is the dying sheet's change too, and a snapshot taken
+	// before it would save the hold as still standing.
+	dirty, err := dirtyCharacters(cast)
+	if err != nil {
+		return nil, err
+	}
 	// Snapshot before deferred teardown. Cleanup is never called: registration
-	// ownership belongs to the surface, and Cleanup would erase conditions from
-	// the record about to cross the persistence boundary.
+	// ownership belongs to the surface.
 	changed, err := ch.ToData()
 	if err != nil {
 		return nil, fmt.Errorf("resolution: death save for %q: %w", one.ID(), err)
 	}
 
-	out = &DeathSaveOutput{Character: changed, Result: *result, DirtyMonsters: dirtyMonsters(cast)}
-	dirty, err := dirtyCharacters(cast)
-	if err != nil {
-		return nil, err
-	}
+	out = &DeathSaveOutput{Character: changed, Result: *result, DirtyMonsters: dirtyMonsters(cast),
+		ReachDropped: cast.courier.reachDrops()}
 	for _, sheet := range dirty {
 		if sheet.ID != one.ID() {
 			out.DirtyCharacters = append(out.DirtyCharacters, sheet)
 		}
 	}
 	return out, nil
+}
+
+// deathSaveDC is the death save's fixed DC. The rule that reads it (natural
+// 1 and 20 off the die, the total against 10 for the faces between) lives
+// in the root's saves package; this number only sets the test's Against.
+const deathSaveDC = 10
+
+// throwDeathSave throws the dying creature's death save through the
+// courier's save hearing ([courier.throwTest]): one d20 named by the death
+// save action with the dying creature as its SourceID, no sheet modifier,
+// DC 10, the saver hearing [status.Save] (so Bless adds its die and Bane
+// takes its away). Nothing can pause here: an offer no chooser answers is
+// passed over. It hands back the settled calculation for
+// [character.MakeDeathSaveInput.Thrown].
+//
+// Errors: the hearing's ([courier.carryTest]).
+func throwDeathSave(ctx context.Context, c *courier, dyingID string, roller dice.Roller) (*dnd5eEvents.RollCalculation, error) {
+	source := dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save", SourceID: dyingID}
+	t, err := c.throwTest(ctx, &doorTest{
+		Kind: status.RollSave, Roller: dyingID, Against: deathSaveDC, Source: source,
+		Event: generic.Event{Subject: status.Save, Numbers: statusHolderNumbers(c.cast, dyingID)},
+		Parts: map[string][]string{"saver": {dyingID}}, Dice: roller,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return t.Die.Calc, nil
+}
+
+// deathSaveDue says whether the root would take a death save from ch now:
+// dying, with the save's turn grant still to pay. Anything else is refused
+// by the root ([character.Character.MakeDeathSave]) before a die is thrown.
+func deathSaveDue(ch *character.Character) bool {
+	if ch.LifeState() != combat.LifeStateDying {
+		return false
+	}
+	cost, err := character.CostOfDeathSave(ch)
+	return err == nil && combat.CanPay(ch, cost)
 }

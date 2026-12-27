@@ -8,13 +8,12 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ShortRestInput is the persisted character to rest through the root D&D
@@ -37,15 +36,50 @@ type ShortRestInput struct {
 
 	// Others are the other sheets of the run the character rests in, every
 	// one of them (R3). A concentration the rest ends takes its effects off
-	// whoever carries them, and only a sheet passed in can receive that removal. A hold that
-	// reaches a member left out refuses the rest with [ErrBadParticipant]
-	// before anything ends.
+	// whoever carries them, and only a sheet passed in can receive that
+	// removal. A hold that reaches a member or place left out (its reach,
+	// [status.ReachOf]), or a status the rest ends whose giver is left out,
+	// refuses the rest with [ErrHolderNotHandedIn] before anything is
+	// written, unless the holder is named in NotHandedIn.
 	Others []Participant
+
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]).
+	Game *status.Game
+
+	// Places are the standing places' held statuses, as the host saves them
+	// ([Input.Places]): a place's status hears and ends here as a
+	// participant's does (a link that ends takes the place's status with it).
+	Places []Place
+
+	// NotHandedIn are holders the host affirms it cannot hand in, each with
+	// why ([HolderNotHandedIn]): a member with no sheet. Each counts as
+	// holding nothing: a hold reaching it ends
+	// over the rest, and a receiver whose giver it is ends without telling
+	// the giver; every reach let go of because of one is told in
+	// ReachDropped ([Input.NotHandedIn]). A reached holder (or a giver to tell) neither handed in
+	// nor named here refuses the call with [ErrHolderNotHandedIn]. An id
+	// also handed in is [ErrBadParticipant].
+	NotHandedIn []HolderNotHandedIn
 }
 
 // ShortRestOutput contains the rested record and the root rulebook's complete
 // typed result.
 type ShortRestOutput struct {
+	// DirtyPlaces are the places whose held statuses changed
+	// ([Output.DirtyPlaces]); one now holding nothing is here with no
+	// statuses, and its area ends.
+	DirtyPlaces []Place
+	// PlacesEnded is every status a place held that ended in this call,
+	// told as the place's ([PlaceEnded]) and never as a member's ending.
+	PlacesEnded []PlaceEnded
+
+	// ReachDropped is every reach this call let go of because a holder (or a
+	// giver) was named in NotHandedIn ([ReachDrop]), in order; empty when
+	// none was.
+	ReachDropped []ReachDrop
+
 	// Character is an independently owned persistence snapshot taken after the
 	// rest and before registration teardown.
 	Character *character.Data
@@ -59,7 +93,7 @@ type ShortRestOutput struct {
 	// ConcentrationBreaks are the holds the rest ended on the character, each
 	// naming the effects that came off with it — the same record a Resolve
 	// returns. A short rest is an hour, and the rulebook ends every
-	// combat-scoped condition on any rest, a hold among them (reason "rest").
+	// combat-scoped condition on any rest, a hold among them (reason "rested").
 	// The host closes any runtime area the caster opened, as it does for a
 	// Resolve's breaks.
 	ConcentrationBreaks []encounter.ConcentrationBreak
@@ -92,8 +126,10 @@ type ShortRestOutput struct {
 // boundary.
 //
 // Returns [ErrNilInput], [ErrNoRoller] when dice are asked with no roller,
-// [ErrBadParticipant] for a record that is not one sheet or a hold that
-// reaches a member not passed in, or the rulebook's
+// [ErrBadParticipant] for a record that is not one sheet (or a holder both
+// handed in and named in NotHandedIn), [ErrHolderNotHandedIn] (a
+// [HolderNotHandedInError]) for a hold that reaches a holder not passed in
+// or a status ending whose giver was not passed in, or the rulebook's
 // own refusal wrapped (a negative count, more dice than remain, a dead
 // character), with nothing spent.
 func ShortRest(ctx context.Context, in *ShortRestInput) (*ShortRestOutput, error) {
@@ -141,6 +177,9 @@ func shortRestOn(
 		Roller: refusingRoller{},
 		// Strict: this entry writes the sheet back, so a dropped effect would
 		// be persisted as a deletion.
+		Game:        in.Game,
+		Places:      in.Places,
+		NotHandedIn: in.NotHandedIn,
 	})
 	if err != nil {
 		return nil, err
@@ -155,18 +194,7 @@ func shortRestOn(
 
 	// A rest the rulebook refuses (a negative count, more dice than remain, a
 	// dead character) refuses before anything moves, and returns no record.
-	ends, err := collectConcentrationEnds(ctx, surf.inner)
-	if err != nil {
-		return nil, err
-	}
-	removals, err := collectRemovals(ctx, surf.inner, cast, one.ID())
-	if err != nil {
-		return nil, errors.Join(err, ends.stop(ctx))
-	}
-	out, err = restAnHour(ctx, cast, ch, in, ends, removals)
-	if stopErr := errors.Join(ends.stop(ctx), removals.stop(ctx)); stopErr != nil {
-		return nil, errors.Join(err, stopErr)
-	}
+	out, err = restAnHour(ctx, cast, ch, in)
 	if err != nil {
 		return nil, err
 	}
@@ -181,6 +209,11 @@ func shortRestOn(
 		}
 	}
 	out.DirtyMonsters = dirtyMonsters(cast)
+	if out.DirtyPlaces, err = dirtyPlaces(cast); err != nil {
+		return nil, err
+	}
+	out.PlacesEnded = cast.courier.placesEnded()
+	out.ReachDropped = cast.courier.reachDrops()
 
 	return out, nil
 }
@@ -189,16 +222,13 @@ func shortRestOn(
 // snapshots the resting character with what ended.
 func restAnHour(
 	ctx context.Context, cast *Participants, ch *character.Character, in *ShortRestInput,
-	ends *concentrationCollector, removals *removalCollector,
 ) (*ShortRestOutput, error) {
-	ownerAddresses, err := restConcentrationOwners(cast, ch.GetID())
-	if err != nil {
-		return nil, err
-	}
-
 	result, err := ch.ShortRest(ctx, &character.ShortRestInput{HitDice: in.HitDice, Roller: in.Roller})
 	if err != nil {
 		return nil, fmt.Errorf("resolution: short rest %q: %w", ch.GetID(), err)
+	}
+	if err := hearAtEntry(ctx, cast, ch.GetID(), status.ShortRest); err != nil {
+		return nil, err
 	}
 
 	// Snapshot before the deferred teardown. Cleanup is never called: it would
@@ -208,11 +238,7 @@ func restAnHour(
 		return nil, fmt.Errorf("resolution: short rest %q: %w", ch.GetID(), err)
 	}
 
-	breaks, err := breaksFrom(ends.facts, nil)
-	if err != nil {
-		return nil, err
-	}
-	ended, err := removals.endedOutside(ends.facts, ownerAddresses)
+	_, breaks, err := cast.courier.concentrationRecord()
 	if err != nil {
 		return nil, err
 	}
@@ -221,110 +247,6 @@ func restAnHour(
 		Character:           rested,
 		Result:              *result,
 		ConcentrationBreaks: breaks,
-		Ended:               ended,
+		Ended:               append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
 	}, nil
-}
-
-// restConcentrationOwners reads the hold's exact address before a rest can
-// remove it. The neutral linked-effects ref alone does not identify a hold.
-func restConcentrationOwners(cast *Participants, memberID string) ([]dnd5eEvents.ConditionAddress, error) {
-	held, err := concentrationHeldBy(cast, memberID)
-	if err != nil || !held.Held {
-		return nil, err
-	}
-	return []dnd5eEvents.ConditionAddress{held.Info.Owner}, nil
-}
-
-// removalCollector records each effect removed from one member during an
-// entry.
-type removalCollector struct {
-	memberID string
-	names    *endedNames
-	facts    []dnd5eEvents.ConditionRemovedEvent
-	stop     func(context.Context) error
-}
-
-// collectRemovals opens the collector on the entry's own bus.
-//
-// The names of what the cast carries are read first, before anything ends: a
-// removal event carries no name, and the entry that knew it is gone by the time
-// the removal is told.
-func collectRemovals(
-	ctx context.Context, bus events.EventBus, cast *Participants, memberID string,
-) (*removalCollector, error) {
-	names, err := readEndedNames(cast)
-	if err != nil {
-		return nil, err
-	}
-	collector := &removalCollector{memberID: memberID, names: names}
-	id, err := dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(ctx,
-		func(_ context.Context, event dnd5eEvents.ConditionRemovedEvent) error {
-			if event.MemberID == collector.memberID {
-				collector.facts = append(collector.facts, event)
-			}
-			return nil
-		})
-	if err != nil {
-		return nil, fmt.Errorf("resolution: collect removals: %w", err)
-	}
-	collector.stop = func(inner context.Context) error { return bus.Unsubscribe(inner, id) }
-
-	return collector, nil
-}
-
-// endedOutside is every recorded removal that no ended hold accounts for — the
-// hold itself and the effects it stripped are the breaks' to report — as the
-// activation-result beat every removal in the stack uses.
-func (c *removalCollector) endedOutside(
-	holds []dnd5eEvents.ConcentrationEndedEvent, owners []dnd5eEvents.ConditionAddress,
-) ([]encounter.ActivationResult, error) {
-	owned := map[dnd5eEvents.ConditionAddress]bool{}
-	for _, hold := range holds {
-		for _, owner := range owners {
-			if owner.MemberID == hold.MaintainerID {
-				owned[owner] = true
-			}
-		}
-		for _, child := range hold.Removed {
-			owned[child] = true
-		}
-	}
-
-	var results []encounter.ActivationResult
-	var heard []dnd5eEvents.ConditionRemovedEvent
-	var addresses []dnd5eEvents.ConditionAddress
-	for _, fact := range c.facts {
-		if owned[fact.Address()] {
-			continue
-		}
-		heard = append(heard, fact)
-		addresses = append(addresses, fact.Address())
-	}
-	told := map[dnd5eEvents.ConditionAddress]bool{}
-	for _, address := range c.names.once(addresses) {
-		told[address] = true
-	}
-	for _, fact := range heard {
-		address := fact.Address()
-		if !told[address] {
-			continue
-		}
-		if _, err := core.ParseString(address.ConditionRef); err != nil {
-			return nil, fmt.Errorf("resolution: rest removed an unusable ref %q: %w", address.ConditionRef, err)
-		}
-		ref, name, err := c.names.identity(address)
-		if err != nil {
-			return nil, fmt.Errorf("resolution: rest removed %s from %q: %w", address.ConditionRef, address.MemberID, err)
-		}
-		results = append(results, encounter.ActivationResult{
-			Kind: encounter.ResultConditionRemoved,
-			Address: &encounter.ConditionAddress{
-				MemberID:     encounter.MemberID(address.MemberID),
-				ConditionKey: encounter.ConditionKey{ConditionRef: ref, SourceID: address.SourceID},
-			},
-			Name: name, Reason: fact.Reason,
-		})
-	}
-
-	return results, nil
 }
