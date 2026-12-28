@@ -62,17 +62,18 @@ func newLootSiteRun(t *testing.T, withTools bool) lootSiteRun {
 		alice.Inventory = []character.InventoryItemData{{Type: shared.EquipmentTypeTool, ID: "thieves-tools", Quantity: 1}}
 	}
 	run := lootSiteRun{chars: newFakeCharacters(alice), dice: &drawDice{}, live: &actCapture{}}
-	run.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: run.live, Seats: newFakeSeats(),
+	sessions := newFakeSessions()
+	run.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(run.live), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: run.dice, TurnDriver: session.Pass{}, Sessions: newFakeSessions(),
+		Dice: run.dice, TurnDriver: session.Pass{}, Sessions: sessions,
 		Encounters: newFakeEncounters(), Characters: run.chars,
 	})
 	require.NoError(t, err)
-	_, err = run.mgr.Launch(context.Background(), &session.LaunchInput{
+	_, err = hostLaunch(run.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: lootSiteKey, Dungeon: &dungeon, Party: []string{"alice"},
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, run.mgr, run.chars, sessions, "sess")
 	return run
 }
 
@@ -257,13 +258,13 @@ func TestCheckContentChecksARefRatherThanAnAuthoredBlock(t *testing.T) {
 	}
 	compiled, err := loadLootSite(source, names)
 	require.NoError(t, err)
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Empty(t, checked.Items, "rulebook grants do not carry authored blocks")
 
 	compiled, err = loadLootSite(strings.Replace(source, "dnd5e:weapons:longsword", "dnd5e:weapons:nosuch", 1), names)
 	require.NoError(t, err)
-	checked, err = session.CheckContent(&session.CheckContentInput{Dungeon: &compiled})
+	checked, err = session.CheckContent(&session.CheckContentInput{Dungeon: &compiled, World: worldWordsOf(&compiled)})
 	require.NoError(t, err)
 	require.Len(t, checked.Items, 1)
 	require.Equal(t, "dnd5e:weapons:nosuch", checked.Items[0].ItemID)

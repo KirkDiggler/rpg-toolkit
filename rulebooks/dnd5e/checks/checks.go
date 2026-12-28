@@ -81,6 +81,19 @@ type AbilityCheckInput struct {
 	// (watching and cheating in the same hand), seeded the same way and
 	// under the same rules as Granted.
 	Imposed []dnd5eEvents.CheckModifierSource
+
+	// Bonuses are flat bonuses the caller brings — a held status that
+	// answered the check directly rather than through the chain — each with
+	// its source. They join the chain's bonuses, the caller's first, as one
+	// sourced modifier component each, and appear in the result's
+	// BonusSources beside the chain's.
+	Bonuses []dnd5eEvents.CheckBonusSource
+
+	// AutoFail are the sources that make this check fail whatever it rolls.
+	// Non-empty fails the result; the d20 is still rolled and the calculation
+	// recorded unchanged. Each needs a ref, a name and an entity, or the check
+	// is refused before any die is rolled.
+	AutoFail []dnd5eEvents.RollSource
 }
 
 // AbilityCheckResult contains the outcome of an ability check.
@@ -105,6 +118,11 @@ type AbilityCheckResult struct {
 
 	// BonusSources contains the sources that added bonuses to this check
 	BonusSources []dnd5eEvents.CheckBonusSource
+
+	// AutoFailed are the sources that failed this check whatever it rolled,
+	// copied from the input's AutoFail. Non-empty means Success is false even
+	// when Total meets DC.
+	AutoFailed []dnd5eEvents.RollSource
 
 	// Calculation is the complete sourced arithmetic checked for this result:
 	// the d20 pool, the flat modifier, and one component per chain-granted
@@ -133,6 +151,7 @@ type AbilityCheckResult struct {
 //   - Natural 1 and natural 20 detection
 //   - Chain event modifiers (advantage, disadvantage, bonuses from conditions/features)
 //   - Situational advantage and disadvantage the caller brings (Granted, Imposed), meeting the chain's by the same rule
+//   - Flat bonuses and auto-fail sources the caller brings (Bonuses, AutoFail)
 //
 // EventBus and CheckerID are required — supplied, never defaulted, refused
 // loudly when absent. An ability check consults the chain, period: the day a
@@ -161,6 +180,9 @@ func MakeAbilityCheck(ctx context.Context, input *AbilityCheckInput) (*AbilityCh
 		return nil, err
 	}
 	if err := validateCalculationSource("modifier", input.ModifierSource); err != nil {
+		return nil, err
+	}
+	if err := validateNamedSources("auto-fail", input.AutoFail); err != nil {
 		return nil, err
 	}
 
@@ -208,6 +230,7 @@ func MakeAbilityCheck(ctx context.Context, input *AbilityCheckInput) (*AbilityCh
 	// the keep record can name them instead of a boolean losing them.
 	granted := checkRollSources(result.AdvantageSources)
 	imposed := checkRollSources(result.DisadvantageSources)
+	bonusSources = append(bonusSources, input.Bonuses...)
 	bonusSources = append(bonusSources, result.BonusSources...)
 
 	// ONE D20 ROLLER for the whole rulebook. This package used to carry its
@@ -247,14 +270,16 @@ func MakeAbilityCheck(ctx context.Context, input *AbilityCheckInput) (*AbilityCh
 		return nil, rpgerr.Wrap(err, "ability check calculation is invalid")
 	}
 
+	autoFailed := joinRollSources(input.AutoFail, nil)
 	return &AbilityCheckResult{
 		Roll:         roll,
 		Total:        calculation.Total,
 		DC:           input.DC,
-		Success:      calculation.Total >= input.DC,
+		Success:      len(autoFailed) == 0 && calculation.Total >= input.DC,
 		IsNat1:       roll == 1,
 		IsNat20:      roll == 20,
 		BonusSources: bonusSources,
+		AutoFailed:   autoFailed,
 		Calculation:  calculation,
 	}, nil
 }

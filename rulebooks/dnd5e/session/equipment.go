@@ -73,6 +73,9 @@ type equipmentSeam struct {
 	// data aliases this verb's session record, just as standingSeam does, so
 	// newly spawned or updated monster sheets are visible on the next consult.
 	data *SessionData
+
+	// facts is the standing seam's, for the verb's game ([equipmentSeam.statusGame]).
+	facts *sheetFactsMemo
 }
 
 // Equipment reports what each of the given members is holding.
@@ -173,5 +176,5 @@ func equipmentBeside(s standingSeam) equipmentSeam {
 	// Field by field, because the standing seam also carries the live
 	// encounter slot only the sheet seam reads; the kinds map and the
 	// session record are still shared, not copied.
-	return equipmentSeam{ctx: s.ctx, sheets: s.sheets, kinds: s.kinds, data: s.data}
+	return equipmentSeam{ctx: s.ctx, sheets: s.sheets, kinds: s.kinds, data: s.data, facts: s.facts}
 }

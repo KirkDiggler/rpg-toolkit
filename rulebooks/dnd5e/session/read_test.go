@@ -32,7 +32,7 @@ func (s *ReadTestSuite) SetupTest() {
 	s.sessions = newFakeSessions()
 	s.encounters = newFakeEncounters()
 	s.characters = testCharacters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
@@ -44,6 +44,7 @@ func (s *ReadTestSuite) SetupTest() {
 func (s *ReadTestSuite) startWith(world scene) {
 	stockAuthoredPlayers(world, s.characters)
 	launchScene(s.T(), s.mgr, world)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 }
 
 // hexWorld is a two-region hex field with a door, an occluder and a wall —

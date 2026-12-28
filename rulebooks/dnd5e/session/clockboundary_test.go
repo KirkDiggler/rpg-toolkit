@@ -5,11 +5,11 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,10 +17,10 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ClockBoundaryTestSuite is the acceptance for rpg-project#294, and every test in it
@@ -52,16 +52,16 @@ func TestClockBoundarySuite(t *testing.T) { suite.Run(t, new(ClockBoundaryTestSu
 func (s *ClockBoundaryTestSuite) SetupTest() { s.ctx = context.Background() }
 
 // fight wires a two-player turn clock with alice active, and gives alice
-// whatever conditions the test is about.
-func (s *ClockBoundaryTestSuite) fight(aliceConditions ...json.RawMessage) *session.Manager {
-	return s.fightAs(classes.Fighter, aliceConditions...)
+// whatever statuses the test is about.
+func (s *ClockBoundaryTestSuite) fight(aliceStatuses ...status.Data) *session.Manager {
+	return s.fightAs(classes.Fighter, aliceStatuses...)
 }
 
 // fightAs is fight with alice levelled in class: a class-scaled effect reads
 // its holder's levels in its own class off her level record at each use
 // (rpg-project#538), so a rage is held by a barbarian and a sneak attack by a
 // rogue, never by a fighter carrying a copied level.
-func (s *ClockBoundaryTestSuite) fightAs(class classes.Class, aliceConditions ...json.RawMessage) *session.Manager {
+func (s *ClockBoundaryTestSuite) fightAs(class classes.Class, aliceStatuses ...status.Data) *session.Manager {
 	alice := armedFighter("alice")
 	alice.ClassID = class
 	alice.Levels = syntheticLevels(class, 3)
@@ -70,18 +70,18 @@ func (s *ClockBoundaryTestSuite) fightAs(class classes.Class, aliceConditions ..
 	s.characters = newFakeCharacters(alice, armedFighter("bob"))
 
 	dice := &sequenceDice{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: dice, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
 	s.Require().NoError(err)
 
-	s.launchFight(mgr, dice, aliceConditions)
+	s.launchFight(mgr, dice, aliceStatuses)
 	return mgr
 }
 
 // launchFight launches the duel on a turn clock of alice, bob and a skeleton,
-// alice active, and only then gives alice the conditions the scene is about.
+// alice active, and only then gives alice the statuses the scene is about.
 //
 // The composition's participation census decides a fight by CONTACT sides,
 // and two armed players are one side: without a monster standing in the
@@ -94,19 +94,20 @@ func (s *ClockBoundaryTestSuite) fightAs(class classes.Class, aliceConditions ..
 // The fight forms at launch and rolls initiative there; the clock is then
 // authored over it, so those rolls come from a script of their own and the
 // scene's {15, 5} starts unspent, as it did when the duel was authored. The
-// conditions are written after launch because a launch long-rests every
+// statuses are written after launch because a launch long-rests every
 // party sheet first.
-func (s *ClockBoundaryTestSuite) launchFight(mgr *session.Manager, dice *sequenceDice, aliceConditions []json.RawMessage) {
+func (s *ClockBoundaryTestSuite) launchFight(mgr *session.Manager, dice *sequenceDice, aliceStatuses []status.Data) {
 	s.T().Helper()
 	dice.rolls = []int{10, 10, 10, 10, 10, 10}
 	sc := freeRoamDuelWorld()
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("skel-1", refs.Monsters.Skeleton().String(), 3, 1)}
 	launchScene(s.T(), mgr, sc)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	authorTurnClock(s.T(), s.encounters, testSession, []string{"alice", "bob", "skel-1"}, 0)
 	dice.rolls, dice.next = []int{15, 5}, 0
 
 	sheet := *s.characters.byID["alice"]
-	sheet.Conditions = aliceConditions
+	sheet.Statuses = append(slices.Clone(sheet.Statuses), aliceStatuses...)
 	s.characters.byID["alice"] = &sheet
 }
 
@@ -119,31 +120,41 @@ func (s *ClockBoundaryTestSuite) endTurn(mgr *session.Manager, member string) {
 	s.Require().NoError(err)
 }
 
-// storedConditions reads back what the repository actually holds — not what an
-// in-memory object thinks. A condition that expired but never reached disk
-// expires again next request, forever.
-func (s *ClockBoundaryTestSuite) storedConditions(id string) []json.RawMessage {
+// held is the status ref names on a member's sheet as the repository
+// actually holds it — not what an in-memory object thinks — or nil. A status
+// that expired but never reached disk expires again next request, forever.
+func (s *ClockBoundaryTestSuite) held(id, ref string) *status.Data {
 	s.T().Helper()
 	sheet, err := s.characters.GetCharacter(s.ctx, id)
 	s.Require().NoError(err)
 	s.Require().NotNil(sheet)
-	return sheet.Conditions
+	at := slices.IndexFunc(sheet.Statuses, func(held status.Data) bool { return held.ID == statusIDOf(ref) })
+	if at < 0 {
+		return nil
+	}
+	return &sheet.Statuses[at]
 }
 
-// held is the stored condition carrying ref on a member's sheet, or nil.
-func (s *ClockBoundaryTestSuite) held(id, ref string) json.RawMessage {
-	s.T().Helper()
-	return conditionByRef(s.T(), s.storedConditions(id), ref)
+// dodgingStatus is member taking the Dodge action: the dodging status, given
+// by them.
+func dodgingStatus(member string) status.Data {
+	return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Dodging().ID,
+		With: map[string]any{status.GiverHole: member}})[0]
 }
 
-func (s *ClockBoundaryTestSuite) raw(c interface {
-	ToJSON() (json.RawMessage, error)
-}) json.RawMessage {
-	s.T().Helper()
-	b, err := c.ToJSON()
-	s.Require().NoError(err)
-	return b
+// startedRage is member's rage as it starts: the raging status as the rage
+// gives it, holding the grace a rage is taken with (its first turn end is
+// not checked for combat activity).
+func startedRage(member string) status.Data {
+	raging := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Raging().ID,
+		With: map[string]any{status.GiverHole: member, "damage_bonus": 2}})[0]
+	raging.Marks = []string{rageGrace}
+	return raging
 }
+
+// sneakAttackOnce is the mark a used sneak attack leaves on its status until
+// the once-per resets.
+const sneakAttackOnce = "once sneak attack"
 
 // TestDodgeLapsesWhenItsOwnersTurnComesAround.
 //
@@ -154,15 +165,15 @@ func (s *ClockBoundaryTestSuite) raw(c interface {
 // alice dodges and ends her turn; bob ends his; the clock comes back to alice
 // and HER turn start is what removes it.
 func (s *ClockBoundaryTestSuite) TestDodgeLapsesWhenItsOwnersTurnComesAround() {
-	mgr := s.fight(s.raw(newDodging("alice")))
-	s.Require().NotNil(s.held("alice", refs.Conditions.Dodging().String()), "alice starts the fight dodging")
+	mgr := s.fight(dodgingStatus("alice"))
+	s.Require().NotNil(s.held("alice", refs.Statuses.Dodging().String()), "alice starts the fight dodging")
 
 	s.endTurn(mgr, "alice")
-	s.Require().NotNil(s.held("alice", refs.Conditions.Dodging().String()),
+	s.Require().NotNil(s.held("alice", refs.Statuses.Dodging().String()),
 		"and is STILL dodging through bob's turn — that is the whole rule")
 
 	s.endTurn(mgr, "bob")
-	s.Nil(s.held("alice", refs.Conditions.Dodging().String()),
+	s.Nil(s.held("alice", refs.Statuses.Dodging().String()),
 		"alice's own turn starting is what ends it")
 }
 
@@ -172,20 +183,15 @@ func (s *ClockBoundaryTestSuite) TestDodgeLapsesWhenItsOwnersTurnComesAround() {
 // condition, so this asserts on the STORED BLOB rather than on presence:
 // the condition is meant to survive, with its memory cleared.
 func (s *ClockBoundaryTestSuite) TestSneakAttackForgetsItsDiceWhenTheTurnEnds() {
-	mgr := s.fightAs(classes.Rogue, s.raw(&conditions.SneakAttackCondition{
-		CharacterID: "alice", UsedThisTurn: true,
-	}))
+	used := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.SneakAttack().ID})[0]
+	used.Marks = []string{sneakAttackOnce}
+	mgr := s.fightAs(classes.Rogue, used)
 
 	s.endTurn(mgr, "alice")
 
-	stored := s.held("alice", refs.Conditions.SneakAttack().String())
-	s.Require().NotNil(stored, "the condition survives; only its memory of this turn is cleared")
-
-	var blob struct {
-		Used bool `json:"used_this_turn"`
-	}
-	s.Require().NoError(json.Unmarshal(stored, &blob))
-	s.False(blob.Used, "a rogue sneak attacks once per TURN, not once per fight")
+	stored := s.held("alice", refs.Statuses.SneakAttack().String())
+	s.Require().NotNil(stored, "the status survives; only its memory of this turn is cleared")
+	s.NotContains(stored.Marks, sneakAttackOnce, "a rogue sneak attacks once per TURN, not once per fight")
 }
 
 // TestRageLapsesWhenTheBarbarianDidNothing.
@@ -207,12 +213,12 @@ func (s *ClockBoundaryTestSuite) TestSneakAttackForgetsItsDiceWhenTheTurnEnds() 
 // through resolution, the announcer seam, and the persisted sheet, not just
 // the condition's own unit test.
 func (s *ClockBoundaryTestSuite) TestRageLapsesWhenTheBarbarianDidNothing() {
-	mgr := s.fightAs(classes.Barbarian, s.raw(ragingForTest("alice")))
-	s.Require().NotNil(s.held("alice", refs.Conditions.Raging().String()), "alice starts raging")
+	mgr := s.fightAs(classes.Barbarian, startedRage("alice"))
+	s.Require().NotNil(s.held("alice", refs.Statuses.Raging().String()), "alice starts raging")
 
 	// Alice's own turn ends: graced, and anchored to the round the clock says.
 	s.endTurn(mgr, "alice")
-	s.Require().NotNil(s.held("alice", refs.Conditions.Raging().String()),
+	s.Require().NotNil(s.held("alice", refs.Statuses.Raging().String()),
 		"the turn a rage started is not checked — it survives its own activation turn ending")
 
 	// Round the order back to alice so she gets a SECOND turn end, this one
@@ -220,7 +226,7 @@ func (s *ClockBoundaryTestSuite) TestRageLapsesWhenTheBarbarianDidNothing() {
 	s.endTurn(mgr, "bob")
 	s.endTurn(mgr, "alice")
 
-	s.Nil(s.held("alice", refs.Conditions.Raging().String()),
+	s.Nil(s.held("alice", refs.Statuses.Raging().String()),
 		"a barbarian who neither swung nor was hit stops raging when their NEXT turn ends")
 }
 
@@ -242,18 +248,18 @@ func (s *ClockBoundaryTestSuite) TestRageLapsesWhenTheBarbarianDidNothing() {
 // That is the failure R1 exists to prevent, and this is what noticing it looks
 // like.
 func (s *ClockBoundaryTestSuite) TestOneAdvanceReachesEveryoneAndEachDecidesForItself() {
-	mgr := s.fight(s.raw(newDodging("alice")))
+	mgr := s.fight(dodgingStatus("alice"))
 
 	bob, err := s.characters.GetCharacter(s.ctx, "bob")
 	s.Require().NoError(err)
-	bob.Conditions = []json.RawMessage{s.raw(newDodging("bob"))}
+	bob.Statuses = append(bob.Statuses, dodgingStatus("bob"))
 	s.Require().NoError(s.characters.SaveCharacter(s.ctx, bob))
 
 	s.endTurn(mgr, "alice")
 
-	s.NotNil(s.held("alice", refs.Conditions.Dodging().String()),
+	s.NotNil(s.held("alice", refs.Statuses.Dodging().String()),
 		"alice's dodge survives her turn ENDING — dodging lapses at its owner's turn start")
-	s.Nil(s.held("bob", refs.Conditions.Dodging().String()),
+	s.Nil(s.held("bob", refs.Statuses.Dodging().String()),
 		"and bob's ends on the very same announcement, because his turn is the one that STARTED")
 }
 
@@ -393,16 +399,17 @@ func (s *ClockBoundaryTestSuite) TestASheetReturnedUnderTheWrongIDIsRefused() {
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
 	liar := &impersonatingCharacters{fakeCharacters: s.characters, always: armedFighter("bob")}
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{15, 5}}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: liar,
 	})
 	s.Require().NoError(err)
 
 	launchDuel(s.T(), mgr, s.encounters)
+	lookAgainLive(s.T(), mgr, liar.fakeCharacters, s.sessions, "sess")
 	// Written after launch: a launch long-rests every party sheet first.
 	alice := *s.characters.byID["alice"]
-	alice.Conditions = []json.RawMessage{s.raw(newDodging("alice"))}
+	alice.Statuses = append(slices.Clone(alice.Statuses), dodgingStatus("alice"))
 	s.characters.byID["alice"] = &alice
 
 	declaration := currentEndTurnID(s.T(), mgr, "sess", "alice")
@@ -434,7 +441,7 @@ func (s *ClockBoundaryTestSuite) enrage(id string) {
 	s.Require().NoError(err)
 	sheet.ClassID = classes.Barbarian
 	sheet.Levels = syntheticLevels(classes.Barbarian, 3)
-	sheet.Conditions = []json.RawMessage{s.raw(ragingForTest(id))}
+	sheet.Statuses = append(sheet.Statuses, startedRage(id))
 	s.Require().NoError(s.characters.SaveCharacter(s.ctx, sheet))
 }
 
@@ -452,12 +459,12 @@ func (s *ClockBoundaryTestSuite) enrage(id string) {
 // (rpg-project#319 Phase 6); the composition announcing the fight's end is the
 // only thing that raises the boundary now, which is what this test drives.
 func (s *ClockBoundaryTestSuite) TestRageEndsWhenTheFightDoes() {
-	mgr := s.fightAs(classes.Barbarian, s.raw(ragingForTest("alice")))
-	s.Require().NotNil(s.held("alice", refs.Conditions.Raging().String()), "alice starts the fight raging")
+	mgr := s.fightAs(classes.Barbarian, startedRage("alice"))
+	s.Require().NotNil(s.held("alice", refs.Statuses.Raging().String()), "alice starts the fight raging")
 
 	s.dissolve(mgr, "alice")
 
-	s.Nil(s.held("alice", refs.Conditions.Raging().String()),
+	s.Nil(s.held("alice", refs.Statuses.Raging().String()),
 		"the fight ending is what ends the rage — no turn ended in this test at all")
 }
 
@@ -474,11 +481,11 @@ func (s *ClockBoundaryTestSuite) TestRageEndsWhenTheFightDoes() {
 func (s *ClockBoundaryTestSuite) TestTheFightEndsForMembersTheCallerNeverNamed() {
 	mgr := s.fight()
 	s.enrage("bob")
-	s.Require().NotNil(s.held("bob", refs.Conditions.Raging().String()), "bob starts the fight raging")
+	s.Require().NotNil(s.held("bob", refs.Statuses.Raging().String()), "bob starts the fight raging")
 
 	s.dissolve(mgr, "alice")
 
-	s.Nil(s.held("bob", refs.Conditions.Raging().String()),
+	s.Nil(s.held("bob", refs.Statuses.Raging().String()),
 		"bob was in the fight and was never named — his rage ends with everyone else's")
 }
 
@@ -516,6 +523,6 @@ func (s *ClockBoundaryTestSuite) TestTheEconomyClearDoesNotUndoTheBoundary() {
 	after, err := s.characters.GetCharacter(s.ctx, "bob")
 	s.Require().NoError(err)
 	s.Nil(after.ActionEconomy, "leaving a fight puts the action economy out")
-	s.Nil(conditionByRef(s.T(), after.Conditions, refs.Conditions.Raging().String()),
+	s.False(slices.ContainsFunc(after.Statuses, func(held status.Data) bool { return held.ID == refs.Statuses.Raging().ID }),
 		"and the boundary's removal survived the write that came after it")
 }

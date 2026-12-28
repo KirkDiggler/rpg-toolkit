@@ -1,5 +1,5 @@
 <!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 1040" role="img" aria-label="The base machine Recipe drawn as boxes of real fields and types, with lines to the shapes it is assembled of, the Output stored inside a State, and the rulebook piece built on the Output.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 760" role="img" aria-label="The base machine Recipe drawn as boxes of real fields and types, with lines to the shapes it is assembled of and the Output stored inside a State.">
 <style>
 svg {
   --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
@@ -50,10 +50,6 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="bandn c2" x="30" y="550">2</text>
 <text class="bandt c2" x="50" y="550">THE OUTPUT</text>
 <text class="bandp" x="1230" y="550" text-anchor="end">mechanics/effects</text>
-<rect class="band b3" x="10" y="760" width="1240" height="260" rx="14"/>
-<text class="bandn c3" x="30" y="790">3</text>
-<text class="bandt c3" x="50" y="790">THE PIECE</text>
-<text class="bandp" x="1230" y="790" text-anchor="end">rulebooks/dnd5e/effects</text>
 <path class="e e1" d="M290 208 C320 208,320 84,343 84"/>
 <circle class="f1" cx="290" cy="208" r="3.2"/>
 <polygon class="f1" points="350,84 343,80 343,88"/>
@@ -81,15 +77,6 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <path class="e e2" d="M920 628 C955 628,955 584,983 584"/>
 <circle class="f2" cx="920" cy="628" r="3.2"/>
 <polygon class="f2" points="990,584 983,580 983,588"/>
-<path class="e e3 dash" d="M800 810 V693"/>
-<circle class="f3" cx="800" cy="810" r="3.2"/>
-<polygon class="f3" points="800,686 796,693 804,693"/>
-<text class="elab c3" x="812" y="752">an Output&#39;s four fields, plus Key and OnTerminal</text>
-<path class="e e3 dash" d="M160 810 V383"/>
-<circle class="f3" cx="160" cy="810" r="3.2"/>
-<polygon class="f3" points="160,376 156,383 164,383"/>
-<text class="elab c3" x="172" y="600">the rulebook plugs in</text>
-<text class="elab c3" x="172" y="615">its beats and facts</text>
 <path class="e en name" d="M680 168 H664 V50 H580 V63"/>
 <circle class="fn" cx="680" cy="168" r="3.2"/>
 <polygon class="fn" points="580,70 576,63 584,63"/>
@@ -200,27 +187,4 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="1002" y="652">ByClassLevel</text><text class="ft" x="1124" y="652">*ClassSteps</text>
 <line class="sep" x1="990" y1="658" x2="1230" y2="658"/>
 <text class="fn" x="1002" y="672">AbilityModifier</text><text class="ft" x="1124" y="672">*AbilityRef</text>
-<rect class="bx" x="680" y="810" width="240" height="156" rx="6"/>
-<path class="hd h3" d="M680 838 V816 a6 6 0 0 1 6 -6 H914 a6 6 0 0 1 6 6 V838 Z"/>
-<text class="ttl" x="692" y="829">effects.PartDeclaration</text>
-<text class="fn" x="692" y="852">Key</text><text class="ft" x="778" y="852">string</text>
-<line class="sep" x1="680" y1="858" x2="920" y2="858"/>
-<text class="fn" x="692" y="872">Kind</text><text class="ft" x="778" y="872">generic.KindName</text>
-<line class="sep" x1="680" y1="878" x2="920" y2="878"/>
-<text class="fn" x="692" y="892">Params</text><text class="ft" x="778" y="892">json.RawMessage</text>
-<line class="sep" x1="680" y1="898" x2="920" y2="898"/>
-<text class="fn" x="692" y="912">When</text><text class="ft t1" x="778" y="912">*machine.Guard</text>
-<line class="sep" x1="680" y1="918" x2="920" y2="918"/>
-<text class="fn" x="692" y="932">Amount</text><text class="ft t2" x="778" y="932">*generic.Amount</text>
-<line class="sep" x1="680" y1="938" x2="920" y2="938"/>
-<text class="fn" x="692" y="952">OnTerminal</text><text class="ft t2" x="778" y="952">generic.EndScope</text>
-<rect class="bx note" x="30" y="810" width="260" height="96" rx="6"/>
-<path class="hd h3" d="M30 838 V816 a6 6 0 0 1 6 -6 H284 a6 6 0 0 1 6 6 V838 Z"/>
-<text class="ttl note" x="42" y="829">machineVocabulary</text>
-<text class="fn" x="42" y="852">Beats</text><text class="ft" x="112" y="852">14: turn_end, rest, ...</text>
-<line class="sep" x1="30" y1="858" x2="290" y2="858"/>
-<text class="fn" x="42" y="872">Facts</text><text class="ft" x="112" y="872">14: action.melee, ...</text>
-<line class="sep" x1="30" y1="878" x2="290" y2="878"/>
-<text class="fn" x="42" y="892">Selector</text><text class="ft" x="112" y="892">holder</text>
-<circle class="flagc" cx="172" cy="640" r="8.5"/><text class="flagt" x="172" y="644">3</text>
 </svg>

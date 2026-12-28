@@ -22,15 +22,22 @@ import (
 type AtlasRegionsSuite struct {
 	suite.Suite
 
+	characters *fakeCharacters
+	sessions   *fakeSessions
+
 	mgr *session.Manager
 }
 
 func TestAtlasRegionsSuite(t *testing.T) { suite.Run(t, new(AtlasRegionsSuite)) }
 
 func (s *AtlasRegionsSuite) SetupTest() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
-		Characters: testCharacters(),
+	characters := testCharacters()
+	sessions := newFakeSessions()
+	s.characters = characters
+	s.sessions = sessions
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: newFakeEncounters(),
+		Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
@@ -79,6 +86,7 @@ func tomb(o encounter.Orientation) scene {
 func (s *AtlasRegionsSuite) started(world scene) *session.Atlas {
 	ctx := context.Background()
 	launchScene(s.T(), s.mgr, world)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	atlas, err := s.mgr.Atlas(ctx, &session.AtlasInput{Session: "sess", Member: "alice"})
 	s.Require().NoError(err)
 	return atlas
@@ -241,7 +249,7 @@ func (s *AtlasRegionsSuite) TestAtlasOfRefusesWhatLaunchRefuses() {
 	s.ErrorIs(err, session.ErrInvalidWorld, "a world that will not load is refused")
 	s.NotErrorIs(err, encounter.ErrNoField, "in this package's vocabulary, not the composition's")
 
-	_, err = s.mgr.Launch(ctx, sceneInput(broken))
+	_, err = hostLaunch(s.mgr, ctx, sceneInput(broken))
 	s.ErrorIs(err, session.ErrInvalidWorld, "and Launch refuses the same dungeon the same way")
 }
 
@@ -291,7 +299,7 @@ func (u untouchableStores) PublishActs(context.Context, []session.Act) error {
 // is the test that keeps it so from this side of the seam.
 func (s *AtlasRegionsSuite) TestAtlasOfTouchesNoStore() {
 	stores := untouchableStores{t: s.T()}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: stores, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stores), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: stores, Encounters: stores, Characters: stores,
 	})

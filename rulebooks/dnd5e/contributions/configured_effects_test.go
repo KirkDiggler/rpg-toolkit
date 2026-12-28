@@ -19,8 +19,8 @@ func TestConfiguredEffectFactsSuite(t *testing.T) { suite.Run(t, new(configuredE
 
 func configuredFrame() contributions.Frame {
 	f := validFrame()
-	held := contributions.HeldCondition{Ref: "dnd5e:conditions:linked_effects", SourceID: "recipient-use"}
-	f.Held = []contributions.MemberHeld{{Member: "goblin", Conditions: []contributions.HeldCondition{held}}}
+	held := contributions.HeldStatus{Ref: "dnd5e:conditions:linked_effects", SourceID: "recipient-use"}
+	f.Held = []contributions.MemberHeld{{Member: "goblin", Statuses: []contributions.HeldStatus{held}}}
 	f.HeldEffects = []contributions.HeldEffectDetail{{MemberID: "goblin", Held: held, ApplicationID: "use", DisplayName: "Reckless bite", OriginRef: core.Ref{Module: "example", Type: "items", ID: "sausage"}, OriginID: "sausage-1", Outputs: []contributions.ConfiguredOutput{}}}
 	return f
 }
@@ -42,7 +42,7 @@ func (s *configuredEffectFactsSuite) TestUnknownVersusKnownEmpty() {
 func (s *configuredEffectFactsSuite) TestRejectsMissingHoldingDuplicateDetailAndOutputIDs() {
 	for name, change := range map[string]func(*contributions.Frame){
 		"unknown holdings":     func(f *contributions.Frame) { f.Held = nil },
-		"known absent holding": func(f *contributions.Frame) { f.Held[0].Conditions = nil },
+		"known absent holding": func(f *contributions.Frame) { f.Held[0].Statuses = nil },
 		"foreign holder":       func(f *contributions.Frame) { f.HeldEffects[0].MemberID = "other" },
 		"wrong address":        func(f *contributions.Frame) { f.HeldEffects[0].Held.SourceID = "foreign" },
 		"duplicate detail":     func(f *contributions.Frame) { f.HeldEffects = append(f.HeldEffects, f.HeldEffects[0]) },
@@ -88,14 +88,14 @@ func (s *configuredEffectFactsSuite) TestCloneOwnsNestedOutputData() {
 	*out.Definition.Amount.Fixed = 99
 	out.Definition.Amount.ByClassLevel.Steps[1] = 99
 	clone.HeldEffects[0].OriginRef.ID = "changed"
-	clone.Held[0].Conditions[0].SourceID = "changed"
+	clone.Held[0].Statuses[0].SourceID = "changed"
 	original := f.HeldEffects[0].Outputs[0].Definition
 	s.Equal(`{"label":"original"}`, string(original.Params))
 	s.Equal(machine.StringScalar("dex"), original.When.All[0].Not.Fact.Value)
 	s.Equal(2, *original.Amount.Fixed)
 	s.Equal(2, original.Amount.ByClassLevel.Steps[1])
 	s.Equal("sausage", f.HeldEffects[0].OriginRef.ID)
-	s.Equal("recipient-use", f.Held[0].Conditions[0].SourceID)
+	s.Equal("recipient-use", f.Held[0].Statuses[0].SourceID)
 	direct := f.HeldEffects[0].Outputs[0].Clone()
 	direct.Definition.When.All[0].Not.Fact.Name = "changed"
 	s.Equal(machine.FactName("action.ability"), original.When.All[0].Not.Fact.Name)
@@ -103,8 +103,8 @@ func (s *configuredEffectFactsSuite) TestCloneOwnsNestedOutputData() {
 
 func (s *configuredEffectFactsSuite) TestLegacyHeldIdentityRemainsComparable() {
 	f := configuredFrame()
-	key := f.Held[0].Conditions[0]
-	seen := map[contributions.HeldCondition]bool{key: true}
+	key := f.Held[0].Statuses[0]
+	seen := map[contributions.HeldStatus]bool{key: true}
 	s.True(seen[f.HeldEffects[0].Held])
 	f.HeldEffects[0].DisplayName = "another observed name"
 	s.True(seen[f.HeldEffects[0].Held], "metadata is not membership identity")

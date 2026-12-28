@@ -4,9 +4,11 @@
 package session
 
 import (
+	"context"
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // sheetFactsMemo is one verb's sheet facts, each member's read at most once
@@ -48,11 +50,21 @@ import (
 // at every read ([sheetSeam.factsOf]).
 type sheetFactsMemo struct {
 	kept map[encounter.MemberID]encounter.SheetFacts
+
+	// games builds the verb's game ([Manager.statusesGame]); nil builds
+	// none, and the verb has no game.
+	games func(context.Context, *SessionData) (*status.Game, error)
+
+	// game is the verb's game of statuses, which a sheet's facts are read
+	// with: built by games at the first read ([standingSeam.statusGame]) and
+	// kept for the verb. Nil until then, and while statuses are not live.
+	game *status.Game
 }
 
-// newSheetFactsMemo returns an empty memo for one verb.
-func newSheetFactsMemo() *sheetFactsMemo {
-	return &sheetFactsMemo{kept: make(map[encounter.MemberID]encounter.SheetFacts)}
+// newSheetFactsMemo returns an empty memo for one verb, whose game games
+// builds (nil: no game).
+func newSheetFactsMemo(games func(context.Context, *SessionData) (*status.Game, error)) *sheetFactsMemo {
+	return &sheetFactsMemo{kept: make(map[encounter.MemberID]encounter.SheetFacts), games: games}
 }
 
 // read answers id's facts from the memo, or reads them with fresh and keeps

@@ -19,7 +19,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
@@ -156,10 +155,8 @@ func (s *CastSuite) TestACastAndTheReactThatAnswersItEachLoadOnce() {
 	cleric := healingWordCleric()
 	cleric.KnownSpells = append(cleric.KnownSpells, refs.Spells.GuidingBolt().String())
 	s.scene(cleric, 4, 18, 1, 1, 1, 1)
-	inspired, err := conditions.NewInspiredCondition("cleric", "bard", conditions.InspiredDie).ToJSON()
-	s.Require().NoError(err)
 	stored := s.characters.byID["cleric"]
-	stored.Conditions = append(stored.Conditions, inspired)
+	stored.Statuses = append(stored.Statuses, offeredDie("inspired")...)
 	loads := session.CountEncounterLoadsForTest(s.T())
 
 	row := s.castRow(spells.GuidingBolt)

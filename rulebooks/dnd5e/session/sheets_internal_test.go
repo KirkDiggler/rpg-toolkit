@@ -10,12 +10,10 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/npc"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -24,6 +22,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -69,12 +68,16 @@ func (s *SheetSeamSuite) SetupTest() {
 			"skel-1":   encounter.KindMonster,
 			"merchant": encounter.KindWorld,
 		},
+		facts: rulebookFacts(),
 	})
 }
 
-// sheetOf asks the seam for one member's facts, through the capability.
+// sheetOf asks the seam for one member's facts, through the capability, as
+// its own verb would: with a fresh facts memo, so a sheet changed between two
+// asks is read by the second.
 func (s *SheetSeamSuite) sheetOf(id encounter.MemberID) encounter.SheetFacts {
 	s.T().Helper()
+	s.seam.facts = rulebookFacts()
 	all, err := s.seam.Sheets([]encounter.MemberID{id})
 	s.Require().NoError(err)
 	facts, ok := all[id]
@@ -82,9 +85,11 @@ func (s *SheetSeamSuite) sheetOf(id encounter.MemberID) encounter.SheetFacts {
 	return facts
 }
 
-// sightOf asks the seam how far one member sees, in cells.
+// sightOf asks the seam how far one member sees, in cells, as its own verb
+// would (a fresh facts memo).
 func (s *SheetSeamSuite) sightOf(id encounter.MemberID) int {
 	s.T().Helper()
+	s.seam.facts = rulebookFacts()
 	all, err := s.seam.Sight([]encounter.MemberID{id})
 	s.Require().NoError(err)
 	cells, ok := all[id]
@@ -165,18 +170,43 @@ func (s *SheetSeamSuite) TestAMonsterIsAnsweredFromItsStatBlock() {
 	s.Equal(10, s.sheetOf("skel-1").SpeedFeet, "the stat block of this moment, not of the spawn")
 }
 
-// TestAMonsterSeesWhatItsStatBlockAuthors is slice 4's done-when: a monster
-// whose stat block authors darkvision sees that far; one that authors none
-// sees the stated default — the rulebook's, held on the stat block, not this
-// seam's.
-func (s *SheetSeamSuite) TestAMonsterSeesWhatItsStatBlockAuthors() {
-	s.data.NPCs[0].Senses.Darkvision = 0
-	s.Equal(encounter.CellsFromFeet(combat.DefaultSightFeet), s.sightOf("skel-1"),
-		"a stat block that authors no range sees the stated default")
+// naturalDarkness is a place's status no author's words can say: it
+// obscures sight as natural darkness ([status.VeilDarkness]), what
+// darkvision counters. It is joined to the game in the rules' own shape
+// ([status.Game.WithShapes]).
+const (
+	naturalDarkness      = "natural_darkness"
+	naturalDarknessShape = `{"again":"replace","effects":[{"name":"dark","on":["sight"],"do":[{"kind":"obscures","veil":"darkness"}]}]}`
+)
 
-	s.data.NPCs[0].Senses.Darkvision = 60
-	s.Equal(encounter.CellsFromFeet(60), s.sightOf("skel-1"),
-		"a stat block that authors darkvision sees that far")
+// TestAMonsterSeesWhatItsStatBlockAuthors is slice 4's done-when, now that
+// a sense is a held status (rpg-project#1932): the skeleton's stat block
+// lists darkvision 60, which it holds; darkvision narrows nothing, so it
+// sees the stated default range, and it sees 60 feet into a place of
+// natural darkness, as the rules read its statuses ([status.ReadVeils]).
+// The animated armor holds blindsight that is blind beyond 60 feet, so it
+// sees 60, read over its statuses even from its conditions.
+func (s *SheetSeamSuite) TestAMonsterSeesWhatItsStatBlockAuthors() {
+	held := map[string]bool{}
+	for _, d := range s.data.NPCs[0].Statuses {
+		held[d.ID] = true
+	}
+	s.Require().True(held[status.DarkvisionID], "control: the skeleton holds the darkvision its block lists")
+	s.Equal(encounter.CellsFromFeet(combat.DefaultSightFeet), s.sightOf("skel-1"),
+		"darkvision narrows nothing: the stated default range")
+
+	game, err := status.RulebookGame().WithShapes(map[string]json.RawMessage{naturalDarkness: json.RawMessage(naturalDarknessShape)})
+	s.Require().NoError(err)
+	s.seam.facts = newSheetFactsMemo(func(context.Context, *SessionData) (*status.Game, error) { return game, nil })
+	s.data.Places = map[string][]status.Data{"cellar": {{ID: naturalDarkness}}}
+	veils, err := s.seam.Veils([]encounter.MemberID{"skel-1", "alice"}, []string{"cellar"})
+	s.Require().NoError(err)
+	s.True(veils["cellar"].Veiled, "the cellar is dark")
+	s.Equal(map[encounter.MemberID]int{"skel-1": 60}, veils["cellar"].Feet,
+		"the skeleton sees 60 feet through the dark; the human sees none of it")
+
+	s.placeMonster("armor-1", refs.Monsters.AnimatedArmor().String())
+	s.Equal(encounter.CellsFromFeet(60), s.sightOf("armor-1"), "blind beyond 60 feet: it perceives 60")
 }
 
 // TestACharacterSeesWhatItsSheetStates: the race table states no range today,
@@ -231,7 +261,10 @@ func (s *SheetSeamSuite) TestAMemberTheVerbHoldsNoSheetForIsRefused() {
 // will not reconstitute is ErrBadCharacter for both questions — corrupt, not
 // absent, and not a default.
 func (s *SheetSeamSuite) TestAnUnreadableSheetIsRefusedAsCorrupt() {
-	s.chars.byID["alice"].Conditions = append(s.chars.byID["alice"].Conditions, []byte(`{"ref":"nonsense","x":`))
+	// raging given without the damage bonus its effect reads: a status the
+	// game knows but cannot load.
+	s.chars.byID["alice"].Statuses = append(s.chars.byID["alice"].Statuses,
+		status.Data{ID: refs.Statuses.Raging().ID, With: map[string]any{status.GiverHole: "alice"}})
 
 	_, err := s.seam.Sight([]encounter.MemberID{"alice"})
 	s.ErrorIs(err, ErrBadCharacter)
@@ -267,49 +300,35 @@ func (s *SheetSeamSuite) placeMonster(id, ref string) {
 
 // TestAGoblinMayDisengageAsABonusAction is the sheet half of rpg-toolkit#2032:
 // a goblin's stat block carries Nimble Escape, so its facts name the trait —
-// its ref, and the name the conditions registry renders for it — and the
-// composition can tell the story with both. A wolf carries no such trait, and
+// its status ref, and the status's title — and the composition can tell the
+// story with both. A wolf carries no such trait, and
 // a player's bonus actions are its own sheet's economy, so both answer zero.
 func (s *SheetSeamSuite) TestAGoblinMayDisengageAsABonusAction() {
 	s.placeMonster("gob-1", refs.Monsters.Goblin().String())
 	s.placeMonster("wolf-1", refs.Monsters.Wolf().String())
 
-	display, known := conditions.DisplayFor(*refs.MonsterTraits.NimbleEscape())
-	s.Require().True(known, "the trait has a registry descriptor")
-
 	s.Equal(encounter.ActivationIdentity{
-		Ref:  refs.MonsterTraits.NimbleEscape().String(),
-		Name: display.Name,
-	}, s.sheetOf("gob-1").BonusDisengage)
-	s.Equal("Nimble Escape", s.sheetOf("gob-1").BonusDisengage.Name,
-		"the descriptor's name, which is what the story says")
+		Ref:  status.RefOf(refs.Statuses.NimbleEscape().ID).String(),
+		Name: "Nimble Escape",
+	}, s.sheetOf("gob-1").BonusDisengage, "the status's title, which is what the story says")
 
 	s.Zero(s.sheetOf("wolf-1").BonusDisengage, "a wolf has no Nimble Escape")
 	s.Zero(s.sheetOf("skel-1").BonusDisengage, "nor does a skeleton")
 	s.Zero(s.sheetOf("alice").BonusDisengage, "a player's bonus actions are its own sheet's economy")
 }
 
-// TestAnUnreadableStatBlockIsRefusedNotAnsweredZero: a monster whose stored
-// conditions cannot be read is refused as corrupt. Answering zero would be a
-// goblin that silently forgot its trait.
+// TestAnUnreadableStatBlockIsRefusedNotAnsweredZero: a monster holding a
+// status that will not load is refused as corrupt. Answering zero would be a
+// goblin that silently forgot what holds it.
 func (s *SheetSeamSuite) TestAnUnreadableStatBlockIsRefusedNotAnsweredZero() {
 	s.placeMonster("gob-1", refs.Monsters.Goblin().String())
 	block := &s.data.NPCs[len(s.data.NPCs)-1]
-	block.Conditions = append([]json.RawMessage{json.RawMessage(`not json`)}, block.Conditions...)
+	block.Statuses = append(block.Statuses, status.Data{
+		ID: refs.Statuses.Raging().ID, With: map[string]any{status.GiverHole: "gob-1"},
+	})
 
 	_, err := s.seam.Sheets([]encounter.MemberID{"gob-1"})
 	s.ErrorIs(err, ErrBadNPC)
-}
-
-// TestATraitWithNoDescriptorIsRefusedNotTold: a trait the registry cannot
-// name is refused, rather than handed to the composition as a beat with no
-// name (which the composition would refuse as half-named anyway).
-func (s *SheetSeamSuite) TestATraitWithNoDescriptorIsRefusedNotTold() {
-	s.placeMonster("gob-1", refs.Monsters.Goblin().String())
-	block := &s.data.NPCs[len(s.data.NPCs)-1]
-
-	_, err := bonusDisengageOf(block, func(core.Ref) (string, bool) { return "", false })
-	s.ErrorIs(err, ErrUnknownContent)
 }
 
 // TestAPlayerHearsWithItsSheetsPassivePerception is the character half of

@@ -89,7 +89,7 @@ func (s *OpposedFightsSuite) openWith(
 		Capabilities: encounter.Capabilities{
 			Sight:         sight,
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        sheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

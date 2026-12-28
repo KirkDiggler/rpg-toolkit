@@ -186,15 +186,19 @@ func TestTheHoldingsWireNamesMatchTheContract(t *testing.T) {
 	})
 }
 
-// TestTheEffectRowWireNamesMatchTheContract pins the JSON names of the effect
-// rows rpg-project#520 added to Declaration and TargetCandidate — the proto's
-// own `effects`, `id`, `ref`, `name`, `description`, `state`, `reason`,
-// `participation` and `benefit` — and their enum values' bytes.
+// TestTheStatusPreviewRowWireNamesMatchTheContract pins the JSON names of
+// the status rows a declaration and its candidates carry (rpg-project#520,
+// session-plan P5) — `status_rows`, and on each row `id`, `holder`, `ref`,
+// `title`, `detail`, `state`, `does`, `to`, `participation`, `why`,
+// `from_kind` and `from_id` — and their enum values' bytes. The legacy
+// effect rows (`effects`, `held_effects`) are retired: no declaration or
+// candidate spends either key.
 //
-// `benefit` is OMITTED when empty: a row with no benefit line and a row whose
-// line is empty are the same fact. `effects` is omitted on a declaration that
-// carries none, because a repeated field has no presence to preserve.
-func TestTheEffectRowWireNamesMatchTheContract(t *testing.T) {
+// The words a row may lack (`detail`, `does`, `to`, `why`, the origin) are
+// OMITTED when empty: a row with no line and a row whose line is empty are
+// the same fact. `status_rows` is omitted on a declaration that carries
+// none, because a repeated field has no presence to preserve.
+func TestTheStatusPreviewRowWireNamesMatchTheContract(t *testing.T) {
 	keys := func(v any) map[string]json.RawMessage {
 		raw, err := json.Marshal(v)
 		require.NoError(t, err)
@@ -203,48 +207,52 @@ func TestTheEffectRowWireNamesMatchTheContract(t *testing.T) {
 		return out
 	}
 
-	row := keys(session.EffectRow{
-		ID: "dnd5e:conditions:raging", Ref: "dnd5e:conditions:raging", Name: "Raging",
-		Description: "what it does", State: session.EffectApplies, Reason: "why here",
-		Participation: session.ContributesNow, Benefit: "+2 damage",
+	row := keys(session.StatusPreviewRow{
+		ID: "alice:raging@rage-1:hits harder", Holder: "alice", Ref: "dnd5e:statuses:raging", Title: "Raging",
+		Detail: "what it is", State: session.EffectApplies, Does: "+2", To: "damage",
+		Participation: session.ContributesNow, Why: "why here", FromKind: "ref", FromID: "dnd5e:features:rage",
+		Giver: "alice",
 	})
-	require.Equal(t, `"dnd5e:conditions:raging"`, string(row["id"]))
-	require.Equal(t, `"dnd5e:conditions:raging"`, string(row["ref"]))
-	require.Equal(t, `"Raging"`, string(row["name"]))
-	require.Equal(t, `"what it does"`, string(row["description"]))
-	require.Equal(t, `"applies"`, string(row["state"]))
-	require.Equal(t, `"why here"`, string(row["reason"]))
-	require.Equal(t, `"contributes_now"`, string(row["participation"]))
-	require.Equal(t, `"+2 damage"`, string(row["benefit"]))
+	for key, want := range map[string]string{
+		"id": `"alice:raging@rage-1:hits harder"`, "holder": `"alice"`, "ref": `"dnd5e:statuses:raging"`,
+		"title": `"Raging"`, "detail": `"what it is"`, "state": `"applies"`, "does": `"+2"`, "to": `"damage"`,
+		"participation": `"contributes_now"`, "why": `"why here"`, "from_kind": `"ref"`, "from_id": `"dnd5e:features:rage"`,
+		"giver": `"alice"`,
+	} {
+		require.Equal(t, want, string(row[key]), key)
+	}
 
 	for state, want := range map[session.EffectState]string{
 		session.EffectApplies: `"applies"`, session.EffectDoesNotApply: `"does_not_apply"`,
-		session.EffectDepends: `"depends"`, session.EffectUnavailable: `"unavailable"`,
+		session.EffectDepends: `"depends"`, session.EffectNotBearing: `"not_bearing"`,
 	} {
-		require.Equal(t, want, string(keys(session.TargetEffect{ID: "x", State: state})["state"]))
+		require.Equal(t, want, string(keys(session.StatusPreviewRow{State: state})["state"]))
 	}
-	require.Equal(t, `"later_choice"`, string(keys(session.EffectRow{Participation: session.LaterChoice})["participation"]))
+	require.Equal(t, `"later_choice"`, string(keys(session.StatusPreviewRow{Participation: session.LaterChoice})["participation"]))
+	require.Equal(t, `"unknown"`, string(keys(session.StatusPreviewRow{Participation: session.ParticipationUnknown})["participation"]))
 
-	answer := keys(session.TargetEffect{ID: "sneak", State: session.EffectDepends, Reason: "needs a flank"})
-	require.Equal(t, `"sneak"`, string(answer["id"]))
-	require.Equal(t, `"needs a flank"`, string(answer["reason"]))
-	require.NotContains(t, answer, "benefit", "no benefit line spends no key")
-	require.NotContains(t, answer, "description", "a target answer never repeats the description")
+	bare := keys(session.StatusPreviewRow{ID: "x", State: session.EffectNotBearing, Participation: session.ContributesNow})
+	for _, key := range []string{"detail", "does", "to", "why", "from_kind", "from_id", "giver"} {
+		require.NotContains(t, bare, key, "an empty %s spends no key", key)
+	}
 
 	carried := keys(session.Declaration{
-		Effects:    []session.EffectRow{{ID: "a"}},
-		Candidates: []session.TargetCandidate{{Member: "g", Effects: []session.TargetEffect{{ID: "a"}}}},
+		StatusRows: []session.StatusPreviewRow{{ID: "a"}},
+		Candidates: []session.TargetCandidate{{Member: "g", StatusRows: []session.StatusPreviewRow{{ID: "a"}}}},
 	})
-	require.Contains(t, carried, "effects")
+	require.Contains(t, carried, "status_rows")
+	require.NotContains(t, carried, "effects", "the legacy rows are retired")
 	var candidates []map[string]json.RawMessage
 	require.NoError(t, json.Unmarshal(carried["candidates"], &candidates))
-	require.Contains(t, candidates[0], "effects")
+	require.Contains(t, candidates[0], "status_rows")
+	require.NotContains(t, candidates[0], "effects")
+	require.NotContains(t, candidates[0], "held_effects")
 
-	bare := keys(session.Declaration{Candidates: []session.TargetCandidate{{Member: "g"}}})
-	require.NotContains(t, bare, "effects", "a declaration with no rows spends no key")
+	bareDeclaration := keys(session.Declaration{Candidates: []session.TargetCandidate{{Member: "g"}}})
+	require.NotContains(t, bareDeclaration, "status_rows", "a declaration with no rows spends no key")
 	var bareCandidates []map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(bare["candidates"], &bareCandidates))
-	require.NotContains(t, bareCandidates[0], "effects", "nor does a candidate that answers as declared")
+	require.NoError(t, json.Unmarshal(bareDeclaration["candidates"], &bareCandidates))
+	require.NotContains(t, bareCandidates[0], "status_rows", "nor does a candidate that answers as declared")
 }
 
 // TestTheApproachWireNameMatchesTheContract pins TargetCandidate's

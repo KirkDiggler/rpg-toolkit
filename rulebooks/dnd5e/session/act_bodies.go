@@ -190,8 +190,15 @@ type ActivationResult struct {
 	// Ref and Name are the result's source identity (`result.ref`,
 	// `result.name`).
 	Ref, Name string
-	// SourceID is a condition's source entity (`result.source_id`).
-	SourceID string
+	// Giver is who gave a status result's status (`result.giver`): the
+	// entity it came from, a caster, a creature or the holder itself, as the
+	// rules report it; empty when the giving named nobody. Two copies of one
+	// status from two casters (two Banes) are told apart by it.
+	Giver string
+	// Link is the record a status result's status is held under
+	// (`result.link`, the status's link, "cast:<act>/application/0"):
+	// an opaque key naming the giving, never an entity and never parsed.
+	Link string
 	// Amount, Requested, Before, After are a healing's or a damage's numbers
 	// (`result.amount`, `requested`, `before`, `after`).
 	Amount, Requested, Before, After int
@@ -199,7 +206,7 @@ type ActivationResult struct {
 	Roll *Roll
 	// DamageType is a damage's type (`result.damage_type`).
 	DamageType string
-	// Detail is a condition's own detail (`result.detail`).
+	// Detail is a status's own detail (`result.detail`).
 	Detail string
 	// Description is a granted capacity (`result.description`).
 	Description string
@@ -211,8 +218,8 @@ type ActivationResult struct {
 	Stabilization *Stabilization
 }
 
-// ActivateAct is an activation: the activated beat and its results. A
-// removed condition is not a result here — it is a state entry under the
+// ActivateAct is an activation: the activated beat and its results. An
+// ended status is not a result here — it is a state entry under the
 // same act.
 type ActivateAct struct {
 	// By is who activated (activated `actor`).
@@ -482,9 +489,27 @@ type SneakAct struct {
 	Watcher Party
 	// Roll is the check (snuck `total`, `dc`, `beaten`, `calculation`).
 	Roll *Roll
+	// Dimmed is why the watcher noticed less well, when something did
+	// (snuck `dimmed`): a place's thin smoke shifting its passive score.
+	// Nil when nothing dimmed it.
+	Dimmed *Dimmed
 }
 
-// RestAct is a rest (rested). The concentrations and conditions the rest
+// Dimmed is why a noticing was harder (a snuck or discovery_checked
+// `dimmed`): what dimmed it, and what the rules made of it.
+type Dimmed struct {
+	// Source is the status that dimmed it, by its ref (`source`): a place's
+	// thin smoke.
+	Source string
+	// Disadvantage is whether the noticer's roll was made at disadvantage
+	// (`disadvantage`).
+	Disadvantage bool
+	// PassiveShift is what the noticer's passive score was shifted by
+	// (`passive_shift`); 0 for a rolled noticing.
+	PassiveShift int
+}
+
+// RestAct is a rest (rested). The concentrations and statuses the rest
 // ended are state entries under the same act.
 type RestAct struct {
 	// By is who rested (rested `member`).
@@ -576,9 +601,9 @@ const (
 	// StateConcentrationEnded is a concentration broken or let go
 	// (concentration_ended, and rested `concentration_ended`).
 	StateConcentrationEnded StateKind = "concentration_ended"
-	// StateConditionRemoved is a condition lifted (an activation-result of
-	// kind condition-removed, rested and exited `ended`, ended `ended`).
-	StateConditionRemoved StateKind = "condition_removed"
+	// StateStatusEnded is a held status ended (an activation-result of
+	// kind status-ended, rested and exited `ended`, ended `ended`).
+	StateStatusEnded StateKind = "status_ended"
 	// StateExperience is experience paid out (experience_gained).
 	StateExperience StateKind = "experience"
 	// StateMachine is a creature's machine entering a state (state,
@@ -602,12 +627,16 @@ type StanceTurn struct {
 	Cause string
 }
 
-// ConditionLifted is a removed condition's detail.
-type ConditionLifted struct {
-	// Ref and Name are the condition (`ref`, `name`).
+// StatusEnded is an ended held status's detail.
+type StatusEnded struct {
+	// Ref and Name are the status (`ref`, `name`).
 	Ref, Name string
-	// SourceID is its source entity (`source_id`).
-	SourceID string
+	// Giver is who gave the status that ended (`giver`), as
+	// [ActivationResult.Giver]; empty when the giving named nobody.
+	Giver string
+	// Link is the record it was held under (`link`), as
+	// [ActivationResult.Link]: opaque, never an entity.
+	Link string
 	// Reason is why it ended (`reason`).
 	Reason string
 }
@@ -623,7 +652,7 @@ type ConcentrationEnded struct {
 // StateChange is a change of standing, under the act that caused it.
 type StateChange struct {
 	// Party is who changed: the fallen (down `member`), the caster
-	// (`caster`), the condition's holder, the grant's source
+	// (`caster`), the status's holder, the grant's source
 	// (`experience.member`). A stance names no party.
 	Party Party
 	// Change is what changed.
@@ -634,8 +663,8 @@ type StateChange struct {
 	Stance *StanceTurn
 	// Concentration is set for StateConcentrationEnded.
 	Concentration *ConcentrationEnded
-	// Condition is set for StateConditionRemoved.
-	Condition *ConditionLifted
+	// Status is set for StateStatusEnded.
+	Status *StatusEnded
 	// Experience is set for StateExperience: each character's share
 	// (experience_gained `experience.grants`).
 	Experience []ExperienceGrant
@@ -762,6 +791,10 @@ type DiscoveryCheck struct {
 	Ability string
 	// Roll is the check (`total`, `beaten`, `calculation`).
 	Roll *Roll
+	// Dimmed is why the search noticed less well, when something did
+	// (`dimmed`): the hidden thing standing in thin smoke. Nil when nothing
+	// dimmed it.
+	Dimmed *Dimmed
 }
 
 // SecretRevealed is a concealment's contents, revealed to the observer
@@ -921,8 +954,8 @@ type FightDissolved struct {
 	Cause string
 }
 
-// Departure is a member leaving (exited). The conditions the departure
-// lifted are state entries.
+// Departure is a member leaving (exited). The statuses the departure
+// ended are state entries.
 type Departure struct {
 	// Member is who left (exited `member`).
 	Member Party

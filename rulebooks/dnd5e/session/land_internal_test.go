@@ -89,7 +89,7 @@ func (s *LandSuite) SetupTest() {
 		probe: s.probe,
 		saved: map[string]int{},
 	}
-	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&Config{Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{rolls: []int{10, 10, 10, 10, 10, 10}}, TurnDriver: Pass{},
 		Sessions: s.sessions, Encounters: &probedEncounters{strikeEncounters: s.encounters, probe: s.probe},
 		Characters: s.characters,
@@ -107,6 +107,7 @@ func (s *LandSuite) SetupTest() {
 	sc.Party = []sceneSeat{seatAt("fighter", 2, 0)}
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("goblin", refs.Monsters.Goblin().String(), 3, 0)}
 	launchScene(s.T(), mgr, sc)
+	onStatusesInternal(s.characters.byID, s.sessions, "sess")
 
 	s.scope, err = s.mgr.openForChange(ctx, "recheck", "sess")
 	s.Require().NoError(err)
@@ -158,53 +159,6 @@ func (s *LandSuite) TestCountWithoutAnApplicationRecordIsRefused() {
 	s.Empty(s.scope.enc.ToData().Lapses)
 }
 
-func (s *LandSuite) TestNextTurnWaitIsSkippedWhenTheInteractionAlsoEndsIt() {
-	ctx := context.Background()
-	const member, application = "fighter", "test:blink"
-	enc := s.scope.enc
-	_, err := enc.Dissolve(&encounter.DissolveInput{Member: member})
-	s.Require().NoError(err)
-	clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: member})
-	s.Require().NoError(err)
-	s.Require().Equal(encounter.ClockWorld, clock.Kind, "the missing record must reach the world-clock arm step")
-	// Use the rules' actual attachment, wait and removal. The landing sees
-	// only the final sheets: the same shape as a giving that ends after
-	// announcing a wait, before its output can be landed.
-	compiled, err := compileGrantedStatus(encounter.StatusGrant{ID: "blink",
-		Status: json.RawMessage(`{"name":"Blink","maintenance":[{"ends_on":"next turn"}],"again":"ignored"}`),
-	})
-	s.Require().NoError(err)
-	data, err := s.mgr.sheetsFor(s.scope).load(ctx, "holder", member)
-	s.Require().NoError(err)
-	given, err := resolution.GiveStatus(ctx, &resolution.GiveStatusInput{
-		Interaction: s.mgr.resolutionInput(ctx, s.scope, resolutionAsk{Live: enc,
-			Participants: []resolution.Participant{{Character: data}}}),
-		Member: member, Library: compiled.Library, StatusID: compiled.DefinitionID,
-		SourceID: member, Source: resolution.StatusSourceRef("blink"), ApplicationID: application,
-	})
-	s.Require().NoError(err)
-	s.Require().Len(given.Resolved.DirtyCharacters, 1, "Blink attached to the rules' sheet")
-	s.Require().Len(given.Resolved.NextTurnsAwaited, 1)
-	boundary, err := resolution.NewBoundary(&resolution.BoundaryInput{Crossed: []encounter.Boundary{
-		{Kind: encounter.CombatEnded, Subject: member, Round: 1},
-		{Kind: encounter.TurnStarted, Subject: member, Round: 2},
-	}})
-	s.Require().NoError(err)
-	out, err := resolution.Resolve(ctx, s.mgr.resolutionInput(ctx, s.scope, resolutionAsk{Live: enc, Machine: boundary,
-		Participants: []resolution.Participant{{Character: given.Resolved.DirtyCharacters[0]}}}))
-	s.Require().NoError(err)
-	s.Require().Equal(given.Resolved.NextTurnsAwaited, out.NextTurnsAwaited, "the interaction announced the wait")
-	result, ok := out.Outcome.(resolution.BoundaryOutcome)
-	s.Require().True(ok)
-	s.Require().Len(result.Ended, 1, "the interaction ended Blink after announcing its wait")
-	s.Require().Len(out.DirtyCharacters, 1)
-	s.Require().Empty(out.DirtyCharacters[0].Conditions)
-	_, err = s.mgr.land(ctx, s.scope, out, &landing{Live: enc})
-	s.Require().NoError(err)
-	s.Empty(out.NextTurnsAwaited, "the wait was consumed")
-	s.Empty(enc.ToData().Lapses, "no deadline for an application already gone")
-}
-
 func (s *LandSuite) countScaleFixture() resolution.StatusRoundCountChange {
 	const application = "test:ten-round-count"
 	s.Require().NoError(s.scope.enc.ArmStatusLapse(&encounter.ArmStatusLapseInput{
@@ -240,60 +194,41 @@ func (s *LandSuite) TestCountListIsConsumedAfterOneLanding() {
 	s.Equal(want, s.scope.enc.ToData().Lapses, "landing the same output again cannot halve five to two")
 }
 
-func (s *LandSuite) TestCountAtANonSiteOriginNamesTheDifferentRefusal() {
-	ctx := context.Background()
-	const member, application = "fighter", "test:non-site-origin"
-	// Have resolution store an addressed record with a spell's origin; the
-	// application id exists, but the origin cannot label a site's timer.
-	compiled, err := compileGrantedStatus(encounter.StatusGrant{ID: "fixture",
-		Status: json.RawMessage(`{"name":"Fixture","maintenance":[{"ends_on":"rest"}],"again":"ignored"}`),
-	})
-	s.Require().NoError(err)
-	data, err := s.mgr.sheetsFor(s.scope).load(ctx, "holder", member)
-	s.Require().NoError(err)
-	enc := s.scope.enc
-	given, err := resolution.GiveStatus(ctx, &resolution.GiveStatusInput{
-		Interaction: s.mgr.resolutionInput(ctx, s.scope, resolutionAsk{Live: enc,
-			Participants: []resolution.Participant{{Character: data}}}),
-		Member: member, Library: compiled.Library, StatusID: compiled.DefinitionID,
-		SourceID: member, Source: *refs.Spells.FogCloud(), ApplicationID: application,
-	})
-	s.Require().NoError(err)
-	l := &landing{Live: enc}
-	_, err = s.mgr.land(ctx, s.scope, given.Resolved, l)
-	s.Require().NoError(err)
-	out := &resolution.Output{StatusRoundCountChanges: []resolution.StatusRoundCountChange{{
-		Member: member, ApplicationID: application, CountName: "coffee", Rounds: 4,
-	}}}
-	_, err = s.mgr.land(ctx, s.scope, out, l)
-	s.ErrorContains(err, `status round count for "fighter", application "test:non-site-origin": record at that application address has no site status origin`)
-	s.Empty(enc.ToData().Lapses)
-}
-
 // TestScaleInBatchCannotWriteBackAnEndedBenefit hands the same grants a
 // state delivers to giveStatuses: the keeper gets a cup, then the receiver
 // gets an unrelated mark. The latter must read the sheet the lapse wrote.
 func (s *LandSuite) TestScaleInBatchCannotWriteBackAnEndedBenefit() {
 	ctx := context.Background()
 	const keeper, receiver = "goblin", "fighter"
+	drunk := json.RawMessage(`{"name":"Drunk","kept_by":"giver","changes":[{"disadvantage":"saves"}],` +
+		`"maintenance":[{"ends_on":"rest"},{"rounds_halve_when_given":"coffee"}],"again":"refused"}`)
+	const mark = `{"name":%q,"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
+	coffee, second := json.RawMessage(fmt.Sprintf(mark, "Coffee")), json.RawMessage(fmt.Sprintf(mark, "Second"))
+	// The three statuses are the world's, as a site writing them makes them.
+	s.mgr.worldStatuses = fixedWorldStatuses{"sess": {"drunk": drunk, "coffee": coffee, "second": second}}
+	s.scope.forgetGame()
+	byKeeper := encounter.StatusOrigin{Kind: encounter.StatusOriginMember, ID: keeper}
 	grant := encounter.GrantedStatus{Member: receiver, Grant: encounter.StatusGrant{
 		ID: "drunk", Until: &encounter.StatusUntil{Rounds: 1},
-		Status: json.RawMessage(`{"name":"Drunk","kept_by":"giver","changes":[{"disadvantage":"saves"}],` +
-			`"maintenance":[{"ends_on":"rest"},{"rounds_halve_when_given":"coffee"}],"again":"ignored"}`),
-	}}
+	}, From: byKeeper}
 	s.Require().NoError(s.mgr.giveStatuses(ctx, s.scope, keeper, []encounter.GrantedStatus{grant}))
 	holdings := func() map[string]string {
 		data, err := s.mgr.sheetsFor(s.scope).load(ctx, "receiver", receiver)
 		s.Require().NoError(err)
-		got, ok := heldFacts(data.Conditions)
+		copies, ok := statusCopies(data.Statuses)
 		s.Require().True(ok)
+		got := map[string]string{}
+		for _, held := range copies {
+			if held.id == "drunk" || held.id == "coffee" || held.id == "second" {
+				got[held.id] = held.giver
+			}
+		}
 		return got
 	}
 	s.Require().Contains(holdings(), "drunk")
-	const mark = `{"name":%q,"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
 	batch := []encounter.GrantedStatus{
-		{Member: keeper, Grant: encounter.StatusGrant{ID: "coffee", Status: json.RawMessage(fmt.Sprintf(mark, "Coffee")), Until: &encounter.StatusUntil{Rounds: 1}}},
-		{Member: receiver, Grant: encounter.StatusGrant{ID: "second", Status: json.RawMessage(fmt.Sprintf(mark, "Second"))}},
+		{Member: keeper, Grant: encounter.StatusGrant{ID: "coffee", Until: &encounter.StatusUntil{Rounds: 1}}, From: byKeeper},
+		{Member: receiver, Grant: encounter.StatusGrant{ID: "second"}, From: byKeeper},
 	}
 	s.Require().NoError(s.mgr.giveStatuses(ctx, s.scope, keeper, batch))
 	s.Equal(map[string]string{"second": keeper}, holdings(), "the next grant cannot resurrect the expired benefit")
@@ -306,12 +241,15 @@ func (s *LandSuite) TestScaleInBatchCannotWriteBackAnEndedBenefit() {
 		}
 		var body struct{ Result resultFields }
 		s.Require().NoError(json.Unmarshal(e.Payload, &body))
-		if body.Result.Kind == string(encounter.ResultConditionRemoved) && body.Result.Name == "Drunk" {
+		if body.Result.Kind == string(encounter.ResultStatusEnded) && body.Result.Name == "Drunk" {
 			reasons[body.Result.Target] = append(reasons[body.Result.Target], body.Result.Reason)
 		}
 	}
-	s.Equal(map[string][]string{receiver: {"given_coffee"}, keeper: {"given_coffee"}}, reasons,
-		"one ending of the benefit and one of the keeper's record, not a duplicate")
+	// On statuses the keeper's record is bookkeeping, no holding, and is not
+	// told; the benefit it kept is let go by it (status.ReasonLetGo), the
+	// courier's word for a kept giving its record ends.
+	s.Equal(map[string][]string{receiver: {"let_go"}}, reasons,
+		"one ending of the benefit, let go by the keeper's record, not a duplicate")
 }
 
 // poseOpen opens one window on the scope's ledger for a landing to answer.

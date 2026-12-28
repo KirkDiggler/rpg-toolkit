@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -68,19 +67,18 @@ func stopAtOneRules(t *testing.T, built tableplay.Game) tableplay.Game {
 	return built
 }
 
-// drunkStatus is the site's declared status and the line that gives it, spliced
-// into the table site: the table gives the status the site declares, never one
-// of its own.
+// drunkStatus is the world's status and the site's line that gives it: the
+// words into the world's list ([worldAt]), the line into the table site. The
+// table gives the world's status, never one of its own.
 var drunkStatus = []string{
-	"games:\n  ladys-favor:", `statuses:
+	worldAt, `statuses:
   drunk:
     name: Drunk
     changes:
       - disadvantage: attacks
     maintenance: [ { ends_on: rest } ]
-    again: ignored
-games:
-  ladys-favor:`,
+    again: refused
+`,
 	"      - id: hand-key\n", `      - id: drink-me
         say: Pour me a drink.
         success:
@@ -93,14 +91,13 @@ games:
 // markStatus is a status that is only a name and an end (placeholder): the mark.
 const markStatus = "tipsy" // (placeholder)
 
-// tipsyStatus is the site with the mark declared and a line that gives it.
+// tipsyStatus is the mark in the world's list and a site line that gives it.
 var tipsyStatus = []string{
-	"games:\n  ladys-favor:", `statuses:
+	worldAt, `statuses:
   tipsy:
     name: Tipsy
     maintenance: [ { ends_on: rest } ]
-games:
-  ladys-favor:`,
+`,
 	"      - id: hand-key\n", `      - id: drink-me
         say: Pour me a drink.
         success:
@@ -210,35 +207,11 @@ func (s *tableScene) useTheContest(seats contestSeats) {
 	}
 }
 
-// loadedStatusView is the names of the conditions a stored sheet's status view
-// shows, as the host reads it.
-func loadedStatusView(t *testing.T, chars *fakeCharacters, member string) ([]string, error) {
-	t.Helper()
-	stored, err := chars.GetCharacter(context.Background(), member)
-	if err != nil {
-		return nil, err
-	}
-	loaded, err := character.Load(context.Background(), stored)
-	if err != nil {
-		return nil, err
-	}
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	if err != nil {
-		return nil, err
-	}
-	names := make([]string, 0, len(view.View.Conditions))
-	for _, c := range view.View.Conditions {
-		names = append(names, c.Name)
-	}
-
-	return names, nil
-}
-
 // drunkStartsOver is the same site whose status says a second giving starts the
 // count over, which is TOLD: so a status given twice is visible in the record.
 func drunkStartsOver() []string {
 	site := append([]string(nil), drunkStatus...)
-	site[1] = strings.Replace(site[1], "again: ignored", "again: starts over", 1)
+	site[1] = strings.Replace(site[1], "again: refused", "again: starts over", 1)
 
 	return site
 }

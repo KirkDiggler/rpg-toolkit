@@ -107,12 +107,12 @@ func (s *MaterialChannelObservationSuite) TestUnknownAndMalformedTestimonyRefuse
 		s.False(ok, payload)
 	}
 	payload, err := EncodeSightTestimony(SightTestimony{State: LocationKnown, Position: spatial.Position{X: 1, Y: 2},
-		MaterialChannels: materialChannelsFixture(), Conditions: &ConditionSet{}})
+		MaterialChannels: materialChannelsFixture(), Statuses: &StatusSet{}})
 	s.Require().NoError(err)
 	public, err := deliveredSightPayload(payload)
 	s.Require().NoError(err)
 	decoded, ok := DecodeSightTestimony(public)
 	s.True(ok)
-	s.Nil(decoded.Conditions)
+	s.Nil(decoded.Statuses)
 	s.Equal(materialChannelsFixture(), decoded.MaterialChannels)
 }

@@ -17,6 +17,8 @@ import (
 type TurnTestSuite struct {
 	suite.Suite
 
+	characters *fakeCharacters
+
 	sessions   *fakeSessions
 	encounters *fakeEncounters
 	mgr        *session.Manager
@@ -29,8 +31,10 @@ func TestTurnSuite(t *testing.T) {
 func (s *TurnTestSuite) SetupTest() {
 	s.sessions = newFakeSessions()
 	s.encounters = newFakeEncounters()
-	s.mgr = managerOverRepos(s.T(), s.sessions, s.encounters)
+	s.characters = testCharacters()
+	s.mgr = managerOverStores(s.T(), s.sessions, s.encounters, s.characters)
 	launchScene(s.T(), s.mgr, ambushWorld())
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 }
 
 // fight walks alice into the ogre so there is a bubble to ask about, and
@@ -259,15 +263,17 @@ func (s *TurnTestSuite) TestAPointerPassDrivesThroughTheSameAsAValue() {
 	// scene stands alone, so it gets alice and the ogre with nobody else's
 	// "sess" session sharing the same encounter ID underneath it.
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := testCharacters()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: pointerPass{}, Sessions: sessions, Encounters: encounters,
-		Characters: testCharacters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 
 	ptr := ambushWorld()
 	ptr.Session = "ptr"
 	launchScene(s.T(), mgr, ptr)
+	lookAgainLive(s.T(), mgr, characters, sessions, ptr.Session)
 	_, err = mgr.Move(ctx, &session.MoveInput{
 		Session: "ptr", Member: "alice",
 		Path: ambushPath(),
@@ -290,9 +296,10 @@ func (s *TurnTestSuite) TestTheTurnEndingReachesClients() {
 	s.fight()
 
 	stream := &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := s.characters
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
-		Characters: testCharacters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 

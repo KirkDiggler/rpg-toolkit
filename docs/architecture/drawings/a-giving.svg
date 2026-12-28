@@ -1,5 +1,5 @@
 <!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 1070" role="img" aria-label="One giving links its keeper&#39;s record to receiver records, and a giver-kept status has one resolution request with an answer for each receiver.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 700" role="img" aria-label="A giving is an id and what fills its holes; Give refuses in words, and what is held is saved as Data, which Load gives again; a second giving does what the status&#39;s Again says.">
 <style>
 svg {
   --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
@@ -43,164 +43,82 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 </style>
 <rect class="bg" width="100%" height="100%"/>
 <rect class="band b1" x="10" y="20" width="1240" height="195" rx="14"/>
-<text class="bandt c1" x="30" y="50">ONE GIVING, TWO KINDS OF RECORD</text>
-<rect class="band b3" x="10" y="230" width="1240" height="230" rx="14"/>
-<text class="bandt c3" x="30" y="260">THE AUTHOR&#39;S STATUS, THE SESSION&#39;S ASK AND THE HOLDING ANSWER</text>
-<rect class="band b5" x="10" y="475" width="1240" height="212" rx="14"/>
-<text class="bandt c5" x="30" y="505">ONE RESOLUTION REQUEST, ONE ANSWER FOR EACH RECEIVER</text>
-<rect class="band b2" x="14" y="702" width="1232" height="350" rx="14"/>
-<text class="bandt c2" x="34" y="732">WHEN THE SAME GIVING IS ASKED FOR AGAIN</text>
-<path class="e e1" d="M330 148 C360 148,360 84,383 84"/>
-<circle class="f1" cx="330" cy="148" r="3.2"/>
+<text class="bandt c1" x="30" y="50">ONE GIVING</text>
+<text class="bandp" x="1230" y="50" text-anchor="end">rulebooks/dnd5e/status</text>
+<rect class="band b3" x="10" y="230" width="1240" height="210" rx="14"/>
+<text class="bandt c3" x="30" y="260">SAVED, AND GIVEN AGAIN AT LOAD</text>
+<rect class="band b2" x="14" y="455" width="1232" height="225" rx="14"/>
+<text class="bandt c2" x="34" y="485">WHEN THE SAME STATUS IS GIVEN AGAIN</text>
+<path class="e e1" d="M330 84 C360 84,360 84,383 84"/>
+<circle class="f1" cx="330" cy="84" r="3.2"/>
 <polygon class="f1" points="390,84 383,80 383,88"/>
-<path class="e e4" d="M355 294 C377.5 294,377.5 294,393 294"/>
-<circle class="f4" cx="355" cy="294" r="3.2"/>
-<polygon class="f4" points="400,294 393,290 393,298"/>
-<path class="e e3 dash" d="M1019 353 V343"/>
-<circle class="f3" cx="1019" cy="353" r="3.2"/>
-<polygon class="f3" points="1019,336 1015,343 1023,343"/>
-<text class="elab c3" x="1031" y="348">asks whether held</text>
-<path class="e e4" d="M333 539 C354 539,354 539,368 539"/>
-<circle class="f4" cx="333" cy="539" r="3.2"/>
-<polygon class="f4" points="375,539 368,535 368,543"/>
-<path class="e e3" d="M760 563 C782 563,782 539,797 539"/>
-<circle class="f3" cx="760" cy="563" r="3.2"/>
-<polygon class="f3" points="804,539 797,535 797,543"/>
-<path class="e e4" d="M921 766 C938 766,938 766,948 766"/>
-<circle class="f4" cx="921" cy="766" r="3.2"/>
-<polygon class="f4" points="955,766 948,762 948,770"/>
-<rect class="bx" x="30" y="70" width="300" height="116" rx="6"/>
+<path class="e e3" d="M330 294 C360 294,360 294,383 294"/>
+<circle class="f3" cx="330" cy="294" r="3.2"/>
+<polygon class="f3" points="390,294 383,290 383,298"/>
+<path class="e e3" d="M690 294 C720 294,720 294,743 294"/>
+<circle class="f3" cx="690" cy="294" r="3.2"/>
+<polygon class="f3" points="750,294 743,290 743,298"/>
+<path class="e e2" d="M330 519 C360 519,360 519,383 519"/>
+<circle class="f2" cx="330" cy="519" r="3.2"/>
+<polygon class="f2" points="390,519 383,515 383,523"/>
+<rect class="bx" x="30" y="70" width="300" height="76" rx="6"/>
 <path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H324 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="42" y="89">conditions.LinkedCondition</text>
-<text class="fn" x="42" y="112">member</text><text class="ft" x="142" y="112">string</text>
+<text class="ttl" x="42" y="89">status.GiveInput</text>
+<text class="fn" x="42" y="112">ID</text><text class="ft" x="122" y="112">string</text>
 <line class="sep" x1="30" y1="118" x2="330" y2="118"/>
-<text class="fn" x="42" y="132">application</text><text class="ft" x="142" y="132">string</text>
-<line class="sep" x1="30" y1="138" x2="330" y2="138"/>
-<text class="fn" x="42" y="152">role</text><text class="ft" x="142" y="152">LinkedRole</text>
-<line class="sep" x1="30" y1="158" x2="330" y2="158"/>
-<text class="fn" x="42" y="172">bindings</text><text class="ft" x="142" y="172">LinkedBindings</text>
-<rect class="bx" x="390" y="70" width="320" height="76" rx="6"/>
-<path class="hd h1" d="M390 98 V76 a6 6 0 0 1 6 -6 H704 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="402" y="89">conditions.LinkedRole string</text>
-<text class="fn" x="402" y="112">LinkedCoordinator</text><text class="ft" x="544" y="112">&#34;coordinator&#34;</text>
-<line class="sep" x1="390" y1="118" x2="710" y2="118"/>
-<text class="fn" x="402" y="132">LinkedRecipient</text><text class="ft" x="544" y="132">&#34;recipient&#34;</text>
-<rect class="bx note" x="770" y="70" width="460" height="116" rx="6"/>
-<path class="hd h1" d="M770 98 V76 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl note" x="782" y="89">Where the records sit</text>
-<text class="fn" x="782" y="112">Coordinator</text><text class="ft" x="902" y="112">one record; owns the shared lifetime</text>
-<line class="sep" x1="770" y1="118" x2="1230" y2="118"/>
-<text class="fn" x="782" y="132">Recipient</text><text class="ft" x="902" y="132">one record per receiver; local parts</text>
-<line class="sep" x1="770" y1="138" x2="1230" y2="138"/>
-<text class="fn" x="782" y="152">Ordinary</text><text class="ft" x="902" y="152">both on the receiver</text>
-<line class="sep" x1="770" y1="158" x2="1230" y2="158"/>
-<text class="fn" x="782" y="172">Kept by giver</text><text class="ft" x="902" y="172">coordinator on giver, benefits on receivers</text>
-<rect class="bx" x="30" y="280" width="325" height="116" rx="6"/>
-<path class="hd h3" d="M30 308 V286 a6 6 0 0 1 6 -6 H349 a6 6 0 0 1 6 6 V308 Z"/>
-<text class="ttl" x="42" y="299">status.CompileOutput</text>
-<text class="fn" x="42" y="322">KeptByGiver</text><text class="ft" x="150" y="322">bool</text>
-<line class="sep" x1="30" y1="328" x2="355" y2="328"/>
-<text class="fn" x="42" y="342">Again</text><text class="ft" x="150" y="342">Again</text>
-<line class="sep" x1="30" y1="348" x2="355" y2="348"/>
-<text class="fn" x="42" y="362">WhenGiven</text><text class="ft" x="150" y="362">[]WhenGivenAct</text>
-<line class="sep" x1="30" y1="368" x2="355" y2="368"/>
-<text class="fn" x="42" y="382">Library</text><text class="ft" x="150" y="382">json.RawMessage</text>
-<rect class="bx note" x="400" y="280" width="389" height="96" rx="6"/>
-<path class="hd h3" d="M400 308 V286 a6 6 0 0 1 6 -6 H783 a6 6 0 0 1 6 6 V308 Z"/>
-<text class="ttl note" x="412" y="299">giveStatusGroup / keptStatusApplicationID</text>
-<text class="fn" x="412" y="322">Kept status</text><text class="ft" x="512" y="322">ask once, even for one receiver</text>
-<line class="sep" x1="400" y1="328" x2="789" y2="328"/>
-<text class="fn" x="412" y="342">ID includes</text><text class="ft" x="512" y="342">session, status ID, giver</text>
-<line class="sep" x1="400" y1="348" x2="789" y2="348"/>
-<text class="fn" x="412" y="362">Save</text><text class="ft" x="512" y="362">land it before the next ask</text>
-<rect class="bx" x="829" y="280" width="401" height="56" rx="6"/>
-<path class="hd h3" d="M829 308 V286 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V308 Z"/>
-<text class="ttl" x="841" y="299">events.ConditionHoldingProvider</text>
-<text class="fn" x="841" y="322">IsHeldByHolder</text><text class="ft" x="996" y="322">() bool</text>
-<rect class="bx note" x="829" y="353" width="401" height="76" rx="6"/>
-<path class="hd h3" d="M829 381 V359 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V381 Z"/>
-<text class="ttl note" x="841" y="372">heldStatusIDs / heldFacts</text>
-<text class="fn" x="841" y="395">Recipient</text><text class="ft" x="946" y="395">counts as holding</text>
-<line class="sep" x1="829" y1="401" x2="1230" y2="401"/>
-<text class="fn" x="841" y="415">Coordinator</text><text class="ft" x="946" y="415">keeps; does not count as holding</text>
-<rect class="bx" x="30" y="525" width="303" height="136" rx="6"/>
-<path class="hd h5" d="M30 553 V531 a6 6 0 0 1 6 -6 H327 a6 6 0 0 1 6 6 V553 Z"/>
-<text class="ttl" x="42" y="544">resolution.GiveStatusInput</text>
-<text class="fn" x="42" y="567">Member</text><text class="ft" x="154" y="567">string</text>
-<line class="sep" x1="30" y1="573" x2="333" y2="573"/>
-<text class="fn" x="42" y="587">Members</text><text class="ft" x="154" y="587">[]string</text>
-<line class="sep" x1="30" y1="593" x2="333" y2="593"/>
-<text class="fn" x="42" y="607">SourceID</text><text class="ft" x="154" y="607">string</text>
-<line class="sep" x1="30" y1="613" x2="333" y2="613"/>
-<text class="fn" x="42" y="627">ApplicationID</text><text class="ft" x="154" y="627">string</text>
-<line class="sep" x1="30" y1="633" x2="333" y2="633"/>
-<text class="fn" x="42" y="647">Again</text><text class="ft" x="154" y="647">status.Again</text>
-<rect class="bx" x="375" y="525" width="385" height="96" rx="6"/>
-<path class="hd h5" d="M375 553 V531 a6 6 0 0 1 6 -6 H754 a6 6 0 0 1 6 6 V553 Z"/>
-<text class="ttl" x="387" y="544">resolution.GiveStatusOutput</text>
-<text class="fn" x="387" y="567">Receivers</text><text class="ft" x="490" y="567">[]GiveStatusReceiverOutcome</text>
-<line class="sep" x1="375" y1="573" x2="760" y2="573"/>
-<text class="fn" x="387" y="587">Effects</text><text class="ft" x="490" y="587">[]ImposedEffect</text>
-<line class="sep" x1="375" y1="593" x2="760" y2="593"/>
-<text class="fn" x="387" y="607">Resolved</text><text class="ft" x="490" y="607">*Output</text>
-<rect class="bx" x="804" y="525" width="426" height="136" rx="6"/>
-<path class="hd h5" d="M804 553 V531 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V553 Z"/>
-<text class="ttl" x="816" y="544">resolution.GiveStatusReceiverOutcome</text>
-<text class="fn" x="816" y="567">Member</text><text class="ft" x="975" y="567">string</text>
-<line class="sep" x1="804" y1="573" x2="1230" y2="573"/>
-<text class="fn" x="816" y="587">Address</text><text class="ft" x="975" y="587">dnd5eEvents.ConditionAddress</text>
-<line class="sep" x1="804" y1="593" x2="1230" y2="593"/>
-<text class="fn" x="816" y="607">AlreadyHeld</text><text class="ft" x="975" y="607">bool</text>
-<line class="sep" x1="804" y1="613" x2="1230" y2="613"/>
-<text class="fn" x="816" y="627">StartedOver</text><text class="ft" x="975" y="627">bool</text>
-<line class="sep" x1="804" y1="633" x2="1230" y2="633"/>
-<text class="fn" x="816" y="647">NotGivenGivingStands</text><text class="ft" x="975" y="647">bool</text>
-<rect class="bx" x="30" y="752" width="262" height="76" rx="6"/>
-<path class="hd h2" d="M30 780 V758 a6 6 0 0 1 6 -6 H286 a6 6 0 0 1 6 6 V780 Z"/>
-<text class="ttl" x="42" y="771">status.Again string</text>
-<text class="fn" x="42" y="794">AgainIgnored</text><text class="ft" x="166" y="794">&#34;ignored&#34;</text>
-<line class="sep" x1="30" y1="800" x2="292" y2="800"/>
-<text class="fn" x="42" y="814">AgainStartsOver</text><text class="ft" x="166" y="814">&#34;starts over&#34;</text>
-<rect class="bx note" x="313" y="752" width="273" height="96" rx="6"/>
-<path class="hd h2" d="M313 780 V758 a6 6 0 0 1 6 -6 H580 a6 6 0 0 1 6 6 V780 Z"/>
-<text class="ttl note" x="325" y="771">Leave the giving alone</text>
-<text class="fn" x="325" y="794">Holders</text><text class="ft" x="414" y="794">keep the giving</text>
-<line class="sep" x1="313" y1="800" x2="586" y2="800"/>
-<text class="fn" x="325" y="814">Newcomer</text><text class="ft" x="414" y="814">gets nothing</text>
-<line class="sep" x1="313" y1="820" x2="586" y2="820"/>
-<text class="fn" x="325" y="834">Timer</text><text class="ft" x="414" y="834">not reset</text>
-<rect class="bx note" x="606" y="752" width="315" height="116" rx="6"/>
-<path class="hd h2" d="M606 780 V758 a6 6 0 0 1 6 -6 H915 a6 6 0 0 1 6 6 V780 Z"/>
-<text class="ttl note" x="618" y="771">Give it again</text>
-<text class="fn" x="618" y="794">Same set</text><text class="ft" x="713" y="794">keeps records; gives again</text>
-<line class="sep" x1="606" y1="800" x2="921" y2="800"/>
-<text class="fn" x="618" y="814">Changed set</text><text class="ft" x="713" y="814">remakes for requested set</text>
-<line class="sep" x1="606" y1="820" x2="921" y2="820"/>
-<text class="fn" x="618" y="834">Left out</text><text class="ft" x="713" y="834">their record ends</text>
-<line class="sep" x1="606" y1="840" x2="921" y2="840"/>
-<text class="fn" x="618" y="854">Timer</text><text class="ft" x="713" y="854">arms again if specified</text>
-<rect class="bx" x="955" y="752" width="275" height="116" rx="6"/>
-<path class="hd h2" d="M955 780 V758 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V780 Z"/>
-<text class="ttl" x="967" y="771">encounter.ArmStatusLapseInput</text>
-<text class="fn" x="967" y="794">Member</text><text class="ft" x="1073" y="794">MemberID</text>
-<line class="sep" x1="955" y1="800" x2="1230" y2="800"/>
-<text class="fn" x="967" y="814">Status</text><text class="ft" x="1073" y="814">string</text>
-<line class="sep" x1="955" y1="820" x2="1230" y2="820"/>
-<text class="fn" x="967" y="834">Application</text><text class="ft" x="1073" y="834">string</text>
-<line class="sep" x1="955" y1="840" x2="1230" y2="840"/>
-<text class="fn" x="967" y="854">Rounds</text><text class="ft" x="1073" y="854">int</text>
-<rect class="bx note" x="30" y="900" width="1200" height="116" rx="6"/>
-<path class="hd h2" d="M30 928 V906 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V928 Z"/>
-<text class="ttl note" x="42" y="919">Recorded behavior, not chosen rules</text>
-<text class="fn" x="42" y="942">Two givers</text><text class="ft" x="184" y="942">two givings; max-hit-point bonuses add</text>
-<circle class="flagc" cx="1216" cy="938" r="8.5"/><text class="flagt" x="1216" y="942">1</text>
-<line class="sep" x1="30" y1="948" x2="1230" y2="948"/>
-<text class="fn" x="42" y="962">Changed set</text><text class="ft" x="184" y="962">the old record ends; hit points can drop to the unraised maximum</text>
-<circle class="flagc" cx="1216" cy="958" r="8.5"/><text class="flagt" x="1216" y="962">2</text>
-<line class="sep" x1="30" y1="968" x2="1230" y2="968"/>
-<text class="fn" x="42" y="982">State re-entry</text><text class="ft" x="184" y="982">adjacent due grants may group across entries when receivers do not overlap</text>
-<circle class="flagc" cx="1216" cy="978" r="8.5"/><text class="flagt" x="1216" y="982">3</text>
-<line class="sep" x1="30" y1="988" x2="1230" y2="988"/>
-<text class="fn" x="42" y="1002">Top-level words</text><text class="ft" x="184" y="1002">the loader has a list separate from the rules compiler</text>
-<circle class="flagc" cx="1216" cy="998" r="8.5"/><text class="flagt" x="1216" y="1002">4</text>
+<text class="fn" x="42" y="132">With</text><text class="ft" x="122" y="132">map[string]any</text>
+<rect class="bx" x="390" y="70" width="300" height="56" rx="6"/>
+<path class="hd h1" d="M390 98 V76 a6 6 0 0 1 6 -6 H684 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="402" y="89">status.GiveOutput</text>
+<text class="fn" x="402" y="112">Status</text><text class="ft" x="482" y="112">Status</text>
+<rect class="bx note" x="750" y="70" width="480" height="116" rx="6"/>
+<path class="hd h1" d="M750 98 V76 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl note" x="762" y="89">What Give refuses with</text>
+<text class="fn" x="762" y="112">ErrNotInGame</text><text class="ft" x="902" y="112">no status called that on the list</text>
+<line class="sep" x1="750" y1="118" x2="1230" y2="118"/>
+<text class="fn" x="762" y="132">ErrBroken</text><text class="ft" x="902" y="132">on the list, does not compile</text>
+<line class="sep" x1="750" y1="138" x2="1230" y2="138"/>
+<text class="fn" x="762" y="152">ErrNothingGiven</text><text class="ft" x="902" y="152">a hole only a giving fills</text>
+<line class="sep" x1="750" y1="158" x2="1230" y2="158"/>
+<text class="fn" x="762" y="172">ErrCannotRead</text><text class="ft" x="902" y="172">anything else, in its own words</text>
+<rect class="bx" x="30" y="280" width="300" height="136" rx="6"/>
+<path class="hd h3" d="M30 308 V286 a6 6 0 0 1 6 -6 H324 a6 6 0 0 1 6 6 V308 Z"/>
+<text class="ttl" x="42" y="299">status.Data</text>
+<text class="fn" x="42" y="322">ID</text><text class="ft" x="122" y="322">string</text>
+<line class="sep" x1="30" y1="328" x2="330" y2="328"/>
+<text class="fn" x="42" y="342">Link</text><text class="ft" x="122" y="342">string</text>
+<line class="sep" x1="30" y1="348" x2="330" y2="348"/>
+<text class="fn" x="42" y="362">With</text><text class="ft" x="122" y="362">map[string]any</text>
+<line class="sep" x1="30" y1="368" x2="330" y2="368"/>
+<text class="fn" x="42" y="382">Have</text><text class="ft" x="122" y="382">map[string]int</text>
+<line class="sep" x1="30" y1="388" x2="330" y2="388"/>
+<text class="fn" x="42" y="402">Marks</text><text class="ft" x="122" y="402">[]string</text>
+<rect class="bx" x="390" y="280" width="300" height="56" rx="6"/>
+<path class="hd h3" d="M390 308 V286 a6 6 0 0 1 6 -6 H684 a6 6 0 0 1 6 6 V308 Z"/>
+<text class="ttl" x="402" y="299">status.LoadInput</text>
+<text class="fn" x="402" y="322">Saved</text><text class="ft" x="482" y="322">Data</text>
+<rect class="bx" x="750" y="280" width="480" height="56" rx="6"/>
+<path class="hd h3" d="M750 308 V286 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V308 Z"/>
+<text class="ttl" x="762" y="299">status.LoadOutput</text>
+<text class="fn" x="762" y="322">Status</text><text class="ft" x="842" y="322">Status</text>
+<rect class="bx" x="30" y="505" width="300" height="116" rx="6"/>
+<path class="hd h2" d="M30 533 V511 a6 6 0 0 1 6 -6 H324 a6 6 0 0 1 6 6 V533 Z"/>
+<text class="ttl" x="42" y="524">status.Again string</text>
+<text class="fn" x="42" y="547">AgainRefused</text><text class="ft" x="182" y="547">&#34;refused&#34;</text>
+<line class="sep" x1="30" y1="553" x2="330" y2="553"/>
+<text class="fn" x="42" y="567">AgainStartsOver</text><text class="ft" x="182" y="567">&#34;starts over&#34;</text>
+<line class="sep" x1="30" y1="573" x2="330" y2="573"/>
+<text class="fn" x="42" y="587">AgainStacks</text><text class="ft" x="182" y="587">&#34;stacks&#34;</text>
+<line class="sep" x1="30" y1="593" x2="330" y2="593"/>
+<text class="fn" x="42" y="607">AgainOneApplies</text><text class="ft" x="182" y="607">&#34;one applies&#34;</text>
+<rect class="bx note" x="390" y="505" width="840" height="116" rx="6"/>
+<path class="hd h2" d="M390 533 V511 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V533 Z"/>
+<text class="ttl note" x="402" y="524">What a second giving does</text>
+<text class="fn" x="402" y="547">refused</text><text class="ft" x="512" y="547">refused in words before anything is paid (RefusesGiving)</text>
+<line class="sep" x1="390" y1="553" x2="1230" y2="553"/>
+<text class="fn" x="402" y="567">starts over</text><text class="ft" x="512" y="567">every copy held ends; it is given again</text>
+<line class="sep" x1="390" y1="573" x2="1230" y2="573"/>
+<text class="fn" x="402" y="587">stacks</text><text class="ft" x="512" y="587">held beside the first; both count</text>
+<line class="sep" x1="390" y1="593" x2="1230" y2="593"/>
+<text class="fn" x="402" y="607">one applies</text><text class="ft" x="512" y="607">held beside the first; only the first counts</text>
 </svg>

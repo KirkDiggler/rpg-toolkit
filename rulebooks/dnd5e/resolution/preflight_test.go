@@ -17,8 +17,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
@@ -33,7 +31,7 @@ func (s *PreflightTestSuite) SetupTest() { s.ctx = context.Background() }
 func TestPreflightSuite(t *testing.T) { suite.Run(t, new(PreflightTestSuite)) }
 
 func (s *PreflightTestSuite) hero(id string, conds ...json.RawMessage) *character.Data {
-	return &character.Data{
+	return savedWithConditions(s.T(), &character.Data{
 		ID: id, PlayerID: "player-1", Name: "Standre", Level: 1,
 		ClassID: classes.Barbarian, RaceID: races.Human,
 		AbilityScores: shared.AbilityScores{
@@ -41,15 +39,15 @@ func (s *PreflightTestSuite) hero(id string, conds ...json.RawMessage) *characte
 			abilities.INT: 10, abilities.WIS: 12, abilities.CHA: 8,
 		},
 		HitPoints: 14, MaxHitPoints: 14,
-		ProficiencyBonus: 2, Conditions: conds,
-	}
+		ProficiencyBonus: 2,
+	}, conds...)
 }
 
-func unreadable() json.RawMessage { return json.RawMessage(`{"ref":"nonsense","x":`) }
+func unreadable() json.RawMessage { return unreadableCondition() }
 
 // A clean cast reports nothing, which is the answer that lets a caller proceed.
 func (s *PreflightTestSuite) TestACleanCastRefusesNobody() {
-	out, err := Preflight(s.ctx, &PreflightInput{
+	out, err := Preflight(s.ctx, &PreflightInput{Game: rulebookGame(),
 		Participants: []Participant{{Character: s.hero("hero-1")}, {Character: s.hero("hero-2")}},
 		Roller:       refusingRoller{},
 	})
@@ -67,7 +65,7 @@ func (s *PreflightTestSuite) TestACleanCastRefusesNobody() {
 // pass that runs the whole cast reports both, and the good one in the middle
 // means neither shortcut can fake it.
 func (s *PreflightTestSuite) TestEveryRefusalIsCollected() {
-	out, err := Preflight(s.ctx, &PreflightInput{
+	out, err := Preflight(s.ctx, &PreflightInput{Game: rulebookGame(),
 		Participants: []Participant{
 			{Character: s.hero("aaa", unreadable())},
 			{Character: s.hero("mmm")},
@@ -86,7 +84,7 @@ func (s *PreflightTestSuite) TestEveryRefusalIsCollected() {
 // The report is in cast order whatever order the caller supplied, so two
 // preflights over the same data produce comparable reports.
 func (s *PreflightTestSuite) TestTheReportIsInCastOrder() {
-	out, err := Preflight(s.ctx, &PreflightInput{
+	out, err := Preflight(s.ctx, &PreflightInput{Game: rulebookGame(),
 		Participants: []Participant{
 			{Character: s.hero("zzz", unreadable())},
 			{Character: s.hero("aaa", unreadable())},
@@ -109,54 +107,18 @@ func (s *PreflightTestSuite) TestTheReportIsInCastOrder() {
 func (s *PreflightTestSuite) TestItRefusesWhatResolveWouldRefuse() {
 	record := s.hero("hero-1", unreadable())
 
-	out, err := Preflight(s.ctx, &PreflightInput{
+	out, err := Preflight(s.ctx, &PreflightInput{Game: rulebookGame(),
 		Participants: []Participant{{Character: record}},
 		Roller:       refusingRoller{},
 	})
 	s.Require().NoError(err)
 	s.Require().Len(out.Unreadable, 1, "the preflight says this cast cannot be stood up")
 
-	_, attachErr := attachAll(s.ctx, newSurface(events.NewEventBus()), &attachAllInput{
+	_, attachErr := attachAll(s.ctx, newSurface(events.NewEventBus()), &attachAllInput{Game: rulebookGame(),
 		Participants: []Participant{{Character: s.hero("hero-1", unreadable())}},
 		Roller:       refusingRoller{},
 	})
 	s.Require().Error(attachErr, "and the strict attach Resolve uses agrees")
-}
-
-// Nothing survives the pass, including the participants that attached fine on
-// the way to finding the ones that did not.
-func (s *PreflightTestSuite) TestNothingIsLeftOnTheBus() {
-	inner := events.NewEventBus()
-
-	raw, err := (&conditions.UnarmoredDefenseCondition{
-		MemberID: "hero-1", Type: conditions.UnarmoredDefenseBarbarian,
-	}).ToJSON()
-	s.Require().NoError(err)
-
-	out, err := preflightOn(s.ctx, &PreflightInput{
-		Participants: []Participant{
-			{Character: s.hero("hero-1", raw)},
-			{Character: s.hero("hero-2", unreadable())},
-		},
-		Roller: refusingRoller{},
-	}, newSurface(inner))
-	s.Require().NoError(err)
-	s.Require().Len(out.Unreadable, 1, "it reported before it tore down")
-
-	event := &combat.ACChainEvent{
-		CharacterID: "hero-1",
-		Breakdown:   &combat.ACBreakdown{Total: 0, Components: []combat.ACComponent{}},
-	}
-	chain := events.NewStagedChain[*combat.ACChainEvent](combat.ModifierStages)
-
-	modified, err := combat.ACChain.On(inner).PublishWithChain(s.ctx, event, chain)
-	s.Require().NoError(err)
-
-	folded, err := modified.Execute(s.ctx, event)
-	s.Require().NoError(err)
-
-	s.Require().Empty(folded.Breakdown.Components,
-		"the participant that DID attach was revoked too — a preflight leaves no subscribers behind")
 }
 
 // Registrations come out in participant order, which is R4: two preflights over
@@ -178,7 +140,7 @@ func (s *PreflightTestSuite) TestNothingIsLeftOnTheBus() {
 func (s *PreflightTestSuite) TestRegistrationsComeOutInParticipantOrder() {
 	surf := newSurface(events.NewEventBus())
 
-	_, err := preflightOn(s.ctx, &PreflightInput{
+	_, err := preflightOn(s.ctx, &PreflightInput{Game: rulebookGame(),
 		Participants: []Participant{
 			{Character: s.hero("zzz")}, {Character: s.hero("mmm")}, {Character: s.hero("aaa")},
 		},
@@ -221,7 +183,7 @@ func TestOrderingIsDecidedInOnePlace(t *testing.T) {
 // A missing roller is refused rather than defaulted// A missing roller is refused rather than defaulted: rolling on a real roller
 // here would spend randomness the interaction being predicted has not spent.
 func (s *PreflightTestSuite) TestAMissingRollerIsRefused() {
-	_, err := Preflight(s.ctx, &PreflightInput{
+	_, err := Preflight(s.ctx, &PreflightInput{Game: rulebookGame(),
 		Participants: []Participant{{Character: s.hero("hero-1")}},
 	})
 	s.Require().ErrorIs(err, ErrNoRoller)

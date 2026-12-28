@@ -5,18 +5,16 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -124,7 +122,7 @@ type informationFrameInput struct {
 	Observed         *encounter.ObservedContextOutput
 	Attack           *combatActions.AttackProfile
 	Target           string
-	ActorHeld        []contributions.HeldCondition
+	ActorHeld        []contributions.HeldStatus
 	ActorClassLevels contributions.ClassLevels
 }
 
@@ -190,19 +188,19 @@ func informationFrame(in *informationFrameInput) (*informationFrameOutput, error
 		frame.Target = contributions.Known(in.Target)
 	}
 	frame.Held = append(frame.Held, contributions.MemberHeld{
-		Member: observer, Conditions: append([]contributions.HeldCondition{}, in.ActorHeld...),
+		Member: observer, Statuses: append([]contributions.HeldStatus{}, in.ActorHeld...),
 	})
 	sighted := make(map[string]bool, len(in.Observed.Members))
 	for _, member := range in.Observed.Members {
 		sighted[string(member.ID)] = true
-		if member.Conditions == nil {
+		if member.Statuses == nil {
 			continue
 		}
-		held := make([]contributions.HeldCondition, 0, len(member.Conditions.Conditions))
-		for _, seen := range member.Conditions.Conditions {
-			held = append(held, contributions.HeldCondition{Ref: seen.ConditionRef, SourceID: seen.SourceID})
+		held := make([]contributions.HeldStatus, 0, len(member.Statuses.Statuses))
+		for _, seen := range member.Statuses.Statuses {
+			held = append(held, contributions.HeldStatus{Ref: seen.StatusRef, SourceID: seen.Link, Given: seen.Given})
 		}
-		frame.Held = append(frame.Held, contributions.MemberHeld{Member: string(member.ID), Conditions: held})
+		frame.Held = append(frame.Held, contributions.MemberHeld{Member: string(member.ID), Statuses: held})
 	}
 	for _, observed := range in.Observed.Pairs {
 		pair := contributions.PairFacts{
@@ -269,8 +267,8 @@ func authoritativeStance(cast gamectx.Cast, from, to string) contributions.Fact[
 // visibility cannot answer stays unknown, never false. The strike's sight
 // rule ([applySightAttackModifiers]) reads attacker→target and target→attacker
 // from here and asks visibility nothing itself. Held lists every participant with
-// a sheet, in the cast's order, each with its persisted conditions at their
-// own addresses ([conditions.ConditionAddressOf]); a participant with
+// a sheet, in the cast's order, each with its statuses at their own
+// addresses ([sheetHeld]); a participant with
 // nothing on its sheet is listed holding nothing, because the sheet is the
 // authority. The first caller is the Sanctuary step, after the attacker's own
 // ward has ended, so the frame the ward check, the attack chain and the
@@ -278,17 +276,10 @@ func authoritativeStance(cast gamectx.Cast, from, to string) contributions.Fact[
 // sheet's answer ([sheetClassLevels]), asked as the frame is built and never
 // stored on an effect (rpg-project#538).
 //
-// HeldEffects carries what the TARGET holds that bears on an attack against
-// it ([targetHeldEffects]): an effect the target holds changes the attacker's
-// roll, and the rules apply it only when the frame says so with authority. The
-// strike holds the cast, so the strike says it; the information frame keeps
-// the observer's own, possibly unknown, view.
-//
 // A resumed machine builds it afresh from current truth (S3); rows a client
 // saw are never consulted.
 //
-// Errors: no installed room, cast or visibility ([ErrBadWorld]), a target
-// whose stored conditions do not load or project ([ErrBadWorld]), an attacker
+// Errors: no installed room, cast or visibility ([ErrBadWorld]), an attacker
 // with no sheet in the cast ([ErrNoCombatant]), or a frame that fails
 // [contributions.Frame.Validate]. The caller gets a detached copy.
 func (m *strikeMachine) attackRollFrame(ctx context.Context) (contributions.Frame, error) {
@@ -345,10 +336,6 @@ func (m *strikeMachine) attackRollFrame(ctx context.Context) (contributions.Fram
 	if err != nil {
 		return contributions.Frame{}, fmt.Errorf("attack frame: %w", err)
 	}
-	details, err := targetHeldEffects(m.cast, m.in.TargetID)
-	if err != nil {
-		return contributions.Frame{}, fmt.Errorf("%w: attack frame: %w", ErrBadWorld, err)
-	}
 	frame := contributions.Frame{
 		Actor:            m.in.AttackerID,
 		ActorClassLevels: levels,
@@ -357,42 +344,11 @@ func (m *strikeMachine) attackRollFrame(ctx context.Context) (contributions.Fram
 		Pairs:            pairs,
 		Complete:         true,
 		Held:             held,
-		HeldEffects:      details,
 	}
 	if err := frame.Validate(); err != nil {
 		return contributions.Frame{}, fmt.Errorf("attack frame: %w", err)
 	}
 	m.rollFrame = &frame
-
-	return frame.Clone(), nil
-}
-
-// executionFrame is the strike's post-fold frame: the attack-roll frame with
-// Advantage settled to the fold's own effective answer — granted and not
-// imposed, the same reading the d20 was rolled under. It only ADDS that
-// knowledge; every other fact is the attack-roll frame's. The post-roll offers
-// and the damage fold read it (O5). Built once, on first use after the attack
-// chain has folded.
-//
-// That guarantee holds within one uninterrupted strike. A strike resumed after
-// a freeze rebuilds its attack-roll frame from current state (S3), so its
-// distances, stances and holdings may differ from the frame the attack chain
-// folded under before the freeze; only the frozen fold's Advantage carries
-// over.
-//
-// Errors: any error from [strikeMachine.attackRollFrame]. The caller gets a
-// detached copy.
-func (m *strikeMachine) executionFrame(ctx context.Context) (contributions.Frame, error) {
-	if m.frame != nil {
-		return m.frame.Clone(), nil
-	}
-	frame, err := m.attackRollFrame(ctx)
-	if err != nil {
-		return contributions.Frame{}, err
-	}
-	folded := m.outcome.Folded
-	frame.Action.Advantage = contributions.Known(len(folded.AdvantageSources) > 0 && len(folded.DisadvantageSources) == 0)
-	m.frame = &frame
 
 	return frame.Clone(), nil
 }
@@ -422,9 +378,9 @@ func sheetClassLevels(cast *Participants, id string) (contributions.ClassLevels,
 // reads as unknown.
 //
 // Each sheet is read through [sheetHeld], the one derivation every frame
-// uses, over the sheet's CURRENT record: a ward the strike has just ended is
-// gone, and the free reactions every combatant carries are there although
-// they are never stored.
+// uses, over the sheet's CURRENT holdings: the statuses the courier holds
+// for the member now ([courier.heldData]), so a ward the strike has just
+// ended is gone.
 //
 // Errors: a sheet whose record does not read ([sheetHeld]) — authoritative
 // state that cannot be read fails the strike rather than framing the member
@@ -432,84 +388,41 @@ func sheetClassLevels(cast *Participants, id string) (contributions.ClassLevels,
 func castHeld(cast *Participants, members []string) ([]contributions.MemberHeld, error) {
 	held := make([]contributions.MemberHeld, 0, len(members))
 	for _, id := range members {
-		var stored []json.RawMessage
-		if character, ok := cast.Character(id); ok {
-			data, err := character.ToData()
-			if err != nil {
-				return nil, fmt.Errorf("frame: %q: %w", id, err)
-			}
-			stored = data.Conditions
-		} else if monster, ok := cast.Monster(id); ok {
-			stored = monster.ToData().Conditions
-		} else {
+		_, character := cast.Character(id)
+		_, monster := cast.Monster(id)
+		if !character && !monster {
 			continue
 		}
-		conditions, err := sheetHeld(id, stored)
+		statuses, err := cast.courier.heldData(id)
+		if err != nil {
+			return nil, fmt.Errorf("frame: %q: %w", id, err)
+		}
+		statusesHeld, err := sheetHeld(id, statuses)
 		if err != nil {
 			return nil, err
 		}
-		held = append(held, contributions.MemberHeld{Member: id, Conditions: conditions})
+		held = append(held, contributions.MemberHeld{Member: id, Statuses: statusesHeld})
 	}
 	return held, nil
 }
 
-// targetHeldEffects is what the strike's target holds that bears on an attack
-// against it, as the rules' own reader projects it ([conditions.ProjectHeldEffects])
-// from the target's stored conditions. An effect the TARGET holds changes the
-// ATTACKER's roll, and the rules apply it only when the frame says, with
-// authority, what the target holds; the strike holds the cast, so the strike
-// says it. A target that holds nothing configured is the empty list (known
-// none); a target with no sheet in the cast is nil (unknown), as in [castHeld].
+// sheetHeld is what a member holds, as a frame carries it: its statuses,
+// in saved order, each a row at its address (its ref, its link as the
+// source) with what it was given with ([status.GivenKey]) as its Given,
+// the row a sighting of it carries, so two copies of one status (the
+// animated armor's poison and psychic immunity) are two holdings. It is
+// the one reader, so the information frame's actor entry, the execution
+// frames and a seam answering sightings agree on what a member holds.
 //
-// Errors: a stored condition that does not load, or that the rules' reader
-// refuses (an unknown ref, a duplicate address). Authoritative state that
-// cannot be read fails the strike rather than framing the target as holding
-// less.
-func targetHeldEffects(cast *Participants, target string) ([]contributions.HeldEffectDetail, error) {
-	var stored []json.RawMessage
-	if character, ok := cast.Character(target); ok {
-		data, err := character.ToData()
+// Errors: a status whose With [status.GivenKey] cannot write.
+func sheetHeld(member string, statuses []status.Data) ([]contributions.HeldStatus, error) {
+	held := make([]contributions.HeldStatus, 0, len(statuses))
+	for i, d := range statuses {
+		given, err := status.GivenKey(d.With)
 		if err != nil {
-			return nil, fmt.Errorf("frame: %q: %w", target, err)
+			return nil, fmt.Errorf("what %q holds: status %d (%s): %w", member, i, d.ID, err)
 		}
-		stored = data.Conditions
-	} else if monster, ok := cast.Monster(target); ok {
-		stored = monster.ToData().Conditions
-	} else {
-		return nil, nil
-	}
-	loaded := make([]dnd5eEvents.ConditionBehavior, 0, len(stored))
-	for index, blob := range stored {
-		condition, err := conditions.LoadJSON(blob)
-		if err != nil {
-			return nil, fmt.Errorf("what %q holds: stored condition %d does not load: %w", target, index, err)
-		}
-		loaded = append(loaded, condition)
-	}
-	projected, err := conditions.ProjectHeldEffects(&conditions.ProjectHeldEffectsInput{HolderID: target, Conditions: loaded})
-	if err != nil {
-		return nil, fmt.Errorf("what %q holds: %w", target, err)
-	}
-
-	return projected.Details, nil
-}
-
-// sheetHeld is what a member's record says it holds, as a frame carries it:
-// [conditions.HeldAddresses] — the stored conditions at their own addresses,
-// in stored order, plus the free reactions every combatant carries from
-// attach. It is the rulebook's own reader, so the information frame's actor
-// entry, the execution frames and a seam answering sightings agree on what a
-// member holds.
-//
-// Errors: a stored condition that does not load.
-func sheetHeld(member string, stored []json.RawMessage) ([]contributions.HeldCondition, error) {
-	addresses, err := conditions.HeldAddresses(member, stored)
-	if err != nil {
-		return nil, fmt.Errorf("what %q holds: %w", member, err)
-	}
-	held := make([]contributions.HeldCondition, 0, len(addresses))
-	for _, address := range addresses {
-		held = append(held, contributions.HeldCondition{Ref: address.ConditionRef, SourceID: address.SourceID})
+		held = append(held, contributions.HeldStatus{Ref: status.RefOf(d.ID).String(), SourceID: d.Link, Given: given})
 	}
 	return held, nil
 }

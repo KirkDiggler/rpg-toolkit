@@ -62,7 +62,7 @@ type walkGeometry struct {
 
 func (g walkGeometry) equal(other walkGeometry) bool {
 	return slices.Equal(g.doors, other.doors) && maps.Equal(g.placed, other.placed) &&
-		maps.Equal(g.opaque, other.opaque) && maps.Equal(g.areas, other.areas)
+		maps.Equal(g.opaque, other.opaque) && maps.EqualFunc(g.areas, other.areas, sameSightArea)
 }
 
 func (e *Encounter) walkGeometry() walkGeometry {

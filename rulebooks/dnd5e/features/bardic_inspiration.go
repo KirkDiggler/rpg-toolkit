@@ -12,22 +12,28 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
+
+// BardicInspirationName is what Bardic Inspiration's die is called wherever
+// a player is shown it.
+const BardicInspirationName = "Bardic Inspiration"
+
+// BardicInspirationDie is the die a level-1 bard's inspiration grants, the
+// inspired status's die.
+const BardicInspirationDie = "1d6"
 
 // BardicInspiration is the bard's level-1 feature: a bonus action that hands
 // an ally a die.
 //
 // # It grants across entities, and it is the second thing that does
 //
-// Help is the first (combatabilities/help.go): the ability publishes a
-// ConditionAppliedEvent naming a target OTHER than the activator, and the
-// recipient's own SheetKeeper is what applies it. This takes the same path,
-// which is why it needs no new machinery to put a condition on somebody else's
-// sheet.
+// Help is the first (combatabilities/help.go): the use returns a status given
+// to a target OTHER than the activator, and whoever holds the game's statuses
+// puts it on that creature. This takes the same path, which is why it needs
+// no new machinery to give somebody else a status.
 //
 // # What it does not do is decide whether the ally is reachable
 //
@@ -55,7 +61,7 @@ type BardicInspirationData struct {
 func NewBardicInspiration() *BardicInspiration {
 	return &BardicInspiration{
 		id:   refs.Features.BardicInspiration().ID,
-		name: conditions.InspiredName,
+		name: BardicInspirationName,
 	}
 }
 
@@ -96,14 +102,14 @@ func (b *BardicInspiration) Status(in *StatusInput) (*StatusOutput, error) {
 	}
 	name := b.name
 	if name == "" {
-		name = conditions.InspiredName
+		name = BardicInspirationName
 	}
 	return &StatusOutput{Status: &Status{
 		Ref:  *refs.Features.BardicInspiration(),
 		Name: name,
 		Resource: &ResourceStatus{
 			Key:     resources.Inspiration,
-			Name:    conditions.InspiredName,
+			Name:    BardicInspirationName,
 			Current: current,
 			Maximum: maximum,
 		},
@@ -129,51 +135,47 @@ func (b *BardicInspiration) CanActivate(_ context.Context, owner core.Entity, _ 
 	return nil
 }
 
-// Activate spends one use and publishes the die onto the ally's sheet.
-//
-// The order is spend-then-publish, and it is the order that fails safely: a
-// publish that errors leaves a use spent on a grant that did not land, which
-// the caller reports; a grant that landed with nothing spent would be a free
-// die nobody could find. The action slot is not touched here — the Character
-// consumes it around this call, as it does for every feature.
+// Activate is [BardicInspiration.ActivateGiving] with the giving dropped.
 func (b *BardicInspiration) Activate(ctx context.Context, owner core.Entity, input FeatureInput) error {
+	_, err := b.ActivateGiving(ctx, owner, input)
+	return err
+}
+
+// ActivateGiving spends one use and returns the inspired status giving
+// ([BardicInspiration.StatusGiven]) for the ally, for whoever holds statuses
+// to give. It publishes no condition.
+//
+// The order is spend-then-return: an error after the spend leaves a use
+// spent on a grant that did not land, which the caller reports; a grant with
+// nothing spent would be a free die. The action slot is not touched here:
+// the Character consumes it around this call, as it does for every feature.
+func (b *BardicInspiration) ActivateGiving(ctx context.Context, owner core.Entity, input FeatureInput) (*actions.EffectProfile, error) {
 	if err := b.CanActivate(ctx, owner, input); err != nil {
-		return err
+		return nil, err
 	}
 	if input.Bus == nil {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for bardic inspiration")
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for bardic inspiration")
 	}
-	if input.Target == nil {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "target ally required for bardic inspiration")
+	if input.TargetID == "" {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "target ally required for bardic inspiration")
 	}
-	if input.Target.GetID() == owner.GetID() {
+	if input.TargetID == owner.GetID() {
 		// RAW: "a creature other than yourself". Refused here as well as in
 		// the candidate universe above, because this is the one place that
 		// holds both identities at once and a self-grant that got this far
 		// would spend a use on nothing.
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "bardic inspiration cannot target yourself")
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "bardic inspiration cannot target yourself")
 	}
 
 	accessor, ok := owner.(coreResources.ResourceAccessor)
 	if !ok {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "owner does not implement ResourceAccessor")
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "owner does not implement ResourceAccessor")
 	}
 	if err := accessor.UseResource(resources.Inspiration, 1); err != nil {
-		return rpgerr.Wrapf(err, "failed to spend bardic inspiration")
+		return nil, rpgerr.Wrapf(err, "failed to spend bardic inspiration")
 	}
 
-	inspired := conditions.NewInspiredCondition(
-		input.Target.GetID(), owner.GetID(), conditions.InspiredDie,
-	)
-	if err := dnd5eEvents.ConditionAppliedTopic.On(input.Bus).Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    input.Target,
-		Source:    dnd5eEvents.ConditionSourceFeature,
-		Condition: inspired,
-	}); err != nil {
-		return rpgerr.Wrapf(err, "failed to publish inspired condition")
-	}
-
-	return nil
+	return given(b), nil
 }
 
 // ToJSON converts the feature to JSON for persistence.
@@ -198,7 +200,7 @@ func (b *BardicInspiration) loadJSON(data json.RawMessage) error {
 	}
 	b.name = stored.Name
 	if b.name == "" {
-		b.name = conditions.InspiredName
+		b.name = BardicInspirationName
 	}
 	return nil
 }

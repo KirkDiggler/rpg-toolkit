@@ -52,7 +52,7 @@ func (s *AffordSuite) fightScene(level int, rolls ...int) {
 func (s *AffordSuite) twoSkeletonFight() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter("alice"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{1, 1, 1}}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
@@ -70,6 +70,7 @@ func (s *AffordSuite) twoSkeletonFight() {
 			{Ref: skeleton, ID: "skeleton-2", MemberID: "skeleton-2", At: authoredOf(spatial.Position{X: 1, Y: 2})},
 		},
 	})
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	s.Require().NotEmpty(out.Formed, "two skeletons in plain sight of alice start a fight")
 }
 
@@ -290,13 +291,14 @@ func (s *AffordSuite) TestANewTurnRefillsWhatAffordSees() {
 func (s *AffordSuite) TestFreeRoamAffordsTheBarPricedInRounds() {
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	characters := testCharacters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: characters,
 	})
 	s.Require().NoError(err)
 
 	launchScene(s.T(), mgr, offsetWorld())
+	lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 
 	out, err := mgr.Afford(context.Background(), &session.AffordInput{Session: "sess", Member: "alice"})
 	s.Require().NoError(err)
@@ -438,7 +440,7 @@ func (s *AffordSuite) TestShortfallCarriesTheStructuredCurrency() {
 func (s *AffordSuite) TestNotYourTurnIsAnnouncedByAfford() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
 	})
@@ -454,6 +456,7 @@ func (s *AffordSuite) TestNotYourTurnIsAnnouncedByAfford() {
 	ctx := context.Background()
 	launched := launchScene(s.T(), mgr, sc)
 	s.Require().NotEmpty(launched.Formed)
+	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	out, err := mgr.Afford(ctx, &session.AffordInput{Session: "sess", Member: "bob"})
 	s.Require().NoError(err)

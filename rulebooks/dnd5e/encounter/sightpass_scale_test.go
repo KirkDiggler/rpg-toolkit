@@ -50,7 +50,7 @@ func keepEncounter(tb testing.TB, sight encounter.Sight) *encounter.Encounter {
 		Capabilities: encounter.Capabilities{
 			Sight:         sight,
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

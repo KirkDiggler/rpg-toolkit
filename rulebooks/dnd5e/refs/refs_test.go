@@ -25,25 +25,25 @@ func TestFeaturesNamespace(t *testing.T) {
 	})
 }
 
-func TestConditionsNamespace(t *testing.T) {
+func TestStatusesNamespace(t *testing.T) {
 	t.Run("Raging returns correct ref", func(t *testing.T) {
-		ref := refs.Conditions.Raging()
+		ref := refs.Statuses.Raging()
 		assert.Equal(t, core.Module("dnd5e"), ref.Module)
-		assert.Equal(t, core.Type("conditions"), ref.Type)
+		assert.Equal(t, core.Type("statuses"), ref.Type)
 		assert.Equal(t, core.ID("raging"), ref.ID)
 	})
 
 	t.Run("BrutalCritical returns correct ref", func(t *testing.T) {
-		ref := refs.Conditions.BrutalCritical()
+		ref := refs.Statuses.BrutalCritical()
 		assert.Equal(t, core.Module("dnd5e"), ref.Module)
-		assert.Equal(t, core.Type("conditions"), ref.Type)
+		assert.Equal(t, core.Type("statuses"), ref.Type)
 		assert.Equal(t, core.ID("brutal_critical"), ref.ID)
 	})
 
 	t.Run("UnarmoredDefense returns correct ref", func(t *testing.T) {
-		ref := refs.Conditions.UnarmoredDefense()
+		ref := refs.Statuses.UnarmoredDefense()
 		assert.Equal(t, core.Module("dnd5e"), ref.Module)
-		assert.Equal(t, core.Type("conditions"), ref.Type)
+		assert.Equal(t, core.Type("statuses"), ref.Type)
 		assert.Equal(t, core.ID("unarmored_defense"), ref.ID)
 	})
 }
@@ -81,7 +81,7 @@ func TestClassesNamespace(t *testing.T) {
 func TestModuleConstants(t *testing.T) {
 	assert.Equal(t, core.Module("dnd5e"), refs.Module)
 	assert.Equal(t, core.Type("features"), refs.TypeFeatures)
-	assert.Equal(t, core.Type("conditions"), refs.TypeConditions)
+	assert.Equal(t, core.Type("statuses"), refs.TypeStatuses)
 	assert.Equal(t, core.Type("classes"), refs.TypeClasses)
 	assert.Equal(t, core.Type("npcs"), refs.TypeNPCs)
 }
@@ -296,17 +296,17 @@ func TestFightingStyleConditions(t *testing.T) {
 		refFunc  func() *core.Ref
 		expected core.ID
 	}{
-		{"FightingStyleArchery", refs.Conditions.FightingStyleArchery,
+		{"FightingStyleArchery", refs.Statuses.FightingStyleArchery,
 			"fighting_style_archery"},
-		{"FightingStyleDefense", refs.Conditions.FightingStyleDefense,
+		{"FightingStyleDefense", refs.Statuses.FightingStyleDefense,
 			"fighting_style_defense"},
-		{"FightingStyleDueling", refs.Conditions.FightingStyleDueling,
+		{"FightingStyleDueling", refs.Statuses.FightingStyleDueling,
 			"fighting_style_dueling"},
-		{"FightingStyleGreatWeaponFighting", refs.Conditions.FightingStyleGreatWeaponFighting,
+		{"FightingStyleGreatWeaponFighting", refs.Statuses.FightingStyleGreatWeaponFighting,
 			"fighting_style_great_weapon_fighting"},
-		{"FightingStyleProtection", refs.Conditions.FightingStyleProtection,
+		{"FightingStyleProtection", refs.Statuses.FightingStyleProtection,
 			"fighting_style_protection"},
-		{"FightingStyleTwoWeaponFighting", refs.Conditions.FightingStyleTwoWeaponFighting,
+		{"FightingStyleTwoWeaponFighting", refs.Statuses.FightingStyleTwoWeaponFighting,
 			"fighting_style_two_weapon_fighting"},
 	}
 
@@ -314,7 +314,7 @@ func TestFightingStyleConditions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ref := tc.refFunc()
 			assert.Equal(t, core.Module("dnd5e"), ref.Module)
-			assert.Equal(t, core.Type("conditions"), ref.Type)
+			assert.Equal(t, core.Type("statuses"), ref.Type)
 			assert.Equal(t, tc.expected, ref.ID)
 		})
 	}
@@ -369,34 +369,23 @@ func TestSpellsNamespace(t *testing.T) {
 	}
 }
 
-func TestExpandedConditionsNamespace(t *testing.T) {
-	// Test new standard D&D 5e conditions
+func TestStandardConditionStatuses(t *testing.T) {
+	// The 5e conditions the rulebook plays as statuses
 	tests := []struct {
 		name     string
 		refFunc  func() *core.Ref
 		expected core.ID
 	}{
-		{"Blinded", refs.Conditions.Blinded, "blinded"},
-		{"Charmed", refs.Conditions.Charmed, "charmed"},
-		{"Deafened", refs.Conditions.Deafened, "deafened"},
-		{"Frightened", refs.Conditions.Frightened, "frightened"},
-		{"Grappled", refs.Conditions.Grappled, "grappled"},
-		{"Incapacitated", refs.Conditions.Incapacitated, "incapacitated"},
-		{"Invisible", refs.Conditions.Invisible, "invisible"},
-		{"Paralyzed", refs.Conditions.Paralyzed, "paralyzed"},
-		{"Petrified", refs.Conditions.Petrified, "petrified"},
-		{"Poisoned", refs.Conditions.Poisoned, "poisoned"},
-		{"Prone", refs.Conditions.Prone, "prone"},
-		{"Restrained", refs.Conditions.Restrained, "restrained"},
-		{"Stunned", refs.Conditions.Stunned, "stunned"},
-		{"Exhaustion", refs.Conditions.Exhaustion, "exhaustion"},
+		{"Blinded", refs.Statuses.Blinded, "blinded"},
+		{"Poisoned", refs.Statuses.Poisoned, "poisoned"},
+		{"Prone", refs.Statuses.Prone, "prone"},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ref := tc.refFunc()
 			assert.Equal(t, core.Module("dnd5e"), ref.Module)
-			assert.Equal(t, core.Type("conditions"), ref.Type)
+			assert.Equal(t, core.Type("statuses"), ref.Type)
 			assert.Equal(t, tc.expected, ref.ID)
 		})
 	}
@@ -428,9 +417,9 @@ func TestSingletonIdentity(t *testing.T) {
 		assert.Same(t, ref3, ref4, "Greataxe() should return the same pointer")
 	})
 
-	t.Run("Conditions return same pointer", func(t *testing.T) {
-		ref1 := refs.Conditions.Raging()
-		ref2 := refs.Conditions.Raging()
+	t.Run("Statuses return same pointer", func(t *testing.T) {
+		ref1 := refs.Statuses.Raging()
+		ref2 := refs.Statuses.Raging()
 		assert.Same(t, ref1, ref2, "Raging() should return the same pointer")
 	})
 
@@ -453,9 +442,9 @@ func TestSingletonIdentity(t *testing.T) {
 	})
 }
 
-func TestBanedConditionRefIsCanonicalSingleton(t *testing.T) {
-	assert.Same(t, refs.Conditions.Baned(), refs.Conditions.Baned())
-	assert.Equal(t, "dnd5e:conditions:baned", refs.Conditions.Baned().String())
+func TestBanedStatusRefIsCanonicalSingleton(t *testing.T) {
+	assert.Same(t, refs.Statuses.Baned(), refs.Statuses.Baned())
+	assert.Equal(t, "dnd5e:statuses:baned", refs.Statuses.Baned().String())
 }
 
 func TestDeathSaveActionRefIsCanonicalSingleton(t *testing.T) {

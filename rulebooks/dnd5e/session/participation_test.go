@@ -5,7 +5,6 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"testing"
@@ -15,7 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/customization"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -24,6 +22,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 type participationCharacterStore struct {
@@ -72,6 +71,7 @@ func TestParticipationMapsProviderFactsWithoutThresholds(t *testing.T) {
 			"dead": encounter.KindPlayer, "defeated": encounter.KindMonster,
 			"conscious": encounter.KindPlayer,
 		},
+		facts: rulebookFacts(),
 	}
 	ids := []encounter.MemberID{"dying", "stabilized", "dead", "defeated", "conscious"}
 
@@ -134,6 +134,7 @@ func TestParticipationRoutesAuthoredSheetlessMonsterByRosterKind(t *testing.T) {
 			"authored-monster": encounter.KindMonster,
 			"world-collision":  encounter.KindWorld,
 		},
+		facts: rulebookFacts(),
 	}
 
 	ids := []encounter.MemberID{"dying", "authored-monster", "world-collision"}
@@ -183,6 +184,7 @@ func TestParticipationRefusesAPlayerWithNoSheet(t *testing.T) {
 		kinds: map[string]encounter.MemberKind{
 			"dying": encounter.KindPlayer, "missing-player": encounter.KindPlayer,
 		},
+		facts: rulebookFacts(),
 	}
 
 	snapshot, err := seam.participation([]encounter.MemberID{"dying", "missing-player"})
@@ -206,6 +208,7 @@ func TestParticipationRefusesWrongPlayerRecordIDBeforeResolutionOrPolicy(t *test
 		kinds: map[string]encounter.MemberKind{
 			"dying": encounter.KindPlayer, "alice": encounter.KindPlayer,
 		},
+		facts: rulebookFacts(),
 	}
 
 	snapshot, err := seam.participation([]encounter.MemberID{"dying", "alice"})
@@ -248,6 +251,7 @@ func TestParticipationWorldNPCIdentityWinsBeforeCombatantLookup(t *testing.T) {
 			"character-collision": encounter.KindWorld,
 			"monster-collision":   encounter.KindWorld,
 		},
+		facts: rulebookFacts(),
 	}
 
 	ids := []encounter.MemberID{"dying", "character-collision", "monster-collision"}
@@ -287,6 +291,7 @@ func TestParticipationPartyDefeatUsesOnlyRequestedPlayers(t *testing.T) {
 		kinds: map[string]encounter.MemberKind{
 			"dying": encounter.KindPlayer, "upright-monster": encounter.KindMonster,
 		},
+		facts: rulebookFacts(),
 	}
 	assessment, err := seam.Assess([]encounter.MemberID{"dying", "upright-monster"})
 	require.NoError(t, err)
@@ -314,6 +319,7 @@ func TestParticipationResolutionFailuresUseSessionVocabulary(t *testing.T) {
 			},
 		}}),
 		kinds: map[string]encounter.MemberKind{"broken": encounter.KindPlayer},
+		facts: rulebookFacts(),
 	}
 	assessment, err := seam.Assess([]encounter.MemberID{"broken"})
 	require.Nil(t, assessment)
@@ -358,6 +364,7 @@ func TestParticipationRefusesMissingOrUnknownRosterKindBeforeStorage(t *testing.
 					asked: asked,
 				}),
 				kinds: tc.kinds,
+				facts: rulebookFacts(),
 			}
 			assessment, err := seam.Assess([]encounter.MemberID{"alice"})
 			require.Nil(t, assessment)
@@ -379,6 +386,7 @@ func TestParticipationRepositoryErrorsRemainReachable(t *testing.T) {
 	seam := standingSeam{
 		ctx: context.Background(), sheets: storeOf(participationCharacterStore{err: hostErr}),
 		kinds: map[string]encounter.MemberKind{"alice": encounter.KindPlayer},
+		facts: rulebookFacts(),
 	}
 	assessment, err := seam.Assess([]encounter.MemberID{"alice"})
 	require.Nil(t, assessment)
@@ -397,18 +405,10 @@ func dwarfCharacterRecord(id string, hp int) *character.Data {
 	}
 }
 
-// commandedBlob is what a landed Command leaves on a sheet, written through
-// the condition's own constructor so a change to the stored shape reaches this
-// test rather than passing it.
-func commandedBlob(t *testing.T, member, caster, word string) json.RawMessage {
-	t.Helper()
-	condition, err := conditions.NewCommandedCondition(
-		member, refs.Spells.Command().String(), caster, word, 1,
-	)
-	require.NoError(t, err)
-	raw, err := condition.ToJSON()
-	require.NoError(t, err)
-	return raw
+// commandedStatus is what a landed Command leaves on a sheet: the commanded
+// status, given by caster with its word.
+func commandedStatus(caster, word string) status.Data {
+	return status.Data{ID: refs.Statuses.Commanded().ID, With: map[string]any{status.GiverHole: caster, "word": word, "turn_ends": 1}}
 }
 
 // TestACommandedMemberIsDrivenWhoeverTheyAre is the seam's half of design
@@ -417,11 +417,10 @@ func commandedBlob(t *testing.T, member, caster, word string) json.RawMessage {
 // nobody is asked, the slot is kept, the driver answers.
 func TestACommandedMemberIsDrivenWhoeverTheyAre(t *testing.T) {
 	player := dwarfCharacterRecord("fighter", 10)
-	player.Conditions = []json.RawMessage{commandedBlob(t, "fighter", "bard", "flee")}
+	player.Statuses = append(player.Statuses, commandedStatus("bard", "flee"))
 	skeleton, err := instantiate("skeleton", "dnd5e:monsters:skeleton", nil, nil)
 	require.NoError(t, err)
-	skeleton.Conditions = append(skeleton.Conditions,
-		commandedBlob(t, "skeleton", "bard", "approach"))
+	skeleton.Statuses = append(skeleton.Statuses, commandedStatus("bard", "approach"))
 	free := dwarfCharacterRecord("wizard", 10)
 
 	seam := standingSeam{
@@ -434,6 +433,7 @@ func TestACommandedMemberIsDrivenWhoeverTheyAre(t *testing.T) {
 			"fighter": encounter.KindPlayer, "skeleton": encounter.KindMonster,
 			"wizard": encounter.KindPlayer,
 		},
+		facts: rulebookFacts(),
 	}
 
 	snapshot, err := seam.participation(
@@ -460,13 +460,13 @@ func TestACommandedMemberIsDrivenWhoeverTheyAre(t *testing.T) {
 func TestAMemberWhoIsNotUpIsNeverDriven(t *testing.T) {
 	dying := dwarfCharacterRecord("dying", 0)
 	dying.DeathSaveState = &saves.DeathSaveState{Successes: 1, Failures: 1}
-	dying.Conditions = []json.RawMessage{commandedBlob(t, "dying", "bard", "approach")}
+	dying.Statuses = append(dying.Statuses, commandedStatus("bard", "approach"))
 	stabilized := dwarfCharacterRecord("stabilized", 0)
 	stabilized.DeathSaveState = &saves.DeathSaveState{Successes: 3, Stabilized: true}
-	stabilized.Conditions = []json.RawMessage{commandedBlob(t, "stabilized", "bard", "grovel")}
+	stabilized.Statuses = append(stabilized.Statuses, commandedStatus("bard", "grovel"))
 	dead := dwarfCharacterRecord("dead", 0)
 	dead.DeathSaveState = &saves.DeathSaveState{Failures: 3, Dead: true}
-	dead.Conditions = []json.RawMessage{commandedBlob(t, "dead", "bard", "grovel")}
+	dead.Statuses = append(dead.Statuses, commandedStatus("bard", "grovel"))
 
 	seam := standingSeam{
 		ctx: context.Background(),
@@ -477,6 +477,7 @@ func TestAMemberWhoIsNotUpIsNeverDriven(t *testing.T) {
 			"dying": encounter.KindPlayer, "stabilized": encounter.KindPlayer,
 			"dead": encounter.KindPlayer,
 		},
+		facts: rulebookFacts(),
 	}
 
 	snapshot, err := seam.participation(
@@ -493,20 +494,15 @@ func TestAMemberWhoIsNotUpIsNeverDriven(t *testing.T) {
 // TestAnUnreadableConditionIsNotACompulsion pins the ruling this module
 // already made twice, against the plan, which asked for an error here.
 //
-// The character loader drops a condition it cannot parse and logs a warning;
-// an unreadable sheet refuses that member's OFFERS and not the whole read. So
-// bytes nobody can parse are not on the sheet, are never attached, and compel
-// nobody — and this function must not be stricter about the record than the
-// loader that produced it. A blob that does parse and is some other condition
-// is the same answer by the same path, which is why both are asserted here.
+// A status the game does not know loads inert (the operator's ruling): it is
+// on the sheet and changes nothing, so it compels nobody, and this function
+// must not be stricter about the record than the loader. A real compulsion
+// beside it is still found, which is why both are asserted here.
 func TestAnUnreadableConditionIsNotACompulsion(t *testing.T) {
 	broken := dwarfCharacterRecord("broken", 10)
-	broken.Conditions = []json.RawMessage{json.RawMessage(`{"ref":`)}
+	broken.Statuses = []status.Data{{ID: "no-such-status"}}
 	commanded := dwarfCharacterRecord("commanded", 10)
-	commanded.Conditions = []json.RawMessage{
-		json.RawMessage(`{"ref":`),
-		commandedBlob(t, "commanded", "bard", "flee"),
-	}
+	commanded.Statuses = []status.Data{{ID: "no-such-status"}, commandedStatus("bard", "flee")}
 
 	seam := standingSeam{
 		ctx: context.Background(),
@@ -516,10 +512,11 @@ func TestAnUnreadableConditionIsNotACompulsion(t *testing.T) {
 		kinds: map[string]encounter.MemberKind{
 			"broken": encounter.KindPlayer, "commanded": encounter.KindPlayer,
 		},
+		facts: rulebookFacts(),
 	}
 
 	snapshot, err := seam.participation([]encounter.MemberID{"broken", "commanded"})
-	require.NoError(t, err, "a byte the loader already threw away does not stop a fight")
+	require.NoError(t, err, "a status the game does not know does not stop a fight")
 	require.Equal(t, []encounter.MemberParticipation{
 		{Member: "broken", Contact: true, Conscious: true, Turn: encounter.TurnParticipationWait},
 		{Member: "commanded", Contact: true, Conscious: true, Turn: encounter.TurnParticipationDriven},
@@ -533,9 +530,7 @@ func TestAnUnreadableConditionIsNotACompulsion(t *testing.T) {
 // "has conditions at all".
 func TestAnUncommandedSheetIsUntouched(t *testing.T) {
 	raging := dwarfCharacterRecord("fighter", 10)
-	raw, err := newDodging("fighter").ToJSON()
-	require.NoError(t, err)
-	raging.Conditions = []json.RawMessage{raw}
+	raging.Statuses = append(raging.Statuses, status.Data{ID: refs.Statuses.Dodging().ID})
 
 	seam := standingSeam{
 		ctx: context.Background(),
@@ -543,6 +538,7 @@ func TestAnUncommandedSheetIsUntouched(t *testing.T) {
 			"fighter": raging,
 		}}),
 		kinds: map[string]encounter.MemberKind{"fighter": encounter.KindPlayer},
+		facts: rulebookFacts(),
 	}
 
 	snapshot, err := seam.participation([]encounter.MemberID{"fighter"})

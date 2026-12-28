@@ -16,16 +16,41 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/customization"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // LongRestInput is the persisted character to recover through the root D&D
 // long-rest rules.
 type LongRestInput struct {
-	// Others supplies every other holder affected by current linked applications.
+	// Others supplies every other holder affected by current linked
+	// applications: everyone the resting character's holds reach
+	// ([status.ReachOf]) and the giver of every linked status it holds. One
+	// left out, and not named in NotHandedIn, refuses the rest with
+	// [ErrHolderNotHandedIn] when the rest would end a status it must reach.
 	Others []Participant
 	// Character is a record, not a live sheet. The entry strictly loads and
 	// attaches it on its own transient interaction surface.
 	Character *character.Data
+
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]).
+	Game *status.Game
+
+	// Places are the standing places' held statuses, as the host saves them
+	// ([Input.Places]): a place's status hears and ends here as a
+	// participant's does (a link that ends takes the place's status with it).
+	Places []Place
+
+	// NotHandedIn are holders the host affirms it cannot hand in, each with
+	// why ([HolderNotHandedIn]): a member with no sheet. Each counts as
+	// holding nothing: a hold reaching it ends
+	// over the rest, and a receiver whose giver it is ends without telling
+	// the giver; every reach let go of because of one is told in
+	// ReachDropped ([Input.NotHandedIn]). A reached holder (or a giver to tell) neither handed in
+	// nor named here refuses the call with [ErrHolderNotHandedIn]. An id
+	// also handed in is [ErrBadParticipant].
+	NotHandedIn []HolderNotHandedIn
 }
 
 // LongRestOutput is the recovered character record ready for persistence and
@@ -34,6 +59,18 @@ type LongRestOutput struct {
 	// DirtyCharacters excludes Character; peers must be saved with the rest.
 	DirtyCharacters []*character.Data
 	DirtyMonsters   []*monster.Data
+	// DirtyPlaces are the places whose held statuses changed
+	// ([Output.DirtyPlaces]); one now holding nothing is here with no
+	// statuses, and its area ends.
+	DirtyPlaces []Place
+	// PlacesEnded is every status a place held that ended in this call,
+	// told as the place's ([PlaceEnded]) and never as a member's ending.
+	PlacesEnded []PlaceEnded
+
+	// ReachDropped is every reach this call let go of because a holder (or a
+	// giver) was named in NotHandedIn ([ReachDrop]), in order; empty when
+	// none was.
+	ReachDropped []ReachDrop
 	// ConcentrationBreaks carries exact ended-source and recipient facts.
 	ConcentrationBreaks []encounter.ConcentrationBreak
 
@@ -84,7 +121,6 @@ func longRestOn(
 	if in == nil {
 		return nil, ErrNilInput
 	}
-
 	// Clone at the record boundary. character.Load owns the rules but retains
 	// references to a few immutable-on-load maps and slices; putting an owned
 	// copy through the cast guarantees neither the rest nor its output aliases
@@ -102,6 +138,9 @@ func longRestOn(
 		Participants:   participants,
 		Roller:         refusingRoller{},
 		DropUnreadable: false,
+		Game:           in.Game,
+		Places:         in.Places,
+		NotHandedIn:    in.NotHandedIn,
 	})
 	if err != nil {
 		return nil, err
@@ -116,22 +155,12 @@ func longRestOn(
 		return nil, fmt.Errorf("%w: %q attached but is not in the cast", ErrBadParticipant, one.ID())
 	}
 
-	ends, err := collectConcentrationEnds(ctx, surf)
-	if err != nil {
-		return nil, err
-	}
-	removals, err := collectRemovals(ctx, surf, cast, one.ID())
-	if err != nil {
-		return nil, err
-	}
-	ownerAddresses, err := restConcentrationOwners(cast, one.ID())
-	if err != nil {
-		return nil, err
-	}
-
 	result, err := ch.LongRest(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("resolution: long rest %q: %w", one.ID(), err)
+	}
+	if err := hearAtEntry(ctx, cast, one.ID(), status.LongRest); err != nil {
+		return nil, err
 	}
 
 	// Snapshot before the deferred teardown. Character.Cleanup is deliberately
@@ -142,11 +171,7 @@ func longRestOn(
 		return nil, fmt.Errorf("resolution: long rest %q: %w", one.ID(), err)
 	}
 
-	breaks, err := breaksFrom(ends.facts, nil)
-	if err != nil {
-		return nil, err
-	}
-	ended, err := removals.endedOutside(ends.facts, ownerAddresses)
+	_, breaks, err := cast.courier.concentrationRecord()
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +180,7 @@ func longRestOn(
 		Result:              *result,
 		DirtyMonsters:       dirtyMonsters(cast),
 		ConcentrationBreaks: breaks,
-		Ended:               ended,
+		Ended:               append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
 	}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {
@@ -166,6 +191,11 @@ func longRestOn(
 			out.DirtyCharacters = append(out.DirtyCharacters, sheet)
 		}
 	}
+	if out.DirtyPlaces, err = dirtyPlaces(cast); err != nil {
+		return nil, err
+	}
+	out.PlacesEnded = cast.courier.placesEnded()
+	out.ReachDropped = cast.courier.reachDrops()
 	return out, nil
 }
 
@@ -200,7 +230,7 @@ func cloneCharacterData(in *character.Data) *character.Data {
 	out.KnownCantrips = slices.Clone(in.KnownCantrips)
 	out.KnownSpells = slices.Clone(in.KnownSpells)
 	out.Features = cloneRawMessages(in.Features)
-	out.Conditions = cloneRawMessages(in.Conditions)
+	out.Statuses = cloneStatusData(in.Statuses)
 	if in.ActionEconomy != nil {
 		economy := *in.ActionEconomy
 		economy.Granted = maps.Clone(in.ActionEconomy.Granted)
@@ -208,6 +238,43 @@ func cloneCharacterData(in *character.Data) *character.Data {
 	}
 
 	return &out
+}
+
+// cloneStatusData deep-copies saved statuses: each one's filled holes, pool
+// counts and marks are the clone's own. Nil stays nil.
+func cloneStatusData(in []status.Data) []status.Data {
+	if in == nil {
+		return nil
+	}
+	out := make([]status.Data, len(in))
+	for i, d := range in {
+		out[i] = status.Data{ID: d.ID, Link: d.Link, Have: maps.Clone(d.Have), Marks: slices.Clone(d.Marks)}
+		if d.With != nil {
+			out[i].With = cloneJSONValue(d.With).(map[string]any)
+		}
+	}
+	return out
+}
+
+// cloneJSONValue deep-copies a value as JSON decodes it: maps and lists all
+// the way down, anything else as it is.
+func cloneJSONValue(v any) any {
+	switch v := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, e := range v {
+			out[k] = cloneJSONValue(e)
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, e := range v {
+			out[i] = cloneJSONValue(e)
+		}
+		return out
+	default:
+		return v
+	}
 }
 
 func cloneRawMessages(in []json.RawMessage) []json.RawMessage {

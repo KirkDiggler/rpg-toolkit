@@ -26,6 +26,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -116,7 +117,7 @@ func psychic() []damage.Damage {
 func mockedCause() dnd5eEvents.SaveCause {
 	return dnd5eEvents.SaveCause{
 		Trigger:      dnd5eEvents.SaveTriggerSpell,
-		EffectRef:    refs.Conditions.Prone(),
+		EffectRef:    refs.Statuses.Prone(),
 		InstigatorID: bardID,
 	}
 }
@@ -152,7 +153,6 @@ func (s *ContestDamageTestSuite) saver(hp int, conds ...json.RawMessage) *charac
 		SavingThrows: map[abilities.Ability]shared.ProficiencyLevel{
 			abilities.STR: shared.Proficient,
 		},
-		Conditions: conds,
 	}
 }
 
@@ -187,17 +187,25 @@ func (s *ContestDamageTestSuite) bard(actions int) *character.Data {
 	}
 }
 
+// world is the room the hero, the bard and the wolf stand in.
 func (s *ContestDamageTestSuite) world() encounter.EncounterData {
+	return s.worldWith()
+}
+
+// worldWith is [ContestDamageTestSuite.world] with extra members placed
+// too: a creature a cast reaches must be in the room for its stance to be
+// read ([castMachine.statusHarms]).
+func (s *ContestDamageTestSuite) worldWith(extra ...encounter.MemberInput) encounter.EncounterData {
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
 		Field: encounter.FieldInput{
 			Canvas:  hexCanvas(),
 			Regions: []encounter.RegionInput{rectRegion("room-1", 0, 10, 10)},
 		},
-		Members: []encounter.MemberInput{
+		Members: append([]encounter.MemberInput{
 			{ID: heroID, Kind: encounter.KindPlayer, Position: spatial.Position{X: 1, Y: 1}},
 			{ID: bardID, Kind: encounter.KindPlayer, Position: spatial.Position{X: 3, Y: 1}},
 			{ID: wolfID, Kind: encounter.KindMonster, Position: spatial.Position{X: 2, Y: 1}},
-		},
+		}, extra...),
 		Endings: []encounter.EndingInput{{Key: "done", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
 			Initiative:    orderAsGiven{},
@@ -205,7 +213,7 @@ func (s *ContestDamageTestSuite) world() encounter.EncounterData {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -233,20 +241,21 @@ func (s *ContestDamageTestSuite) wolfData() *monster.Data {
 
 // mock builds the contest Vicious Mockery would raise, with whichever halves
 // the scene declares.
-func mock(pools []damage.Damage, application combatActions.ConditionApplication, roll int) Machine {
+func mock(pools []damage.Damage, givings []combatActions.StatusGiving, roll int) Machine {
 	return NewContest(&ContestInput{
-		Gate:        mockeryGate(),
-		SaverID:     heroID,
-		Application: application,
-		Damage:      pools,
-		SourceName:  mockeryName,
-		Cause:       mockedCause(),
-		Roller:      facedRoller{d20: roll, other: psychicFace},
+		Gate:       mockeryGate(),
+		SaverID:    heroID,
+		Statuses:   givings,
+		Damage:     pools,
+		SourceName: mockeryName,
+		Cause:      mockedCause(),
+		Roller:     facedRoller{d20: roll, other: psychicFace},
 	})
 }
 
-func prone() combatActions.ConditionApplication {
-	return combatActions.ConditionApplication{Ref: *refs.Conditions.Prone()}
+// prone is the status a failed save gives in these scenes.
+func prone() []combatActions.StatusGiving {
+	return []combatActions.StatusGiving{{ID: "prone"}}
 }
 
 func (s *ContestDamageTestSuite) resolve(
@@ -257,7 +266,7 @@ func (s *ContestDamageTestSuite) resolve(
 		participants = append(participants, Participant{Character: payer})
 	}
 
-	return Resolve(s.ctx, &Input{
+	return Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: participants,
 		Machine:      machine,
@@ -269,7 +278,7 @@ func (s *ContestDamageTestSuite) resolve(
 			Sight:         everyoneSeesTheWholeMap{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
@@ -295,7 +304,11 @@ func (s *ContestDamageTestSuite) sheet(out *Output, id string) *character.Data {
 }
 
 func (s *ContestDamageTestSuite) conditionRefs(data *character.Data) []string {
-	return storedRefs(s.T(), data.Conditions)
+	var held []string
+	for _, st := range data.Statuses {
+		held = append(held, status.RefOf(st.ID).String())
+	}
+	return held
 }
 
 // THE HEADLINE. One machine, one save, two consequences: the psychic damage
@@ -319,12 +332,12 @@ func (s *ContestDamageTestSuite) TestAFailedSaveDeliversDamageAndThenTheConditio
 		"the faces travel, so a record can show the 1d4 rather than only its total")
 	s.Require().Equal(psychicFace, outcome.Imposed[0].Components[0].Roll.Dice.Subtotal)
 
-	s.Require().Equal(ImposedCondition, outcome.Imposed[1].Kind, "then the condition")
-	s.Require().Equal(refs.Conditions.Prone().String(), outcome.Imposed[1].Ref.String())
+	s.Require().Equal(ImposedStatusGiven, outcome.Imposed[1].Kind, "then the condition")
+	s.Require().Equal(status.RefOf("prone").String(), outcome.Imposed[1].Ref.String())
 
 	sheet := s.sheet(out, heroID)
 	s.Require().Equal(11, sheet.HitPoints, "14 - 3, applied exactly once")
-	s.Require().ElementsMatch([]string{refs.Conditions.Prone().String()}, s.conditionRefs(sheet))
+	s.Require().ElementsMatch([]string{status.RefOf("prone").String()}, s.conditionRefs(sheet))
 }
 
 // The control. Same declaration, a better die, and a made save negates both
@@ -341,7 +354,7 @@ func (s *ContestDamageTestSuite) TestAMadeSaveDeliversNeitherAndStillRecordsTheR
 	s.Require().Equal(advantageRoll, outcome.Save.Result.Roll)
 	s.Require().Equal(advantageRoll+1, outcome.Save.Result.Total, "WIS 12 is +1")
 	s.Require().Equal(spellSaveDC, outcome.DC)
-	s.Require().Equal(refs.Conditions.Prone().String(), outcome.AtStake.Ref.String(),
+	s.Require().Equal(status.RefOf("prone").String(), outcome.AtStake.Ref.String(),
 		"and it still says what was resisted")
 
 	s.Require().Empty(out.DirtyCharacters, "no damage, no condition, nothing to save")
@@ -404,7 +417,7 @@ func (s *ContestDamageTestSuite) TestAFullyHealedSaverIsNotInjured() {
 // Damage with no rider: the other half of the fan-out, and the one that proves
 // the condition is no longer required for a contest to mean something.
 func (s *ContestDamageTestSuite) TestADamageOnlyContestLandsDamageAndNothingElse() {
-	out, err := s.resolve(s.saver(14), mock(psychic(), combatActions.ConditionApplication{}, straightRoll), nil, nil)
+	out, err := s.resolve(s.saver(14), mock(psychic(), nil, straightRoll), nil, nil)
 	s.Require().NoError(err)
 
 	outcome := s.outcome(out)
@@ -432,14 +445,14 @@ func (s *ContestDamageTestSuite) TestAConditionOnlyContestIsUnchanged() {
 	outcome := s.outcome(out)
 	s.Require().False(outcome.Succeeded)
 	s.Require().Len(outcome.Imposed, 1)
-	s.Require().Equal(ImposedCondition, outcome.Imposed[0].Kind)
-	s.Require().Equal(refs.Conditions.Prone().String(), outcome.Imposed[0].Ref.String())
+	s.Require().Equal(ImposedStatusGiven, outcome.Imposed[0].Kind)
+	s.Require().Equal(status.RefOf("prone").String(), outcome.Imposed[0].Ref.String())
 	s.Require().Zero(outcome.Imposed[0].Amount, "a condition has no amount to report")
 	s.Require().Nil(outcome.Imposed[0].Components)
 
 	sheet := s.sheet(out, heroID)
 	s.Require().Equal(14, sheet.HitPoints, "no damage was declared, so none was dealt")
-	s.Require().ElementsMatch([]string{refs.Conditions.Prone().String()}, s.conditionRefs(sheet))
+	s.Require().ElementsMatch([]string{status.RefOf("prone").String()}, s.conditionRefs(sheet))
 }
 
 // The damage goes through the sheet's own ApplyDamage, so a cantrip can drop
@@ -517,7 +530,7 @@ func (s *ContestDamageTestSuite) TestAContestDeclaringNeitherHalfIsRefused() {
 	}), nil, nil)
 
 	s.Require().ErrorIs(err, ErrBadAction)
-	s.Require().Contains(err.Error(), "condition, damage, or a removal")
+	s.Require().Contains(err.Error(), "status, damage, or a removal")
 }
 
 // Malformed damage is refused during pure preflight, so a priced cast whose
@@ -541,7 +554,7 @@ func TestTheContestsDeliveryStepsSayWhatTheyDo(t *testing.T) {
 	deal := applyPreparedDamage(
 		[]damage.Damage{{Dice: "1d4", Type: damage.Psychic}}, nil, dnd5eEvents.SaveCause{},
 		mockeryName, nil, heroID, false,
-		func(ImposedEffect) {}, func(FollowUpOutcome) {},
+		func(ImposedEffect) {},
 		func(context.Context) (Step, error) { return nil, nil },
 	)
 	require.Equal(t, "deal 1d4 psychic damage", deal.Name())
@@ -551,7 +564,7 @@ func TestTheContestsDeliveryStepsSayWhatTheyDo(t *testing.T) {
 	halved := applyPreparedDamage(
 		[]damage.Damage{{Dice: "1d4", Type: damage.Psychic}}, nil, dnd5eEvents.SaveCause{},
 		mockeryName, nil, heroID, true,
-		func(ImposedEffect) {}, func(FollowUpOutcome) {},
+		func(ImposedEffect) {},
 		func(context.Context) (Step, error) { return nil, nil },
 	)
 	require.Equal(t, "deal 1d4 psychic damage (halved)", halved.Name())
@@ -610,12 +623,12 @@ func (s *ContestDamageTestSuite) TestDamageWithNoProvenanceIsRefusedBeforeTheDic
 		input *ContestInput
 	}{
 		{"no name", &ContestInput{
-			Gate: mockeryGate(), SaverID: heroID, Application: prone(),
+			Gate: mockeryGate(), SaverID: heroID, Statuses: prone(),
 			Damage: psychic(), Cause: mockedCause(),
 			Roller: facedRoller{d20: straightRoll, other: psychicFace},
 		}},
 		{"no ref", &ContestInput{
-			Gate: mockeryGate(), SaverID: heroID, Application: prone(),
+			Gate: mockeryGate(), SaverID: heroID, Statuses: prone(),
 			Damage: psychic(), SourceName: mockeryName,
 			Roller: facedRoller{d20: straightRoll, other: psychicFace},
 		}},

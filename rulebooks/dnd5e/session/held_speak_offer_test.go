@@ -17,7 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-const silenceStatus = `{"name":"Asleep","changes":[{"cannot":["speak"]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+const silenceStatus = `{"name":"Asleep","changes":[{"cannot":["speak"]}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 
 // speechOfferScene has a creature beside Alice and, optionally, a prop in
 // reach or across the room. No other creature can offer her a line.
@@ -25,8 +25,7 @@ func speechOfferScene(t *testing.T, actor *character.Data, fight bool, prop *enc
 	t.Helper()
 	sessions, encounters := newFakeSessions(), newFakeEncounters()
 	chars := newFakeCharacters(actor, armedFighter("bob"))
-	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters, Characters: chars,
 	})
@@ -35,7 +34,7 @@ func speechOfferScene(t *testing.T, actor *character.Data, fight bool, prop *enc
 	cook.Faction = "kitchen"
 	cook.Options = []encounter.Option{
 		{ID: "chat", Say: "Lovely weather."},
-		cookLine("silence", "silence", silenceStatus), cookLine("sleep", "asleep", asleepStatus),
+		cookLine("silence", "silence"), cookLine("sleep", "asleep"),
 	}
 	world := scene{
 		Field: encounter.FieldInput{
@@ -52,6 +51,7 @@ func speechOfferScene(t *testing.T, actor *character.Data, fight bool, prop *enc
 		world.Field.Props = []encounter.PropInput{*prop}
 	}
 	launchScene(t, mgr, world)
+	lookAgainLive(t, mgr, chars, sessions, "sess")
 	if fight {
 		authorTurnClock(t, encounters, "sess", []string{"alice", "bob"}, 0)
 	}

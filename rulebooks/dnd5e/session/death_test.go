@@ -5,7 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
@@ -19,6 +18,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -83,7 +83,7 @@ func (s *DeathTestSuite) SetupTest() {
 	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
 	s.stream = &fakeStream{}
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: s.characters,
 	})
@@ -93,6 +93,7 @@ func (s *DeathTestSuite) SetupTest() {
 
 func (s *DeathTestSuite) startCrypt() {
 	launchScene(s.T(), s.mgr, cryptWorld())
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	s.stream.published = nil
 }
 
@@ -107,6 +108,7 @@ func (s *DeathTestSuite) startCryptWithSkeleton(more ...dungeonspec.MonsterPlace
 		monsterAt("skeleton", refs.Monsters.Skeleton().String(), 2, 1),
 	}, more...)
 	out := launchScene(s.T(), s.mgr, sc)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	s.stream.published = nil
 	s.Require().NotEmpty(out.Formed, "standing in plain sight of alice starts a fight")
 	s.Require().Equal(13, s.storedHP("skeleton"), "the catalog skeleton, whole")
@@ -420,6 +422,7 @@ func (s *DeathTestSuite) duelAtZero() {
 	// takedown inside bob's own two-attack turn, which is what the fixture
 	// always needed from the dice.
 	launchOnClock(s.T(), s.mgr, s.encounters, freeRoamDuelWorld(), []string{"alice", "bob"}, 1)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	// After the launch, whose first-admission long rest heals her to full.
 	s.characters.byID["alice"].HitPoints = 12
 
@@ -458,6 +461,7 @@ func (s *DeathTestSuite) TestTheKillingBlowNoticesACHARACTERToo() {
 	// Same arithmetic duelAtZero keeps: 12 hit points lets bob's two-attack
 	// turn carry the takedown under the lawful damage die.
 	launchOnClock(s.T(), s.mgr, s.encounters, freeRoamDuelWorld(), []string{"alice", "bob"}, 1)
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	// After the launch, whose first-admission long rest heals her to full.
 	s.characters.byID["alice"].HitPoints = 12
 	s.stream.published = nil
@@ -547,8 +551,8 @@ func (s *DeathTestSuite) TestAKillingAttackReportsTheNestedBoundarySaveFailure()
 	alice := armedFighter("alice")
 	alice.ClassID = classes.Barbarian
 	alice.Levels = syntheticLevels(classes.Barbarian, 3)
-	rage, err := ragingForTest("alice").ToJSON()
-	s.Require().NoError(err)
+	rage := session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Raging().ID,
+		With: map[string]any{status.GiverHole: "alice", "damage_bonus": 2}})
 
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 	s.characters = newFakeCharacters(alice, armedFighter("bob"))
@@ -557,7 +561,7 @@ func (s *DeathTestSuite) TestAKillingAttackReportsTheNestedBoundarySaveFailure()
 		failAt:         2,
 		err:            errBoundaryCharacterSave,
 	}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: failing,
 	})
@@ -567,7 +571,7 @@ func (s *DeathTestSuite) TestAKillingAttackReportsTheNestedBoundarySaveFailure()
 	s.startCryptWithSkeleton()
 	// Raging is written AFTER the launch, whose first-admission long rest
 	// would otherwise be free to end it before the swing.
-	s.characters.byID["alice"].Conditions = []json.RawMessage{rage}
+	s.characters.byID["alice"].Statuses = append(s.characters.byID["alice"].Statuses, rage...)
 	for i := range s.sessions.byID["sess"].NPCs {
 		if s.sessions.byID["sess"].NPCs[i].ID == "skeleton" {
 			s.sessions.byID["sess"].NPCs[i].HitPoints = 1
@@ -608,7 +612,7 @@ func (s *DeathTestSuite) TestAKillingAttackReportsTheNestedBoundarySaveFailure()
 	afterAlice, getErr := s.characters.GetCharacter(context.Background(), "alice")
 	s.Require().NoError(getErr)
 	s.NotNil(afterAlice.ActionEconomy, "the earlier paid-sheet write remains durable")
-	s.NotNil(conditionByRef(s.T(), afterAlice.Conditions, refs.Conditions.Raging().String()),
+	s.True(slices.ContainsFunc(afterAlice.Statuses, func(d status.Data) bool { return d.ID == refs.Statuses.Raging().ID }),
 		"the newer combat-end removal failed, matching the report's Failed identity")
 }
 
@@ -624,13 +628,14 @@ func (s *DeathTestSuite) TestASwingThatCannotRecordStillNamesTheSheetItWrote() {
 	chars := &brokenAfterWriting{
 		fakeCharacters: newFakeCharacters(armedFighter("alice"), armedFighter("bob")),
 	}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: chars,
 	})
 	s.Require().NoError(err)
 
 	launchOnClock(s.T(), mgr, s.encounters, freeRoamDuelWorld(), []string{"alice", "bob"}, 1)
+	lookAgainLive(s.T(), mgr, chars.fakeCharacters, s.sessions, "sess")
 	chars.armed = true
 
 	_, err = mgr.Attack(context.Background(), &session.AttackInput{
@@ -674,6 +679,7 @@ func (s *DeathTestSuite) TestADownedActorCannotSwing() {
 // assessment, the one answer to who is down, and refuses both verbs by name.
 func (s *DeathTestSuite) TestADownedMemberOnTheWorldClockIsRefusedThroughTheAssessment() {
 	launchScene(s.T(), s.mgr, freeRoamDuelWorld())
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	s.characters.byID["alice"].HitPoints = 0
 
 	_, err := s.mgr.Move(context.Background(), &session.MoveInput{
@@ -864,7 +870,7 @@ func (s *DeathTestSuite) TestAMemberWithNoSheetIsRefusedNotWalkedPast() {
 			Sheets:        encStandStill{},
 			Sight:         encEveryoneSees{},
 			Equipment:     encNoHandsObserved{},
-			Conditions:    encNoHandsObserved{},
+			HeldStatuses:  encNoHandsObserved{},
 			Initiative:    encOrderAsGiven{},
 			Driver:        encPassDriver{},
 			Participation: encEveryoneStanding{},
@@ -987,14 +993,14 @@ func (m *markedCharacters) GetCharacter(ctx context.Context, id string) (*charac
 // is a request the host can no longer stop.
 func (s *DeathTestSuite) TestTheSeamReadsOnTheCallersContext() {
 	chars := &markedCharacters{fakeCharacters: newFakeCharacters(armedFighter("alice"), armedFighter("bob"))}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: chars,
 	})
 	s.Require().NoError(err)
 
 	marked := context.WithValue(context.Background(), ctxKey{}, true)
-	_, err = mgr.Launch(marked, sceneInput(cryptWorld()))
+	_, err = hostLaunch(mgr, marked, sceneInput(cryptWorld()))
 	s.Require().NoError(err)
 
 	_, err = mgr.Move(marked, &session.MoveInput{
@@ -1042,13 +1048,14 @@ func (s *DeathTestSuite) TestAStoreThatCannotAnswerFailsTheVerb() {
 	chars := &failingCharacters{
 		fakeCharacters: newFakeCharacters(armedFighter("alice"), armedFighter("bob")),
 	}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
 		Characters: chars,
 	})
 	s.Require().NoError(err)
 
 	launchScene(s.T(), mgr, cryptWorld())
+	lookAgainLive(s.T(), mgr, chars.fakeCharacters, s.sessions, "sess")
 	// Broken only after the launch, which reads every party sheet to seat it:
 	// the subject is a verb on a running world whose store then blinks.
 	chars.broken = "bob"

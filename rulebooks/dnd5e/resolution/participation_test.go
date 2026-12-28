@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -17,7 +16,7 @@ import (
 )
 
 func TestParticipationReturnsProviderPolicyAndProgressInInputOrder(t *testing.T) {
-	input := &ParticipationInput{Participants: []Participant{
+	input := &ParticipationInput{Game: rulebookGame(), Participants: []Participant{
 		{Monster: &monster.Data{ID: "standing-monster", HitPoints: 4, MaxHitPoints: 4}},
 		{Character: deathSaveCharacter(0, &saves.DeathSaveState{Successes: 1, Failures: 1})},
 		{Character: participationCharacter("conscious-character", 4, nil)},
@@ -80,7 +79,7 @@ func TestParticipationRefusesMalformedParticipantsBeforeReading(t *testing.T) {
 	})
 
 	t.Run("empty participant", func(t *testing.T) {
-		out, err := Participation(context.Background(), &ParticipationInput{
+		out, err := Participation(context.Background(), &ParticipationInput{Game: rulebookGame(),
 			Participants: []Participant{{}},
 		})
 		require.ErrorIs(t, err, ErrBadParticipant)
@@ -88,7 +87,7 @@ func TestParticipationRefusesMalformedParticipantsBeforeReading(t *testing.T) {
 	})
 
 	t.Run("participant with both records", func(t *testing.T) {
-		out, err := Participation(context.Background(), &ParticipationInput{
+		out, err := Participation(context.Background(), &ParticipationInput{Game: rulebookGame(),
 			Participants: []Participant{{
 				Character: participationCharacter("both-character", 1, nil),
 				Monster:   &monster.Data{ID: "both-monster", HitPoints: 1},
@@ -113,12 +112,12 @@ func participationCharacter(id string, hp int, state *saves.DeathSaveState) *cha
 func TestParticipationIgnoresAnUnreadableCondition(t *testing.T) {
 	ctx := context.Background()
 	clean := deathSaveCharacter(0, &saves.DeathSaveState{Successes: 1, Failures: 1})
-	blobbed := deathSaveCharacter(0, &saves.DeathSaveState{Successes: 1, Failures: 1})
-	blobbed.Conditions = append(blobbed.Conditions, json.RawMessage(`{"ref":"nonsense","x":`))
+	blobbed := savedWithConditions(t, deathSaveCharacter(0, &saves.DeathSaveState{Successes: 1, Failures: 1}),
+		unreadableCondition())
 
-	want, err := Participation(ctx, &ParticipationInput{Participants: []Participant{{Character: clean}}})
+	want, err := Participation(ctx, &ParticipationInput{Game: rulebookGame(), Participants: []Participant{{Character: clean}}})
 	require.NoError(t, err)
-	got, err := Participation(ctx, &ParticipationInput{Participants: []Participant{{Character: blobbed}}})
+	got, err := Participation(ctx, &ParticipationInput{Game: rulebookGame(), Participants: []Participant{{Character: blobbed}}})
 	require.NoError(t, err, "an unreadable condition does not refuse participation")
 	require.Equal(t, want.Members, got.Members, "and does not change its answer")
 }

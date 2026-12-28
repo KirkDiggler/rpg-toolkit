@@ -13,15 +13,15 @@ package session_test
 
 import (
 	"context"
-	"strings"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -32,13 +32,8 @@ func (s *CastSuite) holdResistance(member, casterID string) {
 	ctx := context.Background()
 	stored, err := s.characters.GetCharacter(ctx, member)
 	s.Require().NoError(err)
-	condition, err := conditions.NewResistanceCondition(conditions.NewResistanceConditionInput{
-		MemberID: member, SourceID: casterID, SourceRef: refs.Spells.Resistance(),
-	})
-	s.Require().NoError(err)
-	raw, err := condition.ToJSON()
-	s.Require().NoError(err)
-	stored.Conditions = append(stored.Conditions, raw)
+	// The die is the rulebook's resistance status.
+	stored.Statuses = append(stored.Statuses, status.Data{ID: "resistance"})
 	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
 }
 
@@ -81,8 +76,8 @@ func (s *CastSuite) TestBaneOnAResistantTargetStopsAndAsks() {
 	s.Require().NotEmpty(row.ID)
 	s.True(row.Available)
 	s.Require().NotNil(row.Reaction)
-	s.Equal(conditions.ResistanceName, row.Reaction.Name)
-	s.Equal(refs.Conditions.Resistance().String(), row.Reaction.Ref)
+	s.Equal("Resistance", row.Reaction.Name)
+	s.Equal(status.RefOf(refs.Statuses.Resistance().ID).String(), row.Reaction.Ref, "offered by its status ref")
 	s.Equal(session.TargetNone, row.TargetKind)
 	s.Equal(session.SlotNone, row.Slot, "answering costs no reaction")
 
@@ -140,8 +135,8 @@ func (s *CastSuite) TestSpendingFinishesTheCastWithTheDieOnIt() {
 
 	stored, err := s.characters.GetCharacter(context.Background(), "fighter")
 	s.Require().NoError(err)
-	for _, raw := range stored.Conditions {
-		s.NotContains(string(raw), refs.Conditions.Resistance().ID, "the die is spent when it is TAKEN")
+	for _, held := range stored.Statuses {
+		s.NotEqual(refs.Statuses.Resistance().ID, held.ID, "the die is spent when it is TAKEN")
 	}
 }
 
@@ -223,12 +218,7 @@ func (s *CastSuite) TestKeepingFinishesTheCastWithoutIt() {
 
 	stored, err := s.characters.GetCharacter(context.Background(), "fighter")
 	s.Require().NoError(err)
-	found := false
-	for _, raw := range stored.Conditions {
-		if strings.Contains(string(raw), refs.Conditions.Resistance().ID) {
-			found = true
-		}
-	}
+	found := slices.ContainsFunc(stored.Statuses, func(d status.Data) bool { return d.ID == refs.Statuses.Resistance().ID })
 	s.True(found, "declining costs nothing")
 }
 

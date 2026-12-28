@@ -41,8 +41,8 @@ func flat(amount int, t damage.Type) dnd5eEvents.DamageComponent {
 // rule, on one damage type.
 func resist(t damage.Type) dnd5eEvents.DamageMultiplier {
 	return dnd5eEvents.DamageMultiplier{
-		Category:   dnd5eEvents.DamageSourceCondition,
-		Source:     dnd5eEvents.RollSource{Ref: refs.Conditions.Raging(), Name: "Raging", SourceID: "defender-1"},
+		Category:   dnd5eEvents.DamageSourceStatus,
+		Source:     dnd5eEvents.RollSource{Ref: refs.Statuses.Raging(), Name: "Raging", SourceID: "defender-1"},
 		DamageType: t,
 		Factor:     dnd5eEvents.DamageFactorResistance,
 	}
@@ -50,8 +50,8 @@ func resist(t damage.Type) dnd5eEvents.DamageMultiplier {
 
 func vulnerable(t damage.Type) dnd5eEvents.DamageMultiplier {
 	return dnd5eEvents.DamageMultiplier{
-		Category:   dnd5eEvents.DamageSourceMonsterTrait,
-		Source:     dnd5eEvents.RollSource{Ref: refs.MonsterTraits.Vulnerability(), Name: "Vulnerability", SourceID: "defender-1"},
+		Category:   dnd5eEvents.DamageSourceStatus,
+		Source:     dnd5eEvents.RollSource{Ref: refs.Statuses.Vulnerability(), Name: "Vulnerability", SourceID: "defender-1"},
 		DamageType: t,
 		Factor:     dnd5eEvents.DamageFactorVulnerability,
 	}
@@ -59,8 +59,8 @@ func vulnerable(t damage.Type) dnd5eEvents.DamageMultiplier {
 
 func immune(t damage.Type) dnd5eEvents.DamageMultiplier {
 	return dnd5eEvents.DamageMultiplier{
-		Category:   dnd5eEvents.DamageSourceMonsterTrait,
-		Source:     dnd5eEvents.RollSource{Ref: refs.MonsterTraits.Immunity(), Name: "Immunity", SourceID: "defender-1"},
+		Category:   dnd5eEvents.DamageSourceStatus,
+		Source:     dnd5eEvents.RollSource{Ref: refs.Statuses.Immunity(), Name: "Immunity", SourceID: "defender-1"},
 		DamageType: t,
 		Factor:     dnd5eEvents.DamageFactorImmunity,
 	}
@@ -106,7 +106,7 @@ func (s *SettleDamageTestSuite) TestAnImmuneTypeIsSettledAtZeroAndDoesNotLand() 
 	s.Equal(0, fire.Taken)
 	s.Equal(-12, fire.Change)
 	s.Require().NotNil(fire.DecidedBy)
-	s.Equal(refs.MonsterTraits.Immunity(), fire.DecidedBy.Source.Ref)
+	s.Equal(refs.Statuses.Immunity(), fire.DecidedBy.Source.Ref)
 
 	instances, total := out.FinalDamage()
 	s.Equal([]combat.DamageInstanceInput{{Amount: 5, Type: damage.Slashing}}, instances)
@@ -131,7 +131,7 @@ func (s *SettleDamageTestSuite) TestResistanceAndVulnerabilityTogetherSettleAtOn
 // Two resistances are still one: 0.5, not a quarter.
 func (s *SettleDamageTestSuite) TestTwoResistancesSettleAtOneHalf() {
 	second := resist(damage.Slashing)
-	second.Source = dnd5eEvents.RollSource{Ref: refs.Conditions.BladeWard(), Name: "Blade Ward", SourceID: "defender-1"}
+	second.Source = dnd5eEvents.RollSource{Ref: refs.Statuses.BladeWard(), Name: "Blade Ward", SourceID: "defender-1"}
 	out := s.settle(&combat.SettleDamageInput{
 		Dealt:       []dnd5eEvents.DamageComponent{flat(9, damage.Slashing)},
 		Multipliers: []dnd5eEvents.DamageMultiplier{resist(damage.Slashing), second},
@@ -142,7 +142,7 @@ func (s *SettleDamageTestSuite) TestTwoResistancesSettleAtOneHalf() {
 	s.Equal(4, slashing.Taken)
 	s.Equal(-5, slashing.Change)
 	s.Require().NotNil(slashing.DecidedBy)
-	s.Equal(refs.Conditions.Raging(), slashing.DecidedBy.Source.Ref,
+	s.Equal(refs.Statuses.Raging(), slashing.DecidedBy.Source.Ref,
 		"the first multiplier in fold order carrying the effective factor names the line")
 }
 
@@ -169,7 +169,7 @@ func (s *SettleDamageTestSuite) TestImmunityWinsWhereverItSits() {
 	poison := s.only(out, damage.Poison)
 	s.Equal(0.0, poison.Factor)
 	s.Require().NotNil(poison.DecidedBy)
-	s.Equal(refs.MonsterTraits.Immunity(), poison.DecidedBy.Source.Ref,
+	s.Equal(refs.Statuses.Immunity(), poison.DecidedBy.Source.Ref,
 		"a total of 1 halves to 0 too; the factor, not the amount, names the rule")
 }
 

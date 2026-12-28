@@ -73,7 +73,7 @@ func (s *RecordActivationSuite) TestStabilizationCastSurvivesReloadWithoutInvent
 				Capabilities: encounter.Capabilities{
 					Sight:         everyoneSeesTheWholeMap{},
 					Equipment:     encounter.UnobservedEquipment{},
-					Conditions:    encounter.UnobservedEquipment{},
+					HeldStatuses:  encounter.UnobservedEquipment{},
 					Sheets:        zeroSheets{},
 					Participation: everyoneStanding{},
 					Initiative:    orderAsGiven{},
@@ -144,7 +144,7 @@ func (s *RecordActivationSuite) TestStabilizationRejectsMalformedResultsBeforeAn
 		{"healing before", func(r *encounter.ActivationResult) { r.Before = 1 }, encounter.ErrInvalidData},
 		{"healing after", func(r *encounter.ActivationResult) { r.After = 1 }, encounter.ErrInvalidData},
 		{"condition address", func(r *encounter.ActivationResult) {
-			r.Address = &encounter.ConditionAddress{MemberID: activationFighter}
+			r.Address = &encounter.StatusAddress{MemberID: activationFighter}
 		}, encounter.ErrInvalidData},
 		{"damage type", func(r *encounter.ActivationResult) { r.DamageType = "fire" }, encounter.ErrInvalidData},
 		{"description", func(r *encounter.ActivationResult) { r.Description = "unexpected" }, encounter.ErrInvalidData},
@@ -188,8 +188,8 @@ func (s *RecordActivationSuite) TestStabilizationRejectsMalformedResultsBeforeAn
 
 func (s *RecordActivationSuite) TestOtherResultKindsRejectStabilizationDetail() {
 	for _, kind := range []encounter.ActivationResultKind{
-		encounter.ResultHealingApplied, encounter.ResultDamageApplied, encounter.ResultConditionApplied,
-		encounter.ResultConditionRemoved, encounter.ResultCapacityGranted, encounter.ResultMoved,
+		encounter.ResultHealingApplied, encounter.ResultDamageApplied, encounter.ResultStatusGiven,
+		encounter.ResultStatusEnded, encounter.ResultCapacityGranted, encounter.ResultMoved,
 	} {
 		s.Run(string(kind), func() {
 			enc := s.scene(everyoneStanding{})

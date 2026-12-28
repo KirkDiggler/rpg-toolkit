@@ -18,15 +18,6 @@ dispositions:
       - watch
       - party
     stance: neutral
-statuses:
-  welcomed:
-    name: Welcomed
-    changes:
-      - advantage: checks
-        when: { ability: charisma }
-    maintenance:
-      - ends_on: rest
-    again: ignored
 intel:
   - id: invitation
     reveals:

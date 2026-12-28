@@ -19,7 +19,7 @@ import (
 )
 
 const keptWithHealAndWords = `{"name":"Held","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"damaged"}],` +
-	`"when_given":[{"heal":2},"fade_out",{"words":"Take heart."},"fade_in"],"again":"ignored"}`
+	`"when_given":[{"heal":2},"fade_out",{"words":"Take heart."},"fade_in"],"again":"refused"}`
 
 func (s keptRun) writes() [3]int {
 	return [3]int{s.characters.saves, s.sessions.saves, s.encounters.saves}
@@ -116,8 +116,10 @@ func TestKeptReviewDueRefusalLetsTheLineLand(t *testing.T) {
 }
 
 func TestKeptReviewIgnoredPeopleDoNotNeedRoomOrRepeatPieces(t *testing.T) {
-	block := strings.Replace(keptWithHealAndWords, `"fade_in"`, `{"relocate":"pocket"},"fade_in"`, 1)
+	block := strings.Replace(keptWithHealAndWords, `"fade_in"`, `"relocate","fade_in"`, 1)
 	s := launchKeptRun(t, block, "party_in_sight", 0, repeatHall, func(sc *scene) {
+		// The place is the giving's (rpg-project#1932): the pocket.
+		sc.Monsters[0].Options[0].Grants[0].Consequence.ApplyStatus.With = map[string]any{"place": "pocket"}
 		sc.Field.Regions[0].Cells = slices.DeleteFunc(sc.Field.Regions[0].Cells, func(cell spatial.Position) bool {
 			return cell.X == 0 && cell.Y < 2
 		})
@@ -152,7 +154,7 @@ func TestKeptReviewIgnoredPeopleDoNotNeedRoomOrRepeatPieces(t *testing.T) {
 }
 
 func TestKeptReviewUncountedRestartClearsTheTimer(t *testing.T) {
-	s := launchKeptRun(t, strings.Replace(keptDamaged, "ignored", "starts over", 1), "party_in_sight", 2, func(sc *scene) {
+	s := launchKeptRun(t, strings.Replace(keptDamaged, "refused", "starts over", 1), "party_in_sight", 2, func(sc *scene) {
 		cook := &sc.Monsters[0]
 		line := cook.Options[0]
 		grant := *line.Grants[0].Consequence.ApplyStatus
@@ -186,7 +188,7 @@ func TestKeptReviewUsedThingKeepsMemberIDAndExpires(t *testing.T) {
 	require.Equal(t, 1, s.holds("alice", bullsName))
 	timers := s.encs.byID["sess"].Lapses
 	require.Len(t, timers, 1)
-	require.Equal(t, "status:sess:bulls-strength:alice", timers[0].Application)
+	require.Equal(t, "status:sess:bulls-strength:alice:alice", timers[0].Application, "the link names its giver (the giver-named link ruling)")
 	require.Equal(t, encounter.MemberID("alice"), timers[0].Member)
 	require.Equal(t, []given{{Holder: "alice", Name: bullsName}}, s.toldGiven("alice"))
 	s.wait("alice")

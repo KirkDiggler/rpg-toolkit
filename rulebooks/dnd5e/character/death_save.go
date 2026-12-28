@@ -6,7 +6,6 @@ package character
 import (
 	"context"
 
-	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -84,11 +83,15 @@ const (
 	DeathSaveContinuationAlreadyAdvanced DeathSaveContinuation = "already_advanced"
 )
 
-// MakeDeathSaveInput contains the explicit roller for a death saving throw.
-// Unlike low-level dice rules, the authoritative operation never substitutes a
-// random roller: a selector execution without its dependency is malformed.
+// MakeDeathSaveInput is the death saving throw, Thrown already by a host
+// that heard what the character holds. Nothing here rolls it.
 type MakeDeathSaveInput struct {
-	Roller dice.Roller
+	// Thrown is the death save already thrown through the host's save
+	// hearing (the courier: the character's statuses' Bless and Bane on
+	// it). Its d20 component's face is natural 1 or natural 20 off the die,
+	// and its total is checked against DC 10 for faces 2 to 19
+	// ([saves.DeathSaveInput.Thrown]). Required. Nothing is rolled here.
+	Thrown *dnd5eEvents.RollCalculation
 }
 
 // MakeDeathSaveOutput is the complete provider-owned result projected to a
@@ -127,8 +130,8 @@ func CostOfDeathSave(c *Character) (*combat.SpendProfile, error) {
 	}, nil
 }
 
-// MakeDeathSave rolls and persists the character's authoritative death-save
-// transition. Eligibility and capacity are checked before any die is rolled;
+// MakeDeathSave scores and persists the character's authoritative death-save
+// transition. Eligibility and capacity are checked before the throw is scored;
 // an accepted transition consumes exactly one turn grant and marks the sheet.
 func (c *Character) MakeDeathSave(
 	ctx context.Context, input *MakeDeathSaveInput,
@@ -139,8 +142,8 @@ func (c *Character) MakeDeathSave(
 	if input == nil {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "death save input is required")
 	}
-	if input.Roller == nil {
-		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "death save roller is required")
+	if input.Thrown == nil {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "a death save comes thrown: nothing here rolls it")
 	}
 
 	switch c.lifeState() {
@@ -173,19 +176,13 @@ func (c *Character) MakeDeathSave(
 	if state == nil {
 		state = &saves.DeathSaveState{}
 	}
-	contributions, err := c.DescribeRollContributions(&dnd5eEvents.DescribeRollContributionsInput{
-		Kind: dnd5eEvents.RollKindSavingThrow,
-	})
-	if err != nil {
-		return nil, err
+	save := &saves.DeathSaveInput{
+		State:     state,
+		SaverID:   c.GetID(),
+		D20Source: dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
+		Thrown:    input.Thrown,
 	}
-	result, err := saves.MakeDeathSave(ctx, &saves.DeathSaveInput{
-		Roller:        input.Roller,
-		State:         state,
-		SaverID:       c.GetID(),
-		D20Source:     dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save"},
-		Contributions: contributions.Contributions,
-	})
+	result, err := saves.MakeDeathSave(ctx, save)
 	if err != nil {
 		return nil, err
 	}

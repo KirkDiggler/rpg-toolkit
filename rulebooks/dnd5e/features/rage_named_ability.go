@@ -13,7 +13,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
 	dnd5eCombat "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
@@ -55,10 +54,16 @@ var rageAbility = namedAbility{
 	describe: describeRage,
 }
 
-// decodeRageParameters judges Rage's values strictly and returns the bindings
-// the raging status is built from.
-func decodeRageParameters(raw json.RawMessage) (conditions.RagingBindings, error) {
-	var none conditions.RagingBindings
+// rageBonus is Rage's damage bonus as written: Fixed, or nil for a bonus
+// read from the barbarian's level.
+type rageBonus struct {
+	Fixed *int
+}
+
+// decodeRageParameters judges Rage's values strictly and returns the damage
+// bonus the raging status is built from.
+func decodeRageParameters(raw json.RawMessage) (rageBonus, error) {
+	var none rageBonus
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return none, fmt.Errorf("rage requires parameters, for example {\"damage_bonus\": 2}")
 	}
@@ -77,29 +82,25 @@ func decodeRageParameters(raw json.RawMessage) (conditions.RagingBindings, error
 		if err := jsonv2.Unmarshal(written, &text); err != nil || text != rageByLevel {
 			return none, refuse
 		}
-		return conditions.RagingBindings{DamageBonus: conditions.RagingDamageBonus{BarbarianLevel: true}}, nil
+		return rageBonus{}, nil
 	}
 	var amount int
 	if err := jsonv2.Unmarshal(written, &amount); err != nil || amount < rageMinDamageBonus {
 		return none, refuse
 	}
-	return conditions.RagingBindings{DamageBonus: conditions.RagingDamageBonus{Fixed: &amount}}, nil
+	return rageBonus{Fixed: &amount}, nil
 }
 
 func describeRage(in *describeInput) (*actions.Definition, error) {
-	bindings, err := decodeRageParameters(in.parameters)
+	bonus, err := decodeRageParameters(in.parameters)
 	if err != nil {
 		return nil, err
 	}
-	parameters, err := json.Marshal(bindings)
-	if err != nil {
-		return nil, fmt.Errorf("encoding rage bindings: %w", err)
-	}
 	description := (&Rage{}).Description()
-	if bindings.DamageBonus.Fixed != nil {
+	if bonus.Fixed != nil {
 		description = fmt.Sprintf("Enter a rage. While raging you add %d to the damage of melee weapon hits made with Strength, "+
 			"have advantage on Strength checks and saving throws, and resist bludgeoning, piercing and slashing damage.",
-			*bindings.DamageBonus.Fixed)
+			*bonus.Fixed)
 	}
 	return &actions.Definition{
 		Ref:         *refs.Features.Rage(),
@@ -110,11 +111,45 @@ func describeRage(in *describeInput) (*actions.Definition, error) {
 			Pools: in.pools,
 		},
 		Effect: &actions.EffectProfile{
-			To: actions.EffectSelf,
-			Condition: &actions.ConditionApplication{
-				Ref:        *refs.Conditions.Raging(),
-				Parameters: parameters,
-			},
+			To:     actions.EffectSelf,
+			Status: ragingFixed(bonus.Fixed),
 		},
 	}, nil
+}
+
+// The raging status's id and its hole for the damage bonus, which only a
+// giving supplies (status.NumberDamageBonus).
+const (
+	ragingStatus      = "raging"
+	ragingDamageBonus = "damage_bonus"
+)
+
+// ragingFixed is the raging status with a fixed bonus (an NPC's or an
+// item's rage). The by-level form has no number until the barbarian's level
+// is read: [Rage.Definition] gives it from [rageDamageBonus], and a by-level
+// description with no owner gives nothing (its Effect is not valid until the
+// level is read).
+func ragingFixed(fixed *int) *actions.StatusGiving {
+	if fixed == nil {
+		return nil
+	}
+	return ragingGiving(*fixed)
+}
+
+// ragingGiving is the raging status with its damage bonus.
+func ragingGiving(bonus int) *actions.StatusGiving {
+	return &actions.StatusGiving{ID: ragingStatus, With: map[string]any{ragingDamageBonus: bonus}}
+}
+
+// rageDamageBonus is the rage damage bonus by barbarian level, from the
+// barbarian table: 2, then 3 from 9th level and 4 from 16th.
+func rageDamageBonus(level int) int {
+	switch {
+	case level >= 16:
+		return 4
+	case level >= 9:
+		return 3
+	default:
+		return 2
+	}
 }

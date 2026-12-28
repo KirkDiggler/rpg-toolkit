@@ -129,7 +129,7 @@ func (s *InformationSuite) TestOnHitOnlyStatesNoDamage() {
 	definition.Description = ""
 	definition.Attack.Damage = nil
 	definition.Attack.Ability = nil
-	definition.Attack.OnHit = []actions.ConditionApplication{{Ref: core.Ref{Module: "dnd5e", Type: "conditions", ID: "prone"}}}
+	definition.Attack.OnHitStatuses = []actions.StatusGiving{{ID: "prone"}}
 	out := s.describe(definition)
 	s.Empty(out.Description)
 	s.Empty(out.Facts.Damage)
@@ -198,13 +198,11 @@ func (s *InformationSuite) TestBaneCastFacts() {
 	s.True(cast.Save.DCKnown)
 	s.Equal(saves.Negated, cast.Save.OnSuccess)
 	s.Equal(saves.RecurrenceNone, cast.Save.Recurrence)
-	s.Equal([]actions.EffectFact{{Ref: *refs.Conditions.Baned(), Recipient: actions.CastRecipientTarget, OnFailedSave: true}}, cast.Effects)
+	s.Equal([]actions.EffectFact{{Status: "baned", Recipient: actions.CastRecipientTarget, OnFailedSave: true}}, cast.Effects)
 	s.Equal(actions.TargetsFact{Rule: actions.CastTargetOneCreature, Min: 1, Max: 3}, cast.Targets)
 	s.Equal(spells.BaneRangeFeet, cast.RangeFeet)
 	s.Equal(30, cast.RangeFeet)
-	s.True(cast.Maintenance.Concentration)
-	s.Require().NotNil(cast.Maintenance.Duration)
-	s.Equal(10, cast.Maintenance.Duration.TurnEnds)
+	s.True(cast.Concentration)
 	s.Nil(cast.Healing)
 	s.Nil(cast.Area)
 	s.Empty(out.Facts.Damage)

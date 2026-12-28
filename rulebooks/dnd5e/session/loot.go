@@ -184,7 +184,11 @@ func (m *Manager) deliverLoot(ctx context.Context, scope *writeScope, in *LootIn
 	if site := scope.enc.Site(); site != nil {
 		version = string(site.Hash())
 	}
-	if err := deliverTaken(scope.session, scope.data.Dungeon, version, in.Target, sheet, taken); err != nil {
+	game, err := scope.game()
+	if err != nil {
+		return err
+	}
+	if err := deliverTaken(scope.session, scope.data.Dungeon, version, in.Target, sheet, taken, game); err != nil {
 		return err
 	}
 	return m.sheetsFor(scope).save(ctx, sheet)

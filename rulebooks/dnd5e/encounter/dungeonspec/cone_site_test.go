@@ -118,7 +118,7 @@ func openTheConeSite(t *testing.T, d20s ...int) *coneSite {
 		Capabilities: encounter.Capabilities{
 			Sight:         coneSiteSight{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        coneSiteSheets{enc: &site.enc, arcs: site.arcs, deaf: site.deaf},
 			Participation: &castleStanding{down: map[encounter.MemberID]bool{}},
 			Initiative:    orderAsGiven{},

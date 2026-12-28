@@ -139,12 +139,16 @@ func (e *Encounter) Approaches(in ApproachesInput) (ApproachesOutput, error) {
 	if err != nil {
 		return ApproachesOutput{}, fmt.Errorf("approaches %q: %w", in.Mover, err)
 	}
+	veils, err := e.veilsOf(ranges, e.sightAreas)
+	if err != nil {
+		return ApproachesOutput{}, fmt.Errorf("approaches %q: %w", in.Mover, err)
+	}
 	reach := CellsFromFeet(in.RangeFeet)
 
 	// sees is the one sight test, asked as if the mover stood on cell.
 	sees := func(cell spatial.Position, target MemberID, at spatial.Position) bool {
 		positions := map[MemberID]spatial.Position{in.Mover: cell, target: at}
-		return e.newSightReach(positions, ranges).Reaches("sight", in.Mover, target)
+		return e.newSightReach(positions, ranges, veils).Reaches("sight", in.Mover, target)
 	}
 
 	out := ApproachesOutput{Approaches: make([]Approach, len(in.Targets))}

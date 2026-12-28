@@ -224,7 +224,7 @@ These integration tests prove the following architectural decisions work correct
 
 - **Test file**: `combat/integration_test.go`
 - **Combat attack**: `combat/attack.go`
-- **Raging condition**: `conditions/raging.go`
+- **Raging status**: `status/rulebook_martial.go`
 - **Rage feature**: `features/rage.go`
 - **Character**: `character/character.go`
 - **Journey doc**: `docs/journey/045-circular-dependencies-events-subpackage.md`

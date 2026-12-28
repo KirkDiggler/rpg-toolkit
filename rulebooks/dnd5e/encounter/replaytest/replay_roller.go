@@ -29,7 +29,7 @@
 //   - a sneak roll is a host check whose verdict the record carries (its
 //     `snuck` beat), read back the same way; concealed-door perceivers are
 //     not exercised, and the tests' host refuses if asked;
-//   - sight, sheets, equipment and conditions are the host's static facts,
+//   - sight, sheets, equipment and statuses are the host's static facts,
 //     the same content both times, not rolls;
 //   - Speak's reach is not on the record at all.
 package replaytest

@@ -28,11 +28,11 @@ func (s *LaunchSuite) TestASecondRolesStepIsRecordOnly() {
 	compiled, err := dungeonspec.Load(raw)
 	s.Require().NoError(err)
 	record := &fakeRecord{}
-	s.mgr, err = session.NewManager(&session.Config{Record: record, Acts: s.stream, Seats: s.seats,
+	s.mgr, err = newTestManager(&session.Config{Record: record, Acts: session.Told(s.stream), Seats: s.seats,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &behaviorLaunchDice{}, TurnDriver: session.Driver(),
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters})
 	s.Require().NoError(err)
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{Session: "run", DungeonKey: compiled.Key, Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{Session: "run", DungeonKey: compiled.Key, Dungeon: &compiled, Party: []string{"alice"}})
 	s.Require().NoError(err)
 	for _, path := range [][]spatial.Position{
 		{{X: 1, Y: 2}, {X: 2, Y: 2}, {X: 3, Y: 2}, {X: 4, Y: 2}, {X: 5, Y: 2}, {X: 6, Y: 2}},

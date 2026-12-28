@@ -23,14 +23,11 @@ package session_test
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"strings"
 	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
@@ -104,29 +101,24 @@ func newDisSceneConfigured(t *testing.T, driver session.TurnDriver, hook func(*s
 	s := &disScene{t: t, acts: &actCapture{}, dice: &queueDice{}, run: "sess"}
 	s.chars = newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"))
 	var err error
-	cfg := &session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+	sessions := newFakeSessions()
+	cfg := &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
-		TurnDriver: driver, Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: s.chars,
+		TurnDriver: driver, Sessions: sessions, Encounters: newFakeEncounters(), Characters: s.chars,
 	}
 	if hook != nil {
 		hook(cfg)
 	}
-	s.mgr, err = session.NewManager(cfg)
+	s.mgr, err = newTestManager(cfg)
 	require.NoError(t, err)
-	raw, err := os.ReadFile(disadvantageSitePath)
-	require.NoError(t, err)
-	text := string(raw)
-	for i := 0; i < len(changes); i += 2 {
-		require.Contains(t, text, changes[i], "the site has the text being changed")
-		text = strings.Replace(text, changes[i], changes[i+1], 1)
-	}
+	text, world := editSiteAndWorld(t, disadvantageSitePath, changes)
 	compiled, err := dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the site loads")
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "disadvantage-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
+		Session: s.run, DungeonKey: "disadvantage-site", Dungeon: withWorld(&compiled, world), Party: []string{"alice", "bob"},
 	})
 	require.NoError(t, err)
+	allOnStatuses(s.chars, sessions, s.run)
 	return s
 }
 
@@ -143,19 +135,8 @@ func (s *disScene) say(member, line string) {
 // host reads it: the sheet's status view.
 func (s *disScene) holds(member, name string) int {
 	s.t.Helper()
-	stored, err := s.chars.GetCharacter(context.Background(), member)
-	require.NoError(s.t, err)
-	loaded, err := character.Load(context.Background(), stored)
-	require.NoError(s.t, err)
-	view, err := loaded.StatusView(&character.StatusViewInput{})
-	require.NoError(s.t, err)
-	n := 0
-	for _, c := range view.View.Conditions {
-		if c.Name == name {
-			n++
-		}
-	}
-	return n
+	held := heldOf(s.t, s.mgr, s.run, member)
+	return titled(held.Rows, name)
 }
 
 // unlock is the member's try at the locked door, with the d20s decided.

@@ -86,15 +86,17 @@ func (s *HearingSuite) SetupTest() { s.open(encounter.SharingOwn) }
 func (s *HearingSuite) open(sharing encounter.Sharing) {
 	s.stream = &fakeStream{}
 	s.encounters = newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream,
+	characters := newFakeCharacters(
+		armedFighter("alice"),
+		listener("bob", 14, true),
+		listener("carol", 8, false),
+	)
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
-		Sessions: newFakeSessions(), Encounters: s.encounters,
-		Characters: newFakeCharacters(
-			armedFighter("alice"),
-			listener("bob", 14, true),
-			listener("carol", 8, false),
-		),
+		Sessions: sessions, Encounters: s.encounters,
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
@@ -138,7 +140,7 @@ func (s *HearingSuite) open(sharing encounter.Sharing) {
 			Weapons: []string{"dnd5e:weapons:spear"},
 		},
 	}
-	_, err = s.mgr.Launch(context.Background(), in)
+	_, err = hostLaunch(s.mgr, context.Background(), in)
 	s.Require().NoError(err)
 	// alice and the thug on one authored turn clock, alice active, for
 	// launchOnClock's reason: the scene is about the swing's noise, not how a

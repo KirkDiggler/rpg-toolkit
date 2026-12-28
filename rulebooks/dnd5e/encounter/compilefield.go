@@ -228,6 +228,11 @@ type field struct {
 	// what ToData writes back out beside the regions and the props.
 	exits []FieldExit
 
+	// places is the authored places, deep-copied, in the AUTHORED frame, and
+	// placeCells each one's absolute cells, sorted (places.go).
+	places     []PlaceInput
+	placeCells map[string][]spatial.Position
+
 	// start is where the party comes in and which way they face, in the
 	// AUTHORED frame — nil when the field declares none (rpg-project#374).
 	// Carried, never read by anything in this composition; see [FieldStart].
@@ -426,6 +431,9 @@ func compileField(in FieldInput) (*field, error) {
 	}
 
 	if err := f.compileExits(in.Exits); err != nil {
+		return nil, err
+	}
+	if err := f.compilePlaces(in.Places); err != nil {
 		return nil, err
 	}
 	// INTEL after the doors are known to the caller — what a record reveals

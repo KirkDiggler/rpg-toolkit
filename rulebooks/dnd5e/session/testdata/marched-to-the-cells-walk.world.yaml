@@ -1,0 +1,50 @@
+# The world's list the site marched-to-the-cells-walk.yaml plays in: the words of every status it
+# names (rpg-project#1932: a site names a status and writes none of its words).
+statuses:
+  marched-to-the-cells:
+    name: Marched to the cells
+    when_given:
+      - fade_out
+      - words: The guards march you to the cells.
+      - rounds: 5
+      - relocate
+      - fade_in
+  marched-late:
+    name: Marched late
+    when_given:
+      - fade_out
+      - relocate
+      - rounds: 2
+      - words: Hours later, you wake.
+      - fade_in
+  marched-and-held:
+    name: Marched and held
+    changes:
+      - initiative: 1
+    maintenance:
+      - ends_on: rest
+    again: refused
+    when_given:
+      - fade_out
+      - words: The guards march you to the cells.
+      - rounds: 5
+      - relocate
+      - fade_in
+  marched-to-the-closet:
+    name: Marched to the closet
+    when_given:
+      - heal: 2
+      - fade_out
+      - relocate
+      - fade_in
+  marched-to-the-full-room:
+    name: Marched to the full room
+    when_given:
+      - heal: 2
+      - fade_out
+      - relocate
+      - fade_in
+  a-dose:
+    name: A dose
+    when_given:
+      - heal: 2

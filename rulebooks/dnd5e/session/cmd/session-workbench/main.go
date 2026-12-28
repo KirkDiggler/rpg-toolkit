@@ -17,8 +17,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"sort"
 
@@ -111,6 +113,19 @@ func (m *memSessions) GetSession(_ context.Context, id string) (*session.Session
 func (m *memSessions) SaveSession(_ context.Context, data *session.SessionData) error {
 	m.byID[data.ID] = data
 	return nil
+}
+
+// memWorlds is the host's world list of statuses over a map, keyed by
+// world id: the workbench is its own host. A site names statuses and
+// writes none of their words (rpg-project#1932), so a world's list is the
+// host's own words, never copied from a site; the crypt names no status,
+// so its world's list is empty.
+type memWorlds struct {
+	byWorld map[string]map[string]json.RawMessage
+}
+
+func (m *memWorlds) GetWorldStatuses(_ context.Context, world string) (map[string]json.RawMessage, error) {
+	return maps.Clone(m.byWorld[world]), nil
 }
 
 // memEncounters is an EncounterRepository over a map.
@@ -260,7 +275,9 @@ func (opaquePresentationIDs) Generate() string {
 func drive(out *bytes.Buffer) error {
 	ctx := context.Background()
 
+	worlds := &memWorlds{byWorld: map[string]map[string]json.RawMessage{}}
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: &printStream{out: out}, Dice: loadedDice{},
+		WorldStatuses:   worlds,
 		PresentationIDs: opaquePresentationIDs{},
 		Sessions:        &memSessions{byID: map[string]*session.SessionData{}},
 		Encounters:      &memEncounters{byID: map[string]*encounter.EncounterData{}},
@@ -287,7 +304,7 @@ func drive(out *bytes.Buffer) error {
 	// looks past it and the seam wall hides it until she is through.
 	dungeon := authoredCrypt()
 	if _, err := mgr.Launch(ctx, &session.LaunchInput{
-		Session: "crypt-run", DungeonKey: "crypt", Dungeon: dungeon, Party: []string{"alice"},
+		Session: "crypt-run", World: "crypt-world", DungeonKey: "crypt", Dungeon: dungeon, Party: []string{"alice"},
 	}); err != nil {
 		return err
 	}

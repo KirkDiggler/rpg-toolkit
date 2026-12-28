@@ -38,14 +38,21 @@ func newTurnsEndScene(t *testing.T, driver session.TurnDriver, sheets ...*charac
 // when a test needs to separate direct delivery from sharing.
 func newTurnsEndSceneSharing(t *testing.T, driver session.TurnDriver, sharing encounter.Sharing, sheets ...*character.Data) *statusScene {
 	t.Helper()
+	return launchTurnsEndScene(t, driver, sharing, sheets...)
+}
+
+// launchTurnsEndScene is [newTurnsEndSceneSharing]: statuses live
+// and every sheet on its statuses.
+func launchTurnsEndScene(t *testing.T, driver session.TurnDriver, sharing encounter.Sharing, sheets ...*character.Data) *statusScene {
+	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
 		acts:        &actCapture{}, d20: &queueDice{},
 	}
 	s.chars = newFakeCharacters(sheets...)
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+	s.mgr, err = newTestManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
 		TurnDriver: driver, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
@@ -61,10 +68,11 @@ func newTurnsEndSceneSharing(t *testing.T, driver session.TurnDriver, sharing en
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "turns-end-site", Dungeon: &s.compiled, Party: party,
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
+		Session: s.run, DungeonKey: "turns-end-site", Dungeon: withWorld(&s.compiled, worldFile(turnsEndSitePath)), Party: party,
 	})
 	require.NoError(t, err)
+	lookAgainOnStatuses(t, s.mgr, s.chars, s.sess, s.run)
 	return s
 }
 

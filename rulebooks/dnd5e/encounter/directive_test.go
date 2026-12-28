@@ -106,9 +106,9 @@ func (s *DirectiveTestSuite) lineScene(withPillar bool) *encounter.Encounter {
 		},
 		Endings: []encounter.EndingInput{{Key: "called", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
-			Sight:      everyoneSeesTheWholeMap{},
-			Equipment:  encounter.UnobservedEquipment{},
-			Conditions: encounter.UnobservedEquipment{},
+			Sight:        everyoneSeesTheWholeMap{},
+			Equipment:    encounter.UnobservedEquipment{},
+			HeldStatuses: encounter.UnobservedEquipment{},
 			Sheets: sheetFacts{
 				goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{{Ref: testMeleeAction, Name: "Claw", RangeFeet: 5, Kind: "melee"}}, Targeting: "closest"},
 				// bob, when a scene adds him, is the goblin's ally standing in the way.
@@ -559,9 +559,9 @@ func (s *DirectiveTestSuite) sceneOfCells(
 		}, extra...),
 		Endings: []encounter.EndingInput{{Key: "called", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
-			Sight:      everyoneSeesTheWholeMap{},
-			Equipment:  encounter.UnobservedEquipment{},
-			Conditions: encounter.UnobservedEquipment{},
+			Sight:        everyoneSeesTheWholeMap{},
+			Equipment:    encounter.UnobservedEquipment{},
+			HeldStatuses: encounter.UnobservedEquipment{},
 			Sheets: sheetFacts{
 				goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{{Ref: testMeleeAction, Name: "Claw", RangeFeet: 5, Kind: "melee"}}, Targeting: "closest"},
 				// bob, when a scene adds him, is the goblin's ally standing in the way.
@@ -1023,9 +1023,9 @@ func (s *DirectiveTestSuite) towardCorridorWalledScene() *encounter.Encounter {
 		},
 		Endings: []encounter.EndingInput{{Key: "called", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: encounter.Capabilities{
-			Sight:      everyoneSeesTheWholeMap{},
-			Equipment:  encounter.UnobservedEquipment{},
-			Conditions: encounter.UnobservedEquipment{},
+			Sight:        everyoneSeesTheWholeMap{},
+			Equipment:    encounter.UnobservedEquipment{},
+			HeldStatuses: encounter.UnobservedEquipment{},
 			Sheets: sheetFacts{
 				goblin: {SpeedFeet: 30, Actions: []encounter.ActionView{{Ref: testMeleeAction, Name: "Claw", RangeFeet: 5, Kind: "melee"}}, Targeting: "closest"},
 				// bob, when a scene adds him, is the goblin's ally standing in the way.

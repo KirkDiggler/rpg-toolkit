@@ -65,7 +65,7 @@ func (m *Monster) GrantedAbility(in *GrantedAbilityInput) (*GrantedAbilityOutput
 	if err != nil {
 		return nil, err
 	}
-	if err := features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: m}); err != nil {
+	if err := features.RefuseHeldStatus(&features.RefuseHeldStatusInput{Definition: definition, Holder: m, Game: m.statusGame}); err != nil {
 		return nil, err
 	}
 

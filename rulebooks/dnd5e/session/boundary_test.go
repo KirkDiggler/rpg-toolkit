@@ -291,6 +291,14 @@ var persistenceShapes = map[string]string{
 	"encounter.Piece":    "persistence shape: one piece of the rest the host stores by key but never builds",
 	"encounter.PieceKey": "persistence shape: the opaque key a piece is stored under, routed by its Shape",
 	"encounter.Mark":     "persistence shape: the opaque digest the host keeps beside a piece and hands back",
+
+	// A standing place's held statuses, inside SessionData.Places
+	// (rpg-project#1932). The same shape a sheet saves its statuses in: it
+	// already crossed inside character.Data and monster.Data, so admitting
+	// it here exposes the host to nothing new. Would the host build one
+	// field by field? No: resolution mints every one (a cast place's
+	// status) and the host round-trips the session blob it sits in.
+	"status.Data": "persistence shape: a place's held statuses, inside SessionData, the host stores but never builds",
 }
 
 // allowed is the union the detector checks against.

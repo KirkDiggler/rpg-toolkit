@@ -39,6 +39,9 @@ const sneakNeutral encounter.FactionID = "watch"
 type SneakSuite struct {
 	suite.Suite
 
+	characters *fakeCharacters
+	sessions   *fakeSessions
+
 	stream     *fakeStream
 	encounters *fakeEncounters
 	mgr        *session.Manager
@@ -49,11 +52,15 @@ func TestSneakSuite(t *testing.T) { suite.Run(t, new(SneakSuite)) }
 func (s *SneakSuite) SetupTest() {
 	s.stream = &fakeStream{}
 	s.encounters = newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: s.stream,
+	characters := newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
+	sessions := newFakeSessions()
+	s.characters = characters
+	s.sessions = sessions
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream),
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
-		Sessions: newFakeSessions(), Encounters: s.encounters,
-		Characters: newFakeCharacters(armedFighter("alice"), armedFighter("bob")),
+		Sessions: s.sessions, Encounters: s.encounters,
+		Characters: s.characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
@@ -96,6 +103,7 @@ func (s *SneakSuite) launch(hostile bool, table encounter.Table) {
 		Monsters: []dungeonspec.MonsterPlacement{goblin},
 		Endings:  []encounter.EndingInput{{Key: "out", Trigger: encounter.TriggerExternal{}}},
 	})
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 	s.stream.published = nil
 }
 

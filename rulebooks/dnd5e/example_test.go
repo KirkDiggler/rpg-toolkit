@@ -20,20 +20,6 @@ func Example_gameplay() {
 	_ = backgroundData
 	// character, _ := dnd5e.LoadCharacterFromData(charData, &raceData, &classData, &backgroundData)
 
-	// NOTE: This example needs updating for the new event-driven condition system
-	// In the new system, conditions are applied via events:
-	//
-	// eventBus := events.NewEventBus()
-	// character.ApplyToEventBus(ctx, eventBus)
-	//
-	// // Publish condition applied event
-	// topic := dnd5e.ConditionAppliedTopic.On(eventBus)
-	// topic.Publish(ctx, dnd5e.ConditionAppliedEvent{
-	//     CharacterID: character.GetID(),
-	//     Condition:   poisonedCondition,
-	//     Source:      "giant_spider_bite",
-	// })
-
 	// Check if character has a condition by ref
 	// if character.HasCondition("dnd5e:conditions:poisoned") {
 	// 	fmt.Println("Character has disadvantage on attack rolls")

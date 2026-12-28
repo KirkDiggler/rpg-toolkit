@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
@@ -404,7 +406,7 @@ func (c *Character) activateCombatAbility(
 		ActionEconomy:              ae,
 		Speed:                      c.GetSpeed(),
 		ExtraAttacks:               c.GetExtraAttacksCount(),
-		Target:                     activateInput.Target,
+		TargetID:                   activateInput.TargetID,
 		ObserverPassivePerceptions: activateInput.ObserverPassivePerceptions,
 	}
 
@@ -415,7 +417,14 @@ func (c *Character) activateCombatAbility(
 			Abilities: c.buildAvailableAbilities(),
 		}, nil
 	}
-	if err := ca.Activate(ctx, c, input); err != nil {
+	var gives *combatActions.EffectProfile
+	var err error
+	if giving, ok := ca.(combatabilities.GivingAbility); ok {
+		gives, err = giving.ActivateGiving(ctx, c, input)
+	} else {
+		err = ca.Activate(ctx, c, input)
+	}
+	if err != nil {
 		return &ActivateAbilityOutput{
 			Success:   false,
 			Error:     err.Error(),
@@ -428,6 +437,7 @@ func (c *Character) activateCombatAbility(
 		Success:         true,
 		GrantedCapacity: c.describeGrantedCapacity(ca),
 		Abilities:       c.buildAvailableAbilities(),
+		Gives:           gives,
 	}, nil
 }
 
@@ -458,7 +468,7 @@ func (c *Character) activateFeature(f features.Feature, input *ActivateAbilityIn
 	// entities. Every other feature leaves it nil and never reads it, exactly
 	// as activateCombatAbility has carried Help's target since that path
 	// shipped.
-	featureInput := features.FeatureInput{Bus: c.bus, Roller: input.Roller, Target: input.Target}
+	featureInput := features.FeatureInput{Bus: c.bus, Roller: input.Roller, TargetID: input.TargetID}
 
 	ctx := context.Background()
 	if err := f.CanActivate(ctx, c, featureInput); err != nil {
@@ -470,7 +480,14 @@ func (c *Character) activateFeature(f features.Feature, input *ActivateAbilityIn
 	}
 
 	c.consumeActionType(f.ActionType())
-	if err := f.Activate(ctx, c, featureInput); err != nil {
+	var gives *combatActions.EffectProfile
+	var err error
+	if giving, ok := f.(features.GivingFeature); ok {
+		gives, err = giving.ActivateGiving(ctx, c, featureInput)
+	} else {
+		err = f.Activate(ctx, c, featureInput)
+	}
+	if err != nil {
 		c.restoreActionType(f.ActionType())
 		return &ActivateAbilityOutput{
 			Success:   false,
@@ -482,6 +499,7 @@ func (c *Character) activateFeature(f features.Feature, input *ActivateAbilityIn
 	return &ActivateAbilityOutput{
 		Success:   true,
 		Abilities: c.buildAvailableAbilities(),
+		Gives:     gives,
 	}, nil
 }
 

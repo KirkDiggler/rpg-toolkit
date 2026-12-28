@@ -26,7 +26,7 @@ imports the top-level `core` package from 8 files. The hot path is:
 | `core.EntityType` | perception filters, mocks | 2 |
 
 `core.Action` does **not** appear directly in rpg-api. It's a toolkit-internal
-contract — see "Action vs ConditionBehavior" below.
+contract — see "Action vs a status" below.
 
 Two sub-packages of `core/` are also imported directly by rpg-api:
 
@@ -94,10 +94,10 @@ So a UI can later explain "this +2 came from Barbarian Rage." The `Source`
 struct has a `Category` (`SourceCategory`) and `Name`.
 
 The dnd5e `refs/` package wraps these constructors into a typed namespace
-(`refs.Features.Rage()`, `refs.Conditions.Raging()`, etc.) — see
+(`refs.Features.Rage()`, `refs.Statuses.Raging()`, etc.) — see
 `refs.md` and `rulebook-dnd5e.md` for that surface.
 
-## Action vs ConditionBehavior — the activation surface
+## Action vs a status — the activation surface
 
 This is the most important architectural distinction in the toolkit, and the
 audit's load-bearing correction (`docs/journey/049-rpg-api-toolkit-usage-audit.md`,
@@ -118,39 +118,26 @@ type Action[T any] interface {
 core.Action[FeatureInput]` and `// Activate implements core.Action[FeatureInput]`
 on its method receivers.
 
-**Conditions do NOT implement `core.Action`.** They implement a separate
-interface in the dnd5e events package:
-
-```go
-// rulebooks/dnd5e/events/events.go (around line 85)
-type ConditionBehavior interface {
-    IsApplied() bool
-    Apply(ctx context.Context, bus events.EventBus) error
-    Remove(ctx context.Context, bus events.EventBus) error
-    ToJSON() (json.RawMessage, error)
-}
-```
-
-`ComposedCondition` at `rulebooks/dnd5e/conditions/composed.go` asserts this with
-`var _ dnd5eEvents.ConditionBehavior = (*ComposedCondition)(nil)` and implements
-Apply/Remove (subscribing handlers to the bus) — never CanActivate/Activate.
+**A status implements nothing.** A condition, a spell's lasting effect or a
+feature's running state is a status in `rulebooks/dnd5e/status/`: data,
+asked through `status.Game`, that answers what a roll asks of it and says
+what is to be done. It has no `Apply`, no `Remove` and no bus. The dnd5e
+`ConditionBehavior` interface that once filled this half was deleted with
+the conditions package (#3136).
 
 **Mental model:**
 
-- **`core.Action[T]`** is the *activation* half — "thing a player or DM triggers" (Rage feature, Strike, Dodge as combat ability). Lives in `core/`.
-- **`dnd5eEvents.ConditionBehavior`** is the *passive/listener* half — "thing that subscribes to the bus and modifies chains while applied" (composed Raging, Defense fighting style, Unconscious). Lives in `rulebooks/dnd5e/events/`.
+- **`core.Action[T]`** is the *activation* half — "thing a player or DM triggers" (Strike, Dodge as combat ability). Lives in `core/`.
+- **A status** is what is held afterwards — "a creature is raging, prone, blessed". Lives in `rulebooks/dnd5e/status/`.
 
-A feature can both implement Action **and** apply a Condition as part of its
-Activate flow. Rage is the canonical case: `Rage.Activate` (an Action)
-requests Raging through the shared registry and publishes its ConditionBehavior
-for the caller's delivery path. They are
-**related but distinct interfaces** — not "the same thing under the hood."
+A use that leaves its owner changed returns the status giving as a value
+(`combatabilities.GivingAbility.ActivateGiving`); whoever holds statuses
+gives it. Rage is used from its description: `Rage.Activate` refuses, and
+the resolver builds the status from `Rage.Definition`.
 
 The toolkit also defines a generic `events.BusEffect` interface (in the
-top-level events package) with the same Apply/Remove/IsApplied shape. Inside
-the dnd5e rulebook, `ConditionBehavior` is the concrete cousin — it adds
-`ToJSON` for the per-condition serialization pattern documented in the
-toolkit-root CLAUDE.md.
+top-level events package) with an Apply/Remove/IsApplied shape; no status
+uses it.
 
 ## core/combat — proto-enum mapping for action types
 
@@ -224,9 +211,8 @@ chain pattern is realized.
 grep -n 'type Action\[T any\] interface' /home/kirk/personal/rpg-toolkit/core/action.go
 grep -n 'core\.Action\[FeatureInput\]\|CanActivate\|Activate implements' /home/kirk/personal/rpg-toolkit/rulebooks/dnd5e/features/rage.go
 
-# ConditionBehavior interface and Raging's implementation
-grep -n 'type ConditionBehavior interface' /home/kirk/personal/rpg-toolkit/rulebooks/dnd5e/events/events.go
-grep -n 'ConditionBehavior\|func .* Apply\|func .* Remove' rulebooks/dnd5e/conditions/composed.go
+# A status is data
+grep -n 'Status = effects.Status' rulebooks/dnd5e/status/kinds.go
 
 # rpg-api's core surface
 grep -rln '"github.com/KirkDiggler/rpg-toolkit/core"' /home/kirk/personal/rpg-api/internal/ /home/kirk/personal/rpg-api/cmd/ --include="*.go" | wc -l   # expect 8

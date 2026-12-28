@@ -38,10 +38,10 @@ ref/key → definition or factory → runtime rule behavior → Data/JSON → ho
    class, weapon, spell, and other packages follow their own composition
    patterns.
 3. **Runtime types own behavior.** Packages such as `combat`, `character`,
-   `conditions`, `features`, `monster`, and `monstertraits` implement rules and
+   `status`, `features`, and `monster` implement rules and
    subscribe to or publish on the event bus.
 4. **Data is the persistence boundary.** Stateful runtime objects expose
-   `ToData` (or `ToJSON` for polymorphic conditions/features); rulebook loaders
+   `ToData` (or `ToJSON` for polymorphic features); rulebook loaders
    reconstruct behavior and subscriptions. The host persists the data but does
    not interpret it.
 5. **Live play has three composable layers.** [`encounter`](encounter/doc.go)
@@ -51,16 +51,14 @@ ref/key → definition or factory → runtime rule behavior → Data/JSON → ho
    responsibilities, boundaries, and a worked mechanic.
 
 Loading has two halves, and they are separately callable: `character.Load` and
-`monstertraits.LoadMonster` turn data into a sheet with no event bus involved,
-and `character.Attach` / `monstertraits.AttachMonster` put that sheet on a bus
-— its own keeper first, then each persisted effect through a bus scoped to that
-effect's ref. `Load(d).ToData()` is the data it was given.
+`monster.Load` turn data into a sheet with no event bus involved, and
+`character.Attach` / the monster's `SheetKeeper` put that sheet on a bus.
+`Load(d).ToData()` is the data it was given.
 
 The older single-step loaders remain for their existing callers.
 `character.LoadFromData` is the two halves in one call, still forgiving about a
-blob it cannot read where `Load` refuses and names it. Monster actions are inert definitions loaded directly by `monster.Load`.
-`monstertraits.LoadMonster` plus `AttachMonster` composes the same sheet with
-persisted trait behavior; there is no action behavior loader.
+blob it cannot read where `Load` refuses and names it. Monster actions are inert definitions loaded directly by `monster.Load`;
+a monster's traits are statuses, and there is no action behavior loader.
 
 ## Current package map
 
@@ -72,8 +70,8 @@ trying to learn all of them.
 | Boundary vocabulary | `refs`, `abilities`, `damage`, `skills`, `languages`, `weapons`, `armor` | Typed identifiers and rulebook vocabulary |
 | Customization | `customization` | Provider-neutral appearance intent, semantic validation, and deep cloning |
 | Characters | `character`, `character/choices`, `class`, `classes`, `race`, `races`, `backgrounds`, `packs`, `equipment` | Character authoring, grants, equipment, runtime state, and persistence |
-| Rules | `combat`, `combat/actions`, `combatabilities`, `checks`, `saves`, `initiative`, `features`, `conditions`, `fightingstyles`, `resources`, `spells` | D&D-specific data contracts, resolution rules, and behavior |
-| Monsters | `monster`, `monster/monsters`, `monstertraits` | Runtime/data model, direct definitions, built-in factories/registry, and trait behaviors |
+| Rules | `combat`, `combat/actions`, `combatabilities`, `checks`, `saves`, `initiative`, `features`, `status`, `fightingstyles`, `resources`, `spells` | D&D-specific data contracts, resolution rules, and behavior |
+| Monsters | `monster`, `monster/monsters` | Runtime/data model, direct definitions, and built-in factories/registry |
 | Integration/composition helpers | `events`, `gamectx`, `dungeon`, `integration` | D&D event vocabulary, runtime lookup context, dungeon content, and end-to-end rule tests |
 
 The root `dnd5e` package is a small facade containing aliases for selected race,

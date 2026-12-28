@@ -150,7 +150,7 @@ func dungeonSetup() *encounter.SetupInput {
 		Capabilities: encounter.Capabilities{
 			Sight:         torchAndDarkvision{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        goblinWalksThirty{},
 			Participation: rollAllStanding{},
 			Initiative:    rollOrderAsGiven{},
@@ -586,7 +586,7 @@ func main() {
 				Capabilities: encounter.Capabilities{
 					Sight:         torchAndDarkvision{},
 					Equipment:     encounter.UnobservedEquipment{},
-					Conditions:    encounter.UnobservedEquipment{},
+					HeldStatuses:  encounter.UnobservedEquipment{},
 					Sheets:        goblinWalksThirty{},
 					Participation: rollAllStanding{},
 					Initiative:    rollOrderAsGiven{},
@@ -697,7 +697,7 @@ func (noAttacksExpected) Strike(context.Context, *encounter.Encounter, encounter
 //
 // It SUCCEEDS where noAttacksExpected refuses, and the difference is real
 // rather than stylistic: this workbench walks constantly, so a refusing Mover
-// would break it, while nothing it builds carries a rulebook condition that
+// would break it, while nothing it builds carries a rulebook status that
 // could react to a step. "No reaction fired" is therefore the true answer here
 // and not a stub standing in for one.
 type nothingReactsHere struct{}

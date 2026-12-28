@@ -5,7 +5,6 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -22,6 +21,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -45,7 +45,7 @@ func (r *skillRoller) RollN(_ context.Context, _, _ int) ([]int, error) {
 
 // scoreSeeker is STR 16 (+3), WIS 14 (+2), proficiency +2, proficient in
 // Athletics (+5) and Perception (+4).
-func scoreSeeker(t *testing.T, conds ...json.RawMessage) *character.Data {
+func scoreSeeker(t *testing.T, held ...status.Data) *character.Data {
 	t.Helper()
 	return &character.Data{
 		ID: seekerID, PlayerID: "player-1", Name: "Vex", Level: 1,
@@ -59,7 +59,7 @@ func scoreSeeker(t *testing.T, conds ...json.RawMessage) *character.Data {
 			skills.Athletics:  shared.Proficient,
 			skills.Perception: shared.Proficient,
 		},
-		Conditions: conds,
+		Statuses: held,
 	}
 }
 
@@ -82,7 +82,7 @@ func scoreGuard(t *testing.T) *monster.Data {
 
 func rollPerception(t *testing.T, roller *skillRoller, imposed, granted []dnd5eEvents.CheckModifierSource) *SkillRollOutput {
 	t.Helper()
-	out, err := RollSkill(context.Background(), &SkillRollInput{
+	out, err := RollSkill(context.Background(), &SkillRollInput{Game: rulebookGame(),
 		Character: scoreSeeker(t), Skill: skills.Perception, Roller: roller,
 		Imposed: imposed, Granted: granted,
 	})
@@ -112,7 +112,7 @@ func TestRollSkillReturnsATotalWithNoDifficulty(t *testing.T) {
 
 func TestRollSkillForAMonsterReadsItsStatBlock(t *testing.T) {
 	roller := &skillRoller{single: 3}
-	out, err := RollSkill(context.Background(), &SkillRollInput{
+	out, err := RollSkill(context.Background(), &SkillRollInput{Game: rulebookGame(),
 		Monster: scoreGuard(t), Skill: skills.Perception, Roller: roller,
 	})
 	require.NoError(t, err)
@@ -135,11 +135,9 @@ func TestRollSkillTakesTheSituation(t *testing.T) {
 
 func TestRollSkillFiresTheChain(t *testing.T) {
 	roller := &skillRoller{single: 3, pair: []int{3, 18}}
-	raging, err := ragingForTest(t, seekerID).ToJSON()
-	require.NoError(t, err)
 
-	out, err := RollSkill(context.Background(), &SkillRollInput{
-		Character: scoreSeeker(t, raging), Skill: skills.Athletics, Roller: roller,
+	out, err := RollSkill(context.Background(), &SkillRollInput{Game: rulebookGame(),
+		Character: scoreSeeker(t, raging("rage-1")), Skill: skills.Athletics, Roller: roller,
 	})
 	require.NoError(t, err)
 
@@ -156,7 +154,7 @@ func TestRollSkillRefusesAnUnknownSkillBeforeAnyDie(t *testing.T) {
 	require.Equal(t, 1, roller.calls, "a known skill throws its die")
 
 	for _, skill := range []string{"underwater-basket-weaving", "str", ""} {
-		_, err := RollSkill(context.Background(), &SkillRollInput{
+		_, err := RollSkill(context.Background(), &SkillRollInput{Game: rulebookGame(),
 			Character: scoreSeeker(t), Skill: skill, Roller: roller,
 		})
 		require.ErrorIs(t, err, ErrBadCheck, skill)
@@ -166,23 +164,23 @@ func TestRollSkillRefusesAnUnknownSkillBeforeAnyDie(t *testing.T) {
 
 func TestRollSkillRefusesBothCheckersAndNone(t *testing.T) {
 	roller := &skillRoller{single: 11}
-	_, err := RollSkill(context.Background(), &SkillRollInput{
+	_, err := RollSkill(context.Background(), &SkillRollInput{Game: rulebookGame(),
 		Character: scoreSeeker(t), Skill: skills.Perception, Roller: roller,
 	})
 	require.NoError(t, err, "one checker rolls")
 
-	both := &SkillRollInput{Character: scoreSeeker(t), Monster: scoreGuard(t), Skill: skills.Perception, Roller: roller}
+	both := &SkillRollInput{Game: rulebookGame(), Character: scoreSeeker(t), Monster: scoreGuard(t), Skill: skills.Perception, Roller: roller}
 	_, err = RollSkill(context.Background(), both)
 	require.ErrorIs(t, err, ErrBadParticipant)
 
-	_, err = RollSkill(context.Background(), &SkillRollInput{Skill: skills.Perception, Roller: roller})
+	_, err = RollSkill(context.Background(), &SkillRollInput{Game: rulebookGame(), Skill: skills.Perception, Roller: roller})
 	require.ErrorIs(t, err, ErrBadParticipant)
 }
 
 func TestRollSkillRefusesNoRollerAndNoInput(t *testing.T) {
 	_, err := RollSkill(context.Background(), nil)
 	require.ErrorIs(t, err, ErrNilInput)
-	_, err = RollSkill(context.Background(), &SkillRollInput{Character: scoreSeeker(t), Skill: skills.Perception})
+	_, err = RollSkill(context.Background(), &SkillRollInput{Game: rulebookGame(), Character: scoreSeeker(t), Skill: skills.Perception})
 	require.ErrorIs(t, err, ErrNoRoller)
 }
 

@@ -188,7 +188,7 @@ func (s *BothWaysSuite) TestAnEndingOnANotStanceFiresWhenThePairTurnsAway() {
 	reloaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{
 		Data: data, Capabilities: encounter.Capabilities{
 			Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{},
-			Conditions: encounter.UnobservedEquipment{}, Sheets: zeroSheets{}, Participation: s.standing,
+			HeldStatuses: encounter.UnobservedEquipment{}, Sheets: zeroSheets{}, Participation: s.standing,
 			Initiative: orderAsGiven{}, Driver: passDriver{}, CheckResolver: findsNothing{}, Witness: nobodyPerceives{},
 			Actors: encounter.Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}},
 		},
@@ -236,7 +236,7 @@ func (s *BothWaysSuite) TestAWaitedForNotThatCannotFireIsRefused() {
 				}}, false),
 				Members:      []encounter.MemberInput{player(alice, 0, 1), monster(bwScout, bwGoblins, 4, 1)},
 				Endings:      []encounter.EndingInput{{Key: "never", Trigger: tc.trigger}},
-				Capabilities: encounter.Capabilities{Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, Conditions: encounter.UnobservedEquipment{}, Sheets: zeroSheets{}, Participation: s.standing, Initiative: orderAsGiven{}, Driver: passDriver{}, Actors: encounter.Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}}},
+				Capabilities: encounter.Capabilities{Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{}, HeldStatuses: encounter.UnobservedEquipment{}, Sheets: zeroSheets{}, Participation: s.standing, Initiative: orderAsGiven{}, Driver: passDriver{}, Actors: encounter.Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}}},
 			})
 			s.Require().ErrorIs(err, encounter.ErrNoEnding)
 			s.Contains(err.Error(), tc.says)

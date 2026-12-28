@@ -78,8 +78,7 @@ func TestPaceCommitSuite(t *testing.T) { suite.Run(t, new(PaceCommitSuite)) }
 // when continued is true. The launch's own acts are dropped from the stream.
 func (s *PaceCommitSuite) launch(shape host, continued bool) *pacedRun {
 	run := &pacedRun{stream: &batchStream{}, plain: newFakeEncounters(), store: newPiecesStore()}
-	cfg := &session.Config{
-		Record: session.DiscardRecord{}, Acts: run.stream,
+	cfg := &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(run.stream),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Driver(),
 	}
@@ -102,7 +101,7 @@ func (s *PaceCommitSuite) launch(shape host, continued bool) *pacedRun {
 		run.runner = &capturingRunner{}
 		cfg.Continuations = run.runner
 	}
-	mgr, err := session.NewManager(cfg)
+	mgr, err := newTestManager(cfg)
 	s.Require().NoError(err)
 	run.mgr = mgr
 
@@ -127,6 +126,11 @@ func (s *PaceCommitSuite) launch(shape host, continued bool) *pacedRun {
 		Monsters: []dungeonspec.MonsterPlacement{goblin},
 		Endings:  []encounter.EndingInput{{Key: "out", Trigger: encounter.TriggerExternal{}}},
 	})
+	sessions, ok := cfg.Sessions.(*fakeSessions)
+	if !ok {
+		sessions = cfg.Sessions.(storeSessions).store.sessions
+	}
+	lookAgainLive(s.T(), mgr, cfg.Characters.(*fakeCharacters), sessions, "sess")
 	run.stream.batches = nil
 	return run
 }

@@ -144,9 +144,9 @@ func (s *standInsSuite) TestUnobservedEquipmentAnswersNotObserved() {
 	s.Equal(map[encounter.MemberID]*encounter.HeldEquipment{alice: nil, goblin: nil}, hands,
 		"every member answered, each nil: no hands to observe, not empty hands")
 
-	held, err := encounter.UnobservedEquipment{}.Conditions(asked)
+	held, err := encounter.UnobservedEquipment{}.HeldStatuses(asked)
 	s.Require().NoError(err)
-	s.Equal(map[encounter.MemberID]*encounter.ConditionSet{alice: nil, goblin: nil}, held,
+	s.Equal(map[encounter.MemberID]*encounter.StatusSet{alice: nil, goblin: nil}, held,
 		"every member answered, each nil: nothing observed, not an empty set")
 }
 
@@ -158,15 +158,15 @@ func (s *standInsSuite) TestAStandInWorldLoadsWithRealCapabilities() {
 	built, err := encounter.NewEncounter(emptyWorld())
 	s.Require().NoError(err)
 
-	table := &conditionTable{held: map[encounter.MemberID]*encounter.ConditionSet{
-		goblin: heldSet(encounter.ConditionKey{ConditionRef: faerieFire, SourceID: clericSource}),
+	table := &conditionTable{held: map[encounter.MemberID]*encounter.StatusSet{
+		goblin: heldSet(encounter.StatusKey{StatusRef: faerieFire, Link: clericSource}),
 	}}
 	loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{
 		Data: built.ToData(),
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     table,
-			Conditions:    table,
+			HeldStatuses:  table,
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -195,5 +195,5 @@ func (s *standInsSuite) TestAStandInWorldLoadsWithRealCapabilities() {
 	}
 	s.Require().NotNil(seen, "the loaded world sees with the real sight")
 	s.Nil(seen.Equipment)
-	s.Equal(heldSet(encounter.ConditionKey{ConditionRef: faerieFire, SourceID: clericSource}), seen.Conditions)
+	s.Equal(heldSet(encounter.StatusKey{StatusRef: faerieFire, Link: clericSource}), seen.Statuses)
 }

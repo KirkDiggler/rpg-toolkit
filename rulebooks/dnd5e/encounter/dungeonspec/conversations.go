@@ -312,6 +312,15 @@ func (rw *lineRewrite) sourceOf(path string) (LineSource, string, bool) {
 	return src, path[i+j+1:], ok
 }
 
+// authored is path as its author wrote it: under a carrier's expanded line,
+// the line's own path ([lineRewrite.sourceOf]); any other path as it is.
+func (rw *lineRewrite) authored(path string) string {
+	if src, rest, ok := rw.sourceOf(path); ok {
+		return src.Path + rest
+	}
+	return path
+}
+
 // say tells sink every refusal, each at the author's path and once: a
 // carrier's own line at its authored index, a conversation's line at
 // `conversations.<id>.lines[k]` however many carriers met the fault. A

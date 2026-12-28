@@ -57,7 +57,7 @@ func (s *ClosedRunSuite) TestAnEndingWhileAQuestionIsOpenClosesTheRunAndTheQuest
 	s.Require().ErrorIs(err, session.ErrNoWindow, "alice is asked nothing")
 	s.True(s.noSeat("alice"), "alice holds no seat")
 	s.True(s.noSeat("cleric"), "the cleric holds no seat")
-	s.False(s.holds("alice", refs.Conditions.Guided()), "the fighter carries no Guided")
+	s.False(s.holds("alice", refs.Statuses.Guided()), "the fighter carries no Guided")
 	s.False(s.keepsTheCast(), "the cleric holds no cast")
 	closed := s.closedBeats("alice")
 	s.Require().Len(closed, 1, "the question is recorded closed")
@@ -74,7 +74,7 @@ func (s *ClosedRunSuite) TestTheAskedMemberLeavingWhileAskedLeavesTheRunSound() 
 
 	s.theClericActs()
 	s.True(s.noSeat("alice"))
-	s.False(s.holds("alice", refs.Conditions.Guided()), "her sheet holds no Guided")
+	s.False(s.holds("alice", refs.Statuses.Guided()), "her sheet holds no Guided")
 	s.False(s.keepsTheCast(), "the cleric's holds no cast")
 	s.Empty(s.spokeBeats("cleric"), "nothing was recorded as a verdict")
 }
