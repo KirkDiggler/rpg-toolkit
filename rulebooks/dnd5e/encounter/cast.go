@@ -471,9 +471,15 @@ func (e *Encounter) RecordCast(in *RecordCastInput) (*RecordCastOutput, error) {
 			return nil, fmt.Errorf("record cast: %w", err)
 		}
 	}
-	_, intelDeltas, noticeErr := e.noticeDown()
+	participation, intelDeltas, noticeErr := e.noticeDown()
 	if noticeErr != nil {
 		return nil, fmt.Errorf("record cast: %w", noticeErr)
+	}
+	// A cast can restore standing without moving anyone. As for RecordTrain,
+	// refresh current witnesses before the world takes its turn.
+	observed, err := e.refreshChangedStanding(participation)
+	if err != nil {
+		return nil, fmt.Errorf("record cast observed standing: %w", err)
 	}
 
 	// THE WORLD'S PRICE FOR AN ACTION, paid after the outcome has landed and
@@ -487,7 +493,7 @@ func (e *Encounter) RecordCast(in *RecordCastInput) (*RecordCastOutput, error) {
 		}
 	}
 
-	return &RecordCastOutput{Seqs: seqs, IntelDeltas: intelDeltas}, nil
+	return &RecordCastOutput{Seqs: seqs, IntelDeltas: mergeIntelDeltas(intelDeltas, observed)}, nil
 }
 
 // preparePushes validates a cast's pushes before the first append, so a push
