@@ -48,6 +48,6 @@ The three files have different jobs:
 - [NPC](npc/)
 - [Play](play/)
 - [Session SDK](session-sdk/)
-- [Statuses are data](statuses-are-data/) — design and plan; implementation in progress
+- [Statuses are data](statuses-are-data/) — implemented; design (true at main, with how to add a status) and implementation record
 - [Type-safe refs](type-safe-refs/)
 - [World NPCs](world-npcs/)
