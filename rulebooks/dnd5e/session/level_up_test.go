@@ -10,10 +10,12 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // LevelUpSuite covers the write half of taking a level.
@@ -240,6 +242,69 @@ func (s *LevelUpSuite) TestALevelNotYetEarnedIsRefusedAndSaysWhatItCosts() {
 		"an unearned level is a fact about the game, not a malformed request")
 	s.Contains(err.Error(), "300", "the refusal names what the level costs")
 	s.Zero(characters.saves)
+}
+
+// fighterTakesArchetype is the level-3 submission naming one archetype.
+func fighterTakesArchetype(ref string) []session.LevelChoiceSubmission {
+	return []session.LevelChoiceSubmission{{
+		ChoiceID:   "fighter-archetype",
+		Selections: []string{ref},
+	}}
+}
+
+// TestAFighterBecomesAChampion is the archetype choice taken through the write,
+// asserted on the STORED sheet: the subclass is saved and the Champion's
+// Improved Critical is held with what its row filled in.
+func (s *LevelUpSuite) TestAFighterBecomesAChampion() {
+	mgr, characters := advancementManager(s.T(), testDice{}, advancingLevelTwoFighter("ferrin"))
+
+	out, err := mgr.LevelUp(context.Background(), &session.LevelUpInput{
+		Character:      "ferrin",
+		HitPointMethod: session.HitPointsAverage,
+		Choices:        fighterTakesArchetype(subclassRef(classes.Champion)),
+	})
+	s.Require().NoError(err)
+
+	stored := characters.byID["ferrin"]
+	s.Equal(3, stored.Level, "the stored sheet is level 3")
+	s.Equal(classes.Champion, stored.SubclassID, "and a Champion")
+
+	var held *status.Data
+	for i := range stored.Statuses {
+		if stored.Statuses[i].ID == string(refs.Statuses.ImprovedCritical().ID) {
+			held = &stored.Statuses[i]
+		}
+	}
+	s.Require().NotNil(held, "the stored sheet holds improved_critical")
+	s.EqualValues(19, held.With["crit_from"], "critting from 19, as the Champion's row gives it")
+
+	s.Equal([]string{"character:ferrin"}, out.Saved.Written)
+	s.Equal(3, out.Gained.ClassLevel)
+}
+
+// TestAnArchetypeThatIsNotOfferedIsRefused is the archetype the class names and
+// the rulebook does not offer: the Battle Master has no rows, so choosing it is
+// a bad request and nothing is written.
+//
+// The refusal is the RULEBOOK's — Advance holds the choice to its own narrowed
+// list — arriving through this seam's sentinel. The seam checks only that the
+// selection is a subclass ref; it keeps no second copy of the offer.
+func (s *LevelUpSuite) TestAnArchetypeThatIsNotOfferedIsRefused() {
+	mgr, characters := advancementManager(s.T(), testDice{}, advancingLevelTwoFighter("ferrin"))
+
+	out, err := mgr.LevelUp(context.Background(), &session.LevelUpInput{
+		Character:      "ferrin",
+		HitPointMethod: session.HitPointsAverage,
+		Choices:        fighterTakesArchetype(subclassRef(classes.BattleMaster)),
+	})
+	s.Require().Error(err)
+	s.ErrorIs(err, session.ErrBadLevelRequest)
+	s.Contains(err.Error(), "battle-master", "the refusal names the archetype that was rejected")
+	s.Nil(out)
+
+	s.Zero(characters.saves, "a refused level writes nothing")
+	s.Equal(2, characters.byID["ferrin"].Level)
+	s.Empty(characters.byID["ferrin"].SubclassID)
 }
 
 // TestAWizardsSubclassIsRefusedOnTheWriteToo is the read's refusal, proved to

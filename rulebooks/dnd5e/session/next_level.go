@@ -42,10 +42,11 @@ import (
 // bus-free, and reconstituting a sheet onto a bus is resolution's job, never
 // this package's (entities.go's "THERE IS NO BUS HERE").
 //
-// A requirement kind this seam cannot offer — a subclass at wizard or druid 2,
-// today the only one a level above 1 produces — is REFUSED here with
-// [ErrLevelNotOffered] rather than dropped, and so is a spell option the ref
-// catalog cannot name. Refusing at the read is what keeps a client from being
+// A subclass is offered as a [LevelChoiceSubclass] when the rulebook hands it
+// at least one option (a fighter's Martial Archetype at 3, the Champion). A
+// requirement kind this seam cannot offer — a subclass with no option left, as
+// at wizard or druid 2 — is REFUSED here with [ErrLevelNotOffered] rather than
+// dropped, and so is a spell option the ref catalog cannot name. Refusing at the read is what keeps a client from being
 // shown a confirmation [Manager.LevelUp] would go on to refuse.
 //
 // Returns ErrNilInput, ErrNoMemberID (empty character), ErrNoCharacter /
@@ -153,6 +154,13 @@ func classRef(classID classes.Class) string {
 // translate is refused, so a twelfth requirement kind arriving in the rulebook
 // fails loudly here rather than vanishing from a player's menu.
 //
+// It translates cantrips, the spellbook, and a subclass requirement with at
+// least one option — which becomes a [LevelChoiceSubclass] with a count of 1
+// and the rulebook's options as canonical subclass refs, in the rulebook's
+// order. A subclass requirement with no options is left untranslated and so
+// refused, as at wizard 2. Which subclasses are offered is the rulebook's
+// answer (NextLevelRequirements), never this function's.
+//
 // A row whose options cannot satisfy its count is refused too (R4.4f), and the
 // class and level are parameters for no other reason than to name the class and
 // level in that refusal.
@@ -163,8 +171,8 @@ func levelChoicesOf(
 		return nil, nil
 	}
 
-	asked := make([]LevelChoice, 0, 2)
-	translated := make(map[choices.ChoiceID]struct{}, 2)
+	asked := make([]LevelChoice, 0, 3)
+	translated := make(map[choices.ChoiceID]struct{}, 3)
 
 	if reqs.Cantrips != nil {
 		options, err := spellRefOptions(reqs.Cantrips.Options)
@@ -197,6 +205,21 @@ func levelChoicesOf(
 		translated[reqs.Spellbook.ID] = struct{}{}
 	}
 
+	// A subclass is offered only when the rulebook hands it at least one
+	// option. With none — a wizard's tradition at 2, every option of which
+	// the rulebook narrowed away — the row is left untranslated, and the
+	// completeness check below refuses it as before.
+	if reqs.Subclass != nil && len(reqs.Subclass.Options) > 0 {
+		asked = append(asked, LevelChoice{
+			ID:      string(reqs.Subclass.ID),
+			Label:   reqs.Subclass.Label,
+			Kind:    LevelChoiceSubclass,
+			Count:   1,
+			Options: subclassRefOptions(reqs.Subclass.Options),
+		})
+		translated[reqs.Subclass.ID] = struct{}{}
+	}
+
 	for _, choice := range asked {
 		if len(choice.Options) >= choice.Count {
 			continue
@@ -227,6 +250,10 @@ func levelChoicesOf(
 // content fact in the seam, and the two would drift. This form needs no table
 // and loses nothing a reader needs.
 func choiceDemand(choice LevelChoice) string {
+	if choice.Kind == LevelChoiceSubclass {
+		// Always one: levelChoicesOf mints a subclass row with a count of 1.
+		return fmt.Sprintf("%d subclass", choice.Count)
+	}
 	noun := "cantrips"
 	if choice.Kind == LevelChoiceSpell {
 		noun = fmt.Sprintf("level-%d spells", choice.SpellLevel)
@@ -313,6 +340,22 @@ func spellRefOptions(options []spells.Spell) ([]string, error) {
 	}
 
 	return out, nil
+}
+
+// subclassRefOptions writes the subclasses the rulebook offers as canonical
+// refs, e.g. "dnd5e:subclasses:champion".
+//
+// Composed rather than looked up, for the reason [classRef] is: refs has no
+// subclass catalog to ask, and the rulebook composes the same string for the
+// subclass a status records as its source. Every option came from the
+// rulebook's own list, so nothing here can name a subclass it does not know.
+func subclassRefOptions(options []classes.Subclass) []string {
+	out := make([]string, 0, len(options))
+	for _, option := range options {
+		ref := core.Ref{Module: refs.Module, Type: refs.TypeSubclasses, ID: core.ID(option)}
+		out = append(out, ref.String())
+	}
+	return out
 }
 
 // grantedFeatureRefs names what a class level grants, as the canonical ref

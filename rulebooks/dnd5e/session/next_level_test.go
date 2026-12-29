@@ -124,6 +124,31 @@ func (s *NextLevelSuite) TestAFighterIsAskedNothingAndGivenActionSurge() {
 	s.Equal(2, out.ClassLevel)
 }
 
+// TestAFighterIsOfferedItsArchetypeAtLevelThree is the subclass question
+// arriving at the seam.
+//
+// The rulebook narrows a fighter's Martial Archetype to the subclasses whose
+// rows give something, which today is the Champion alone; the seam carries that
+// list as canonical refs and decides nothing about it. A seam that read the
+// class table itself would offer every archetype the class names.
+func (s *NextLevelSuite) TestAFighterIsOfferedItsArchetypeAtLevelThree() {
+	mgr, _ := advancementManager(s.T(), testDice{}, advancingLevelTwoFighter("ferrin"))
+
+	out, err := mgr.NextLevel(context.Background(), &session.NextLevelInput{Character: "ferrin"})
+	s.Require().NoError(err)
+
+	s.Require().Len(out.Choices, 1, "level 3 asks a fighter exactly one question")
+	choice := out.Choices[0]
+	s.Equal(session.LevelChoiceSubclass, choice.Kind)
+	s.Equal(1, choice.Count, "one archetype is chosen")
+	s.Equal("fighter-archetype", choice.ID)
+	s.Equal([]string{subclassRef(classes.Champion)}, choice.Options,
+		"the options are exactly what the rulebook offers")
+	s.Equal("dnd5e:subclasses:champion", choice.Options[0],
+		"spelled out, because the host parses this string")
+	s.Equal(3, out.ClassLevel)
+}
+
 // TestAWizardsSubclassIsRefusedRatherThanDropped is the charter's own
 // "a kind this seam was never taught is refused" pattern, at the READ.
 //
