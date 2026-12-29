@@ -173,6 +173,9 @@ const (
 	ChoiceSubrace ChoiceCategory = "subrace"
 	// ChoiceClass represents class selection
 	ChoiceClass ChoiceCategory = "class"
+	// ChoiceSubclass represents subclass selection: a fighter's Martial
+	// Archetype, a cleric's Divine Domain
+	ChoiceSubclass ChoiceCategory = "subclass"
 	// ChoiceBackground represents background selection
 	ChoiceBackground ChoiceCategory = "background"
 	// ChoiceAbilityScores represents ability score selection

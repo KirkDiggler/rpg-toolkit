@@ -3,6 +3,7 @@ package choices
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
@@ -25,6 +26,7 @@ type ChoiceData struct {
 	LanguageSelection      []languages.Language          `json:"languages,omitempty"`
 	AbilityScoreSelection  shared.AbilityScores          `json:"ability_scores,omitempty"`
 	FightingStyleSelection *fightingstyles.FightingStyle `json:"fighting_style,omitempty"`
+	SubclassSelection      *classes.Subclass             `json:"subclass,omitempty"`
 	EquipmentSelection     []shared.SelectionID          `json:"equipment,omitempty"`
 	BackgroundSelection    *backgrounds.Background       `json:"background,omitempty"`
 	SpellSelection         []spells.Spell                `json:"spells,omitempty"`

@@ -1685,7 +1685,7 @@ func (d *Draft) addSubclassSubmission(subs *choices.Submissions) {
 		return
 	}
 	subs.Add(choices.Submission{
-		Category: shared.ChoiceClass, Source: shared.SourceClass,
+		Category: shared.ChoiceSubclass, Source: shared.SourceClass,
 		ChoiceID: choices.ChoiceID(classData.SubclassChoiceID),
 		Values:   []shared.SelectionID{d.subclass},
 	})

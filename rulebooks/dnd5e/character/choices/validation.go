@@ -565,11 +565,11 @@ func (v *Validator) validateChoice(input validateChoiceInput) *ValidationError {
 
 func (v *Validator) validateSubclass(req *SubclassRequirement, submissions *Submissions) *ValidationError {
 	return v.validateChoice(validateChoiceInput{
-		Submissions: submissions.GetByCategory(shared.ChoiceClass),
+		Submissions: submissions.GetByCategory(shared.ChoiceSubclass),
 		ChoiceID:    req.ID,
 		Options:     req.Options,
 		Label:       req.Label,
-		Category:    shared.ChoiceClass,
+		Category:    shared.ChoiceSubclass,
 		ItemName:    "subclass",
 		Count:       1,
 	})

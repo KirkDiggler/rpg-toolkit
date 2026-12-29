@@ -83,6 +83,12 @@ func classRef(class classes.Class) *core.Ref {
 	return &core.Ref{Module: refs.Module, Type: refs.TypeClasses, ID: core.ID(class)}
 }
 
+// subclassRef is sub's ref, what its grants' statuses came from: a
+// Champion's improved_critical records the Champion, not the fighter.
+func subclassRef(sub classes.Subclass) *core.Ref {
+	return &core.Ref{Module: refs.Module, Type: refs.TypeSubclasses, ID: core.ID(sub)}
+}
+
 // withoutHeld is more with every status whose id held already holds, or that
 // appears earlier in more, left out. Every status a class or a choice grants
 // is held once and never taken a second time (the rulebook's Again is Ignore
@@ -120,8 +126,10 @@ type StatusesAtLevelInput struct {
 	Class classes.Class
 	// Level is its level in Class, 1 through 20.
 	Level int
-	// Subclass is its subclass, or empty; only a cleric's domain changes
-	// what it holds.
+	// Subclass is its subclass, or empty. A cleric's domain changes what it
+	// is born holding; any other subclass gives what its rows
+	// ([classes.GetSubclassGrants]) give at each level from 2 up, a
+	// Champion's improved_critical at 3.
 	Subclass classes.Subclass
 	// FightingStyle is its chosen fighting style, or nil.
 	FightingStyle *fightingstyles.FightingStyle
@@ -146,7 +154,8 @@ type StatusesAtLevelOutput struct {
 // gives at level 1 (its class's level-1 grant statuses, the chosen fighting
 // style's status, a Light or Tempest cleric's reaction with its uses, and
 // what every combatant holds, [status.FreeReactions]), then what each level
-// from 2 up gives ([Character.Advance]'s statuses), each held once. Creation
+// from 2 up gives ([Character.Advance]'s statuses: its class's grants, then
+// its subclass's, [classes.GetSubclassGrantsGainedAtLevel]), each held once. Creation
 // calls it at level 1, so a host's fixture and a created sheet cannot say
 // different things. It needs no event bus and changes nothing.
 //
@@ -166,6 +175,16 @@ func StatusesAtLevel(in *StatusesAtLevelInput) (*StatusesAtLevelOutput, error) {
 	}
 	for level := 2; level <= in.Level; level++ {
 		gained, err := statusesGained(held, classes.GetGrantsGainedAtLevel(in.Class, level), in.Class)
+		if err != nil {
+			return nil, err
+		}
+		held = append(held, gained...)
+
+		subGrants := classes.GetSubclassGrantsGainedAtLevel(in.Subclass, level)
+		if len(subGrants) == 0 {
+			continue
+		}
+		gained, err = statusesGainedFrom(held, subGrants, subclassRef(in.Subclass))
 		if err != nil {
 			return nil, err
 		}
@@ -230,8 +249,15 @@ func bornHolding(in *StatusesAtLevelInput) ([]status.Data, error) {
 // rulebook's statuses, each recording the class it came from, leaving out
 // any held already holds. It fails on bad content and changes nothing.
 func statusesGained(held []status.Data, grants []classes.Grant, class classes.Class) ([]status.Data, error) {
+	return statusesGainedFrom(held, grants, classRef(class))
+}
+
+// statusesGainedFrom gives the statuses grants name, from the rulebook's
+// statuses, each recording from as what it came from (a class's ref or a
+// subclass's), leaving out any held already holds. It fails on bad content
+// and changes nothing.
+func statusesGainedFrom(held []status.Data, grants []classes.Grant, from *core.Ref) ([]status.Data, error) {
 	givings := make([]classes.StatusRef, 0)
-	from := classRef(class)
 	for _, grant := range grants {
 		for _, giving := range grant.Statuses {
 			givings = append(givings, givenFrom(giving, from))

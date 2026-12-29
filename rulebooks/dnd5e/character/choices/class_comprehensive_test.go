@@ -956,7 +956,7 @@ func (s *ClassComprehensiveSuite) createClericValidBase() *choices.Submissions {
 
 	// Subclass - Life Domain (default)
 	subs.Add(choices.Submission{
-		Category: shared.ChoiceClass,
+		Category: shared.ChoiceSubclass,
 		Source:   shared.SourceClass,
 		ChoiceID: choices.ClericDomain,
 		Values: []shared.SelectionID{
