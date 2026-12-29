@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -57,7 +58,7 @@ func (s *CastActionTestSuite) TestRangedHealingProjectionIncludesSelfDyingAndUnt
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   encounter.RefusingStriker{},
@@ -72,7 +73,7 @@ func (s *CastActionTestSuite) TestRangedHealingProjectionIncludesSelfDyingAndUnt
 	wolf := f.wolfData()
 	wolf.Ref = nil
 	input := &RangedHealingTargetsInput{Encounter: run, RangeFeet: 60,
-		HealingTargetsInput: HealingTargetsInput{Room: room, CasterID: bardID,
+		HealingTargetsInput: HealingTargetsInput{Game: rulebookGame(), Room: room, CasterID: bardID,
 			Candidates:   []string{bardID, heroID, wolfID},
 			Participants: []Participant{{Character: baneCaster(1)}, {Character: f.saver(0)}, {Monster: wolf}}}}
 	answers, err := RangedHealingTargets(s.ctx, input)
@@ -89,7 +90,7 @@ func (s *CastActionTestSuite) spellAttempt(caster *character.Data, definition *c
 	f := s.fixtures()
 	machine, err := NewAction(&ActionInput{Definition: *definition, AttackerID: bardID, TargetIDs: []string{bardID}, Roller: roll})
 	s.Require().NoError(err)
-	return Resolve(s.ctx, &Input{
+	return Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        f.world(),
 		Participants: []Participant{{Character: caster}, {Character: f.saver(14)}, {Monster: f.wolfData()}},
 		Machine:      machine,
@@ -100,7 +101,7 @@ func (s *CastActionTestSuite) spellAttempt(caster *character.Data, definition *c
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -183,7 +184,7 @@ func (s *CastActionTestSuite) TestHealingWordHealsDyingRecipientBeyondTouch() {
 	roll := &countingCastRoller{facedRoller: facedRoller{other: 4}}
 	machine, err := NewAction(&ActionInput{Definition: *definition, AttackerID: bardID, TargetIDs: []string{heroID}, Roller: roll})
 	s.Require().NoError(err)
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        f.world(),
 		Participants: []Participant{{Character: caster}, {Character: target}, {Monster: f.wolfData()}},
 		Machine:      machine,
@@ -194,7 +195,7 @@ func (s *CastActionTestSuite) TestHealingWordHealsDyingRecipientBeyondTouch() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -233,24 +234,26 @@ func (s *CastActionTestSuite) TestHealingWordRejectsUnseenOrOutOfRangeBeforePaym
 				// field is perception.Data, whose own Intel is the store
 				// underneath. perception.Holding collapsed CurrentVia into a
 				// bool for READERS; the persistence shape kept the list.
-				holding := world.Perception.Intel.Holdings[sightMemberKey+bardID][sightMemberKey+heroID]
+				// Sight testimony is filed on the default topic, "".
+				topics := world.Perception.Intel.Holdings[sightMemberKey+bardID][sightMemberKey+heroID]
+				holding := topics[""]
 				holding.CurrentVia = nil
-				world.Perception.Intel.Holdings[sightMemberKey+bardID][sightMemberKey+heroID] = holding
+				topics[""] = holding
 			case "out of range":
 				definition.Cast.RangeFeet = 5
 			case "wall":
 				withWall(s.T(), &world, encounter.BoundaryData{From: encounter.PositionData{X: 2, Y: 1}, To: encounter.PositionData{X: 3, Y: 1}, BlocksMovement: true, BlocksLineOfSight: true})
 			case "fog-hidden target":
-				world.SightAreas = []encounter.SightAreaData{{
+				world.SightAreas = []encounter.SightAreaData{circleArea(encounter.SightAreaInput{
 					ID: "fog-1", SourceID: "fog-1", Name: "Fog Cloud",
 					Ref:    refs.Spells.FogCloud().String(),
-					Center: encounter.PositionData{X: 1, Y: 1}, RadiusFeet: 20,
-				}}
+					Center: spatial.Position{X: 1, Y: 1}, RadiusFeet: 20,
+				})}
 			}
 			roll := &countingCastRoller{facedRoller: facedRoller{other: 4}}
 			machine, err := NewAction(&ActionInput{Definition: *definition, AttackerID: bardID, TargetIDs: []string{heroID}, Roller: roll})
 			s.Require().NoError(err)
-			out, err := Resolve(s.ctx, &Input{
+			out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 				World:        world,
 				Participants: []Participant{{Character: caster}, {Character: f.saver(1)}, {Monster: f.wolfData()}},
 				Machine:      machine,
@@ -261,7 +264,7 @@ func (s *CastActionTestSuite) TestHealingWordRejectsUnseenOrOutOfRangeBeforePaym
 					Participation: everyoneParticipates{},
 					Sight:         everyoneSeesTheWholeMap{},
 					Equipment:     noHandsAreObserved{},
-					Conditions:    noHandsAreObserved{},
+					HeldStatuses:  noHandsAreObserved{},
 					Sheets:        noSheetsAsked{},
 					Roller:        dice.NewRoller(),
 					Actors:        Actors,

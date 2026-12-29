@@ -72,7 +72,7 @@ func (s *ReachAdjacencySuite) fieldFor(o encounter.Orientation) *encounter.Encou
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

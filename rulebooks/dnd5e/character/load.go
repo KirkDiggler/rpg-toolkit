@@ -13,16 +13,13 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/customization"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -49,10 +46,11 @@ const (
 // Load turns persisted data into a character sheet, and does nothing else.
 //
 // No event bus, no subscriptions, no effect applied — a loaded sheet is inert
-// until [Attach] puts it on a bus. Conditions are still parsed into behaviours
-// and kept on the sheet, together with the ref their loader routed on, so that
-// [Attach] can attribute each one later and so that ToData writes back what
-// the sheet was loaded with. Load(d).ToData() is the data it was handed.
+// until [Attach] puts it on a bus. Load(d).ToData() is the data it was handed.
+//
+// A character holds statuses, never conditions: a sheet saved with a
+// "conditions" key ([Data.UnmarshalJSON]) fails a strict load, naming the first blob's
+// ref ([ErrHoldsCondition]), and a lenient one drops each with a warning.
 //
 // Load is strict where [LoadFromData] is forgiving: a persisted blob it cannot
 // make sense of — a condition, a feature, an unknown inventory item, or an
@@ -84,173 +82,21 @@ func Load(_ context.Context, d *Data) (*Character, error) {
 	return loadSheet(d, strictEffects)
 }
 
-// Attach puts a loaded sheet on an event bus: the sheet's own keeper and
-// attachable features first, then every condition the load parsed. Features
-// and conditions each receive the bus scoped to their own ref.
+// Attach puts a loaded sheet on an event bus: the sheet's own keeper
+// ([SheetKeeper]), which also parks the bus on the sheet for the verb
+// methods that still read it (the rests). A character built by
+// Draft.Finalize gets there without passing through here; see
+// SheetKeeper.subscribeSelf. A failed Attach puts itself back.
 //
-// This is the whole attach loop, in one call, on the dnd5e side of the seam.
-// Ordering is fixed rather than incidental: the sheet's own hooks are attached
-// before any effect's, so two attaches over identical data grant identical
-// registrations in identical order (ADR-0038 R4), and so an effect's hooks are
-// never interleaved with the sheet's in a registration list.
-//
-// Each attachable feature and condition goes on through
-// [dnd5eEvents.BusForEffect]. Features name themselves through Feature.Ref;
-// conditions use the ref the load captured. A plain bus returns itself and
-// nothing changes; a bus that keeps a registration list gets to record which
-// effect made which subscription. The sheet keeper's own hooks use the bus
-// itself, so the character's own machinery is never laundered into an effect's
-// name.
-//
-// Attaching also parks the bus on the sheet, for the verb methods that still
-// read it (EffectiveAC, the rests).
-// That is the keeper's doing, not this function's, because a character built
-// by Draft.Finalize gets there without ever passing through here; see
-// SheetKeeper.subscribeSelf.
-//
-// **A failed strict Attach is a no-op.** Every effect that did go on comes back
-// off, newest first; the keeper is removed; the sheet gets back the bus it was
-// holding; and the conditions the load parsed are still pending, still paired
-// with their refs. So the bus is left carrying nothing this call put there, the
-// sheet is unchanged (ToData writes exactly what it wrote before), and the
-// caller can attach again — to this bus or another one. Half-attached and
-// reported as failed is the worst of the three states: the leak has an alibi
-// and the retry is impossible.
-//
-// The lenient path is unchanged: it is LoadFromData's, and dropping what will
-// not apply is the behaviour its callers have.
+// Errors: a nil character or bus, or the keeper's own refusal.
 func Attach(ctx context.Context, c *Character, bus events.EventBus) error {
-	return AttachWithRoller(ctx, c, bus, nil)
-}
-
-// AttachWithRoller is [Attach] with the runtime dice roller the interaction
-// owns, and is the one Character attach entry that can hand it to the sheet's
-// effects.
-//
-// A persisted condition restores with no roller: its bytes are facts about the
-// rules it carries, not about the randomness that will resolve them. A
-// condition that implements [conditions.RollerBinder] is offered the roller
-// here — every rolling rule on a Character sheet (Great Weapon Fighting,
-// Sneak Attack, Brutal Critical) implements it — so the faces
-// its rules produce come from the interaction's roller instead of a
-// process-global default, and land in the roll trace like any other sourced
-// fact. The monster attach path is the precedent: its entry takes the roller
-// the same way, as a parameter rather than a loader input, a global, or a
-// context value.
-//
-// The roller is OPTIONAL. nil — the [Attach] wrapper's own case — binds
-// nothing at all, and every condition keeps whatever it holds: an explicitly
-// constructed one its constructor's roller, a loaded one its roll-time
-// default. A nil roller never erases.
-//
-// **Binding happens after every effect has applied.** A subscription callback
-// reads the receiver's current roller when it fires, so an effect is complete
-// the moment it subscribes — and binding only after the whole loop succeeded
-// means a failed strict Attach, every effect undone, leaves no condition
-// holding a roller nothing uses. A condition that failed to apply binds
-// nothing, under either policy.
-//
-// Binding changes nothing else: not the effect ordering, not the registration
-// attribution, not the serialized data (ToJSON carries no roller), not the
-// no-op rollback contract.
-func AttachWithRoller(ctx context.Context, c *Character, bus events.EventBus, roller dice.Roller) error {
 	if c == nil {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "character is required")
 	}
 	if bus == nil {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "event bus is required")
 	}
-
-	previousBus := c.bus
-
-	if err := c.SheetKeeper().Apply(ctx, bus); err != nil {
-		// A failed Apply already put itself back; there is nothing else to undo.
-		return err
-	}
-
-	// Drained, not read: a second Attach must not put the same conditions on a
-	// second bus, and the sheet keeps them in c.conditions either way. A strict
-	// failure below puts them back.
-	pending := c.pendingEffects
-	c.pendingEffects = nil
-
-	attached := make([]attachedEffect, 0, len(pending))
-
-	for _, behavior := range pending {
-		// The behaviour names itself, so the attribution is read off it
-		// rather than carried beside it (rpg-toolkit#971).
-		ref := *behavior.Ref()
-		effectBus := dnd5eEvents.BusForEffect(bus, ref)
-
-		if err := behavior.Apply(ctx, effectBus); err != nil {
-			// Undo whatever the failed Apply managed to subscribe.
-			_ = behavior.Remove(ctx, effectBus)
-
-			if c.policy == strictEffects {
-				c.unattach(ctx, bus, attached, pending, previousBus)
-
-				return rpgerr.Wrapf(err, "failed to apply condition %s", ref.String())
-			}
-
-			// Lenient: the legacy path drops a condition it could not apply.
-			warnDropped(c.id, "condition", ref, err, slog.String("phase", "apply"))
-			c.dropCondition(behavior)
-
-			continue
-		}
-
-		attached = append(attached, attachedEffect{behavior: behavior, bus: effectBus})
-	}
-
-	// The roller is bound only HERE, after every effect has applied and the
-	// whole attach has succeeded. A subscription callback reads the receiver's
-	// current roller when it fires, so binding earlier would change nothing
-	// for the rules — but a failed strict attach would leave a condition
-	// holding a roller nothing uses, on a sheet the caller was told did not
-	// attach. Only successfully attached effects are offered the roller, and
-	// only a non-nil one is offered at all: nil binds nothing and erases
-	// nothing.
-	if roller != nil {
-		for i := range attached {
-			if binder, ok := attached[i].behavior.(conditions.RollerBinder); ok {
-				binder.BindRoller(roller)
-			}
-		}
-	}
-
-	return nil
-}
-
-// attachedEffect is an effect this attach put on a bus, with the bus it was put
-// on. Remembered rather than recomputed: asking an EffectScoper for a scope is
-// how it learns an effect exists, and a rollback that asked again would leave a
-// registration ledger describing an attach that did not happen.
-type attachedEffect struct {
-	behavior dnd5eEvents.ConditionBehavior
-	bus      events.EventBus
-}
-
-// unattach returns the sheet to the state [Attach] found it in: every effect
-// that went on comes back off newest first, the keeper is removed, the pending
-// effects are restored whole, and the sheet gets back the bus it was holding.
-func (c *Character) unattach(
-	ctx context.Context,
-	bus events.EventBus,
-	attached []attachedEffect,
-	pending []dnd5eEvents.ConditionBehavior,
-	previousBus events.EventBus,
-) {
-	// Newest first, the order resolution tears down in (ADR-0038 R5).
-	for i := len(attached) - 1; i >= 0; i-- {
-		_ = attached[i].behavior.Remove(ctx, attached[i].bus)
-	}
-
-	_ = c.SheetKeeper().Remove(ctx, bus)
-
-	// All of them, including the one that failed: nothing is applied now, so
-	// nothing has been attached, so everything is still waiting to be.
-	c.pendingEffects = pending
-	c.bus = previousBus
+	return c.SheetKeeper().Apply(ctx, bus)
 }
 
 // loadSheet builds the sheet both loaders hand back. Everything that reads
@@ -286,6 +132,7 @@ func loadSheet(d *Data, policy effectPolicy) (*Character, error) {
 		subclassID:          d.SubclassID,
 		backgroundID:        d.BackgroundID,
 		appearance:          customization.CloneAppearance(d.Appearance),
+		statuses:            cloneStatuses(d.Statuses),
 		createdAt:           d.CreatedAt,
 		abilityScores:       d.AbilityScores,
 		hitPoints:           d.HitPoints,
@@ -383,13 +230,9 @@ func loadSheet(d *Data, policy effectPolicy) (*Character, error) {
 	}
 	char.features = loadedFeatures
 
-	effects, err := loadEffects(d.Conditions, char.id, policy)
-	if err != nil {
+	if err := refuseConditions(d.savedConditions, char.id, policy); err != nil {
 		return nil, err
 	}
-	char.pendingEffects = effects
-	char.conditions = make([]dnd5eEvents.ConditionBehavior, 0, len(effects))
-	char.conditions = append(char.conditions, effects...)
 
 	loadedResources, err := loadResources(d.Resources, char.id, policy)
 	if err != nil {
@@ -683,37 +526,6 @@ func loadFeatures(raw []json.RawMessage, characterID string, policy effectPolicy
 	return loaded, nil
 }
 
-// loadEffects reconstitutes persisted conditions as behaviours. Nothing is
-// applied here — that is [Attach]'s job, and each behaviour names itself
-// through Ref(), which is what lets Attach attribute the subscriptions it
-// then makes. A blob that does not load fails a strict load and is dropped
-// with a warning by a lenient one.
-func loadEffects(
-	raw []json.RawMessage, characterID string, policy effectPolicy,
-) ([]dnd5eEvents.ConditionBehavior, error) {
-	effects := make([]dnd5eEvents.ConditionBehavior, 0, len(raw))
-
-	for i, rawCondition := range raw {
-		condition, err := conditions.LoadJSON(rawCondition)
-		if err != nil {
-			if policy == strictEffects {
-				return nil, rpgerr.Wrapf(err, "failed to load condition %d: %s", i, rawCondition)
-			}
-
-			// The ref is peeked rather than assumed, and comes back zero when
-			// the blob is too broken to carry one — which warnDropped then
-			// omits rather than fabricating.
-			warnDropped(characterID, "condition", peekEffectRef(rawCondition), err, slog.Int("index", i))
-
-			continue
-		}
-
-		effects = append(effects, condition)
-	}
-
-	return effects, nil
-}
-
 // loadResources rebuilds the character's recoverable resources at their
 // persisted values. Strict loads reject malformed bounds before construction;
 // lenient loads drop those entries rather than allowing a constructor or failed
@@ -778,10 +590,32 @@ func validatePersistedResource(
 	return nil
 }
 
+// ErrHoldsCondition is wrapped by a strict load of a sheet saved with a
+// "conditions" key ([Data.UnmarshalJSON]): a character holds statuses, and nothing
+// reads a condition blob any more. The error names the first blob's ref.
+var ErrHoldsCondition = errors.New("a character holds statuses, not conditions")
+
+// refuseConditions fails a strict load of a sheet holding any condition
+// blob, naming the first one's ref, and has a lenient load drop each with a
+// warning.
+func refuseConditions(raw []json.RawMessage, characterID string, policy effectPolicy) error {
+	for i, blob := range raw {
+		ref := peekEffectRef(blob)
+		if policy == strictEffects {
+			if ref.ID == "" {
+				return rpgerr.Wrapf(ErrHoldsCondition, "character %s holds an unreadable condition %d", characterID, i)
+			}
+			return rpgerr.Wrapf(ErrHoldsCondition, "character %s holds condition %d (%s)", characterID, i, ref.String())
+		}
+		warnDropped(characterID, "condition", ref, ErrHoldsCondition, slog.Int("index", i))
+	}
+	return nil
+}
+
 // peekEffectRef reads the ref a blob that did not load names, for the warning
 // that says what was dropped. It returns the zero Ref for a blob that has none
 // rather than an error: the only thing a missing ref costs is the warning's
-// attribution. A blob that loaded names itself through its behaviour.
+// attribution.
 func peekEffectRef(raw json.RawMessage) core.Ref {
 	var peek struct {
 		Ref core.Ref `json:"ref"`

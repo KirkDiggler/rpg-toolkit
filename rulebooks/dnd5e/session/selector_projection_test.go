@@ -38,7 +38,8 @@ import (
 // three more that ride types the projection reuses whole, named here because
 // a ruling carries its scope and does not self-extend (recorded on
 // rpg-project#550):
-//   - actions.CastArea.MembershipName
+//   - actions.PlaceGiving.Told (was actions.CastArea.MembershipName, the
+//     same words: what an occupant of a cast place is told)
 //   - contributions.Source.Name
 //   - contributions.Source.Label
 //
@@ -55,24 +56,20 @@ var selectorMechanicalFields = []string{
 	"actions.AttackProfile.Damage",
 	"actions.AttackProfile.Delivery",
 	"actions.AttackProfile.IsOffHandAttack",
-	"actions.AttackProfile.OnHit",
+	"actions.AttackProfile.OnHitSave",
+	"actions.AttackProfile.OnHitStatuses",
 	"actions.AttackProfile.Weapon",
 	"actions.CastArea.Catches",
 	"actions.CastArea.Footprint",
-	"actions.CastArea.MembershipName",
-	"actions.CastArea.MembershipRef",
-	"actions.CastArea.ObscuresSight",
-	"effects.PartDeclaration.Key",
-	"effects.PartDeclaration.Kind",
-	"effects.PartDeclaration.Params",
-	"effects.PartDeclaration.OnTerminal",
-	"actions.CastEffect.CounterpartKey",
+	"actions.CastArea.Place",
+	"actions.PlaceGiving.Anchor",
+	"actions.PlaceGiving.Status",
+	"actions.PlaceGiving.Told",
+	"actions.CastEffect.CounterpartHole",
 	"actions.CastEffect.IndependentDuration",
-	"actions.CastEffect.OptionKey",
-	"actions.CastEffect.Parameters",
 	"actions.CastEffect.Recipient",
-	"actions.CastEffect.Ref",
-	"actions.CastEffect.SaveDCKey",
+	"actions.CastEffect.Status",
+	"actions.CastEffect.WithByOption",
 	"actions.CastMove.Cells",
 	"actions.CastMove.CellsByOption",
 	"actions.CastMove.Pays",
@@ -85,7 +82,8 @@ var selectorMechanicalFields = []string{
 	"actions.CastProfile.Area",
 	"actions.CastProfile.Attack",
 	"actions.CastProfile.Casting",
-	"actions.CastProfile.Maintenance",
+	"actions.CastProfile.Concentrating",
+	"actions.CastProfile.Lasting",
 	"actions.CastProfile.Damage",
 	"actions.CastProfile.DamageIfInjured",
 	"actions.CastProfile.Effects",
@@ -96,34 +94,23 @@ var selectorMechanicalFields = []string{
 	"actions.CastProfile.Move",
 	"actions.CastProfile.Options",
 	"actions.CastProfile.RangeFeet",
-	"actions.CastProfile.RecipientBlockedBy",
 	"actions.CastProfile.Save",
 	"actions.CastProfile.Stabilize",
 	"actions.CastProfile.Target",
-	"actions.ConditionApplication.CounterpartKey",
-	"actions.ConditionApplication.Parameters",
-	"actions.ConditionApplication.Ref",
-	"actions.ConditionApplication.Save",
 	"actions.Definition.Attack",
 	"actions.Definition.Cast",
 	"actions.Definition.Cost",
 	"actions.Definition.Effect",
-	// Condition is the named status the ability puts on its user (Rage's
-	// raging): what the ability does, so selector identity, as Healing is.
-	"actions.EffectProfile.Condition",
 	"actions.EffectProfile.Healing",
 	// Status is a status the ability gives its user: what the ability does,
-	// so selector identity. Its block (Defined) is the status's whole
-	// definition as the site wrote it, and which status and for how long are
-	// what a held selector names, so ID, Defined and Rounds are mechanical
-	// too; the words a status shows when it is given are part of that block
-	// and change the identity of the row they are written on.
+	// so selector identity. Which status (by id, the world's words) and for
+	// how long are what a held selector names, so ID and Rounds are
+	// mechanical too.
 	"actions.EffectProfile.Status",
 	"actions.EffectProfile.To",
-	"actions.StatusGiving.Again",
-	"actions.StatusGiving.Defined",
 	"actions.StatusGiving.ID",
 	"actions.StatusGiving.Rounds",
+	"actions.StatusGiving.With",
 	"actions.Definition.Name",
 	"actions.Definition.Ref",
 	"actions.Definition.Sequence",
@@ -150,6 +137,7 @@ var selectorMechanicalFields = []string{
 	"combat.SpendProfile.Slots",
 	"contributions.Source.Label",
 	"contributions.Source.Name",
+	"contributions.Source.Origin",
 	"contributions.Source.Ref",
 	"contributions.Source.SourceID",
 	"core.Ref.ID",
@@ -167,48 +155,8 @@ var selectorMechanicalFields = []string{
 	"saves.SaveGate.DC",
 	"saves.SaveGate.OnSuccess",
 	"saves.SaveGate.Recurrence",
-
-	// A CAST'S MAINTENANCE CARRIES EFFECT PART DECLARATIONS since dnd5e
-	// v0.216 (rpg-toolkit#2401): each part's guard (the machine's guard tree
-	// and its typed scalar values) and its amount. They decide what the
-	// spell's effect does and when — fact names are identifiers such as
-	// `action.ability`, never words a player reads — so they are mechanical.
-	// The ability-modifier amount names its ability since effects v0.8.0
-	// (rpg-project#990): an identifier the rulebook reads ("dex"), mechanical.
-	"effects.AbilityRef.Ability",
-	"effects.Amount.AbilityModifier",
-	"effects.Amount.ByClassLevel",
-	"effects.Amount.Dice",
-	"effects.Amount.Fixed",
-	"effects.ClassSteps.Class",
-	"effects.ClassSteps.Steps",
-	"effects.PartDeclaration.Amount",
-	"effects.PartDeclaration.When",
-	"machine.BagLeaf.Key",
-	"machine.BagLeaf.Op",
-	"machine.BagLeaf.Value",
-	"machine.ClassLevelLeaf.Class",
-	"machine.ClassLevelLeaf.N",
-	"machine.ClassLevelLeaf.Op",
-	"machine.FactLeaf.Name",
-	"machine.FactLeaf.Op",
-	"machine.FactLeaf.Value",
-	"machine.Guard.All",
-	"machine.Guard.Any",
-	"machine.Guard.Bag",
-	"machine.Guard.ClassLevel",
-	"machine.Guard.Fact",
-	"machine.Guard.Flag",
-	"machine.Guard.Not",
-	"machine.Guard.Rounds",
-	"machine.IntOp.N",
-	"machine.IntOp.Op",
-	"machine.RoundsLeaf.SinceAnchor",
-	"machine.RoundsLeaf.WentBackwards",
-	"machine.Scalar.b",
-	"machine.Scalar.i",
-	"machine.Scalar.kind",
-	"machine.Scalar.s",
+	"status.Origin.ID",
+	"status.Origin.Kind",
 }
 
 // selectorProseFields is every field of the definition's type tree that is

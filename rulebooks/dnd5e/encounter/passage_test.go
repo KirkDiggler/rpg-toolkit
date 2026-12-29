@@ -108,7 +108,7 @@ func (s *PassageSuite) SetupTest() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: s.life,
 			Initiative:    orderAsGiven{},
@@ -202,7 +202,7 @@ func (s *PassageSuite) TestReloadUsesCurrentParticipationRatherThanStoredDownFla
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: s.life,
 			Initiative:    orderAsGiven{},

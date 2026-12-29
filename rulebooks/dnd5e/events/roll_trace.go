@@ -35,46 +35,11 @@ const (
 	RollKindSavingThrow = contributions.RollKindSavingThrow
 )
 
-// DescribeRollContributionsInput asks for condition contributions to one roll kind.
-type DescribeRollContributionsInput struct {
-	Kind RollKind
-}
-
-// DescribeRollContributionsOutput contains unresolved selected contributions.
-type DescribeRollContributionsOutput struct {
-	Contributions []DiceContribution
-}
-
-// RollConditionOwner exposes the selected contributions from a recipient's
-// current ordered condition collection.
-type RollConditionOwner interface {
-	DescribeRollContributions(
-		input *DescribeRollContributionsInput,
-	) (*DescribeRollContributionsOutput, error)
-}
-
 // RollContributionMetadataOutput declares whether a provider applies to a roll
 // kind and the stacking group in which only the oldest provider contributes.
 type RollContributionMetadataOutput struct {
 	Applicable bool
 	Group      string
-}
-
-// RollContributionProvider is the optional capability implemented by a
-// condition that can describe a dice contribution. The condition owns both its
-// applicability/stacking rule and the resulting description.
-type RollContributionProvider interface {
-	RollContributionMetadata(input *DescribeRollContributionsInput) (RollContributionMetadataOutput, error)
-	DescribeRollContributions(
-		input *DescribeRollContributionsInput,
-	) (*DescribeRollContributionsOutput, error)
-}
-
-// RollContributionSet exposes independently selectable providers from a held
-// condition. The recipient's one selector walks these in condition/part order.
-// It is not an alternative selector or a legacy saved-state path.
-type RollContributionSet interface {
-	RollContributors() []RollContributionProvider
 }
 
 // DiceReroll records one ordered replacement of a die face and its source.

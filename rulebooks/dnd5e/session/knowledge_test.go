@@ -39,11 +39,14 @@ func (s *KnowledgeSuite) TestCapturedPresentationCrossesKnowledgeAndViewWithoutA
 		Party:   []sceneSeat{seatAt("alice", 0, 0)},
 		Endings: []encounter.EndingInput{{Key: "out", Trigger: encounter.TriggerExternal{}}},
 	}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: newFakeCharacters(armedFighter("alice")),
+	characters := newFakeCharacters(armedFighter("alice"))
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
 		Dice: testDice{}, TurnDriver: session.Pass{}, PresentationIDs: testPresentationIDs{}})
 	s.Require().NoError(err)
 	ctx := context.Background()
 	launchScene(s.T(), mgr, sc)
+	lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 	input := &session.KnowledgeInput{Session: "sess", Member: "alice", Player: "player-alice"}
 	known, err := mgr.Knowledge(ctx, input)
 	s.Require().NoError(err)
@@ -70,7 +73,7 @@ func (s *KnowledgeSuite) TestSnapshotUsesOneWorldAndTheExactOwnedSeat() {
 	// current world placement into new knowledge.
 	delete(fixture.encounters.byID["world"].Perception.Intel.Holdings["member|alice"], "member|skel-1")
 	repo := &knowledgeEncounters{fakeEncounters: fixture.encounters}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), Sessions: fixture.sessions, Encounters: repo, Characters: fixture.characters,
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), Sessions: fixture.sessions, Encounters: repo, Characters: fixture.characters,
 		Dice: testDice{}, TurnDriver: session.Pass{}, PresentationIDs: testPresentationIDs{}})
 	s.Require().NoError(err)
 	ctx := context.Background()
@@ -101,12 +104,15 @@ func (s *KnowledgeSuite) TestSnapshotUsesOneWorldAndTheExactOwnedSeat() {
 func (s *KnowledgeSuite) TestCellsRevealAndObservationsSurviveTheSessionPath() {
 	ctx := context.Background()
 	stream := &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: newFakeCharacters(armedFighter("alice")),
+	characters := newFakeCharacters(armedFighter("alice"))
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+		Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
 		Dice: testDice{}, TurnDriver: session.Pass{}, PresentationIDs: testPresentationIDs{},
 	})
 	s.Require().NoError(err)
 	launchScene(s.T(), mgr, gatedWorld(encounter.DoorIsClosed()))
+	lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 	input := &session.KnowledgeInput{Session: "sess", Member: "alice", Player: "player-alice"}
 	before, err := mgr.Knowledge(ctx, input)
 	s.Require().NoError(err)

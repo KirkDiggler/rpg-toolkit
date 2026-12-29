@@ -59,7 +59,7 @@ func facingFight(
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        adjacentSkeletonSheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -230,7 +230,7 @@ func TestARecordedAttackTurnsTowardTheHeldCell(t *testing.T) {
 			Data: data,
 			Capabilities: encounter.Capabilities{
 				Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{},
-				Conditions: encounter.UnobservedEquipment{}, Sheets: adjacentSkeletonSheets,
+				HeldStatuses: encounter.UnobservedEquipment{}, Sheets: adjacentSkeletonSheets,
 				Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{},
 				Actors: encounter.Actors{
 					Striker: &scriptedStriker{kind: encounter.OutcomeMissed}, Mover: quietMover{}, Announcer: quietAnnouncer{},
@@ -298,7 +298,7 @@ func TestAReservedFacingPersists(t *testing.T) {
 		Data: saved,
 		Capabilities: encounter.Capabilities{
 			Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{},
-			Conditions: encounter.UnobservedEquipment{}, Sheets: adjacentSkeletonSheets,
+			HeldStatuses: encounter.UnobservedEquipment{}, Sheets: adjacentSkeletonSheets,
 			Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{},
 			Actors: encounter.Actors{
 				Striker: &scriptedStriker{kind: encounter.OutcomeMissed}, Mover: quietMover{}, Announcer: quietAnnouncer{},
@@ -325,7 +325,7 @@ func TestAStoredFacingThatIsNotABearingIsRefused(t *testing.T) {
 		Data: data,
 		Capabilities: encounter.Capabilities{
 			Sight: everyoneSeesTheWholeMap{}, Equipment: encounter.UnobservedEquipment{},
-			Conditions: encounter.UnobservedEquipment{}, Sheets: adjacentSkeletonSheets,
+			HeldStatuses: encounter.UnobservedEquipment{}, Sheets: adjacentSkeletonSheets,
 			Participation: everyoneStanding{}, Initiative: orderAsGiven{}, Driver: passDriver{},
 			Actors: encounter.Actors{
 				Striker: &scriptedStriker{kind: encounter.OutcomeMissed}, Mover: quietMover{}, Announcer: quietAnnouncer{},

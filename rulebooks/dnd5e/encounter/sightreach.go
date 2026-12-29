@@ -37,6 +37,10 @@ type sightReach struct {
 	// asked of.
 	canvas *canvasRoom
 	areas  map[string]SightArea
+	// veils is how each standing place bears on each observer's sight this
+	// pass ([Veils]); nil is a host with no say, every place veiling every
+	// observer entirely.
+	veils placeVeils
 
 	// suppressed is every (sneaking subject, watcher) pair the stored
 	// verdicts hide — a standing won Stealth verdict (R11), or an armed pair
@@ -70,12 +74,13 @@ type sightReach struct {
 // here — the pass, a door's or a deed's witnesses ([Encounter.subjectSeers]),
 // a pointed [Encounter.SeesWithin]. The pass then re-judges its own
 // observers' pairs over this ([Encounter.judgeSneakers]).
-func (e *Encounter) newSightReach(positions map[MemberID]spatial.Position, cells map[MemberID]int) sightReach {
+func (e *Encounter) newSightReach(positions map[MemberID]spatial.Position, cells map[MemberID]int, veils placeVeils) sightReach {
 	return sightReach{
 		positions:  positions,
 		cells:      cells,
 		canvas:     e.canvas,
 		areas:      e.sightAreas,
+		veils:      veils,
 		suppressed: e.standingSuppression(),
 	}
 }
@@ -130,15 +135,19 @@ func (s sightReach) reachesCell(observer MemberID, subjectCell spatial.Position)
 	if !placed {
 		return false
 	}
-	if s.canvas.GetGrid().Distance(observerCell, subjectCell) > float64(s.cells[observer]) {
+	length := s.canvas.GetGrid().Distance(observerCell, subjectCell)
+	if length > float64(s.cells[observer]) {
 		return false
 	}
 
 	if s.canvas.IsLineOfSightBlocked(observerCell, subjectCell) {
 		return false
 	}
-	for _, area := range s.areas {
-		if areaCrosses(area, observerCell, subjectCell, s.canvas.GetGrid()) {
+	// A PLACE BLOCKS PER OBSERVER: a lane that crosses a veiled place is
+	// blocked unless its length is within what this observer sees through
+	// that place ([Veils]); a place that veils nothing blocks nobody.
+	for id, area := range s.areas {
+		if s.veils.blocks(observer, id, length) && areaCrosses(area, observerCell, subjectCell, s.canvas.GetGrid()) {
 			return false
 		}
 	}

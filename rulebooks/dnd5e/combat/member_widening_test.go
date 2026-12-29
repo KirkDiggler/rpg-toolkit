@@ -35,14 +35,7 @@ const (
 	combatPath = modulePath + "/combat"
 )
 
-// doorName is the one function allowed to widen a Member: [combat.GetEffectiveAC],
-// which asks whether the sheet folds an AC chain.
-//
-// The name is only how the DECLARATION is found. What the exemption compares is
-// the *types.Func object itself, for the reason [doorOf] gives.
-const doorName = "GetEffectiveAC"
-
-// TestOnlyTheDoorWidensACastMember is the narrowing pin: the read surface the
+// TestNothingWidensACastMember is the narrowing pin: the read surface the
 // cast hands out cannot be turned back into a writer.
 //
 // # Why a test at all, when the compiler already did the work
@@ -80,9 +73,9 @@ const doorName = "GetEffectiveAC"
 // spelling of it. TestTheAliasEscapeIsClosed runs both shapes past the pin and
 // requires them caught, rather than leaving that as a claim.
 //
-// NOR CAN THE EXEMPTION BE. The one sanctioned widening is resolved as a
-// declaration too — see [doorOf], and TestTheDoorCannotBeImpersonated for the
-// method that took the old name-shaped exemption and walked through it.
+// THERE IS NO EXCEPTION. The one widening this pin once sanctioned
+// (GetEffectiveAC, asking whether a sheet folded an AC chain) went with the
+// chain: armor class is the sheet's, plus the held statuses the courier adds.
 //
 // # What it still cannot say
 //
@@ -98,46 +91,19 @@ const doorName = "GetEffectiveAC"
 //
 // SO IS THE COMBAT PACKAGE ITSELF, which took a planted mutant to notice: the
 // first version selected packages by "imports combat", and combat does not
-// import itself, so the door sat in the one package nothing scanned and the
-// exemption below was dead code. A pin that cannot see its own door cannot say
-// the door is the only one.
+// import itself, so the package that defines Member was the one nothing
+// scanned.
 //
 // FAILING TO TYPE-CHECK IS A FAILURE, not a pass. A pin that quietly answers
 // "no offenses" when the type-checker tripped is the fail-silent defect this
 // whole slice is about, worn by the pin itself.
-func TestOnlyTheDoorWidensACastMember(t *testing.T) {
+func TestNothingWidensACastMember(t *testing.T) {
 	require.Equal(t, []string{}, widenings(t, ".."),
-		"a cast member was widened outside %s. Cast members ARE the live sheets the "+
+		"a cast member was widened. Cast members ARE the live sheets the "+
 			"keepers mutate, so an assertion back to a writer surface hands a rule the "+
 			"writes combat.Member exists to withhold, and the write law goes back to "+
 			"being a convention with nothing behind it. A rule that needs a sheet "+
-			"changed publishes a request; the keeper applies it",
-		doorName)
-}
-
-// TestTheDoorOpensOntoAReader pins the far side of the one sanctioned widening.
-//
-// A door is only as safe as the room behind it. GetEffectiveAC may widen a
-// Member because EffectiveACCalculator asks one question and answers with a
-// number; a method added to that interface would be reachable from every cast
-// member in the rulebook, through a widening this file's other test deliberately
-// permits.
-func TestTheDoorOpensOntoAReader(t *testing.T) {
-	_, imp := sources()
-	combatPkg, err := imp.Import(combatPath)
-	require.NoError(t, err)
-
-	calc, ok := combatPkg.Scope().Lookup("EffectiveACCalculator").Type().Underlying().(*types.Interface)
-	require.True(t, ok, "EffectiveACCalculator is an interface")
-
-	methods := make([]string, 0, calc.NumMethods())
-	for i := range calc.NumMethods() {
-		methods = append(methods, calc.Method(i).Name())
-	}
-	require.Equal(t, []string{"EffectiveAC"}, methods,
-		"the one sanctioned widening of a Member is GetEffectiveAC's, and it is only "+
-			"sanctioned because what is on the other side of it reads. A method added "+
-			"here is a method every cast member in the rulebook can be widened into")
+			"changed publishes a request; the keeper applies it")
 }
 
 // TestTheAliasEscapeIsClosed runs the pin over the escapes it exists to catch,
@@ -172,23 +138,7 @@ var sources = sync.OnceValues(func() (*token.FileSet, types.Importer) {
 	return fset, importer.ForCompiler(fset, "source", nil)
 })
 
-// TestTheDoorCannotBeImpersonated runs the pin over a declaration that matches
-// the old, name-based exemption on every axis it checked.
-//
-// testdata/impersonator holds a file at combat/combatant.go, in a package whose
-// import path resolves to the combat package's own, declaring GetEffectiveAC —
-// and widening a member through it. It is a METHOD, and the door is a
-// package-level function; under the old rule that was not a difference, which is
-// how a six-line type declared beside the real door could hand out the keeper's
-// surface and pass.
-func TestTheDoorCannotBeImpersonated(t *testing.T) {
-	require.Len(t, widenings(t, filepath.Join("testdata", "impersonator")), 1,
-		"a method may share a package-level function's name, so an exemption that "+
-			"matches on the name exempts whatever is willing to take it. The door is one "+
-			"DECLARATION, compared as an object")
-}
-
-// widenings reports every place a combat.Member is widened outside the door,
+// widenings reports every place a combat.Member is widened,
 // across the packages of this module rooted at root.
 func widenings(t *testing.T, root string) []string {
 	t.Helper()
@@ -205,8 +155,6 @@ func widenings(t *testing.T, root string) []string {
 
 			info := &types.Info{
 				Types: map[ast.Expr]types.TypeAndValue{},
-				// Defs is what turns the door from a name into a declaration.
-				Defs: map[*ast.Ident]types.Object{},
 			}
 			var failures []string
 			conf := types.Config{
@@ -225,7 +173,7 @@ func widenings(t *testing.T, root string) []string {
 					"with nothing failing, which is the shape of defect it exists to catch",
 				dir)
 
-			offenders = append(offenders, scan(fset, files, info, memberOf(t, combatPkg), doorOf(t, combatPkg))...)
+			offenders = append(offenders, scan(fset, files, info, memberOf(t, combatPkg))...)
 		}
 	}
 	sort.Strings(offenders)
@@ -278,44 +226,6 @@ func memberOf(t *testing.T, combatPkg *types.Package) *types.Named {
 	return member
 }
 
-// doorOf returns the ONE declaration allowed to widen a Member.
-//
-// # An object, not a name and a filename
-//
-// The exemption used to be (file path ends in combat/combatant.go, enclosing
-// function is called GetEffectiveAC), and review defeated it in six lines: a
-// METHOD may share a package-level function's name, so a type declared beside
-// the real door with a GetEffectiveAC method of its own widened members and
-// passed the pin. Reproduced before it was fixed, and kept as a probe —
-// testdata/impersonator, which matches the old rule on every axis it checked.
-//
-// Comparing objects closes it with nothing left to guess at. A package-level
-// function and a method are different *types.Func values however they are
-// spelled, and package scope holds only the former — the Recv check below says
-// so out loud rather than relying on that being remembered.
-//
-// This is the same lesson as the alias escape one level up: a pin that
-// identifies code by what it is CALLED is refusable by anything willing to
-// share a name.
-func doorOf(t *testing.T, combatPkg *types.Package) *types.Func {
-	t.Helper()
-
-	obj := combatPkg.Scope().Lookup(doorName)
-	require.NotNil(t, obj,
-		"combat.%s must exist: it is the one sanctioned widening, and a pin whose "+
-			"exemption resolves to nothing is a pin that has stopped describing the code",
-		doorName)
-
-	door, ok := obj.(*types.Func)
-	require.True(t, ok, "combat.%s is a function", doorName)
-	require.Nil(t, door.Signature().Recv(),
-		"the door is a package-level function, not a method — the whole point of "+
-			"resolving it as an object is that a method sharing its name is a different "+
-			"declaration")
-
-	return door
-}
-
 // importPathOf gives a directory the import path it will really have, so that
 // checked.Path() can be trusted to identify the combat package.
 func importPathOf(t *testing.T, root, dir string) string {
@@ -331,10 +241,7 @@ func importPathOf(t *testing.T, root, dir string) string {
 }
 
 // scan walks the type-checked files and reports both offense shapes.
-func scan(
-	fset *token.FileSet, files []*ast.File, info *types.Info,
-	member *types.Named, door *types.Func,
-) []string {
+func scan(fset *token.FileSet, files []*ast.File, info *types.Info, member *types.Named) []string {
 	memberIface, ok := member.Underlying().(*types.Interface)
 	if !ok {
 		return nil
@@ -347,10 +254,6 @@ func scan(
 	var offenders []string
 	for _, file := range files {
 		for _, decl := range file.Decls {
-			if fn, isFunc := decl.(*ast.FuncDecl); isFunc && info.Defs[fn.Name] == door {
-				continue // the door itself, identified as a declaration
-			}
-
 			ast.Inspect(decl, func(n ast.Node) bool {
 				assert, ok := n.(*ast.TypeAssertExpr)
 				if !ok {

@@ -19,8 +19,8 @@ import (
 // endedOn is a condition removal as the rules hand it back for one member.
 func endedOn(member encounter.MemberID, ref, name, reason string) encounter.ActivationResult {
 	return encounter.ActivationResult{
-		Kind:    encounter.ResultConditionRemoved,
-		Address: &encounter.ConditionAddress{MemberID: member, ConditionKey: encounter.ConditionKey{ConditionRef: ref}},
+		Kind:    encounter.ResultStatusEnded,
+		Address: &encounter.StatusAddress{MemberID: member, StatusKey: encounter.StatusKey{StatusRef: ref}},
 		Name:    name, Reason: reason,
 	}
 }
@@ -52,7 +52,7 @@ func (s *SessionVerbsSuite) storyJSON(enc *encounter.Encounter) string {
 	return string(raw)
 }
 
-// Out of a fight: one ended entry lands as exactly one condition-removed
+// Out of a fight: one ended entry lands as exactly one status-ended
 // entry in the member's own story, with the name and the reason handed in.
 func (s *SessionVerbsSuite) TestTellEndedTellsOneRemovalOutOfAFight() {
 	enc := s.freeRoam()
@@ -68,7 +68,7 @@ func (s *SessionVerbsSuite) TestTellEndedTellsOneRemovalOutOfAFight() {
 	s.Require().Len(beats, 1, "alice's story holds exactly one result")
 	s.Equal(string(alice), beats[0]["actor"], "the beat's actor key is the member it ended on, as the area beat writes it")
 	result := beats[0]["result"].(map[string]any)
-	s.Equal(string(encounter.ResultConditionRemoved), result["kind"])
+	s.Equal(string(encounter.ResultStatusEnded), result["kind"])
 	s.Equal("Blessed", result["name"])
 	s.Equal("its rounds were up", result["reason"])
 	s.Equal(string(alice), result["target"])
@@ -94,7 +94,7 @@ func (s *SessionVerbsSuite) TestTellEndedWorksForAMemberInAFight() {
 	beats := s.resultBeats(enc, waiting)
 	s.Require().Len(beats, 1)
 	result := beats[0]["result"].(map[string]any)
-	s.Equal(string(encounter.ResultConditionRemoved), result["kind"])
+	s.Equal(string(encounter.ResultStatusEnded), result["kind"])
 	s.Equal("Blessed", result["name"])
 	s.Equal("the fight began", result["reason"])
 }
@@ -181,7 +181,7 @@ func (s *SessionVerbsSuite) TestTellEndedRefusesWithItsReason() {
 	before := s.storyJSON(enc)
 
 	notARemoval := endedOn(alice, "dnd5e:conditions:blessed", "Blessed", "")
-	notARemoval.Kind = encounter.ResultConditionApplied
+	notARemoval.Kind = encounter.ResultStatusGiven
 	noName := endedOn(alice, "dnd5e:conditions:blessed", "", "its rounds were up")
 	cases := map[string]struct {
 		in   *encounter.TellEndedInput
@@ -195,7 +195,7 @@ func (s *SessionVerbsSuite) TestTellEndedRefusesWithItsReason() {
 			encounter.ErrNotMember, `tell ended: ended[0] names "nobody", who is not a member of this encounter now`},
 		"an entry that is not a removal": {
 			&encounter.TellEndedInput{Ended: []encounter.ActivationResult{notARemoval}},
-			encounter.ErrInvalidData, `tell ended: ended[0] is a "condition-applied", and only a "condition-removed" is told here`},
+			encounter.ErrInvalidData, `tell ended: ended[0] is a "status-given", and only a "status-ended" is told here`},
 		"an entry with no name": {
 			&encounter.TellEndedInput{Ended: []encounter.ActivationResult{noName}},
 			encounter.ErrInvalidData, `tell ended: ended[0] on "alice" has no name to tell`},

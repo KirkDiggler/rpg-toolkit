@@ -6,7 +6,6 @@ package monsters
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -18,7 +17,7 @@ import (
 //
 // This is a skeleton-shaped boss, not a wight: a wight's signature Life Drain
 // ability needs a max-HP-reducing attack effect that does not exist in the
-// toolkit today (the conditions registry's monster traits are only immunity,
+// toolkit today (the rulebook's monster-trait statuses are only immunity,
 // vulnerability, pack_tactics, undead_fortitude, and nimble_escape - and
 // undead_fortitude itself is not wired into any HP-clamp path yet). Shipping a wight without Life Drain
 // would just be this captain wearing a different name, so the boss stays a
@@ -78,10 +77,13 @@ func NewSkeletonCaptain(id string) *monster.Monster {
 	m.SetSpeed(monster.SpeedData{Walk: 30})
 
 	// Add vulnerability to bludgeoning damage (skeleton archetype, D&D 5e SRD)
-	m.AddTraitData(conditions.MustVulnerabilityJSON(id, damage.Bludgeoning))
+	m.AddStatus(vulnerability(damage.Bludgeoning))
 
 	// Add immunity to poison damage (skeleton archetype, D&D 5e SRD)
-	m.AddTraitData(conditions.MustImmunityJSON(id, damage.Poison))
+	m.AddStatus(immunity(damage.Poison))
+
+	// Darkvision 60 ft., the Skeleton's, which this block is built from.
+	m.AddStatus(darkvision(60))
 
 	return m
 }

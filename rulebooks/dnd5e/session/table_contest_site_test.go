@@ -47,10 +47,11 @@ var ladysFavorBody = func() string {
 
 // contestSite is the pairs that make the site's game the contest written in keys,
 // giving the status named, the guards' purses too small to be dealt in (1 cp, below the
-// stake), and the status declared. NO DIALOGUE LINE GIVES IT unless extra does.
+// stake), and the status's words written into the world's list ([worldAt]; none
+// when statusBlock is empty). NO DIALOGUE LINE GIVES IT unless extra does.
 func contestSite(gives, statusBlock string, extra ...string) []string {
 	pairs := []string{
-		"games:\n  ladys-favor:", statusBlock + "games:\n  ladys-favor:",
+		worldAt, worldAt + strings.TrimPrefix(statusBlock, worldAt),
 		ladysFavorBody, strings.ReplaceAll(writtenContestBody, "status: tipsy", "status: "+gives),
 		"        purse: \"3 gp\"\n", "        purse: \"1 cp\"\n",
 		"        purse: \"3 gp\"\n", "        purse: \"1 cp\"\n",
@@ -64,6 +65,13 @@ const tipsyBlock = "statuses:\n  tipsy:\n    name: Tipsy\n    maintenance: [ { e
 // contestScene launches the site and has alice and bob sit and be dealt in.
 func contestScene(t *testing.T, pairs []string) *tableScene {
 	t.Helper()
+	return contestSceneOf(t, pairs)
+}
+
+// contestSceneOf is [contestScene]'s launch: every sheet holds statuses and
+// no condition before anyone sits.
+func contestSceneOf(t *testing.T, pairs []string) *tableScene {
+	t.Helper()
 	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{}, now: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
 	people := []string{"alice", "bob", "carol"} // carol never sits: the bystander
 	sheets := make([]*character.Data, 0, len(people))
@@ -76,8 +84,8 @@ func contestScene(t *testing.T, pairs []string) *tableScene {
 	s.manager()
 	compiled, err := dungeonspec.Load([]byte(tableSiteText(t, pairs...)))
 	require.NoError(t, err)
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: people,
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
+		Session: "sess", DungeonKey: "table-games-site", Dungeon: withWorld(&compiled, tableWorld(t, pairs...)), Party: people,
 	})
 	require.NoError(t, err, "positive first: the site with a written contest launches")
 	s.script()
@@ -120,11 +128,11 @@ func TestAFailedDrinkGivesTheStatusTheSiteGivesWithNoDialogueLine(t *testing.T) 
 func TestTheGivenStatusIsStillGivenAfterAReload(t *testing.T) {
 	s := contestScene(t, contestSite("tipsy", tipsyBlock))
 	s.reload()
-	enc, err := s.mgr.LoadWorldForTest(context.Background(), "sess")
+	// The run carries no status: the world list holds the one its two
+	// tables' game names, the host naming the run's id as its world.
+	list, err := worldsOf(s.mgr).GetWorldStatuses(context.Background(), "sess")
 	require.NoError(t, err)
-	statuses := enc.ToData().GameStatuses
-	require.Len(t, statuses, 1, "the run carries the one status its two tables' game gives, once")
-	require.Equal(t, "tipsy", statuses[0].ID)
+	require.Contains(t, list, "tipsy", "the world list holds the status the game gives")
 
 	_, err = s.play("alice", contestMove, 1)
 	require.NoError(t, err)

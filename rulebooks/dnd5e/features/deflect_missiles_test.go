@@ -152,33 +152,6 @@ func (s *DeflectMissilesTestSuite) TestThrowPublishesTheThrowEvent() {
 	s.Equal(refs.Features.DeflectMissiles().ID, received.Source)
 }
 
-func (s *DeflectMissilesTestSuite) TestApplyAndRemove() {
-	busEffect, ok := s.feature.(events.BusEffect)
-	s.Require().True(ok, "DeflectMissiles should implement events.BusEffect")
-
-	s.Require().NoError(busEffect.Apply(s.ctx, s.bus))
-	s.True(busEffect.IsApplied())
-	s.Error(busEffect.Apply(s.ctx, s.bus), "applying twice is refused")
-
-	s.Require().NoError(busEffect.Remove(s.ctx, s.bus))
-	s.False(busEffect.IsApplied())
-}
-
-// A hit does not deflect on its own: the reduction is the monk's reaction,
-// taken through Activate.
-func (s *DeflectMissilesTestSuite) TestAHitAloneDoesNotDeflect() {
-	heard := s.trigger()
-	busEffect, ok := s.feature.(events.BusEffect)
-	s.Require().True(ok)
-	s.Require().NoError(busEffect.Apply(s.ctx, s.bus))
-
-	s.Require().NoError(dnd5eEvents.DamageReceivedTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.DamageReceivedEvent{
-		TargetID: "test-monk", Amount: 8,
-	}))
-
-	s.Empty(*heard)
-}
-
 func (s *DeflectMissilesTestSuite) TestToJSON() {
 	jsonData, err := s.feature.ToJSON()
 	s.Require().NoError(err)

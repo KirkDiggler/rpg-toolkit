@@ -2,7 +2,6 @@ package features
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -12,10 +11,8 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 type RageTestSuite struct {
@@ -27,9 +24,9 @@ type RageTestSuite struct {
 
 // StubEntity implements core.Entity and coreResources.ResourceAccessor for testing
 type StubEntity struct {
-	id         string
-	resources  map[coreResources.ResourceKey]int
-	conditions []dnd5eEvents.ConditionBehavior
+	id        string
+	resources map[coreResources.ResourceKey]int
+	statuses  []status.Data
 	// levels answers the named class-level question; a class it does not
 	// name holds zero levels.
 	levels map[classes.Class]int
@@ -38,8 +35,8 @@ type StubEntity struct {
 // ClassLevel answers from the stub's level record.
 func (m *StubEntity) ClassLevel(class classes.Class) int { return m.levels[class] }
 
-// GetConditions reports the stub's own held conditions.
-func (m *StubEntity) GetConditions() []dnd5eEvents.ConditionBehavior { return m.conditions }
+// Statuses reports the stub's own held statuses.
+func (m *StubEntity) Statuses() []status.Data { return m.statuses }
 
 func (m *StubEntity) GetID() string            { return m.id }
 func (m *StubEntity) GetType() core.EntityType { return "character" }
@@ -179,9 +176,7 @@ func (s *RageTestSuite) TestToJSON() {
 func (s *RageTestSuite) TestRageRefusedWhileAlreadyRaging() {
 	for _, level := range []int{3, 20} {
 		owner := newStubEntityWithRage("barbarian-1", level)
-		existing, createErr := conditions.CreateFromRef(&conditions.CreateFromRefInput{Ref: refs.Conditions.Raging().String(), MemberID: "barbarian-1", Origin: &dnd5eEvents.ConditionOrigin{Ref: *refs.Features.Rage(), EntityID: "barbarian-1"}, Config: json.RawMessage(`{"damage_bonus":{"barbarian_level":true}}`)})
-		s.Require().NoError(createErr)
-		owner.conditions = []dnd5eEvents.ConditionBehavior{existing.Condition}
+		owner.statuses = []status.Data{{ID: "raging", With: map[string]any{"damage_bonus": 2}}}
 		rage := newRageForTest("rage-feature")
 		chargesBefore := owner.resources[resources.RageCharges]
 
@@ -190,15 +185,10 @@ func (s *RageTestSuite) TestRageRefusedWhileAlreadyRaging() {
 		s.Equal(rpgerr.CodeConflictingState, rpgerr.GetCode(err), "level %d", level)
 		s.Contains(err.Error(), "already raging")
 
-		published := 0
-		_, subErr := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-			func(context.Context, dnd5eEvents.ConditionAppliedEvent) error { published++; return nil })
-		s.Require().NoError(subErr)
 		_, useErr := useRageFromItsDescription(s.ctx, s.T(), rage, owner, s.bus)
 		s.Require().Error(useErr)
 		s.Contains(useErr.Error(), "already raging")
 		s.Equal(chargesBefore, owner.resources[resources.RageCharges], "a refused rage spends no charge")
-		s.Zero(published, "a refused rage applies no condition")
 	}
 }
 
@@ -210,10 +200,10 @@ func (s *RageTestSuite) TestRageRefusesAnOwnerWhoseConditionsCannotBeRead() {
 	s.Require().Error(err, "unknown is not 'not raging'")
 }
 
-// resourceOnlyOwner carries resources but cannot report its conditions.
+// resourceOnlyOwner carries resources but cannot report its statuses.
 type resourceOnlyOwner struct{ *StubEntity }
 
-func (o *resourceOnlyOwner) GetConditions() {}
+func (o *resourceOnlyOwner) Statuses() {}
 
 func TestRageTestSuite(t *testing.T) {
 	suite.Run(t, new(RageTestSuite))

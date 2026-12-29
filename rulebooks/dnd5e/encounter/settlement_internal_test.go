@@ -26,7 +26,7 @@ func TestAnOldDownBeatTakesItsKindFromTheRoster(t *testing.T) {
 		Capabilities: Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     UnobservedEquipment{},
-			Conditions:    UnobservedEquipment{},
+			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

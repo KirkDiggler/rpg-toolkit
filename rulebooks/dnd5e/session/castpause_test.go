@@ -6,15 +6,17 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 	"testing"
 
-	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -90,7 +92,7 @@ func (s *CastPauseSuite) scene(sheets []*character.Data, at map[string]spatial.P
 	s.encounters = newFakeEncounters()
 	s.characters = newFakeCharacters(sheets...)
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: whisperDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -109,6 +111,7 @@ func (s *CastPauseSuite) scene(sheets []*character.Data, at map[string]spatial.P
 		monsterAt("skeleton", refs.Monsters.Skeleton().String(), int(skeleton.X), int(skeleton.Y)))
 	launched := launchScene(s.T(), mgr, sc)
 	s.Require().NotEmpty(launched.Formed, "standing in plain sight must start a fight")
+	lookAgainOnStatuses(s.T(), mgr, s.characters, s.sessions, "sess")
 
 	for _, sheet := range sheets {
 		// AFTER the launch, never before: Launch writes each seated member's
@@ -295,7 +298,7 @@ func (s *CastPauseSuite) TestAFleeThatProvokesAPlayerPausesTheCastAndResumesOnTh
 	row := s.reactRow("fighter")
 	s.Require().NotEmpty(row.ID, "and the dock has a row to click")
 	s.Require().NotNil(row.Reaction)
-	s.Equal(oaRef(), row.Reaction.Ref)
+	s.Equal(oaStatusRef(), row.Reaction.Ref)
 	s.Equal(announced, s.where("skeleton"), "the announced step is NOT taken while the question stands")
 	s.Zero(s.fledCells(), "no cell is walked until somebody answers")
 
@@ -309,8 +312,10 @@ func (s *CastPauseSuite) TestAFleeThatProvokesAPlayerPausesTheCastAndResumesOnTh
 	s.Require().Len(swings, 1, "one swing, at the creature running past her")
 	s.Equal("fighter", swings[0].Actor)
 	s.Equal([]string{"skeleton"}, swings[0].Targets)
-	s.Equal(oaRef(), swings[0].Reaction.Ref)
+	s.Equal(oaStatusRef(), swings[0].Reaction.Ref)
 	s.Equal("Opportunity Attack", swings[0].Reaction.Name)
+	s.Empty(row.Reaction.OriginKind, "a free reaction is given with nothing: no origin")
+	s.landedReactionCarriesItsOffersOrigin(row, swings[0])
 
 	s.Equal(6, s.fledCells(), "the held walk finished its thirty feet")
 	s.NotEqual(announced, s.where("skeleton"), "and the skeleton is somewhere else")
@@ -332,108 +337,6 @@ func (s *CastPauseSuite) TestAHeldSwingStillLetsTheWalkFinish() {
 	s.Empty(s.swings("bard"), "holding swings at nobody")
 	s.Equal(6, s.fledCells(), "and the creature runs the same thirty feet either way")
 	s.Require().NoError(s.endBardsTurn())
-}
-
-// TestAPostHitAnswerDuringAHeldDirectiveResumesTheDirective pins that every
-// React path agrees on what the last answer resumes (rpg-toolkit#1965).
-//
-// Paused() is true for a held directive as well as a paused turn, so a path
-// that resumed on Paused() alone called ResumeTurn here — refused with
-// ErrNotPaused, because it is the bard's turn and nobody's turn is paused —
-// and the held walk never finished. The post-hit path now ends in the same
-// step as the other two, and that step resumes the directive.
-//
-// THE WINDOW IS SWAPPED IN THE STORED RECORD. The fighter's open window
-// becomes a post-hit window — the skeleton has struck her, and she holds a
-// post-hit reaction — while the directive is still held. No content on this
-// stack gives a fleeing skeleton's opponent that offer mid-flight, but the
-// record shape is one React accepts, and the continuation it chooses is the
-// claim.
-func (s *CastPauseSuite) TestAPostHitAnswerDuringAHeldDirectiveResumesTheDirective() {
-	s.oneFighterScene()
-
-	out, err := s.whisper()
-	s.Require().NoError(err)
-	s.Require().True(out.Paused, "the flight is held on the fighter's question")
-
-	s.swapInPostHitWindow("fighter")
-	row := s.reactRow("fighter")
-	s.Require().NotEmpty(row.ID, "the swapped window is still an open row")
-	s.Require().NotNil(row.Reaction)
-	s.Equal(refs.Features.WrathOfTheStorm().String(), row.Reaction.Ref, "and it is the post-hit offer now")
-
-	_, err = s.mgr.React(context.Background(), &session.ReactInput{
-		Session: "sess", Member: "fighter", DeclarationID: row.ID, Answer: session.Decline(),
-	})
-	s.Require().NoError(err, "the last answer resumes the held directive, not a turn nobody paused")
-
-	s.Equal(6, s.fledCells(), "the held walk finished its thirty feet")
-	s.Empty(s.reactRow("fighter").ID, "nothing is being asked any more")
-	s.Require().NoError(s.endBardsTurn(), "and the table moves again")
-}
-
-// swapInPostHitWindow rewrites member's one open window in the stored session
-// record into a post-hit window, keeping its id so the row's selector holds.
-//
-// The window is RESOLUTION'S OWN pause, minted by a real Wrath of the Storm
-// pose (realPostHitWindow) rather than written here, re-addressed to member:
-// the frozen machine is a private resolution type, and this test owns only the
-// swap.
-func (s *CastPauseSuite) swapInPostHitWindow(member string) {
-	s.T().Helper()
-	window := realPostHitWindow(s.T())
-	window["audience"] = member
-	pause, ok := window["pause"].(map[string]any)
-	s.Require().True(ok, "a stored window carries its pause")
-	ask, ok := pause["ask"].(map[string]any)
-	s.Require().True(ok, "a stored pause carries its ask")
-	ask["audience"] = member
-	payload, err := json.Marshal(window)
-	s.Require().NoError(err)
-
-	stored := s.sessions.byID["sess"]
-	s.Require().NotNil(stored)
-	swapped := false
-	for i := range stored.Windows.Windows {
-		if string(stored.Windows.Windows[i].Audience) != member {
-			continue
-		}
-		s.Require().False(swapped, "member %q has more than one open window", member)
-		stored.Windows.Windows[i].Payload = payload
-		swapped = true
-	}
-	s.Require().True(swapped, "member %q has no open window to swap", member)
-}
-
-// realPostHitWindow is the stored window a goblin's driven swing poses when it
-// hits a Tempest cleric holding Wrath of the Storm — the scene
-// TestWrathMonsterTurnReloadResumesWithoutSecondStrike plays, stopped at the
-// pause. Declining it resumes nothing inside the strike but its empty
-// retaliation, so the ids it names need not be members of the scene it is
-// swapped into.
-func realPostHitWindow(t *testing.T) map[string]any {
-	t.Helper()
-	wrath := &CastSuite{}
-	wrath.SetT(t)
-	wrath.scene(wrath.tempestSheet(), 1, 15, 2, 1, 4, 5)
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: wrath.dice, TurnDriver: reachlessAttacker{}, Sessions: wrath.sessions, Encounters: wrath.encounters, Characters: wrath.characters})
-	require.NoError(t, err)
-	_, err = mgr.EndTurn(context.Background(), &session.EndTurnInput{Session: "sess", Member: "cleric", DeclarationID: currentEndTurnID(t, mgr, "sess", "cleric")})
-	require.NoError(t, err)
-
-	stored := wrath.sessions.byID["sess"]
-	require.NotNil(t, stored)
-	for _, window := range stored.Windows.Windows {
-		if string(window.Audience) != "cleric" {
-			continue
-		}
-		var posed map[string]any
-		require.NoError(t, json.Unmarshal(window.Payload, &posed))
-		require.Equal(t, "post_hit", posed["kind"], "the goblin's hit poses the cleric's Wrath")
-		return posed
-	}
-	require.FailNow(t, "the Wrath scene posed no window to the cleric")
-	return nil
 }
 
 // TestTheCasterIsAskedOnHerOwnTurn. The bard whispers at the skeleton standing
@@ -495,4 +398,72 @@ func (s *CastPauseSuite) TestTwoPlayersAreBothAskedBeforeTheWalkResumes() {
 	s.react("second", session.Decline())
 	s.Equal(6, s.fledCells(), "answered by both, the held walk finishes")
 	s.Require().NoError(s.endBardsTurn())
+}
+
+// originText is kind and id as a record writes an origin: "kind:id", or
+// nothing for no origin.
+func originText(kind, id string) string {
+	if kind == "" && id == "" {
+		return ""
+	}
+	return kind + ":" + id
+}
+
+// landedReactionCarriesItsOffersOrigin is the reaction's origin carried from
+// its offer to its landing: the offer row the fighter answered named where
+// its status came from, and the struck or missed beat the reaction landed as
+// names the same, in the record (the origin's text) and in the fighter's own
+// act (as kind and id).
+func (s *CastPauseSuite) landedReactionCarriesItsOffersOrigin(row session.Declaration, landed reactedBeat) {
+	s.T().Helper()
+	s.Require().NotNil(row.Reaction)
+	s.Equal(originText(row.Reaction.OriginKind, row.Reaction.OriginID), landed.Reaction.Origin,
+		"the landed beat names the origin its offer did")
+
+	acts, err := s.mgr.Acts(context.Background(), &session.ActsInput{Session: "sess", Member: "fighter"})
+	s.Require().NoError(err)
+	var told []session.ReactionRef
+	for _, act := range acts.Acts {
+		if swing, ok := act.Body.(session.AttackAct); ok && swing.Reaction != nil {
+			told = append(told, *swing.Reaction)
+		}
+	}
+	s.Require().Len(told, 1, "the fighter is told one reaction swing")
+	s.Equal(*row.Reaction, told[0], "the told reaction is the offer's: ref, name and origin")
+}
+
+// TestALandedReactionNamesWhereItsStatusCameFrom: the fighter's opportunity
+// attack was given by a prop (the halberd rack), recorded on the held status
+// as creation records a giving's origin ([status.FromHole]). The offer she
+// answers names it, and the swing it lands as names the same, in the record
+// and in her told act: a reaction says where it came from when it lands,
+// not only when it asks.
+func (s *CastPauseSuite) TestALandedReactionNamesWhereItsStatusCameFrom() {
+	s.oneFighterScene()
+	rack := status.OriginOfProp("halberd-rack")
+	stored, err := s.characters.GetCharacter(context.Background(), "fighter")
+	s.Require().NoError(err)
+	at := slices.IndexFunc(stored.Statuses, func(d status.Data) bool { return d.ID == refs.Statuses.OpportunityAttack().ID })
+	s.Require().GreaterOrEqual(at, 0, "precondition: the fighter holds an opportunity attack")
+	with := maps.Clone(stored.Statuses[at].With)
+	if with == nil {
+		with = map[string]any{}
+	}
+	with[status.FromHole] = rack.String()
+	stored.Statuses[at].With = with
+	s.Require().NoError(s.characters.SaveCharacter(context.Background(), stored))
+
+	_, err = s.whisper()
+	s.Require().NoError(err)
+	row := s.reactRow("fighter")
+	s.Require().NotNil(row.Reaction)
+	s.Equal(string(rack.Kind), row.Reaction.OriginKind, "the offer names the prop")
+	s.Equal(rack.ID, row.Reaction.OriginID)
+
+	s.react("fighter", session.Take(""))
+
+	swings := s.swings("bard")
+	s.Require().Len(swings, 1)
+	s.Equal(rack.String(), swings[0].Reaction.Origin, "the landed swing names the prop")
+	s.landedReactionCarriesItsOffersOrigin(row, swings[0])
 }

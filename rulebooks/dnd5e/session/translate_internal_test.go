@@ -190,10 +190,17 @@ func TestTranslateResolutionLetsNoResolutionSentinelThrough(t *testing.T) {
 		// because inventing one would mean building a disagreement that does
 		// not exist.
 		{"an ability that said no", resolution.ErrActivationRefused, ErrCannotActivate},
-		// The ward carries no DC: a Sanctuary written before wards recorded
-		// their caster's spell save DC at cast refuses rather than reading as
-		// DC 0 (rpg-toolkit#1965). Bad stored data on the holder's sheet.
-		{"a ward that carries no DC", resolution.ErrWardUnreadable, ErrBadCharacter},
+		// A step the statuses path refuses because a status the mover holds
+		// says it cannot move: the legacy path's encounter CannotMoveError,
+		// answered in the same word.
+		{"a mover a held status holds in place", resolution.ErrCannotMove, ErrCannotMove},
+		// A payment the statuses path refuses because a status the payer
+		// holds says it cannot act, wrapped in ErrCannotPay: the hold, not
+		// an empty economy.
+		// A held status's when, an ending's as an effect's, reads a fact the
+		// moment left out: the rules refuse and nothing changes.
+		{"a held status that cannot answer", fmt.Errorf("%w: hero's wary cannot answer \"attacked\": seen is missing", resolution.ErrStatusCannotAnswer), ErrStatusCannotAnswer},
+		{"a payer a held status keeps from acting", fmt.Errorf("%w: %w", resolution.ErrCannotPay, resolution.ErrCannotAct), ErrCannotAct},
 		// A class-scaled rule handed a frame it cannot answer from — the
 		// actor's sheet holds no levels in the class its effect scales with
 		// (rpg-project#538). The sheet's problem, so this package's word for a

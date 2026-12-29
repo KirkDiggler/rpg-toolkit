@@ -10,7 +10,10 @@ import (
 // Resource key constants for D&D 5e class resources.
 // These are used with Character.GetResource() to access resource pools.
 const (
-	// WardingFlare is the Light cleric reaction pool, recovered on long rest.
+	// WardingFlare and WrathOfTheStorm key the sheet rows of a cleric
+	// domain's reaction uses. No sheet resource carries them: the uses are
+	// the held status's own pool (status.Game.UsesOf), and the feature
+	// reports its row from there.
 	WardingFlare    coreResources.ResourceKey = "warding_flare"
 	WrathOfTheStorm coreResources.ResourceKey = "wrath_of_the_storm"
 

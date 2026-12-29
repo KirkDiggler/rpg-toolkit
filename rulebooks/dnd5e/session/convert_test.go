@@ -149,8 +149,6 @@ var omitted = map[string]string{
 	// and say is the setup, and projecting it onto a roster row would hand
 	// every player the goblin's script before anybody spoke to it. What they
 	// get is the `answered` beat after an entry fires.
-	"encounter.Member.Table": "the author's script for what the creature does and says; a client " +
-		"reads it as the `answered` beat AFTER an entry fires, never as a roster row it could read ahead",
 	// Facing is testimony, never a roster read (rpg-project#582, sneaking
 	// R13: forbids a live read of facing). A watcher learns which way a
 	// member faces from its own sighting, as Seen.Facing; a roster row that

@@ -49,15 +49,15 @@ func (s *RecordCastSuite) TestMixedMissAndDeliveryRecordsInOrderAndSurvivesReloa
 		Targets: []encounter.CastTargetResult{
 			{Target: castSkeleton, Missed: true},
 			{Target: castFighter, Results: []encounter.ActivationResult{{
-				Kind: encounter.ResultConditionApplied, Name: "Blessed",
-				Address: &encounter.ConditionAddress{MemberID: castFighter, ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:blessed", SourceID: string(castBard)}},
+				Kind: encounter.ResultStatusGiven, Name: "Blessed",
+				Address: &encounter.StatusAddress{MemberID: castFighter, StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:blessed", Link: string(castBard)}},
 			}}},
 			{Target: castBard, Missed: true},
 		},
 	})
 	s.Require().NoError(err)
 	before := s.storyEntries(enc, castBard, out.Seqs)
-	s.Equal([]string{encounter.BeatCast, encounter.BeatCastMissed, "condition-applied", encounter.BeatCastMissed}, s.beatNames(before))
+	s.Equal([]string{encounter.BeatCast, encounter.BeatCastMissed, "status-given", encounter.BeatCastMissed}, s.beatNames(before))
 	s.JSONEq(`{"beat":"cast_missed","actor":"bard","target":"cast-skeleton","spell":{"ref":"dnd5e:spells:bless","name":"Bless"}}`, string(before[1].Payload))
 	s.JSONEq(`{"beat":"cast_missed","actor":"bard","target":"bard","spell":{"ref":"dnd5e:spells:bless","name":"Bless"}}`, string(before[3].Payload))
 	// Round-trip the persisted world, not just the live instance.
@@ -70,7 +70,7 @@ func (s *RecordCastSuite) TestMixedMissAndDeliveryRecordsInOrderAndSurvivesReloa
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -142,7 +142,7 @@ func (s *RecordCastSuite) scene(standing encounter.Participation) *encounter.Enc
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: standing,
 			Initiative:    orderAsGiven{},
@@ -227,12 +227,12 @@ func psychicDamage() encounter.ActivationResult {
 	}
 }
 
-func mockedCondition() encounter.ActivationResult {
+func mockedStatus() encounter.ActivationResult {
 	return encounter.ActivationResult{
-		Kind: encounter.ResultConditionApplied,
-		Address: &encounter.ConditionAddress{
-			MemberID:     castSkeleton,
-			ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:mocked"},
+		Kind: encounter.ResultStatusGiven,
+		Address: &encounter.StatusAddress{
+			MemberID:  castSkeleton,
+			StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:mocked"},
 		},
 		Name: "Mocked",
 	}
@@ -380,15 +380,15 @@ func viciousMockeryCast() *encounter.RecordCastInput {
 		Spell: viciousMockery,
 		Targets: []encounter.CastTargetResult{{
 			Target: castSkeleton, Save: failedSave(),
-			Results: []encounter.ActivationResult{psychicDamage(), mockedCondition()},
+			Results: []encounter.ActivationResult{psychicDamage(), mockedStatus()},
 		}},
 	}
 }
 
-// TestAGatedCastReadsCastSaveDamageCondition is the whole slice in one scene,
+// TestAGatedCastReadsCastSaveDamageStatus is the whole slice in one scene,
 // and it is the walk's own log: the order the table reads is the order the
 // beats land in.
-func (s *RecordCastSuite) TestAGatedCastReadsCastSaveDamageCondition() {
+func (s *RecordCastSuite) TestAGatedCastReadsCastSaveDamageStatus() {
 	standing := &countingStanding{}
 	enc := s.scene(standing)
 	callsBefore := standing.calls
@@ -403,7 +403,7 @@ func (s *RecordCastSuite) TestAGatedCastReadsCastSaveDamageCondition() {
 		"one consult for the transaction itself, and two more for the round of the world it pays for (rpg-project#465): the percept rebuild and the notice pass")
 
 	entries := s.storyEntries(enc, castBard, out.Seqs)
-	s.Equal([]string{"cast", "saved", "damage-applied", "condition-applied"}, s.beatNames(entries))
+	s.Equal([]string{"cast", "saved", "damage-applied", "status-given"}, s.beatNames(entries))
 }
 
 // TestTheCastAndSavedPayloads pins both new bodies exactly, key for key. The
@@ -457,21 +457,21 @@ func (s *RecordCastSuite) TestTheDamageCarriesItsAmountAndItsFace() {
 	)
 }
 
-// TestAConditionStillRefusesRollFacts — widening damage did not open the door
+// TestAGivenStatusStillRefusesRollFacts — widening damage did not open the door
 // for every other kind. A condition has no roll behind it and may carry none.
-func (s *RecordCastSuite) TestAConditionStillRefusesRollFacts() {
+func (s *RecordCastSuite) TestAGivenStatusStillRefusesRollFacts() {
 	enc := s.scene(everyoneStanding{})
 
-	withCalculation := mockedCondition()
+	withCalculation := mockedStatus()
 	withCalculation.Calculation = psychicDamage().Calculation
 	_, err := enc.RecordCast(&encounter.RecordCastInput{
 		Actor: castBard, Spell: viciousMockery,
 		Targets: []encounter.CastTargetResult{{Target: castSkeleton, Results: []encounter.ActivationResult{withCalculation}}},
 	})
 	s.Require().ErrorIs(err, encounter.ErrInvalidData)
-	s.Contains(err.Error(), "record cast: target 0: result 0 condition-applied forbids calculation")
+	s.Contains(err.Error(), "record cast: target 0: result 0 status-given forbids calculation")
 
-	withAmount := mockedCondition()
+	withAmount := mockedStatus()
 	withAmount.Amount = 3
 	_, err = enc.RecordCast(&encounter.RecordCastInput{
 		Actor: castBard, Spell: viciousMockery,
@@ -521,14 +521,14 @@ func (s *RecordCastSuite) TestTheDamageTypeIsRequiredAndNobodyElseMayCarryOne() 
 	s.Require().ErrorIs(err, encounter.ErrInvalidData)
 	s.Contains(err.Error(), "record cast: target 0: result 0 damage-applied damage type")
 
-	typedCondition := mockedCondition()
+	typedCondition := mockedStatus()
 	typedCondition.DamageType = "psychic"
 	_, err = enc.RecordCast(&encounter.RecordCastInput{
 		Actor: castBard, Spell: viciousMockery,
 		Targets: []encounter.CastTargetResult{{Target: castSkeleton, Results: []encounter.ActivationResult{typedCondition}}},
 	})
 	s.Require().ErrorIs(err, encounter.ErrInvalidData)
-	s.Contains(err.Error(), "condition-applied forbids damage type")
+	s.Contains(err.Error(), "status-given forbids damage type")
 
 	typedHealing := encounter.ActivationResult{
 		Kind: encounter.ResultHealingApplied, Target: castBard,
@@ -554,10 +554,10 @@ func (s *RecordCastSuite) TestAnUngatedCastAppendsNoSavedBeat() {
 		Targets: []encounter.CastTargetResult{{
 			Target: castSkeleton,
 			Results: []encounter.ActivationResult{{
-				Kind: encounter.ResultConditionApplied,
-				Address: &encounter.ConditionAddress{
-					MemberID:     castBard,
-					ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:true-strike"},
+				Kind: encounter.ResultStatusGiven,
+				Address: &encounter.StatusAddress{
+					MemberID:  castBard,
+					StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:true-strike"},
 				},
 				Name: "True Strike",
 			}},
@@ -567,7 +567,7 @@ func (s *RecordCastSuite) TestAnUngatedCastAppendsNoSavedBeat() {
 	s.Require().Len(out.Seqs, 2)
 
 	entries := s.storyEntries(enc, castBard, out.Seqs)
-	s.Equal([]string{"cast", "condition-applied"}, s.beatNames(entries))
+	s.Equal([]string{"cast", "status-given"}, s.beatNames(entries))
 	s.Equal(
 		`{"beat":"cast","actor":"bard","spell":{"ref":"dnd5e:spells:true-strike","name":"True Strike"},"targets":["cast-skeleton"]}`,
 		string(entries[0].Payload),
@@ -641,7 +641,7 @@ func (s *RecordCastSuite) TestTheCastSurvivesAReload() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
@@ -670,7 +670,7 @@ func (s *RecordCastSuite) TestTheCastSurvivesAReload() {
 		s.Equal(before[i].Audience, after[i].Audience, "beat %d audience", i)
 	}
 	s.Equal(
-		[]string{"cast", "saved", "damage-applied", "condition-applied"},
+		[]string{"cast", "saved", "damage-applied", "status-given"},
 		s.beatNames(after),
 	)
 }
@@ -785,7 +785,7 @@ func (s *RecordCastSuite) TestNothingLandsWhenAnythingIsRefused() {
 			Target: castSkeleton, Save: failedSave(),
 			Results: []encounter.ActivationResult{
 				psychicDamage(),
-				{Kind: encounter.ResultConditionApplied, Address: &encounter.ConditionAddress{MemberID: "nobody", ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:unknown"}}, Name: "n"},
+				{Kind: encounter.ResultStatusGiven, Address: &encounter.StatusAddress{MemberID: "nobody", StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:unknown"}}, Name: "n"},
 			},
 		}},
 	})
@@ -898,10 +898,10 @@ func (s *RecordCastSuite) TestAnOrderedThreeTargetCastRecordsOneCastAndEachTarge
 	}
 	condition := func(target encounter.MemberID) encounter.ActivationResult {
 		return encounter.ActivationResult{
-			Kind: encounter.ResultConditionApplied,
-			Address: &encounter.ConditionAddress{
-				MemberID:     target,
-				ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:generic-penalty", SourceID: string(castBard)},
+			Kind: encounter.ResultStatusGiven,
+			Address: &encounter.StatusAddress{
+				MemberID:  target,
+				StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:generic-penalty", Link: string(castBard)},
 			},
 			Name: "Generic Penalty",
 		}
@@ -920,13 +920,13 @@ func (s *RecordCastSuite) TestAnOrderedThreeTargetCastRecordsOneCastAndEachTarge
 	s.Require().Len(out.Seqs, 6)
 
 	entries := s.storyEntries(enc, castBard, out.Seqs)
-	s.Equal([]string{"cast", "saved", "condition-applied", "saved", "saved", "condition-applied"}, s.beatNames(entries))
+	s.Equal([]string{"cast", "saved", "status-given", "saved", "saved", "status-given"}, s.beatNames(entries))
 	s.JSONEq(`{"beat":"cast","actor":"bard","spell":{"ref":"dnd5e:spells:generic-penalty","name":"Generic Penalty"},"targets":["cast-skeleton","cast-fighter","third-cast-target"]}`, string(entries[0].Payload))
 	s.Contains(string(entries[1].Payload), `"saver":"cast-skeleton"`)
 	s.Contains(string(entries[3].Payload), `"saver":"cast-fighter"`)
 	s.Contains(string(entries[4].Payload), `"saver":"third-cast-target"`)
-	s.Contains(string(entries[2].Payload), `"source_id":"bard"`)
-	s.Contains(string(entries[5].Payload), `"source_id":"bard"`)
+	s.Contains(string(entries[2].Payload), `"link":"bard"`)
+	s.Contains(string(entries[5].Payload), `"link":"bard"`)
 }
 
 // --- ResultMoved: the projection of an imposed move --------------------------
@@ -1037,9 +1037,9 @@ func (s *RecordCastSuite) TestAMovedResultRefusesEveryFieldOutsideItsShape() {
 		},
 		"a condition address": func(r *encounter.ActivationResult) {
 			r.Target = ""
-			r.Address = &encounter.ConditionAddress{
-				MemberID:     castSkeleton,
-				ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:prone"},
+			r.Address = &encounter.StatusAddress{
+				MemberID:  castSkeleton,
+				StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:prone"},
 			}
 		},
 		"a damage type": func(r *encounter.ActivationResult) { r.DamageType = "thunder" },
@@ -1127,7 +1127,7 @@ func (s *RecordCastSuite) TestAttackCastRecordsRollBeforeLightAndReplays() {
 		Calculation: attackCalculation(17, 5, 0),
 	}
 	input := &encounter.RecordCastInput{Actor: castBard, Spell: spell, Targets: []encounter.CastTargetResult{{Target: castSkeleton, Attack: attack,
-		Results: []encounter.ActivationResult{{Kind: encounter.ResultConditionApplied, Name: "Guiding Bolt", Address: &encounter.ConditionAddress{MemberID: castSkeleton, ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:guiding_bolt", SourceID: string(castBard)}}}},
+		Results: []encounter.ActivationResult{{Kind: encounter.ResultStatusGiven, Name: "Guiding Bolt", Address: &encounter.StatusAddress{MemberID: castSkeleton, StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:guiding_bolt", Link: string(castBard)}}}},
 	}}}
 	beforeSeq, err := enc.NextStorySeq()
 	s.Require().NoError(err)
@@ -1141,7 +1141,7 @@ func (s *RecordCastSuite) TestAttackCastRecordsRollBeforeLightAndReplays() {
 	out, err := enc.RecordCast(input)
 	s.Require().NoError(err)
 	before := s.storyEntries(enc, castBard, out.Seqs)
-	s.Equal([]string{encounter.BeatCast, "struck", "condition-applied"}, s.beatNames(before))
+	s.Equal([]string{encounter.BeatCast, "struck", "status-given"}, s.beatNames(before))
 	raw, err := json.Marshal(enc.ToData())
 	s.Require().NoError(err)
 	var data encounter.EncounterData
@@ -1151,7 +1151,7 @@ func (s *RecordCastSuite) TestAttackCastRecordsRollBeforeLightAndReplays() {
 		Capabilities: encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

@@ -10,53 +10,31 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// heldOgreRecord is an ogre saved holding a Held status — one cannot-move
-// part on its recipient half — as the record a session holds between verbs.
-// Built without a bus: the condition is created and saved straight onto the
-// record, as a give's landing leaves it.
-func heldOgreRecord(t *testing.T) *monster.Data {
-	t.Helper()
-	ref := refs.Conditions.LinkedEffects().String()
-	config := json.RawMessage(`{"application_id":"held:ogre","address_source_id":"held:ogre","role":"recipient",` +
-		`"bindings":{"name":"Held","owner":{"member_id":"hall-1","condition_ref":"` + ref + `","source_id":"held:ogre"},` +
-		`"member_key":"ogre-1","parts":[{"key":"hold","kind":"cannot","on_terminal":"part","params":{"what":["move"]}}]}}`)
-	made, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{Ref: ref, MemberID: "ogre-1",
-		Origin: &dnd5eEvents.ConditionOrigin{Ref: *refs.Conditions.LinkedEffects(), EntityID: "hall-1"}, Config: config})
-	require.NoError(t, err)
-	blob, err := made.Condition.ToJSON()
-	require.NoError(t, err)
-	return &monster.Data{ID: "ogre-1", Name: "Ogre", HitPoints: 20, MaxHitPoints: 20, ArmorClass: 11,
-		Conditions: []json.RawMessage{blob}}
-}
-
 // Catches the sheet fact read off a bare load (rpg-project#990): a monster
-// saved while held answers held to the seam, though the same record loaded
-// bare carries its conditions unapplied and holds nothing.
-func TestAMonsterSavedWhileHeldIsAnsweredHeld(t *testing.T) {
+// saved holding the castle's Held status (it takes moving away) answers held
+// to the seam, and one holding nothing may move. It replaces the legacy
+// TestAMonsterSavedWhileHeldIsAnsweredHeld, which saved the hold as a
+// condition blob.
+func TestAMonsterSavedHoldingAHoldIsAnsweredHeld(t *testing.T) {
 	ctx := context.Background()
-	record := heldOgreRecord(t)
-	require.NotEmpty(t, record.Conditions, "precondition: the hold is saved")
+	game, err := statusGameOf(map[string]json.RawMessage{"held": json.RawMessage(statusesGameCastle["held"])})
+	require.NoError(t, err)
+	ogre := func(held ...status.Data) *monster.Data {
+		return &monster.Data{ID: "ogre-1", Name: "Ogre", HitPoints: 20, MaxHitPoints: 20, ArmorClass: 11, Statuses: held}
+	}
 
-	bare, err := monster.Load(ctx, record)
+	reads, err := monsterHeldReads(ctx, "ogre-1", ogre(status.Data{ID: "held"}), game)
 	require.NoError(t, err)
-	unread, err := bare.CannotMove()
-	require.NoError(t, err)
-	require.False(t, unread.CannotMove, "precondition: a bare load holds nothing — the window the seam must not answer from")
+	require.Equal(t, []string{"Held"}, reads.cannotMove, "the seam answers from the statuses held")
 
-	held, err := monsterCannotMove(ctx, "ogre-1", record)
+	reads, err = monsterHeldReads(ctx, "ogre-1", ogre(), game)
 	require.NoError(t, err)
-	require.Equal(t, []string{"Held"}, held, "the seam answers from the conditions loaded")
-
-	free, err := monsterCannotMove(ctx, "ogre-1", &monster.Data{ID: "ogre-1", Name: "Ogre", HitPoints: 20, MaxHitPoints: 20, ArmorClass: 11})
-	require.NoError(t, err)
-	require.Empty(t, free, "a monster holding nothing may move")
+	require.Empty(t, reads.cannotMove, "a monster holding nothing may move")
 }
 
 // Catches the hold dropped between the composition and a hosted driver

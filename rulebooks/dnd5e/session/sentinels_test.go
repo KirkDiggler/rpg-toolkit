@@ -151,10 +151,10 @@ var resolutionSentinels = map[string]error{
 	// package's own vocabulary with %v, so neither is in the chain a host
 	// sees.
 	"resolution.ErrActivationRefused": resolution.ErrActivationRefused,
-	"resolution.ErrBadActivation":     resolution.ErrBadActivation,
-	// A Sanctuary ward that carries no DC (rpg-toolkit#1965): translated to
-	// ErrBadCharacter with %v, so it is not in the chain a host sees.
-	"resolution.ErrWardUnreadable": resolution.ErrWardUnreadable,
+	// A held status's when reading a fact the moment left out, an ending's
+	// as an effect's: translated to ErrStatusCannotAnswer with %v.
+	"resolution.ErrStatusCannotAnswer": resolution.ErrStatusCannotAnswer,
+	"resolution.ErrBadActivation":      resolution.ErrBadActivation,
 }
 
 // refSentinels is core's identifier vocabulary — what a malformed ref is
@@ -235,6 +235,8 @@ var sessionSentinels = map[string]error{
 	"ErrIncompleteConfig":         session.ErrIncompleteConfig,
 	"ErrAmbiguousConfig":          session.ErrAmbiguousConfig,
 	"ErrNoTurnDriver":             session.ErrNoTurnDriver,
+	"ErrUnlandedAct":              session.ErrUnlandedAct,
+	"ErrStatusCannotAnswer":       session.ErrStatusCannotAnswer,
 	"ErrNotFound":                 session.ErrNotFound,
 	"ErrBadRepository":            session.ErrBadRepository,
 	"ErrNoSession":                session.ErrNoSession,
@@ -265,6 +267,8 @@ var sessionSentinels = map[string]error{
 	"ErrNoFaction":                session.ErrNoFaction,
 	"ErrBadPosition":              session.ErrBadPosition,
 	"ErrNoSessionID":              session.ErrNoSessionID,
+	"ErrNoWorld":                  session.ErrNoWorld,
+	"ErrNotOnWorldList":           session.ErrNotOnWorldList,
 	"ErrNoEncounterID":            session.ErrNoEncounterID,
 	"ErrSessionExists":            session.ErrSessionExists,
 	"ErrSeatedElsewhere":          session.ErrSeatedElsewhere,
@@ -437,9 +441,10 @@ func TestDeclarationSentinelVocabulary(t *testing.T) {
 
 func (s *SentinelSuite) SetupTest() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := testCharacters()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
-		Characters: testCharacters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	s.mgr = mgr
@@ -450,6 +455,7 @@ func (s *SentinelSuite) SetupTest() {
 	// a real coordinate rather than a negative number, which is the mistake
 	// a client actually makes.
 	launchScene(s.T(), mgr, offsetWorld())
+	lookAgainLive(s.T(), mgr, characters, s.sessions, "sess")
 }
 
 // refusedInOurVocabulary is the whole assertion of this file, in both
@@ -487,8 +493,9 @@ func (s *SentinelSuite) refusedInOurVocabulary(err error, want error) {
 // the only part of a duel these refusals differ in.
 func (s *SentinelSuite) armedDuel(chars *fakeCharacters) *session.Manager {
 	encounters := newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: encounters,
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters,
 		Characters: chars,
 	})
 	s.Require().NoError(err)
@@ -505,6 +512,7 @@ func (s *SentinelSuite) armedDuel(chars *fakeCharacters) *session.Manager {
 		chars.byID[id] = armedFighter(id)
 	}
 	launchDuel(s.T(), mgr, encounters)
+	lookAgainLive(s.T(), mgr, chars, sessions, "sess")
 	for _, id := range []string{"alice", "bob"} {
 		if sheet, ok := stored[id]; ok {
 			chars.byID[id] = sheet
@@ -562,7 +570,7 @@ func (s *SentinelSuite) TestAnEntryOffTheMap() {
 	sc.Session = "another"
 	sc.Party = []sceneSeat{seatAt("bob", 41, 21)}
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("skel-1", refs.Monsters.Skeleton().String(), 900, 900)}
-	_, launchErr := s.mgr.Launch(context.Background(), sceneInput(sc))
+	_, launchErr := hostLaunch(s.mgr, context.Background(), sceneInput(sc))
 	s.refusedInOurVocabulary(launchErr, session.ErrBadPosition)
 }
 
@@ -612,7 +620,7 @@ func (s *SentinelSuite) TestAWorldThatWillNotLoad() {
 	broken.Party = []sceneSeat{seatAt("bob", 41, 21)}
 	broken.Field.Regions = nil
 
-	_, err := s.mgr.Launch(context.Background(), sceneInput(broken))
+	_, err := hostLaunch(s.mgr, context.Background(), sceneInput(broken))
 	s.refusedInOurVocabulary(err, session.ErrInvalidWorld)
 }
 
@@ -797,7 +805,7 @@ func (s *SentinelSuite) TestALaunchPlacingAMalformedRef() {
 	sc.Session = "another"
 	sc.Party = []sceneSeat{seatAt("bob", 41, 21)}
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("skel-1", "skeleton", 42, 22)}
-	_, err := s.mgr.Launch(context.Background(), sceneInput(sc))
+	_, err := hostLaunch(s.mgr, context.Background(), sceneInput(sc))
 	s.refusedInOurVocabulary(err, session.ErrBadRef)
 	s.Contains(err.Error(), "skeleton",
 		"and the refusal still names the ref it could not read")

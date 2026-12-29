@@ -69,11 +69,9 @@ func run(start string, args []string) (err error) {
 
 func draw(repo *os.Root, check bool) error {
 	for _, f := range []figure{
-		machineTypes(), partInPlay(), whereAStatusLives(), aGiving(), twoClocks(),
-		whatCountsAsGiven(), aSaveAskedByAStatus(), whatAStatusTakesAway(),
-		whereAnEndingIsTold(), aStatusSaysItself(), theLayers(), aRef(), whereEachNameIsBorn(),
-		theNamesAcrossTheSeams(), threeWaysAConditionIsWritten(), whereAConditionHooksIn(), whatARollCarries(),
-		toldBeforeAndAppliedAtTheRoll(), aSpellNamesWhatItGives(), aConditionAsData(),
+		machineTypes(), whereAStatusLives(), aGiving(), twoClocks(),
+		whereAnEndingIsTold(), aRef(), whereEachNameIsBorn(),
+		theNamesAcrossTheSeams(), aSpellNamesWhatItGives(), theCourierRollsWhatAStatusAsks(),
 	} {
 		svg, err := f.render(repo.FS())
 		if err != nil {

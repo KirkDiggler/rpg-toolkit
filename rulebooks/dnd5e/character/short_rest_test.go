@@ -341,39 +341,6 @@ func TestLongRestReturnsAtLeastOneHitDie(t *testing.T) {
 	require.Equal(t, 1, pool.Current())
 }
 
-// A short rest is an hour, and an hour ends a fight's conditions: a prone,
-// blessed fighter stands up unblessed.
-func TestShortRestEndsAFightsConditions(t *testing.T) {
-	ctx := context.Background()
-	data := restFighterData(t)
-	blessed, err := namedFixture(namedFixtureInput{Ref: refs.Conditions.Blessed(), MemberID: data.ID, SourceID: "cleric-1", SourceRef: refs.Spells.Bless()})
-	require.NoError(t, err)
-	blessedData, err := blessed.ToJSON()
-	require.NoError(t, err)
-	data.Conditions = []json.RawMessage{
-		json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"prone"},"member_id":"short-rest-fighter"}`),
-		blessedData,
-	}
-	char := attachRestFighter(t, data)
-	heldNow := func() []string {
-		var out []string
-		for _, condition := range authored(char) {
-			out = append(out, condition.Ref().String())
-		}
-		return out
-	}
-	require.Subset(t, heldNow(), []string{
-		refs.Conditions.Prone().String(), refs.Conditions.Blessed().String(),
-	}, "both are on the sheet before the rest")
-
-	_, err = char.ShortRest(ctx, &ShortRestInput{})
-	require.NoError(t, err)
-
-	held := heldNow()
-	require.NotContains(t, held, refs.Conditions.Prone().String())
-	require.NotContains(t, held, refs.Conditions.Blessed().String())
-}
-
 // A rest reports which resources it refilled, each named by the feature that
 // reports its pool: a short rest refills spent Second Wind and leaves spent
 // Rage unlisted; a long rest lists Rage. A pool that was already full is not

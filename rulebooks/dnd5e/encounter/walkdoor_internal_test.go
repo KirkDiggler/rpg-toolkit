@@ -64,9 +64,9 @@ func (s *WalkDoorInternalSuite) hall(doors ...DoorInput) *Encounter {
 		},
 		Endings: []EndingInput{{Key: "withdrawn", Trigger: TriggerExternal{}}},
 		Capabilities: Capabilities{
-			Sight:      everyoneSeesTheWholeMap{},
-			Equipment:  UnobservedEquipment{},
-			Conditions: UnobservedEquipment{},
+			Sight:        everyoneSeesTheWholeMap{},
+			Equipment:    UnobservedEquipment{},
+			HeldStatuses: UnobservedEquipment{},
 			Sheets: sheetFacts{
 				"guard": {SpeedFeet: 30},
 				"alice": {SpeedFeet: 30, Actions: []ActionView{{RangeFeet: 5}}},

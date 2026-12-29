@@ -6,12 +6,12 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 func (s *CastSuite) TestGuidingBoltPublicCastAndStoryReplay() {
@@ -76,9 +76,9 @@ func (s *CastSuite) TestGuidingBoltPublicCastAndStoryReplay() {
 					} `json:"result"`
 				}
 				events[2].decode(s.T(), &result)
-				s.Equal(encounter.ResultConditionApplied, result.Result.Kind)
+				s.Equal(encounter.ResultStatusGiven, result.Result.Kind)
 				s.Equal("skeleton", result.Result.Target)
-				s.Equal(refs.Conditions.GuidingBolt().String(), result.Result.Ref)
+				s.Equal(status.RefOf(refs.Statuses.GuidingBolt().ID).String(), result.Result.Ref, "told by its status ref")
 				s.Equal(beforeHP-4, s.storedSkeleton())
 			} else {
 				s.Empty(sighted, "a miss lights nothing, so nobody looks again")
@@ -113,10 +113,8 @@ func (s *CastSuite) TestGuidingBoltAttackOfferResumesWithoutPayingOrRollingAgain
 	cleric.KnownSpells = append(cleric.KnownSpells, refs.Spells.GuidingBolt().String())
 	s.scene(cleric, 4, 18, 1, 1, 1, 1)
 	// Inspired after the launch: its first-admission long rest ends the die.
-	inspired, err := conditions.NewInspiredCondition("cleric", "bard", conditions.InspiredDie).ToJSON()
-	s.Require().NoError(err)
 	stored := s.characters.byID["cleric"]
-	stored.Conditions = append(stored.Conditions, inspired)
+	stored.Statuses = append(stored.Statuses, offeredDie("inspired")...)
 	out, err := s.cast(spells.GuidingBolt)
 	s.Require().NoError(err)
 	s.True(out.Posed)

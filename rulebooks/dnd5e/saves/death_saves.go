@@ -4,10 +4,8 @@ package saves
 import (
 	"context"
 
-	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/rolls"
 )
 
 // DeathSaveState tracks the current state of death saving throws for a character at 0 HP.
@@ -30,9 +28,6 @@ type DeathSaveState struct {
 
 // DeathSaveInput contains parameters for making a death saving throw
 type DeathSaveInput struct {
-	// Roller is the dice roller to use. If nil, defaults to dice.NewRoller().
-	Roller dice.Roller
-
 	// State is the current death save state to update
 	State *DeathSaveState
 
@@ -45,8 +40,13 @@ type DeathSaveInput struct {
 	// say the rule; the entity comes from SaverID.
 	D20Source dnd5eEvents.RollSource
 
-	// Contributions are already selected by the dying creature's condition owner.
-	Contributions []dnd5eEvents.DiceContribution
+	// Thrown is the death save already thrown, by a host that heard what
+	// the dying creature holds (its statuses' Bless and Bane): its d20
+	// component is the face, natural 1 and natural 20 read off the die
+	// itself, and its Total is checked against DC 10 for faces 2 to 19.
+	// Required: nothing is rolled here, since the throw already carries
+	// everything it heard.
+	Thrown *dnd5eEvents.RollCalculation
 }
 
 // DeathSaveResult contains the outcome of a death saving throw
@@ -106,8 +106,8 @@ type DamageWhileUnconsciousResult struct {
 //   - 3 failures: Character dies
 //   - 3 successes: Character stabilizes (unconscious, no more saves needed)
 //
-// Selected dice contributions affect only the checked total for faces 2..19;
-// natural 1 and natural 20 retain the policy above.
+// The thrown total counts only for faces 2..19; natural 1 and natural 20
+// retain the policy above.
 func MakeDeathSave(ctx context.Context, input *DeathSaveInput) (*DeathSaveResult, error) {
 	if input == nil {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "input cannot be nil")
@@ -123,46 +123,59 @@ func MakeDeathSave(ctx context.Context, input *DeathSaveInput) (*DeathSaveResult
 	if err := validateCalculationSource("d20", input.D20Source); err != nil {
 		return nil, err
 	}
-	if err := rolls.ValidateContributions(input.Contributions); err != nil {
-		return nil, rpgerr.Wrap(err, "death save contributions are invalid")
+	if input.Thrown == nil {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument,
+			"a death save comes thrown: nothing here rolls it")
 	}
-
-	roller := input.Roller
-	if roller == nil {
-		roller = dice.NewRoller()
-	}
-
-	// The same d20 roller every other machine uses. No source grants advantage
-	// on a death save yet, so both lists are empty and the trace is the
-	// straight 1d20 it has always been — the day one does, this call already
-	// records it (rpg-project#462).
-	d20Source := dnd5eEvents.CloneRollSource(input.D20Source)
-	d20Source.SourceID = input.SaverID
-	d20, err := rolls.RollD20(ctx, &rolls.RollD20Input{Roller: roller, Source: d20Source})
+	roll, err := thrownD20Face(input.Thrown)
 	if err != nil {
-		return nil, rpgerr.Wrap(err, "failed to roll death save d20")
+		return nil, err
 	}
-	roll := d20.Face
-	resolved, err := rolls.ResolveContributions(ctx, &rolls.ResolveContributionsInput{
-		Roller: roller, Contributions: input.Contributions,
-	})
-	if err != nil {
-		return nil, rpgerr.Wrap(err, "failed to resolve death save contributions")
-	}
-	components := make([]dnd5eEvents.RollComponent, 0, 1+len(resolved.Components))
-	components = append(components, dnd5eEvents.RollComponent{Source: d20Source, Dice: d20.Trace})
-	components = append(components, resolved.Components...)
-	calculation := dnd5eEvents.NewRollCalculation(components)
-	if err := dnd5eEvents.ValidateRollCalculation(calculation); err != nil {
-		return nil, rpgerr.Wrap(err, "death save calculation is invalid")
-	}
+	return deathSaveResult(input.State, roll, dnd5eEvents.CloneRollCalculation(input.Thrown)), nil
+}
 
+// thrownD20Face is the face that counts on a thrown death save's d20: its
+// one d20 component's kept face (the one KeptIndices names under advantage
+// or disadvantage, else its only face).
+//
+// Errors: a calculation that does not validate, or that holds no d20
+// component, more than one, or one with no single face that counts
+// (CodeInvalidArgument).
+func thrownD20Face(thrown *dnd5eEvents.RollCalculation) (int, error) {
+	if err := dnd5eEvents.ValidateRollCalculation(thrown); err != nil {
+		return 0, rpgerr.Wrap(err, "thrown death save calculation is invalid")
+	}
+	var d20 *dnd5eEvents.DiceTrace
+	for _, component := range thrown.Components {
+		if component.Dice == nil || component.Dice.DieSize != 20 {
+			continue
+		}
+		if d20 != nil {
+			return 0, rpgerr.New(rpgerr.CodeInvalidArgument, "a thrown death save holds more than one d20")
+		}
+		d20 = component.Dice
+	}
+	switch {
+	case d20 == nil:
+		return 0, rpgerr.New(rpgerr.CodeInvalidArgument, "a thrown death save holds no d20")
+	case len(d20.KeptIndices) == 1:
+		return d20.FinalRolls[d20.KeptIndices[0]], nil
+	case len(d20.KeptIndices) == 0 && len(d20.FinalRolls) == 1:
+		return d20.FinalRolls[0], nil
+	}
+	return 0, rpgerr.New(rpgerr.CodeInvalidArgument, "a thrown death save's d20 has no single face that counts")
+}
+
+// deathSaveResult is the death save the d20 face roll and the checked
+// calculation make of state: the rule [MakeDeathSave] states, written once
+// for a rolled and a thrown save.
+func deathSaveResult(state *DeathSaveState, roll int, calculation *dnd5eEvents.RollCalculation) *DeathSaveResult {
 	// Copy state to avoid modifying the original directly
 	newState := &DeathSaveState{
-		Successes:  input.State.Successes,
-		Failures:   input.State.Failures,
-		Stabilized: input.State.Stabilized,
-		Dead:       input.State.Dead,
+		Successes:  state.Successes,
+		Failures:   state.Failures,
+		Stabilized: state.Stabilized,
+		Dead:       state.Dead,
 	}
 
 	result := &DeathSaveResult{
@@ -205,7 +218,7 @@ func MakeDeathSave(ctx context.Context, input *DeathSaveInput) (*DeathSaveResult
 		newState.Stabilized = true
 	}
 
-	return result, nil
+	return result
 }
 
 // TakeDamageWhileUnconscious handles taking damage while at 0 HP.

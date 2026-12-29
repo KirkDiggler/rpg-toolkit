@@ -9,13 +9,13 @@ import (
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 )
 
 // ErrBadStatus is wrapped by every refusal to compile an authored status. The
@@ -136,59 +136,31 @@ const (
 	UntilSaveDCMax = 30
 )
 
-// Again is what a second giving of a status does, in the words of the table.
+// Again is what a second giving of a status does, in the words of the table:
+// one choice per status (rpg-project#1932). A second giving is one made to
+// a creature that already holds a status of that id, whoever gave either.
 type Again string
 
 const (
-	// AgainIgnored is a second giving that does nothing: the status keeps what
-	// it was given with.
-	AgainIgnored Again = "ignored"
-	// AgainStartsOver is a second giving that is a giving: what the status does
-	// when given is done again and its count of rounds is the second giving's.
+	// AgainRefused is a second giving refused while the status is held: a
+	// door a player chose (a thing used, an ability) refuses it in words
+	// before anything is paid ([Game.RefusesGiving]); a giving nobody chose
+	// (a status's own step, a hit, a creature's state) gives nothing, and
+	// the status keeps what it was given with. It is [effects.Ignore].
+	AgainRefused Again = "refused"
+	// AgainStartsOver is a second giving that is a giving: every copy held
+	// ends, whoever gave it, what the status does when given is done again,
+	// and its count of rounds is the second giving's. It is
+	// [effects.Replace].
 	AgainStartsOver Again = "starts over"
+	// AgainStacks is a second giving held beside the first: both count. It
+	// is [effects.Stack].
+	AgainStacks Again = "stacks"
+	// AgainOneApplies is a second giving held beside the first, of which
+	// only the first given counts; when it ends the next takes over. Two
+	// blessings do not add up. It is [effects.Overlap].
+	AgainOneApplies Again = "one applies"
 )
-
-// CompileOutput is the authored status as the engine runs it.
-type CompileOutput struct {
-	// Name is the status's display name, as the author wrote it.
-	Name string
-
-	// Library is a conditions definition library holding the status, ready
-	// for conditions.CompileDefinitions and resolution's GiveStatus.
-	Library json.RawMessage
-
-	// DefinitionID is the status's definition inside Library.
-	DefinitionID string
-
-	// WhenGiven is what the status does when it is given, in the order
-	// the author wrote it; nil when the author wrote no when_given. These are
-	// not effect parts and are not in Library: the caller runs them on a FIRST
-	// giving, and on a second giving only when Again is [AgainStartsOver]; for
-	// [AgainIgnored] a member who already holds the status, and so is answered
-	// "already held", receives none of them again. A status that
-	// HoldsNothing has no such member: its WhenGiven runs at every giving.
-	WhenGiven []WhenGivenAct
-
-	// Again is what a second giving of the status does, as the author wrote it:
-	// [AgainIgnored] or [AgainStartsOver]. It is the zero value for a status
-	// that HoldsNothing, which has no again: every giving does its WhenGiven.
-	// Whoever gives the status reads it; nothing in this package acts on it.
-	Again Again
-
-	// KeptByGiver is true when the status says it is kept up by its giver
-	// (`kept_by: giver`): its definition's coordinator is the user, so whoever
-	// GIVES it holds the giving's own record, with every ending the author
-	// wrote, and the receiver holds only what it changes. The layer that gives
-	// a status reads it to put the record on the giver. False when not kept.
-	KeptByGiver bool
-
-	// HoldsNothing is true for a status with no changes and a when_given: it is
-	// only what it does when given. (A status with a name and a maintenance and
-	// no changes is a held mark: HoldsNothing false, a Library and no acts.) Library and DefinitionID are then empty; the caller gives
-	// nothing to hold, the member is never "already holding" it, and WhenGiven
-	// runs at EVERY giving.
-	HoldsNothing bool
-}
 
 // WhenGivenKind names one thing a status does when it is given.
 type WhenGivenKind string
@@ -202,7 +174,8 @@ const (
 	WhenGivenWords WhenGivenKind = wordWords
 	// WhenGivenRounds lets the act's Amount of rounds of the world pass.
 	WhenGivenRounds WhenGivenKind = wordRounds
-	// WhenGivenRelocate sets the holder down in the place the act's Text names.
+	// WhenGivenRelocate sets the holder down in the place the giving names
+	// ([PlaceHole]); it is written alone.
 	WhenGivenRelocate WhenGivenKind = wordRelocate
 	// WhenGivenFadeIn fades the holder's screen back in.
 	WhenGivenFadeIn WhenGivenKind = wordFadeIn
@@ -215,36 +188,15 @@ type WhenGivenAct struct {
 	// Amount is how much: a whole number of one or more. It is heal's hit
 	// points and rounds's rounds, and zero for every other kind.
 	Amount int
-	// Text is what a words act shows and the place a relocate act names; empty
-	// for every other kind.
+	// Text is what a words act shows; empty for every other kind.
 	Text string
 }
 
-// Compile turns a status written in an author's words into the definition
-// library the engine runs. It is strict: an unknown or missing word or value
-// anywhere is refused, wrapping [ErrBadStatus], naming the path in the
-// author's shape and the words allowed there. Every library it returns
-// compiles with conditions.CompileDefinitions; one that would not is refused.
-//
-// The status is coordinated on its holder: it holds its own maintenance and
-// its own changes. "again" adds nothing to the library — what a second giving
-// does is returned as [CompileOutput.Again] for whoever gives the status, which
-// reads it; this package acts on neither answer.
-//
-// A status writes changes, when_given, both, or only a name and a maintenance.
-// A status with only a name and a maintenance is a MARK (rpg-project#1653): it
-// is held, with an end and no changes, so it compiles to a library and a
-// DefinitionID like a status with changes, with no benefits; again is optional
-// and is [AgainIgnored] when not written. With changes (the key written,
-// even as []) it is as it always was: maintenance and again are required,
-// changes needs at least one change, and when_given runs on a first giving
-// and, only when again is "starts over", on a second. Without changes the status HOLDS NOTHING: it writes name and
-// a when_given of at least one act, and no maintenance and no again, and is not given an until. It
-// compiles to its when_given and no library ([CompileOutput.HoldsNothing]).
-//
-// when_given is optional beside changes and returns as
-// [CompileOutput.WhenGiven], beside the library rather than in it.
-func Compile(in *CompileInput) (*CompileOutput, error) {
+// read is the author's input read and judged for [CompileStatus]: the id, the words (released ones only unless the input
+// allows the unreleased), the status, and the input's Until, with every
+// refusal they make. The giving's rounds are kept on the compiler. The
+// library is not built here.
+func read(in *CompileInput) (*compiler, error) {
 	if in == nil {
 		return nil, refuse("", "no input")
 	}
@@ -288,23 +240,12 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 			return nil, refuse("", "until: a status with no changes holds nothing, so it has no time to last")
 		}
 		c.timed = roundsGiven
+		c.rounds = in.Until.Rounds
 		if in.Until.Turns != nil {
 			c.turns = *in.Until.Turns
 		}
 	}
-	if c.holdsNothing {
-		return &CompileOutput{Name: c.name, WhenGiven: c.whenGiven, HoldsNothing: true}, nil
-	}
-	library, err := c.library()
-	if err != nil {
-		return nil, err
-	}
-	if _, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: library}); err != nil {
-		refusal := refuse("", "%q compiles to a definition the engine refuses: %v", id, err)
-		refusal.cause = err
-		return nil, refusal
-	}
-	return &CompileOutput{Name: c.name, Library: library, DefinitionID: id, WhenGiven: c.whenGiven, Again: c.again, KeptByGiver: c.kept}, nil
+	return c, nil
 }
 
 // compiler gathers one status's library pieces.
@@ -326,6 +267,7 @@ type compiler struct {
 	// edges are the advantage and disadvantage changes read so far, by word, value and when.
 	edges                   map[string]*rollEdge
 	timed                   bool // given for a number of rounds: carries a lapse part
+	rounds                  int  // the giving's rounds, when timed
 	turnHalves, roundHalves halvingNames
 	kept                    bool   // kept up by its giver: the coordinator is the user
 	save                    string // the ability of an until save, as the part writes it (zero: none)
@@ -343,10 +285,35 @@ type compiler struct {
 	bodyDoesAt string
 	drawnOn    map[string]string
 	turns      int // given for this many of its holder's turns (zero: not given): carries a duration part
+	// refused is the when_refused words: what a refused second giving is told.
+	refused string
+	// obscures is the veil a place's status takes from sight (obscures),
+	// and occupants what it does to whoever is in it; both empty for a
+	// status a creature holds.
+	obscures  Veil
+	occupants *occupantsRead
+}
+
+// occupantsRead is an occupants object as the compiler read it.
+type occupantsRead struct {
+	// on is the occupant events it is heard on, in the author's order
+	// ([Entered], [OccupantTurnStart]).
+	on []string
+	// dice and damageType are the damage dealt.
+	dice, damageType string
+	// save is the save that softens it; nil for none.
+	save *occupantSave
+}
+
+// occupantSave is an occupants' save as the compiler read it.
+type occupantSave struct {
+	ability string
+	dc      int
+	half    bool
 }
 
 func (c *compiler) status(top map[string]jsontext.Value) error {
-	for word := range top {
+	for _, word := range slices.Sorted(maps.Keys(top)) {
 		if !isTopWord(word) {
 			return refuse(word, "the status: unknown word %s; one of: %s", word, c.lx.topWords())
 		}
@@ -368,8 +335,14 @@ func (c *compiler) status(top map[string]jsontext.Value) error {
 	if err := jsonv2.Unmarshal(top[wordName], &c.name); err != nil || strings.TrimSpace(c.name) == "" {
 		return refuse(wordName, "name: must be non-empty text")
 	}
+	if err := notAHole(c.name, wordName); err != nil {
+		return err
+	}
 	_, hasChanges := top[wordChanges]
 	_, hasWhenGiven := top[wordWhenGiven]
+	if err := placeOnly(top, hasChanges, hasWhenGiven); err != nil {
+		return err
+	}
 	switch {
 	case hasChanges:
 		if err := c.holds(top); err != nil {
@@ -391,6 +364,9 @@ func (c *compiler) status(top map[string]jsontext.Value) error {
 		}
 		c.holdsNothing = true
 	}
+	if err := c.placeWords(top); err != nil {
+		return err
+	}
 	if raw, ok := top[wordWhenGiven]; ok {
 		givenWord, _ := lookup(PlaceStatus, wordWhenGiven)
 		acts, err := list(raw, wordWhenGiven)
@@ -410,6 +386,139 @@ func (c *compiler) status(top map[string]jsontext.Value) error {
 	return nil
 }
 
+// placeOnly refuses what a status a place holds may not write beside its
+// place's words (occupants, obscures): changes, which are what a creature
+// is under; when_given, which heals, moves or shows a creature; and
+// kept_by, since a place's status has no giver to keep it up. Such a
+// status is otherwise a mark ([compiler.status]): its maintenance ends it,
+// and again, unwritten, is refused.
+func placeOnly(top map[string]jsontext.Value, hasChanges, hasWhenGiven bool) error {
+	word := ""
+	for _, w := range []string{wordOccupants, wordObscures} {
+		if _, ok := top[w]; ok {
+			word = w
+			break
+		}
+	}
+	_, hasKeptBy := top[wordKeptBy]
+	switch {
+	case word == "":
+		return nil
+	case hasChanges:
+		return refuse(wordChanges, "changes: a status that writes %s is held by a place, and changes are what a creature is under: write one or the other", word)
+	case hasWhenGiven:
+		return refuse(wordWhenGiven, "when_given: a status that writes %s is held by a place, which is not healed, moved or shown anything: remove when_given", word)
+	case hasKeptBy:
+		return refuse(wordKeptBy, "kept_by: a status that writes %s is held by a place, and has no giver to keep it up: remove kept_by", word)
+	}
+	return nil
+}
+
+// placeWords reads a place's words: obscures and occupants.
+func (c *compiler) placeWords(top map[string]jsontext.Value) error {
+	if raw, ok := top[wordObscures]; ok {
+		e, _ := lookup(PlaceStatus, wordObscures)
+		v, err := c.lx.oneOf(e, raw, wordObscures)
+		if err != nil {
+			return err
+		}
+		c.obscures = Veil(v.to)
+	}
+	if raw, ok := top[wordOccupants]; ok {
+		return c.readOccupants(raw)
+	}
+	return nil
+}
+
+// readOccupants reads an occupants object: on and damage, each written,
+// and an optional save.
+func (c *compiler) readOccupants(raw jsontext.Value) error {
+	at := wordOccupants
+	fields, err := c.lx.fields(raw, at, PlaceOccupants, wordOccupants)
+	if err != nil {
+		return err
+	}
+	hints := map[string]string{wordOn: "entered, turn starts, or both", wordDamage: "{dice, type}"}
+	for _, word := range []string{wordOn, wordDamage} {
+		if _, ok := fields[word]; !ok {
+			return refuse(at+"."+word, "%s.%s: is missing; write %s: <%s>", at, word, word, hints[word])
+		}
+	}
+	o := &occupantsRead{}
+	onEntry, _ := lookup(PlaceOccupants, wordOn)
+	if o.on, err = c.lx.listOf(onEntry, fields[wordOn], at+"."+wordOn); err != nil {
+		return err
+	}
+	damageAt := at + "." + wordDamage
+	hurt, err := c.lx.fields(fields[wordDamage], damageAt, PlaceOccupantDamage, wordDamage)
+	if err != nil {
+		return err
+	}
+	for _, word := range []string{wordDice, wordType} {
+		if _, ok := hurt[word]; !ok {
+			return refuse(damageAt+"."+word, "%s.%s: is missing; write %s: <%s>", damageAt, word, word, map[string]string{wordDice: "dice such as 2d6", wordType: "a type of damage"}[word])
+		}
+	}
+	if o.dice, err = dice(hurt[wordDice], damageAt+"."+wordDice); err != nil {
+		return err
+	}
+	typeEntry, _ := lookup(PlaceOccupantDamage, wordType)
+	kind, err := c.lx.oneOf(typeEntry, hurt[wordType], damageAt+"."+wordType)
+	if err != nil {
+		return err
+	}
+	o.damageType = kind.to
+	if raw, ok := fields[wordSave]; ok {
+		if o.save, err = c.readOccupantSave(raw, at+"."+wordSave); err != nil {
+			return err
+		}
+	}
+	c.occupants = o
+	return nil
+}
+
+// readOccupantSave reads an occupants' save: ability, dc and success, each
+// written: an author never gets a silent default in what the status is.
+func (c *compiler) readOccupantSave(raw jsontext.Value, at string) (*occupantSave, error) {
+	fields, err := c.lx.fields(raw, at, PlaceOccupantSave, wordSave)
+	if err != nil {
+		return nil, err
+	}
+	hints := map[string]string{wordAbility: "an ability", wordDC: "a number from 1 to 30", wordSuccess: "half or nothing"}
+	for _, word := range []string{wordAbility, wordDC, wordSuccess} {
+		if _, ok := fields[word]; !ok {
+			return nil, refuse(at+"."+word, "%s.%s: is missing; write %s: <%s>", at, word, word, hints[word])
+		}
+	}
+	abilityEntry, _ := lookup(PlaceOccupantSave, wordAbility)
+	ability, err := c.lx.oneOf(abilityEntry, fields[wordAbility], at+"."+wordAbility)
+	if err != nil {
+		return nil, err
+	}
+	var dc int
+	if err := jsonv2.Unmarshal(fields[wordDC], &dc); err != nil || dc < UntilSaveDCMin || dc > UntilSaveDCMax {
+		return nil, refuse(at+"."+wordDC, "%s.%s: must be a whole number from %d to %d", at, wordDC, UntilSaveDCMin, UntilSaveDCMax)
+	}
+	successEntry, _ := lookup(PlaceOccupantSave, wordSuccess)
+	success, err := c.lx.oneOf(successEntry, fields[wordSuccess], at+"."+wordSuccess)
+	if err != nil {
+		return nil, err
+	}
+	return &occupantSave{ability: ability.to, dc: dc, half: success.to == "half"}, nil
+}
+
+// diceWritten is dice as [ShapeDice] takes them.
+var diceWritten = regexp.MustCompile(`^([1-9]|1[0-9]|20)d(4|6|8|10|12|20)$`)
+
+// dice reads dice written NdM ([ShapeDice]).
+func dice(raw jsontext.Value, path string) (string, error) {
+	var written string
+	if err := jsonv2.Unmarshal(raw, &written); err != nil || !diceWritten.MatchString(written) {
+		return "", refuse(path, "%s: must be dice written NdM: 1 to 20 dice of 4, 6, 8, 10, 12 or 20 sides, such as 2d6", path)
+	}
+	return written, nil
+}
+
 // holdsNothingRefusals refuses what a status with no changes may not write.
 // Such a status holds nothing: it needs a when_given to be anything, and has no
 // maintenance to end it and no second giving to be told about.
@@ -426,6 +535,9 @@ func (c *compiler) holdsNothingRefusals(top map[string]jsontext.Value) error {
 	if _, ok := top[wordKeptBy]; ok {
 		return refuse(wordKeptBy, "kept_by: a status with no changes holds nothing, so there is nothing to keep up: remove kept_by")
 	}
+	if _, ok := top[wordWhenRefused]; ok {
+		return refuse(wordWhenRefused, "when_refused: a status with no changes holds nothing, so no giving of it is refused: remove when_refused")
+	}
 	return nil
 }
 
@@ -441,7 +553,18 @@ func (c *compiler) holds(top map[string]jsontext.Value) error {
 		c.again = Again(answer.word)
 	} else {
 		// A mark that does not say: a second giving finds it already held.
-		c.again = AgainIgnored
+		c.again = AgainRefused
+	}
+	if raw, ok := top[wordWhenRefused]; ok {
+		if c.again != AgainRefused {
+			return refuse(wordWhenRefused, "when_refused: only a status whose again is %q is refused a second giving; this one's is %q: remove when_refused", AgainRefused, c.again)
+		}
+		if err := jsonv2.Unmarshal(raw, &c.refused); err != nil || strings.TrimSpace(c.refused) == "" {
+			return refuse(wordWhenRefused, "when_refused: must be non-empty text, the words a refused second giving is told in")
+		}
+		if err := notAHole(c.refused, wordWhenRefused); err != nil {
+			return err
+		}
 	}
 	if raw, ok := top[wordKeptBy]; ok {
 		kept, _ := lookup(PlaceStatus, wordKeptBy)
@@ -553,13 +676,25 @@ func (c *compiler) fades() error {
 	return nil
 }
 
-// text decodes non-empty text, as an author wrote it.
+// text decodes non-empty text, as an author wrote it. Text that starts
+// with "$" is refused ([notAHole]).
 func text(raw jsontext.Value, path string) (string, error) {
 	var s string
 	if err := jsonv2.Unmarshal(raw, &s); err != nil || strings.TrimSpace(s) == "" {
 		return "", refuse(path, "%s: must be non-empty text", path)
 	}
-	return s, nil
+	return s, notAHole(s, path)
+}
+
+// notAHole refuses author text that starts with "$": in the status shape
+// such a string is a hole its giving fills, so an author's words would
+// leave one by accident. The one place a giving supplies is relocate's,
+// which is written alone ([PlaceHole]).
+func notAHole(s, path string) error {
+	if strings.HasPrefix(strings.TrimSpace(s), "$") {
+		return refuse(path, "%s: cannot start with \"$\"", path)
+	}
+	return nil
 }
 
 func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
@@ -568,7 +703,7 @@ func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
 		return err
 	}
 	var kind string
-	for word := range fields {
+	for _, word := range slices.Sorted(maps.Keys(fields)) {
 		if narrows(place, word) {
 			continue
 		}
@@ -954,6 +1089,12 @@ func (c *compiler) oneAtATime(raw jsontext.Value, path string) error {
 	if name == "concentration" {
 		return refuse(at, "%s: the group %q is joined by the concentration word, not by naming it", at, name)
 	}
+	if strings.HasSuffix(name, KeptSuffix) {
+		return refuse(at, "%s: the group %q ends with %q, which names the record a giver keeps (kept_by: giver); choose a name that does not", at, name, KeptSuffix)
+	}
+	if strings.HasSuffix(name, TouchedSuffix) {
+		return refuse(at, "%s: the group %q ends with %q, which names the marker a place gives whoever is in it (occupants); choose a name that does not", at, name, TouchedSuffix)
+	}
 	if c.groupAt != "" {
 		return refuse(at, "%s: %s is already written at %s; a status is one of one group", at, wordOneAtATime, c.groupAt)
 	}
@@ -1155,6 +1296,22 @@ func (l lex) object(raw json.RawMessage, path string, place Place) (map[string]j
 			at = ""
 		}
 		return nil, refuse(at, "%s: must be an object of: %s", path, words)
+	}
+	return fields, nil
+}
+
+// fields decodes an author's object of the words of place, refusing a
+// word that is not one of them; word is the word that holds it, for the
+// refusal.
+func (l lex) fields(raw jsontext.Value, path string, place Place, word string) (map[string]jsontext.Value, error) {
+	fields, err := l.object(raw, path, place)
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range slices.Sorted(maps.Keys(fields)) {
+		if _, ok := lookup(place, w); !ok {
+			return nil, refuse(path+"."+w, "%s.%s: not a word of %s; one of: %s", path, w, word, l.wordsAt(place))
+		}
 	}
 	return fields, nil
 }

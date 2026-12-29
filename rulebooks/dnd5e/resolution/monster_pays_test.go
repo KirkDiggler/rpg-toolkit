@@ -16,7 +16,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // One slot, as a monster's price: the door charges a monster through the same
@@ -137,7 +137,7 @@ func (s *ActivationTestSuite) TestADrivenDisengageWithACostIsChargedThenLands() 
 	got, ok := out.Outcome.(ActivationOutcome)
 	s.Require().True(ok)
 	s.Require().Len(got.Effects, 1)
-	s.Equal(refs.Conditions.Disengaging().String(), got.Effects[0].Ref)
+	s.Equal(status.RefOf("disengaging").String(), got.Effects[0].Ref)
 	goblin := s.dirtyMonster(out)
 	s.Equal(0, goblin.SlotsLeft(coreCombat.ActionBonus), "the bonus action was paid at the door")
 	s.Equal(1, goblin.SlotsLeft(coreCombat.ActionStandard))
@@ -157,8 +157,8 @@ func (s *ActivationTestSuite) TestADrivenDisengageTheMonsterCannotPayForDoesNotL
 
 	s.Require().ErrorIs(err, ErrCannotPay)
 	s.Contains(err.Error(), goblinID)
-	s.Nil(out, "no outcome, so no condition landed")
-	s.NotContains(monsterConditionRefs(spent), refs.Conditions.Disengaging().String())
+	s.Nil(out, "no outcome, so no status landed")
+	s.NotContains(twinHeldNames(spent.Statuses), "disengaging", "the sheet handed in is not given it")
 }
 
 // A driven Disengage with no cost charges nothing, as before: its driver

@@ -11,7 +11,7 @@ import "github.com/KirkDiggler/rpg-toolkit/core/chain"
 // Example usage in damage calculation:
 //   - StageBase: Roll dice, add ability modifier
 //   - StageFeatures: Add rage damage, sneak attack
-//   - StageConditions: Apply bless, bane, prone penalties
+//   - StageStatuses: Apply bless, bane, prone penalties
 //   - StageEquipment: Add magic weapon bonuses
 //   - StageFinal: Apply resistance/vulnerability, caps
 const (
@@ -21,8 +21,8 @@ const (
 	// StageFeatures applies class and race feature modifiers (rage, sneak attack, etc.)
 	StageFeatures chain.Stage = "features"
 
-	// StageConditions applies condition modifiers (bless, bane, prone, restrained, etc.)
-	StageConditions chain.Stage = "conditions"
+	// StageStatuses applies the modifiers of held statuses (bless, bane, prone, restrained, etc.)
+	StageStatuses chain.Stage = "statuses"
 
 	// StageEquipment applies equipment bonuses (magic weapons, enchanted armor, etc.)
 	StageEquipment chain.Stage = "equipment"
@@ -36,7 +36,7 @@ const (
 var ModifierStages = []chain.Stage{
 	StageBase,
 	StageFeatures,
-	StageConditions,
+	StageStatuses,
 	StageEquipment,
 	StageFinal,
 }

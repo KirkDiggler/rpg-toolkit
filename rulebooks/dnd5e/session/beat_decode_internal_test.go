@@ -14,6 +14,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // TestStrictJSONObjectRefusesTrailingContent pins the walker's own boundary:
@@ -62,15 +63,15 @@ func TestActivationResultsMapEveryProviderFieldInOrder(t *testing.T) {
 			},
 		},
 		{
-			Kind: resolution.EffectConditionApplied, Name: "Raging",
-			Address: dnd5eEvents.ConditionAddress{
-				MemberID: "bob", ConditionRef: "dnd5e:conditions:raging", SourceID: "alice",
+			Kind: resolution.EffectStatusGiven, Name: "Raging",
+			Address: status.Address{
+				Holder: "bob", Status: "raging", Link: "alice",
 			},
 		},
 		{
-			Kind: resolution.EffectConditionRemoved, Name: "Hidden", Reason: "revealed",
-			Address: dnd5eEvents.ConditionAddress{
-				MemberID: "carol", ConditionRef: "dnd5e:conditions:hidden", SourceID: "alice",
+			Kind: resolution.EffectStatusEnded, Name: "Hidden", Reason: "revealed",
+			Address: status.Address{
+				Holder: "carol", Status: "hidden", Link: "alice",
 			},
 		},
 		{
@@ -100,16 +101,16 @@ func TestActivationResultsMapEveryProviderFieldInOrder(t *testing.T) {
 	require.Equal(t, 3, *results[0].Calculation.Components[1].Modifier)
 
 	require.Equal(t, encounter.ActivationResult{
-		Kind: encounter.ResultConditionApplied,
-		Address: &encounter.ConditionAddress{
-			MemberID: "bob", ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:raging", SourceID: "alice"},
+		Kind: encounter.ResultStatusGiven,
+		Address: &encounter.StatusAddress{
+			MemberID: "bob", StatusKey: encounter.StatusKey{StatusRef: status.RefOf("raging").String(), Link: "alice"},
 		},
 		Name: "Raging", Calculation: nil, // the non-healing kinds carry no calculation
 	}, results[1])
 	require.Equal(t, encounter.ActivationResult{
-		Kind: encounter.ResultConditionRemoved,
-		Address: &encounter.ConditionAddress{
-			MemberID: "carol", ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:hidden", SourceID: "alice"},
+		Kind: encounter.ResultStatusEnded,
+		Address: &encounter.StatusAddress{
+			MemberID: "carol", StatusKey: encounter.StatusKey{StatusRef: status.RefOf("hidden").String(), Link: "alice"},
 		},
 		Name: "Hidden", Reason: "revealed",
 	}, results[2])
@@ -152,15 +153,49 @@ func TestRollCalculationDecodesSourceQualifiedSubtractionStrictly(t *testing.T) 
 	}
 }
 
-// TestAnImposedConditionCarriesItsDetailIntoTheResult covers the cast and
-// retaliation path: resolution's imposed condition hands its detail to the
-// encounter result unchanged, and an imposed condition with none leaves it empty.
-func TestAnImposedConditionCarriesItsDetailIntoTheResult(t *testing.T) {
-	ref := refs.Conditions.Commanded()
+// TestARollSourceCarriesItsOriginAndRefusesABadOne: a held status's roll
+// source carries where it came from as the composition wrote it
+// ("kind:id", [status.Origin.String]); the session hands it on as two
+// strings. A present origin that is not an origin's text is a corrupted
+// record and the source is refused, never passed through as words.
+func TestARollSourceCarriesItsOriginAndRefusesABadOne(t *testing.T) {
+	source := func(origin string) json.RawMessage {
+		return json.RawMessage(`{"ref":"dnd5e:statuses:blessed","name":"Bless","source_id":"cleric"` + origin + `}`)
+	}
+
+	got, ok := decodeRollSource(source(`,"origin":"ref:dnd5e:spells:bless"`))
+	require.True(t, ok)
+	require.Equal(t, "ref", got.OriginKind)
+	require.Equal(t, "dnd5e:spells:bless", got.OriginID)
+
+	got, ok = decodeRollSource(source(""))
+	require.True(t, ok, "a source with no recorded origin still reads")
+	require.Empty(t, got.OriginKind)
+	require.Empty(t, got.OriginID)
+
+	for name, origin := range map[string]string{
+		"no kind separator": `,"origin":"dnd5e"`,
+		"unknown kind":      `,"origin":"rumour:dnd5e:spells:bless"`,
+		"empty text":        `,"origin":""`,
+		"not a string":      `,"origin":7`,
+		"null":              `,"origin":null`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, accepted := decodeRollSource(source(origin))
+			require.False(t, accepted)
+		})
+	}
+}
+
+// TestAnImposedStatusCarriesItsDetailIntoTheResult covers the cast and
+// retaliation path: resolution's imposed status hands its detail to the
+// encounter result unchanged, and an imposed status with none leaves it empty.
+func TestAnImposedStatusCarriesItsDetailIntoTheResult(t *testing.T) {
+	ref := refs.Statuses.Commanded()
 	imposed := func(detail string) resolution.ImposedEffect {
 		return resolution.ImposedEffect{
-			Kind: resolution.ImposedCondition, RecipientID: "skeleton", Ref: ref,
-			Address: dnd5eEvents.ConditionAddress{MemberID: "skeleton", ConditionRef: ref.String(), SourceID: "bard"},
+			Kind: resolution.ImposedStatusGiven, RecipientID: "skeleton", Ref: ref,
+			Address: status.Address{Holder: "skeleton", Status: ref.ID, Link: "bard"},
 			Detail:  detail,
 		}
 	}
@@ -178,8 +213,8 @@ func TestAnImposedConditionCarriesItsDetailIntoTheResult(t *testing.T) {
 // the effect's detail is copied onto the result unchanged.
 func TestAnActivationEffectCarriesItsDetailIntoTheResult(t *testing.T) {
 	results := activationResults([]resolution.ActivationEffect{{
-		Kind: resolution.EffectConditionApplied, Name: "Commanded",
-		Address: dnd5eEvents.ConditionAddress{MemberID: "skeleton", ConditionRef: "dnd5e:conditions:commanded"},
+		Kind: resolution.EffectStatusGiven, Name: "Commanded",
+		Address: status.Address{Holder: "skeleton", Status: "commanded"},
 		Detail:  "grovel",
 	}})
 	require.Len(t, results, 1)

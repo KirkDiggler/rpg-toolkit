@@ -5,7 +5,6 @@ package session
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"testing"
 
@@ -15,16 +14,21 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// This isolates the real Speak menu from the unrelated Attack and Cast rows
-// of Afford, which separately require the participants' conditions to load.
-func TestSpeakMenuKeepsListenerWhenOnlyTheHoldHintFails(t *testing.T) {
+// TestSpeakToAListenerHoldingAnUnknownStatusIsAsEver: a status the game does
+// not know loads inert (the operator's ruling), so a cook holding one is
+// offered by the Speak menu and answers the line as before. It replaces the
+// test that failed only the hold hint's loader: on statuses the hint, sight
+// and the door read the one sheet load, so no failure reaches the hint
+// alone. This isolates the real Speak menu from the unrelated Attack and
+// Cast rows of Afford.
+func TestSpeakToAListenerHoldingAnUnknownStatusIsAsEver(t *testing.T) {
 	ctx := context.Background()
 	sessions := &strikeSessions{byID: map[string]*SessionData{}}
-	mgr, err := NewManager(&Config{
-		Record: DiscardRecord{}, Acts: DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	mgr, err := newTestManager(&Config{
+		Record: DiscardRecord{}, Acts: Told(DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &scriptedDice{}, TurnDriver: Pass{},
 		Sessions: sessions, Encounters: &strikeEncounters{byID: map[string]*encounter.EncounterData{}},
 		Characters: &strikeCharacters{byID: map[string]*character.Data{"alice": strikeFixtureFighter("alice")}},
@@ -49,7 +53,9 @@ func TestSpeakMenuKeepsListenerWhenOnlyTheHoldHintFails(t *testing.T) {
 		require.NoError(t, err)
 		enc, err := mgr.loadWorld(ctx, data)
 		require.NoError(t, err)
-		menu, err := readSpeakMenu(ctx, enc, data, "alice", nil)
+		game, err := mgr.statusesGame(ctx, data)
+		require.NoError(t, err)
+		menu, err := mgr.readSpeakMenu(ctx, enc, data, "alice", nil, game)
 		require.NoError(t, err)
 		require.Len(t, menu.lines, 1, "the same creature line is offered")
 		return menu.targets
@@ -57,22 +63,12 @@ func TestSpeakMenuKeepsListenerWhenOnlyTheHoldHintFails(t *testing.T) {
 	require.Equal(t, []targetPreflight{{member: "cook", available: true}}, menuTargets())
 	stored := sessions.byID["sess"]
 	require.Len(t, stored.NPCs, 1)
-	require.NotEmpty(t, stored.NPCs[0].Conditions, "the hint really reads a stored condition")
-	// Fail only the session's held-facts loader. A missing sheet or a blob
-	// that cannot attach would fail an independent, required read earlier.
-	originalLoad := loadMonsterForSheet
-	t.Cleanup(func() { loadMonsterForSheet = originalLoad })
-	unreadable := errors.New("test: held conditions cannot be read")
-	loadMonsterForSheet = func(ctx context.Context, record *monster.Data) (*monster.Monster, error) {
-		if record.ID == "cook" {
-			return nil, unreadable
-		}
-		return originalLoad(ctx, record)
-	}
+	require.NotEmpty(t, stored.NPCs[0].Statuses, "the hint really reads what the cook holds")
+	// A status the world's list does not hold: inert, so nothing changes.
+	stored.NPCs[0].Statuses = append(stored.NPCs[0].Statuses, status.Data{ID: "no-such-status"})
 	require.Equal(t, []targetPreflight{{member: "cook", available: true}}, menuTargets())
 	_, err = mgr.Speak(ctx, line)
-	require.ErrorContains(t, err, `monster "cook"`)
-	require.ErrorIs(t, err, unreadable, "the real door still reads the condition")
+	require.NoError(t, err, "an inert status refuses nothing")
 }
 
 func TestHeldBareEncounterSentinelsTranslate(t *testing.T) {
@@ -114,14 +110,16 @@ func TestCapacityShortfallShowsTheFirstKeyInStableOrder(t *testing.T) {
 	profile := &combat.SpendProfile{Capacity: map[combat.CapacityType]int{
 		combat.CapacityMovement: 5, combat.CapacityAttack: 1,
 	}}
+	game, err := status.NewGame(&status.GameInput{Rulebook: status.Rulebook()})
+	require.NoError(t, err)
 	for range 128 {
-		why := shortfallForPay(sheet, profile, SlotNone)
+		why := shortfallForPay(sheet, profile, game)
 		require.Equal(t, "attack: 1 needed, 0 left", why.Text)
 	}
 }
 
 func TestHeldFactsMemoDoesNotAliasActOrSpeakLists(t *testing.T) {
-	memo := newSheetFactsMemo()
+	memo := rulebookFacts()
 	fresh := func(encounter.MemberID) (encounter.SheetFacts, error) {
 		return encounter.SheetFacts{CannotAct: []string{"Asleep"}, CannotSpeak: []string{"Silenced"}}, nil
 	}

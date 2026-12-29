@@ -405,7 +405,11 @@ func (e *Encounter) lootWitnesses(target PropID, cells []spatial.Position, actor
 			positions[member] = cell
 		}
 	}
-	geometry := e.newSightReach(positions, ranges)
+	veils, err := e.veilsOf(ranges, e.sightAreas)
+	if err != nil {
+		return nil, err
+	}
+	geometry := e.newSightReach(positions, ranges, veils)
 	reach := observationReach{
 		sightReach: geometry,
 		supports:   map[core.EntityID]observationSupport{sightProp(target): {cells: cells, prop: target}},

@@ -15,8 +15,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -46,46 +44,23 @@ func activationSheet(t *testing.T, class classes.Class, feature *core.Ref) *Char
 
 func holdCannotActStatuses(t *testing.T, c *Character, names ...string) {
 	t.Helper()
-	ctx := t.Context()
-	member := c.GetID()
-	binding, err := conditions.BindApplications(&conditions.BindApplicationsInput{
-		Participants: []conditions.ParticipantConditions{{MemberID: member}}, Bus: c.bus,
-	})
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, binding.Close(ctx)) })
-	origin := dndevents.ConditionOrigin{Ref: *refs.Spells.Sleep(), EntityID: "caster"}
+	words := map[string]json.RawMessage{}
 	for _, name := range names {
-		id := "hold-" + name
-		compiled, err := status.Compile(&status.CompileInput{ID: id, AllowUnreleased: true,
-			Status: json.RawMessage(`{"name":"` + name + `","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`),
-		})
-		require.NoError(t, err)
-		defs, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: compiled.Library})
-		require.NoError(t, err)
-		bound, err := conditions.BindDefinition(&conditions.BindDefinitionInput{
-			Definitions: defs.Definitions, DefinitionID: id, UserID: member, RecipientID: member, ApplicationID: id, Origin: origin,
-		})
-		require.NoError(t, err)
-		prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{
-			ID: id, CoordinatorID: bound.CoordinatorID, Spec: bound.Spec, Origin: origin,
-			Existing: []conditions.ParticipantConditions{{MemberID: member, Conditions: c.GetConditions()}},
-		})
-		require.NoError(t, err)
-		owner, err := conditions.CreateApplication(&conditions.CreateApplicationInput{Prepared: prepared})
-		require.NoError(t, err)
-		recipient, err := conditions.CreateRecipient(&conditions.CreateRecipientInput{Prepared: prepared, SpecIndex: 0})
-		require.NoError(t, err)
-		for _, condition := range []dndevents.ConditionBehavior{owner.Condition, recipient.Condition} {
-			require.NoError(t, dndevents.ConditionAppliedTopic.On(c.bus).Publish(ctx, dndevents.ConditionAppliedEvent{
-				Target: c, Condition: condition, ApplicationID: id,
-			}))
-		}
-		_, err = binding.FinalizeRecipient(ctx, &conditions.FinalizeRecipientInput{
-			ApplicationID: id, Key: recipient.Candidate.Key, Delivered: true,
-		})
-		require.NoError(t, err)
+		words["hold-"+name] = json.RawMessage(`{"name":"` + name + `","changes":[{"cannot":["act"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`)
 	}
-	require.NoError(t, binding.CheckComplete())
+	game, err := status.RulebookGame().WithWorld(words)
+	require.NoError(t, err)
+	held := c.Statuses()
+	for _, name := range names {
+		given, err := game.Give(&status.GiveInput{ID: "hold-" + name, With: map[string]any{status.GiverHole: "caster"}})
+		require.NoError(t, err)
+		given.Status.Link = "giving-" + name
+		data, err := status.ToData(given.Status)
+		require.NoError(t, err)
+		held = append(held, data)
+	}
+	c.SetStatuses(held)
+	c.ReadStatusesIn(game)
 }
 
 func activationRow(t *testing.T, abilities []AvailableAbility, ref *core.Ref) AvailableAbility {
@@ -211,12 +186,12 @@ func TestCannotActLetsFreeAbilitiesActWithoutWritingMaskedSlots(t *testing.T) {
 		require.True(t, out.Success, "%s: %s", ref, out.Error)
 	}
 
-	require.NoError(t, dndevents.RestTopic.On(c.bus).Publish(t.Context(), dndevents.RestEvent{
-		CharacterID: c.GetID(), RestType: coreResources.ResetLongRest,
-	}))
+	// The status ends (the courier ends it, here taken off directly): the
+	// slots the status masked come back as they were.
+	c.SetStatuses(nil)
 	cannot, err := c.CannotAct()
 	require.NoError(t, err)
-	require.False(t, cannot.CannotAct, "the rest ended the status")
+	require.False(t, cannot.CannotAct, "the status ended")
 	require.Equal(t, 1, c.SlotsLeft(coreCombat.ActionStandard))
 	require.Zero(t, c.SlotsLeft(coreCombat.ActionBonus))
 	require.Equal(t, 1, c.SlotsLeft(coreCombat.ActionReaction))

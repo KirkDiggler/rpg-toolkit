@@ -9,8 +9,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
@@ -66,43 +65,37 @@ func (r *RecklessAttack) GetType() core.EntityType {
 }
 
 // CanActivate implements core.Action[FeatureInput]. Reckless Attack costs
-// nothing, so the only refusal is a barbarian already attacking recklessly: a
-// second activation would put a second condition on the sheet. That refusal
-// is also the reason the row reads unavailable on Afford. An owner whose
-// conditions cannot be read is refused.
+// nothing, so the only refusal is a barbarian already attacking recklessly
+// (holding the reckless_attack status). That refusal is also the reason the
+// row reads unavailable on Afford. An owner whose statuses cannot be read is
+// refused.
 func (r *RecklessAttack) CanActivate(_ context.Context, owner core.Entity, _ FeatureInput) error {
 	return refuseWhileHolding(&refuseWhileHoldingInput{
-		Owner: owner, Ref: refs.Conditions.RecklessAttack(), Reason: "already attacking recklessly",
+		Owner: owner, Status: recklessAttackStatus,
 	})
 }
 
-// Activate implements core.Action[FeatureInput].
-// Applies the RecklessAttackCondition to the event bus, granting advantage on
-// the barbarian's melee attacks and giving enemies advantage against the barbarian.
+// Activate is [RecklessAttack.ActivateGiving] with the giving dropped.
 func (r *RecklessAttack) Activate(ctx context.Context, owner core.Entity, input FeatureInput) error {
+	_, err := r.ActivateGiving(ctx, owner, input)
+	return err
+}
+
+// ActivateGiving returns the reckless_attack status giving
+// ([RecklessAttack.StatusGiven]) for whoever holds statuses to give: advantage
+// on the barbarian's melee attacks, and enemies' advantage against her. It
+// publishes no condition. A barbarian already attacking recklessly is refused
+// (operator ruling on #1944).
+func (r *RecklessAttack) ActivateGiving(ctx context.Context, owner core.Entity, input FeatureInput) (*actions.EffectProfile, error) {
 	if err := r.CanActivate(ctx, owner, input); err != nil {
-		return err
+		return nil, err
 	}
 
 	if input.Bus == nil {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for reckless attack")
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for reckless attack")
 	}
 
-	// Publish via ConditionAppliedTopic so the character's condition manager
-	// applies and stores it (same pattern as Rage). A second one would replace
-	// the first on the sheet; it never gets that far, because CanActivate
-	// refuses an already-active Reckless Attack (operator ruling on #1944).
-	condition := conditions.NewRecklessAttackCondition(owner.GetID())
-	topic := dnd5eEvents.ConditionAppliedTopic.On(input.Bus)
-	if err := topic.Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    owner,
-		Source:    dnd5eEvents.ConditionSourceFeature,
-		Condition: condition,
-	}); err != nil {
-		return rpgerr.Wrapf(err, "failed to publish reckless attack condition")
-	}
-
-	return nil
+	return given(r), nil
 }
 
 // loadJSON loads Reckless Attack state from JSON

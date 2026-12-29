@@ -970,9 +970,9 @@ See quality.md for grade and rationale.
 | dice | High — well-tested including pool, lazy, modifier, notation |
 | mechanics/resources | Medium-high — passes tests, no known gaps |
 | tools/spatial | High — comprehensive hex/square/gridless + orchestrator; pathfinder gap in square grid |
-| rulebooks/dnd5e (core) | High — character, combat, conditions, features all tested |
+| rulebooks/dnd5e (core) | High — character, combat, statuses, features all tested |
 | rulebooks/dnd5e/combat | High — Wave 2.11d shipped AttackContext-as-pure-data refactor + PostAttackRollChain seam; phase 1/phase 2 input symmetry is clean |
-| rulebooks/dnd5e/conditions | High — Wave 2.11d added OpportunityAttack + Shield; JSON round-trip pattern now exercised by 4 conditions (sneak attack, raging, OA, Shield) |
+| rulebooks/dnd5e/status | High — every condition, spell effect, feature state and monster trait is a status; the conditions, effects and monstertraits packages were deleted (#3136) |
 | rulebooks/dnd5e/integration | High — Barbarian, Fighter, Monk, Rogue encounter tests all pass |
 | rpgerr | High — scenario tests and accumulation tests cover the patterns |
 | game | Medium-high — context pattern tested |

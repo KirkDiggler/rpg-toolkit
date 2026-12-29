@@ -6,7 +6,6 @@ package monsters
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -110,7 +109,10 @@ func NewGoblinBoss(id string) *monster.Monster {
 
 	m.SetSpeed(monster.SpeedData{Walk: 30})
 
-	m.AddTraitData(conditions.MustNimbleEscapeJSON(id))
+	m.AddStatus(nimbleEscape())
+
+	// SRD 5.1: darkvision 60 ft.
+	m.AddStatus(darkvision(60))
 
 	return m
 }

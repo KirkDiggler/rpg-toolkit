@@ -1,0 +1,50 @@
+# The world's list the site a-status-that-is-given-walk.yaml plays in: the words of every status it
+# names (rpg-project#1932: a site names a status and writes none of its words).
+statuses:
+  bulls-strength:
+    name: Bull's strength
+    changes:
+      - advantage: checks
+        when: { ability: strength }
+    when_given:
+      - fade_out
+      - words: Your arms feel like oak.
+      - fade_in
+    maintenance: [ { ends_on: rest } ]
+    again: refused
+  fury:
+    name: Battle fury
+    changes:
+      - advantage: checks
+        when: { ability: strength }
+    when_given:
+      - fade_out
+      - words: Your blood runs hot.
+      - fade_in
+    maintenance: [ { ends_on: fight ends } ]
+    again: refused
+  gust:
+    name: Fleeting gust
+    changes:
+      - advantage: checks
+        when: { ability: strength }
+    when_given:
+      - fade_out
+      - words: A gust lifts you.
+      - fade_in
+    maintenance: [ { ends_on: next turn } ]
+    again: refused
+  drunk:
+    name: Drunk
+    changes:
+      - advantage: checks
+        when: { ability: strength }
+    maintenance: [ { ends_on: rest } ]
+    again: refused
+  dizzy:
+    name: Dizzy
+    changes:
+      - advantage: checks
+        when: { ability: strength }
+    maintenance: [ { ends_on: rest } ]
+    again: starts over

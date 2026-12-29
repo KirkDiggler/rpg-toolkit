@@ -5,31 +5,12 @@ package resolution
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 )
-
-// quietEffect is an effect that subscribes to nothing.
-//
-// No shipped condition does this today, which is precisely why it is worth
-// pinning: "this effect attached zero hooks" has to be a readable fact rather
-// than something indistinguishable from an effect that was never applied. When
-// a real one arrives — a purely declarative immunity, say — this is the
-// behaviour it will rely on.
-type quietEffect struct{}
-
-func (quietEffect) Ref() *core.Ref {
-	return &core.Ref{Module: "dnd5e", Type: "conditions", ID: "quiet"}
-}
-func (quietEffect) IsApplied() bool                                   { return true }
-func (quietEffect) Apply(_ context.Context, _ events.EventBus) error  { return nil }
-func (quietEffect) Remove(_ context.Context, _ events.EventBus) error { return nil }
-func (quietEffect) ToJSON() (json.RawMessage, error)                  { return json.RawMessage(`{}`), nil }
 
 type SurfaceTestSuite struct {
 	suite.Suite
@@ -47,44 +28,14 @@ func (s *SurfaceTestSuite) SetupTest() {
 	s.topic = events.Topic("test.topic")
 }
 
-func (s *SurfaceTestSuite) TestSubscriptionsAreStampedWithParticipantAndEffect() {
-	ref := core.Ref{Module: "dnd5e", Type: "conditions", ID: "raging"}
-
-	view := s.surf.forParticipant("hero")
-	_, err := view.Subscribe(s.ctx, s.topic, func(any) error { return nil })
-	s.Require().NoError(err)
-
-	scoped := view.ScopeToEffect(ref)
-	_, err = scoped.Subscribe(s.ctx, s.topic, func(any) error { return nil })
+func (s *SurfaceTestSuite) TestSubscriptionsAreStampedWithTheParticipant() {
+	_, err := s.surf.forParticipant("hero").Subscribe(s.ctx, s.topic, func(any) error { return nil })
 	s.Require().NoError(err)
 
 	got := s.surf.registrations()
-	s.Require().Len(got, 2)
-
+	s.Require().Len(got, 1)
 	s.Require().Equal("hero", got[0].Participant)
-	s.Require().Equal(core.Ref{}, got[0].Effect, "the participant's own machinery names no effect")
-
-	s.Require().Equal("hero", got[1].Participant)
-	s.Require().Equal(ref, got[1].Effect)
-}
-
-// The claim ADR-0038 makes that nothing else can: an effect's silence is
-// observable. Attaching a participant with a quiet effect leaves a ledger that
-// says so, rather than one that simply omits it.
-func (s *SurfaceTestSuite) TestAnEffectThatAttachesNothingIsAnAssertableFact() {
-	loud := core.Ref{Module: "dnd5e", Type: "conditions", ID: "loud"}
-	quiet := core.Ref{Module: "dnd5e", Type: "conditions", ID: "quiet"}
-
-	view := s.surf.forParticipant("hero")
-
-	_, err := view.ScopeToEffect(loud).Subscribe(s.ctx, s.topic, func(any) error { return nil })
-	s.Require().NoError(err)
-
-	s.Require().NoError(quietEffect{}.Apply(s.ctx, view.ScopeToEffect(quiet)))
-
-	s.Require().Len(hooksFor(s.surf.registrations(), loud), 1)
-	s.Require().Empty(hooksFor(s.surf.registrations(), quiet),
-		"the quiet effect ran and attached nothing, and the ledger says exactly that")
+	s.Require().Equal(s.topic, got[0].Topic)
 }
 
 // R5. Teardown revokes what resolution granted, and it does not ask the effects
@@ -99,7 +50,7 @@ func (s *SurfaceTestSuite) TestTeardownRevokesEverythingGranted() {
 	view := s.surf.forParticipant("hero")
 	_, err := view.Subscribe(s.ctx, s.topic, handler)
 	s.Require().NoError(err)
-	_, err = view.ScopeToEffect(core.Ref{ID: "x"}).Subscribe(s.ctx, s.topic, handler)
+	_, err = s.surf.forParticipant("ally").Subscribe(s.ctx, s.topic, handler)
 	s.Require().NoError(err)
 
 	s.Require().NoError(s.inner.Publish(s.ctx, s.topic, "before"))
@@ -155,17 +106,4 @@ func (s *SurfaceTestSuite) TestRegistrationsAreACopy() {
 
 func TestSurfaceSuite(t *testing.T) {
 	suite.Run(t, new(SurfaceTestSuite))
-}
-
-// hooksFor is the question the registration list exists to answer: what did
-// this effect attach?
-func hooksFor(hooks []Registration, effect core.Ref) []Registration {
-	var out []Registration
-	for _, h := range hooks {
-		if h.Effect == effect {
-			out = append(out, h)
-		}
-	}
-
-	return out
 }

@@ -86,6 +86,9 @@ type RollDiceTerm struct {
 	// SourceLabel is the source's role within the calculation, when the
 	// rulebook recorded one.
 	SourceLabel string
+	// OriginKind and OriginID are where a held status's source came from,
+	// as [RollSource.OriginKind] says; both empty when none was recorded.
+	OriginKind, OriginID string
 	// Rolled is the pool as first rolled, before any reroll and any keep
 	// rule: advantage's d20 [7,15], Great Weapon Fighting's 2d6 [1,5]
 	// (#643 B). Faces are the faces that counted after both.
@@ -115,6 +118,9 @@ type RollReroll struct {
 	// SourceLabel is the rerolling source's role within the calculation,
 	// when the rulebook recorded one.
 	SourceLabel string
+	// OriginKind and OriginID are where a held status's source came from,
+	// as [RollSource.OriginKind] says; both empty when none was recorded.
+	OriginKind, OriginID string
 }
 
 // InfluenceKind is whether a source granted advantage or imposed
@@ -141,6 +147,9 @@ type RollInfluence struct {
 	// SourceLabel is the source's role within the calculation, when the
 	// rulebook recorded one.
 	SourceLabel string
+	// OriginKind and OriginID are where a held status's source came from,
+	// as [RollSource.OriginKind] says; both empty when none was recorded.
+	OriginKind, OriginID string
 }
 
 // RollModifier is one flat contribution to a roll, with its source (R17,
@@ -158,6 +167,9 @@ type RollModifier struct {
 	// SourceLabel is the source's role within the calculation ("Fighter
 	// level"), when the rulebook recorded one.
 	SourceLabel string
+	// OriginKind and OriginID are where a held status's source came from,
+	// as [RollSource.OriginKind] says; both empty when none was recorded.
+	OriginKind, OriginID string
 }
 
 // errCalculation is a calculation present on a beat that does not replay.
@@ -195,8 +207,8 @@ func rollOf(calc json.RawMessage, faces []int, total int, against *int, beaten *
 			roll.Terms = append(roll.Terms, RollDiceTerm{
 				Count: len(kept), DieSize: c.Dice.DieSize, Faces: kept, Subtract: c.SubtractDice,
 				SourceRef: c.Source.Ref, SourceName: c.Source.Name, SourceID: c.Source.SourceID,
-				SourceLabel: c.Source.Label,
-				Rolled:      c.Dice.OriginalRolls, KeptIndices: c.Dice.KeptIndices, Rerolls: rerollsOf(c.Dice.Rerolls),
+				SourceLabel: c.Source.Label, OriginKind: c.Source.OriginKind, OriginID: c.Source.OriginID,
+				Rolled: c.Dice.OriginalRolls, KeptIndices: c.Dice.KeptIndices, Rerolls: rerollsOf(c.Dice.Rerolls),
 			})
 			term := fmt.Sprintf("%dd%d", len(kept), c.Dice.DieSize)
 			switch {
@@ -209,10 +221,10 @@ func rollOf(calc json.RawMessage, faces []int, total int, against *int, beaten *
 		}
 		if c.Dice != nil && c.Dice.Keep != nil {
 			for _, g := range c.Dice.Keep.Granted {
-				roll.Influences = append(roll.Influences, RollInfluence{Kind: InfluenceAdvantage, SourceRef: g.Ref, SourceID: g.SourceID, Name: g.Name, SourceLabel: g.Label})
+				roll.Influences = append(roll.Influences, RollInfluence{Kind: InfluenceAdvantage, SourceRef: g.Ref, SourceID: g.SourceID, Name: g.Name, SourceLabel: g.Label, OriginKind: g.OriginKind, OriginID: g.OriginID})
 			}
 			for _, g := range c.Dice.Keep.Imposed {
-				roll.Influences = append(roll.Influences, RollInfluence{Kind: InfluenceDisadvantage, SourceRef: g.Ref, SourceID: g.SourceID, Name: g.Name, SourceLabel: g.Label})
+				roll.Influences = append(roll.Influences, RollInfluence{Kind: InfluenceDisadvantage, SourceRef: g.Ref, SourceID: g.SourceID, Name: g.Name, SourceLabel: g.Label, OriginKind: g.OriginKind, OriginID: g.OriginID})
 			}
 		}
 		if c.Modifier != nil {
@@ -221,6 +233,7 @@ func rollOf(calc json.RawMessage, faces []int, total int, against *int, beaten *
 			roll.Modifiers = append(roll.Modifiers, RollModifier{
 				Source: c.Source.Name, Value: *c.Modifier,
 				SourceRef: c.Source.Ref, SourceID: c.Source.SourceID, SourceLabel: c.Source.Label,
+				OriginKind: c.Source.OriginKind, OriginID: c.Source.OriginID,
 			})
 		}
 	}
@@ -245,7 +258,7 @@ func rerollsOf(rerolls []DiceReroll) []RollReroll {
 		out = append(out, RollReroll{
 			DieIndex: r.DieIndex, Before: r.Before, After: r.After,
 			SourceRef: r.Source.Ref, SourceName: r.Source.Name, SourceID: r.Source.SourceID,
-			SourceLabel: r.Source.Label,
+			SourceLabel: r.Source.Label, OriginKind: r.Source.OriginKind, OriginID: r.Source.OriginID,
 		})
 	}
 	return out

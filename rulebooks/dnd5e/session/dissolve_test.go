@@ -18,6 +18,8 @@ import (
 type DissolveTestSuite struct {
 	suite.Suite
 
+	characters *fakeCharacters
+
 	sessions   *fakeSessions
 	encounters *fakeEncounters
 	mgr        *session.Manager
@@ -30,8 +32,10 @@ func TestDissolveSuite(t *testing.T) {
 func (s *DissolveTestSuite) SetupTest() {
 	s.sessions = newFakeSessions()
 	s.encounters = newFakeEncounters()
-	s.mgr = managerOverRepos(s.T(), s.sessions, s.encounters)
+	s.characters = testCharacters()
+	s.mgr = managerOverStores(s.T(), s.sessions, s.encounters, s.characters)
 	launchScene(s.T(), s.mgr, ambushWorld())
+	lookAgainLive(s.T(), s.mgr, s.characters, s.sessions, "sess")
 }
 
 // fight walks alice into the ogre, which starts one.
@@ -161,9 +165,10 @@ func (s *DissolveTestSuite) TestTheEndingReachesClients() {
 	s.fight()
 
 	stream := &fakeStream{}
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: stream, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+	characters := s.characters
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters,
-		Characters: testCharacters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 

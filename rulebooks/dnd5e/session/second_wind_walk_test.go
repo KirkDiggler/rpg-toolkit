@@ -71,7 +71,7 @@ func (s *SecondWindWalkSuite) SetupTest() {
 // manager is a Manager over the site's stores; a second one is the host
 // reloading what was saved.
 func (s *SecondWindWalkSuite) manager() *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: &actCapture{}, Seats: newFakeSeats(),
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&actCapture{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: session.Driver(), Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -103,7 +103,7 @@ func (s *SecondWindWalkSuite) TestASecondWind() {
 	// 1. A fighter is in a fight with one weak hostile, and is hurt: the
 	// fight begins at launch, alice acts first, and she ends her turn so the
 	// guard's turn is played, a critical dagger hit.
-	_, err := mgr.Launch(ctx, &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: []string{"alice"}})
+	_, err := hostLaunch(mgr, ctx, &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: []string{"alice"}})
 	s.Require().NoError(err, "the site launches")
 	turn, err := mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "alice"})
 	s.Require().NoError(err)

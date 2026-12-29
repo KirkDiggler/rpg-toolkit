@@ -171,10 +171,10 @@ func (s *UnarmoredDefenseACTestSuite) TestUnarmoredDefenseAC() {
 			s.Require().NoError(err)
 			s.NotContains(string(raw), "armor_class", "the finalized blob stores no armour class")
 
-			breakdown, err := char.EffectiveAC(castOf(s.ctx, char))
+			held, err := char.HeldStatusView(&HeldStatusViewInput{})
 			s.Require().NoError(err)
-			s.Equal(tc.expectedAC, breakdown.Total,
-				"AC should be %s, but got %d", tc.acExplanation, breakdown.Total)
+			s.Equal(tc.expectedAC, held.Sheet.ArmorClass,
+				"AC should be %s, but got %d", tc.acExplanation, held.Sheet.ArmorClass)
 		})
 	}
 }

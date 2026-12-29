@@ -6,10 +6,8 @@ package actions
 import (
 	"fmt"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 )
 
@@ -70,7 +68,9 @@ type CastFacts struct {
 	Effects         []EffectFact
 	Healing         *HealingFact
 	Area            *CastArea
-	Maintenance     effects.MaintenanceDescription
+	// Concentration is whether the cast is held by concentration: it gives
+	// its caster concentrating ([CastProfile.Concentrating]).
+	Concentration bool
 }
 
 // TargetsFact is the cast's targeting rule and cardinality.
@@ -91,11 +91,12 @@ type SaveFact struct {
 	Recurrence saves.Recurrence
 }
 
-// EffectFact is one condition a cast delivers.
+// EffectFact is one thing a cast gives: a status by id.
 type EffectFact struct {
-	Ref       core.Ref
+	// Status is the status's id.
+	Status    string
 	Recipient CastRecipient
-	// OnFailedSave is true when a save gates delivery of this condition.
+	// OnFailedSave is true when a save gates delivery of this giving.
 	OnFailedSave bool
 }
 
@@ -227,9 +228,11 @@ func castFacts(cast *CastProfile) (CastFacts, error) {
 		facts.DamageIfInjured = append(facts.DamageIfInjured, plainDamageFact(pool))
 	}
 	for _, effect := range cast.Effects {
-		facts.Effects = append(facts.Effects, EffectFact{
-			Ref: effect.Ref, Recipient: effect.Recipient, OnFailedSave: cast.Save != nil,
-		})
+		fact := EffectFact{Recipient: effect.Recipient, OnFailedSave: cast.Save != nil}
+		if effect.Status != nil {
+			fact.Status = effect.Status.ID
+		}
+		facts.Effects = append(facts.Effects, fact)
 	}
 	if cast.Healing != nil {
 		healed := &HealingFact{Dice: cast.Healing.Dice}
@@ -242,10 +245,6 @@ func castFacts(cast *CastProfile) (CastFacts, error) {
 		area := *cast.Area
 		facts.Area = &area
 	}
-	maintenance, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: cast.Maintenance})
-	if err != nil {
-		return CastFacts{}, err
-	}
-	facts.Maintenance = *maintenance
+	facts.Concentration = cast.Concentrating != nil
 	return facts, nil
 }

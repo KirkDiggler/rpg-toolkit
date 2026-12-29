@@ -4,7 +4,6 @@
 package session_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,18 +12,16 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
-
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // copyOf returns an independent copy, the way a real repository does.
@@ -86,6 +83,9 @@ type fakeEncounters struct {
 	byID    map[string]*encounter.EncounterData
 	saves   int
 	records int
+	// lapses is the armed lapses of each save, in save order, so a test can
+	// read which count was due when a status ended ([endedCounts]).
+	lapses [][]encounter.StatusLapseData
 	// honorCtx: see fakeSessions.
 	honorCtx bool
 }
@@ -117,6 +117,7 @@ func (f *fakeEncounters) SaveEncounter(ctx context.Context, id string, data *enc
 		}
 	}
 	f.byID[id] = data
+	f.lapses = append(f.lapses, slices.Clone(data.Lapses))
 	return nil
 }
 
@@ -163,32 +164,18 @@ type fakeCharacters struct {
 func newFakeCharacters(chars ...*character.Data) *fakeCharacters {
 	f := &fakeCharacters{byID: map[string]*character.Data{}, asked: map[string]int{}}
 	for _, c := range chars {
-		f.byID[c.ID] = withFreeReactions(c)
+		f.byID[c.ID] = withFreeStatuses(c)
 	}
 	return f
 }
 
-// withFreeReactions gives a hand-built fixture what the character draft's
-// Finalize gives a real sheet: the reactions every combatant carries are
-// written into its stored conditions, because a member holds only what its
-// stored record says. A fixture that skips this holds no opportunity attack.
-//
-// Idempotent, because a suite may hand the same record to a fresh store more
-// than once and a sheet naming one reaction twice is not a sheet.
-func withFreeReactions(c *character.Data) *character.Data {
-	for _, reaction := range conditions.FreeReactions(c.ID) {
-		blob, err := reaction.ToJSON()
-		if err != nil {
-			panic(err)
-		}
-		held := false
-		for _, stored := range c.Conditions {
-			if bytes.Equal(stored, blob) {
-				held = true
-			}
-		}
-		if !held {
-			c.Conditions = append(c.Conditions, blob)
+// withFreeStatuses gives c the free reactions as statuses, as creation does
+// ([session.FreeStatusesForTest]), each it does not already hold by id: a
+// fixture holds no condition blob unless its test writes one.
+func withFreeStatuses(c *character.Data) *character.Data {
+	for _, free := range session.FreeStatusesForTest() {
+		if !slices.ContainsFunc(c.Statuses, func(d status.Data) bool { return d.ID == free.ID }) {
+			c.Statuses = append(c.Statuses, free)
 		}
 	}
 	return c
@@ -213,16 +200,11 @@ func (f *fakeCharacters) GetCharacter(ctx context.Context, id string) (*characte
 	return cloneCharacter(data), nil
 }
 
-// cloneCharacter copies without going through JSON.
-//
-// Characters get their own clone because one fixture deliberately holds a
-// MALFORMED json.RawMessage to exercise the upstream drop path, and malformed
-// raw JSON cannot be marshalled. That fixture is reachable in process but not
-// from a real JSON store, so modelling it costs a struct copy rather than a
-// round trip.
+// cloneCharacter copies without going through JSON: a struct copy with its
+// features and inventory cloned, so a caller's change to the slices it got
+// does not reach the store.
 func cloneCharacter(in *character.Data) *character.Data {
 	out := *in
-	out.Conditions = slices.Clone(in.Conditions)
 	out.Features = slices.Clone(in.Features)
 	out.Inventory = slices.Clone(in.Inventory)
 	return &out
@@ -337,7 +319,7 @@ type ManagerTestSuite struct {
 // wiring decision — and collapsing them into one error would send whoever hits
 // it looking in the wrong place.
 func (s *ManagerTestSuite) TestNilConfigRejected() {
-	mgr, err := session.NewManager(nil)
+	mgr, err := newTestManager(nil)
 	s.Require().Error(err)
 	s.ErrorIs(err, session.ErrNilConfig)
 	s.NotErrorIs(err, session.ErrIncompleteConfig, "a nil config is not an incomplete one")
@@ -360,21 +342,21 @@ func (s *ManagerTestSuite) TestEachRequirementIsCheckedByName() {
 	}{
 		{
 			name: "sessions absent",
-			config: &session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{}, Encounters: newFakeEncounters(),
+			config: &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{}, Encounters: newFakeEncounters(),
 				Characters: testCharacters(),
 			},
 			expect: "Sessions",
 		},
 		{
 			name: "encounters absent",
-			config: &session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(),
+			config: &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(),
 				Characters: testCharacters(),
 			},
 			expect: "Encounters",
 		},
 		{
 			name:   "characters absent",
-			config: &session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters()},
+			config: &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters()},
 			expect: "Characters",
 		},
 		{
@@ -382,7 +364,7 @@ func (s *ManagerTestSuite) TestEachRequirementIsCheckedByName() {
 			// manager without character configuration would not know any
 			// finder's audience: refused at construction, never turned off.
 			name: "character config absent",
-			config: &session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
+			config: &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
 				Characters: testCharacters(),
 			},
 			expect: "CharacterConfig",
@@ -401,14 +383,14 @@ func (s *ManagerTestSuite) TestEachRequirementIsCheckedByName() {
 			// other — which is exactly the mid-turn panic S8 exists to convert
 			// into a startup failure.
 			name: "dice absent",
-			config: &session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
+			config: &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
 				Characters: testCharacters(),
 			},
 			expect: "Dice",
 		},
 		{
 			name: "presentation IDs absent",
-			config: &session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), Dice: testDice{}, TurnDriver: session.Pass{},
+			config: &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), Dice: testDice{}, TurnDriver: session.Pass{},
 				Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
 				Characters: testCharacters(),
 			},
@@ -421,7 +403,7 @@ func (s *ManagerTestSuite) TestEachRequirementIsCheckedByName() {
 			// stalled the first time initiative rolled a monster first, or a
 			// player ended their turn ahead of one (rpg-toolkit#1162).
 			name: "turndriver absent",
-			config: &session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
+			config: &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
 				Characters: testCharacters(),
 			},
 			expect: "TurnDriver",
@@ -430,7 +412,7 @@ func (s *ManagerTestSuite) TestEachRequirementIsCheckedByName() {
 
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
-			mgr, err := session.NewManager(tc.config)
+			mgr, err := newTestManager(tc.config)
 			s.Require().Error(err)
 			s.ErrorIs(err, session.ErrIncompleteConfig)
 			s.Contains(err.Error(), tc.expect, "the error must name what is missing")
@@ -445,7 +427,7 @@ func (s *ManagerTestSuite) TestEachRequirementIsCheckedByName() {
 // between "fix these in order" and "guess again."
 func (s *ManagerTestSuite) TestMissingReportIsDeterministic() {
 	for i := 0; i < 20; i++ {
-		_, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}})
+		_, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}})
 		s.Require().Error(err)
 		s.Contains(err.Error(), "Sessions", "the first missing name must be stable across runs")
 	}
@@ -462,10 +444,12 @@ func (s *ManagerTestSuite) TestMissingReportIsDeterministic() {
 // being a stated decision. A nil reads as an oversight; this reads as a choice,
 // and it greps.
 func (s *ManagerTestSuite) TestDiscardActsIsAcceptedAsAStream() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions:   newFakeSessions(),
+	characters := testCharacters()
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+		Sessions:   sessions,
 		Encounters: newFakeEncounters(),
-		Characters: testCharacters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err, "an explicit no-op stream is a legitimate configuration")
 	s.NotNil(mgr)
@@ -474,10 +458,12 @@ func (s *ManagerTestSuite) TestDiscardActsIsAcceptedAsAStream() {
 // TestFullyWiredConstructs is the other positive control: a real stream,
 // which is what any actual game supplies.
 func (s *ManagerTestSuite) TestFullyWiredConstructs() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions:   newFakeSessions(),
+	characters := testCharacters()
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
+		Sessions:   sessions,
 		Encounters: newFakeEncounters(),
-		Characters: testCharacters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	s.NotNil(mgr)
@@ -492,25 +478,6 @@ func storedJSON(t *testing.T, value any) string {
 	raw, err := json.Marshal(value)
 	require.NoError(t, err)
 	return string(raw)
-}
-
-// conditionByRef returns the stored condition carrying ref, or nil. A sheet's
-// condition list is not a closed set the test owns — attach records the free
-// reactions a member carries (rpg-toolkit#1958 item 9) — so a test about one
-// condition asserts that condition's presence or absence, never the list's
-// length.
-func conditionByRef(t *testing.T, stored []json.RawMessage, ref string) json.RawMessage {
-	t.Helper()
-	for _, raw := range stored {
-		var peek struct {
-			Ref core.Ref `json:"ref"`
-		}
-		require.NoError(t, json.Unmarshal(raw, &peek))
-		if peek.Ref.String() == ref {
-			return raw
-		}
-	}
-	return nil
 }
 
 func (f *fakeSessions) ctxDone(ctx context.Context) error {

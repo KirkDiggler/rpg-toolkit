@@ -14,13 +14,10 @@ package session_test
 
 import (
 	"context"
-	"os"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
@@ -62,7 +59,7 @@ func TestTwoStatusesAreBothToldEachOnce(t *testing.T) {
 
 	s.say("alice", "curse-me")
 	require.Equal(t, []string{"cursed", "marked"}, s.statusesOf("alice"),
-		"the same status given again under `again: ignored` is still listed once")
+		"the same status given again under `again: refused` is still listed once")
 }
 
 func TestOnlyTheMembersOwnStatusesAreTold(t *testing.T) {
@@ -72,7 +69,7 @@ func TestOnlyTheMembersOwnStatusesAreTold(t *testing.T) {
 	require.Empty(t, s.statusesOf("bob"), "bob, beside her, holds none")
 }
 
-// TestAnOrdinaryConditionIsNotAStatus: a character holds conditions the
+// TestAnOrdinaryConditionIsNotAStatus: a character holds statuses the
 // rulebook gives it (a free reaction), none of them a site status.
 func TestAnOrdinaryConditionIsNotAStatus(t *testing.T) {
 	s := newDisScene(t, session.Pass{})
@@ -80,9 +77,7 @@ func TestAnOrdinaryConditionIsNotAStatus(t *testing.T) {
 
 	stored, err := s.chars.GetCharacter(context.Background(), "alice")
 	require.NoError(t, err)
-	loaded, err := character.Load(context.Background(), stored)
-	require.NoError(t, err)
-	require.Greater(t, len(loaded.GetConditions()), 1, "precondition: her sheet holds the status and another condition")
+	require.Greater(t, len(stored.Statuses), 1, "precondition: her sheet holds the site status and a rulebook one")
 
 	require.Equal(t, []string{"cursed"}, s.statusesOf("alice"), "only the site status is listed")
 }
@@ -96,31 +91,26 @@ func newSheetStatusScene(t *testing.T, hook func(*dungeonspec.Compiled)) *disSce
 	s := &disScene{t: t, acts: &actCapture{}, dice: &queueDice{}, run: "sess"}
 	s.chars = newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"))
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+	sessions := newFakeSessions()
+	s.mgr, err = newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.acts), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
-		TurnDriver: session.Driver(), Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: s.chars,
+		TurnDriver: session.Driver(), Sessions: sessions, Encounters: newFakeEncounters(), Characters: s.chars,
 	})
 	require.NoError(t, err)
-	raw, err := os.ReadFile(disadvantageSitePath)
-	require.NoError(t, err)
-	text := string(raw)
-	for _, change := range [][2]string{
-		{"      sparrer:\n        faction: sparrers\n", "      sparrer:\n        faction: sparrers\n        options:\n          - use: the-curses\n"},
-		{"apply_status: { status: steady, to: speaker }", "apply_status: { status: steady, to: spoken_to }"},
-	} {
-		require.Contains(t, text, change[0], "the site has the text being changed")
-		text = strings.Replace(text, change[0], change[1], 1)
-	}
+	text, world := editSiteAndWorld(t, disadvantageSitePath, []string{
+		"      sparrer:\n        faction: sparrers\n", "      sparrer:\n        faction: sparrers\n        options:\n          - use: the-curses\n",
+		"apply_status: { status: steady, to: speaker }", "apply_status: { status: steady, to: spoken_to }",
+	})
 	compiled, err := dungeonspec.Load([]byte(text))
 	require.NoError(t, err, "the site loads")
 	if hook != nil {
 		hook(&compiled)
 	}
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "disadvantage-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
+	_, err = hostLaunch(s.mgr, context.Background(), &session.LaunchInput{
+		Session: s.run, DungeonKey: "disadvantage-site", Dungeon: withWorld(&compiled, world), Party: []string{"alice", "bob"},
 	})
 	require.NoError(t, err)
+	lookAgainLive(t, s.mgr, s.chars, sessions, s.run)
 
 	return s
 }

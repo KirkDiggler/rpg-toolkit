@@ -418,9 +418,14 @@ func (m *Manager) Unlock(ctx context.Context, in *UnlockInput) (*UnlockOutput, e
 		if err := m.stageCheck(ctx, scope, "member", in.Member); err != nil {
 			return nil, fmt.Errorf("unlock: %w", err)
 		}
-		outcome, verr := m.resolveStagedCheckPoseable(scope, in.Member, ways)
+		outcome, verr := m.resolveStagedCheckPoseable(scope, in.Member, ways, nil)
 		if verr != nil {
 			return nil, fmt.Errorf("unlock %q: %w", in.Door, verr)
+		}
+		// WHAT THE CHECK TOOK is told first: the lock's beat, or the window
+		// the check poses, is what it caused ([recordTakes]).
+		if err := recordTakes(scope.enc, outcome.Takes); err != nil {
+			return nil, fmt.Errorf("unlock %q: %w", in.Door, err)
 		}
 
 		// THE ATTEMPT STOPPED TO ASK. The checker holds something that could
@@ -532,10 +537,10 @@ func (m *Manager) poseUnlockWindow(
 		return nil, err
 	}
 
-	offer := ReactionRef{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name}
+	offer := reactionRefOf(ask.Offer)
 	opened, err := scope.enc.RecordRollWindow(&encounter.RollWindowInput{
 		Audience: encounter.MemberID(ask.Audience),
-		Offer:    encounter.ReactionIdentity{Ref: offer.Ref, Name: offer.Name},
+		Offer:    encounter.ReactionIdentity{Ref: offer.Ref, Name: offer.Name, Origin: originTextOf(offer.OriginKind, offer.OriginID)},
 		Roll:     ask.Roll,
 		Total:    ask.Total,
 		// The beat that asks shows the whole roll, not the one face the two
@@ -626,7 +631,11 @@ func (m *Manager) waysOpenToMember(
 	if !asksForATool || !isPlayerMember(scope.enc, in.Member) {
 		return ways, nil
 	}
-	holder, err := readMemberSheet(ctx, m.sheetsFor(scope), scope.enc, in.Member)
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
+	holder, err := readMemberSheet(ctx, m.sheetsFor(scope), scope.enc, in.Member, game)
 	if err != nil {
 		return nil, fmt.Errorf("unlock: %w", err)
 	}

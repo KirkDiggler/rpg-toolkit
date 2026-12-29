@@ -153,21 +153,23 @@ the turn; [`offers.go`](./offers.go), [`casts.go`](./casts.go) and
 [`declaration_id.go`](./declaration_id.go) mints the opaque selector each
 mutating verb demands back. See [ADR-0042](../../../docs/adr/0042-afford-answers-in-declarations-not-currencies.md).
 
-**Effect rows ride the declaration (rpg-project#520).** A compiled Attack, and a
-compiled Cast that makes a spell attack, carries `Declaration.Effects`
-(`EffectRow`: id, ref, name, description, state, reason, participation,
-benefit); each `TargetCandidate.Effects` carries a `TargetEffect` (id, state,
-reason, benefit) only where that target's answer differs from the row. Each
-`TargetCandidate.HeldEffects` carries full `EffectRow`s for the effects THAT
-TARGET holds that bear on the action (ids `target:`+ref[@source]), never joined
-with the declaration's rows (R18); a target whose holdings the actor has not
-sighted carries none. [`effects.go`](./effects.go) attaches them in `Afford` alone, after
-`compileOffersFor` — no execution caller computes a row, so a row can never
-refuse, alter or select a command, and it is not selector material. The rows
-are `resolution.InformAttack`'s answers over the actor's own
-`ObservedContext` and loaded sheet; this package projects them and decides
-nothing. Off turn, while frozen, on the world clock and on blockers there are
-no rows.
+**Status rows ride the declaration (rpg-project#520, session-plan P5).** A
+compiled Attack, and a compiled Cast that makes a spell attack, carries
+`Declaration.StatusRows` (`StatusPreviewRow`: id, holder, ref, title, detail,
+state, does, to, participation, why, and where it came from), the actor's own
+statuses' answers with no target chosen. Each `TargetCandidate.StatusRows`
+carries only the actor's rows that read differently against that target, under
+the same id. `TargetCandidate.HeldStatusRows` are the answers of the statuses
+the actor SAW that target hold, and `TargetCandidate.OthersStatusRows` those of
+the statuses the actor saw anyone else hold that hear the target attacked (a
+protector's), each naming its holder; a target whose holdings the actor has not
+sighted carries none. [`effects.go`](./effects.go) attaches them in `Afford`
+alone, after `compileOffersFor` — no execution caller computes a row, so a row
+can never refuse, alter or select a command, and it is not selector material.
+The rows are `resolution.InformAttack`'s answers over the actor's own
+`ObservedContext`, loaded sheet and the session's game (the rulebook's statuses
+and the world's list); this package projects them and decides nothing. Off
+turn, while frozen, on the world clock and on blockers there are no rows.
 
 **An out-of-reach Attack candidate names its approach (rpg-project#872 D4).**
 `TargetCandidate.Approach` is the cell the attacker's own walk this turn ends
@@ -180,14 +182,15 @@ clock) and decides nothing about where the walk ends. It is not selector
 material.
 
 **What a member holds rides sightings (R16, R19).** The equipment seam also
-answers the composition's `Conditions` capability
+answers the composition's `HeldStatuses` capability
 ([`conditions_seen.go`](./conditions_seen.go)), so each sighting snapshots the
-sighted member's conditions. At `commit`, a member this verb TOUCHED — a
-character whose sheet it saved, a monster whose sheet it replaced with
-different conditions, both carried on the `writeScope` — is re-looked
-(`encounter.Recheck`) when some current sighting describes it differently from
-its sheet, so a held row never outlives its condition. It is an event, not a
-standing diff: a member no verb touched is never compared.
+statuses the sighted member holds, each by its ref, its link and what it was
+given with. At `commit`, a member this verb TOUCHED — a character whose sheet
+it saved, a monster whose sheet it replaced with different statuses, both
+carried on the `writeScope` — is re-looked (`encounter.Recheck`) when some
+current sighting describes it differently from its sheet, so a held row never
+outlives its status. It is an event, not a standing diff: a member no verb
+touched is never compared.
 
 **The executors.** A declared action becomes a resolution machine here and
 nowhere else: `resolution.NewActivation` in [`activate.go`](./activate.go),
@@ -350,7 +353,7 @@ reading before you add the eleventh capability, because it is the template.
 The test is mechanical: **if your new code here contains a threshold or a die,
 you have put a rule in the seam.** `standingSeam` finds records and hands them
 to `resolution.Participation`. `checkSeam` stages a stored record and hands it to
-`resolution.MakeCheck`, which loads the character, attaches conditions, picks the
+`resolution.MakeCheck`, which loads the character with its statuses, picks the
 approach and rolls on its own lawful bus. `initiativeSeam` hands the host's
 entropy to the rulebook's `initiative.RollOne`, one member at a time in sorted order. In every case: records in, answers out.
 
@@ -359,7 +362,7 @@ What it ASKS for, and never computes:
 | Question | Who answers |
 |---|---|
 | Where is anything, who sees whom, what does the map look like | `encounter` ([ADR-0047](../../../docs/adr/0047-encounter-owns-location-knowledge.md)) |
-| Does this land, for how much, what condition does it leave | `resolution` |
+| Does this land, for how much, what status does it leave | `resolution` |
 | Is this member down / dead / dying | the rulebook (`combat.IsDown`, `combat.ParticipationFor`) |
 | What does this action cost, what does this spell do | content, as data ([ADR-0045](../../../docs/adr/0045-actions-are-data.md)) |
 | Where are the bytes | the host, through the repositories |

@@ -165,17 +165,17 @@ func (s *ContinuationSuite) launchWith(runner session.ContinuationRunner) *conti
 	run := &continuedRun{
 		encounters: newFakeEncounters(), stream: &fakeStream{}, locker: newSlotLocker(),
 	}
-	cfg := &session.Config{
-		Record: session.DiscardRecord{}, Acts: run.stream, Seats: newFakeSeats(),
+	characters, sessions := testCharacters(), newFakeSessions()
+	cfg := &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(run.stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: testDice{}, TurnDriver: session.Driver(), Sessions: newFakeSessions(),
-		Encounters: run.encounters, Characters: contextCharacters{testCharacters(), &run.reads},
+		Dice: testDice{}, TurnDriver: session.Driver(), Sessions: sessions,
+		Encounters: run.encounters, Characters: contextCharacters{characters, &run.reads},
 		Locker: run.locker,
 	}
 	if runner != nil {
 		cfg.Continuations = runner
 	}
-	mgr, err := session.NewManager(cfg)
+	mgr, err := newTestManager(cfg)
 	s.Require().NoError(err)
 	run.mgr = mgr
 
@@ -195,6 +195,7 @@ func (s *ContinuationSuite) launchWith(runner session.ContinuationRunner) *conti
 		Monsters: []dungeonspec.MonsterPlacement{goblin},
 		Endings:  []encounter.EndingInput{{Key: "out", Trigger: encounter.TriggerExternal{}}},
 	})
+	lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 	run.stream.published = nil
 	run.reads = nil
 	return run
@@ -572,11 +573,12 @@ func canonicalRecord(events []session.RecordEvent) []session.RecordEvent {
 func (s *ContinuationSuite) TestARunnerContinuingUnderItsRunContextCompletes() {
 	runner := &detachingRunner{}
 	var seen []any
-	mgr, err := session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: &fakeStream{}, Seats: newFakeSeats(),
+	characters := valueCharacters{testCharacters(), &seen}
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: testDice{}, TurnDriver: session.Driver(), Sessions: newFakeSessions(),
-		Encounters: newFakeEncounters(), Characters: valueCharacters{testCharacters(), &seen},
+		Dice: testDice{}, TurnDriver: session.Driver(), Sessions: sessions,
+		Encounters: newFakeEncounters(), Characters: characters,
 		Continuations: runner,
 	})
 	s.Require().NoError(err)
@@ -585,6 +587,7 @@ func (s *ContinuationSuite) TestARunnerContinuingUnderItsRunContextCompletes() {
 		Party:   []sceneSeat{seatAt("alice", 1, 1)},
 		Endings: []encounter.EndingInput{{Key: "out", Trigger: encounter.TriggerExternal{}}},
 	})
+	lookAgainLive(s.T(), mgr, characters.fakeCharacters, sessions, "sess")
 	seen = nil
 
 	request := context.WithValue(context.Background(), requestKey{}, "trace-1")

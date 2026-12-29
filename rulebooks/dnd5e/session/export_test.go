@@ -12,9 +12,11 @@ import (
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/record"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -27,6 +29,29 @@ func (m *Manager) LoadWorldForTest(ctx context.Context, sessionID string) (*enco
 		return nil, err
 	}
 	return m.loadWorld(ctx, data)
+}
+
+// RoundHeardForTest is whether a world round raised now would be heard at
+// the session's places ([roundHeard]): a member outside a fight stands in a
+// place that holds something.
+func (m *Manager) RoundHeardForTest(ctx context.Context, sessionID string) (bool, error) {
+	data, err := m.loadSessionData(ctx, sessionID)
+	if err != nil {
+		return false, err
+	}
+	enc, err := m.loadWorld(ctx, data)
+	if err != nil {
+		return false, err
+	}
+	roster, err := enc.Members()
+	if err != nil {
+		return false, err
+	}
+	combatTurns, err := combatTurnsOf(enc, roster)
+	if err != nil {
+		return false, err
+	}
+	return roundHeard(enc, data, roster, combatTurns), nil
 }
 
 // OpenWorldAsAVerbForTest opens a session's world the way a write verb does
@@ -56,7 +81,7 @@ func FamilyOfBeatForTest(beat string) (family Family, mapped, recordOnlyBeat boo
 // SpeakMenuForTest counts lines on an already-loaded world, including the
 // same stored monster hold hints as Afford.
 func SpeakMenuForTest(enc *encounter.Encounter, data *SessionData, member string) (int, error) {
-	menu, err := readSpeakMenu(context.Background(), enc, data, member, nil)
+	menu, err := (&Manager{}).readSpeakMenu(context.Background(), enc, data, member, nil, nil)
 	return len(menu.lines), err
 }
 
@@ -228,6 +253,20 @@ func init() {
 // MonsterSheetLoadsForTest is how many monsters the sheet seam has loaded so
 // far, package-wide (rpg-toolkit#2493). A count, never a gate.
 func MonsterSheetLoadsForTest() int { return int(monsterSheetLoads.Load()) }
+
+// SightForTest is how far member sees, in cells, as the encounter's sight
+// question is answered ([sheetSeam.Sight]). A read: nothing is written.
+func SightForTest(ctx context.Context, m *Manager, sessionID, member string) (int, error) {
+	scope, err := m.openForWrite(ctx, sessionID)
+	if err != nil {
+		return 0, err
+	}
+	reach, err := sheetsBeside(scope.standing).Sight([]encounter.MemberID{encounter.MemberID(member)})
+	if err != nil {
+		return 0, err
+	}
+	return reach[encounter.MemberID(member)], nil
+}
 
 // SheetFactsForTest is what the sheet seam tells the encounter about a member
 // of a launched session, read off the stored sheet as a verb would read it
@@ -435,3 +474,82 @@ func (g *TableStatusesForTest) Failure() error { return g.raw.failure() }
 // ReadHostForTest is the host a view is judged by when no verb runs: the
 // session's own host over no seams.
 func ReadHostForTest() tableplay.Host { return readHost() }
+
+// CreatedStatusesForTest is createdStatuses for the external fixtures.
+func CreatedStatusesForTest(class classes.Class, level int) []status.Data {
+	return createdStatuses(class, level)
+}
+
+// GivenStatusesForTest is givenStatuses for the external fixtures.
+func GivenStatusesForTest(givings ...classes.StatusRef) []status.Data {
+	return givenStatuses(givings)
+}
+
+// FreeStatusesForTest is freeStatuses for the external fixtures.
+func FreeStatusesForTest() []status.Data { return freeStatuses() }
+
+// HeldForTest is what one member holds as the session reads it: from its
+// statuses, over the session's game and the member's stored sheet.
+type HeldForTest struct {
+	// Rows are the rows its sheet shows for them (CharacterState.Statuses).
+	Rows []StatusRow
+	// Saved are the statuses as stored, for what a row does not show (a
+	// giving's link).
+	Saved []status.Data
+}
+
+// HeldForTest reads what member holds the way the session reads it: the
+// session's game ([Manager.statusesGame]) and the member's stored sheet, a
+// monster's from the session's NPCs and a player's from the character
+// store, through [sheetStatusRows]. Errors: the session or the sheet cannot be read; a held
+// status the game does not have.
+func (m *Manager) HeldForTest(ctx context.Context, sessionID, member string) (HeldForTest, error) {
+	data, err := m.loadSessionData(ctx, sessionID)
+	if err != nil {
+		return HeldForTest{}, err
+	}
+	return m.heldIn(ctx, data, member)
+}
+
+// heldIn is [Manager.HeldForTest] over session data already in hand: the
+// package's own tests, which hold a write scope rather than a saved session,
+// read a member the same one way.
+func (m *Manager) heldIn(ctx context.Context, data *SessionData, member string) (HeldForTest, error) {
+	game, err := m.statusesGame(ctx, data)
+	if err != nil {
+		return HeldForTest{}, err
+	}
+	var saved []status.Data
+	found := false
+	for i := range data.NPCs {
+		if data.NPCs[i].ID == member {
+			saved, found = data.NPCs[i].Statuses, true
+			break
+		}
+	}
+	if !found {
+		sheet, err := m.characters.GetCharacter(ctx, member)
+		if err != nil {
+			return HeldForTest{}, err
+		}
+		saved = sheet.Statuses
+	}
+	rows, err := sheetStatusRows(game, saved)
+	if err != nil {
+		return HeldForTest{}, err
+	}
+	return HeldForTest{Rows: rows, Saved: saved}, nil
+}
+
+// StatusGameForTest is the game the session's verbs hand every sheet they
+// play ([Manager.statusesGame]): nil while statuses are not live. A test
+// that reads a stored sheet the way the host would hands it this game
+// (ReadStatusesIn), as [playCharacter] does. Errors: the session cannot be
+// read; its statuses do not compile.
+func (m *Manager) StatusGameForTest(ctx context.Context, sessionID string) (*status.Game, error) {
+	data, err := m.loadSessionData(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	return m.statusesGame(ctx, data)
+}

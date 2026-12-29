@@ -1,0 +1,35 @@
+# The world's list the site the-roster-carries-a-status-walk.yaml plays in: the words of every status it
+# names (rpg-project#1932: a site names a status and writes none of its words).
+statuses:
+  sway:
+    name: Sway
+    changes:
+      - body_does: dnd5e:activities:drunken-sway
+    maintenance: [ { ends_on: rest } ]
+    again: refused
+  slump:
+    name: Slump
+    changes:
+      - body_does: dnd5e:activities:slumped
+    maintenance: [ { ends_on: fight ends } ]
+    again: refused
+  aflame:
+    name: Aflame
+    changes:
+      - drawn_on: dnd5e:visuals:flames
+      - drawn_on: dnd5e:visuals:smoke
+    maintenance: [ { ends_on: rest } ]
+    again: refused
+  glow:
+    name: Glow
+    changes:
+      - drawn_on: dnd5e:visuals:glow
+    maintenance: [ { ends_on: rest } ]
+    again: refused
+  plain:
+    name: Plain
+    changes:
+      - advantage: checks
+        when: { ability: strength }
+    maintenance: [ { ends_on: rest } ]
+    again: refused

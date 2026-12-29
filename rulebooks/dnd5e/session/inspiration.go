@@ -10,9 +10,10 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -97,18 +98,28 @@ func (m *Manager) inspirationCandidates(
 		return nil, err
 	}
 
+	// The verb's game, kept on its standing seam: what a sheet's hold is read
+	// with.
+	var game *status.Game
+	if seam, ok := standing.(standingSeam); ok {
+		if game, err = seam.statusGame(); err != nil {
+			return nil, fmt.Errorf("inspiration offers: %w", err)
+		}
+	}
 	for i := range allies {
 		if !allies[i].available {
 			continue
 		}
-		held, err := m.holdsInspiration(ctx, string(allies[i].member))
+		words, held, err := m.holdsInspiration(ctx, string(allies[i].member), game)
 		if err != nil {
 			return nil, fmt.Errorf("inspiration offers: %w", err)
 		}
 		if held {
-			why := Shortfall{Reason: ShortfallUnavailable, Text: "already inspired"}
+			why := Shortfall{Reason: ShortfallUnavailable, Text: words}
 			allies[i].available = false
 			allies[i].why = &why
+			allies[i].refused = &CannotActivateError{Reason: words,
+				cause: fmt.Errorf("%w: %s", resolution.ErrActivationRefused, words)}
 		}
 	}
 	return allies, nil
@@ -117,23 +128,25 @@ func (m *Manager) inspirationCandidates(
 // holdsInspiration reports whether a member's stored sheet already carries a
 // Bardic Inspiration die.
 //
-// The question is a full-ref lookup through the conditions reader
-// ([conditions.HoldsRef]): it compares the whole stored ref and loads nothing,
-// so a candidate list does not pay for the whole sheet's behaviour, and a blob
-// that merely shares the die's id under another module or type is not a die.
-//
 // A sheet that is not a character's — a monster ally, a member the repository
 // cannot produce — holds no die this seam can see, which is the honest answer
 // to a question about a character sheet that does not exist. A sheet that
-// exists but cannot be read, or whose stored conditions cannot be read, is an
-// error: "we could not check" is not "they hold none".
-func (m *Manager) holdsInspiration(ctx context.Context, member string) (bool, error) {
+// exists but cannot be read, or that is read with no game to read its
+// statuses by, is an error: "we could not check" is not "they hold none".
+//
+// The die is the inspired status among the ones the sheet holds.
+func (m *Manager) holdsInspiration(ctx context.Context, member string, game *status.Game) (string, bool, error) {
 	data, err := m.sheetsFor(nil).load(ctx, "ally", member)
 	if err != nil {
 		if errors.Is(err, ErrNoCharacter) {
-			return false, nil
+			return "", false, nil
 		}
-		return false, err
+		return "", false, err
 	}
-	return conditions.HoldsRef(data.Conditions, refs.Conditions.Inspired())
+	if game == nil {
+		return "", false, fmt.Errorf("ally %q: %w: no game to read their statuses by", member, ErrInvalidSession)
+	}
+	// The game says whether a second die is refused, and in what words
+	// ([status.Game.RefusesGiving]): the session reads, it never rules.
+	return game.RefusesGiving(data.Statuses, refs.Statuses.Inspired().ID)
 }

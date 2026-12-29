@@ -49,13 +49,65 @@ type scene struct {
 	// (and [session.EndingBossDown]) itself, so a scene that lists it is read
 	// as having listed it once.
 	Endings []encounter.EndingInput
+	// Statuses are the world's words for the statuses the scene's site
+	// names, by id: a site writes none (rpg-project#1932), so the host's
+	// world holds them ([withWorld]). A status a line or a state gives that
+	// the scene does not list is the world's in the fixtures' words
+	// ([fixtureStatusWords]).
+	Statuses map[string]json.RawMessage
+}
+
+// fixtureStatusWords are the statuses the fixtures' lines give, by id, in
+// the world's words for each: one id, one block, whatever line names it.
+var fixtureStatusWords = map[string]string{
+	"held": heldStatus, "snared": snaredStatus, "warmed-up": warmedUp, "feasted": feasted,
+	"asleep": asleepStatus, "guard-asleep": asleepStatus, "act-only": actOnlyStatus,
+	"silence": silenceStatus, "unnoticing": unnoticingStatus, "prayed": prayed,
+}
+
+// sceneStatuses is the world's words a scene plays with: the scene's own,
+// and each status a monster's line or state gives that the scene leaves to
+// the fixtures' words. Nil when there are none.
+func sceneStatuses(sc scene) map[string]json.RawMessage {
+	listed := map[string]json.RawMessage{}
+	for id, doc := range sc.Statuses {
+		listed[id] = doc
+	}
+	give := func(c encounter.Consequence) {
+		if c.ApplyStatus == nil {
+			return
+		}
+		id := c.ApplyStatus.ID
+		if _, ok := listed[id]; ok {
+			return
+		}
+		if doc, ok := fixtureStatusWords[id]; ok {
+			listed[id] = json.RawMessage(doc)
+		}
+	}
+	for _, monster := range sc.Monsters {
+		for _, option := range monster.Options {
+			for _, grant := range option.Grants {
+				give(grant.Consequence)
+			}
+		}
+		for _, consequences := range monster.Outcomes {
+			for _, c := range consequences {
+				give(c)
+			}
+		}
+	}
+	if len(listed) == 0 {
+		return nil
+	}
+	return listed
 }
 
 // launchScene compiles nothing: it builds the dungeonspec.Compiled literal
 // (Field, PartyStart from Party, Monsters, Endings) and calls Launch.
 func launchScene(t *testing.T, m *session.Manager, sc scene) *session.LaunchOutput {
 	t.Helper()
-	out, err := m.Launch(context.Background(), sceneInput(sc))
+	out, err := hostLaunch(m, context.Background(), sceneInput(sc))
 	require.NoError(t, err, "launching the scene")
 	return out
 }
@@ -83,12 +135,12 @@ func sceneInput(sc scene) *session.LaunchInput {
 	}
 	return &session.LaunchInput{
 		Session: id,
-		Dungeon: &dungeonspec.Compiled{
+		Dungeon: withWorld(&dungeonspec.Compiled{
 			Field:      sc.Field,
 			PartyStart: seats,
 			Monsters:   sc.Monsters,
 			Endings:    endings,
-		},
+		}, sceneStatuses(sc)),
 		Party: party,
 	}
 }

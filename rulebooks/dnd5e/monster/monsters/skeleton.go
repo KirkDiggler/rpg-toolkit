@@ -5,7 +5,6 @@ package monsters
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -45,10 +44,13 @@ func NewSkeleton(id string) *monster.Monster {
 	m.SetSpeed(monster.SpeedData{Walk: 30})
 
 	// Add vulnerability to bludgeoning damage (D&D 5e SRD)
-	m.AddTraitData(conditions.MustVulnerabilityJSON(id, damage.Bludgeoning))
+	m.AddStatus(vulnerability(damage.Bludgeoning))
 
 	// Add immunity to poison damage (D&D 5e SRD)
-	m.AddTraitData(conditions.MustImmunityJSON(id, damage.Poison))
+	m.AddStatus(immunity(damage.Poison))
+
+	// SRD 5.1: darkvision 60 ft.
+	m.AddStatus(darkvision(60))
 
 	return m
 }

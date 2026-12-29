@@ -242,7 +242,7 @@ func (s *EquipmentSlotsTestSuite) TestCharacter_UnequipItem() {
 		},
 	}
 
-	s.Require().NoError(char.UnequipItem(SlotArmor))
+	char.UnequipItem(SlotArmor)
 
 	_, exists := char.equipmentSlots[SlotArmor]
 	s.Assert().False(exists)

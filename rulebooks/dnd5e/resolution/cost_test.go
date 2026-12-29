@@ -11,20 +11,16 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/core/chain"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
@@ -153,7 +149,7 @@ func (s *CostTestSuite) world() encounter.EncounterData {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors: encounter.Actors{
 				Striker:   noAttacksExpected{},
@@ -227,7 +223,7 @@ func (s *CostTestSuite) swing(
 		Roller:     roller,
 	})}
 
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: hero}, {Monster: monsters.NewWolf(wolfID).ToData()}},
 		Machine:      machine,
@@ -238,7 +234,7 @@ func (s *CostTestSuite) swing(
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -254,7 +250,7 @@ func (s *CostTestSuite) swing(
 // ErrNoMachine's own doc blesses the form ("distinct from a machine that
 // finishes immediately, which is legal").
 func (s *CostTestSuite) declare(hero *character.Data, cost *Cost) (*Output, error) {
-	return Resolve(s.ctx, &Input{
+	return Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: hero}, {Monster: monsters.NewWolf(wolfID).ToData()}},
 		Machine:      &captureMachine{},
@@ -265,7 +261,7 @@ func (s *CostTestSuite) declare(hero *character.Data, cost *Cost) (*Output, erro
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -292,7 +288,7 @@ func (s *CostTestSuite) TestStartFailurePaysNothing() {
 	hero := s.hero(s.economy(1, bankedAttacks))
 	machine := &failingPreflightMachine{}
 
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: hero}, {Monster: monsters.NewWolf(wolfID).ToData()}},
 		Machine:      machine,
@@ -303,7 +299,7 @@ func (s *CostTestSuite) TestStartFailurePaysNothing() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -345,53 +341,9 @@ func (s *CostTestSuite) TestAnActorWhoCannotPayPreflightsButNeverExecutes() {
 	s.Require().Contains(err.Error(), string(combat.CapacityAttack), "and what they were short of")
 }
 
-// Effective AC is an event-backed read for characters, so it belongs to
-// execution rather than pure preflight. A strike the actor cannot afford must
-// therefore reach neither that chain nor its dice.
-func (s *CostTestSuite) TestAnUnaffordableStrikePublishesNoACChain() {
-	bus := events.NewEventBus()
-	acFolds := 0
-	_, err := combat.ACChain.On(bus).SubscribeWithChain(s.ctx,
-		func(_ context.Context, _ *combat.ACChainEvent,
-			c chain.Chain[*combat.ACChainEvent],
-		) (chain.Chain[*combat.ACChainEvent], error) {
-			acFolds++
-			return c, nil
-		})
-	s.Require().NoError(err)
-
-	hero := s.hero(s.economy(1, 0))
-	wolf := monsters.NewWolf(wolfID).ToData()
-	roller := &countingRoller{}
-	out, err := resolveOn(s.ctx, &Input{
-		World:        s.world(),
-		Participants: []Participant{{Character: hero}, {Monster: wolf}},
-		Machine: NewStrike(&StrikeInput{
-			AttackerID: wolfID, TargetID: heroID, Definition: wolf.Actions[0], Roller: roller,
-		}),
-		Cost: &Cost{PayerID: heroID, Profile: s.strikeCost(hero), Turn: s.thisTurn()},
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Driver:        passDriver{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Roller:        dice.NewRoller(),
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Actors:        Actors,
-		},
-	}, newSurface(bus))
-
-	s.Require().ErrorIs(err, ErrCannotPay)
-	s.Require().Nil(out)
-	s.Zero(acFolds, "payment refusal happens before the character publishes its AC chain")
-	s.Zero(roller.rolls, "payment refusal also happens before attack dice")
-}
-
-// A recurring on-hit gate is structurally valid shared data, but resolution
-// cannot execute it yet. Strike must reject that limitation during its own
-// Start, before the door spends or any attack phase can mutate a participant.
+// A recurring on-hit save is refused by the declaration (an on-hit save is
+// made once). Strike must refuse it during its own Start, before the door
+// spends or any attack phase can mutate a participant.
 func (s *CostTestSuite) TestARecurringOnHitGateFailsBeforePaymentDiceOrMutation() {
 	hero := s.hero(s.economy(1, bankedAttacks))
 	definition, err := character.AssembleAttack(s.load(hero), &character.AssembleAttackInput{
@@ -401,10 +353,8 @@ func (s *CostTestSuite) TestARecurringOnHitGateFailsBeforePaymentDiceOrMutation(
 
 	gate := saves.NewSaveGate(abilities.STR, 11)
 	gate.Recurrence = saves.RecurrenceEndOfTurn
-	definition.Attack.OnHit = append(definition.Attack.OnHit, combatActions.ConditionApplication{
-		Ref:  *refs.Conditions.Prone(),
-		Save: gate,
-	})
+	definition.Attack.OnHitStatuses = append(definition.Attack.OnHitStatuses, combatActions.StatusGiving{ID: "prone"})
+	definition.Attack.OnHitSave = gate
 
 	roller := &actionRoller{singles: []int{15}, damage: [][]int{{4}}}
 	machine := NewStrike(&StrikeInput{
@@ -422,7 +372,7 @@ func (s *CostTestSuite) TestARecurringOnHitGateFailsBeforePaymentDiceOrMutation(
 	}
 
 	wolf := monsters.NewWolf(wolfID).ToData()
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: hero}, {Monster: wolf}},
 		Machine:      machine,
@@ -434,40 +384,30 @@ func (s *CostTestSuite) TestARecurringOnHitGateFailsBeforePaymentDiceOrMutation(
 			Sight:         everyoneSeesTheWholeMap{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
 	})
 
-	s.Require().ErrorIs(err, ErrRecurrenceUnsupported)
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.Require().ErrorContains(err, "must be made once")
 	s.Require().Nil(out)
 	s.Zero(roller.calls, "outer strike preflight refuses before attack or damage dice")
 	s.Zero(applyDamageCalls, "outer strike preflight refuses before target application")
 
-	s.Require().NotNil(machine.cast)
-	loadedHero, ok := machine.cast.Character(heroID)
-	s.Require().True(ok)
-	s.Equal(bankedAttacks, loadedHero.CapacityLeft(combat.CapacityAttack),
-		"outer strike preflight refuses before payment")
-	loadedWolf, ok := machine.cast.Monster(wolfID)
-	s.Require().True(ok)
-	s.Equal(wolf.HitPoints, loadedWolf.ToData().HitPoints,
-		"outer strike preflight leaves the target unchanged")
+	s.Nil(machine.cast, "refused by the declaration before the cast is even loaded: nothing paid, nothing touched")
 }
 
-// HALF OF A RIDER MEANS NOTHING, and the refusal lands at the DECLARATION
+// HALF OF A STATUS MEANS NOTHING, and the refusal lands at the DECLARATION
 // rather than at this module's gate check.
 //
-// An on-hit rider IS a condition: a save that "halves" it would have to produce
-// a smaller prone, which is not a thing. ConditionApplication.Validate refuses
-// that combination, and Strike.Start runs Definition.Validate before it ever
-// reaches its own per-rider gate check — so a Half rider cannot get that far,
-// even when the machine is built directly as this does, skipping the door.
-//
-// That is why this asserts the declaration's reason and not ErrBadGate. The
-// gate check below it is still reached by gates content DOES admit, which
-// TestARecurringOnHitGateFailsBeforePaymentDiceOrMutation pins.
+// An on-hit save gates statuses: a save that "halves" one would have to give
+// a smaller prone, which is not a thing. The attack's declaration refuses
+// that combination, and Strike.Start runs Definition.Validate first — so a
+// Half save cannot get further, even when the machine is built directly as
+// this does, skipping the door. That is why this asserts the declaration's
+// reason.
 func (s *CostTestSuite) TestAHalfOnHitRiderFailsBeforePaymentDiceOrMutation() {
 	hero := s.hero(s.economy(1, bankedAttacks))
 	definition, err := character.AssembleAttack(s.load(hero), &character.AssembleAttackInput{
@@ -477,10 +417,8 @@ func (s *CostTestSuite) TestAHalfOnHitRiderFailsBeforePaymentDiceOrMutation() {
 
 	gate := saves.NewSaveGate(abilities.STR, 11)
 	gate.OnSuccess = saves.Half
-	definition.Attack.OnHit = append(definition.Attack.OnHit, combatActions.ConditionApplication{
-		Ref:  *refs.Conditions.Prone(),
-		Save: gate,
-	})
+	definition.Attack.OnHitStatuses = append(definition.Attack.OnHitStatuses, combatActions.StatusGiving{ID: "prone"})
+	definition.Attack.OnHitSave = gate
 
 	roller := &actionRoller{singles: []int{15}, damage: [][]int{{4}}}
 	machine := NewStrike(&StrikeInput{
@@ -491,7 +429,7 @@ func (s *CostTestSuite) TestAHalfOnHitRiderFailsBeforePaymentDiceOrMutation() {
 	})
 
 	wolf := monsters.NewWolf(wolfID).ToData()
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: hero}, {Monster: wolf}},
 		Machine:      machine,
@@ -503,14 +441,14 @@ func (s *CostTestSuite) TestAHalfOnHitRiderFailsBeforePaymentDiceOrMutation() {
 			Sight:         everyoneSeesTheWholeMap{},
 			Roller:        dice.NewRoller(),
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Actors:        Actors,
 		},
 	})
 
 	s.Require().ErrorIs(err, ErrBadAction)
-	s.Require().Contains(err.Error(), "must negate the condition on success",
+	s.Require().Contains(err.Error(), "must negate the statuses on success",
 		"and the reason names what half had nothing to halve")
 	s.Require().Nil(out)
 	s.Zero(roller.calls, "the preflight refuses before attack or damage dice")
@@ -723,7 +661,7 @@ func (s *CostTestSuite) TestACostKeyedToACurrencyNoLedgerHoldsIsRefused() {
 func (s *CostTestSuite) TestAMalformedCostIsRefusedBeforeTheWorldIsLoaded() {
 	hero := s.hero(s.economy(1, bankedAttacks))
 
-	out, err := Resolve(s.ctx, &Input{
+	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        encounter.EncounterData{},
 		Participants: []Participant{{Character: hero}},
 		Machine:      &captureMachine{},
@@ -734,7 +672,7 @@ func (s *CostTestSuite) TestAMalformedCostIsRefusedBeforeTheWorldIsLoaded() {
 			Participation: everyoneParticipates{},
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
+			HeldStatuses:  noHandsAreObserved{},
 			Sheets:        noSheetsAsked{},
 			Roller:        dice.NewRoller(),
 			Actors:        Actors,
@@ -812,61 +750,4 @@ func (s *CostTestSuite) TestACostWithNoProfileRefreshesAndChargesNothing() {
 	refreshed := out.DirtyCharacters[0].ActionEconomy
 	s.Require().Equal(nextTurn, refreshed.TurnNumber)
 	s.Require().Equal(1, refreshed.ActionsRemaining, "refilled, and nothing taken back out")
-}
-
-// raging is a condition that subscribes on attach and can react afterwards,
-// which is what makes it a probe for whether anything survived.
-func (s *CostTestSuite) raging() json.RawMessage {
-	raw, err := ragingForTest(s.T(), heroID).ToJSON()
-	s.Require().NoError(err)
-
-	return raw
-}
-
-// R5 holds on the refusal path too: the payment is refused AFTER every sheet
-// attached, so every subscription those attachments granted has to come back
-// off. The hero's Raging joins the saving-throw chain on the way in, and after
-// the refusal that chain answers nobody.
-//
-// Asserted on the bus rather than on the teardown call, so the pin survives a
-// change to which mechanism does the work — the same shape
-// TestAFailedResolutionLeavesNothingOnTheBus uses for the attach path.
-func (s *CostTestSuite) TestARefusedPaymentLeavesNothingOnTheBus() {
-	inner := events.NewEventBus()
-
-	hero := s.hero(s.economy(1, 0))
-	hero.Conditions = []json.RawMessage{s.raging()}
-
-	out, err := resolveOn(s.ctx, &Input{
-		World:        s.world(),
-		Participants: []Participant{{Character: hero}, {Monster: monsters.NewWolf(wolfID).ToData()}},
-		Machine:      &captureMachine{},
-		Cost:         &Cost{PayerID: heroID, Profile: s.strikeCost(hero), Turn: s.thisTurn()},
-		Capabilities: encounter.Capabilities{
-			Initiative:    orderAsGiven{},
-			Driver:        passDriver{},
-			Participation: everyoneParticipates{},
-			Sight:         everyoneSeesTheWholeMap{},
-			Equipment:     noHandsAreObserved{},
-			Conditions:    noHandsAreObserved{},
-			Sheets:        noSheetsAsked{},
-			Roller:        dice.NewRoller(),
-			Actors:        Actors,
-		},
-	}, newSurface(inner))
-
-	s.Require().ErrorIs(err, ErrCannotPay)
-	s.Require().Nil(out)
-
-	event := &dnd5eEvents.SavingThrowChainEvent{SaverID: heroID, Ability: abilities.STR, DC: saveDifficulty}
-	chain := events.NewStagedChain[*dnd5eEvents.SavingThrowChainEvent](combat.ModifierStages)
-
-	modified, err := dnd5eEvents.SavingThrowChain.On(inner).PublishWithChain(s.ctx, event, chain)
-	s.Require().NoError(err)
-
-	folded, err := modified.Execute(s.ctx, event)
-	s.Require().NoError(err)
-
-	s.Require().False(folded.HasAdvantage(),
-		"the hero's Raging attached before the refusal and does not answer this chain")
 }

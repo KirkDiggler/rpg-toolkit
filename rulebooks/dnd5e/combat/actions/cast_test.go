@@ -16,7 +16,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/healing"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
@@ -46,7 +45,7 @@ func (s *CastProfileSuite) TestStabilizationIsAnInstantaneousTouchDelivery() {
 	}{
 		{"no consequence", func(p *actions.CastProfile) { p.Stabilize = false }},
 		{"ranged", func(p *actions.CastProfile) { p.Target = actions.CastTargetOneCreature }},
-		{"maintenance", func(p *actions.CastProfile) { p.Maintenance = maintenanceFixture() }},
+		{"concentration", func(p *actions.CastProfile) { p.Concentrating = &actions.StatusGiving{ID: "concentrating"} }},
 		{"save", func(p *actions.CastProfile) { p.Save = &saves.SaveGate{} }},
 		{"healing", func(p *actions.CastProfile) { p.Healing = &healing.Declaration{} }},
 		{"condition", func(p *actions.CastProfile) { p.Effects = []actions.CastEffect{{}} }},
@@ -116,11 +115,7 @@ func (s *CastProfileSuite) TestHealingProfileSupportsOneRangedRecipientOnly() {
 	s.NoError(legacy.Validate(), "absence remains unclassified, not a fabricated casting time")
 }
 
-func conditionRef(id string) core.Ref {
-	return core.Ref{Module: "dnd5e", Type: "conditions", ID: id}
-}
-
-// gatelessProfile is True Strike's shape: a named creature, one condition on
+// gatelessProfile is True Strike's shape: a named creature, one status on
 // the caster, no roll anywhere.
 func gatelessProfile() actions.CastProfile {
 	return actions.CastProfile{
@@ -129,9 +124,9 @@ func gatelessProfile() actions.CastProfile {
 		MinTargets: 1,
 		MaxTargets: 1,
 		Effects: []actions.CastEffect{{
-			Recipient:      actions.CastRecipientCaster,
-			Ref:            conditionRef("true_strike"),
-			CounterpartKey: "target_id",
+			Recipient:       actions.CastRecipientCaster,
+			Status:          &actions.StatusGiving{ID: "true_strike", With: map[string]any{"turn_ends": 1}},
+			CounterpartHole: "target",
 		}},
 	}
 }
@@ -146,9 +141,8 @@ func gatedProfile() actions.CastProfile {
 		Save:       saves.NewSaveGate(abilities.WIS, 13),
 		Damage:     []damage.Damage{{Dice: "1d4", Type: damage.Psychic}},
 		Effects: []actions.CastEffect{{
-			Recipient:      actions.CastRecipientTarget,
-			Ref:            conditionRef("vicious_mockery"),
-			CounterpartKey: "source_id",
+			Recipient: actions.CastRecipientTarget,
+			Status:    &actions.StatusGiving{ID: "vicious_mockery", With: map[string]any{"turn_ends": 1}},
 		}},
 	}
 }
@@ -216,52 +210,6 @@ func (s *CastProfileSuite) TestCloningACastProfileCopiesItsDamageIfInjured() {
 
 	s.Equal("1d12", profile.DamageIfInjured[0].Dice, "a clone that aliased the pool would rewrite the original")
 	s.Empty(profile.DamageIfInjured[0].Properties)
-}
-
-func (s *CastProfileSuite) TestAConcentrationCastValidates() {
-	profile := gatelessProfile()
-	profile.Maintenance = maintenanceFixture()
-	s.Require().NoError(profile.Validate())
-	s.Empty(gatelessProfile().Maintenance)
-}
-
-func (s *CastProfileSuite) TestItRefusesADurationThatEndsBeforeItBegins() {
-	profile := gatelessProfile()
-	profile.Maintenance = maintenanceFixture()
-	profile.Maintenance[1].Params = json.RawMessage(`{"turn_ends":0}`)
-	s.Require().ErrorContains(profile.Validate(), "positive turn_ends")
-}
-
-func (s *CastProfileSuite) TestCloningACastProfileCopiesItsMaintenance() {
-	profile := gatelessProfile()
-	profile.Maintenance = maintenanceFixture()
-	clone := profile.Clone()
-	clone.Maintenance[1].Params[0] = '!'
-	clone.Maintenance[0].Key = "changed"
-	s.Require().NoError(profile.Validate())
-	out, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: profile.Maintenance})
-	s.Require().NoError(err)
-	s.True(out.Concentration)
-	s.Require().NotNil(out.Duration)
-	s.Equal(10, out.Duration.TurnEnds)
-	s.True(out.Duration.SkipFirstTurnEnd)
-	s.Equal("hold", profile.Maintenance[0].Key)
-}
-
-func (s *CastProfileSuite) TestConcentrationSkipFirstTurnEndRoundTrips() {
-	profile := gatelessProfile()
-	profile.Maintenance = maintenanceFixture()
-	raw, err := json.Marshal(profile)
-	s.Require().NoError(err)
-	var back actions.CastProfile
-	s.Require().NoError(json.Unmarshal(raw, &back))
-	s.Require().NoError(back.Validate())
-	out, err := effects.DescribeMaintenance(&effects.DescribeMaintenanceInput{Parts: back.Maintenance})
-	s.Require().NoError(err)
-	s.True(out.Concentration)
-	s.Require().NotNil(out.Duration)
-	s.True(out.Duration.SkipFirstTurnEnd)
-	s.Equal(10, out.Duration.TurnEnds)
 }
 
 // TestHalfIsPermittedForADamageOnlyGate — half arrived with Dissonant
@@ -338,10 +286,10 @@ func (s *CastProfileSuite) TestItRefusesWhatItCannotResolve() {
 		s.Require().ErrorContains(profile.Validate(), "attack ability modifier")
 	})
 
-	s.Run("an effect that is not a condition", func() {
+	s.Run("an effect that gives no status", func() {
 		profile := gatelessProfile()
-		profile.Effects[0].Ref = core.Ref{Module: "dnd5e", Type: "spells", ID: "true-strike"}
-		s.Require().ErrorContains(profile.Validate(), "dnd5e:conditions")
+		profile.Effects[0].Status = nil
+		s.Require().ErrorContains(profile.Validate(), "effect gives no status")
 	})
 
 	s.Run("an unknown recipient", func() {
@@ -367,42 +315,6 @@ func (s *CastProfileSuite) TestItRefusesWhatItCannotResolve() {
 		s.Require().ErrorContains(profile.Validate(), "no counterpart to bind")
 	})
 
-	s.Run("a save DC key that collides with the counterpart key", func() {
-		profile := gatelessProfile()
-		profile.Effects[0].SaveDCKey = profile.Effects[0].CounterpartKey
-		s.Require().ErrorContains(profile.Validate(), "one binding would overwrite the other")
-	})
-
-	s.Run("a save DC key that collides with the option key", func() {
-		profile := commandProfile()
-		profile.Effects[0].SaveDCKey = profile.Effects[0].OptionKey
-		s.Require().ErrorContains(profile.Validate(), "one binding would overwrite the other")
-	})
-
-	s.Run("a counterpart key that collides with the option key", func() {
-		profile := commandProfile()
-		profile.Effects[0].CounterpartKey = "word"
-		profile.Effects[0].OptionKey = "word"
-		s.Require().ErrorContains(profile.Validate(), "one binding would overwrite the other")
-	})
-}
-
-// TestASaveDCKeyValidatesAndClones — an effect that keeps the caster's DC is an
-// ordinary effect with one more binding, on any target rule, self included:
-// unlike the counterpart, the caster's DC always exists.
-func (s *CastProfileSuite) TestASaveDCKeyValidatesAndClones() {
-	profile := gatelessProfile()
-	profile.Effects[0].SaveDCKey = "save_dc"
-	s.Require().NoError(profile.Validate())
-
-	self := gatelessProfile()
-	self.Target = actions.CastTargetSelf
-	self.MinTargets, self.MaxTargets = 0, 0
-	self.Effects[0].CounterpartKey = ""
-	self.Effects[0].SaveDCKey = "save_dc"
-	s.Require().NoError(self.Validate())
-
-	s.Equal("save_dc", profile.Clone().Effects[0].SaveDCKey)
 }
 
 func (s *CastProfileSuite) TestLevelOneCastPriceRefusalPreservesActionAndPoolAtomically() {
@@ -481,7 +393,6 @@ func (s *CastProfileSuite) TestAnInvalidCastProfileFailsTheDefinition() {
 
 func (s *CastProfileSuite) TestCloningACastDefinitionAliasesNothing() {
 	profile := gatedProfile()
-	profile.Effects[0].Parameters = json.RawMessage(`{"note":"original"}`)
 	original := actions.Definition{
 		Ref:  core.Ref{Module: "dnd5e", Type: "spells", ID: "vicious-mockery"},
 		Name: "Vicious Mockery",
@@ -493,21 +404,21 @@ func (s *CastProfileSuite) TestCloningACastDefinitionAliasesNothing() {
 	s.Require().NotSame(original.Cast, clone.Cast)
 	clone.Cast.RangeFeet = 5
 	clone.Cast.Damage[0].Dice = "9d9"
-	clone.Cast.Effects[0].Ref.ID = "rewritten"
-	clone.Cast.Effects[0].Parameters[2] = 'X'
+	clone.Cast.Effects[0].Status.ID = "rewritten"
+	clone.Cast.Effects[0].Status.With["turn_ends"] = 9
 	clone.Cast.Save.Abilities[0] = abilities.STR
 
 	s.Equal(60, original.Cast.RangeFeet)
 	s.Equal("1d4", original.Cast.Damage[0].Dice)
-	s.Equal("vicious_mockery", original.Cast.Effects[0].Ref.ID)
-	s.JSONEq(`{"note":"original"}`, string(original.Cast.Effects[0].Parameters))
+	s.Equal("vicious_mockery", original.Cast.Effects[0].Status.ID)
+	s.Equal(1, original.Cast.Effects[0].Status.With["turn_ends"])
 	s.Equal(abilities.WIS, original.Cast.Save.Abilities[0])
 }
 
 func ptr(profile actions.CastProfile) *actions.CastProfile { return &profile }
 
-// commandProfile is Command's shape: a gate, a menu, and one condition whose
-// parameters are filled from the word the caster chose.
+// commandProfile is Command's shape: a gate, a menu, and one status whose
+// With is filled from the word the caster chose.
 func commandProfile() actions.CastProfile {
 	return actions.CastProfile{
 		RangeFeet:  60,
@@ -520,10 +431,11 @@ func commandProfile() actions.CastProfile {
 			{ID: "flee", Label: "Flee"},
 		},
 		Effects: []actions.CastEffect{{
-			Recipient:      actions.CastRecipientTarget,
-			Ref:            conditionRef("commanded"),
-			CounterpartKey: "caster_id",
-			OptionKey:      "word",
+			Recipient: actions.CastRecipientTarget,
+			Status:    &actions.StatusGiving{ID: "commanded", With: map[string]any{"turn_ends": 1}},
+			WithByOption: map[string]map[string]any{
+				"approach": {"word": "approach"}, "flee": {"word": "flee"},
+			},
 		}},
 	}
 }
@@ -540,19 +452,19 @@ func (s *CastProfileSuite) TestACastWithAMenuValidates() {
 // the other, and each failure is silent rather than loud without this refusal.
 // A menu no effect reads is an affordance with nothing behind it: the client
 // would draw a picker and the choice would land nowhere. A key on a profile
-// with no menu is a parameter that can never be filled, so the condition would
-// be built with the field the content promised left empty.
+// with no menu is a hole that can never be filled, so the status would be
+// given with the number the content promised left empty.
 func (s *CastProfileSuite) TestTheMenuAndTheKeyAreBoundInBothDirections() {
 	s.Run("a menu nothing reads is refused", func() {
 		profile := commandProfile()
-		profile.Effects[0].OptionKey = ""
+		profile.Effects[0].WithByOption = nil
 		s.Require().ErrorContains(profile.Validate(), "no effect reads it")
 	})
 
 	s.Run("a key with no menu is refused", func() {
 		profile := commandProfile()
 		profile.Options = nil
-		s.Require().ErrorContains(profile.Validate(), "option key")
+		s.Require().ErrorContains(profile.Validate(), "reads options but the cast declares none")
 	})
 }
 

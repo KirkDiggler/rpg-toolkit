@@ -72,9 +72,9 @@ func TestWrittenGame_TheKitchenCompilesToTheExpectedGameAndATableWithNoStakeAndN
 	    "spot": {"onYourTurn": true, "asks": {"skill": "perception"}, "sets": "roll"}},
 	  "on": [
 	    {"moment": "steps_ended", "to": "everyone_in", "when": [{"score": "dishes", "reaches": 2}],
-	      "give": {"status": "quick-hands", "block": {"name": "Quick hands (placeholder)", "maintenance": [{"ends_on": "rest"}]}}},
+	      "give": {"status": "quick-hands"}},
 	    {"moment": "steps_ended", "to": "everyone_in", "when": [{"score": "dishes", "below": 2}],
-	      "give": {"status": "kitchen-disaster", "block": {"name": "Kitchen disaster (placeholder)", "maintenance": [{"ends_on": "rest"}]}}}]
+	      "give": {"status": "kitchen-disaster"}}]
 	}`
 	got, err := json.Marshal(writtenOf(t, table))
 	require.NoError(t, err)

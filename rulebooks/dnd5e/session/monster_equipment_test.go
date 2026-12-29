@@ -48,10 +48,11 @@ func (s *MonsterWeaponObservationSuite) launchWith(monsters ...dungeonspec.Monst
 func (s *MonsterWeaponObservationSuite) SetupSubTest() { s.SetupTest() }
 
 func (s *MonsterWeaponObservationSuite) manager() *session.Manager {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	characters := newFakeCharacters(armedFighter("fighter"))
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
 		Sessions: s.sessions, Encounters: s.encounters,
-		Characters: newFakeCharacters(armedFighter("fighter")),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 	return mgr
@@ -182,7 +183,7 @@ func (s *MonsterWeaponObservationSuite) TestCurrentReadKeepsSnapshotUntilARealRe
 }
 
 func (s *MonsterWeaponObservationSuite) TestRememberedWeaponDoesNotRevealOffscreenChangeEvenAfterRefresh() {
-	s.sessions, s.encounters = groundedSkeletonScene(s.T())
+	s.sessions, s.encounters, _ = groundedSkeletonScene(s.T())
 	s.mgr = s.manager()
 	s.replaceStoredWeapon(weapons.Shortbow)
 	_, err := s.mgr.Recheck(context.Background(), &session.RecheckInput{Session: "sess", Members: []string{"skeleton-1"}})

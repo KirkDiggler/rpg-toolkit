@@ -57,9 +57,11 @@ func backwardsWorld() scene {
 }
 
 func (s *AtlasMapSuite) SetupTest() {
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
-		Characters: testCharacters(),
+	characters := testCharacters()
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: newFakeEncounters(),
+		Characters: characters,
 	})
 	s.Require().NoError(err)
 
@@ -67,6 +69,7 @@ func (s *AtlasMapSuite) SetupTest() {
 	// coordinates a projection that dropped or duplicated a region could
 	// not produce by accident.
 	launchScene(s.T(), mgr, backwardsWorld())
+	lookAgainLive(s.T(), mgr, characters, sessions, "sess")
 	s.mgr = mgr
 }
 

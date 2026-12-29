@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ProjectCharacterInput is the one character a projection folds, on the way in.
@@ -22,6 +24,11 @@ type ProjectCharacterInput struct {
 	// Handing a live *character.Character across this boundary instead would be
 	// the caller holding the thing this entry exists to keep it from holding.
 	Character *character.Data
+
+	// Game is the game's statuses, built by the host's session: what every
+	// participant holds is loaded from it. REQUIRED: a call with none is
+	// refused ([ErrNoGame]).
+	Game *status.Game
 }
 
 // ProjectCharacterOutput is what the projection derived. All of it is data.
@@ -31,9 +38,11 @@ type ProjectCharacterInput struct {
 // caller a serialization affordance outside the keeper discipline, and a seam
 // holding one has stopped holding records and started holding sheets.
 type ProjectCharacterOutput struct {
-	// ArmorClass is the folded AC, carrying every contributor's component —
-	// the same breakdown an interaction folds, because it is folded the same
-	// way, on a bus with the same subscribers.
+	// ArmorClass is the AC, carrying every contributor's component — the same
+	// breakdown an interaction reads, because it is read the same way: for a
+	// sheet that holds statuses, the sheet's own with the statuses' answers
+	// ([Participants.armorClass]); for one that does not, folded on a bus
+	// with the same subscribers ([projectArmorClass]).
 	ArmorClass *combat.ACBreakdown
 
 	// Sheet is what the record reconstituted into, as numbers and strings.
@@ -56,6 +65,24 @@ type ProjectCharacterOutput struct {
 	// context it refuses for an unarmoured monk or barbarian
 	// ([gamectx.ErrNotInCast]), so a host reads it from here instead.
 	Equipment *character.EquipmentView
+
+	// Unavailable is every attack the sheet compiled but cannot swing as
+	// its statuses stand, left out of Actions with the reason, so one
+	// weapon's refusal does not refuse the sheet. Today only a conflict
+	// between statuses setting the swing ([status.ErrUseConflict]: two
+	// statuses offering different abilities or dice for one club, the
+	// player's choice with none made) lands here; any other refusal still refuses the
+	// projection whole. Empty when every attack projects.
+	Unavailable []ActionRefusal
+}
+
+// ActionRefusal is one attack a projection could not offer: the hand it is
+// swung from, the attack's ref, and why — the same error a strike with it
+// is refused with ([wieldedAttack]), its Error the player's words.
+type ActionRefusal struct {
+	Slot   character.InventorySlot
+	Action core.Ref
+	Reason error
 }
 
 // CharacterFacts is the static half of a character, read off the reconstituted
@@ -90,7 +117,8 @@ type CharacterFacts struct {
 // ever installed by the one door, and the door is in here — so when a
 // computation needs truth, the computation comes to resolution rather than the
 // truth being carried out to it. The caller this was written for is session's
-// Join, which held an attached sheet and called Character.EffectiveAC where it
+// Join, which held an attached sheet and called Character.EffectiveAC (since
+// retired) where it
 // stood: a fold outside resolution, reading whatever ambient context its caller
 // happened to have, which was none at all. This is the entry that lets such a
 // caller obey the law without being handed anything it should not hold.
@@ -127,8 +155,8 @@ type CharacterFacts struct {
 // is the tenant-admission rule about absent values doing what the author meant,
 // and it is why this does not install some empty room to keep a shape tidy — an
 // empty room would answer "you are nowhere, and there is nothing here", which
-// is a different and false statement. Nothing on the AC chain asks in any case:
-// Unarmored Defense and Fighting Style (Defense) both take their context as `_`.
+// is a different and false statement. Nothing answering the armor class asks
+// for the room in any case.
 //
 // This is NOT the defect rpg-toolkit#1090 named, and the difference is worth
 // stating precisely because that pin is still green over this code. #1090 was
@@ -153,7 +181,6 @@ func projectCharacterOn(
 	if in == nil {
 		return nil, ErrNilInput
 	}
-
 	// The same validation every participant gets, from the same function, for
 	// the same reason: a sheet with no ID cannot be read back out of the cast
 	// it was just put into.
@@ -168,7 +195,15 @@ func projectCharacterOn(
 		Roller:          refusingRoller{},
 		// DropUnreadable stays at its zero value: this entry's answer is
 		// written back by its callers, so it refuses what it cannot attach.
+		Game: in.Game,
 	})
+	if err == nil && cast.courier == nil {
+		// The local attach does not load held statuses from the game (only
+		// the interaction attach does), so the projection loads them here:
+		// a sheet's statuses load wherever its game is handed in. Once the
+		// local attach loads them itself this is skipped.
+		err = loadCourier(cast, in.Game)
+	}
 	if err != nil {
 		// Tear down whatever did attach before giving up, exactly as the
 		// interaction path does: a half-attached bus is garbage either way, and
@@ -196,12 +231,17 @@ func projectCharacterOn(
 		)
 	}
 
-	breakdown, foldErr := ch.EffectiveAC(ctx)
-	var equipment *character.EquipmentView
-	if foldErr == nil {
-		// Under the same installed truth, before teardown, for the reason
-		// ArmorClass is: the view's AC is a fold, and a fold needs the door.
-		equipment, foldErr = ch.EquipmentView(ctx)
+	breakdown, equipment, foldErr := projectArmorClass(cast, ch)
+
+	// Read off the SAME sheet the fold ran against, before it goes out of
+	// scope. A second load would be a second answer to the same question, and
+	// the two can disagree the moment anything about loading stops being pure.
+	// Each attack is shown as the sheet's statuses wield it, the way a strike
+	// swings it ([wieldedAttack]).
+	facts, actions, slots, factsErr := factsOf(ch)
+	var unavailable []ActionRefusal
+	if foldErr == nil && factsErr == nil {
+		actions, unavailable, factsErr = wieldAll(cast, ch.GetID(), actions, slots)
 	}
 
 	// Revoked on every exit whether or not the fold worked, because a
@@ -219,17 +259,32 @@ func projectCharacterOn(
 		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
 	}
 
-	// Read off the SAME sheet the fold ran against, before it goes out of
-	// scope. A second load would be a second answer to the same question, and
-	// the two can disagree the moment anything about loading stops being pure.
-	facts, actions, err := factsOf(ch)
-	if err != nil {
-		return nil, fmt.Errorf("resolution: project character %q: %w", one.ID(), err)
+	if factsErr != nil {
+		return nil, fmt.Errorf("resolution: project character %q: %w", one.ID(), factsErr)
 	}
 
 	return &ProjectCharacterOutput{
-		ArmorClass: breakdown, Sheet: facts, Actions: actions, Equipment: equipment,
+		ArmorClass: breakdown, Sheet: facts, Actions: actions, Equipment: equipment, Unavailable: unavailable,
 	}, nil
+}
+
+// projectArmorClass is ch's armor class and equipment view: the one
+// effective armor class. It is the courier's ([Participants.armorClass]):
+// the sheet's own ([character.Character.SheetAC]) with the statuses'
+// answers to the armor class question on top, and the equipment view's
+// total and note are that same breakdown's, so the two cannot disagree.
+//
+// Errors: what [Participants.armorClass] refuses.
+func projectArmorClass(cast *Participants, ch *character.Character) (*combat.ACBreakdown, *character.EquipmentView, error) {
+	breakdown, err := cast.armorClass(ch.GetID())
+	if err != nil {
+		return nil, nil, err
+	}
+	equipment := ch.EquipmentView()
+	// The view carries the sheet's own armor class; the one shown is the
+	// courier's.
+	equipment.ACTotal, equipment.ACNote = breakdown.Total, character.ACNote(breakdown)
+	return breakdown, equipment, nil
 }
 
 // factsOf reads a loaded sheet's static answers and compiles every attack it
@@ -248,12 +303,12 @@ func projectCharacterOn(
 // nobody can act with, and it is returned rather than flattened into "no
 // attack".
 //
-// Two offers for one swing are [ErrConflictingOffers]: the player owes a pick,
-// which is a different repair from a broken loadout. Anything else the
-// assembly refuses is [ErrBadAttack], the finer word for a weapon that will not
-// compile, where the coarser ErrBadParticipant would report the whole
-// character as corrupt.
-func factsOf(ch *character.Character) (CharacterFacts, []combatActions.Definition, error) {
+// Anything the assembly refuses is [ErrBadAttack], the finer word for a
+// weapon that will not compile, where the coarser ErrBadParticipant would
+// report the whole character as corrupt. Competing offers for one swing are
+// not the assembly's: the statuses answer them ([status.ErrUseConflict],
+// [wieldAll]).
+func factsOf(ch *character.Character) (CharacterFacts, []combatActions.Definition, []character.InventorySlot, error) {
 	facts := CharacterFacts{
 		ID:               ch.GetID(),
 		Name:             ch.GetName(),
@@ -273,16 +328,42 @@ func factsOf(ch *character.Character) (CharacterFacts, []combatActions.Definitio
 	for _, slot := range slots {
 		definition, err := character.AssembleAttack(ch, &character.AssembleAttackInput{Slot: slot})
 		if err != nil {
-			if errors.Is(err, character.ErrConflictingOffers) {
-				return facts, nil, fmt.Errorf("%w: %s: %w", ErrConflictingOffers, slot, err)
-			}
-
-			return facts, nil, fmt.Errorf("%w: %s: %v", ErrBadAttack, slot, err)
+			return facts, nil, nil, fmt.Errorf("%w: %s: %v", ErrBadAttack, slot, err)
 		}
 		actions = append(actions, definition)
 	}
 
-	return facts, actions, nil
+	return facts, actions, slots, nil
+}
+
+// wieldAll is each of actions (swung from the slot at its index) as the
+// sheet's statuses wield it ([wieldedAttack]), the way a strike swings it.
+// An attack whose statuses conflict over the swing ([status.ErrUseConflict])
+// is left out and returned refused, with that error; the rest are kept.
+//
+// Errors: any other refusal [wieldedAttack] makes.
+func wieldAll(
+	cast *Participants, wielder string, actions []combatActions.Definition, slots []character.InventorySlot,
+) ([]combatActions.Definition, []ActionRefusal, error) {
+	kept := make([]combatActions.Definition, 0, len(actions))
+	var refused []ActionRefusal
+	for i, action := range actions {
+		if action.Attack == nil {
+			kept = append(kept, action)
+			continue
+		}
+		attack, err := wieldedAttack(cast, wielder, action)
+		if errors.Is(err, status.ErrUseConflict) {
+			refused = append(refused, ActionRefusal{Slot: slots[i], Action: action.Ref, Reason: err})
+			continue
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		action.Attack = attack
+		kept = append(kept, action)
+	}
+	return kept, refused, nil
 }
 
 // refusingRoller is the roller handed to attachAll on a path where nothing may

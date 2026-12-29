@@ -71,12 +71,12 @@ func (s *GrantTestSuite) TestGetGrants_Rogue_Level1SneakAttack() {
 
 	level1 := grants[0]
 
-	// Sneak Attack condition
-	s.Require().Len(level1.Conditions, 1, "Rogue should have 1 condition at level 1")
+	// Sneak Attack status
+	s.Require().Len(level1.Statuses, 1, "Rogue should have 1 status at level 1")
 
-	sneakAttack := level1.Conditions[0]
-	s.Equal(refs.Conditions.SneakAttack().String(), sneakAttack.Ref,
-		"Rogue should have sneak attack condition")
+	sneakAttack := level1.Statuses[0]
+	s.Equal(refs.Statuses.SneakAttack().ID, sneakAttack.ID,
+		"Rogue should have the sneak attack status")
 }
 
 func (s *GrantTestSuite) TestGetGrants_Rogue_Level1ThievesCant() {
@@ -108,25 +108,17 @@ func (s *GrantTestSuite) TestGetGrants_Rogue_Level1Equipment() {
 		"Rogue should have thieves' tools")
 }
 
-func (s *GrantTestSuite) TestGetGrants_Rogue_EndToEndConditionCreation() {
-	// End-to-end test: verify that we can get grants and create conditions from them
-	// This simulates what the game server would do when compiling a character
-
+func (s *GrantTestSuite) TestGetGrants_Rogue_SneakAttackGrantCarriesNoLevel() {
 	grants := GetGrants(Rogue)
 	s.Require().NotNil(grants)
 	s.Require().Len(grants, 1)
 
 	level1 := grants[0]
-	s.Require().Len(level1.Conditions, 1)
+	s.Require().Len(level1.Statuses, 1)
 
-	// Verify the condition ref can be parsed
-	condRef := level1.Conditions[0]
-	s.NotEmpty(condRef.Ref, "Condition ref should not be empty")
-	s.Empty(condRef.Config, "Sneak Attack's grant carries no level: the dice are read from the rogue's level at each attack")
-
-	// The full flow would call conditions.CreateFromRef with these values
-	// That's tested in conditions/factory_test.go - this test verifies the data is correct
-	s.Equal("dnd5e:conditions:sneak_attack", condRef.Ref)
+	given := level1.Statuses[0]
+	s.Equal("sneak_attack", given.ID)
+	s.Empty(given.With, "Sneak Attack's grant carries no level: the dice are read from the rogue's level at each attack")
 }
 
 // =============================================================================
@@ -211,15 +203,15 @@ func (s *GrantTestSuite) TestGetGrants_Fighter_Level1SecondWind() {
 	s.NotEmpty(secondWind.Config, "Second Wind should have config")
 }
 
-func (s *GrantTestSuite) TestGetGrants_Fighter_NoConditionsAtLevel1() {
+func (s *GrantTestSuite) TestGetGrants_Fighter_NoStatusesAtLevel1() {
 	grants := GetGrants(Fighter)
 	s.Require().NotNil(grants)
 
 	level1 := s.grantAtLevel(grants, 1)
 
-	// Fighter has no conditions at level 1 (Fighting Style is a choice, not a grant)
-	s.Empty(level1.Conditions,
-		"Fighter should have no conditions at level 1 (Fighting Style is a choice)")
+	// Fighter is granted no status at level 1 (Fighting Style is a choice, not a grant)
+	s.Empty(level1.Statuses,
+		"Fighter should have no statuses at level 1 (Fighting Style is a choice)")
 }
 
 // =============================================================================
@@ -291,14 +283,14 @@ func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1UnarmoredDefense() {
 
 	level1 := grants[0]
 
-	// Unarmored Defense condition (PHB p.48)
-	s.Require().Len(level1.Conditions, 1, "Barbarian should have 1 condition at level 1")
+	// Unarmored Defense status (PHB p.48)
+	s.Require().Len(level1.Statuses, 1, "Barbarian should have 1 status at level 1")
 
-	unarmoredDefense := level1.Conditions[0]
-	s.Equal(refs.Conditions.UnarmoredDefense().String(), unarmoredDefense.Ref,
-		"Barbarian should have Unarmored Defense condition")
-	s.Contains(string(unarmoredDefense.Config), "barbarian",
-		"Unarmored Defense should be configured for barbarian variant (CON-based)")
+	unarmoredDefense := level1.Statuses[0]
+	s.Equal(refs.Statuses.UnarmoredDefense().ID, unarmoredDefense.ID,
+		"Barbarian should have the Unarmored Defense status")
+	s.Equal("con_mod", unarmoredDefense.With["mod"],
+		"Unarmored Defense should be given for the barbarian variant (CON-based)")
 }
 
 func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1Equipment() {
@@ -358,22 +350,18 @@ func (s *GrantTestSuite) TestGetGrants_Monk_Level1UnarmoredDefense() {
 
 	level1 := grants[0]
 
-	// Unarmored Defense condition - monk variant uses WIS (PHB p.78)
-	s.Require().GreaterOrEqual(len(level1.Conditions), 1,
-		"Monk should have at least Unarmored Defense condition")
-
-	// Find Unarmored Defense in conditions
-	var unarmoredDefense *ConditionRef
-	for i := range level1.Conditions {
-		if level1.Conditions[i].Ref == refs.Conditions.UnarmoredDefense().String() {
-			unarmoredDefense = &level1.Conditions[i]
+	// Unarmored Defense status - monk variant uses WIS (PHB p.78)
+	var unarmoredDefense *StatusRef
+	for i := range level1.Statuses {
+		if level1.Statuses[i].ID == refs.Statuses.UnarmoredDefense().ID {
+			unarmoredDefense = &level1.Statuses[i]
 			break
 		}
 	}
 	s.Require().NotNil(unarmoredDefense,
-		"Monk should have Unarmored Defense condition")
-	s.Contains(string(unarmoredDefense.Config), "monk",
-		"Unarmored Defense should be configured for monk variant (WIS-based)")
+		"Monk should have the Unarmored Defense status")
+	s.Equal("wis_mod", unarmoredDefense.With["mod"],
+		"Unarmored Defense should be given for the monk variant (WIS-based)")
 }
 
 func (s *GrantTestSuite) TestGetGrants_Monk_Level1MartialArts() {
@@ -383,18 +371,17 @@ func (s *GrantTestSuite) TestGetGrants_Monk_Level1MartialArts() {
 
 	level1 := grants[0]
 
-	// Martial Arts condition (PHB p.78)
-	// Find Martial Arts in conditions
-	var martialArts *ConditionRef
-	for i := range level1.Conditions {
-		if level1.Conditions[i].Ref == refs.Conditions.MartialArts().String() {
-			martialArts = &level1.Conditions[i]
+	// Martial Arts status (PHB p.78)
+	var martialArts *StatusRef
+	for i := range level1.Statuses {
+		if level1.Statuses[i].ID == refs.Statuses.MartialArts().ID {
+			martialArts = &level1.Statuses[i]
 			break
 		}
 	}
 	s.Require().NotNil(martialArts,
-		"Monk should have Martial Arts condition")
-	s.Empty(martialArts.Config,
+		"Monk should have the Martial Arts status")
+	s.Empty(martialArts.With,
 		"Martial Arts' grant carries no monk level: the die is read from the sheet at each swing")
 }
 
@@ -435,7 +422,7 @@ func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_FighterTwoIsActionSurgeAlone
 		"level 2 adds Action Surge and nothing else")
 	s.Empty(gained[0].ArmorProficiencies, "and re-grants no proficiency it already has")
 	s.Empty(gained[0].WeaponProficiencies)
-	s.Empty(gained[0].Conditions)
+	s.Empty(gained[0].Statuses)
 	s.Empty(gained[0].Equipment)
 }
 

@@ -60,7 +60,7 @@ func (s *DashSuite) hallDriven(
 		Capabilities: turntest.Wrap(encounter.Capabilities{
 			Sight:         everyoneSeesTheWholeMap{},
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        dashSheets,
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},

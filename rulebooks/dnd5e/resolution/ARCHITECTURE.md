@@ -27,9 +27,11 @@ flowchart TB
     subgraph RULES["Executable rules"]
         SEQ["Sequence\nordered steps · per-step disadvantage · stop rule"]
         STRIKE["Strike\nrange · attack · damage"]
-        CONTEST["Contest\nsave-gated condition"]
-        CONDITIONS["condition registry + behavior\nown subscriptions/lifecycle"]
+        CONTEST["Contest\nsave-gated statuses"]
+        COURIER["courier\nheld statuses hear, answer, give, end"]
     end
+
+    GAME["status.Game\nthe host's statuses, compiled"]
 
     MON --> DEF
     CHAR --> DEF
@@ -38,9 +40,10 @@ flowchart TB
     NEW -->|Attack arm| STRIKE
     NEW -->|Sequence arm| SEQ
     SEQ -->|Request per step| STRIKE
-    STRIKE -->|ordered application| CONTEST
-    STRIKE --> CONDITIONS
-    CONTEST --> CONDITIONS
+    STRIKE -->|on-hit save| CONTEST
+    STRIKE --> COURIER
+    CONTEST --> COURIER
+    GAME --> COURIER
 ```
 
 ## Ownership
@@ -56,7 +59,7 @@ flowchart TB
 | delivery/range, attack roll, ordered damage | Strike |
 | step order, per-step modifiers, when a script stops | Sequence |
 | save request | Contest / Save |
-| executable effect and lifecycle | condition implementation |
+| executable effect and lifecycle | the held status as the game compiles it (`status.Game`); the courier carries its steps |
 | action economy policy | caller/session projects `Definition.Cost` into `Input.Cost`; resolution charges only that supplied runtime cost |
 
 `NewAction` consumes the definition's typed profile but does not infer who pays
@@ -77,7 +80,7 @@ melee/ranged union in feet. Optional ability and weapon fields are static
 evidence; precomputed monster stat blocks may omit them honestly.
 
 Damage is ADR-0041's ordered pool collection. A profile may omit damage only
-when it declares at least one meaningful on-hit condition.
+when it declares at least one on-hit status.
 
 ## Sequence profile
 
@@ -94,16 +97,16 @@ actor does not carry, or naming another sequence, is refused there, while
 The machine owns three things and no rules: **order**, **per-step modifiers**,
 and **the stop rule**. Every blow is the existing Strike, reached through
 `Request` exactly as a cast reaches a contest per target, so reach, the attack
-chain, criticals, damage, on-hit riders and Sanctuary are unchanged and
+roll, criticals, damage, on-hit statuses and Sanctuary are unchanged and
 unduplicated.
 
 A step's declared disadvantage travels as a `StrikeInput.Imposed` source —
 `SourceRef` the sequence (the rule), `SourceID` the attacker (the die) — and
-folds onto the component's attack chain **before** the fold, so an effect that
-grants advantage cancels it exactly as it cancels the long-range source Strike
-appends itself. Disadvantage is never a boolean; it reaches `rolls.RollD20` as
-an imposed source and lands on the keep record under the reason the content
-wrote.
+joins the attack roll's disadvantage sources beside the long-range source
+Strike appends itself, before the attacker's and target's statuses answer the
+roll, so a status that grants advantage cancels it exactly as it cancels the
+long range. Disadvantage is never a boolean; it lands on the keep record under
+the reason the content wrote.
 
 Every step is preflighted before the first is run, because half a multiattack
 cannot be taken back.
@@ -127,21 +130,17 @@ sequence — "two attacks with its scimitar" is two swings whatever the first
 one rolled. A downed target does, and `SequenceOutcome.Unswung` reports how
 many declared steps never happened rather than leaving it to be reconstructed.
 
-**Every interaction records what its machine ends.** `Resolve` subscribes
-to removals on the interaction's bus before the machine starts (`hearEndings`)
-and reports the result in `Output.Ended`: each authored status that came off
-a holder, once per holder, by the status's own name with the reason it ended
+**Every interaction records what its machine ends.** The courier records
+every held status that ends in the call, and `Resolve` reports them in
+`Output.Ended` (`courier.endedResults`): each authored status that came off a
+holder, once per holder, by the status's own name with the reason it ended
 for, that the machine's own outcome does not already carry. A cure inside a
 giving, a hit that wakes a sleeper, a failed save on a hit and a spell's damage
-that wakes a sleeper all land there. What an outcome carries is read by
-`carriedRemovals`: an activation's removal effects, and what a cast, a
-contest, a strike's on-hit conditions and retaliation, a sequence's strikes, a
-movement's reactions, a giving and an obeyed word impose or replace. An ending
-is matched by the removed condition's address, and a linked status by its
-holder and application (`endedNames.endingOf`), because an owner's removal
-takes the holder's own binding off under another address; one status on one
-holder that ends twice in one interaction is told once, by the machine's own
-list with its reason. A concentration that ended is told on
+that wakes a sleeper all land there. `courier.endedResults` names what it
+leaves out: a fleeting status never held, a status a giving started over, a
+bookkeeping record, and a hold its break tells with what came off under it.
+One status on one holder that ends twice in one interaction is told once. A
+concentration that ended is told on
 `Output.ConcentrationBreaks` (a sequence carries its breaks on its steps and a
 movement on its reactions) and is not also in `Output.Ended`. A boundary tells
 its list on `BoundaryOutcome.Ended` and leaves `Output.Ended` empty; a short
@@ -149,7 +148,7 @@ rest and a departure keep their own collectors and lists. For a sequence,
 `Output.Ended` is the whole interaction's list and is not moved onto the
 steps.
 
-`resolveOn` subscribes before sheet attachment and returns two separate lists
+`resolveOn` returns two separate lists
 in publication order on the shared `Output`, including for a boundary:
 `StatusRoundCountChanges` for rounds that begin or scale, and `NextTurnsAwaited`
 for a held record waiting for its holder's next turn. A next-turn wait does not
@@ -157,28 +156,30 @@ arm a timer; a world-time caller may count one round by application and part
 key only outside a fight. Rest and departure return their own result types and
 carry neither list.
 
-## Conditions
+## On-hit statuses
 
-`ConditionApplication` contains a condition ref, opaque parameters, and an
-optional `SaveGate`. Strike prepares registry behavior during pure Start, before
-payment. On hit it processes applications in slice order:
+A hit gives the attack's `OnHitStatuses`, the rulebook's statuses by id with
+their With, gated as one by its optional `OnHitSave`. Strike refuses a giving
+it does not carry during pure Start, before payment. On hit it gives them in
+slice order, one `OnHitStatusOutcome` each:
 
-- no save: publish the prepared condition and record `Applied:true`;
-- save succeeds: record the Contest and `Applied:false`;
-- save fails: publish the prepared condition and record `Applied:true`.
+- no save: give the status and record `Given:true`;
+- save succeeds: record the Contest and `Given:false`;
+- save fails: give the status and record `Given:true`.
 
-Multiple applications remain ordered data rather than an effects language.
+A cast's save-gated effect is the same shape: its status, given on a failed
+save as an entry of `ContestInput.Statuses`.
 
 ## Driven activations
 
 A monster's abilities are driven, not declared: whoever drives its turn decides
 them. So `NewActivation` refuses a monster unless `ActivationInput.Driven` is
 set. Resolution lands the ability's outcome on the monster the way the player
-arm lands it on a character: the same condition, through `publishCondition`, so
-`replaceSameAddress` supplies the one-instance-per-address rule the monster
-keeper lacks (rpg-toolkit#1946). The outcome is the player arm's
-`ActivationOutcome` shape. Two abilities are driven today. Disengage lands the
-Disengaging condition (rpg-toolkit#2032). Dash lands nothing on the sheet and
+arm lands it on a character: the courier gives the same status to the monster's
+held statuses (`activationMachine.statusStartDriven`), and the status's own
+Again decides what a second giving does. The outcome is the player arm's
+`ActivationOutcome` shape. Two abilities are driven today. Disengage gives the
+disengaging status (rpg-toolkit#2032). Dash lands nothing on the sheet and
 publishes nothing: it is only its payment, one action charged at the door,
 because an NPC's movement is the encounter's and not on its sheet
 (rpg-project#1131, rpg-project#1207). A driven Dash must carry a `Cost` with a
@@ -186,7 +187,7 @@ profile, paid by the one who runs; `Input.Validate` refuses it otherwise with
 `ErrBadActivation`. Any other ability is refused by name ("Disengage and Dash
 are the driven abilities"), and a character sent through the driven door is
 refused because characters declare. Open question: which
-condition a driven ability lands (Disengage to Disengaging) is rules knowledge
+status a driven ability gives (Disengage to Disengaging) is rules knowledge
 held here, and when Hide arrives the rulebook should answer it instead.
 
 ### What changed on 2026-11-26 (rpg-project#1131, slice 1b)

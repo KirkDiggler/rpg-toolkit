@@ -25,10 +25,10 @@ func concentrationCheck() *encounter.CastSave {
 // condition it had put on the skeleton.
 func strickenChild() encounter.ActivationResult {
 	return encounter.ActivationResult{
-		Kind: encounter.ResultConditionRemoved,
-		Address: &encounter.ConditionAddress{
-			MemberID:     castSkeleton,
-			ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:true-strike"},
+		Kind: encounter.ResultStatusEnded,
+		Address: &encounter.StatusAddress{
+			MemberID:  castSkeleton,
+			StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:true-strike"},
 		},
 		Name: "True Strike", Reason: "damage",
 	}
@@ -38,10 +38,10 @@ func strickenChild() encounter.ActivationResult {
 // sheet, the last address every break strips.
 func theOwnerItself() encounter.ActivationResult {
 	return encounter.ActivationResult{
-		Kind: encounter.ResultConditionRemoved,
-		Address: &encounter.ConditionAddress{
-			MemberID:     castBard,
-			ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:concentrating"},
+		Kind: encounter.ResultStatusEnded,
+		Address: &encounter.StatusAddress{
+			MemberID:  castBard,
+			StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:concentrating"},
 		},
 		Name: "Concentrating", Reason: "damage",
 	}
@@ -96,7 +96,7 @@ func (s *RecordCastSuite) TestOneHitReadsStruckSavedEndedRemoved() {
 		s.Less(seqs[i-1], seqs[i], "beat %d precedes beat %d", i-1, i)
 	}
 	s.Equal(
-		[]string{"struck", "saved", "concentration_ended", "condition-removed", "condition-removed"},
+		[]string{"struck", "saved", "concentration_ended", "status-ended", "status-ended"},
 		s.beatNames(s.storyEntries(enc, castBard, seqs)),
 	)
 }
@@ -143,7 +143,7 @@ func (s *RecordCastSuite) TestAnUngatedBreakAppendsNoSavedBeat() {
 
 			names := s.beatNames(s.storyEntries(enc, castBard, out.FollowUpSeqs))
 			s.Equal(
-				[]string{"concentration_ended", "condition-removed", "condition-removed"}, names,
+				[]string{"concentration_ended", "status-ended", "status-ended"}, names,
 			)
 			s.NotContains(names, "saved")
 		})
@@ -188,7 +188,7 @@ func (s *RecordCastSuite) TestABreakStripsOnlyRemovals() {
 	enc := s.scene(everyoneStanding{})
 
 	broken := brokenByDamage()
-	broken.Removed = []encounter.ActivationResult{mockedCondition()}
+	broken.Removed = []encounter.ActivationResult{mockedStatus()}
 
 	_, err := recordOne(enc, theSkeletonHits(broken))
 	s.Require().ErrorIs(err, encounter.ErrInvalidData)
@@ -274,7 +274,7 @@ func (s *RecordCastSuite) TestACastDropsWhatItReplaced() {
 	s.Require().NoError(err)
 
 	s.Equal(
-		[]string{"cast", "saved", "damage-applied", "concentration_ended", "condition-removed"},
+		[]string{"cast", "saved", "damage-applied", "concentration_ended", "status-ended"},
 		s.beatNames(s.storyEntries(enc, castBard, out.Seqs)),
 	)
 }
@@ -290,10 +290,10 @@ func (s *RecordCastSuite) TestTwoBreaksKeepTheirOrder() {
 		Spell:  viciousMockery,
 		Reason: "caster_down",
 		Removed: []encounter.ActivationResult{{
-			Kind: encounter.ResultConditionRemoved,
-			Address: &encounter.ConditionAddress{
-				MemberID:     castFighter,
-				ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:concentrating"},
+			Kind: encounter.ResultStatusEnded,
+			Address: &encounter.StatusAddress{
+				MemberID:  castFighter,
+				StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:concentrating"},
 			},
 			Name: "Concentrating", Reason: "caster_down",
 		}},
@@ -304,8 +304,8 @@ func (s *RecordCastSuite) TestTwoBreaksKeepTheirOrder() {
 
 	entries := s.storyEntries(enc, castBard, out.FollowUpSeqs)
 	s.Equal([]string{
-		"saved", "concentration_ended", "condition-removed", "condition-removed",
-		"concentration_ended", "condition-removed",
+		"saved", "concentration_ended", "status-ended", "status-ended",
+		"concentration_ended", "status-ended",
 	}, s.beatNames(entries))
 	s.Contains(string(entries[1].Payload), `"caster":"bard"`)
 	s.Contains(string(entries[4].Payload), `"caster":"cast-fighter"`)
@@ -354,7 +354,7 @@ func (s *RecordCastSuite) TestAMadeCheckIsOneSavedBeatAndNothingElse() {
 	names := s.beatNames(entries)
 	s.Equal([]string{"struck", "saved"}, names)
 	s.NotContains(names, encounter.BeatConcentrationEnded)
-	s.NotContains(names, "condition-removed")
+	s.NotContains(names, "status-ended")
 	s.Equal(
 		`{"beat":"saved","saver":"bard","ability":"constitution","roll":14,"total":16,"dc":10,`+
 			`"succeeded":true,"calculation":{"components":[`+
@@ -411,7 +411,7 @@ func (s *RecordCastSuite) TestOneTrainCoversBothAnswers() {
 			names := s.beatNames(entries)
 			s.Require().Equal([]string{
 				"struck", "saved", "saved",
-				"concentration_ended", "condition-removed", "condition-removed",
+				"concentration_ended", "status-ended", "status-ended",
 			}, names)
 
 			// The made check is its own beat and nothing follows from it.
@@ -535,10 +535,10 @@ func (s *RecordCastSuite) TestTwoFailedChecksNeverPool() {
 			Calculation: saveCalculation(viciousMockery, "constitution", 2, 3),
 		},
 		Removed: []encounter.ActivationResult{{
-			Kind: encounter.ResultConditionRemoved,
-			Address: &encounter.ConditionAddress{
-				MemberID:     castFighter,
-				ConditionKey: encounter.ConditionKey{ConditionRef: "dnd5e:conditions:concentrating"},
+			Kind: encounter.ResultStatusEnded,
+			Address: &encounter.StatusAddress{
+				MemberID:  castFighter,
+				StatusKey: encounter.StatusKey{StatusRef: "dnd5e:conditions:concentrating"},
 			},
 			Name: "Concentrating", Reason: "damage",
 		}},
@@ -549,8 +549,8 @@ func (s *RecordCastSuite) TestTwoFailedChecksNeverPool() {
 
 	entries := s.storyEntries(enc, castBard, out.FollowUpSeqs)
 	s.Require().Equal([]string{
-		"saved", "concentration_ended", "condition-removed", "condition-removed",
-		"saved", "concentration_ended", "condition-removed",
+		"saved", "concentration_ended", "status-ended", "status-ended",
+		"saved", "concentration_ended", "status-ended",
 	}, s.beatNames(entries), "the two rolls never pool ahead of the two breaks")
 
 	s.Contains(string(entries[0].Payload), `"saver":"bard"`)
@@ -591,7 +591,7 @@ func (s *RecordCastSuite) TestTellConcentrationAppendsTheTrainRecordWould() {
 	recordEntries := s.storyEntries(recorded, castBard, viaRecord.FollowUpSeqs)
 	tellEntries := s.storyEntries(told, castBard, viaTell.Seqs)
 	s.Equal(
-		[]string{"saved", "saved", "concentration_ended", "condition-removed", "condition-removed"},
+		[]string{"saved", "saved", "concentration_ended", "status-ended", "status-ended"},
 		s.beatNames(tellEntries),
 	)
 	for i := range tellEntries {

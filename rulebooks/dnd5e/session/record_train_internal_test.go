@@ -4,7 +4,6 @@
 package session
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -36,20 +35,17 @@ func TestASequenceWhoseStoryNamesAnotherDefinitionIsRefused(t *testing.T) {
 	require.ErrorIs(t, err, ErrBadAttack)
 }
 
-// TestAContinuedStrikeWithNothingToCarryItsConcentrationIsRefused: concentration
-// is told behind a unit's beat. A continued strike with no retaliation builds
-// no unit, so a save it forced has nowhere to ride, and dropping it would lose
-// the roll.
-func TestAContinuedStrikeWithNothingToCarryItsConcentrationIsRefused(t *testing.T) {
+// TestAContinuedStrikeWithNothingToTellRecordsNothing: a continued strike's
+// hit was told at its pause, so with no concentration settled on the resume
+// it records nothing and says so. The concentration a resume does settle (a
+// save that paused for a die) is told on its own, the attacker's blow its
+// cause; TestAConcentrationSaveFromAHitPausesForTheCasterDieOnStatuses pins
+// that it is told once, where this test used to pin a refusal.
+func TestAContinuedStrikeWithNothingToTellRecordsNothing(t *testing.T) {
 	story := windowStory{
 		Kind: storyAttack, Attacker: "alice", Target: "bob",
 		Definition: combatActions.Definition{Ref: *refs.Weapons.Longsword(), Name: "Longsword"},
 	}
-	told := concentration{Checks: []encounter.ConcentrationCheck{{}}}
-
-	_, err := (&Manager{}).recordAttack(nil, story, resolution.StrikeOutcome{Continued: true}, told)
-	require.Error(t, err)
-	require.True(t, errors.Is(err, ErrInvalidWorld))
 
 	got, err := (&Manager{}).recordAttack(nil, story, resolution.StrikeOutcome{Continued: true}, concentration{})
 	require.ErrorIs(t, err, errNoUnit, "with nothing to tell, nothing is recorded — the news, not a failure")

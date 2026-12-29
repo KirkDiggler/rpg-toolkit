@@ -109,20 +109,25 @@ func driven(d *mindedPerSession) []string {
 // driverScene builds ONE Manager over one host source. Two fighters exist so
 // two sessions can each hold a player of their own; the skeletons deliberately
 // do not, and that is the point of the test below.
-func driverScene(t *testing.T, source session.TurnDriverSource) *session.Manager {
+//
+// It hands back the character and session stores too, so a launch can look
+// again at the sheets it seated.
+func driverScene(t *testing.T, source session.TurnDriverSource) (*session.Manager, *fakeCharacters, *fakeSessions) {
 	t.Helper()
 
-	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	characters := newFakeCharacters(armedFighter("fighter-a"), armedFighter("fighter-b"))
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDrivers: source,
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
-		Characters: newFakeCharacters(armedFighter("fighter-a"), armedFighter("fighter-b")),
+		Sessions: sessions, Encounters: newFakeEncounters(),
+		Characters: characters,
 	})
 	require.NoError(t, err)
-	return mgr
+	return mgr, characters, sessions
 }
 
 // startDungeon runs one party into one copy of the same authored tomb.
-func startDungeon(t *testing.T, mgr *session.Manager, sessionID, fighter string, skeletons ...string) {
+func startDungeon(t *testing.T, mgr *session.Manager, characters *fakeCharacters, sessions *fakeSessions, sessionID, fighter string, skeletons ...string) {
 	t.Helper()
 
 	monsters := make([]dungeonspec.MonsterPlacement, 0, len(skeletons))
@@ -134,6 +139,7 @@ func startDungeon(t *testing.T, mgr *session.Manager, sessionID, fighter string,
 	sc.Party = []sceneSeat{seatAt(fighter, 0, 0)}
 	sc.Monsters = monsters
 	launchScene(t, mgr, sc)
+	lookAgainLive(t, mgr, characters, sessions, sessionID)
 }
 
 // endTurn hands the clock to whatever the session's driver has to answer for,
@@ -172,10 +178,10 @@ func endTurn(t *testing.T, mgr *session.Manager, source *perSessionDrivers, sess
 // actually holds state, not a stand-in that behaves like it.
 func TestEachSessionDrivesItsOwnTurnsWithItsOwnDriver(t *testing.T) {
 	source := newPerSessionDrivers()
-	mgr := driverScene(t, source)
+	mgr, characters, sessions := driverScene(t, source)
 
-	startDungeon(t, mgr, "sess-a", "fighter-a", "skel-1", "skel-2")
-	startDungeon(t, mgr, "sess-b", "fighter-b", "skel-1")
+	startDungeon(t, mgr, characters, sessions, "sess-a", "fighter-a", "skel-1", "skel-2")
+	startDungeon(t, mgr, characters, sessions, "sess-b", "fighter-b", "skel-1")
 
 	endTurn(t, mgr, source, "sess-a", "fighter-a")
 	endTurn(t, mgr, source, "sess-b", "fighter-b")
@@ -212,8 +218,8 @@ func TestAResolverErrorFailsTheVerbAndDrivesNoTurn(t *testing.T) {
 	boom := errors.New("the host cannot say which driver serves this session")
 
 	source := newPerSessionDrivers()
-	mgr := driverScene(t, source)
-	startDungeon(t, mgr, "sess", "fighter-a", "skel-1")
+	mgr, characters, sessions := driverScene(t, source)
+	startDungeon(t, mgr, characters, sessions, "sess", "fighter-a", "skel-1")
 
 	before := currentEndTurnID(t, mgr, "sess", "fighter-a")
 	driver := source.built["sess"]
@@ -264,8 +270,8 @@ func TestAResolverErrorFailsTheVerbAndDrivesNoTurn(t *testing.T) {
 // prevented again now that a driver arrives per verb.
 func TestASourceThatHandsOverNoDriverIsRefused(t *testing.T) {
 	source := newPerSessionDrivers()
-	mgr := driverScene(t, source)
-	startDungeon(t, mgr, "sess", "fighter-a", "skel-1")
+	mgr, characters, sessions := driverScene(t, source)
+	startDungeon(t, mgr, characters, sessions, "sess", "fighter-a", "skel-1")
 
 	source.nilFor = true
 	_, err := mgr.Roster(context.Background(), &session.RosterInput{Session: "sess", Player: "player-fighter-a", Member: "fighter-a"})
@@ -283,7 +289,7 @@ func TestASourceThatHandsOverNoDriverIsRefused(t *testing.T) {
 // the driver it did not mean to wire take every turn in the process.
 func TestExactlyOneTurnDriverIsWired(t *testing.T) {
 	base := func() *session.Config {
-		return &session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+		return &session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 			PresentationIDs: testPresentationIDs{}, Dice: testDice{},
 			Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
 			Characters: newFakeCharacters(armedFighter("fighter-a")),
@@ -291,7 +297,7 @@ func TestExactlyOneTurnDriverIsWired(t *testing.T) {
 	}
 
 	t.Run("neither", func(t *testing.T) {
-		mgr, err := session.NewManager(base())
+		mgr, err := newTestManager(base())
 		require.ErrorIs(t, err, session.ErrIncompleteConfig)
 		require.Contains(t, err.Error(), "TurnDriver or TurnDrivers",
 			"the refusal names both doors, because either one satisfies it")
@@ -303,7 +309,7 @@ func TestExactlyOneTurnDriverIsWired(t *testing.T) {
 		cfg.TurnDriver = session.Pass{}
 		cfg.TurnDrivers = newPerSessionDrivers()
 
-		mgr, err := session.NewManager(cfg)
+		mgr, err := newTestManager(cfg)
 		require.ErrorIs(t, err, session.ErrAmbiguousConfig)
 		require.NotErrorIs(t, err, session.ErrIncompleteConfig,
 			"two answers is not a missing one, and the fix is to delete a line rather than add one")
@@ -315,7 +321,7 @@ func TestExactlyOneTurnDriverIsWired(t *testing.T) {
 		cfg := base()
 		cfg.TurnDriver = session.Pass{}
 
-		mgr, err := session.NewManager(cfg)
+		mgr, err := newTestManager(cfg)
 		require.NoError(t, err)
 		require.NotNil(t, mgr)
 	})
@@ -324,7 +330,7 @@ func TestExactlyOneTurnDriverIsWired(t *testing.T) {
 		cfg := base()
 		cfg.TurnDrivers = newPerSessionDrivers()
 
-		mgr, err := session.NewManager(cfg)
+		mgr, err := newTestManager(cfg)
 		require.NoError(t, err)
 		require.NotNil(t, mgr)
 	})

@@ -5,6 +5,7 @@ package session_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -83,11 +84,12 @@ func (s *FrontGateWalkSuite) launchVariant(n int, old, replacement string, party
 	raw, err := os.ReadFile("testdata/the-front-gate-walk.yaml")
 	s.Require().NoError(err, "the site file is there")
 	s.Require().Equal(n, strings.Count(string(raw), old), "the variant's text is in the site %d times", n)
-	return s.launchRaw([]byte(strings.ReplaceAll(string(raw), old, replacement)), party...)
+	return s.launchRaw([]byte(strings.ReplaceAll(string(raw), old, replacement)), worldFile("testdata/the-front-gate-walk.yaml"), party...)
 }
 
-// launchRaw is launch for a site already read.
-func (s *FrontGateWalkSuite) launchRaw(raw []byte, party ...string) *session.Manager {
+// launchRaw is launch for a site already read, playing in a world holding
+// words ([withWorld]).
+func (s *FrontGateWalkSuite) launchRaw(raw []byte, words map[string]json.RawMessage, party ...string) *session.Manager {
 	var err error
 	s.compiled, err = dungeonspec.Load(raw)
 	s.Require().NoError(err, "the variant compiles")
@@ -97,7 +99,7 @@ func (s *FrontGateWalkSuite) launchRaw(raw []byte, party ...string) *session.Man
 	}
 	s.characters, s.sessions, s.encounters = newFakeCharacters(sheets...), newFakeSessions(), newFakeEncounters()
 	mgr := s.manager()
-	_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &s.compiled, Party: party})
+	_, err = hostLaunch(mgr, context.Background(), &session.LaunchInput{Session: "sess", Dungeon: withWorld(&s.compiled, words), Party: party})
 	s.Require().NoError(err, "the variant launches")
 	return mgr
 }

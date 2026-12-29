@@ -10,8 +10,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
@@ -21,21 +20,12 @@ type BardicInspirationTestSuite struct {
 	ctx     context.Context
 	bus     events.EventBus
 	feature *BardicInspiration
-	applied []dnd5eEvents.ConditionAppliedEvent
 }
 
 func (s *BardicInspirationTestSuite) SetupTest() {
 	s.ctx = context.Background()
 	s.bus = events.NewEventBus()
 	s.feature = NewBardicInspiration()
-	s.applied = nil
-
-	_, err := dnd5eEvents.ConditionAppliedTopic.On(s.bus).Subscribe(s.ctx,
-		func(_ context.Context, event dnd5eEvents.ConditionAppliedEvent) error {
-			s.applied = append(s.applied, event)
-			return nil
-		})
-	s.Require().NoError(err)
 }
 
 func (s *BardicInspirationTestSuite) bard(uses int) *StubEntity {
@@ -48,27 +38,26 @@ func (s *BardicInspirationTestSuite) bard(uses int) *StubEntity {
 func (s *BardicInspirationTestSuite) TestItIsABonusActionNamedForThePlayer() {
 	s.Equal(coreCombat.ActionBonus, s.feature.ActionType())
 	s.Equal(refs.Features.BardicInspiration(), s.feature.Ref())
-	s.Equal(conditions.InspiredName, s.feature.Name())
+	s.Equal(BardicInspirationName, s.feature.Name())
 }
 
 // TestGrantSpendsAUseAndPublishesTheDie is #397's first done-when: the grant
-// costs one use and the die lands on the ALLY, not the bard.
+// costs one use and the die goes to the ALLY, not the bard — as the value the
+// use returns: inspired, to the other creature. It publishes no condition.
+// The die and who gave it are the status's (status SpellscreatureSuite
+// TestInspired*).
 func (s *BardicInspirationTestSuite) TestGrantSpendsAUseAndPublishesTheDie() {
 	owner := s.bard(3)
 	ally := &StubEntity{id: "fighter-1"}
 
-	s.Require().NoError(s.feature.Activate(s.ctx, owner, FeatureInput{Bus: s.bus, Target: ally}))
+	gives, err := s.feature.ActivateGiving(s.ctx, owner, FeatureInput{Bus: s.bus, TargetID: ally.GetID()})
+	s.Require().NoError(err)
 
 	s.Equal(2, owner.resources[resources.Inspiration], "one use spent")
-	s.Require().NotEmpty(s.applied)
-	s.Equal("fighter-1", s.applied[0].Target.GetID())
-	s.Equal(refs.Conditions.Inspired(), s.applied[0].Condition.Ref())
-
-	inspired, ok := s.applied[0].Condition.(*conditions.InspiredCondition)
-	s.Require().True(ok, "the published condition is the held die")
-	s.Equal("fighter-1", inspired.MemberID)
-	s.Equal("bard-1", inspired.SourceID, "the die remembers who gave it")
-	s.Equal(conditions.InspiredDie, inspired.Die)
+	s.Require().NotNil(gives)
+	s.Equal(actions.EffectOther, gives.To, "the die lands on the ally")
+	s.Require().NotNil(gives.Status)
+	s.Equal("inspired", gives.Status.ID)
 }
 
 // TestRefuseSelf is RAW's "a creature other than yourself", and it must refuse
@@ -77,11 +66,11 @@ func (s *BardicInspirationTestSuite) TestGrantSpendsAUseAndPublishesTheDie() {
 func (s *BardicInspirationTestSuite) TestRefuseSelf() {
 	owner := s.bard(2)
 
-	err := s.feature.Activate(s.ctx, owner, FeatureInput{Bus: s.bus, Target: owner})
+	gives, err := s.feature.ActivateGiving(s.ctx, owner, FeatureInput{Bus: s.bus, TargetID: owner.GetID()})
 
 	s.Require().Error(err)
+	s.Nil(gives, "a refused grant gives nothing")
 	s.Equal(2, owner.resources[resources.Inspiration], "nothing spent on a refused grant")
-	s.Empty(s.applied)
 }
 
 // TestRefuseEmptyPool: an empty pool is refused before anything moves, and the
@@ -92,9 +81,8 @@ func (s *BardicInspirationTestSuite) TestRefuseEmptyPool() {
 
 	s.Require().Error(s.feature.CanActivate(s.ctx, owner, FeatureInput{}))
 
-	err := s.feature.Activate(s.ctx, owner, FeatureInput{Bus: s.bus, Target: ally})
+	err := s.feature.Activate(s.ctx, owner, FeatureInput{Bus: s.bus, TargetID: ally.GetID()})
 	s.Require().Error(err)
-	s.Empty(s.applied)
 }
 
 // TestCanActivateSaysNothingAboutTheTarget pins the reason CanActivate does not
@@ -106,7 +94,7 @@ func (s *BardicInspirationTestSuite) TestCanActivateSaysNothingAboutTheTarget() 
 
 func (s *BardicInspirationTestSuite) TestRefuseWithoutBusOrTarget() {
 	owner := s.bard(1)
-	s.Require().Error(s.feature.Activate(s.ctx, owner, FeatureInput{Target: &StubEntity{id: "x"}}))
+	s.Require().Error(s.feature.Activate(s.ctx, owner, FeatureInput{TargetID: "x"}))
 	s.Require().Error(s.feature.Activate(s.ctx, owner, FeatureInput{Bus: s.bus}))
 	s.Equal(1, owner.resources[resources.Inspiration])
 }
@@ -118,7 +106,7 @@ func (s *BardicInspirationTestSuite) TestRoundTripsThroughJSON() {
 	loaded, err := LoadJSON(raw)
 	s.Require().NoError(err)
 	s.Equal(refs.Features.BardicInspiration().String(), loaded.Ref().String())
-	s.Equal(conditions.InspiredName, loaded.Name())
+	s.Equal(BardicInspirationName, loaded.Name())
 	s.Equal(coreCombat.ActionBonus, loaded.ActionType())
 }
 

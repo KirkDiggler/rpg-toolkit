@@ -11,6 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Who is standing, answered where the sheets are.
@@ -106,6 +107,27 @@ type standingSeam struct {
 	facts *sheetFactsMemo
 }
 
+// statusGame is the game of statuses the seam's session plays, which a
+// sheet's facts are read with: built once per verb by the memo's games
+// ([Manager.statusesGame]) and kept on the facts memo ([sheetFactsMemo]). Nil
+// when there is no memo, or statuses are not live. Errors: those of
+// [Manager.statusesGame].
+func (s standingSeam) statusGame() (*status.Game, error) {
+	if s.facts == nil || s.facts.games == nil {
+		return nil, nil //nolint:nilnil // no game is the answer while statuses are not live
+	}
+	if s.facts.game != nil {
+		return s.facts.game, nil
+	}
+	game, err := s.facts.games(s.ctx, s.data)
+	if err != nil {
+		return nil, err
+	}
+	s.facts.game = game
+
+	return game, nil
+}
+
 // liveEncounter is the slot [standingSeam.live] points at: nil until the
 // verb's load returns, then the encounter that load built, replaced when a
 // verb adopts a world back from a resolution ([Manager.adopt]).
@@ -137,7 +159,7 @@ func (m *Manager) standingFor(
 		copiedKinds[id] = kind
 	}
 	return standingSeam{ctx: ctx, sheets: m.sheetsFor(nil), data: data, kinds: copiedKinds, live: &liveEncounter{}, memo: newParticipationMemo(),
-		facts: newSheetFactsMemo()}
+		facts: newSheetFactsMemo(m.statusesGame)}
 }
 
 // Assess returns the provider-derived scheduling/contact answer, Down
@@ -280,11 +302,16 @@ func refuseIfDown(scope *writeScope, role, id string) error {
 
 // wordActShortfall is only for an existing refusal for want of a slot or
 // action-banked capacity. If the sheet gives no reason, keep the refusal the
-// caller already has; this is not another rule or payment gate.
-func wordActShortfall(sheet *character.Character) *CannotActError {
-	held, err := sheet.CannotAct()
-	if err != nil || !held.CannotAct {
-		return nil
+// caller already has; this is not another rule or payment gate. What holds
+// the sheet is read from its statuses. A sheet whose holds cannot be read cannot act: it is
+// refused with [CannotActError.Unread] saying why, never as a hold.
+func wordActShortfall(sheet *character.Character, game *status.Game) *CannotActError {
+	read, err := characterStatuses(sheet, game)
+	if err != nil {
+		return &CannotActError{Member: sheet.GetID(), Unread: err}
 	}
-	return &CannotActError{Member: sheet.GetID(), HeldBy: held.Sources}
+	if heldBy := read.heldReads().cannotAct; len(heldBy) > 0 {
+		return &CannotActError{Member: sheet.GetID(), HeldBy: heldBy}
+	}
+	return nil
 }

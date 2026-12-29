@@ -20,7 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-const unnoticingStatus = `{"name":"Unnoticing","changes":[{"cannot":["notice"]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+const unnoticingStatus = `{"name":"Unnoticing","changes":[{"cannot":["notice"]}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`
 const noticeFaction encounter.FactionID = "watch"
 
 type noticeRun struct {
@@ -32,14 +32,21 @@ type noticeRun struct {
 
 func launchNoticeRun(t *testing.T, sc scene, driver session.TurnDriver) *noticeRun {
 	t.Helper()
+	return launchNoticeRunWith(t, sc, driver)
+}
+
+// launchNoticeRunWith is [launchNoticeRun], every sheet read from its
+// statuses (the only path since the flip).
+func launchNoticeRunWith(t *testing.T, sc scene, driver session.TurnDriver) *noticeRun {
+	t.Helper()
 	encounters := newFakeEncounters()
 	cfg := session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: driver, Sessions: newFakeSessions(), Encounters: encounters,
 		Characters: newFakeCharacters(armedFighter("alice"), armedFighter("bob")),
 	}
-	mgr, err := session.NewManager(&cfg)
+	mgr, err := newTestManager(&cfg)
 	require.NoError(t, err)
 	launchScene(t, mgr, sc)
 	return &noticeRun{t: t, mgr: mgr, config: cfg, encounters: encounters}
@@ -49,11 +56,11 @@ func noticeGuard(col, row int) dungeonspec.MonsterPlacement {
 	g := monsterAt("guard", refs.Monsters.Goblin().String(), col, row)
 	g.Faction = string(noticeFaction)
 	g.Behaviors = nil
-	dullGuard := cookLineUntil("dull-guard", "unnoticing", unnoticingStatus, 2)
+	dullGuard := cookLineUntil("dull-guard", "unnoticing", 2)
 	dullGuard.Grants[0].Consequence.ApplyStatus.To = "spoken_to"
 	g.Options = []encounter.Option{
 		dullGuard,
-		cookLineUntil("dull-me", "unnoticing", unnoticingStatus, 2),
+		cookLineUntil("dull-me", "unnoticing", 2),
 		{ID: "chat", Say: "News from the road."},
 	}
 	return g
@@ -100,7 +107,7 @@ func (r *noticeRun) compareCurrentViews() {
 	cfg := r.config
 	repo := &currentReadRepo{fakeEncounters: r.encounters}
 	cfg.Encounters = repo
-	reader, err := session.NewManager(&cfg)
+	reader, err := newTestManager(&cfg)
 	require.NoError(r.t, err)
 	for _, member := range []string{"alice", "bob"} {
 		got, err := reader.View(context.Background(), &session.ViewInput{Session: "sess", Member: member})
@@ -348,7 +355,7 @@ func TestCannotNoticePlayerKeepsOnlyOwnSightAndReadsBySharing(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, slices.ContainsFunc(acts.Acts, func(a session.Act) bool {
 				state, ok := a.Body.(session.StateChange)
-				return ok && state.Party.ID == "alice" && state.Condition != nil && state.Condition.Name == "Unnoticing"
+				return ok && state.Party.ID == "alice" && state.Status != nil && state.Status.Name == "Unnoticing"
 			}), "Alice still reads her own status ending")
 			before = s.mark("alice")
 			require.NoError(t, s.say("bob", "guard", "chat"))

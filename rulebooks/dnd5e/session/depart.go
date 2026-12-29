@@ -36,6 +36,22 @@ type departure struct {
 	removedFrom map[string][]encounter.ActivationResult
 	breaks      []encounter.ConcentrationBreak
 	changed     *pendingSheets
+	// emptied is every place the leaving left holding nothing: its area
+	// ends once the exit is accepted ([departure.closePlaces]).
+	emptied []areaEnd
+}
+
+// closePlaces ends the sight areas the departure leaves standing, as
+// [closeBrokenAreas] does for a rest: those a leaver's broken concentration
+// opened under the caster's id, and those of every place whose ending
+// emptied it, under the place's id ([closePlaceAreas]). Called after the
+// encounter accepted the exit, which tells who stood in each.
+func (d *departure) closePlaces(scope *writeScope) error {
+	sources := make([]areaEnd, 0, len(d.breaks)+len(d.emptied))
+	for _, broken := range d.breaks {
+		sources = append(sources, areaEnd{source: string(broken.Caster)})
+	}
+	return closePlaceAreas(scope, append(sources, d.emptied...))
 }
 
 // save writes every sheet the departure changed, in the order each was first
@@ -64,10 +80,15 @@ func (d *departure) all(order []string) []encounter.ActivationResult {
 // writes nothing: the changed sheets ride the answer ([departure.save]). A leaver who is not a
 // player held nothing a character sheet can answer for and is passed over.
 //
-// A player with no sheet — the leaver or any other — is passed over, so a
-// broken run can still be left and closed. Returns ErrInvalidSession for a
-// hold whose caster the run does not hold, or ErrBadCharacter for a sheet
-// resolution cannot attach.
+// A player with no sheet is refused (the store's own error): Exit and End
+// are write verbs, and a write verb stages every seated player when it
+// opens and refuses an absent one before it gets here. A seated monster
+// with no stat block is passed over and named to the courier ([reachOf]);
+// a reach through it is let go of and told to the host's log
+// ([Manager.logReachDropped]). Returns ErrInvalidSession for a hold whose
+// caster the run does not hold or for a holder not handed in
+// ([holderNotHandedIn]), or ErrBadCharacter for a sheet resolution cannot
+// attach.
 func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []string) (*departure, error) {
 	ordered := append([]string(nil), leavers...)
 	sort.Strings(ordered)
@@ -80,25 +101,35 @@ func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []strin
 			continue
 		}
 		record, err := pending.load(ctx, sheets, "leaver", leaver)
-		if errors.Is(err, ErrNoCharacter) {
-			// A sheet nobody can read holds nothing anybody can take off it,
-			// and Exit and End must still work around it.
-			continue
-		}
 		if err != nil {
 			return nil, err
 		}
-		others, err := m.othersOf(ctx, scope, sheets, pending, leaver, true)
+		others, passed, err := m.othersPassing(ctx, scope, sheets, pending, leaver)
 		if err != nil {
 			return nil, err
 		}
-		left, err := resolution.Depart(ctx, &resolution.DepartInput{Character: record, Others: others})
+		game, err := scope.game()
+		if err != nil {
+			return nil, err
+		}
+		// WHO EXIT AND END PASSED OVER is named to the courier ([reachOf]): a
+		// reach through one of them is let go of and told to the host's log,
+		// never silently ([Manager.logReachDropped]).
+		places := placesOf(scope.data)
+		left, err := resolution.Depart(ctx, &resolution.DepartInput{Character: record, Others: others, Game: game,
+			Places: places, NotHandedIn: reachOf(holdersOf(record, others, places), passed)})
 		if err != nil {
 			return nil, translateDepart(leaver, err)
 		}
+		m.logReachDropped("depart", left.ReachDropped)
 		if left == nil || left.Character == nil {
 			return nil, fmt.Errorf("leaver %q: depart returned no character data: %w", leaver, ErrBadCharacter)
 		}
+		// A PLACE THE LEAVING CHANGED is stored on the session (saved only if
+		// the verb commits), and one whose ending emptied it closes its area
+		// once the exit is accepted (rpg-project#1932).
+		scope.landPlaces(left.DirtyPlaces)
+		out.emptied = append(out.emptied, endedPlaces(left.PlacesEnded, left.DirtyPlaces)...)
 
 		if leaverChanged(leaver, left) {
 			pending.hold(left.Character)
@@ -110,7 +141,9 @@ func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []strin
 		}
 		for _, dirty := range left.DirtyMonsters {
 			if dirty != nil {
-				scope.replaceMonsterSheet(dirty)
+				if err := scope.replaceMonsterSheet(dirty); err != nil {
+					return nil, fmt.Errorf("leaver %q: %w", leaver, err)
+				}
 			}
 		}
 
@@ -122,7 +155,7 @@ func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []strin
 				out.add(removed)
 			}
 		}
-		out.breaks = append(out.breaks, left.ConcentrationBreaks...)
+		out.breaks = append(out.breaks, breaksWithoutBookkeeping(left.ConcentrationBreaks)...)
 	}
 
 	return out, nil
@@ -155,6 +188,9 @@ func leaverChanged(leaver string, left *resolution.DepartOutput) bool {
 
 // add files one removal under the member it came off.
 func (d *departure) add(removed encounter.ActivationResult) {
+	if bookkeepingRecord(removed) {
+		return // a bookkeeping record is no status ending on its holder
+	}
 	member := ""
 	if removed.Address != nil {
 		member = string(removed.Address.MemberID)
@@ -176,6 +212,9 @@ func (d *departure) members() []string {
 // hold whose caster the run does not hold is the run's fault
 // (ErrInvalidSession); a sheet resolution cannot attach is ErrBadCharacter.
 func translateDepart(leaver string, err error) error {
+	if invalid := holderNotHandedIn(err); invalid != nil {
+		return fmt.Errorf("leaver %q: %w", leaver, invalid)
+	}
 	if errors.Is(err, resolution.ErrBadParticipant) {
 		return fmt.Errorf("leaver %q: %w: %v", leaver, ErrInvalidSession, err)
 	}

@@ -67,7 +67,7 @@ func (m *Monster) writable() *combat.ActionEconomy {
 
 // SlotsLeft reports the per-turn slots remaining, from the account or from a
 // full turn when there is none. It answers zero when the holder cannot act or
-// its held conditions cannot be read. It spends nothing and marks nothing.
+// its held statuses cannot be read. It spends nothing and marks nothing.
 //
 // Implements [combat.Ledger].
 func (m *Monster) SlotsLeft(slot coreCombat.ActionType) int {
@@ -102,7 +102,7 @@ func (m *Monster) SpendSlots(slot coreCombat.ActionType, n int) {
 
 // CapacityLeft reports how much of a keyed capacity remains, from the account
 // or from a full turn when there is none. It answers zero for action-banked
-// capacity when the holder cannot act or its held conditions cannot be read.
+// capacity when the holder cannot act or its held statuses cannot be read.
 // It spends nothing and marks nothing.
 //
 // Implements [combat.Ledger].

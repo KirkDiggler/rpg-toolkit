@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 func oneOf(slot coreCombat.ActionType) *combat.SpendProfile {
@@ -102,14 +103,17 @@ func TestTheGateTakesDisengageThenTheScimitarInOneTurn(t *testing.T) {
 	require.Error(t, combat.Pay(goblin, disengageOf(t, sheet)), "a second Disengage is refused")
 }
 
-// Test 6.
-func TestAStoredTraitThatCannotBeReadIsAnErrorNotAPrice(t *testing.T) {
-	sheet := &monster.Data{ID: "bad-1", Conditions: []json.RawMessage{json.RawMessage(`{not json`)}}
+// Test 6. A sheet's stored conditions are not read for the price: the trait
+// is the nimble_escape status alone. A condition blob, even an unreadable one,
+// neither prices the Disengage nor refuses it.
+func TestAStoredConditionNeitherPricesNorRefusesADisengage(t *testing.T) {
+	holder := &monster.Data{}
+	require.NoError(t, json.Unmarshal([]byte(`{"id":"goblin-1","conditions":[{"ref":7}],"statuses":[{"id":"nimble_escape"}]}`), holder))
+	require.Equal(t, oneOf(coreCombat.ActionBonus), disengageOf(t, holder))
 
-	out, err := monster.CostOfDisengage(&monster.CostOfDisengageInput{Sheet: sheet})
-	require.Error(t, err)
-	require.Nil(t, out)
-	require.Contains(t, err.Error(), "bad-1")
+	without := &monster.Data{}
+	require.NoError(t, json.Unmarshal([]byte(`{"id":"bad-1","conditions":[{"ref":7}]}`), without))
+	require.Equal(t, oneOf(coreCombat.ActionStandard), disengageOf(t, without))
 }
 
 // Test 7.
@@ -179,4 +183,14 @@ func TestADashRefusesNilByName(t *testing.T) {
 	require.Equal(t, rpgerr.CodeNil, rpgerr.GetCode(err))
 	_, err = monster.CostOfDash(&monster.CostOfDashInput{})
 	require.Equal(t, rpgerr.CodeNil, rpgerr.GetCode(err))
+}
+
+// Nimble Escape is read from the sheet's statuses: a sheet holding the status
+// and no trait blob disengages as a bonus action.
+func TestNimbleEscapeIsReadFromStatuses(t *testing.T) {
+	sheet := &monster.Data{ID: "nimble-1", Statuses: []status.Data{{ID: "nimble_escape"}}}
+	require.Equal(t, oneOf(coreCombat.ActionBonus), disengageOf(t, sheet))
+
+	bare := &monster.Data{ID: "bare-1", Statuses: []status.Data{{ID: "immunity", With: map[string]any{"type": "poison"}}}}
+	require.Equal(t, oneOf(coreCombat.ActionStandard), disengageOf(t, bare))
 }

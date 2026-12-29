@@ -7,6 +7,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/npc"
 	"github.com/KirkDiggler/rpg-toolkit/play/interrupt"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -148,4 +149,21 @@ type SessionData struct {
 	// A session written before this field has no tables key and unmarshals to
 	// nil, which reads as "no tables" — so older sessions load unchanged.
 	Tables []tableplay.SittingData `json:"tables,omitempty"`
+
+	// Places are the standing places' held statuses, by place id (the
+	// encounter's area id; a cast place's is the cast's link), saved as a
+	// creature's are (rpg-project#1932). Where a place is and who stands in
+	// it is the encounter's ([encounter.SightArea]); what it holds is here,
+	// beside the sheets. Every verb hands them to resolution
+	// ([resolution.Input].Places) and lands what changed
+	// ([resolution.Output].DirtyPlaces); a place left holding nothing is
+	// dropped, as its area closes.
+	Places map[string][]status.Data `json:"places,omitempty"`
+
+	// World is the id of the world the run is played in, as the host gave
+	// it at Launch ([LaunchInput.World]): what every verb asks the host's
+	// world list by ([Config.WorldStatuses]). An id only: the list itself is
+	// never saved here, so an edit to it reaches this game. Empty is no
+	// world's list.
+	World string `json:"world,omitempty"`
 }

@@ -102,7 +102,7 @@ func TestASightingsStateOutcomeFollowsInTheStep(t *testing.T) {
 
 	require.True(t, enc.HasDueStatuses(), "entering greeted gave a status, in that step")
 	require.Equal(t, []DueStatus{{
-		By: soGuard, State: "greeted", Status: GrantedStatus{Member: "alice", Grant: ssGrant(WhoTheOneNamed)},
+		By: soGuard, State: "greeted", Status: GrantedStatus{Member: "alice", Grant: ssGrant(WhoTheOneNamed), From: StatusOrigin{Kind: StatusOriginMember, ID: string(soGuard)}},
 	}}, enc.TakeDueStatuses(), "and it names the one who walked in")
 }
 

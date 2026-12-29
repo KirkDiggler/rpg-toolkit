@@ -7,15 +7,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -165,21 +166,68 @@ func instantiateWithWeaponAugments(id string, ref string, weaponRefs []string, a
 		return nil, err
 	}
 
+	if err := mintStatuses(ref, built); err != nil {
+		return nil, err
+	}
 	data := built.ToData()
 
-	// The reactions every combatant has are written into the new sheet's
-	// stored conditions, so a monster holds them from creation and "what a
-	// member holds" is only ever the stored record. The list is the rulebook's
-	// ([conditions.FreeReactions]); the character draft writes the same one.
-	for _, reaction := range conditions.FreeReactions(id) {
-		blob, marshalErr := reaction.ToJSON()
-		if marshalErr != nil {
-			return nil, fmt.Errorf("%q: free reaction: %w: %v", ref, ErrBadNPC, marshalErr)
-		}
-		data.Conditions = append(data.Conditions, blob)
-	}
-
 	return data, nil
+}
+
+// mintStatuses gives a freshly built monster the statuses every combatant
+// holds from creation ([status.FreeReactions]: the opportunity attack), as
+// statuses (the mint writes no condition blob), and then refuses a monster holding any status the
+// game cannot load, naming the monster's ref and the status.
+//
+// # Given, not copied
+//
+// Each free reaction goes through the rulebook game's Give and
+// [status.ToData], as the character draft and the catalog's constructors do
+// theirs, so what is saved is a giving the game accepted. The catalog's own
+// statuses (a skeleton's vulnerability and immunity, a goblin's nimble
+// escape) arrive already given, from the constructors ([monsters.ByRef]).
+//
+// # Refused at the mint, so at launch
+//
+// Launch mints every placement before anything is written
+// ([resolveLaunchMonsters]), so a status that does not load refuses the
+// launch by name rather than failing at the first verb that reads it. Every
+// status a monster is minted holding is the rulebook's: a placement names no
+// statuses, and the rulebook's statuses are in every session's game (the
+// session's game is the rulebook's statuses joined with the site's), so the
+// rulebook's game is the one that judges them here.
+//
+// Errors: a free reaction the game refuses, or a held status that does not
+// load, as [ErrUnknownContent] naming both.
+func mintStatuses(ref string, built *monster.Monster) error {
+	game := status.RulebookGame()
+	for _, reaction := range status.FreeReactions() {
+		given, err := game.Give(&status.GiveInput{ID: reaction.ID, With: reaction.With})
+		if err != nil {
+			return fmt.Errorf("%q: free reaction %q: %w: %v", ref, reaction.ID, ErrUnknownContent, err)
+		}
+		saved, err := status.ToData(given.Status)
+		if err != nil {
+			return fmt.Errorf("%q: free reaction %q: %w: %v", ref, reaction.ID, ErrUnknownContent, err)
+		}
+		built.AddStatus(saved)
+	}
+	return refuseUnloadableStatuses(ref, game, built.Statuses())
+}
+
+// refuseUnloadableStatuses refuses a minted sheet holding a status game
+// does not have ([status.Game.Unknown]) or cannot load
+// ([status.Game.LoadHeld]), naming ref and the status. A held status the
+// game lost loads inert in play; a sheet minted now holding one is the
+// author's mistake, and stays loud. Errors: [ErrUnknownContent].
+func refuseUnloadableStatuses(ref string, game *status.Game, held []status.Data) error {
+	if unknown := game.Unknown(held); len(unknown) > 0 {
+		return fmt.Errorf("%q: %w: no status of this game: %s", ref, ErrUnknownContent, strings.Join(unknown, ", "))
+	}
+	if _, err := game.LoadHeld(held); err != nil {
+		return fmt.Errorf("%q: %w: %v", ref, ErrUnknownContent, err)
+	}
+	return nil
 }
 
 // arm rebuilds a freshly built monster's weapon attacks from the weapons
@@ -359,7 +407,7 @@ func templateFor(templates map[string]dungeonspec.TemplateSpec, ref string) *dun
 // matching on a package this seam exists to keep it away from (S2,
 // rpg-toolkit#1066).
 func projectCharacter(
-	ctx context.Context, id string, record *character.Data,
+	ctx context.Context, id string, record *character.Data, game *status.Game,
 ) (*resolution.ProjectCharacterOutput, error) {
 	if record == nil {
 		return nil, fmt.Errorf("character %q: %w: no record to project", id, ErrBadCharacter)
@@ -367,6 +415,7 @@ func projectCharacter(
 
 	projected, err := resolution.ProjectCharacter(ctx, &resolution.ProjectCharacterInput{
 		Character: record,
+		Game:      game,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("character %q: %w: %v", id, projectionSentinel(err), err)
@@ -400,11 +449,6 @@ func projectCharacter(
 func projectionSentinel(err error) error {
 	if errors.Is(err, resolution.ErrBadAttack) {
 		return ErrBadAttack
-	}
-	// Competing offers are a pick the player owes, not a sheet that will not
-	// load, and the host repairs them differently.
-	if errors.Is(err, resolution.ErrConflictingOffers) {
-		return ErrConflictingOffers
 	}
 
 	return ErrBadCharacter

@@ -11,7 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
@@ -75,62 +75,35 @@ func (d *Disengage) CanActivate(ctx context.Context, owner core.Entity, input Co
 	return nil
 }
 
-// Activate consumes 1 action (or bonus action for NewBonusDisengage),
-// applies the DisengagingCondition to the owner on input.Bus, and
-// publishes a DisengageActivatedEvent for game-server telemetry.
-//
-// Wave 2.11e (#666): toolkit-side rule application per
-// project_toolkit_as_product framing. Before this change, the comment
-// here said "A DisengagingCondition (to be implemented in a future
-// phase) will subscribe to this event and apply the actual mechanical
-// effects" — but the condition has always been ready; the gap was that
-// no Activate path applied it. Now the condition gets Apply'd here, so
-// the next MovementChain for the owner emits OAPreventionSources and
-// OpportunityAttackCondition.onMovementChain skips publishing a trigger.
-//
-// The condition removes itself automatically on the owner's TurnEnd.
+// Activate is [Disengage.ActivateGiving] with the giving dropped.
 func (d *Disengage) Activate(ctx context.Context, owner core.Entity, input CombatAbilityInput) error {
+	_, err := d.ActivateGiving(ctx, owner, input)
+	return err
+}
+
+// ActivateGiving consumes 1 action (or bonus action for NewBonusDisengage),
+// publishes a DisengageActivatedEvent for game-server telemetry, and returns
+// the disengaging status giving ([Disengage.StatusGiven]) for whoever holds
+// statuses to give. It publishes no condition: the status is what keeps the
+// owner's next move from provoking, and it ends on the owner's turn end.
+func (d *Disengage) ActivateGiving(ctx context.Context, owner core.Entity, input CombatAbilityInput) (*actions.EffectProfile, error) {
 	// Validate event bus before consuming action
 	if input.Bus == nil {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for Disengage")
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "event bus required for Disengage")
 	}
 
 	// Consume the action via base implementation
 	if err := d.BaseCombatAbility.Activate(ctx, owner, input); err != nil {
-		return err
+		return nil, err
 	}
 
-	// PUBLISHED, NEVER APPLIED DIRECTLY (rpg-toolkit#1272). The condition
-	// subscribes to MovementChain (adds OAPreventionSources when the owner
-	// moves) and TurnEndTopic (self-removes when the owner's turn ends) — but
-	// only the OWNER'S SheetKeeper, listening on ConditionAppliedTopic, records
-	// it ON THE CHARACTER so it reaches ToData and the repository.
-	//
-	// This used to call condition.Apply(ctx, input.Bus) itself. That put the
-	// condition on the interaction's bus and nowhere else, and per ADR-0038
-	// nothing survives a resolution — so Disengage spent the action, reported
-	// success, and protected nobody from anything, because the next move is a
-	// different interaction with a different bus. Dodge, three files away, has
-	// always published; the two now agree.
-	condition := conditions.NewDisengagingCondition(owner.GetID())
-	topic := dnd5eEvents.ConditionAppliedTopic.On(input.Bus)
-	if err := topic.Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
-		Target:    owner,
-		Source:    dnd5eEvents.ConditionSourceCombatAbility,
-		Condition: condition,
-	}); err != nil {
-		return fmt.Errorf("failed to publish disengaging condition: %w", err)
-	}
-
-	// Telemetry event for the game server. The condition is already
-	// applied; this is the activation signal for stream consumers.
 	if err := dnd5eEvents.DisengageActivatedTopic.On(input.Bus).Publish(ctx, dnd5eEvents.DisengageActivatedEvent{
 		CharacterID: owner.GetID(),
 	}); err != nil {
-		return fmt.Errorf("failed to publish disengage activated event: %w", err)
+		return nil, fmt.Errorf("failed to publish disengage activated event: %w", err)
 	}
 
-	return nil
+	return given(d), nil
 }
 
 // ToJSON converts the Disengage ability to JSON for persistence

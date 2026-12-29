@@ -4,7 +4,6 @@ set -euo pipefail
 production_roots=(
   rulebooks/dnd5e/combat
   rulebooks/dnd5e/events
-  rulebooks/dnd5e/conditions
   rulebooks/dnd5e/gamectx
   rulebooks/dnd5e/monster
   rulebooks/dnd5e/resolution

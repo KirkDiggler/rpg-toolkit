@@ -21,8 +21,9 @@
 //	    World:        worldData,
 //	    Participants: sheets,
 //	    Machine:      resolution.NewSave(&resolution.SaveInput{...}),
+//	    Game:         game, // the host's statuses; every call is given it
 //	    Capabilities: encounter.Capabilities{
-//	        // Initiative, Participation, Sight, Equipment, Conditions, Sheets, Driver, Roller...
+//	        // Initiative, Participation, Sight, Equipment, HeldStatuses, Sheets, Driver, Roller...
 //	        Actors: resolution.Actors,
 //	    },
 //	})
@@ -107,21 +108,24 @@
 // where it ends up.
 //
 // That inversion has landed. [Resolve] loads each participant purely —
-// character.Load, monstertraits.LoadMonster: data → sheet, no bus in the call —
-// and then attaches it to the bus this package made, through
-// character.AttachWithRoller and monstertraits.AttachMonster. Each of those
-// runs the loop this package used to delegate: the sheet's own keeper first, then every
-// persisted effect through a view stamped with the ref its loader routed on.
+// character.Load, monster.Load: data → sheet, no bus in the call — and then
+// attaches only the sheet's own keeper to the bus this package made. What a
+// creature does is its statuses, carried by the courier: no persisted
+// condition or monster trait is put on the bus (the lenient character
+// inspection alone still loads through character.LoadFromData).
 // The entity's own machinery — the handlers a character keeps for itself, the
 // two a monster does, the recoverable resources — is a sheet-keeper attachable,
 // so it appears in the registration list under the participant that made it
 // instead of as the zero-Ref entries this paragraph used to describe.
 //
-// Two behaviours ride in with it. Loading is strict: a persisted effect blob
-// this build cannot route fails the resolution and names the blob, where the
-// legacy path logged and carried on — and since [Resolve] hands sheets back to
-// be persisted, an effect dropped on the way in is an effect deleted on the way
-// out. And a failed attach is a no-op: whatever attached before the failure
+// Two behaviours ride in with it. A held status is never dropped on the way
+// in: one the game can read loads, and a world status whose entry is gone,
+// does not compile, or no longer fits what it was saved with loads INERT
+// ([status.Game.Load]) — it answers and hears nothing, and the courier carries
+// it back to its sheet as it was saved — because [Resolve] hands sheets back to
+// be persisted, and a status dropped on the way in is a status deleted on the
+// way out. Every call is given the game ([ErrNoGame]). And a failed attach is
+// a no-op: whatever attached before the failure
 // comes back off, by the entity's contract and again by this package's teardown
 // on the error path, so a refused resolution leaves nothing on a bus and no
 // half-written sheet.
@@ -138,11 +142,9 @@
 // do exactly that and hand back the folded event. The post-attack-roll chain
 // folds too but hands back only the next step: its subscribers do the
 // remembering (Rage's sustain tracking is why it exists), so the folded event
-// has nobody to go back to. The saving throw hands the bus to
-// [saves.MakeSavingThrow] instead and hands back that entry's result, because
-// rpg-toolkit#1382 sealed the rules packages' bus-free entries — a save or
-// check that skips its chain is a claim they refuse to express — and folding
-// here before calling there would fold the chain twice. One more does
+// has nobody to go back to. A saving throw and an ability check fold nothing
+// on the bus: the held statuses of whoever rolls answer the test, and the
+// courier throws its die ([courier.rollTest]). One more does
 // something on the bus and hands back nothing but the next step — imposing a
 // contest's consequence. All are built by constructors here, all run on
 // resolution's bus, and each is named for what it does.
@@ -195,17 +197,15 @@
 // worklist that tracked it — every call site marked "divestment debt — #965
 // slice 2" — is empty.
 //
-// The saving-throw and ability-check folds moved the OTHER way, and the
-// difference is a ruling rather than a drift. rpg-toolkit#1357 ruled that no
-// unaided character check may be expressible — nobody can prove no condition
-// applies — so #1382 made the bus REQUIRED in [saves.MakeSavingThrow] and
-// [checks.MakeAbilityCheck] and removed the bus-free arithmetic a
-// settlement-style divestment would need. Custody of those two folds
-// therefore follows the ruling: the rules entries fold, exactly once, and
-// this package is their one lawful bus supplier — the save machine's Gather
-// and [MakeCheck] hand over the interaction's own bus and take the result.
-// What the ruling protects is not WHERE the fold runs but that no call site
-// can skip it, and both custody shapes keep that true.
+// The saving-throw and ability-check folds left the bus altogether.
+// rpg-toolkit#1357 ruled that no unaided check may be expressible — nobody can
+// prove no condition applies — and #1382 made the bus REQUIRED in
+// saves.MakeSavingThrow and checks.MakeAbilityCheck for that reason. This
+// package no longer calls either: every test a door makes is answered by the
+// roller's held statuses ([courier.carryTest]) before the courier throws the
+// die, and no door can throw one without that hearing. What the ruling
+// protects — that no call site can skip what applies — holds by construction
+// of the one test road rather than by a required bus.
 //
 // # What this package does not do yet
 //
@@ -237,7 +237,7 @@
 // MartialArts twice, and a fourth since retired all read
 // gamectx.RequireCharacters — a registry with zero non-test call sites in the
 // whole toolkit — and returned its "no game context" error into a chain fold.
-// [character.Character.EffectiveAC] swallows fold errors, so a barbarian with
+// Character.EffectiveAC (since retired) swallowed fold errors, so a barbarian with
 // Unarmored Defense attached was struck at 10+DEX in every real fight, every
 // other contributor to that AC was discarded along with the one that failed,
 // and nothing was logged. Every test of those rules passed throughout, because
@@ -263,15 +263,14 @@
 //   - [gamectx.WithCast] — who the participants are to each other. This
 //     package is the only one that can answer it: R3 passes everyone in, so
 //     this is the only place that holds them all. See [castView].
-//   - [gamectx.WithReactionReadiness] — which reactions each member is holding
-//     ready. Derived from the cast, which is why it is installed after it.
-//     Free reactions are readied for everybody and costed ones for nobody;
-//     [defaultReadiness] carries the ruling that says so.
 //
-// TestNoCodePathProducesARoomlessInteraction,
-// TestNoCodePathProducesACastlessInteraction and
-// TestNoCodePathProducesAReadinesslessInteraction hold all three structurally
-// rather than by example, by reading the door's source; a fourth,
+// Reaction readiness is no longer installed: its one reader was the legacy
+// opportunity-attack condition, and a reaction on the statuses path is a
+// status whose courier prices it (who can react is the status's own When).
+//
+// TestNoCodePathProducesARoomlessInteraction and
+// TestNoCodePathProducesACastlessInteraction hold both structurally rather
+// than by example, by reading the door's source; a third,
 // TestOnlyTheDoorInstallsGameContext, holds that the door is the only installer
 // and that every truth-bearing attached-behavior path reaches it.
 //
@@ -282,7 +281,7 @@
 // session, who is not standing anywhere yet and so gets a context whose room
 // is honestly ABSENT rather than invented. [Participation] asks for root
 // life-state policy and progress. [MakeCheck] makes one character's ability check
-// with their conditions attached — the living-world rung (rpg-toolkit#1380),
+// with their statuses heard — the living-world rung (rpg-toolkit#1380),
 // and the check chain's first live production audience. [LongRest] publishes
 // the root rest rule to one attached character, and [ShortRest] its sibling,
 // rolling the hit dice it is handed a roller for. [Equip] charges an in-fight
@@ -305,9 +304,7 @@
 // CharacterRegistry (character-shaped, so it could not describe a monster at
 // all), CombatantRegistry, CombatState, and combat.CombatantLookup, a sixth
 // mechanism answering the same question from another package with its own
-// context key. gamectx.ReactionReadiness stays — it has two live readers and
-// its absent value is correct on purpose, which is a different thing from an
-// installer nobody wired.
+// context key.
 //
 // The machine for a saving throw lives here rather than in the rules package
 // that owns saves, because `rulebooks/dnd5e` cannot import this module — this

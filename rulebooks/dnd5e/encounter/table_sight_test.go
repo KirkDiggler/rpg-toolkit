@@ -51,7 +51,7 @@ func tsYard(t *testing.T) (*encounter.Encounter, sightRanges) {
 		Capabilities: encounter.Capabilities{
 			Sight:         ranges,
 			Equipment:     encounter.UnobservedEquipment{},
-			Conditions:    encounter.UnobservedEquipment{},
+			HeldStatuses:  encounter.UnobservedEquipment{},
 			Sheets:        zeroSheets{},
 			Participation: everyoneStanding{},
 			Initiative:    orderAsGiven{},
