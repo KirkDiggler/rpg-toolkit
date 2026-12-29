@@ -373,7 +373,8 @@ func openWindow(
 	ask := pause.Ask
 	offer := encounter.ReactionIdentity{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name, Origin: originText(ask.Offer.Origin)}
 	switch {
-	case story.Kind == storyAttack && pause.Kind == resolution.PausePostRoll && !statusOffer(pause):
+	case story.Kind == storyAttack && pause.Kind == resolution.PausePostRoll &&
+		(!statusOffer(pause) || (ask.Roll != 0 && ask.Audience == story.Attacker)):
 		// The presentation id the declaring client has been correlating its
 		// throw against since before the dice fell.
 		return enc.RecordRollWindow(&encounter.RollWindowInput{
