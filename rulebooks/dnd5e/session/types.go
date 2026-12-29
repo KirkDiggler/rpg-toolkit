@@ -2525,7 +2525,8 @@ type RecheckOutput struct {
 // A string enum of this package's own, for the reason [MemberKind] is one: it
 // maps onto a proto enum, so adding a kind must be a compatible change. It is
 // deliberately NOT a mirror of the rulebook's [choices.Requirements] fields —
-// that shape has eleven of them and this seam can translate two. A kind
+// that shape has eleven of them and this seam translates three: cantrips,
+// spells, and a subclass the rulebook offers at least one option for. A kind
 // missing from this list is refused with [ErrLevelNotOffered] rather than
 // dropped; see [Manager.NextLevel].
 type LevelChoiceKind string
@@ -2539,6 +2540,12 @@ const (
 	// canonical spell refs, and [LevelChoice.SpellLevel] says which spell
 	// level they are.
 	LevelChoiceSpell LevelChoiceKind = "spell"
+
+	// LevelChoiceSubclass asks for a subclass: a fighter's Martial
+	// Archetype at 3. Count is 1. Options and selections are canonical
+	// subclass refs, e.g. "dnd5e:subclasses:champion", and the options are
+	// exactly the subclasses the rulebook offers at that level.
+	LevelChoiceSubclass LevelChoiceKind = "subclass"
 )
 
 // LevelChoice is one question the next level asks.
@@ -2546,6 +2553,9 @@ const (
 // Options is the WHOLE universe this choice ranges over — the class's row for
 // that level with everything the character already knows removed, which is the
 // character's own view of the row rather than the class's (rpg-toolkit#1781).
+// For [LevelChoiceSubclass] it is the subclasses the rulebook's
+// NextLevelRequirements offers, which it narrows to those whose rows give
+// something; this seam carries that list and never chooses it.
 //
 // Options is therefore never shorter than Count. A row this build cannot
 // satisfy — the class table says two spells are learned and no list has been
@@ -2583,7 +2593,8 @@ type LevelChoice struct {
 	SpellLevel int `json:"spell_level,omitempty"`
 
 	// Options are the canonical refs this choice may select from, e.g.
-	// "dnd5e:spells:healing-word".
+	// "dnd5e:spells:healing-word", or "dnd5e:subclasses:champion" for a
+	// [LevelChoiceSubclass].
 	Options []string `json:"options,omitempty"`
 }
 

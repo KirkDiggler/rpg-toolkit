@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -61,6 +62,30 @@ func advancingFighter(id string) *character.Data {
 			resources.HitDice: {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
 		},
 	}
+}
+
+// advancingLevelTwoFighter is a level-2 fighter who has earned level 3 — the level a
+// fighter picks its Martial Archetype at.
+//
+// 900 is the 2014 table's level-3 threshold, and the hit dice are seeded at 2
+// of 2, the level-2 maximum, for the reason every pool here is seeded.
+func advancingLevelTwoFighter(id string) *character.Data {
+	fighter := advancingFighter(id)
+	setLevel(fighter, 2)
+	fighter.Experience = 900
+	fighter.HitPoints, fighter.MaxHitPoints = 20, 20
+	fighter.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
+		resources.HitDice: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
+	}
+	return fighter
+}
+
+// subclassRef is a subclass's canonical ref, the string an archetype choice
+// offers and a submission names. There is no ref catalog for subclasses, so
+// it is composed the way the rulebook composes one.
+func subclassRef(sub classes.Subclass) string {
+	ref := core.Ref{Module: refs.Module, Type: refs.TypeSubclasses, ID: core.ID(sub)}
+	return ref.String()
 }
 
 // advancingBard is a level-1 bard who has earned level 2, holding the two

@@ -53,8 +53,9 @@ import (
 //
 // Returns ErrNilInput, ErrNoMemberID (empty character), ErrBadLevelRequest (an
 // unknown hit point method, a choice the level did not ask for, a selection
-// that is not a canonical spell ref, or anything the rulebook calls an invalid
-// argument), ErrLevelNotOffered (a requirement kind this seam cannot
+// that is not a canonical spell ref, a subclass choice that is not exactly one
+// canonical subclass ref, or anything the rulebook calls an invalid argument,
+// such as a subclass it does not offer), ErrLevelNotOffered (a requirement kind this seam cannot
 // translate), ErrCannotAdvance (not enough experience, in a fight, nothing to
 // advance from), ErrNoCharacter / ErrBadCharacter / ErrBadRepository (loading
 // the stored sheet or the seat), or ErrSaveFailed with a populated report.
@@ -168,6 +169,10 @@ func advanceHitPointMethod(method LevelUpHitPointMethod) (character.HitPointMeth
 // what the read offered — including its refusal of a kind this seam cannot
 // translate, which therefore fires on the write too even for a caller that
 // never read.
+//
+// A [LevelChoiceSubclass] submission becomes a SubclassSelection
+// ([selectedSubclass]); every other kind becomes a SpellSelection
+// ([selectedSpells]).
 func levelChoiceData(
 	required *choices.Requirements, classID classes.Class, classLevel int,
 	submissions []LevelChoiceSubmission,
@@ -202,17 +207,26 @@ func levelChoiceData(
 			return nil, err
 		}
 
-		selected, err := selectedSpells(submission)
-		if err != nil {
-			return nil, err
+		data := choices.ChoiceData{
+			Category: category,
+			Source:   shared.SourceClass,
+			ChoiceID: choices.ChoiceID(submission.ChoiceID),
+		}
+		if choice.Kind == LevelChoiceSubclass {
+			subclass, err := selectedSubclass(submission)
+			if err != nil {
+				return nil, err
+			}
+			data.SubclassSelection = &subclass
+		} else {
+			selected, err := selectedSpells(submission)
+			if err != nil {
+				return nil, err
+			}
+			data.SpellSelection = selected
 		}
 
-		translated = append(translated, choices.ChoiceData{
-			Category:       category,
-			Source:         shared.SourceClass,
-			ChoiceID:       choices.ChoiceID(submission.ChoiceID),
-			SpellSelection: selected,
-		})
+		translated = append(translated, data)
 	}
 
 	return translated, nil
@@ -221,7 +235,7 @@ func levelChoiceData(
 // choiceCategoryOf maps a projected kind onto the rulebook's category.
 //
 // The default arm is unreachable through [levelChoicesOf], which mints only
-// the two kinds below — and it is here for the day it mints a third: a new
+// the three kinds below — and it is here for the day it mints a fourth: a new
 // kind whose translation nobody wrote is refused rather than silently sent
 // down as a spell selection.
 func choiceCategoryOf(kind LevelChoiceKind) (shared.ChoiceCategory, error) {
@@ -230,6 +244,8 @@ func choiceCategoryOf(kind LevelChoiceKind) (shared.ChoiceCategory, error) {
 		return shared.ChoiceCantrips, nil
 	case LevelChoiceSpell:
 		return shared.ChoiceSpells, nil
+	case LevelChoiceSubclass:
+		return shared.ChoiceSubclass, nil
 	default:
 		return "", fmt.Errorf(
 			"%w: choices of kind %q cannot be submitted through this seam yet", ErrLevelNotOffered, kind)
@@ -270,6 +286,40 @@ func selectedSpells(submission LevelChoiceSubmission) ([]spells.Spell, error) {
 	}
 
 	return selected, nil
+}
+
+// selectedSubclass reads a subclass submission's one canonical ref back as the
+// bare subclass id the rulebook's choice vocabulary uses.
+//
+// It checks the SHAPE only — exactly one selection, a ref, of type
+// [refs.TypeSubclasses] — and leaves whether that subclass is on offer to
+// [character.Character.Advance], which holds the choice to its own narrowed
+// list and refuses anything else as an invalid argument. Checking the list here
+// too would put a second copy of the rulebook's offer in the seam.
+//
+// Returns ErrBadLevelRequest for no selection or more than one, a selection
+// that is not a ref, or a ref that does not name a subclass.
+func selectedSubclass(submission LevelChoiceSubmission) (classes.Subclass, error) {
+	if len(submission.Selections) != 1 {
+		return "", fmt.Errorf(
+			"%w: choice %q selects one subclass and %d were sent",
+			ErrBadLevelRequest, submission.ChoiceID, len(submission.Selections))
+	}
+
+	selection := submission.Selections[0]
+	parsed, err := core.ParseString(selection)
+	if err != nil {
+		return "", fmt.Errorf(
+			"%w: choice %q selected %q, which is not a ref: %v",
+			ErrBadLevelRequest, submission.ChoiceID, selection, err)
+	}
+	if parsed.Module != refs.Module || parsed.Type != refs.TypeSubclasses {
+		return "", fmt.Errorf(
+			"%w: choice %q selected %q, which does not name a subclass",
+			ErrBadLevelRequest, submission.ChoiceID, selection)
+	}
+
+	return classes.Subclass(parsed.ID), nil
 }
 
 // translateAdvance maps the rulebook's coded refusals onto this package's own
