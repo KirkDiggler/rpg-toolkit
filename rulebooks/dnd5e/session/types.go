@@ -2525,8 +2525,9 @@ type RecheckOutput struct {
 // A string enum of this package's own, for the reason [MemberKind] is one: it
 // maps onto a proto enum, so adding a kind must be a compatible change. It is
 // deliberately NOT a mirror of the rulebook's [choices.Requirements] fields —
-// that shape has eleven of them and this seam translates three: cantrips,
-// spells, and a subclass the rulebook offers at least one option for. A kind
+// that shape names many more kinds than this seam translates, which is three:
+// cantrips, spells, and a subclass the rulebook offers at least one option
+// for. A kind
 // missing from this list is refused with [ErrLevelNotOffered] rather than
 // dropped; see [Manager.NextLevel].
 type LevelChoiceKind string
@@ -2695,9 +2696,14 @@ type LevelChoiceSubmission struct {
 	// not ask for is refused with [ErrBadLevelRequest].
 	ChoiceID string
 
-	// Selections are canonical refs, e.g. "dnd5e:spells:healing-word". A
-	// string that is not a ref, or names no spell this build carries, is
-	// refused before the rulebook is called.
+	// Selections are canonical refs: spell refs for a cantrip or spell
+	// choice, e.g. "dnd5e:spells:healing-word", and exactly one subclass ref
+	// for a [LevelChoiceSubclass], e.g. "dnd5e:subclasses:champion". A string
+	// that is not a ref, a spell ref naming no spell this build carries, or a
+	// subclass submission that is not exactly one subclass ref is refused
+	// before the rulebook is called. A subclass the rulebook does not offer is
+	// refused BY the rulebook, with [ErrBadLevelRequest]: this seam keeps no
+	// copy of the offer.
 	Selections []string
 }
 

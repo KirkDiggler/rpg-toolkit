@@ -299,12 +299,57 @@ func (s *LevelUpSuite) TestAnArchetypeThatIsNotOfferedIsRefused() {
 	})
 	s.Require().Error(err)
 	s.ErrorIs(err, session.ErrBadLevelRequest)
-	s.Contains(err.Error(), "battle-master", "the refusal names the archetype that was rejected")
+	s.Contains(err.Error(), "Invalid subclass choice 'battle-master'",
+		"the rulebook's own words: a seam-side copy of the offer would refuse in its own")
 	s.Nil(out)
 
 	s.Zero(characters.saves, "a refused level writes nothing")
 	s.Equal(2, characters.byID["ferrin"].Level)
 	s.Empty(characters.byID["ferrin"].SubclassID)
+}
+
+// TestASubclassSelectionOfTheWrongShapeIsRefusedBeforeTheRulebook covers the
+// shape a subclass submission must have — exactly one ref, of this module's
+// subclasses — which the seam checks itself, the way it checks a spell
+// selection's. Whether that subclass is OFFERED is the rulebook's, above.
+func (s *LevelUpSuite) TestASubclassSelectionOfTheWrongShapeIsRefusedBeforeTheRulebook() {
+	ctx := context.Background()
+
+	for _, tc := range []struct {
+		name       string
+		selections []string
+		expect     string
+	}{
+		{name: "no selection", selections: nil, expect: "selects one subclass and 0 were sent"},
+		{
+			name:       "two selections",
+			selections: []string{subclassRef(classes.Champion), subclassRef(classes.Champion)},
+			expect:     "selects one subclass and 2 were sent",
+		},
+		{name: "not a ref at all", selections: []string{"champion"}, expect: "is not a ref"},
+		{name: "a foreign module's ref", selections: []string{"foo:subclasses:champion"}, expect: "does not name a subclass"},
+		{name: "a ref of another type", selections: []string{spellRef(spells.HealingWord)}, expect: "does not name a subclass"},
+	} {
+		s.Run(tc.name, func() {
+			mgr, characters := advancementManager(s.T(), testDice{}, advancingLevelTwoFighter("ferrin"))
+
+			_, err := mgr.LevelUp(ctx, &session.LevelUpInput{
+				Character:      "ferrin",
+				HitPointMethod: session.HitPointsAverage,
+				Choices: []session.LevelChoiceSubmission{{
+					ChoiceID:   "fighter-archetype",
+					Selections: tc.selections,
+				}},
+			})
+			s.Require().Error(err)
+			s.ErrorIs(err, session.ErrBadLevelRequest)
+			s.Contains(err.Error(), tc.expect)
+			if len(tc.selections) == 1 {
+				s.Contains(err.Error(), tc.selections[0], "the refusal quotes what the host actually sent")
+			}
+			s.Zero(characters.saves, "a refused level writes nothing")
+		})
+	}
 }
 
 // TestAWizardsSubclassIsRefusedOnTheWriteToo is the read's refusal, proved to
