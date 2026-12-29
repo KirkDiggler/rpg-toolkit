@@ -6,6 +6,7 @@ package character
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -127,8 +128,12 @@ type ResourceChange struct {
 // mutating anything; count the character level and the class level separately;
 // take the grants gained AT that class level, never the cumulative set, which
 // would grant every level-1 feature a second time (R3.2); build the features
-// those grants name; resize the class pools; add the hit points; append the
-// entry. A built feature is a value on the sheet; nothing goes on a bus.
+// those grants name; give the statuses they name; then, for a level that
+// chose a subclass, build and give what that subclass's rows give at the
+// class level ([classes.GetSubclassGrantsGainedAtLevel]) and record the
+// subclass on the sheet ([Character.Subclass]); resize the class pools; add
+// the hit points; append the entry. A built feature is a value on the sheet;
+// nothing goes on a bus.
 //
 // **It is atomic.** Everything that can fail happens before anything is
 // mutated. A failed Advance leaves the character exactly as it was, record
@@ -197,6 +202,24 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 		return nil, err
 	}
 
+	// The subclass this level chose, if it asked for one, and what that
+	// subclass's rows give at this class level. What a subclass brings comes
+	// only from its rows ([classes.GetSubclassGrants]); each status records
+	// the subclass as what it came from.
+	chosen := chosenSubclass(input.Choices)
+	subclassGrants := classes.GetSubclassGrantsGainedAtLevel(chosen, classLevel)
+	subclassFeatures, err := c.buildGranted(subclassGrants)
+	if err != nil {
+		return nil, err
+	}
+	newFeatures = append(newFeatures, subclassFeatures...)
+	subclassStatuses, err := statusesGainedFrom(
+		slices.Concat(c.statuses, newStatuses), subclassGrants, subclassRef(chosen))
+	if err != nil {
+		return nil, err
+	}
+	newStatuses = append(newStatuses, subclassStatuses...)
+
 	hitPointGain, err := c.rollHitPointGain(ctx, input)
 	if err != nil {
 		return nil, err
@@ -214,6 +237,7 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 		entry:          entry,
 		newFeatures:    newFeatures,
 		newStatuses:    newStatuses,
+		subclass:       chosen,
 		knownCantrips:  chosenCantrips,
 		knownSpells:    chosenSpells,
 		classLevel:     classLevel,
@@ -362,6 +386,7 @@ func (c *Character) checkLevelChoices(input *AdvanceInput, classLevel int) error
 	if input.ClassID == classes.Cleric {
 		choices.ExcludeGrantedSpellChoices(required, c.subclassID, classLevel)
 	}
+	keepSubclassesWithGrants(required)
 	ids := required.ChoiceIDs()
 
 	if len(ids) == 0 {
@@ -402,7 +427,10 @@ func (c *Character) checkLevelChoices(input *AdvanceInput, classLevel int) error
 
 // NextLevelRequirements returns what the level this character would take next
 // asks OF IT — the class's row for that level, with everything it already knows
-// removed from the spell and cantrip options.
+// removed from the spell and cantrip options, and a subclass requirement
+// narrowed to the subclasses whose rows give something
+// ([classes.SubclassHasGrants]); that list may be empty, and Advance refuses
+// such a level.
 //
 // [choices.GetClassRequirementsGainedAtLevel] answers for a CLASS at a level,
 // which is the right question at creation and an incomplete one afterwards: it
@@ -436,8 +464,48 @@ func (c *Character) NextLevelRequirements() *choices.Requirements {
 	if reqs.Spellbook != nil {
 		reqs.Spellbook.Options = withoutKnown(reqs.Spellbook.Options, c.knownSpells)
 	}
+	keepSubclassesWithGrants(reqs)
 
 	return reqs
+}
+
+// keepSubclassesWithGrants narrows a subclass requirement to the options
+// whose rows give something ([classes.SubclassHasGrants]): a subclass with
+// none would be recorded and change nothing on the sheet. The list may come
+// out empty, and [checkRequirementsApplicable] refuses a level whose
+// subclass requirement has no option left. The options are copied, never
+// written in place, so the class table is not edited.
+func keepSubclassesWithGrants(reqs *choices.Requirements) {
+	if reqs == nil || reqs.Subclass == nil {
+		return
+	}
+	kept := make([]classes.Subclass, 0, len(reqs.Subclass.Options))
+	for _, option := range reqs.Subclass.Options {
+		if classes.SubclassHasGrants(option) {
+			kept = append(kept, option)
+		}
+	}
+	narrowed := *reqs.Subclass
+	narrowed.Options = kept
+	reqs.Subclass = &narrowed
+}
+
+// anySubclassHasGrants reports whether any of options has rows that give
+// something.
+func anySubclassHasGrants(options []classes.Subclass) bool {
+	return slices.ContainsFunc(options, classes.SubclassHasGrants)
+}
+
+// chosenSubclass is the subclass a level's choices name, or empty when it
+// names none. The validator has already held the choice to one option of
+// the level's requirement.
+func chosenSubclass(supplied []choices.ChoiceData) classes.Subclass {
+	for _, choice := range supplied {
+		if choice.Category == shared.ChoiceSubclass && choice.SubclassSelection != nil {
+			return *choice.SubclassSelection
+		}
+	}
+	return ""
 }
 
 // withoutKnown returns the options that are not already on a known list.
@@ -522,10 +590,11 @@ func refuseAlreadyKnown(characterID string, held, chosen []*core.Ref, role strin
 // checkRequirementsApplicable refuses a level whose question advancement could
 // take an answer to and then do nothing with.
 //
-// This wave applies spells and cantrips, because those are what the progression
-// table asks for. Every other kind — a subclass, a fighting style, expertise,
-// skills — is refused until a level that asks for it arrives with the compiler
-// that applies it (R4.4c). It is the shape [checkGrantsApplicable] already has
+// This wave applies spells, cantrips and a subclass whose rows give something
+// ([classes.SubclassHasGrants]). A subclass requirement none of whose options
+// has rows is refused, as is every other kind — a fighting style, expertise,
+// skills — until a level that asks for it arrives with the compiler that
+// applies it (R4.4c). It is the shape [checkGrantsApplicable] already has
 // for the other half of a level, and for the same reason: failing closed and
 // loudly beats a sheet that is quietly missing half a level.
 func checkRequirementsApplicable(
@@ -533,9 +602,9 @@ func checkRequirementsApplicable(
 ) error {
 	var asks string
 	switch {
-	case required.Subclass != nil:
-		// The one requirement the engine can pose and cannot receive:
-		// shared.ChoiceCategory has no subclass value (rpg-toolkit#1767).
+	case required.Subclass != nil && !anySubclassHasGrants(required.Subclass.Options):
+		// A subclass is applied through its rows; a requirement none of
+		// whose options has any would be recorded and change nothing.
 		asks = "a subclass"
 	case required.Skills != nil || len(required.AdditionalSkills) > 0:
 		asks = "skills"
@@ -681,6 +750,10 @@ type commitLevelInput struct {
 	newFeatures []features.Feature
 	newStatuses []status.Data
 
+	// subclass is the subclass this level chose, or empty for a level that
+	// asked for none.
+	subclass classes.Subclass
+
 	// knownCantrips and knownSpells are what this level's choices compiled to.
 	knownCantrips []*core.Ref
 	knownSpells   []*core.Ref
@@ -702,6 +775,10 @@ func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
 	c.features = append(c.features, input.newFeatures...)
 
 	c.statuses = append(c.statuses, input.newStatuses...)
+
+	if input.subclass != "" {
+		c.subclassID = input.subclass
+	}
 
 	// The level's choices reach the sheet, not just the record (R4.4c). A spell
 	// chosen at a level-up used to be written into an append-only entry and

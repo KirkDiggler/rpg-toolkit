@@ -23,6 +23,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 type AdvanceTestSuite struct {
@@ -396,16 +397,77 @@ func (s *AdvanceTestSuite) TestAdvanceRefusesANilInput() {
 	s.Nil(out, "never (nil, nil)")
 }
 
-func (s *AdvanceTestSuite) TestAdvanceRefusesALevelThatWouldNeedAChoiceItCannotTake() {
+// --- rpg-project#1952: a fighter takes level 3 as a Champion ---
+
+// fighterAtTwo is the fighter fixture advanced once, standing at the level
+// whose next one asks for a Martial Archetype.
+func (s *AdvanceTestSuite) fighterAtTwo() *Character {
 	char := s.fighter()
-	// Fighter picks a Martial Archetype at 3, and a subclass is not something
-	// a ChoiceData can express, so level 3 must be refused rather than taken
-	// with the choice silently skipped.
 	_, err := char.Advance(s.ctx, &AdvanceInput{
 		ClassID:        classes.Fighter,
 		HitPointMethod: HitPointMethodAverage,
 	})
 	s.Require().NoError(err)
+	s.Require().Equal(2, char.GetLevel())
+	return char
+}
+
+// archetype is the level-3 choice naming sub as the fighter's Martial
+// Archetype.
+func archetype(sub classes.Subclass) choices.ChoiceData {
+	return choices.ChoiceData{
+		Category:          shared.ChoiceSubclass,
+		Source:            shared.SourceClass,
+		ChoiceID:          choices.ChoiceID(classes.GetData(classes.Fighter).SubclassChoiceID),
+		SubclassSelection: &sub,
+	}
+}
+
+// heldImprovedCritical is the improved_critical status the sheet holds, and
+// whether it holds one.
+func heldImprovedCritical(char *Character) (status.Data, bool) {
+	return status.Find(char.Statuses(), refs.Statuses.ImprovedCritical().ID)
+}
+
+func (s *AdvanceTestSuite) TestAFighterTakesChampionAtLevelThree() {
+	char := s.fighterAtTwo()
+
+	out, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Fighter,
+		HitPointMethod: HitPointMethodAverage,
+		Choices:        []choices.ChoiceData{archetype(classes.Champion)},
+	})
+
+	s.Require().NoError(err)
+	s.Require().NotNil(out)
+	s.Equal(3, char.GetLevel())
+	s.Equal(classes.Champion, mustToData(s.T(), char).SubclassID)
+	s.Equal(classes.Champion, char.Subclass())
+
+	held, ok := heldImprovedCritical(char)
+	s.Require().True(ok, "a Champion holds improved_critical")
+	s.Equal(19, held.With[status.NumberCritFrom])
+	s.Contains(out.Gained.Statuses, refs.Statuses.ImprovedCritical().ID)
+}
+
+func (s *AdvanceTestSuite) TestAFighterIsRefusedAnArchetypeThatBringsNothing() {
+	char := s.fighterAtTwo()
+
+	out, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Fighter,
+		HitPointMethod: HitPointMethodAverage,
+		Choices:        []choices.ChoiceData{archetype(classes.BattleMaster)},
+	})
+
+	s.Require().Error(err)
+	s.Nil(out)
+	s.ErrorContains(err, "Invalid subclass choice 'battle-master'")
+	s.Equal(2, char.GetLevel(), "the character is still level 2")
+	s.Empty(char.Subclass())
+}
+
+func (s *AdvanceTestSuite) TestAFighterIsRefusedLevelThreeWithoutAnArchetype() {
+	char := s.fighterAtTwo()
 
 	out, err := char.Advance(s.ctx, &AdvanceInput{
 		ClassID:        classes.Fighter,
@@ -414,8 +476,47 @@ func (s *AdvanceTestSuite) TestAdvanceRefusesALevelThatWouldNeedAChoiceItCannotT
 
 	s.Require().Error(err)
 	s.Nil(out)
-	s.ErrorContains(err, "requires choosing a subclass")
+	s.ErrorContains(err, "Martial Archetype required",
+		"the refusal is the validator's: the archetype was asked for and not answered")
 	s.Equal(2, char.GetLevel(), "the character is still level 2")
+}
+
+func (s *AdvanceTestSuite) TestAChampionSurvivesSaveAndLoad() {
+	char := s.fighterAtTwo()
+	_, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Fighter,
+		HitPointMethod: HitPointMethodAverage,
+		Choices:        []choices.ChoiceData{archetype(classes.Champion)},
+	})
+	s.Require().NoError(err)
+
+	loaded, err := Load(s.ctx, mustToData(s.T(), char))
+	s.Require().NoError(err)
+
+	s.Equal(classes.Champion, loaded.Subclass())
+	held, ok := heldImprovedCritical(loaded)
+	s.Require().True(ok, "improved_critical survives the round trip")
+	s.Equal(19, held.With[status.NumberCritFrom])
+}
+
+func (s *AdvanceTestSuite) TestStatusesAtLevelGivesAChampionImprovedCritical() {
+	out, err := StatusesAtLevel(&StatusesAtLevelInput{
+		Class:    classes.Fighter,
+		Level:    3,
+		Subclass: classes.Champion,
+	})
+	s.Require().NoError(err)
+
+	held, ok := status.Find(out.Statuses, refs.Statuses.ImprovedCritical().ID)
+	s.Require().True(ok, "a level 3 Champion holds improved_critical")
+	s.Equal(19, held.With[status.NumberCritFrom])
+
+	below, err := StatusesAtLevel(&StatusesAtLevelInput{
+		Class: classes.Fighter, Level: 2, Subclass: classes.Champion,
+	})
+	s.Require().NoError(err)
+	_, ok = status.Find(below.Statuses, refs.Statuses.ImprovedCritical().ID)
+	s.False(ok, "the archetype gives nothing before level 3")
 }
 
 // --- Design §9.3a: class level and character level are different numbers ---

@@ -211,6 +211,14 @@ func (c *Character) ClassLevel(classID classes.Class) int {
 	return count
 }
 
+// Subclass returns this character's subclass, or empty below the level its
+// class chooses one: a cleric's domain from creation, a fighter's Martial
+// Archetype from the level 3 [Character.Advance] chose it at. It is the
+// value [Data.SubclassID] saves.
+func (c *Character) Subclass() classes.Subclass {
+	return c.subclassID
+}
+
 // ClassLevels answers the frame's class-levels fact from this character's
 // level record: one entry per class it has taken levels in, in the order each
 // class was first taken, always known. Resolution fills
