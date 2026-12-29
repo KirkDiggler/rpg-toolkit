@@ -208,6 +208,12 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 	// the subclass as what it came from.
 	chosen := chosenSubclass(input.Choices)
 	subclassGrants := classes.GetSubclassGrantsGainedAtLevel(chosen, classLevel)
+	// A subclass row is held to what advancement applies the same way the
+	// class's are: one carrying proficiencies, equipment, spells or languages
+	// is refused rather than recorded with that half dropped.
+	if err := checkGrantsApplicable(subclassGrants, input.ClassID, classLevel); err != nil {
+		return nil, err
+	}
 	subclassFeatures, err := c.buildGranted(subclassGrants)
 	if err != nil {
 		return nil, err
@@ -335,8 +341,10 @@ func (c *Character) checkCanAdvance(input *AdvanceInput) error {
 // checkGrantsApplicable refuses a grant this primitive would only half apply.
 //
 // A grant carries proficiencies, equipment, spells and languages as well as
-// features and conditions, and advancement applies only the last two (design
-// §4.1 step 6). No grant above level 1 carries any of the rest today, so this
+// features and statuses, and advancement applies only the last two (design
+// §4.1 step 6). It is run over the class's grants and over the chosen
+// subclass's grants at the level. No grant above level 1 carries any of the
+// rest today, so this
 // forbids nothing that exists — it is here so that the day one does, the level
 // fails loudly instead of quietly dropping half of what it granted.
 func checkGrantsApplicable(grants []classes.Grant, classID classes.Class, classLevel int) error {
@@ -898,14 +906,31 @@ func (c *Character) rollHitPointGain(ctx context.Context, input *AdvanceInput) (
 }
 
 // cloneChoices copies the choices an entry records, so the caller's slice and
-// the character's history are not the same memory.
+// the character's history are not the same memory: each selection pointer
+// is copied too, so no entry shares a selection with another.
 func cloneChoices(supplied []choices.ChoiceData) []choices.ChoiceData {
 	if len(supplied) == 0 {
 		return nil
 	}
 	out := make([]choices.ChoiceData, len(supplied))
 	copy(out, supplied)
+	for i := range out {
+		out[i].NameSelection = clonePointer(out[i].NameSelection)
+		out[i].FightingStyleSelection = clonePointer(out[i].FightingStyleSelection)
+		out[i].SubclassSelection = clonePointer(out[i].SubclassSelection)
+		out[i].BackgroundSelection = clonePointer(out[i].BackgroundSelection)
+	}
 	return out
+}
+
+// clonePointer is a new pointer to a copy of what p points at, or nil for a
+// nil p, so a copied choice shares no selection with the one it came from.
+func clonePointer[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
 }
 
 // grantedFeatureRefs names each feature for the derived display output.

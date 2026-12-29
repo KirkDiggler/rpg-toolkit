@@ -308,12 +308,17 @@ What a subclass brings comes only from its rows, `classes.GetSubclassGrants`.
 option, and a level none of whose subclasses has rows is refused as a choice
 advancement cannot apply (a wizard's Arcane Tradition at 2). The chosen
 subclass is saved as `Data.SubclassID`, and each status its rows give records
-the subclass (`dnd5e:subclasses:<id>`) as what it came from.
-`StatusesAtLevel` gives the same statuses from its `Subclass` input.
-Held by `TestAFighterTakesChampionAtLevelThree`,
+the subclass as what it came from: a Champion's `improved_critical` is saved
+with `"from": "ref:dnd5e:subclasses:champion"`. `StatusesAtLevel` gives the
+same statuses, with the same origin, from its `Subclass` input. A subclass
+row that carries proficiencies, equipment, spells or languages is refused,
+as a class row is. Held by `TestAFighterTakesChampionAtLevelThree`,
+`TestAFighterAtTwoIsOfferedOnlyTheArchetypeThatBringsSomething`,
 `TestAFighterIsRefusedAnArchetypeThatBringsNothing`,
 `TestAChampionSurvivesSaveAndLoad` and
-`TestStatusesAtLevelGivesAChampionImprovedCritical`.
+`TestStatusesAtLevelGivesAChampionImprovedCritical`; the refusal of a
+subclass row carrying more than features and statuses has no test, because
+no subclass row carries more today.
 
 ## Future Enhancements
 

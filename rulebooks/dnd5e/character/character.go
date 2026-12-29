@@ -270,8 +270,8 @@ func cloneLevelEntries(entries []LevelEntry) []LevelEntry {
 	out := make([]LevelEntry, 0, len(entries))
 	for _, entry := range entries {
 		clone := entry
-		if entry.Choices != nil {
-			clone.Choices = slices.Clone(entry.Choices)
+		if len(entry.Choices) > 0 {
+			clone.Choices = cloneChoices(entry.Choices)
 		}
 		out = append(out, clone)
 	}

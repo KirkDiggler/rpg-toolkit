@@ -8,6 +8,8 @@ Slice [rpg-project#1952](https://github.com/KirkDiggler/rpg-project/issues/1952)
 - `shared.ChoiceSubclass`, `ChoiceData.SubclassSelection`, `refs.TypeSubclasses`, `classes.GetSubclassGrants` / `GetSubclassGrantsGainedAtLevel` / `SubclassHasGrants`, `Character.Subclass` — [rpg-toolkit#3145](https://github.com/KirkDiggler/rpg-toolkit/pull/3145).
 - `StatusesAtLevel` gives a subclass's statuses from level 2 up — [rpg-toolkit#3145](https://github.com/KirkDiggler/rpg-toolkit/pull/3145).
 
+- Review fixes: the origin pinned in three tests, the narrowing pinned by a fighter-at-2 test, `cloneChoices` and `Levels` copy selection pointers, the subclass's grants pass `checkGrantsApplicable` — [review](https://github.com/KirkDiggler/rpg-toolkit/pull/3145).
+
 ## Decided
 
 - The issue fixed every name and step; the builder chose only private helper shapes (`keepSubclassesWithGrants` copies the requirement rather than editing it, `chosenSubclass`, `anySubclassHasGrants`) — [rpg-project#1952 Path](https://github.com/KirkDiggler/rpg-project/issues/1952).
@@ -22,4 +24,5 @@ Slice [rpg-project#1952](https://github.com/KirkDiggler/rpg-project/issues/1952)
 
 ## Mistaken
 
-none observed
+- The first head claimed the Champion's origin in the PR body and README with no test asserting it; two mutants on the origin and one dropping the narrowing survived the suite. All three now fail it — [review](https://github.com/KirkDiggler/rpg-toolkit/pull/3145).
+- `cloneChoices` copied the slice only, so the first pointer a level record carries (`SubclassSelection`) was shared between the input, the returned entry and the sheet's record — [review](https://github.com/KirkDiggler/rpg-toolkit/pull/3145).
