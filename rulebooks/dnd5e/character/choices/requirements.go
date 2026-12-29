@@ -400,8 +400,9 @@ func bardLevelRequirements() []LevelRequirements {
 
 			// Expertise is bard level 3 in 2014 and 2 in 2024; we take 2014
 			// (design R2.2), which makes it a row of its own alongside the
-			// Bard College — and a subclass is the one requirement the engine
-			// can pose and cannot receive (rpg-toolkit#1767).
+			// Bard College. Advancement takes a subclass only when one of its
+			// options has rows (classes.SubclassHasGrants); no Bard College
+			// has any, so bard 3 is refused.
 		},
 	}}
 }

@@ -784,9 +784,9 @@ func (s *LevelUpSuite) TestAWizardAddsTwoSpellsToItsSpellbookAtLevelTwo() {
 	s.Equal(choices.ChoiceID("wizard-spells-2"), reqs.Spellbook.ID)
 	s.Equal(2, reqs.Spellbook.Count, "the spellbook column goes six to eight")
 
-	// A wizard also picks its Arcane Tradition at 2, and a subclass is not
-	// something a ChoiceData can express (rpg-toolkit#1767), so the level is
-	// refused rather than half-taken.
+	// A wizard also picks its Arcane Tradition at 2, and no wizard tradition
+	// has rows (classes.SubclassHasGrants), so the level is refused rather
+	// than half-taken.
 	out, err := char.Advance(s.ctx, &AdvanceInput{
 		ClassID:        classes.Wizard,
 		HitPointMethod: HitPointMethodAverage,

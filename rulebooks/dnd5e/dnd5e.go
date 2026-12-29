@@ -41,6 +41,8 @@ const (
 	ChoiceRace = shared.ChoiceRace
 	// ChoiceClass is the class selection choice
 	ChoiceClass = shared.ChoiceClass
+	// ChoiceSubclass is the subclass selection choice
+	ChoiceSubclass = shared.ChoiceSubclass
 	// ChoiceBackground is the background selection choice
 	ChoiceBackground = shared.ChoiceBackground
 	// ChoiceAbilityScores is the ability score assignment choice

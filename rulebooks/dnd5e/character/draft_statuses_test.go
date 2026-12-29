@@ -233,8 +233,8 @@ func (s *DraftStatusesSuite) TestALevelWithNoGrantStatusesGivesNone() {
 
 // No class is created, or advanced, holding a condition: Finalize and
 // Advance give statuses only. Each sheet is advanced to level 2 (level 3
-// asks for a subclass choice Advance does not take today), and each saves no
-// condition blob and holds none live.
+// asks for a subclass, which these sheets would need a choice to answer),
+// and each saves no condition blob and holds none live.
 func (s *DraftStatusesSuite) TestNoCharacterIsCreatedHoldingAConditionBlob() {
 	for name, sheet := range map[string]struct {
 		draft *Draft

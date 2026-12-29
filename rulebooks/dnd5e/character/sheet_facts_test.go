@@ -60,8 +60,9 @@ func (s *SheetFactsTestSuite) advance(char *Character, class classes.Class, coun
 }
 
 // levelThreeRogue is a rogue finalized at level 1, advanced to 2, and given
-// its third rogue level in the record. Advance refuses rogue 3 today — it
-// requires a subclass choice advancement cannot apply — so the third entry is
+// its third rogue level in the record. Advance refuses rogue 3 — its
+// Roguish Archetype has no subclass with rows ([classes.SubclassHasGrants]),
+// so the choice is one advancement cannot apply — so the third entry is
 // written to the saved record, which is exactly what a sheet advanced by a
 // later Advance holds.
 func (s *SheetFactsTestSuite) levelThreeRogue() *Character {

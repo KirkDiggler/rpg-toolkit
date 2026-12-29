@@ -73,6 +73,11 @@ func SubmissionsFrom(data []ChoiceData) *Submissions {
 				submissions.Add(newSubmission(choice, []shared.SelectionID{*choice.FightingStyleSelection}))
 			}
 
+		case shared.ChoiceSubclass:
+			if choice.SubclassSelection != nil {
+				submissions.Add(newSubmission(choice, []shared.SelectionID{*choice.SubclassSelection}))
+			}
+
 		case shared.ChoiceExpertise:
 			if len(choice.ExpertiseSelection) > 0 {
 				values := make([]shared.SelectionID, len(choice.ExpertiseSelection))
