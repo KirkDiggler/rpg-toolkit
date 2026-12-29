@@ -281,12 +281,46 @@ claiming a higher level with no record is refused rather than guessed at.
 `Advance` refuses a character in combat, computes the hit point gain itself,
 and is atomic — a failure leaves the character exactly as it was.
 
+### A subclass taken at a level
+
+A level that asks for a subclass (a fighter's Martial Archetype at 3) is
+answered with a `ChoiceSubclass` choice:
+
+```go
+champion := classes.Champion
+out, err := char.Advance(ctx, &character.AdvanceInput{
+    ClassID:        classes.Fighter,
+    HitPointMethod: character.HitPointMethodAverage,
+    Choices: []choices.ChoiceData{{
+        Category:          shared.ChoiceSubclass,
+        Source:            shared.SourceClass,
+        ChoiceID:          "fighter-archetype",
+        SubclassSelection: &champion,
+    }},
+})
+// char.Subclass() == classes.Champion
+// char holds improved_critical with crit_from 19; out.Gained.Statuses names it
+```
+
+What a subclass brings comes only from its rows, `classes.GetSubclassGrants`.
+`NextLevelRequirements` and `Advance` offer only the subclasses that have rows
+(`classes.SubclassHasGrants`); a subclass without rows is refused as not an
+option, and a level none of whose subclasses has rows is refused as a choice
+advancement cannot apply (a wizard's Arcane Tradition at 2). The chosen
+subclass is saved as `Data.SubclassID`, and each status its rows give records
+the subclass (`dnd5e:subclasses:<id>`) as what it came from.
+`StatusesAtLevel` gives the same statuses from its `Subclass` input.
+Held by `TestAFighterTakesChampionAtLevelThree`,
+`TestAFighterIsRefusedAnArchetypeThatBringsNothing`,
+`TestAChampionSurvivesSaveAndLoad` and
+`TestStatusesAtLevelGivesAChampionImprovedCritical`.
+
 ## Future Enhancements
 
 - [ ] Spell choices with full spell data
 - [ ] Feat selection system
 - [ ] Multiclass support (the level record is where a level in another class goes)
-- [ ] Choices that arrive at a level above 1 (subclass, ability score improvement)
+- [ ] Ability score improvements, and the subclasses that have no rows yet
 - [ ] Custom equipment creation
 
 ## Example Usage

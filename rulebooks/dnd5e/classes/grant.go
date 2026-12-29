@@ -1,4 +1,7 @@
-// Package classes provides D&D 5e class grants and definitions
+// Package classes provides D&D 5e class grants and definitions: a class's
+// rows ([GetGrants], [GetGrantsGainedAtLevel]) and a subclass's rows
+// ([GetSubclassGrants], [GetSubclassGrantsGainedAtLevel]), both in the one
+// [Grant] shape, each row at the class level it arrives at.
 package classes
 
 import (

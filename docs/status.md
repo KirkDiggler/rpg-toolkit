@@ -57,8 +57,18 @@ creation uses and applies them through the compiler creation uses, so a spell
 chosen at a level-up reaches the known list instead of only the record. A
 character holds `Data.Experience` and takes only the level the 2014 threshold
 table entitles it to; nothing awards experience yet, so there is deliberately no
-mutator. Not built: multiclassing, ability score improvements, a subclass as a
-choice (#1767), warlock Pact Magic, and prepared casting.
+mutator. Not built: multiclassing, ability score improvements, warlock Pact
+Magic, and prepared casting.
+
+**A subclass taken at a level (rpg-project#1952).** A level that asks for a
+subclass is answered with a `ChoiceSubclass` choice, and `Character.Advance`
+gives what the chosen subclass's rows (`classes.GetSubclassGrants`) give at
+that class level, records the subclass as each status's origin, and saves it as
+`Data.SubclassID` (`Character.Subclass`). Only subclasses with rows are offered.
+The Champion is the one with rows: a fighter takes level 3 as a Champion and
+holds `improved_critical` with `crit_from` 19
+(`TestAFighterTakesChampionAtLevelThree`). Every other subclass has no rows, so
+a level whose subclasses all lack them — rogue 3, wizard 2 — is refused.
 
 **Cleric creation (rpg-project#406, merged #1585, D&D v0.150.0, 2026-09-08).**
 Cleric base proficiencies and fixed shield compile; Life's heavy-armor grant
