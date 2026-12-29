@@ -1,6 +1,6 @@
 # Run — 2026-12-29 — classes to level 3 S2 the session offers and takes the archetype choice
 
-Slice [rpg-project#1953](https://github.com/KirkDiggler/rpg-project/issues/1953) of story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949). Base: `rpg-toolkit` `main` at [`61042d4bd`](https://github.com/KirkDiggler/rpg-toolkit/commit/61042d4bd). Provider: `rulebooks/dnd5e` pinned at the pushed commit [`da2fec699`](https://github.com/KirkDiggler/rpg-toolkit/commit/da2fec699f31ee2ae0f57d6d09877a4f2ad8fb84) of [rpg-toolkit#3145](https://github.com/KirkDiggler/rpg-toolkit/pull/3145), pseudo-version `v0.326.1-0.20261229213914-da2fec699f31` (first built on `3be75141e`, re-pinned after that PR's review fixes).
+Slice [rpg-project#1953](https://github.com/KirkDiggler/rpg-project/issues/1953) of story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949). Base: `rpg-toolkit` `main` at [`61042d4bd`](https://github.com/KirkDiggler/rpg-toolkit/commit/61042d4bd). Provider: `rulebooks/dnd5e` [`v0.327.0`](https://github.com/KirkDiggler/rpg-toolkit/releases/tag/rulebooks/dnd5e/v0.327.0), the tag CI minted when [rpg-toolkit#3145](https://github.com/KirkDiggler/rpg-toolkit/pull/3145) merged as `25bb0802b`; built on that PR's pushed commits `3be75141e`, then `da2fec699`.
 
 ## Shipped
 
