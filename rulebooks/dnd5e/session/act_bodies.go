@@ -1002,8 +1002,9 @@ type RollWindowOpened struct {
 	Offer ReactionRef
 	// Roll is the roll in question (`roll`, `total`, `calculation`).
 	// For a paused attack, the matching AttackAct (same nonempty
-	// PresentationID) keeps these Terms as an unchanged prefix. Only the
-	// suffix is new; declining adds none. Without the window or its terms
+	// PresentationID) keeps these Terms as an unchanged prefix unless
+	// a later effect changes which die was kept. For an additive offer
+	// only the suffix is new; declining adds none. Without the window or its terms
 	// (older records), the split is unknown. No verdict is given here.
 	Roll *Roll
 }

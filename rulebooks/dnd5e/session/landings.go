@@ -375,6 +375,9 @@ func openWindow(
 	switch {
 	case story.Kind == storyAttack && pause.Kind == resolution.PausePostRoll &&
 		(!statusOffer(pause) || (ask.Roll != 0 && ask.Audience == story.Attacker)):
+		if err := requirePosedCalculation("attack", story.Attacker, ask.Calculation); err != nil {
+			return nil, err
+		}
 		// The presentation id the declaring client has been correlating its
 		// throw against since before the dice fell.
 		return enc.RecordRollWindow(&encounter.RollWindowInput{
