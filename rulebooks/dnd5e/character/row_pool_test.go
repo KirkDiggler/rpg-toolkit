@@ -77,6 +77,52 @@ func (s *RowPoolTestSuite) TestAdvanceFillsARowsPool() {
 	s.Equal(3, ki.Maximum())
 	s.Equal(3, ki.Current(), "a level is taken at a long rest, so the pool meets its new size full")
 	s.Contains(changes, ResourceChange{Key: resources.Ki, From: 2, To: 3})
+
+	// The same level again moves no maximum, so it reports no change.
+	s.Empty(char.resizeClassResources(classes.Monk, 3, 3),
+		"a row's pool is reported only when its maximum moved")
+}
+
+// levelThreeMonkData is a level 3 monk's saved sheet holding the given ki,
+// or no ki when saved is nil.
+func (s *RowPoolTestSuite) levelThreeMonkData(saved *RecoverableResourceData) *Data {
+	data := mustToData(s.T(), s.monk())
+	data.Levels = syntheticLevels(classes.Monk, 3)
+	data.Level = 3
+	delete(data.Resources, resources.Ki)
+	if saved != nil {
+		ki := *saved
+		ki.ResetType = coreResources.ResetShortRest
+		data.Resources[resources.Ki] = ki
+	}
+	return data
+}
+
+// TestLenientLoadSizesARowsPoolFromItsRow holds the same sizing through
+// LoadFromData, which shares loadSheet with Load. A malformed saved ki is
+// dropped by the lenient loader and then added full from the row.
+func (s *RowPoolTestSuite) TestLenientLoadSizesARowsPoolFromItsRow() {
+	cases := []struct {
+		name  string
+		saved *RecoverableResourceData
+		want  int
+	}{
+		{"a saved maximum below the row's", &RecoverableResourceData{Current: 1, Maximum: 2}, 1},
+		{"a saved current above the row's maximum", &RecoverableResourceData{Current: 5, Maximum: 5}, 3},
+		{"no ki in the save", nil, 3},
+		{"a malformed saved ki", &RecoverableResourceData{Current: 5, Maximum: 3}, 3},
+	}
+
+	for _, tc := range cases {
+		s.Run(tc.name, func() {
+			loaded, err := LoadFromData(s.ctx, s.levelThreeMonkData(tc.saved), events.NewEventBus())
+			s.Require().NoError(err)
+
+			ki := loaded.GetResource(resources.Ki)
+			s.Equal(3, ki.Maximum(), "the size is the row's rule at monk level 3, never the save's")
+			s.Equal(tc.want, ki.Current())
+		})
+	}
 }
 
 func (s *RowPoolTestSuite) TestLoadSizesARowsPoolFromItsRow() {
@@ -92,17 +138,7 @@ func (s *RowPoolTestSuite) TestLoadSizesARowsPoolFromItsRow() {
 
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
-			data := mustToData(s.T(), s.monk())
-			data.Levels = syntheticLevels(classes.Monk, 3)
-			data.Level = 3
-			delete(data.Resources, resources.Ki)
-			if tc.saved != nil {
-				saved := *tc.saved
-				saved.ResetType = coreResources.ResetShortRest
-				data.Resources[resources.Ki] = saved
-			}
-
-			loaded, err := Load(s.ctx, data)
+			loaded, err := Load(s.ctx, s.levelThreeMonkData(tc.saved))
 			s.Require().NoError(err)
 
 			ki := loaded.GetResource(resources.Ki)

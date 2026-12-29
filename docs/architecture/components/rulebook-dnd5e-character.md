@@ -141,6 +141,8 @@ feature spends it by key (`Character.UseResource`).
 | The row's key is `resources.Ki` | `character.TestRowPoolSuite/TestTheMonkRowKeyIsTheKiResource` |
 | A level meets a row's pool full | `character.TestRowPoolSuite/TestAdvanceFillsARowsPool` |
 | A load sizes a row's pool from the row, not the save | `character.TestRowPoolSuite/TestLoadSizesARowsPoolFromItsRow` |
+| `LoadFromData` sizes it the same way, and adds it full when it drops a malformed saved pool | `character.TestRowPoolSuite/TestLenientLoadSizesARowsPoolFromItsRow` |
+| A level reports a row's pool only when its maximum moved | `character.TestRowPoolSuite/TestAdvanceFillsARowsPool` |
 | An unseeded monk's ki from creation through spend, short rest, reload and status view | `character.TestRowPoolSuite/TestAMonksKiFromCreationToRest` |
 
 ## Validation

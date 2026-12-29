@@ -22,9 +22,11 @@ import (
 // Used by classes, races, backgrounds, and subclasses.
 // One shape for everything - proficiencies, conditions, features, spells, equipment, languages.
 //
-// A row brings pools as it brings statuses: [Grant.Pools] names each pool by
-// key with the rule for its size and the rest that fills it, and the
-// character sheet builds, sizes and fills it from the row.
+// A class row brings pools as it brings statuses: [Grant.Pools] names each
+// pool by key with the rule for its size and the rest that fills it, and the
+// character sheet builds, sizes and fills it from the row. The sheet reads
+// pools from class rows only ([GetGrantsForLevel]); a subclass row's Pools is
+// not read.
 //
 // For intrinsic class properties (hit dice, saving throws), see classes.Data.
 // Grant = "what you get" (features, conditions, proficiencies granted at levels)
@@ -51,10 +53,11 @@ type Grant struct {
 	// gives statuses only, never conditions.
 	Statuses []StatusRef
 
-	// Pools are the resource pools this grant brings its character: each
+	// Pools are the resource pools this class row brings its character: each
 	// one's key, the rule for its size and the rests that fill it. The sheet
 	// sizes a row's pool from this rule at the class level it is asked at,
-	// never from a saved maximum.
+	// never from a saved maximum. Read from class rows only; a subclass row's
+	// Pools is not read.
 	Pools []PoolRef
 
 	// Languages
@@ -262,8 +265,8 @@ func getMonkGrants() []Grant {
 		},
 		{
 			// Ki: as many points as the monk's level, filled by a short rest
-			// (and so by a long one). The features that spend it arrive at
-			// this level too.
+			// (and so by a long one). Flurry of Blows, Patient Defense and Step
+			// of the Wind spend it by key from features/; no row grants them.
 			Level: 2,
 			Pools: []PoolRef{{
 				Key:       "ki",
