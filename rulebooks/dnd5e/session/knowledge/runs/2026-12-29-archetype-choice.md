@@ -12,6 +12,7 @@ Slice [rpg-project#1953](https://github.com/KirkDiggler/rpg-project/issues/1953)
 - The new fixture is `advancingLevelTwoFighter`, not the issue's `levelTwoFighter`, because that name is taken in the package by a different fixture; reported as a find, not blocking — [gap](https://github.com/KirkDiggler/rpg-project/issues/1953#issuecomment-8198335835).
 - `selectedSubclass` checks the shape only (one selection, a ref, type `subclasses`) and leaves "is it offered" to the rulebook's validator, as the issue's step 4 names; the Battle Master refusal is the rulebook's "Invalid subclass choice 'battle-master'" arriving as `ErrBadLevelRequest` — [rpg-project#1953](https://github.com/KirkDiggler/rpg-project/issues/1953).
 - Subclass option refs are composed with `core.Ref{Module, TypeSubclasses, ID}`, as `classRef` composes a class's, because `refs` has no subclass catalog — [rpg-project#1953](https://github.com/KirkDiggler/rpg-project/issues/1953).
+- `choiceDemand` names a subclass row ("1 subclass") rather than falling through to "cantrip", kept although unreachable today (a subclass row is minted only with an option and a count of 1), so a short-option refusal can never name the wrong kind — [rpg-toolkit#3146 review](https://github.com/KirkDiggler/rpg-toolkit/pull/3146).
 
 ## Found
 
@@ -22,4 +23,5 @@ Slice [rpg-project#1953](https://github.com/KirkDiggler/rpg-project/issues/1953)
 
 ## Mistaken
 
-- none observed — [rpg-project#1953](https://github.com/KirkDiggler/rpg-project/issues/1953).
+- `selectedSubclass`'s shape refusals shipped with no test sending those shapes, and the Battle Master test did not assert the rulebook's own words, so a seam-side copy of the offer would have passed; the independent review found both by mutant, and the follow-up pins them — [rpg-toolkit#3146 review](https://github.com/KirkDiggler/rpg-toolkit/pull/3146).
+- Three descriptions stayed stale after the change (the `Requirements` field count in `types.go`, `LevelChoiceSubmission.Selections`, the wizard test's comment), because the doc sweep searched for the words the diff touched rather than reading each description of a submission — [rpg-toolkit#3146 review](https://github.com/KirkDiggler/rpg-toolkit/pull/3146).

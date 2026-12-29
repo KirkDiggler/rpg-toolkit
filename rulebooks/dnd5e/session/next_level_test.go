@@ -152,9 +152,10 @@ func (s *NextLevelSuite) TestAFighterIsOfferedItsArchetypeAtLevelThree() {
 // TestAWizardsSubclassIsRefusedRatherThanDropped is the charter's own
 // "a kind this seam was never taught is refused" pattern, at the READ.
 //
-// A wizard picks its arcane tradition at 2. This seam can translate spells and
-// cantrips and nothing else, and the refusal is here rather than only on the
-// write because a read that quietly returned the spell half of that row would
+// A wizard picks its arcane tradition at 2, and the rulebook offers no
+// tradition there (none has rows that give anything), so the subclass row
+// reaches this seam with no option and is not translated. The refusal is
+// here rather than only on the write because a read that quietly returned the spell half of that row would
 // hand a client a confirmation the write was always going to refuse — and the
 // missing question would look exactly like a question that was never asked.
 func (s *NextLevelSuite) TestAWizardsSubclassIsRefusedRatherThanDropped() {
