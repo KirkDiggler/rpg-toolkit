@@ -46,7 +46,14 @@ const (
 // Load turns persisted data into a character sheet, and does nothing else.
 //
 // No event bus, no subscriptions, no effect applied — a loaded sheet is inert
-// until [Attach] puts it on a bus. Load(d).ToData() is the data it was handed.
+// until [Attach] puts it on a bus. Load(d).ToData() is the data it was handed,
+// save for a pool a class row brings.
+//
+// A pool a class row brings ([classes.Grant.Pools], the monk's ki) is sized
+// from the row, never from the save: its maximum is the row's rule at the
+// character's class level, its current is the saved current lowered to that
+// maximum when above it, and a row's pool the save does not hold is added
+// full. The saved shape does not change. [LoadFromData] sizes it the same way.
 //
 // A character holds statuses, never conditions: a sheet saved with a
 // "conditions" key ([Data.UnmarshalJSON]) fails a strict load, naming the first blob's
@@ -239,6 +246,8 @@ func loadSheet(d *Data, policy effectPolicy) (*Character, error) {
 		return nil, err
 	}
 	char.resources = loadedResources
+
+	sizeRowPools(char)
 
 	// Re-register standard combat abilities (not persisted, always available)
 	initStandardCombatAbilities(char)
@@ -524,6 +533,31 @@ func loadFeatures(raw []json.RawMessage, characterID string, policy effectPolicy
 	}
 
 	return loaded, nil
+}
+
+// sizeRowPools sizes every pool the character's class rows bring at its
+// class level from the row's rule: the saved current is kept, lowered to the
+// row's maximum when above it, and a row's pool the save does not hold is
+// added full. A saved maximum is never trusted for a row's pool.
+func sizeRowPools(char *Character) {
+	seen := make(map[classes.Class]bool)
+	for _, entry := range char.levels {
+		if seen[entry.ClassID] {
+			continue
+		}
+		seen[entry.ClassID] = true
+
+		classLevel := char.ClassLevel(entry.ClassID)
+		for _, pool := range classRowPools(entry.ClassID, classLevel) {
+			sized := newRowPool(char.id, pool, classLevel)
+			if saved, ok := char.resources[pool.Key]; ok {
+				if spent := sized.Maximum() - saved.Current(); spent > 0 {
+					_ = sized.Use(spent)
+				}
+			}
+			char.resources[pool.Key] = sized
+		}
+	}
 }
 
 // loadResources rebuilds the character's recoverable resources at their

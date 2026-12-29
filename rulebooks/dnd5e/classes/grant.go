@@ -7,6 +7,8 @@ package classes
 import (
 	"encoding/json"
 
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
@@ -19,6 +21,10 @@ import (
 // Grant represents what a character receives at a given level.
 // Used by classes, races, backgrounds, and subclasses.
 // One shape for everything - proficiencies, conditions, features, spells, equipment, languages.
+//
+// A row brings pools as it brings statuses: [Grant.Pools] names each pool by
+// key with the rule for its size and the rest that fills it, and the
+// character sheet builds, sizes and fills it from the row.
 //
 // For intrinsic class properties (hit dice, saving throws), see classes.Data.
 // Grant = "what you get" (features, conditions, proficiencies granted at levels)
@@ -45,8 +51,42 @@ type Grant struct {
 	// gives statuses only, never conditions.
 	Statuses []StatusRef
 
+	// Pools are the resource pools this grant brings its character: each
+	// one's key, the rule for its size and the rests that fill it. The sheet
+	// sizes a row's pool from this rule at the class level it is asked at,
+	// never from a saved maximum.
+	Pools []PoolRef
+
 	// Languages
 	Languages []languages.Language
+}
+
+// PoolRef is a pool a grant brings: its key, the rule for its size and
+// the rests that fill it.
+type PoolRef struct {
+	// Key is the pool's resource key, e.g. "ki". It is spelled here rather
+	// than taken from the resources package, which imports this one.
+	Key coreResources.ResourceKey
+	// Size is the rule for the pool's size.
+	Size PoolSize
+	// RestoreOn names the rests that fill the pool, the same word an item's
+	// pool uses. Exactly one entry.
+	RestoreOn []coreResources.ResetType
+}
+
+// PoolSize is the rule for a pool's size. Exactly one field is set.
+type PoolSize struct {
+	Number     int  // a fixed size
+	ClassLevel bool // the class level the pool is asked at
+}
+
+// At returns the size at classLevel: the class level itself for a
+// [PoolSize.ClassLevel] rule, else the fixed [PoolSize.Number].
+func (s PoolSize) At(classLevel int) int {
+	if s.ClassLevel {
+		return classLevel
+	}
+	return s.Number
 }
 
 // StatusRef is a rulebook status a grant gives: the status's id in the
@@ -220,6 +260,17 @@ func getMonkGrants() []Grant {
 				{ID: refs.Statuses.MartialArts().ID},
 			},
 		},
+		{
+			// Ki: as many points as the monk's level, filled by a short rest
+			// (and so by a long one). The features that spend it arrive at
+			// this level too.
+			Level: 2,
+			Pools: []PoolRef{{
+				Key:       "ki",
+				Size:      PoolSize{ClassLevel: true},
+				RestoreOn: []coreResources.ResetType{coreResources.ResetShortRest},
+			}},
+		},
 	}
 }
 
@@ -362,6 +413,7 @@ type MergedGrants struct {
 	Features            []FeatureRef
 	Spells              []SpellRef
 	Statuses            []StatusRef
+	Pools               []PoolRef
 	Languages           []languages.Language
 }
 
@@ -382,6 +434,7 @@ func MergeGrants(grants []Grant) *MergedGrants {
 		Features:            make([]FeatureRef, 0),
 		Spells:              make([]SpellRef, 0),
 		Statuses:            make([]StatusRef, 0),
+		Pools:               make([]PoolRef, 0),
 		Languages:           make([]languages.Language, 0),
 	}
 
@@ -394,6 +447,7 @@ func MergeGrants(grants []Grant) *MergedGrants {
 		result.Features = append(result.Features, grant.Features...)
 		result.Spells = append(result.Spells, grant.Spells...)
 		result.Statuses = append(result.Statuses, grant.Statuses...)
+		result.Pools = append(result.Pools, grant.Pools...)
 		result.Languages = append(result.Languages, grant.Languages...)
 	}
 

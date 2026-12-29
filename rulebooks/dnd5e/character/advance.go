@@ -814,14 +814,19 @@ func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
 	return changes
 }
 
-// resizeClassResources grows this character's class pools to what its new
-// level grants, WITHOUT refilling what it already spent, and reports every
-// maximum that moved.
+// resizeClassResources brings this character's class pools to what its new
+// level grants and reports every maximum that moved.
 //
-// A level that raises a maximum hands over the difference unspent and leaves
-// everything already spent spent: gaining a level gives you one more hit die,
-// not a full night's rest. A pool the character does not have yet arrives
-// full, which is the same thing said about a maximum that rose from zero.
+// A pool a class row brings ([classes.Grant.Pools], the monk's ki) is
+// replaced by the freshly built one, full at its new size: a level is taken
+// at a long rest, never inside an encounter, so the pool meets its new size
+// full.
+//
+// Every other pool (rage, Second Wind, Action Surge, Bardic Inspiration,
+// spell slots, hit dice) grows WITHOUT refilling what was already spent: a
+// level that raises its maximum hands over the difference unspent. A pool the
+// character does not have yet arrives full, which is the same thing said
+// about a maximum that rose from zero.
 func (c *Character) resizeClassResources(
 	classID classes.Class, classLevel, characterLevel int,
 ) []ResourceChange {
@@ -831,11 +836,26 @@ func (c *Character) resizeClassResources(
 
 	changes := make([]ResourceChange, 0)
 
+	fromRow := make(map[coreResources.ResourceKey]bool)
+	for _, pool := range classRowPools(classID, classLevel) {
+		fromRow[pool.Key] = true
+	}
+
 	for key, resized := range buildClassResources(c, classID, classLevel, characterLevel) {
 		existing, had := c.resources[key]
 		if !had {
 			c.resources[key] = resized
 			changes = append(changes, ResourceChange{Key: key, From: 0, To: resized.Maximum()})
+			continue
+		}
+
+		if fromRow[key] {
+			c.resources[key] = resized
+			if resized.Maximum() != existing.Maximum() {
+				changes = append(changes, ResourceChange{
+					Key: key, From: existing.Maximum(), To: resized.Maximum(),
+				})
+			}
 			continue
 		}
 

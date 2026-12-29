@@ -312,18 +312,14 @@ func (s *GrantTestSuite) TestGetGrants_Monk_ReturnsGrants() {
 	grants := GetGrants(Monk)
 
 	s.Require().NotNil(grants, "GetGrants(Monk) should not return nil")
-	s.Require().Len(grants, 1, "Monk should have 1 grant at level 1")
-
-	level1 := grants[0]
-	s.Equal(1, level1.Level, "First grant should be at level 1")
+	s.Equal(1, s.grantAtLevel(grants, 1).Level, "Monk has a level 1 row")
+	s.Equal(2, s.grantAtLevel(grants, 2).Level, "and a level 2 row, which brings ki")
 }
 
 func (s *GrantTestSuite) TestGetGrants_Monk_Level1Proficiencies() {
 	grants := GetGrants(Monk)
 	s.Require().NotNil(grants)
-	s.Require().Len(grants, 1)
-
-	level1 := grants[0]
+	level1 := s.grantAtLevel(grants, 1)
 
 	// Armor: NO armor proficiencies (PHB p.77) - Monks don't wear armor
 	s.Empty(level1.ArmorProficiencies,
@@ -346,9 +342,7 @@ func (s *GrantTestSuite) TestGetGrants_Monk_Level1Proficiencies() {
 func (s *GrantTestSuite) TestGetGrants_Monk_Level1UnarmoredDefense() {
 	grants := GetGrants(Monk)
 	s.Require().NotNil(grants)
-	s.Require().Len(grants, 1)
-
-	level1 := grants[0]
+	level1 := s.grantAtLevel(grants, 1)
 
 	// Unarmored Defense status - monk variant uses WIS (PHB p.78)
 	var unarmoredDefense *StatusRef
@@ -367,9 +361,7 @@ func (s *GrantTestSuite) TestGetGrants_Monk_Level1UnarmoredDefense() {
 func (s *GrantTestSuite) TestGetGrants_Monk_Level1MartialArts() {
 	grants := GetGrants(Monk)
 	s.Require().NotNil(grants)
-	s.Require().Len(grants, 1)
-
-	level1 := grants[0]
+	level1 := s.grantAtLevel(grants, 1)
 
 	// Martial Arts status (PHB p.78)
 	var martialArts *StatusRef
@@ -388,9 +380,7 @@ func (s *GrantTestSuite) TestGetGrants_Monk_Level1MartialArts() {
 func (s *GrantTestSuite) TestGetGrants_Monk_NoFeaturesAtLevel1() {
 	grants := GetGrants(Monk)
 	s.Require().NotNil(grants)
-	s.Require().Len(grants, 1)
-
-	level1 := grants[0]
+	level1 := s.grantAtLevel(grants, 1)
 
 	// Monk gets Ki and Flurry of Blows at level 2, not level 1
 	s.Empty(level1.Features,
@@ -400,9 +390,7 @@ func (s *GrantTestSuite) TestGetGrants_Monk_NoFeaturesAtLevel1() {
 func (s *GrantTestSuite) TestGetGrants_Monk_Level1Equipment() {
 	grants := GetGrants(Monk)
 	s.Require().NotNil(grants)
-	s.Require().Len(grants, 1)
-
-	level1 := grants[0]
+	level1 := s.grantAtLevel(grants, 1)
 	s.Require().Len(level1.Equipment, 1, "Monk should have one fixed starting equipment grant")
 	s.Contains(level1.Equipment, EquipmentItem{ID: weapons.Dart, Quantity: 10},
 		"Monk should have ten darts")

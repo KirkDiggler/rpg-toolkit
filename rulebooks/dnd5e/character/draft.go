@@ -1927,14 +1927,18 @@ func (d *Draft) initializeClassResources(char *Character) {
 // buildClassResources returns the class-granted pools a character of this
 // class level has, each at full.
 //
-// classLevel sizes what the CLASS grants — rage charges, Ki, the starting
-// spell slot — because a feature arrives at its own class's level (R4.6).
+// classLevel sizes what the CLASS grants — rage charges, a row's pool such as
+// the monk's ki, the spell slots — because a feature arrives at its own
+// class's level (R4.6). A pool a class row brings ([classes.Grant.Pools]) is
+// built from the row, sized by its rule at classLevel; the switch below holds
+// only the pools no row brings yet.
 // characterLevel sizes hit dice, which count every level whatever class took
 // it. Today R2.4 forces the two equal; they are passed separately so the
 // arithmetic stays true when it stops being.
 //
-// Creation assigns these as they come. [Character.Advance] keeps what is
-// already spent and grants only the difference; see resizeClassResources.
+// Creation assigns these as they come. [Character.Advance] meets a row's pool
+// full at its new size, and for the others keeps what is already spent and
+// grants only the difference; see resizeClassResources.
 func buildClassResources(
 	char *Character, class classes.Class, classLevel, characterLevel int,
 ) map[coreResources.ResourceKey]*combat.RecoverableResource {
@@ -2001,20 +2005,13 @@ func buildClassResources(
 			ResetType:   coreResources.ResetLongRest,
 		})
 
-	case classes.Monk:
-		// Ki points - equal to monk level, recovered on short or long rest.
-		// SRD: Ki starts at Monk level 2 (Flurry of Blows, Patient Defense, and
-		// Step of the Wind -- the features that spend Ki -- are all level-2
-		// features), so a level 1 Monk gets no Ki resource at all.
-		if level >= 2 {
-			kiResource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-				ID:          string(resources.Ki),
-				Maximum:     level,
-				CharacterID: char.id,
-				ResetType:   coreResources.ResetShortRest,
-			})
-			built[resources.Ki] = kiResource
-		}
+	}
+
+	// The pools the class's rows bring, each sized by its row's rule at this
+	// class level. Not a case in the switch above: the row says which pool,
+	// how big and what fills it.
+	for _, pool := range classRowPools(class, classLevel) {
+		built[pool.Key] = newRowPool(char.id, pool, classLevel)
 	}
 
 	// Spell slots - every class whose progression table has them, at the size
@@ -2032,6 +2029,27 @@ func buildClassResources(
 	})
 
 	return built
+}
+
+// classRowPools returns the pools the class's rows bring at classLevel, every
+// row up to and including that level.
+func classRowPools(class classes.Class, classLevel int) []classes.PoolRef {
+	var pools []classes.PoolRef
+	for _, grant := range classes.GetGrantsForLevel(class, classLevel) {
+		pools = append(pools, grant.Pools...)
+	}
+	return pools
+}
+
+// newRowPool builds the pool a class row brings, full at its rule's size at
+// classLevel and filled by the rest its row names.
+func newRowPool(characterID string, pool classes.PoolRef, classLevel int) *combat.RecoverableResource {
+	return combat.NewRecoverableResource(combat.RecoverableResourceConfig{
+		ID:          string(pool.Key),
+		Maximum:     pool.Size.At(classLevel),
+		CharacterID: characterID,
+		ResetType:   pool.RestoreOn[0],
+	})
 }
 
 // fighterGrantUses reads the uses the fighter's grant of this feature carries

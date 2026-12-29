@@ -738,12 +738,12 @@ func (s *AdvanceTestSuite) TestAMonkSecondLevelGrantsNoFeatureAndIsStillValid() 
 	})
 
 	s.Require().NoError(err)
-	s.Empty(out.Gained.Features, "the monk has no level-2 grant row yet")
+	s.Empty(out.Gained.Features, "the monk's level-2 row brings a pool and no feature")
 	s.Len(char.GetFeatures(), before, "and gained no feature")
 	s.Equal(2, char.GetLevel(), "which does not make it an invalid level")
 
 	ki := char.GetResource(resources.Ki)
-	s.Require().NotNil(ki, "Ki arrives at monk level 2 from the class resource math")
+	s.Require().NotNil(ki, "Ki arrives at monk level 2 from the level-2 class row")
 	s.Equal(2, ki.Maximum())
 	s.Equal(2, ki.Current())
 }
