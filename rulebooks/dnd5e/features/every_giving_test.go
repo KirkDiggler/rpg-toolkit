@@ -135,9 +135,12 @@ func (s *EveryGivingSuite) TestEveryFeaturesStatusIsGiven() {
 		s.give(giving{name: name, status: giver.StatusGiven().Status})
 	}
 
-	options, err := (&StepOfTheWind{}).Options(nil)
+	options, err := (&StepOfTheWind{}).Options(walker{speed: 30})
 	s.Require().NoError(err)
 	for _, option := range options {
+		if _, gives := option.Definition.StatusOnUser(); !gives {
+			continue // Dash is only its price: it gives no status
+		}
 		s.give(giving{name: "step of the wind: " + option.Key, status: option.Definition.Effect.Status})
 	}
 }

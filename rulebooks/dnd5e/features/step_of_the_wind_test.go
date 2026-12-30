@@ -6,10 +6,12 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -78,19 +80,42 @@ func (s *StepOfTheWindTestSuite) TestCanActivate_WithoutKi() {
 	s.Assert().Equal(rpgerr.CodeResourceExhausted, rpgErr.Code)
 }
 
-// options asks the feature for its options, with the test monk as owner.
-func (s *StepOfTheWindTestSuite) options() []features.Option {
+// monkAt is the test monk with a speed.
+type monkAt struct {
+	*mockResourceAccessor
+	speed int
+}
+
+func (m monkAt) GetSpeed() int { return m.speed }
+
+// optionsFor asks the feature for its options with owner.
+func (s *StepOfTheWindTestSuite) optionsFor(owner core.Entity) ([]features.Option, error) {
 	describes, ok := s.feature.(features.DescribesOptions)
 	s.Require().True(ok, "Step of the Wind describes its options")
-	options, err := describes.Options(s.accessor)
+	return describes.Options(owner)
+}
+
+// options asks the feature for its options, with the test monk at speed 30
+// as owner.
+func (s *StepOfTheWindTestSuite) options() []features.Option {
+	options, err := s.optionsFor(monkAt{s.accessor, 30})
 	s.Require().NoError(err)
 	return options
 }
 
+// option is the option under key.
+func (s *StepOfTheWindTestSuite) option(key string) features.Option {
+	for _, option := range s.options() {
+		if option.Key == key {
+			return option
+		}
+	}
+	s.Failf("no option", "no option %q", key)
+	return features.Option{}
+}
+
 func (s *StepOfTheWindTestSuite) TestStepOfTheWindDescribesDisengageForOneKiAndABonusAction() {
-	options := s.options()
-	s.Require().NotEmpty(options)
-	disengage := options[0]
+	disengage := s.option("disengage")
 
 	s.Equal("disengage", disengage.Key)
 	s.Equal("Step of the Wind: Disengage", disengage.Name)
@@ -109,14 +134,52 @@ func (s *StepOfTheWindTestSuite) TestStepOfTheWindDescribesDisengageForOneKiAndA
 	s.Equal("disengaging", disengage.Definition.Effect.Status.ID)
 }
 
-// TestStepOfTheWindOffersNoDashYet pins the treatment in rpg-project#1983:
-// Dash arrives with the price that can bank movement (rpg-project#1985).
-func (s *StepOfTheWindTestSuite) TestStepOfTheWindOffersNoDashYet() {
+func (s *StepOfTheWindTestSuite) TestStepOfTheWindOffersDashAndDisengage() {
 	keys := make([]string, 0)
 	for _, option := range s.options() {
 		keys = append(keys, option.Key)
 	}
-	s.Equal([]string{"disengage"}, keys)
+	s.Equal([]string{"dash", "disengage"}, keys)
+}
+
+// Dash is only its price: a bonus action and 1 ki, banking its owner's
+// speed in movement (rpg-project#1985).
+func (s *StepOfTheWindTestSuite) TestStepOfTheWindDescribesDashAsItsOwnersSpeedInMovement() {
+	for _, speed := range []int{30, 45} {
+		options, err := s.optionsFor(monkAt{s.accessor, speed})
+		s.Require().NoError(err)
+		var dash features.Option
+		for _, option := range options {
+			if option.Key == "dash" {
+				dash = option
+			}
+		}
+		s.Require().NotNil(dash.Definition, "speed %d", speed)
+
+		s.Equal("Step of the Wind: Dash", dash.Name)
+		s.Require().NoError(dash.Definition.Validate())
+		s.True(dash.Definition.OnlyItsPrice(), "no profile: it is its price")
+		s.Equal(*refs.Features.StepOfTheWind(), dash.Definition.Ref)
+		s.Equal(s.feature.Description(), dash.Definition.Description)
+		s.Equal(map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1}, dash.Definition.Cost.Slots)
+		s.Equal(map[coreResources.ResourceKey]int{resources.Ki: 1}, dash.Definition.Cost.Pools)
+		s.Equal(map[combat.CapacityType]int{combat.CapacityMovement: speed}, dash.Definition.Cost.Grants, "its owner's speed, never a fixed 30")
+		s.Empty(dash.Definition.Cost.GrantSlots)
+	}
+}
+
+// An owner with no speed is refused: Dash never banks 0 feet.
+func (s *StepOfTheWindTestSuite) TestStepOfTheWindRefusesDashForAnOwnerWithNoSpeed() {
+	for name, owner := range map[string]core.Entity{
+		"no speed to read": s.accessor,
+		"speed 0":          monkAt{s.accessor, 0},
+	} {
+		options, err := s.optionsFor(owner)
+
+		s.Nil(options, name)
+		s.Require().Error(err, name)
+		s.Equal("step of the wind: dash needs its owner's speed, and test-monk has none", err.Error(), name)
+	}
 }
 
 func (s *StepOfTheWindTestSuite) TestStepOfTheWindActivateRefusesAsDescribed() {

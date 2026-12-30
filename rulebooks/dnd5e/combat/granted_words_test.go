@@ -31,6 +31,36 @@ func TestGrantedWordsSaysWhatAPriceGives(t *testing.T) {
 	require.Empty(t, combat.GrantedWords(nil))
 	require.Empty(t, combat.GrantedWords(&combat.SpendProfile{}))
 	require.Empty(t, combat.GrantedWords(&combat.SpendProfile{
-		Grants: map[combat.CapacityType]int{combat.CapacityAttack: 2},
+		Capacity: map[combat.CapacityType]int{combat.CapacityMovement: 30},
+	}), "capacity spent is a charge, not a gift")
+}
+
+func TestGrantedWordsSayMovement(t *testing.T) {
+	banks := func(grants map[combat.CapacityType]int) *combat.SpendProfile {
+		return &combat.SpendProfile{Grants: grants}
+	}
+
+	require.Equal(t, "30 feet of movement", combat.GrantedWords(banks(map[combat.CapacityType]int{combat.CapacityMovement: 30})))
+	require.Equal(t, "1 bonus action", combat.GrantedWords(&combat.SpendProfile{
+		GrantSlots: map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1},
+	}), "slot words are unchanged")
+	require.Equal(t, "1 action and 30 feet of movement", combat.GrantedWords(&combat.SpendProfile{
+		GrantSlots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1},
+		Grants:     map[combat.CapacityType]int{combat.CapacityMovement: 30},
 	}))
+	require.Equal(t, "2 attacks", combat.GrantedWords(banks(map[combat.CapacityType]int{combat.CapacityAttack: 2})))
+	require.Equal(t, "2 attacks and 30 feet of movement", combat.GrantedWords(banks(map[combat.CapacityType]int{
+		combat.CapacityMovement: 30, combat.CapacityAttack: 2,
+	})), "in the closed set's order, whatever the map's")
+}
+
+// Every capacity a price may bank has words: none answers empty.
+func TestEveryCapacityHasGrantedWords(t *testing.T) {
+	for _, key := range combat.CapacityTypes() {
+		for _, n := range []int{1, 2} {
+			said := combat.GrantedWords(&combat.SpendProfile{Grants: map[combat.CapacityType]int{key: n}})
+			require.NotEmpty(t, said, "%s %d", key, n)
+			require.NotContains(t, said, "_", "%s reads as words, not its key", key)
+		}
+	}
 }
