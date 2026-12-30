@@ -554,7 +554,9 @@ type statusSaveInput struct {
 // Depends and the courier refuses the firing ([answerable], law 9). The
 // death save and a contest's carrier build their own save event and say
 // seen no; the carrier states the ability its save rolled, and the death
-// save names none (a death save has no ability).
+// save states [status.NoAbility] (a death save rolls no ability). Only an
+// event built outside this door states NoAbility: the door states one of
+// the six.
 //
 // Numbers: the saver's own ([statusHolderNumbers]).
 //
