@@ -11,9 +11,9 @@ Slice [rpg-project#1992](https://github.com/KirkDiggler/rpg-project/issues/1992)
 
 - The bard fixture's CHA is 14, so the rulebook's row sizes her inspiration at the 2 the test saves; issue Path 3 allows a fixture the rulebook gives the pool to — [rpg-toolkit#3178](https://github.com/KirkDiggler/rpg-toolkit/pull/3178).
 - The short rester's made-up short-rest pool is her level 1 row's Second Wind, numbers unchanged, by the same step — [rpg-toolkit#3178](https://github.com/KirkDiggler/rpg-toolkit/pull/3178).
-- The made-up rest pools leave both long rest tests and their lengths follow (4→3, 3→2); the fighter's spent Second Wind reading full carries "a short-rest pool also fills on a long one", and nothing replaces it for the barbarian — [ruling](https://github.com/KirkDiggler/rpg-project/issues/1992#issuecomment-8235864296).
-- The ring test asserts the wizard's saved pools (one hit die) are what the sheet holds after the use, in place of "no pools" — [ruling](https://github.com/KirkDiggler/rpg-project/issues/1992#issuecomment-8235864764).
-- The short rest test's made-up long-rest pool is deleted; the spent hit dice staying spent carry the claim, and no rage is to hand on a fighter — [ruling](https://github.com/KirkDiggler/rpg-project/issues/1992#issuecomment-8235865178).
+- The made-up rest pools leave both long rest tests and their lengths follow (4→3, 3→2); the fighter's spent Second Wind reading full carries "a short-rest pool also fills on a long one", and nothing replaces it for the barbarian — [ruling](https://github.com/KirkDiggler/rpg-project/issues/1992#issuecomment-8236027941).
+- The ring test asserts the wizard's saved pools (one hit die) are what the sheet holds after the use, in place of "no pools" — [ruling](https://github.com/KirkDiggler/rpg-project/issues/1992#issuecomment-8236027941).
+- The short rest test's made-up long-rest pool is deleted; the spent hit dice staying spent carry the claim, and no rage is to hand on a fighter — [ruling](https://github.com/KirkDiggler/rpg-project/issues/1992#issuecomment-8236027941).
 
 ## Found
 
