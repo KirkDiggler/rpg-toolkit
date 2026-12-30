@@ -110,7 +110,7 @@ func baneCaster(actions int) *character.Data {
 	caster := (&ContestDamageTestSuite{}).bard(actions)
 	caster.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
 		resources.SpellSlotLevel1: {
-			Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest,
+			Current: 2, Maximum: 2,
 		},
 	}
 	return caster
