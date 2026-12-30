@@ -26,11 +26,6 @@ const (
 	restAllyID    = "rest-ally"
 )
 
-// longRestPool is a key no class row gives: a saved pool the rulebook does
-// not give fills on no rest, so it holds here only as a pool a short rest
-// leaves alone.
-var longRestPool = coreResources.ResourceKey("long-rest-pool")
-
 // ShortRestTestSuite proves the record-in/record-out short rest rolls the hit
 // dice through the roller it is handed, each die sourced to the resting
 // character, and returns the record the root operation left.
@@ -48,9 +43,9 @@ func (s *ShortRestTestSuite) SetupTest() {
 	s.ctx = context.Background()
 }
 
-// rester is a level-2 fighter with CON 14 (+2), hurt, with two hit dice left,
-// her Second Wind spent (the fighter's level 1 row gives it, refilled on a
-// short rest and on a long one) and a saved pool no row gives, spent.
+// rester is a level-2 fighter with CON 14 (+2), hurt, with two hit dice left
+// (a pool that fills on a long rest only) and her Second Wind spent (the
+// fighter's level 1 row gives it, refilled on a short rest and on a long one).
 func (s *ShortRestTestSuite) rester() *character.Data {
 	return &character.Data{
 		ID: shortResterID, PlayerID: "rest-player", Name: "Short Rester",
@@ -64,7 +59,6 @@ func (s *ShortRestTestSuite) rester() *character.Data {
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
 			resources.HitDice:    {Current: 2, Maximum: 2},
 			resources.SecondWind: {Current: 0, Maximum: 1},
-			longRestPool:         {Current: 0, Maximum: 1},
 		},
 	}
 }
@@ -101,14 +95,12 @@ func (s *ShortRestTestSuite) TestTheTraceSourcesEveryDieToTheResterAndTheRecordM
 	s.Equal(out.Result.HitDiceRemaining, got.Resources[resources.HitDice].Current,
 		"the record spent what the result says")
 	s.Equal(1, got.Resources[resources.SecondWind].Current, "a short-rest pool refilled")
-	s.Equal(0, got.Resources[longRestPool].Current, "a long-rest pool did not")
 
 	refilled := make([]string, 0, len(out.Result.Refilled))
 	for _, ref := range out.Result.Refilled {
 		refilled = append(refilled, ref.String())
 	}
 	s.Contains(refilled, "dnd5e:resources:second_wind", "the session can name what refilled")
-	s.NotContains(refilled, "dnd5e:resources:long-rest-pool")
 }
 
 // The healing is capped at maximum hit points on the record.

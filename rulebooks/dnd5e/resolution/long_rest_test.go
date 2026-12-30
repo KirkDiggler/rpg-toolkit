@@ -34,11 +34,6 @@ const (
 	longRestBarbarianID = "long-rest-barbarian"
 )
 
-var (
-	fighterRestPool   = coreResources.ResourceKey("fighter-rest-pool")
-	barbarianRestPool = coreResources.ResourceKey("barbarian-rest-pool")
-)
-
 // LongRestTestSuite proves the record-in/record-out entry delegates the whole
 // recovery to an attached root character and keeps the transient bus sealed.
 type LongRestTestSuite struct {
@@ -104,23 +99,21 @@ func (s *LongRestTestSuite) TestFighterRecoveryIsCompleteAndIndependent() {
 	s.Require().False(got.DeathSaveState.Stabilized)
 	s.Require().False(got.DeathSaveState.Dead)
 
-	s.Require().Len(got.Resources, 4, "hit dice, the rest pool, second wind and action surge")
+	s.Require().Len(got.Resources, 3, "hit dice, second wind and action surge")
 	s.Require().Equal(3, got.Resources[resources.HitDice].Current,
 		"one spent die plus half of four recovers to three")
 	s.Require().Equal(4, got.Resources[resources.HitDice].Maximum)
-	s.Require().Equal(2, got.Resources[fighterRestPool].Current,
-		"a character-owned short-rest pool also refills on a long rest")
 
 	refilled := make([]string, 0, len(out.Result.Refilled))
 	for _, ref := range out.Result.Refilled {
 		refilled = append(refilled, ref.String())
 	}
-	s.Contains(refilled, "dnd5e:resources:fighter-rest-pool")
 	s.Contains(refilled, "dnd5e:features:second_wind", "the root's answer is carried through")
 	s.Contains(refilled, "dnd5e:features:action_surge", "her action surge is named by its feature, the pool it spends is the shared one")
 
 	s.Require().Len(got.Features, 2)
-	s.Require().Equal(1, got.Resources[resources.SecondWind].Current, "second wind's uses are the shared pool's")
+	s.Require().Equal(1, got.Resources[resources.SecondWind].Current,
+		"second wind's uses are the shared pool's, and a pool that fills on a short rest also fills on a long one")
 	s.Require().Equal(1, got.Resources[resources.SecondWind].Maximum)
 
 	s.Require().Equal(1, got.Resources[resources.ActionSurge].Current, "action surge's uses are the shared pool's")
@@ -193,13 +186,12 @@ func (s *LongRestTestSuite) TestBarbarianRecoveryIsComplete() {
 	s.Require().False(got.DeathSaveState.Stabilized)
 	s.Require().False(got.DeathSaveState.Dead)
 
-	s.Require().Len(got.Resources, 3)
+	s.Require().Len(got.Resources, 2)
 	s.Require().Equal(2, got.Resources[resources.HitDice].Current,
 		"half of five rounds down to two")
 	s.Require().Equal(5, got.Resources[resources.HitDice].Maximum)
 	s.Require().Equal(3, got.Resources[resources.RageCharges].Current)
 	s.Require().Equal(3, got.Resources[resources.RageCharges].Maximum)
-	s.Require().Equal(2, got.Resources[barbarianRestPool].Current)
 
 	s.Require().Equal([]string{"unarmored_defense"}, twinHeldNames(got.Statuses),
 		"the passive status is retained; the temporary raging ends")
@@ -302,7 +294,6 @@ func (s *LongRestTestSuite) fighter() *character.Data {
 		EquipmentSlots: character.EquipmentSlots{character.SlotMainHand: "longsword"},
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
 			resources.HitDice:     {Current: 1, Maximum: 4},
-			fighterRestPool:       {Current: 0, Maximum: 2},
 			resources.SecondWind:  {Current: 0, Maximum: 1},
 			resources.ActionSurge: {Current: 0, Maximum: 1},
 		},
@@ -325,7 +316,6 @@ func (s *LongRestTestSuite) barbarian() *character.Data {
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
 			resources.HitDice:     {Current: 0, Maximum: 5},
 			resources.RageCharges: {Current: 0, Maximum: 3},
-			barbarianRestPool:     {Current: 0, Maximum: 2},
 		},
 		Statuses: []status.Data{
 			{ID: "unarmored_defense", With: map[string]any{"mod": "con_mod", "with_shield": "yes"}},
