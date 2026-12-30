@@ -8,6 +8,7 @@ Slice [rpg-project#1966](https://github.com/KirkDiggler/rpg-project/issues/1966)
 - `fightingStyleGiving` is the one giving for a chosen style. Creation and `Advance` both use it. See [rpg-toolkit#3156](https://github.com/KirkDiggler/rpg-toolkit/pull/3156).
 - `Advance` gives a level's chosen style. `checkRequirementsApplicable` no longer refuses one. See [rpg-toolkit#3156](https://github.com/KirkDiggler/rpg-toolkit/pull/3156).
 - `StatusesAtLevel` gives a style at the level the class's requirement rows ask for it. See [rpg-toolkit#3156](https://github.com/KirkDiggler/rpg-toolkit/pull/3156).
+- `refs.TypeFightingStyles` (`"fighting_styles"`) sits beside `TypeSubclasses`. Nothing in this slice uses it. See [rpg-toolkit#3156](https://github.com/KirkDiggler/rpg-toolkit/pull/3156).
 
 ## Decided
 
@@ -15,6 +16,8 @@ Slice [rpg-project#1966](https://github.com/KirkDiggler/rpg-project/issues/1966)
 - A style named for a class whose rows never ask for one is given at no level. This follows the issue's step 4, read literally ("given at the level the class's requirements ask for it"). See [rpg-project#1966 Path step 4](https://github.com/KirkDiggler/rpg-project/issues/1966).
 - `Advance` gives the style after the class's grant statuses and before the subclass's. `StatusesAtLevel`'s loop uses the same order, so the mirror test compares equal slices. See [rpg-toolkit#3156](https://github.com/KirkDiggler/rpg-toolkit/pull/3156).
 - This record lives in the repo-root `knowledge/runs/` because the PR also changes `docs/status.md` at the root, and a run record goes under the lowest directory that holds everything the PR changes. See [build-slice, The run record](https://github.com/KirkDiggler/rpg-project/blob/main/.agents/skills/build-slice/SKILL.md#the-run-record).
+
+- `refs.TypeFightingStyles` was added to the path by the lead after the PR opened. The session slice that follows composes `dnd5e:fighting_styles:<style>` from it, the way it composes subclass refs. There is no catalog and no accessor. The constant matches its neighbours in `refs/module.go`, which carry no per-line doc comment. See [rpg-toolkit#3156](https://github.com/KirkDiggler/rpg-toolkit/pull/3156).
 
 ## Found
 
