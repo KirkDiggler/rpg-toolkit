@@ -905,15 +905,16 @@ func (s *AdvanceTestSuite) TestALevelTwoMonkSpendsKiOnStepOfTheWindAndDisengages
 	_, err := char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
 	s.Require().NoError(err)
 
-	out, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.StepOfTheWind()})
+	out, err := char.AbilityOptionDefinition(&AbilityOptionInput{
+		Ref: *refs.Features.StepOfTheWind(), Option: "disengage",
+	})
 	s.Require().NoError(err)
-	s.Require().True(out.Success, "the held Step of the Wind activates: %s", out.Error)
+	s.Require().NoError(combat.Pay(char, out.Definition.Cost), "the held Step of the Wind's Disengage is paid")
 	current, _, _ := char.ResourceStatus(resources.Ki)
 	s.Equal(1, current, "one ki is spent: 2 to 1")
-	s.Require().NotNil(out.Gives)
-	s.Require().NotNil(out.Gives.Status)
-	s.Equal(refs.Statuses.Disengaging().ID, out.Gives.Status.ID,
-		"using it gives the disengaging status")
+	given, onUser := out.Definition.StatusOnUser()
+	s.True(onUser)
+	s.Equal(refs.Statuses.Disengaging().ID, given, "using it gives the disengaging status")
 }
 
 func (s *AdvanceTestSuite) TestALevelTwoMonkUsesPatientDefenseAndIsGivenDodging() {
