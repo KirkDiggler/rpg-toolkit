@@ -150,7 +150,7 @@ func (s *CastSuite) TestASanctuaryOnCooldownIsOfferedRefusedAndSpendsNothing() {
 	cleric := castingCleric()
 	cleric.KnownSpells = []string{refs.Spells.Sanctuary().String()}
 	cleric.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-		resources.SpellSlotLevel1: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
+		resources.SpellSlotLevel1: {Current: 2, Maximum: 2},
 	}
 	s.sceneWithAllies(cleric, []*character.Data{secondGivingCleric("aaron")}, 2)
 

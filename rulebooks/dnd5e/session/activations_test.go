@@ -46,7 +46,7 @@ func ragingBarbarian(id string, charges int) *character.Data {
 		},
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
 			resources.RageCharges: {
-				Current: charges, Maximum: 2, ResetType: coreResources.ResetLongRest,
+				Current: charges, Maximum: 2,
 			},
 		},
 		Features: []json.RawMessage{json.RawMessage(

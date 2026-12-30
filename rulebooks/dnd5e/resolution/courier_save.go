@@ -91,7 +91,7 @@ func (c *courier) carrySave(ctx context.Context, frame *courierFrame) error {
 			if err := c.spend(ss.Step, frame.Event); err != nil {
 				return err
 			}
-			door, err := c.statusSaveDoor(ss.Step, saver, frame.Event.Parts)
+			door, err := c.statusSaveDoor(ctx, ss.Step, saver, frame.Event.Parts)
 			if err != nil {
 				return err
 			}
@@ -121,7 +121,7 @@ func (c *courier) resumeSave(ctx context.Context, frame *courierFrame, joined []
 		frame.Joined = append(frame.Joined, joined...)
 		return c.carrySave(ctx, frame)
 	}
-	door, err := c.statusSaveDoor(ss.Step, ss.Saver, frame.Event.Parts)
+	door, err := c.statusSaveDoor(ctx, ss.Step, ss.Saver, frame.Event.Parts)
 	if err != nil {
 		return err
 	}
@@ -172,18 +172,20 @@ func (c *courier) firedSave(ctx context.Context, frame *courierFrame) error {
 // ([courier.saveTest]).
 //
 // Errors: [courier.statusSaveInput]'s; [courier.saveTest]'s.
-func (c *courier) statusSaveDoor(s sourced, saver string, parts map[string][]string) (*doorTest, error) {
+func (c *courier) statusSaveDoor(ctx context.Context, s sourced, saver string, parts map[string][]string) (*doorTest, error) {
 	in, err := c.statusSaveInput(s, saver, parts)
 	if err != nil {
 		return nil, err
 	}
-	return c.saveTest(in)
+	return c.saveTest(ctx, in)
 }
 
 // statusSaveInput is the saving throw saver makes for the AskSave s
 // carries: its ability and DC, the die named by the status that asked,
 // its source whoever made the place when a place asked it or gave the
-// status that did ([courier.madeBy]), otherwise the saver.
+// status that did ([courier.madeBy]), otherwise whoever gave the status
+// that asked, or its holder when nobody gave it ([courier.sourceOf]). A
+// status the saver holds that nobody gave names the saver herself.
 //
 // Errors: a step that asks no save, or an ability the rulebook does not
 // have ([ErrBadStep]).
@@ -197,7 +199,7 @@ func (c *courier) statusSaveInput(s sourced, saver string, parts map[string][]st
 		return nil, fmt.Errorf("%w: %s's %s asks a save of %q: %w", ErrBadStep, s.Holder, s.Status, step.Ability, err)
 	}
 	by := s.source()
-	source := saver
+	source := c.sourceOf(by)
 	if maker, ok := c.madeBy(by); ok {
 		source = maker
 	}

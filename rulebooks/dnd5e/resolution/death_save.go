@@ -178,7 +178,9 @@ const deathSaveDC = 10
 // courier's save hearing ([courier.throwTest]): one d20 named by the death
 // save action with the dying creature as its SourceID, no sheet modifier,
 // DC 10, the saver hearing [status.Save] (so Bless adds its die and Bane
-// takes its away). Nothing can pause here: an offer no chooser answers is
+// takes its away). The save says seen no: no creature but the dying one is
+// behind it ([courier.saverSees]'s rule for a self-sourced save). It names
+// no ability, since a death save has none. Nothing can pause here: an offer no chooser answers is
 // passed over. It hands back the settled calculation for
 // [character.MakeDeathSaveInput.Thrown].
 //
@@ -187,7 +189,7 @@ func throwDeathSave(ctx context.Context, c *courier, dyingID string, roller dice
 	source := dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save", SourceID: dyingID}
 	t, err := c.throwTest(ctx, &doorTest{
 		Kind: status.RollSave, Roller: dyingID, Against: deathSaveDC, Source: source,
-		Event: generic.Event{Subject: status.Save, Numbers: statusHolderNumbers(c.cast, dyingID)},
+		Event: generic.Event{Subject: status.Save, Facts: generic.Facts{status.FacetSeen: status.No}, Numbers: statusHolderNumbers(c.cast, dyingID)},
 		Parts: map[string][]string{"saver": {dyingID}}, Dice: roller,
 	})
 	if err != nil {

@@ -17,13 +17,15 @@ import (
 // is the one written from the rulebook rather than ported: no old
 // condition, ref, display name or detail stands behind it.
 //
-// Again, for all seven ported, and for Danger Sense: the old code holds one of each per holder and never
-// takes a second giving. Raging's recipe is machine.StacksByRef (one per ref
-// per holder) and features/refuse_while_holding.go refuses a second rage
-// ("already raging") before it is given; every other one refuses a second
-// Apply ("already applied") and is granted once by its class or subclass.
-// Ignore is that: a second giving changes nothing and the first keeps its
-// pool and marks. The refusal message is the feature's, not the status's.
+// Again, for all seven ported: the old code holds one of each per holder
+// and never takes a second giving. Raging's recipe is machine.StacksByRef
+// (one per ref per holder) and features/refuse_while_holding.go refuses a
+// second rage ("already raging") before it is given; every other one
+// refuses a second Apply ("already applied") and is granted once by its
+// class or subclass. Ignore is that: a second giving changes nothing and
+// the first keeps its pool and marks. The refusal message is the
+// feature's, not the status's. Danger Sense takes the same Ignore: it is
+// granted once, by the barbarian's level 2 row.
 
 // martialRaging is raging as the old composition has it
 // (conditions/raging_definition.go, composed.go): advantage on its holder's

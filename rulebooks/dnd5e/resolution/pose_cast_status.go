@@ -390,7 +390,7 @@ func (r *castStatusResumed) Start(ctx context.Context, cast *Participants) (Step
 		}
 		if f.Phase == castPhaseSave {
 			targetID := m.targets[f.Index].targetID
-			door, err := m.statusSaveDoor(targetID)
+			door, err := m.statusSaveDoor(ctx, targetID)
 			if err != nil {
 				return nil, err
 			}

@@ -145,7 +145,7 @@ func (m *saveMachine) statusDoor() *doorSave {
 func (m *saveMachine) statusThrow(ctx context.Context, cast *Participants) (Step, error) {
 	c := cast.courier
 	in := m.statusDoor()
-	door, err := c.saveTest(in)
+	door, err := c.saveTest(ctx, in)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +169,7 @@ func (m *saveMachine) statusResume(ctx context.Context, cast *Participants) (Ste
 	}
 	c := cast.courier
 	in := m.statusDoor()
-	door, err := c.saveTest(in)
+	door, err := c.saveTest(ctx, in)
 	if err != nil {
 		return nil, err
 	}
