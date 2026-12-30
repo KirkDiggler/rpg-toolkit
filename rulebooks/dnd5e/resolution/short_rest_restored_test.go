@@ -10,6 +10,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -74,7 +75,7 @@ func (s *ShortRestTestSuite) TestAOneMinuteHoldEndsAndIsNamed() {
 	s.Require().Len(out.DirtyCharacters, 1)
 	s.Equal(restAllyID, out.DirtyCharacters[0].ID)
 	s.Empty(out.DirtyCharacters[0].Statuses)
-	s.Equal(0, out.DirtyCharacters[0].Resources[shortRestPool].Current,
+	s.Equal(0, out.DirtyCharacters[0].Resources[resources.SecondWind].Current,
 		"the ally did not rest: its short-rest pool stays spent")
 }
 

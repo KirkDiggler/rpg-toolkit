@@ -13,9 +13,11 @@ import (
 // improved_critical. Each Name is the old condition's ref, so stored ids and
 // refs line up; each Title and Detail is its old display name and detail.
 // "Rest" in the old code is any rest (conditions/rest.go and raging's
-// BeatRest), so a rest ending is both ShortRest and LongRest.
+// BeatRest), so a rest ending is both ShortRest and LongRest. Danger Sense
+// is the one written from the rulebook rather than ported: no old
+// condition, ref, display name or detail stands behind it.
 //
-// Again, for all seven: the old code holds one of each per holder and never
+// Again, for all seven ported, and for Danger Sense: the old code holds one of each per holder and never
 // takes a second giving. Raging's recipe is machine.StacksByRef (one per ref
 // per holder) and features/refuse_while_holding.go refuses a second rage
 // ("already raging") before it is given; every other one refuses a second
@@ -193,7 +195,7 @@ var martialRecklessAttack = Status{
 var martialDangerSense = Status{
 	Name:   "danger_sense",
 	Title:  "Danger Sense",
-	Detail: "Advantage on Dexterity saving throws against effects you can see.",
+	Detail: "Advantage on Dexterity saving throws against an effect from a creature you can see.",
 	Again:  effects.Ignore,
 	Effects: []Effect{{
 		Name: "sees it coming", On: []effects.Subject{Save},
@@ -326,9 +328,10 @@ var martialSneakAttack = Status{
 }
 
 // martialStatuses is the barbarian, monk, rogue and champion features as the
-// rulebook's statuses, in the order the inventory lists them: raging, brutal
-// critical, reckless attack, unarmored defense, improved critical, martial
-// arts and sneak attack. Each is a fresh copy of its Go value's top level;
+// rulebook's statuses: raging, brutal critical, reckless attack, danger
+// sense, unarmored defense, improved critical, martial arts and sneak
+// attack (the inventory's order, with danger sense, which the inventory
+// does not list, after reckless attack). Each is a fresh copy of its Go value's top level;
 // the slices and maps inside are shared and must not be changed.
 func martialStatuses() []Status {
 	return []Status{

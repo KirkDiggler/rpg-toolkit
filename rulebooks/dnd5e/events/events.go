@@ -800,13 +800,6 @@ type PostAttackRollEvent struct {
 // Monk Feature Events
 // =============================================================================
 
-// StepOfTheWindActivatedEvent is published when a monk activates Step of the Wind
-type StepOfTheWindActivatedEvent struct {
-	CharacterID string // ID of the monk activating the feature
-	Action      string // Action taken: "disengage" or "dash"
-	Source      string // Feature that triggered this (refs.Features.StepOfTheWind().ID)
-}
-
 // DeflectMissilesTriggerEvent is published when a monk uses its reaction to
 // deflect a ranged weapon attack. It carries the reduction the monk rolled,
 // asked of the monk's own sheet at activation; whoever applies it to the
@@ -920,10 +913,6 @@ var (
 
 	// NextTurnAwaitedTopic reports that a held part is waiting for its holder's next turn.
 	NextTurnAwaitedTopic = events.DefineTypedTopic[NextTurnAwaitedEvent]("dnd5e.status.next_turn_awaited")
-
-	// StepOfTheWindActivatedTopic provides typed pub/sub for step of the wind activation events
-	StepOfTheWindActivatedTopic = events.DefineTypedTopic[StepOfTheWindActivatedEvent](
-		"dnd5e.feature.step_of_the_wind.activated")
 
 	// DeflectMissilesTriggerTopic provides typed pub/sub for deflect missiles trigger events
 	DeflectMissilesTriggerTopic = events.DefineTypedTopic[DeflectMissilesTriggerEvent](

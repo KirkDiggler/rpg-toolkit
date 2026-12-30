@@ -17,9 +17,10 @@ PR [rpg-toolkit#3174](https://github.com/KirkDiggler/rpg-toolkit/pull/3174), sli
 ## Found
 
 - The sweep before building found that an authored place's Dexterity save would have refused a Danger Sense holder in ordinary play. The place named itself as the source, sight was unknown, so the status depended. It was fixed in S20 (a place says no) before this slice — [ruling](https://github.com/KirkDiggler/rpg-project/issues/1988#issuecomment-8235593926).
-- A member-held status that asks a save names the saver, so Wrath of the Storm's Dexterity save on an attacking barbarian says `seen: no`, and Danger Sense does not apply where 5e says it does. It is a rough edge in `docs/status.md`.
-- A real creature off the map, or a call with no world, leaves `seen` out, and a Danger Sense holder's Dexterity save from such a source is refused, as an attack is. It is a known rough edge, pinned by the resolution follow-on's test.
+- A member-held status that asked a save named the saver, so Wrath of the Storm's Dexterity save on an attacking barbarian would have said `seen: no`. S20 fixed it in review (the save names the cleric who holds the storm), so it is no rough edge here — [review thread](https://github.com/KirkDiggler/rpg-toolkit/pull/3172#discussion_r5103555209).
+- A real creature off the map leaves `seen` out, and a Danger Sense holder's Dexterity save from such a source is refused, as an attack is (a call with no visibility is a broken world before that). It is under Known rough edges in `docs/status.md` and pinned by the resolution follow-on's test.
+- Independent review found that a death save's `save` event carried no facts, so a downed Danger Sense barbarian could not make a death save. S20 now has the death save say `seen: no`, which refuses Danger Sense; the proof is in S20 and the resolution follow-on — [review thread](https://github.com/KirkDiggler/rpg-toolkit/pull/3174#discussion_r5103607951).
 
 ## Mistaken
 
-- Nothing in this slice. The S20 mistakes are in its own run record.
+- The sweep before building had no death-save row, so it missed the death save's empty event. The Detail kept 5e's wider sentence ("effects you can see") and promised traps the status does not give; it now says "an effect from a creature you can see". The S20 mistakes are in its own run record.

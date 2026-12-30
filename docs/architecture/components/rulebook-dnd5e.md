@@ -264,11 +264,16 @@ to a chain. See [Statuses](rulebook-dnd5e-status-effects.md).
 An ability or feature whose use gives a status returns the giving as a
 value: `combatabilities.GivingAbility.ActivateGiving` (Dodge, Disengage,
 Help, Hide) and `features.GivingFeature.ActivateGiving` (Reckless Attack,
-Patient Defense, Step of the Wind, Bardic Inspiration) return an
+Patient Defense, Bardic Inspiration) return an
 `*actions.EffectProfile` naming the status (`disengaging`, `dodging`, ...),
 and whoever holds statuses gives it. Rage is used from its description:
 `Rage.Activate` refuses, and the resolver builds the status from
-`Rage.Definition`.
+`Rage.Definition`. A feature may instead describe options
+(`features.DescribesOptions`): Step of the Wind's one option, `disengage`,
+is a bonus action and 1 ki giving `disengaging`. The sheet lists a row per
+option (`AvailableAbility.Option`) and compiles the one named
+(`Character.AbilityOptionDefinition`); `Character.AbilityDefinition` answers
+false for such a feature.
 
 ## character/choices/ — service-shaped surface
 
