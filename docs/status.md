@@ -36,8 +36,10 @@ feat or a boon will each reuse. `Data.Level` and `Data.ProficiencyBonus` became
 projections of that record (`Load` refuses a sheet where they disagree), the
 proficiency bonus is derived rather than the literal `2` written at creation,
 and `classes.GetGrantsGainedAtLevel` answers "what does level N add?" beside
-`GetGrantsForLevel`'s "what does a level-N character have?". Content: Fighter
-gains Action Surge at 2, the first grant in the repository above level 1.
+`GetGrantsForLevel`'s "what does a level-N character have?". Content at level
+2: the fighter's row gives Action Surge; the monk's gives Flurry of Blows,
+Patient Defense and Step of the Wind with the ki pool they spend; the
+barbarian's gives Reckless Attack.
 Rung 1 cannot be walked — there is no level field on the wire and no level-up
 RPC — so its evidence is the toolkit suite.
 
