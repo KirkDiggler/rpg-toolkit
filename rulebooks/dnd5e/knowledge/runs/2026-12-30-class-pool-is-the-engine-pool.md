@@ -11,7 +11,7 @@ Slice [rpg-project#1977](https://github.com/KirkDiggler/rpg-project/issues/1977)
 
 ## Decided
 
-- Item pools keep "a long rest also refills a short-rest pool", ruled by the lead on the gap: the exported `combat.RestSatisfies` is deleted and the rule is one unexported helper, `itemRestCovers`, beside `restoreItemPools`, which goes when item pools become the engine's pool. See [gap comment](https://github.com/KirkDiggler/rpg-project/issues/1977#issuecomment-8233602292).
+- Item pools keep "a long rest also refills a short-rest pool", ruled on the issue: the exported `combat.RestSatisfies` is deleted and the rule is one unexported helper, `itemRestCovers`, beside `restoreItemPools`, which goes when item pools become the engine's pool; its test is ported from combat's `TestRestSatisfies`. See [the gap](https://github.com/KirkDiggler/rpg-project/issues/1977#issuecomment-8233602292) and [the answer](https://github.com/KirkDiggler/rpg-project/issues/1977#issuecomment-8233610215).
 - Named-number spellings (`monk_level`, `character_level`, `half_hit_dice`, `charisma_modifier_at_least_1`) were the builder's choice. See [rpg-toolkit#3169](https://github.com/KirkDiggler/rpg-toolkit/pull/3169).
 - A test that needs a pool no row gives puts it on with one helper, `givePool`; the fixtures for the rest fighter's rage and `test-short-rest-pool` get their lines that way, and no asserted number changed. See [rpg-toolkit#3169](https://github.com/KirkDiggler/rpg-toolkit/pull/3169).
 - A saved spell slot pool is sized from the table on load; a slot pool the save does not hold is not added (the cleric's no-implicit-grants test holds that). See [rpg-toolkit#3169](https://github.com/KirkDiggler/rpg-toolkit/pull/3169).

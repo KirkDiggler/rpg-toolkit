@@ -237,7 +237,7 @@ by their own `restore_on` (`restoreItemPools`) through one unexported
 helper, `itemRestCovers` (`character/worn_items.go`): like for like, and a
 long rest also refills what resets on a short one. It is the item pools'
 rule alone, never called for a class pool, and goes when item pools become
-the engine's pool (ruled on rpg-project#1977).
+the engine's pool (ruled on rpg-project#1977). `TestItemRestCoversSuite` holds its four cases.
 
 The rest report (`refilledSince`) names a pool the sheet holds as refilled
 only when its count rose across the rest and it has a line on the rest's
