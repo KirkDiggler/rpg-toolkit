@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
@@ -87,10 +86,10 @@ func (s *BardFinalizeSuite) bardDraft(charisma int, instruments []shared.Selecti
 func (s *BardFinalizeSuite) TestPoolIsTheCharismaModifier() {
 	char := s.finalize(16)
 
-	pool := char.GetResource(resources.Inspiration)
+	pool := heldPool(char, resources.Inspiration)
 	s.Require().NotNil(pool, "a bard carries an inspiration pool")
-	s.Equal(3, pool.Maximum(), "CHA 16 is a +3 modifier")
-	s.Equal(3, pool.Current())
+	s.Equal(3, pool.Max, "CHA 16 is a +3 modifier")
+	s.Equal(3, pool.Have)
 }
 
 // TestPoolNeverFallsBelowOne is the minimum RAW keeps, and the reason it is
@@ -99,9 +98,9 @@ func (s *BardFinalizeSuite) TestPoolIsTheCharismaModifier() {
 func (s *BardFinalizeSuite) TestPoolNeverFallsBelowOne() {
 	char := s.finalize(8)
 
-	pool := char.GetResource(resources.Inspiration)
+	pool := heldPool(char, resources.Inspiration)
 	s.Require().NotNil(pool)
-	s.Equal(1, pool.Maximum(), "a -1 modifier still leaves one use")
+	s.Equal(1, pool.Max, "a -1 modifier still leaves one use")
 }
 
 // TestTheFeatureIsOnTheSheet — the level-1 grant reached compileFeatures, and
@@ -139,20 +138,19 @@ func (s *BardFinalizeSuite) TestNoLegacySpellSlotsProjection() {
 // but the table row says so.
 func (s *BardFinalizeSuite) TestLongRestRestoresTheUses() {
 	char := s.finalize(16)
-	pool := char.GetResource(resources.Inspiration)
 	s.Require().NoError(char.UseResource(resources.Inspiration, 2))
-	s.Require().Equal(1, pool.Current())
+	s.Require().Equal(1, heldPool(char, resources.Inspiration).Have)
 
 	s.Require().NoError(restErr(char.LongRest(context.Background())))
 
-	s.Equal(3, char.GetResource(resources.Inspiration).Current(), "a long rest fills it")
+	s.Equal(3, heldPool(char, resources.Inspiration).Have, "a long rest fills it")
 }
 
 // TestPoolIsALongRestResource pins the reset type itself, so a change from
 // long to short rest cannot pass by leaving LongRest still working.
 func (s *BardFinalizeSuite) TestPoolIsALongRestResource() {
 	char := s.finalize(16)
-	s.Equal(coreResources.ResetLongRest, char.GetResource(resources.Inspiration).ResetType)
+	s.Equal(fillsOnLongRest(), heldPool(char, resources.Inspiration).Refills)
 }
 
 // TestTheChosenInstrumentsBecomeProficiencies is the whole point of choosing

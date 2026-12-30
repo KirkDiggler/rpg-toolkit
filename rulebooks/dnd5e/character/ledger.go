@@ -208,12 +208,13 @@ func (c *Character) PoolLeft(key coreResources.ResourceKey) int {
 	if key == combat.CoinPool {
 		return c.wallet.Copper
 	}
-	if _, own := c.resources[key]; !own {
+	left, _, own := c.ResourceStatus(key)
+	if !own {
 		if i, name, ok := c.itemPool(key); ok {
 			return c.items[i].Left[name]
 		}
 	}
-	return c.GetResource(key).Current()
+	return left
 }
 
 // SpendPool debits a keyed pool.
@@ -237,7 +238,7 @@ func (c *Character) SpendPool(key coreResources.ResourceKey, n int) {
 		}
 		return
 	}
-	if _, own := c.resources[key]; !own {
+	if _, _, own := c.ResourceStatus(key); !own {
 		if i, name, ok := c.itemPool(key); ok {
 			if n > 0 {
 				c.items[i].Left[name] = max(0, c.items[i].Left[name]-n)

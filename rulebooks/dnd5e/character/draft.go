@@ -10,12 +10,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/customization"
@@ -30,6 +30,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Draft represents a character in the creation process
@@ -733,7 +734,7 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 		wallet:              compileWallet(bgGrant),
 		knownCantrips:       knownCantrips,
 		knownSpells:         knownSpells,
-		resources:           make(map[coreResources.ResourceKey]*combat.RecoverableResource),
+		resources:           pools.Pool{},
 		features:            charFeatures,
 		combatAbilities:     make([]combatabilities.CombatAbility, 0),
 		bus:                 bus,
@@ -1899,23 +1900,28 @@ func (d *Draft) recordCategoryEquipment(selection EquipmentChoiceSelection, sour
 // initializeClassResources adds class-specific resources to the character.
 // Called during ToCharacter after the character struct is created.
 func (d *Draft) initializeClassResources(char *Character) {
+	if char.resources == nil {
+		char.resources = pools.Pool{}
+	}
 	for key, resource := range buildClassResources(char, d.class, char.ClassLevel(d.class), char.GetLevel()) {
-		char.resources[key] = resource
+		char.resources[string(key)] = resource
 	}
 }
 
 // buildClassResources returns the class-granted pools a character of this
-// class level has, each at full.
+// class level has, each at full, as engine pool resources
+// (pools.Resource) with their size resolved and their refill lines copied.
 //
 // Every class pool but spell slots comes from a row:
 // [classes.GetPoolsForLevel] gives the pools the class's rows bring up to
-// classLevel and the pools every class
-// brings (hit dice), one per key, the later row's saying of a key being the
-// pool. Each is sized by its row's rule asked with poolSizeInput: classLevel
-// for a class-level rule (ki), characterLevel for a character-level rule (hit
-// dice, which count every level whatever class took it), the character's
-// ability modifier for a modifier rule (Bardic Inspiration). A pool whose
-// size answers zero is not built: the character holds no such pool (rage at
+// classLevel and the pools every class brings (hit dice), one per key, the
+// later row's saying of a key being the pool. Each row's size is a number or
+// a named number, resolved from the character's named numbers at these
+// levels ([classes.Numbers], numbersAt): classLevel for this class's level
+// (monk_level for ki), characterLevel for character_level (hit dice, which
+// count every level whatever class took it), the character's ability
+// modifiers for a modifier number (Bardic Inspiration). A pool whose size
+// answers zero is not built: the character holds no such pool (rage at
 // barbarian 20). Today R2.4 forces the two levels equal; they are passed
 // separately so the arithmetic stays true when it stops being.
 //
@@ -1926,54 +1932,62 @@ func (d *Draft) initializeClassResources(char *Character) {
 // full at its new size; see resizeClassResources.
 func buildClassResources(
 	char *Character, class classes.Class, classLevel, characterLevel int,
-) map[coreResources.ResourceKey]*combat.RecoverableResource {
-	built := make(map[coreResources.ResourceKey]*combat.RecoverableResource)
+) map[coreResources.ResourceKey]pools.Resource {
+	built := make(map[coreResources.ResourceKey]pools.Resource)
 
-	in := poolSizeInput(char, classLevel, characterLevel)
+	numbers := numbersAt(char, class, classLevel, characterLevel)
 	for _, pool := range classes.GetPoolsForLevel(class, classLevel) {
-		if resource := newRowPool(char.id, pool, in); resource != nil {
+		if resource, held := newRowPool(pool, numbers); held {
 			built[pool.Key] = resource
 		}
 	}
 
-	addSpellSlots(built, char, class, classLevel)
+	addSpellSlots(built, class, classLevel)
 
 	return built
 }
 
-// poolSizeInput is what a row's size rule is asked with for this character
-// at these levels: the levels, and the character's ability modifiers.
-func poolSizeInput(char *Character, classLevel, characterLevel int) classes.PoolSizeInput {
-	return classes.PoolSizeInput{
-		ClassLevel:     classLevel,
+// numbersAt is the character's named numbers ([classes.Numbers]) with class
+// at classLevel and the character at characterLevel: its level in every
+// other class of its record, and its ability modifiers. An empty class asks
+// at the record's own levels.
+func numbersAt(char *Character, class classes.Class, classLevel, characterLevel int) map[string]int {
+	levels := make(map[classes.Class]int)
+	for _, entry := range char.levels {
+		levels[entry.ClassID] = char.ClassLevel(entry.ClassID)
+	}
+	if class != "" {
+		levels[class] = classLevel
+	}
+	modifiers := make(map[abilities.Ability]int, len(abilities.All))
+	for _, ability := range abilities.All {
+		modifiers[ability] = char.GetAbilityModifier(ability)
+	}
+	return classes.Numbers(classes.NumbersInput{
+		ClassLevels:    levels,
 		CharacterLevel: characterLevel,
-		Modifier:       char.GetAbilityModifier,
-	}
-}
-
-// newRowPool builds the pool a class row brings, full at its rule's size for
-// in and filled by the rest its row names. It returns nil when the size
-// answers zero or less: the character holds no such pool.
-func newRowPool(characterID string, pool classes.PoolRef, in classes.PoolSizeInput) *combat.RecoverableResource {
-	size := pool.Size.At(in)
-	if size <= 0 {
-		return nil
-	}
-	refill := combat.RefillAll
-	if pool.Refill == classes.PoolRefillHalfAtLeastOne {
-		refill = combat.RefillHalfAtLeastOne
-	}
-	return combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-		ID:          string(pool.Key),
-		Maximum:     size,
-		CharacterID: characterID,
-		ResetType:   pool.RestoreOn[0],
-		Refill:      refill,
+		Modifiers:      modifiers,
 	})
 }
 
+// newRowPool builds the pool a class row brings, full at its size resolved
+// from numbers, with the row's refill lines copied so the pool shares none
+// with the row. held is false when the size answers zero or less: the
+// character holds no such pool.
+func newRowPool(pool classes.PoolRef, numbers map[string]int) (resource pools.Resource, held bool) {
+	size := pool.Size.N
+	if pool.Size.From != "" {
+		size = numbers[pool.Size.From]
+	}
+	if size <= 0 {
+		return pools.Resource{}, false
+	}
+	return pools.Resource{Max: size, Have: size, Refills: slices.Clone(pool.Refills)}, true
+}
+
 // addSpellSlots sizes a caster's slot pools from its class progression table,
-// one pool per spell level the table reaches at this class level.
+// one pool per spell level the table reaches at this class level, each full
+// with one refill line: a long rest fills all of it.
 //
 // This replaced a per-class switch case that read a single level-1 constant
 // (design R4.6a: "Slot pools are sized from the table by class level for every
@@ -1986,8 +2000,8 @@ func newRowPool(characterID string, pool classes.PoolRef, in classes.PoolSizeInp
 // would recover on the wrong rest, which is worse than the nothing a warlock
 // has today, so the table says pact_magic and this declines to size it (§8).
 func addSpellSlots(
-	built map[coreResources.ResourceKey]*combat.RecoverableResource,
-	char *Character, class classes.Class, classLevel int,
+	built map[coreResources.ResourceKey]pools.Resource,
+	class classes.Class, classLevel int,
 ) {
 	row := classes.SpellProgressionAtLevel(class, classLevel)
 	if row.SlotReset != classes.SpellSlotResetLongRest {
@@ -2004,12 +2018,10 @@ func addSpellSlots(
 			// resource: there is no pool to put those slots in.
 			continue
 		}
-		built[key] = combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-			ID:          string(key),
-			Maximum:     count,
-			CharacterID: char.id,
-			ResetType:   coreResources.ResetLongRest,
-		})
+		built[key] = pools.Resource{
+			Max: count, Have: count,
+			Refills: []pools.Refill{{On: string(status.LongRest), Fill: pools.Amount{All: true}}},
+		}
 	}
 }
 

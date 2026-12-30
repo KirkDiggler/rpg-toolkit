@@ -136,7 +136,7 @@ func (s *RageDescribedSuite) TestAnOwnerWithNoBarbarianLevelIsRefused() {
 
 func (s *RageDescribedSuite) TestNoChargeLeftStillGetsADescriptionAndTheGateRefusesThePayment() {
 	s.Require().NoError(s.char.UseResource(resources.RageCharges, 2))
-	s.Require().Equal(0, s.char.GetResource(resources.RageCharges).Current())
+	s.Require().Equal(0, heldPool(s.char, resources.RageCharges).Have)
 
 	definition, ok, err := s.char.AbilityDefinition(*refs.Features.Rage())
 
@@ -144,16 +144,16 @@ func (s *RageDescribedSuite) TestNoChargeLeftStillGetsADescriptionAndTheGateRefu
 	s.Require().True(ok)
 	s.Require().Error(combat.Pay(s.char, definition.Cost))
 	s.Equal(1, s.char.actionEconomy.BonusActionsRemaining, "the bonus action was not spent either")
-	s.Equal(0, s.char.GetResource(resources.RageCharges).Current())
+	s.Equal(0, heldPool(s.char, resources.RageCharges).Have)
 }
 
 func (s *RageDescribedSuite) TestUsedFromItsDescription() {
-	s.Require().Equal(2, s.char.GetResource(resources.RageCharges).Current())
+	s.Require().Equal(2, heldPool(s.char, resources.RageCharges).Have)
 
 	s.Require().NoError(useRageFromItsDescription(s.ctx, s.T(), s.char, s.bus))
 
 	s.Equal(0, s.char.actionEconomy.BonusActionsRemaining, "her bonus action is spent")
-	s.Equal(1, s.char.GetResource(resources.RageCharges).Current(), "her charges go 2 to 1")
+	s.Equal(1, heldPool(s.char, resources.RageCharges).Have, "her charges go 2 to 1")
 	s.Require().Equal(1, s.ragingCount())
 	held, ok := status.Find(s.char.Statuses(), "raging")
 	s.Require().True(ok)
@@ -172,7 +172,7 @@ func (s *RageDescribedSuite) TestTheFeaturesOwnCodeRefusesAndTouchesNothing() {
 	s.Require().NoError(err)
 	s.False(out.Success)
 	s.Equal(features.ErrUsedFromItsDescription.Error(), out.Error)
-	s.Equal(2, s.char.GetResource(resources.RageCharges).Current(), "no charge moved")
+	s.Equal(2, heldPool(s.char, resources.RageCharges).Have, "no charge moved")
 	s.Equal(1, s.char.actionEconomy.BonusActionsRemaining, "no bonus action moved")
 	s.Zero(s.ragingCount(), "no status was put on her")
 }

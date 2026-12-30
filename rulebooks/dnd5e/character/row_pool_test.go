@@ -9,7 +9,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -67,15 +66,15 @@ func (s *RowPoolTestSuite) TestAdvanceFillsARowsPool() {
 	char := s.monk()
 	s.advance(char)
 	s.Require().NoError(char.UseResource(resources.Ki, 1))
-	s.Require().Equal(1, char.GetResource(resources.Ki).Current())
+	s.Require().Equal(1, heldPool(char, resources.Ki).Have)
 
 	// Level 3 asks for a subclass the monk has no rows for, so the level's
 	// resize is called directly.
 	changes := char.resizeClassResources(classes.Monk, 3, 3)
 
-	ki := char.GetResource(resources.Ki)
-	s.Equal(3, ki.Maximum())
-	s.Equal(3, ki.Current(), "a level is taken at a long rest, so the pool meets its new size full")
+	ki := heldPool(char, resources.Ki)
+	s.Equal(3, ki.Max)
+	s.Equal(3, ki.Have, "a level is taken at a long rest, so the pool meets its new size full")
 	s.Contains(changes, ResourceChange{Key: resources.Ki, From: 2, To: 3})
 
 	// The same level again moves no maximum, so it reports no change.
@@ -91,9 +90,7 @@ func (s *RowPoolTestSuite) levelThreeMonkData(saved *RecoverableResourceData) *D
 	data.Level = 3
 	delete(data.Resources, resources.Ki)
 	if saved != nil {
-		ki := *saved
-		ki.ResetType = coreResources.ResetShortRest
-		data.Resources[resources.Ki] = ki
+		data.Resources[resources.Ki] = *saved
 	}
 	return data
 }
@@ -118,9 +115,9 @@ func (s *RowPoolTestSuite) TestLenientLoadSizesARowsPoolFromItsRow() {
 			loaded, err := LoadFromData(s.ctx, s.levelThreeMonkData(tc.saved), events.NewEventBus())
 			s.Require().NoError(err)
 
-			ki := loaded.GetResource(resources.Ki)
-			s.Equal(3, ki.Maximum(), "the size is the row's rule at monk level 3, never the save's")
-			s.Equal(tc.want, ki.Current())
+			ki := heldPool(loaded, resources.Ki)
+			s.Equal(3, ki.Max, "the size is the row's rule at monk level 3, never the save's")
+			s.Equal(tc.want, ki.Have)
 		})
 	}
 }
@@ -141,10 +138,10 @@ func (s *RowPoolTestSuite) TestLoadSizesARowsPoolFromItsRow() {
 			loaded, err := Load(s.ctx, s.levelThreeMonkData(tc.saved))
 			s.Require().NoError(err)
 
-			ki := loaded.GetResource(resources.Ki)
+			ki := heldPool(loaded, resources.Ki)
 			s.Require().NotNil(ki)
-			s.Equal(3, ki.Maximum(), "the size is the row's rule at monk level 3, never the save's")
-			s.Equal(tc.want, ki.Current())
+			s.Equal(3, ki.Max, "the size is the row's rule at monk level 3, never the save's")
+			s.Equal(tc.want, ki.Have)
 		})
 	}
 }
@@ -155,23 +152,23 @@ func (s *RowPoolTestSuite) TestAMonksKiFromCreationToRest() {
 	s.Require().False(hasKi, "a level 1 monk has no ki")
 
 	s.advance(char)
-	ki := char.GetResource(resources.Ki)
-	s.Equal(2, ki.Maximum())
-	s.Equal(2, ki.Current())
+	ki := heldPool(char, resources.Ki)
+	s.Equal(2, ki.Max)
+	s.Equal(2, ki.Have)
 
 	// Flurry of Blows' spend path.
 	s.Require().NoError(char.UseResource(resources.Ki, 1))
-	s.Equal(1, char.GetResource(resources.Ki).Current())
+	s.Equal(1, heldPool(char, resources.Ki).Have)
 
 	_, err := char.ShortRest(s.ctx, &ShortRestInput{})
 	s.Require().NoError(err)
-	s.Equal(2, char.GetResource(resources.Ki).Current(), "a short rest fills it")
+	s.Equal(2, heldPool(char, resources.Ki).Have, "a short rest fills it")
 
 	loaded, err := Load(s.ctx, mustToData(s.T(), char))
 	s.Require().NoError(err)
-	ki = loaded.GetResource(resources.Ki)
-	s.Equal(2, ki.Maximum())
-	s.Equal(2, ki.Current())
+	ki = heldPool(loaded, resources.Ki)
+	s.Equal(2, ki.Max)
+	s.Equal(2, ki.Have)
 
 	out, err := loaded.StatusView(&StatusViewInput{})
 	s.Require().NoError(err)

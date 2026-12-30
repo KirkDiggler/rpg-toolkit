@@ -14,10 +14,10 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/customization"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
@@ -535,13 +535,16 @@ func loadFeatures(raw []json.RawMessage, characterID string, policy effectPolicy
 	return loaded, nil
 }
 
-// sizeRowPools sizes every pool the character's class rows bring
-// ([classes.GetPoolsForLevel]) from the row's rule, asked with the class
-// level, the character level and the character's ability modifiers: the
-// saved current is kept, lowered to the row's maximum when above it, and a
-// row's pool the save does not hold is added full. A row's pool whose size
-// answers zero is removed, saved or not. A saved maximum is never trusted
-// for a row's pool, and every class pool is a row's pool.
+// sizeRowPools sizes every pool the rulebook gives the character's classes
+// (buildClassResources: the pools of each class's rows, and its spell slot
+// pools from its progression table), with its size resolved and its refill
+// lines from the rulebook: the saved current is kept, lowered to the size
+// when above it, and a row's pool the save does not hold is added full (a
+// spell slot pool the save does not hold is not added: a load grants no
+// slots). A row's pool whose size answers zero is removed, saved or not. A saved maximum is
+// never trusted for a pool the rulebook gives, and what fills a pool is
+// never read from a save. A saved key the rulebook does not give is left at
+// its saved counts with no refill line (loadResources).
 func sizeRowPools(char *Character) {
 	seen := make(map[classes.Class]bool)
 	for _, entry := range char.levels {
@@ -551,38 +554,40 @@ func sizeRowPools(char *Character) {
 		seen[entry.ClassID] = true
 
 		classLevel := char.ClassLevel(entry.ClassID)
-		in := poolSizeInput(char, classLevel, char.GetLevel())
+		built := buildClassResources(char, entry.ClassID, classLevel, char.GetLevel())
+		fromRow := make(map[coreResources.ResourceKey]bool)
 		for _, pool := range classes.GetPoolsForLevel(entry.ClassID, classLevel) {
-			sized := newRowPool(char.id, pool, in)
-			if sized == nil {
-				delete(char.resources, pool.Key)
+			fromRow[pool.Key] = true
+			if _, held := built[pool.Key]; !held {
+				delete(char.resources, string(pool.Key))
+			}
+		}
+		for key, sized := range built {
+			saved, ok := char.resources[string(key)]
+			if !ok && !fromRow[key] {
 				continue
 			}
-			if saved, ok := char.resources[pool.Key]; ok {
-				if spent := sized.Maximum() - saved.Current(); spent > 0 {
-					_ = sized.Use(spent)
-				}
+			if ok {
+				sized.Have = min(saved.Have, sized.Max)
 			}
-			char.resources[pool.Key] = sized
+			char.resources[string(key)] = sized
 		}
 	}
 }
 
-// loadResources rebuilds the character's recoverable resources at their
-// persisted values. Strict loads reject malformed bounds before construction;
-// lenient loads drop those entries rather than allowing a constructor or failed
-// Use call to normalize them into valid-looking counts. A rebuilt pool keeps
-// no listener on the bus: Character.LongRest and Character.ShortRest tell it
-// the rest happened, and it refills by its own data. No pool is named by key
-// here: each is rebuilt from its saved maximum, current and reset kind, and
-// a pool the character's class rows bring is then rebuilt from its row by
-// sizeRowPools, which gives it its row's size and refill.
+// loadResources puts the character's saved pools back at their persisted
+// counts and sizes, each with no refill line: what fills a pool is never
+// read from a save. Strict loads reject malformed bounds; lenient loads drop
+// those entries rather than normalising them into valid-looking counts. No
+// pool is named by key here: a pool the rulebook gives the character is
+// then rebuilt from the rulebook by sizeRowPools, which gives it its size
+// and its refill lines.
 func loadResources(
 	persisted map[coreResources.ResourceKey]RecoverableResourceData,
 	characterID string,
 	policy effectPolicy,
-) (map[coreResources.ResourceKey]*combat.RecoverableResource, error) {
-	loaded := make(map[coreResources.ResourceKey]*combat.RecoverableResource, len(persisted))
+) (pools.Pool, error) {
+	loaded := make(pools.Pool, len(persisted))
 
 	for key, resData := range persisted {
 		if err := validatePersistedResource(key, resData); err != nil {
@@ -590,30 +595,14 @@ func loadResources(
 				return nil, err
 			}
 			// The lenient loader keeps its forgiving policy by dropping the
-			// malformed entry. It must not feed bad bounds to constructors whose
-			// clamping/failed Use path would turn them into valid-looking counts.
+			// malformed entry rather than turning bad bounds into
+			// valid-looking counts.
 			warnDropped(characterID, "resource", core.Ref{}, err, slog.String("resource", string(key)))
 
 			continue
 		}
 
-		resource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-			ID:          string(key),
-			Maximum:     resData.Maximum,
-			CharacterID: characterID,
-			ResetType:   resData.ResetType,
-		})
-
-		if resData.Current != resData.Maximum {
-			deficit := resData.Maximum - resData.Current
-			if err := resource.Use(deficit); err != nil {
-				// Bounds were validated above, so reaching this is an internal
-				// disagreement between validation and the resource primitive.
-				return nil, rpgerr.Wrapf(err, "failed to restore resource %s", key)
-			}
-		}
-
-		loaded[key] = resource
+		loaded[string(key)] = pools.Resource{Max: resData.Maximum, Have: resData.Current}
 	}
 
 	return loaded, nil

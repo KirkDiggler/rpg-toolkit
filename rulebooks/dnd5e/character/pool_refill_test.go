@@ -9,12 +9,12 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // PoolRefillTestSuite holds "a pool refills itself" on the sheet: the rest
@@ -58,9 +58,8 @@ func (s *PoolRefillTestSuite) levelFourFighter() *Character {
 
 // spendHitDice empties the character's hit dice pool.
 func (s *PoolRefillTestSuite) spendHitDice(char *Character) {
-	pool := char.GetResource(resources.HitDice)
-	s.Require().NoError(pool.Use(pool.Current()))
-	s.Require().Equal(0, pool.Current())
+	s.Require().NoError(char.UseResource(resources.HitDice, heldPool(char, resources.HitDice).Have))
+	s.Require().Equal(0, heldPool(char, resources.HitDice).Have)
 }
 
 // longRestBringsBackHalf spends every hit die, takes a long rest and checks
@@ -70,9 +69,9 @@ func (s *PoolRefillTestSuite) longRestBringsBackHalf(char *Character) {
 
 	s.Require().NoError(restErr(char.LongRest(s.ctx)))
 
-	pool := char.GetResource(resources.HitDice)
-	s.Equal(4, pool.Maximum())
-	s.Equal(2, pool.Current(), "a long rest brings back half the hit dice, at least one")
+	pool := heldPool(char, resources.HitDice)
+	s.Equal(4, pool.Max)
+	s.Equal(2, pool.Have, "a long rest brings back half the hit dice, at least one")
 }
 
 func (s *PoolRefillTestSuite) TestALevelFourCharacterGetsHalfItsHitDiceBack() {
@@ -102,19 +101,24 @@ func (s *PoolRefillTestSuite) TestALenientlyLoadedCharacterGetsHalfItsHitDiceBac
 	s.longRestBringsBackHalf(loaded)
 }
 
-// A row says how much of its pool comes back, and the sheet's pool carries
-// it. The monk's ki row says nothing, so ki comes back all the way.
+// A row says how much of its pool comes back on each event, and the sheet's
+// pool carries the row's lines: a line that fills by a named number fills by
+// what the rulebook answers for it, and the monk's ki lines fill all of it.
 func (s *PoolRefillTestSuite) TestARowsRefillReachesItsPool() {
-	half := newRowPool("row-refill", classes.PoolRef{
-		Key:       "row_refill_test",
-		Size:      classes.PoolSize{Number: 5},
-		RestoreOn: []coreResources.ResetType{coreResources.ResetLongRest},
-		Refill:    classes.PoolRefillHalfAtLeastOne,
-	}, classes.PoolSizeInput{ClassLevel: 1, CharacterLevel: 1})
-	s.Equal(combat.RefillHalfAtLeastOne, half.Refill)
-	s.Require().NoError(half.Use(5))
-	s.True(half.Rest(coreResources.ResetLongRest))
-	s.Equal(2, half.Current())
+	row := classes.PoolRef{
+		Key:  "row_refill_test",
+		Size: pools.Amount{N: 5},
+		Refills: []pools.Refill{
+			{On: string(status.LongRest), Fill: pools.Amount{From: classes.NumberHalfHitDice}},
+		},
+	}
+	half, held := newRowPool(row, nil)
+	s.Require().True(held)
+	s.Equal(row.Refills, half.Refills)
+	half.Have = 0
+	numbers := classes.Numbers(classes.NumbersInput{CharacterLevel: 5})
+	after := pools.Pool{"row_refill_test": half}.Raised(string(status.LongRest), numbers)
+	s.Equal(2, after["row_refill_test"].Have, "half of 5, rounded down")
 
 	var kiRow *classes.PoolRef
 	for _, pool := range classes.GetPoolsForLevel(classes.Monk, 2) {
@@ -123,6 +127,8 @@ func (s *PoolRefillTestSuite) TestARowsRefillReachesItsPool() {
 		}
 	}
 	s.Require().NotNil(kiRow, "the monk's level 2 row brings ki")
-	ki := newRowPool("row-refill", *kiRow, classes.PoolSizeInput{ClassLevel: 2, CharacterLevel: 2})
-	s.Equal(combat.RefillAll, ki.Refill)
+	ki, held := newRowPool(*kiRow, classes.Numbers(classes.NumbersInput{ClassLevels: map[classes.Class]int{classes.Monk: 2}}))
+	s.Require().True(held)
+	s.Equal(2, ki.Max)
+	s.Equal(fillsOnBothRests(), ki.Refills)
 }
