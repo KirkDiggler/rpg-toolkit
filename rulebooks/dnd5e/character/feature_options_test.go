@@ -6,6 +6,7 @@ package character
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -14,6 +15,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
@@ -90,15 +92,48 @@ func (t *twoOptions) Options(_ core.Entity) ([]features.Option, error) {
 	}, nil
 }
 
-func (s *FeatureOptionsSuite) TestAFeatureWithOptionsListsARowPerOption() {
-	char := s.monkAtTwoOnATurn()
-	flurry := char.GetFeature(refs.Features.FlurryOfBlows().ID)
-	s.Require().NotNil(flurry)
+// brokenOptions is a test feature whose options cannot be described.
+type brokenOptions struct {
+	features.Feature
+	err error
+}
+
+func (b *brokenOptions) Options(_ core.Entity) ([]features.Option, error) {
+	return nil, b.err
+}
+
+// swapFeature puts replace on the sheet in place of the feature with this id.
+func (s *FeatureOptionsSuite) swapFeature(char *Character, id string, replace func(features.Feature) features.Feature) {
+	held := char.GetFeature(id)
+	s.Require().NotNil(held)
 	for i, f := range char.features {
-		if f == flurry {
-			char.features[i] = &twoOptions{Feature: flurry}
+		if f == held {
+			char.features[i] = replace(held)
 		}
 	}
+}
+
+func (s *FeatureOptionsSuite) TestAFeatureWhoseOptionsCannotBeDescribedIsOneUnusableRow() {
+	char := s.monkAtTwoOnATurn()
+	broken := errors.New("the options could not be described")
+	s.swapFeature(char, refs.Features.FlurryOfBlows().ID, func(f features.Feature) features.Feature {
+		return &brokenOptions{Feature: f, err: broken}
+	})
+
+	rows := rowsFor(char.AvailableAbilities(), refs.Features.FlurryOfBlows())
+
+	s.Require().Len(rows, 1, "the feature stays on the sheet, never silently dropped")
+	s.False(rows[0].CanUse)
+	s.Empty(rows[0].Option)
+	s.Equal(broken.Error(), rows[0].Reason)
+	s.ErrorIs(rows[0].Err, broken)
+}
+
+func (s *FeatureOptionsSuite) TestAFeatureWithOptionsListsARowPerOption() {
+	char := s.monkAtTwoOnATurn()
+	s.swapFeature(char, refs.Features.FlurryOfBlows().ID, func(f features.Feature) features.Feature {
+		return &twoOptions{Feature: f}
+	})
 
 	rows := rowsFor(char.AvailableAbilities(), refs.Features.FlurryOfBlows())
 
@@ -186,6 +221,32 @@ func (s *FeatureOptionsSuite) TestAnUnknownOptionIsRefused() {
 	}
 }
 
+func (s *FeatureOptionsSuite) TestAFeatureWithoutOptionsIsRefusedAnOption() {
+	barbarian, err := newBarbarianDraft(s.T()).ToCharacter(s.ctx, "options-barbarian", events.NewEventBus())
+	s.Require().NoError(err)
+
+	out, err := barbarian.AbilityOptionDefinition(&AbilityOptionInput{Ref: *refs.Features.Rage(), Option: "rage"})
+
+	s.Nil(out)
+	s.Require().Error(err)
+	s.Equal("Rage has no options", err.Error())
+	s.Equal(rpgerr.CodeInvalidArgument, rpgerr.GetCode(err))
+}
+
+func (s *FeatureOptionsSuite) TestAnUnheldFeatureIsRefusedAnOption() {
+	barbarian, err := newBarbarianDraft(s.T()).ToCharacter(s.ctx, "options-barbarian", events.NewEventBus())
+	s.Require().NoError(err)
+
+	out, err := barbarian.AbilityOptionDefinition(&AbilityOptionInput{
+		Ref: *refs.Features.StepOfTheWind(), Option: "disengage",
+	})
+
+	s.Nil(out)
+	s.Require().Error(err)
+	s.Equal("no feature dnd5e:features:step_of_the_wind on this character", err.Error())
+	s.Equal(rpgerr.CodeNotFound, rpgerr.GetCode(err))
+}
+
 func (s *FeatureOptionsSuite) TestAFeatureWithOptionsHasNoSingleDescription() {
 	char := s.monkAtTwoOnATurn()
 
@@ -198,6 +259,7 @@ func (s *FeatureOptionsSuite) TestAFeatureWithOptionsHasNoSingleDescription() {
 
 func (s *FeatureOptionsSuite) TestTheSheetDoesNotActivateAFeatureWithOptions() {
 	char := s.monkAtTwoOnATurn()
+	char.dirty = false
 
 	out, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.StepOfTheWind()})
 
@@ -207,10 +269,17 @@ func (s *FeatureOptionsSuite) TestTheSheetDoesNotActivateAFeatureWithOptions() {
 	current, _, _ := char.ResourceStatus(resources.Ki)
 	s.Equal(2, current, "no ki is spent")
 	s.Equal(1, char.actionEconomy.BonusActionsRemaining, "and the turn is not touched")
+	s.False(char.IsDirty(), "refused before the turn is touched: a clean sheet stays clean")
 }
 
 func (s *FeatureOptionsSuite) TestStepOfTheWindSurvivesSaveAndLoadWithItsOption() {
 	char := s.monkAtTwoOnATurn()
+	spent, err := char.AbilityOptionDefinition(&AbilityOptionInput{
+		Ref: *refs.Features.StepOfTheWind(), Option: "disengage",
+	})
+	s.Require().NoError(err)
+	s.Require().NoError(combat.Pay(char, spent.Definition.Cost), "one ki spent before the save")
+
 	raw, err := json.Marshal(mustToData(s.T(), char))
 	s.Require().NoError(err)
 	var data Data
@@ -223,6 +292,24 @@ func (s *FeatureOptionsSuite) TestStepOfTheWindSurvivesSaveAndLoadWithItsOption(
 	})
 	s.Require().NoError(err)
 	s.Equal("Step of the Wind: Disengage", out.Definition.Name)
+
+	// The reloaded sheet's one ki pool: 1 left, read by the row, paid by the
+	// gate, and then short in the row's words.
+	_, err = loaded.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 2, Speed: 30})
+	s.Require().NoError(err)
+	rows := rowsFor(loaded.AvailableAbilities(), refs.Features.StepOfTheWind())
+	s.Require().Len(rows, 1)
+	s.True(rows[0].CanUse, rows[0].Reason)
+	s.Equal(1, rows[0].ResourceCurrent, "the ki spent before the save stays spent")
+	s.Require().NoError(combat.Pay(loaded, out.Definition.Cost))
+	current, _, _ := loaded.ResourceStatus(resources.Ki)
+	s.Equal(0, current)
+	loaded.GrantSlots(coreCombat.ActionBonus, 1)
+	rows = rowsFor(loaded.AvailableAbilities(), refs.Features.StepOfTheWind())
+	s.Require().Len(rows, 1)
+	s.False(rows[0].CanUse)
+	s.Equal("no ki points remaining", rows[0].Reason)
+	s.Equal(0, rows[0].ResourceCurrent)
 }
 
 // TestFeaturesWithOneDescriptionAreUnchanged pins the rows of the features
