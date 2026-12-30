@@ -70,6 +70,18 @@ func stepRows(t *testing.T, mgr *session.Manager) []session.Declaration {
 	return found
 }
 
+// disengageRow is her Step of the Wind row whose option is disengage.
+func disengageRow(t *testing.T, mgr *session.Manager) session.Declaration {
+	t.Helper()
+	for _, row := range stepRows(t, mgr) {
+		if row.Ability.Option == stepOfTheWindDisengage {
+			return row
+		}
+	}
+	t.Fatalf("no Step of the Wind: Disengage row")
+	return session.Declaration{}
+}
+
 // ki is her ki, read from her stored sheet.
 func ki(t *testing.T, characters *fakeCharacters) character.RecoverableResourceData {
 	t.Helper()
@@ -99,7 +111,7 @@ func TestActivatingStepOfTheWindDisengageSpendsKiAndBonusAndGivesDisengaging(t *
 	mgr, characters := monkFight(t)
 	before := ki(t, characters)
 	require.Equal(t, 2, before.Current, "precondition: a level 2 monk holds 2 ki")
-	row := stepRows(t, mgr)[0]
+	row := disengageRow(t, mgr)
 
 	_, err := mgr.Activate(context.Background(), &session.ActivateInput{
 		Session: "sess", Member: "alice", DeclarationID: row.ID,
@@ -129,7 +141,7 @@ func TestActivatingStepOfTheWindDisengageSpendsKiAndBonusAndGivesDisengaging(t *
 // stale and nothing is spent.
 func TestAStaleOptionIsRefusedNotRedirected(t *testing.T) {
 	mgr, characters := monkFight(t)
-	row := stepRows(t, mgr)[0]
+	row := disengageRow(t, mgr)
 
 	stored := characters.byID["alice"]
 	kept := stored.Features[:0]
