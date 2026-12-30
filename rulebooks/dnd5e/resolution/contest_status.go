@@ -80,10 +80,12 @@ func (m *contestMachine) statusOrigin() error {
 }
 
 // statusAt is the happening a contest's giving and ending are carried
-// under: the save that failed, the saver its part.
+// under: the save that failed, the saver its part. It is a carrier, never
+// heard: a giving reads its parts. It says seen no, as every save the
+// courier builds says seen, so the fact is never absent from a save event.
 func (m *contestMachine) statusAt() courierEvent {
 	return courierEvent{Holder: m.in.Cause.InstigatorID, Parts: map[string][]string{"saver": {m.in.SaverID}},
-		Event: generic.Event{Subject: status.Save, Facts: generic.Facts{status.FacetBy: status.BySave}}}
+		Event: generic.Event{Subject: status.Save, Facts: generic.Facts{status.FacetBy: status.BySave, status.FacetSeen: status.No}}}
 }
 
 // statusAtStake is what the save is against on the statuses path: the

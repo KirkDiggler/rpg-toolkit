@@ -12,9 +12,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -26,6 +28,10 @@ import (
 //	fails_if_seen     fails its holder's save when seen is yes
 //	fails_if_unseen   fails its holder's save when seen is no
 //	quick_if_unseen   advantage on its holder's save when seen is no
+//	dex_if_seen       advantage on its holder's Dexterity save when seen is
+//	                  yes: Danger Sense's shape
+//	hold              asks its holder a Constitution save at each turn end,
+//	                  and ends when it is passed
 //
 // A save with seen left out is one none can answer, and the courier refuses
 // it ([answerable], law 9).
@@ -35,6 +41,11 @@ const seenSite = `{
     {"on": ["save"], "when": [{"seen": ["yes"]}], "do": [{"kind": "auto_fail"}]}]},
   "fails_if_unseen": {"again": "replace", "effects": [
     {"on": ["save"], "when": [{"seen": ["no"]}], "do": [{"kind": "auto_fail"}]}]},
+  "hold": {"again": "replace", "effects": [
+    {"name": "shake", "on": ["turn_end"], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 10, "for": "shake"}]},
+    {"name": "shaken off", "on": ["save_result"], "when": [{"save": ["passed"], "for": ["shake"]}], "do": [{"kind": "end", "status": "hold", "to": "holder"}]}]},
+  "dex_if_seen": {"again": "replace", "effects": [
+    {"on": ["save"], "when": [{"ability": ["dex"], "seen": ["yes"]}], "do": [{"kind": "mode", "toward": "advantage"}]}]},
   "quick_if_unseen": {"again": "replace", "effects": [
     {"on": ["save"], "when": [{"seen": ["no"]}], "do": [{"kind": "mode", "toward": "advantage"}]}]}
 }`
@@ -46,18 +57,30 @@ var (
 	failsIfUnseen = status.Data{ID: "fails_if_unseen"}
 )
 
-// heroIsBlind is everyone seeing the whole map but the hero, who sees
-// nothing: a blinded saver, whose sight range is zero
-// ([status.SheetRead.SightFeet]), while everyone else still sees it.
-type heroIsBlind struct{}
+// statusesSee is each member seeing as far as the statuses it holds leave
+// it, read the way the session's sheet seam reads them ([status.ReadSheet],
+// [status.SheetRead.SightFeet]): a member holding blinded sees nothing,
+// everyone else the whole map.
+type statusesSee struct {
+	game *status.Game
+	held map[encounter.MemberID][]status.Data
+}
 
-func (heroIsBlind) Sight(members []encounter.MemberID) (map[encounter.MemberID]int, error) {
-	out, err := everyoneSeesTheWholeMap{}.Sight(members)
-	if err != nil {
-		return nil, err
-	}
-	if _, ok := out[heroID]; ok {
-		out[heroID] = 0
+func (v statusesSee) Sight(members []encounter.MemberID) (map[encounter.MemberID]int, error) {
+	out := make(map[encounter.MemberID]int, len(members))
+	for _, id := range members {
+		held, err := v.game.LoadHeld(v.held[id])
+		if err != nil {
+			return nil, err
+		}
+		read, err := status.ReadSheet(held, status.SheetFacts{})
+		if err != nil {
+			return nil, err
+		}
+		out[id] = 0
+		if read.SightFeet(unlimitedSight) > 0 {
+			out[id] = unlimitedSight
+		}
 	}
 	return out, nil
 }
@@ -69,6 +92,8 @@ func (heroIsBlind) Sight(members []encounter.MemberID) (map[encounter.MemberID]i
 type SaveSeenTestSuite struct {
 	strikeScenes
 	sight encounter.Sight
+	// wall, when set, is authored into the placed room.
+	wall *encounter.BoundaryData
 }
 
 func TestSaveSeenSuite(t *testing.T) {
@@ -79,13 +104,23 @@ func (s *SaveSeenTestSuite) SetupTest() {
 	s.strikeScenes.SetupTest()
 	s.game = s.gameOf(seenSite)
 	s.sight = everyoneSeesTheWholeMap{}
+	s.wall = nil
+}
+
+// world is the placed room, with s.wall authored into it when set.
+func (s *SaveSeenTestSuite) world() encounter.EncounterData {
+	w := s.placedWorld()
+	if s.wall != nil {
+		withWall(s.T(), &w, *s.wall)
+	}
+	return w
 }
 
 // resolveSeen resolves machine over cast in the placed room, the members
 // seeing as s.sight says, with roller.
 func (s *SaveSeenTestSuite) resolveSeen(machine Machine, roller *facesRoller, cast ...Participant) *Output {
 	out, err := s.addressed(cast)(Resolve(s.ctx, &Input{
-		World: s.placedWorld(), Participants: cast, Machine: machine, Game: s.game,
+		World: s.world(), Participants: cast, Machine: machine, Game: s.game,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
 			Sight: s.sight, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
@@ -123,9 +158,25 @@ func (s *SaveSeenTestSuite) TestASpellSaveIsSeenWhenTheSaverSeesTheCaster() {
 }
 
 func (s *SaveSeenTestSuite) TestASpellSaveIsUnseenWhenTheSaverCannotSeeTheCaster() {
-	s.sight = heroIsBlind{}
-	s.False(s.baneOn(failsIfUnseen), "the hero cannot see the cleric: the save carries seen no")
-	s.True(s.baneOn(failsIfSeen), "and not seen yes")
+	s.Run("the saver is blinded", func() {
+		blinded := status.Data{ID: "blinded"}
+		for _, tc := range []struct {
+			fails status.Data
+			made  bool
+		}{{failsIfUnseen, false}, {failsIfSeen, true}} {
+			s.sight = statusesSee{game: s.game, held: map[encounter.MemberID][]status.Data{heroID: {blinded, tc.fails}}}
+			s.Equal(tc.made, s.baneOn(blinded, tc.fails), "the blinded hero cannot see the cleric: seen no (%s)", tc.fails.ID)
+		}
+	})
+	s.Run("a wall stands between them", func() {
+		s.sight = everyoneSeesTheWholeMap{}
+		s.wall = &encounter.BoundaryData{
+			From: encounter.PositionData{X: 1, Y: 1}, To: encounter.PositionData{X: 2, Y: 1},
+			BlocksMovement: true, BlocksLineOfSight: true,
+		}
+		s.False(s.baneOn(failsIfUnseen), "the wall hides the cleric: seen no")
+		s.True(s.baneOn(failsIfSeen), "and not seen yes")
+	})
 }
 
 // knockedDown is the hero's knockdown dagger at the ally holding held: a
@@ -251,4 +302,100 @@ func (s *PlacesTestSuite) TestAnAuthoredPlacesSaveSaysUnseen() {
 			s.Equal(before-7, s.hp(out, before), "a 20 that fails on seen no takes the whole 2d6")
 		})
 	}
+}
+
+// heldAfterTurnEnd is whether the ally still holds hold after her turn
+// ends, holding hold (given by giver, or by nobody) and other: her turn-end
+// save is thrown at 20, so she keeps hold only if other fails the save.
+func (s *SaveSeenTestSuite) heldAfterTurnEnd(giver string, other status.Data) bool {
+	hold := status.Data{ID: "hold"}
+	if giver != "" {
+		hold.With = map[string]any{status.GiverHole: giver}
+	}
+	roller := &facesRoller{faces: []int{20}}
+	machine, err := NewBoundary(&BoundaryInput{
+		Crossed: []encounter.Boundary{{Kind: encounter.TurnEnded, Subject: allyID, Round: 1}}, Roller: roller,
+	})
+	s.Require().NoError(err)
+	out := s.resolveSeen(machine, roller, s.member(heroID), s.member(allyID, hold, other), s.member(courierClericID))
+	s.Empty(roller.faces, "her turn-end save is thrown")
+	for _, ch := range out.DirtyCharacters {
+		if ch.ID == allyID {
+			_, held := status.Find(statusesOf(out, allyID), "hold")
+			return held
+		}
+	}
+	return true // her sheet is not written back: nothing she holds changed
+}
+
+// TestATurnEndSaveOnAGivenStatusIsSeenFromItsGiver: a status one creature
+// gave another names its giver as its save's source ([courier.sourceOf]),
+// so the save says whether the saver sees the giver: the ally, holding
+// hold the hero gave her, sees the hero. A status nobody gave names its
+// holder, the saver herself, and says no.
+func (s *SaveSeenTestSuite) TestATurnEndSaveOnAGivenStatusIsSeenFromItsGiver() {
+	s.True(s.heldAfterTurnEnd(heroID, failsIfSeen), "the hero gave it and she sees him: seen yes fails her save")
+	s.False(s.heldAfterTurnEnd(heroID, failsIfUnseen), "and not seen no: she shakes it off")
+
+	s.True(s.heldAfterTurnEnd("", failsIfUnseen), "nobody gave it: seen no fails her save")
+	s.False(s.heldAfterTurnEnd("", failsIfSeen), "and not seen yes")
+}
+
+// deathSaveHolding is the dying hero's death save holding held, its d20
+// faces 3 and then 17: a failure on one die, a success when something
+// gives her advantage.
+func (s *SaveSeenTestSuite) deathSaveHolding(held ...status.Data) (*DeathSaveOutput, error) {
+	c := deathSaveCharacter(0, &saves.DeathSaveState{})
+	c.Statuses = held
+	return DeathSave(s.ctx, &DeathSaveInput{Game: s.game, Character: c, Roller: &facesRoller{faces: []int{3, 17}}})
+}
+
+// TestADeathSaveSaysUnseen: a death save comes from no creature but the
+// dying one herself, so it says seen no, by the same rule as every
+// self-sourced save: a status reading seen answers it, and is not refused.
+func (s *SaveSeenTestSuite) TestADeathSaveSaysUnseen() {
+	out, err := s.deathSaveHolding(status.Data{ID: "quick_if_unseen"})
+	s.Require().NoError(err)
+	s.Equal(character.DeathSaveOutcomeSuccess, out.Result.Outcome, "seen no: advantage keeps the 17")
+
+	out, err = s.deathSaveHolding(failsIfSeen)
+	s.Require().NoError(err)
+	s.Equal(character.DeathSaveOutcomeFailure, out.Result.Outcome, "seen yes is not said: the 3 stands")
+}
+
+// TestADangerSenseShapedStatusLetsADeathSaveResolve: a status whose When
+// is Danger Sense's ({ability: dex, seen: yes} on a save) does not refuse
+// a death save. The death save names no ability, but it says seen no, and a
+// refused fact decides the When whatever else is missing
+// ([generic.When]'s judge), so the status does not apply and the 3 stands.
+func (s *SaveSeenTestSuite) TestADangerSenseShapedStatusLetsADeathSaveResolve() {
+	out, err := s.deathSaveHolding(status.Data{ID: "dex_if_seen"})
+	s.Require().NoError(err, "seen no refuses the When before the missing ability can make it depend")
+	s.Equal(character.DeathSaveOutcomeFailure, out.Result.Outcome, "no advantage")
+}
+
+// TestAResumedSaveFromACreatureReadsTheResumesSight: a floor the ally
+// made names her as its save's source ([courier.madeBy]), so the hero's
+// save on stepping in reads whether she sees the ally. It pauses at the
+// offer on her save (she holds Resistance, nobody answers) and is resumed
+// declined: the resumed save asks the sight again, under the resume's
+// own installed visibility, and resolves, still naming the ally.
+func (s *PlacesTestSuite) TestAResumedSaveFromACreatureReadsTheResumesSight() {
+	places, area := s.floor()
+	places[0].Statuses[0].With[status.FromHole] = status.OriginOfMember(allyID).String()
+	roller := &facesRoller{faces: []int{2}}
+	out, err := s.run(s.step(outside, onTheEdge, roller, silentChooser{}), roller, s.placesWorld(outside, area), places,
+		s.party([]status.Data{{ID: "resistance"}}, nil, nil)...)
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Posed, "the step paused at the offer on her save")
+	paused := statusesOf(out, heroID)
+
+	roller = &facesRoller{faces: []int{3, 4}}
+	m, err := Resume(&ResumeInput{Pause: *out.Posed, Answer: Decline(), Roller: roller, Chooser: silentChooser{}})
+	s.Require().NoError(err)
+	again, err := s.run(m, roller, s.placesWorld(outside, area), places, s.party(paused, nil, nil)...)
+	s.Require().NoError(err, "the resumed save reads its sight under the resume's visibility")
+	s.Require().Nil(again.Posed)
+	_, save := s.dealtBy(again)
+	s.Equal(allyID, save, "the save still names the ally who made the floor")
 }

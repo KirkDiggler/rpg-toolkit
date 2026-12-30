@@ -540,18 +540,20 @@ type statusSaveInput struct {
 // the saver as holder.
 //
 // Facts: ability, the save's ability; seen, whether the saver sees the
-// creature the save came from (a spell's caster, an attacker's on-hit save,
-// the maker of a place a spell opened). It is yes when the saver can see
-// that creature and no when it cannot. It is also no when no creature is
-// behind the save: a host-raised save, a bare save roll, a status a member
-// holds that asks a save (it names the saver, [courier.statusSaveInput]),
-// and a trap or a place an author put in the room (it names itself, and a
-// place is no creature). A status that wants a seen source then does not
-// apply, so Danger Sense does not cover traps (rpg-project#1988 G1). Seen
-// is left out when a creature is behind the save and the sight cannot say
-// (a source off the map, a call with no world). A status whose When reads
-// it then answers Depends and the courier refuses the firing ([answerable],
-// law 9).
+// creature the save came from: a spell's caster, an attacker's on-hit save,
+// whoever gave the status that asks the save, the holder of an ungiven
+// status that asks someone else (Wrath of the Storm's cleric), the maker of
+// a place a spell opened. It is yes when the saver can see that creature
+// and no when she cannot. It is also no when no creature but the saver is
+// behind the save (a host-raised save, a bare save roll, her own ungiven
+// status asking her) and when a place is (a trap or a place an author put
+// in the room names itself, and a place is no creature, so Danger Sense
+// does not cover traps: rpg-project#1988 G1). Seen is left out when a
+// creature is behind the save and the sight cannot say (a source off the
+// map, a call with no world). A status whose When reads it then answers
+// Depends and the courier refuses the firing ([answerable], law 9). The
+// death save and a contest's carrier build their own save event and say
+// seen no.
 //
 // Numbers: the saver's own ([statusHolderNumbers]).
 //

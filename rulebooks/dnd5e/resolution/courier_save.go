@@ -183,7 +183,9 @@ func (c *courier) statusSaveDoor(ctx context.Context, s sourced, saver string, p
 // statusSaveInput is the saving throw saver makes for the AskSave s
 // carries: its ability and DC, the die named by the status that asked,
 // its source whoever made the place when a place asked it or gave the
-// status that did ([courier.madeBy]), otherwise the saver.
+// status that did ([courier.madeBy]), otherwise whoever gave the status
+// that asked, or its holder when nobody gave it ([courier.sourceOf]). A
+// status the saver holds that nobody gave names the saver herself.
 //
 // Errors: a step that asks no save, or an ability the rulebook does not
 // have ([ErrBadStep]).
@@ -197,7 +199,7 @@ func (c *courier) statusSaveInput(s sourced, saver string, parts map[string][]st
 		return nil, fmt.Errorf("%w: %s's %s asks a save of %q: %w", ErrBadStep, s.Holder, s.Status, step.Ability, err)
 	}
 	by := s.source()
-	source := saver
+	source := c.sourceOf(by)
 	if maker, ok := c.madeBy(by); ok {
 		source = maker
 	}
