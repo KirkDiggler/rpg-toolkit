@@ -226,6 +226,43 @@ it.
 | A row's refill reaches its pool; the monk's ki row carries all | `character.TestPoolRefillSuite/TestARowsRefillReachesItsPool` |
 | A raw `RestEvent` moves no loaded pool; the verbs do | `character.TestCharacterResourceSuite/TestLoadResourceDataIsInertUntilCharacterRest` |
 
+### The status view reads the same pools
+
+`Character.StatusView` shows the pools the sheet holds, and allows a held
+pool only when the rulebook gives it to the character. It asks the place
+that builds the pools: `poolsTheRulebookGives` (`character/status_view.go`)
+calls `buildClassResources` for each class in the character's level record,
+at the character's level in that class and its character level, and takes
+the keys it builds. So the allowed pools are the rows' pools at that class
+level with a size above zero (hit dice for every class) and the spell slot
+pools the class's table gives at that level. `status_view.go` holds no list
+of pool keys per class: a class whose pools come from its rows and its spell
+table needs no entry there.
+
+The check stays closed. A held key the rulebook does not give the character
+(ki on a fighter's sheet, ki on a level 1 monk's sheet, 2nd-level slots on a
+level 1 bard's sheet, a key the rulebook gives nobody) refuses the whole view
+with `resource <key> is not a pool the rulebook gives this <class>`, and no
+partial output. A held key with no `resources.DisplayName` is refused too.
+
+What a feature reports is checked against a different table,
+`featureResourceCatalog`: a feature's pool, its class and its key. A new
+class's features that report a pool still need a row there.
+
+| Claim | Test |
+|---|---|
+| A level 1 character of every class in `classes.ClassData`, made through the draft, gets a status view whose resources are exactly the pools the sheet holds, at the sheet's counts and display names, hit dice among them | `character.TestEveryFreshlyFinalizedClassGetsItsStatusView` |
+| A level 2 monk's view shows Ki 2 of 2 and hit dice | `character.TestALevelTwoMonksViewNamesItsKi` |
+| A level 1 barbarian's view shows Rage 2 of 2 and hit dice | `character.TestABarbariansViewNamesRage` |
+| A level 1 bard's view shows Bardic Inspiration 3 of 3, 1st-level Spell Slots 2 of 2 and hit dice | `character.TestABardsViewNamesInspirationAndItsSlots` |
+| A level 1 wizard's view shows 1st-level Spell Slots 2 of 2 and Hit Dice 1 of 1 | `character.TestAWizardsViewNamesItsSlots` |
+| A fighter made through the draft, its record then given two monk levels and holding a monk 2's ki, shows Ki 2 of 2 and Second Wind | `character.TestEveryClassInTheRecordIsAsked` |
+| A fighter's sheet carrying ki is refused, the error naming ki and fighter, with no output | `character.TestAFighterCarryingKiIsRefused` |
+| A wizard's sheet carrying a key the rulebook gives nobody is refused, the error naming the key and wizard, with no output | `character.TestASheetCarryingAnUnknownKeyIsRefused` |
+| A level 1 monk's sheet carrying ki is refused, with no output | `character.TestALevelOneMonkCarryingKiIsRefused` |
+| A level 1 bard's sheet carrying 2nd-level slots is refused, with no output | `character.TestABardCarryingSecondLevelSlotsAtLevelOneIsRefused` |
+| Each feature that reports a pool names a pool its class's rows bring by level 2 | `character.TestEveryFeatureWithAPoolNamesAPoolItsClassesRowsBring` |
+
 ## Validation
 
 Two levels: setters validate their inputs (class exists, skill count matches);

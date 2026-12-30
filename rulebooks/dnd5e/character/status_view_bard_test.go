@@ -140,53 +140,39 @@ func TestTheBardsEquipmentProjectsToo(t *testing.T) {
 	require.NotEmpty(t, view.Items, "a bard finalizes carrying what they chose")
 }
 
-// TestEveryFeatureWithAPoolIsInBothCatalogsItBelongsIn is the pin that would
-// have caught this before the walk did.
-//
-// # Two catalogs, and only one of them is about every pool
+// TestEveryFeatureWithAPoolNamesAPoolItsClassesRowsBring is the pin that
+// would have caught this before the walk did.
 //
 // featureResourceCatalog answers "which class does this feature's pool belong
-// to". ownerResourceAllowed answers "which pools may this class carry IN ITS
-// OWN MAP". No feature owns a resource inside the feature object any more: Rage,
-// Second Wind, Action Surge, Ki and Inspiration all live on the Character and
-// go through the owner gate.
-//
-// So the table names which half each pool is in, because that distinction was
-// invisible and is exactly what a new class gets wrong: a bard's pool is
-// owner-owned, the arm was missing, and the whole view was refused.
-func TestEveryFeatureWithAPoolIsInBothCatalogsItBelongsIn(t *testing.T) {
-	for _, tc := range []struct {
-		feature    *core.Ref
-		ownerOwned bool
-	}{
-		{refs.Features.Rage(), true},
-		{refs.Features.SecondWind(), true},
-		{refs.Features.FlurryOfBlows(), true},
-		{refs.Features.PatientDefense(), true},
-		{refs.Features.StepOfTheWind(), true},
-		{refs.Features.BardicInspiration(), true},
-		{refs.Features.ActionSurge(), true},
+// to". The status view allows a held pool when the rulebook gives it to the
+// character ([Character.poolsTheRulebookGives], read from the rows through
+// buildClassResources). No feature owns a resource inside the feature object:
+// Rage, Second Wind, Action Surge, Ki and Inspiration all live on the
+// Character. So each pool a feature reports must be one its class's rows
+// bring, or the feature would report a pool the sheet is never given.
+func TestEveryFeatureWithAPoolNamesAPoolItsClassesRowsBring(t *testing.T) {
+	for _, feature := range []*core.Ref{
+		refs.Features.Rage(),
+		refs.Features.SecondWind(),
+		refs.Features.FlurryOfBlows(),
+		refs.Features.PatientDefense(),
+		refs.Features.StepOfTheWind(),
+		refs.Features.BardicInspiration(),
+		refs.Features.ActionSurge(),
 	} {
-		class, key, known := featureResourceCatalog(*tc.feature)
-		require.True(t, known, "%s has no class/pool row", tc.feature)
+		class, key, known := featureResourceCatalog(*feature)
+		require.True(t, known, "%s has no class/pool row", feature)
 
 		name, named := resources.DisplayName(key)
 		require.True(t, named, "%s has no display name", key)
 		require.NotEmpty(t, name)
 
-		require.Equal(t, tc.ownerOwned, ownerResourceAllowed(class, key),
-			"%s spends %s; owner-owned is %v", tc.feature, key, tc.ownerOwned)
-	}
-}
-
-// TestEveryClassWithAPoolAllowsItsHitDice — every character has hit dice, so a
-// class arm that forgot them would refuse the whole view for a reason that has
-// nothing to do with the class's own feature.
-func TestEveryClassWithAPoolAllowsItsHitDice(t *testing.T) {
-	for _, class := range []classes.Class{
-		classes.Barbarian, classes.Fighter, classes.Rogue, classes.Monk, classes.Bard,
-	} {
-		require.True(t, ownerResourceAllowed(class, resources.HitDice),
-			"%s carries hit dice like everybody else", class)
+		brought := false
+		for _, pool := range classes.GetPoolsForLevel(class, 2) {
+			if pool.Key == key {
+				brought = true
+			}
+		}
+		require.True(t, brought, "%s spends %s, which a level 2 %s's rows bring", feature, key, class)
 	}
 }
