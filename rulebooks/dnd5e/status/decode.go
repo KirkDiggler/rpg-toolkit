@@ -348,10 +348,14 @@ var leafReasons = map[effects.Value]bool{
 var (
 	damageTypes = wordSet(Acid, Bludgeoning, Cold, Fire, Force, Lightning, Necrotic, Piercing, Poison, Psychic,
 		Radiant, Slashing, Thunder)
-	abilitySet  = wordSet(Str, Dex, Con, Int, Wis, Cha)
-	yesNo       = wordSet(Yes, No)
+	// abilityScores is the six scores: what a field that is rolled or
+	// looked up by its ability ([AskSave], [Use]) can take.
+	abilityScores = wordSet(Str, Dex, Con, Int, Wis, Cha)
+	yesNo         = wordSet(Yes, No)
+	// closedFacts' [FacetAbility] is the six and [NoAbility]: what an event
+	// can be true of, and so what a When can name.
 	closedFacts = map[effects.Facet]map[effects.Value]bool{
-		FacetType: damageTypes, FacetAbility: abilitySet,
+		FacetType: damageTypes, FacetAbility: wordSet(Str, Dex, Con, Int, Wis, Cha, NoAbility),
 		FacetReach: wordSet(Melee, Ranged), FacetWeaponKind: wordSet(Melee, Ranged),
 		FacetSave: wordSet(Passed, Failed), FacetChoice: yesNo,
 		FacetMode:     wordSet(ModeAdvantage, ModeDisadvantage, ModeNormal),
@@ -410,7 +414,7 @@ func checkDoValues(d Do) error {
 	case DealDamage:
 		return one("type", d.Type, damageTypes)
 	case AskSave:
-		return one("ability", d.Ability, abilitySet)
+		return one("ability", d.Ability, abilityScores)
 	case Mode:
 		return one("toward", d.Toward, wordSet(ModeAdvantage, ModeDisadvantage))
 	case MakeAttack:
@@ -422,7 +426,7 @@ func checkDoValues(d Do) error {
 		return fmt.Errorf("why cannot be %q: an ending's reason, %q, %q or %q", d.Why, WhyAsEnded, WhyAsKeptEnded, effects.Ended)
 	case Use:
 		for _, a := range d.Ability {
-			if err := one("ability", a, abilitySet); err != nil {
+			if err := one("ability", a, abilityScores); err != nil {
 				return err
 			}
 		}
