@@ -206,6 +206,26 @@ func (s *FeatureOptionsSuite) TestStepOfTheWindListsItsDashAndDisengageRows() {
 	}
 }
 
+// Each row's text says its own option and never the other's: the player
+// reads what the row does.
+func (s *FeatureOptionsSuite) TestEachStepOfTheWindRowSaysItsOwnOption() {
+	char := s.monkAtTwoOnATurn()
+
+	rows := rowsFor(char.AvailableAbilities(), refs.Features.StepOfTheWind())
+
+	s.Require().Equal(stepOfTheWindKeys, optionKeys(rows))
+	for _, x := range []struct {
+		row         AvailableAbility
+		says, never string
+	}{
+		{rows[0], "Dash", "Disengage"},
+		{rows[1], "Disengage", "Dash"},
+	} {
+		s.Contains(x.row.Description, x.says, x.row.Name)
+		s.NotContains(x.row.Description, x.never, x.row.Name)
+	}
+}
+
 // payOption compiles Step of the Wind's option under key on char and pays
 // its cost at the gate.
 func (s *FeatureOptionsSuite) payOption(char *Character, key string) {

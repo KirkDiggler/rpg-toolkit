@@ -42,8 +42,15 @@ Patient Defense and Step of the Wind with the ki pool they spend; the
 barbarian's gives Reckless Attack. A feature may describe options
 (`features.DescribesOptions`), a row per option under the one feature ref:
 Step of the Wind is used from its two options, Dash (a price that banks
-her speed in movement, rpg-project#1985) and Disengage. Resolution words
-and checks the banked movement once it re-pins (rpg-project#1986).
+her speed in movement, rpg-project#1985) and Disengage. Two parts of the
+2014 rule are left out: the doubled jump distance (there is no jump), and
+Dash banks her base speed, not her speed after modifiers (Unarmored
+Movement is not built, so a monk 2 banks 30 feet where the rule gives 40).
+Handoff to rpg-project#1986: resolution checks only the turn slots a
+payment gives, not the movement it banks, so a payment with the movement
+removed would spend ki, bank nothing, and still report "30 feet of
+movement". No current caller sends such a payment, but resolution must
+not re-pin to this rulebook without rpg-project#1986 in the same PR.
 Rung 1 cannot be walked — there is no level field on the wire and no level-up
 RPC — so its evidence is the toolkit suite.
 

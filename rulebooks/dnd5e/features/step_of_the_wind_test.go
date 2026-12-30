@@ -134,6 +134,16 @@ func (s *StepOfTheWindTestSuite) TestStepOfTheWindDescribesDisengageForOneKiAndA
 	s.Equal("disengaging", disengage.Definition.Effect.Status.ID)
 }
 
+// Each option says its own option, and the feature says both.
+func (s *StepOfTheWindTestSuite) TestEachOptionDescribesItselfAndTheFeatureNamesBoth() {
+	s.Equal("Spend 1 ki point to Disengage as a bonus action, so your movement does not provoke opportunity attacks.",
+		s.option("disengage").Definition.Description)
+	s.NotContains(s.option("disengage").Definition.Description, "Dash")
+	s.NotContains(s.option("dash").Definition.Description, "Disengage")
+	s.Contains(s.feature.Description(), "Dash")
+	s.Contains(s.feature.Description(), "Disengage")
+}
+
 func (s *StepOfTheWindTestSuite) TestStepOfTheWindOffersDashAndDisengage() {
 	keys := make([]string, 0)
 	for _, option := range s.options() {
@@ -160,7 +170,7 @@ func (s *StepOfTheWindTestSuite) TestStepOfTheWindDescribesDashAsItsOwnersSpeedI
 		s.Require().NoError(dash.Definition.Validate())
 		s.True(dash.Definition.OnlyItsPrice(), "no profile: it is its price")
 		s.Equal(*refs.Features.StepOfTheWind(), dash.Definition.Ref)
-		s.Equal(s.feature.Description(), dash.Definition.Description)
+		s.Equal("Spend 1 ki point to Dash as a bonus action: you gain extra movement equal to your speed this turn.", dash.Definition.Description)
 		s.Equal(map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1}, dash.Definition.Cost.Slots)
 		s.Equal(map[coreResources.ResourceKey]int{resources.Ki: 1}, dash.Definition.Cost.Pools)
 		s.Equal(map[combat.CapacityType]int{combat.CapacityMovement: speed}, dash.Definition.Cost.Grants, "its owner's speed, never a fixed 30")

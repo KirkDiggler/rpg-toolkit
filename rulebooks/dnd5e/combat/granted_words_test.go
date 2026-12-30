@@ -54,13 +54,23 @@ func TestGrantedWordsSayMovement(t *testing.T) {
 	})), "in the closed set's order, whatever the map's")
 }
 
-// Every capacity a price may bank has words: none answers empty.
+// Every capacity a price may bank has its words, one and several: the
+// table lists every key of the closed set, so a new key fails here.
 func TestEveryCapacityHasGrantedWords(t *testing.T) {
+	words := map[combat.CapacityType][2]string{
+		combat.CapacityAttack:                 {"1 attack", "2 attacks"},
+		combat.CapacityMovement:               {"1 foot of movement", "2 feet of movement"},
+		combat.CapacityOffHandAttack:          {"1 off-hand attack", "2 off-hand attacks"},
+		combat.CapacityMartialArtsBonusAttack: {"1 Martial Arts bonus attack", "2 Martial Arts bonus attacks"},
+		combat.CapacityFlurryStrike:           {"1 flurry strike", "2 flurry strikes"},
+		combat.CapacityDeathSave:              {"1 death save", "2 death saves"},
+		combat.CapacityObjectInteraction:      {"1 object interaction", "2 object interactions"},
+	}
+	require.Len(t, words, len(combat.CapacityTypes()))
 	for _, key := range combat.CapacityTypes() {
-		for _, n := range []int{1, 2} {
+		for i, n := range []int{1, 2} {
 			said := combat.GrantedWords(&combat.SpendProfile{Grants: map[combat.CapacityType]int{key: n}})
-			require.NotEmpty(t, said, "%s %d", key, n)
-			require.NotContains(t, said, "_", "%s reads as words, not its key", key)
+			require.Equal(t, words[key][i], said, "%s %d", key, n)
 		}
 	}
 }

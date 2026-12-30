@@ -16,9 +16,9 @@ import (
 //
 // Slots read "1 action", "2 actions", "1 bonus action", "1 reaction", in the
 // order action, bonus action, reaction. Capacity reads in the order of
-// [CapacityTypes]: movement as feet ("30 feet of movement"), every other
-// capacity as a count ("2 attacks", "1 flurry strike"). Every capacity in the
-// closed set has words. A nil price and a price that gives nothing answer
+// [CapacityTypes], each counted: movement in feet ("1 foot of movement",
+// "30 feet of movement"), every other capacity by its count ("2 attacks",
+// "1 flurry strike"). Every capacity in the closed set has words. A nil price and a price that gives nothing answer
 // empty; capacity a price spends ([SpendProfile.Capacity]) is a charge and
 // is not said.
 //
@@ -47,10 +47,6 @@ func GrantedWords(p *SpendProfile) string {
 		if n <= 0 {
 			continue
 		}
-		if key == CapacityMovement {
-			parts = append(parts, fmt.Sprintf("%d feet of movement", n))
-			continue
-		}
 		words := capacityWords[key]
 		parts = append(parts, counted(n, words[0], words[1]))
 	}
@@ -58,10 +54,11 @@ func GrantedWords(p *SpendProfile) string {
 	return strings.Join(parts, " and ")
 }
 
-// capacityWords is each counted capacity's singular and plural, for
-// [GrantedWords]. Movement is said in feet and is not here.
+// capacityWords is each capacity's singular and plural, for [GrantedWords].
+// Movement is counted in feet.
 var capacityWords = map[CapacityType][2]string{
 	CapacityAttack:                 {"attack", "attacks"},
+	CapacityMovement:               {"foot of movement", "feet of movement"},
 	CapacityOffHandAttack:          {"off-hand attack", "off-hand attacks"},
 	CapacityMartialArtsBonusAttack: {"Martial Arts bonus attack", "Martial Arts bonus attacks"},
 	CapacityFlurryStrike:           {"flurry strike", "flurry strikes"},

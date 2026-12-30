@@ -47,10 +47,17 @@ func (s *StepOfTheWind) Status(in *StatusInput) (*StatusOutput, error) {
 // Name returns the display name for the Step of the Wind feature.
 func (s *StepOfTheWind) Name() string { return s.name }
 
-// Description returns what activating this feature does, in the player's voice.
+// Description returns what this feature does, in the player's voice: its two
+// options. Each option says its own in its description ([StepOfTheWind.Options]).
 func (s *StepOfTheWind) Description() string {
-	return "Spend 1 ki point to Disengage as a bonus action, so your movement does not provoke opportunity attacks."
+	return "Spend 1 ki point as a bonus action to Dash or to Disengage."
 }
+
+// The words of each option's description, in the player's voice.
+const (
+	stepOfTheWindDashWords      = "Spend 1 ki point to Dash as a bonus action: you gain extra movement equal to your speed this turn."
+	stepOfTheWindDisengageWords = "Spend 1 ki point to Disengage as a bonus action, so your movement does not provoke opportunity attacks."
+)
 
 // GetID implements core.Entity
 func (s *StepOfTheWind) GetID() string {
@@ -98,9 +105,19 @@ type hasSpeed interface{ GetSpeed() int }
 //
 //   - "dash": a bonus action and 1 ki, banking its owner's speed in movement.
 //     It has no profile; its whole effect is its price
-//     ([actions.Definition.OnlyItsPrice]). The speed is the owner's base
-//     speed, as every turn's movement is today.
+//     ([actions.Definition.OnlyItsPrice]).
 //   - "disengage": a bonus action and 1 ki, giving its user disengaging.
+//
+// Left out of the 2014 rule, named so a reader finds them:
+//
+//   - Dash banks the owner's BASE speed (GetSpeed, the race's), not its
+//     speed after modifiers, as the 2014 Dash does. Every turn's movement is
+//     seeded from the same base today, so the game agrees with itself, but a
+//     turn seeded at 40 plus this Dash gives 70, and a monk 2 banks 30 where
+//     Unarmored Movement (not built) would give 40. Modifiers are the
+//     movement owner's to apply.
+//   - Step of the Wind doubles its user's jump distance for the turn. Not
+//     built: there is no jump.
 //
 // Errors: an owner that has no speed to read, or a speed of 0 or less, is
 // refused (CodeInvalidArgument). Dash never banks 0 feet, and Disengage is
@@ -126,17 +143,18 @@ func (s *StepOfTheWind) Options(owner core.Entity) ([]Option, error) {
 	}
 	options := []Option{
 		{Key: stepOfTheWindDash, Name: "Step of the Wind: Dash", Definition: &actions.Definition{
-			Cost: price(map[dnd5eCombat.CapacityType]int{dnd5eCombat.CapacityMovement: speed}),
+			Description: stepOfTheWindDashWords,
+			Cost:        price(map[dnd5eCombat.CapacityType]int{dnd5eCombat.CapacityMovement: speed}),
 		}},
 		{Key: stepOfTheWindDisengage, Name: "Step of the Wind: Disengage", Definition: &actions.Definition{
-			Cost:   price(nil),
-			Effect: &actions.EffectProfile{To: actions.EffectSelf, Status: &actions.StatusGiving{ID: disengagingStatus}},
+			Description: stepOfTheWindDisengageWords,
+			Cost:        price(nil),
+			Effect:      &actions.EffectProfile{To: actions.EffectSelf, Status: &actions.StatusGiving{ID: disengagingStatus}},
 		}},
 	}
 	for _, option := range options {
 		option.Definition.Ref = *refs.Features.StepOfTheWind()
 		option.Definition.Name = option.Name
-		option.Definition.Description = s.Description()
 		if err := option.Definition.Validate(); err != nil {
 			return nil, rpgerr.Wrapf(err, "step of the wind's %s description is invalid", option.Key)
 		}
