@@ -204,8 +204,9 @@ func (p Pool) Declares(c Change) error {
 // and a *Short, and the caller decides what that means. A Change that names
 // a resource p does not hold takes nothing either: Apply returns p unchanged
 // and an *Undeclared, and never adds the resource. Filling adds up to Max.
-// numbers are what an Amount's From names; a name missing from numbers is
-// 0. p is left alone; a nil p is a pool with nothing in it. The pool
+// numbers are what an Amount's From names; a name missing from numbers, or a
+// negative number, is 0. p is left alone; a nil p is a pool with nothing in
+// it. The pool
 // returned, refused or not, is a copy whose resources' Refills are copied
 // too: writing to it never writes to p.
 func (p Pool) Apply(c Change, numbers map[string]int) (Pool, error) {
@@ -234,9 +235,10 @@ func (p Pool) Apply(c Change, numbers map[string]int) (Pool, error) {
 // in which each resource with a refill line on event is filled by that
 // line's amount, up to Max, as Apply fills. A resource with no line on event
 // is unchanged, so an event no resource listens for returns a pool equal to
-// p. The pool keeps no subscription: it listens only by being told. numbers
-// are what an Amount's From names; a name missing from numbers is 0. p is
-// left alone; the pool returned is a copy whose resources' Refills are
+// p. A resource still sized by From has Max 0, so it fills nothing and keeps
+// its From. The pool keeps no subscription: it listens only by being told.
+// numbers are what an Amount's From names; a name missing from numbers, or a
+// negative number, is 0. p is left alone; the pool returned is a copy whose resources' Refills are
 // copied too, and a nil p returns nil. Check refuses two lines on one event;
 // on a pool Check would refuse, the first such line is the one that fills.
 func (p Pool) Raised(event string, numbers map[string]int) Pool {

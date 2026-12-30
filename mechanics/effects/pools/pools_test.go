@@ -207,6 +207,13 @@ func (s *RefillSuite) TestEachLineFillsOnItsOwnEvent() {
 		short := pools.Pool{"ki": {Max: 4, Have: 0, Refills: []pools.Refill{on("short_rest", pools.Amount{All: true})}}}
 		s.Equal(short, short.Raised("long_rest", nil))
 	})
+	s.Run("on a pool Check refuses, the first of two lines on one event fills", func() {
+		two := pools.Pool{"r": {Max: 9, Have: 0, Refills: []pools.Refill{
+			on("dawn", pools.Amount{N: 2}),
+			on("dawn", pools.Amount{N: 7}),
+		}}}
+		s.Equal(2, two.Raised("dawn", nil)["r"].Have)
+	})
 }
 
 func (s *RefillSuite) TestANamedNumberFillsUpToMax() {
@@ -217,6 +224,16 @@ func (s *RefillSuite) TestANamedNumberFillsUpToMax() {
 	s.Equal(5, pools.Pool{"r": {Max: 5, Have: 4, Refills: line}}.Raised("dawn", half)["r"].Have)
 	s.Equal(0, pools.Pool{"r": {Max: 5, Have: 0, Refills: line}}.Raised("dawn", map[string]int{"other": 2})["r"].Have,
 		"a name missing from numbers fills nothing")
+	s.Equal(0, pools.Pool{"r": {Max: 5, Have: 0, Refills: line}}.Raised("dawn", map[string]int{"half": -3})["r"].Have,
+		"a negative number fills nothing")
+}
+
+func (s *RefillSuite) TestAResourceStillSizedByFromFillsNothing() {
+	p := pools.Pool{"r": {From: "size", Refills: []pools.Refill{on("dawn", pools.Amount{All: true})}}}
+	after := p.Raised("dawn", nil)
+	s.Equal(p, after)
+	s.EqualError(after.Unresolved(),
+		`resource "r" is still sized by "size": the giver fills its max and have before the status is held`)
 }
 
 func (s *RefillSuite) TestAFullResourceStaysFull() {
@@ -255,10 +272,11 @@ func (s *RefillSuite) TestRaisedLeavesThePoolHandedInAlone() {
 }
 
 func (s *RefillSuite) TestApplySharesNoLinesWithThePoolHandedIn() {
-	p := pools.Pool{"r": {Max: 3, Have: 3, Refills: []pools.Refill{on("dawn", pools.Amount{All: true})}}}
-	want := on("dawn", pools.Amount{All: true})
+	p := pools.Pool{"r": {Max: 3, Have: 2, Refills: []pools.Refill{on("dawn", pools.Amount{All: true})}}}
+	want := pools.Resource{Max: 3, Have: 2, Refills: []pools.Refill{on("dawn", pools.Amount{All: true})}}
 
 	for name, c := range map[string]pools.Change{
+		"a change that fills":    fill("r", pools.Amount{N: 1}),
 		"a change that takes":    drain("r", pools.Amount{N: 1}),
 		"a change that is short": drain("r", pools.Amount{N: 9}),
 		"a change undeclared":    fill("x", pools.Amount{N: 1}),
@@ -266,7 +284,7 @@ func (s *RefillSuite) TestApplySharesNoLinesWithThePoolHandedIn() {
 		s.Run(name, func() {
 			after, _ := p.Apply(c, nil)
 			after["r"].Refills[0] = on("dusk", pools.Amount{N: 9})
-			s.Equal(want, p["r"].Refills[0])
+			s.Equal(want, p["r"])
 		})
 	}
 }
@@ -307,6 +325,10 @@ func (s *RefillSuite) TestCheckRefusesABadLine() {
 			s.EqualError(pools.Pool{"ki": {From: "size", Refills: c.lines}}.Check(), c.err, "a resource sized by From")
 		})
 	}
+	s.Run("the size is checked before the lines", func() {
+		s.EqualError(pools.Pool{"ki": {Max: 3, Have: 4, Refills: []pools.Refill{on("", pools.Amount{})}}}.Check(),
+			`resource "ki" starts at 4, outside 0 to 3`)
+	})
 	s.Run("sound lines pass", func() {
 		s.Require().NoError(pools.Pool{"ki": {Max: 3, Have: 3, Refills: []pools.Refill{
 			on("short_rest", pools.Amount{N: 1}),

@@ -26,4 +26,8 @@ Choices the issue did not dictate, each made by the builder and open to review:
 
 ## Mistaken
 
-none observed — [rpg-toolkit#3167](https://github.com/KirkDiggler/rpg-toolkit/pull/3167).
+- The mechanics page named one rulebook word while saying the package knows none; it now says "no rulebook word" without naming one — [review](https://github.com/KirkDiggler/rpg-toolkit/pull/3167#discussion_r5102512707).
+- The proof row "`Apply` leaves the pool handed in alone" read only the returned lines, so a write-through in `Apply`'s fill loop survived; the test now compares the whole resource after a fill, a drain, a short and an undeclared change — [review](https://github.com/KirkDiggler/rpg-toolkit/pull/3167#discussion_r5102512721).
+- "The first of two lines on one event fills" was decided and documented but untested (deleting the `break` survived); a subtest now pins it — [review](https://github.com/KirkDiggler/rpg-toolkit/pull/3167#discussion_r5102512733).
+- `Raised`'s godoc left unstated that a resource still sized by `From` fills nothing and that a negative named number is 0; both are stated and tested, and `Apply`'s godoc states the negative number too — [review](https://github.com/KirkDiggler/rpg-toolkit/pull/3167#discussion_r5102512750).
+- "Check checks the size first, then the lines" was decided but unpinned; one subtest now pins it — [review](https://github.com/KirkDiggler/rpg-toolkit/pull/3167).
