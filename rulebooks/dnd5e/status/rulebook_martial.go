@@ -13,15 +13,19 @@ import (
 // improved_critical. Each Name is the old condition's ref, so stored ids and
 // refs line up; each Title and Detail is its old display name and detail.
 // "Rest" in the old code is any rest (conditions/rest.go and raging's
-// BeatRest), so a rest ending is both ShortRest and LongRest.
+// BeatRest), so a rest ending is both ShortRest and LongRest. Danger Sense
+// is the one written from the rulebook rather than ported: no old
+// condition, ref, display name or detail stands behind it.
 //
-// Again, for all seven: the old code holds one of each per holder and never
-// takes a second giving. Raging's recipe is machine.StacksByRef (one per ref
-// per holder) and features/refuse_while_holding.go refuses a second rage
-// ("already raging") before it is given; every other one refuses a second
-// Apply ("already applied") and is granted once by its class or subclass.
-// Ignore is that: a second giving changes nothing and the first keeps its
-// pool and marks. The refusal message is the feature's, not the status's.
+// Again, for all seven ported: the old code holds one of each per holder
+// and never takes a second giving. Raging's recipe is machine.StacksByRef
+// (one per ref per holder) and features/refuse_while_holding.go refuses a
+// second rage ("already raging") before it is given; every other one
+// refuses a second Apply ("already applied") and is granted once by its
+// class or subclass. Ignore is that: a second giving changes nothing and
+// the first keeps its pool and marks. The refusal message is the
+// feature's, not the status's. Danger Sense takes the same Ignore: it is
+// granted once, by the barbarian's level 2 row.
 
 // martialRaging is raging as the old composition has it
 // (conditions/raging_definition.go, composed.go): advantage on its holder's
@@ -171,6 +175,37 @@ var martialRecklessAttack = Status{
 	}...),
 }
 
+// martialDangerSense is the barbarian's Danger Sense (level 2): advantage
+// on a Dexterity saving throw when its holder sees the creature the save
+// came from. The save's seen fact says that (rpg-project#1988): yes when
+// she can see the caster, the attacker or the maker of a spell's place; no
+// when she cannot (blinded, a wall between) and when no creature is behind
+// the save; left out when a creature is and the sight cannot say, and then
+// the effect depends and nothing is fired (law 9).
+//
+// Departures from 5e (it reads "effects that you can see, such as traps
+// and spells"; not while blinded, deafened or incapacitated):
+//   - traps: a trap or a place an author put in the room is no creature, so
+//     its save says seen no and Danger Sense does not apply;
+//   - deafened: there is no deafened status in the rulebook, so it is not
+//     checked;
+//   - incapacitated: there is no incapacitated subject or facet
+//     (rpg-toolkit#1963), so it is not checked.
+//
+// Blinded needs no check of its own: a blinded holder sees nothing, so her
+// saves say seen no.
+var martialDangerSense = Status{
+	Name:   "danger_sense",
+	Title:  "Danger Sense",
+	Detail: "Advantage on Dexterity saving throws against an effect from a creature you can see.",
+	Again:  effects.Ignore,
+	Effects: []Effect{{
+		Name: "sees it coming", On: []effects.Subject{Save},
+		When: []effects.When{{FacetAbility: {Dex}, FacetSeen: {Yes}}},
+		Do:   []Do{Mode{Toward: ModeAdvantage}},
+	}},
+}
+
 // martialUnarmoredDefense is unarmored defense as the old code has it
 // (conditions/unarmored_defense.go): while its holder wears no armor, its
 // secondary ability modifier is added to the armor class the sheet already
@@ -295,15 +330,17 @@ var martialSneakAttack = Status{
 }
 
 // martialStatuses is the barbarian, monk, rogue and champion features as the
-// rulebook's statuses, in the order the inventory lists them: raging, brutal
-// critical, reckless attack, unarmored defense, improved critical, martial
-// arts and sneak attack. Each is a fresh copy of its Go value's top level;
+// rulebook's statuses: raging, brutal critical, reckless attack, danger
+// sense, unarmored defense, improved critical, martial arts and sneak
+// attack (the inventory's order, with danger sense, which the inventory
+// does not list, after reckless attack). Each is a fresh copy of its Go value's top level;
 // the slices and maps inside are shared and must not be changed.
 func martialStatuses() []Status {
 	return []Status{
 		martialRaging,
 		martialBrutalCritical,
 		martialRecklessAttack,
+		martialDangerSense,
 		martialUnarmoredDefense,
 		martialImprovedCritical,
 		martialMartialArts,

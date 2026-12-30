@@ -126,7 +126,6 @@ func (s *EveryGivingSuite) TestEveryFeaturesStatusIsGiven() {
 
 	for name, giver := range map[string]actions.GivesStatus{
 		"reckless attack":    &RecklessAttack{},
-		"step of the wind":   &StepOfTheWind{},
 		"bardic inspiration": NewBardicInspiration(),
 		"dodge":              combatabilities.NewDodge("dodge-1"),
 		"disengage":          combatabilities.NewDisengage("disengage-1"),
@@ -134,5 +133,14 @@ func (s *EveryGivingSuite) TestEveryFeaturesStatusIsGiven() {
 		"hide":               combatabilities.NewHide("hide-1"),
 	} {
 		s.give(giving{name: name, status: giver.StatusGiven().Status})
+	}
+
+	options, err := (&StepOfTheWind{}).Options(walker{speed: 30})
+	s.Require().NoError(err)
+	for _, option := range options {
+		if _, gives := option.Definition.StatusOnUser(); !gives {
+			continue // Dash is only its price: it gives no status
+		}
+		s.give(giving{name: "step of the wind: " + option.Key, status: option.Definition.Effect.Status})
 	}
 }

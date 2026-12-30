@@ -346,6 +346,10 @@ func (c *Character) buildAvailableAbilities() []AvailableAbility {
 
 	// Features
 	for _, f := range c.features {
+		if described, ok := f.(features.DescribesOptions); ok {
+			result = append(result, c.optionRows(f, described)...)
+			continue
+		}
 		canUse := c.canUseAbilityByActionType(f.ActionType())
 		reason := c.actionReason(canUse, f.ActionType())
 
@@ -444,10 +448,13 @@ func (c *Character) activateCombatAbility(
 // activateFeature directly manages action economy for feature activation.
 // Features manage their own resources while Character manages slot consumption.
 //
-// A feature that carries a description is not activated here: it is used from
-// its description, so it is refused before the turn is touched.
+// A feature that carries a description, or describes options, is not
+// activated here: it is used from its description, so it is refused before
+// the turn is touched.
 func (c *Character) activateFeature(f features.Feature, input *ActivateAbilityInput) (*ActivateAbilityOutput, error) {
-	if _, described := f.(features.Described); described {
+	_, described := f.(features.Described)
+	_, hasOptions := f.(features.DescribesOptions)
+	if described || hasOptions {
 		return &ActivateAbilityOutput{
 			Success:   false,
 			Error:     features.ErrUsedFromItsDescription.Error(),

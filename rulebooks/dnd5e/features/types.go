@@ -26,7 +26,10 @@ type FeatureInput struct {
 	// Bus is provided by the character/owner during activation
 	Bus events.EventBus `json:"-"`
 
-	// Action is provided for features with action choices (e.g., Step of the Wind: "disengage" or "dash")
+	// Action is a feature's own activation word, read by Deflect Missiles
+	// alone (DeflectMissilesThrow). It never chooses a feature's option: a
+	// feature with options ([DescribesOptions]) is used from the option its
+	// key names, compiled by the sheet.
 	Action string `json:"action,omitempty"`
 
 	// TargetID is who the feature lands on, for a feature that grants across

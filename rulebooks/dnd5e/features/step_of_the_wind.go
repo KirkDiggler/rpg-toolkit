@@ -10,15 +10,15 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
+	dnd5eCombat "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
 
-// StepOfTheWind represents the monk's Step of the Wind feature.
-// It implements core.Action[FeatureInput] for activation.
-// When activated, consumes 1 Ki point and allows the monk to take the Disengage or Dash action as a bonus action.
+// StepOfTheWind represents the monk's Step of the Wind feature. It describes
+// its options ([StepOfTheWind.Options]) and is used from one of them; its own
+// Activate refuses.
 type StepOfTheWind struct {
 	id          string
 	name        string
@@ -47,10 +47,17 @@ func (s *StepOfTheWind) Status(in *StatusInput) (*StatusOutput, error) {
 // Name returns the display name for the Step of the Wind feature.
 func (s *StepOfTheWind) Name() string { return s.name }
 
-// Description returns what activating this feature does, in the player's voice.
+// Description returns what this feature does, in the player's voice: its two
+// options. Each option says its own in its description ([StepOfTheWind.Options]).
 func (s *StepOfTheWind) Description() string {
-	return "Spend 1 ki point to Disengage as a bonus action, so your movement does not provoke opportunity attacks."
+	return "Spend 1 ki point as a bonus action to Dash or to Disengage."
 }
+
+// The words of each option's description, in the player's voice.
+const (
+	stepOfTheWindDashWords      = "Spend 1 ki point to Dash as a bonus action: you gain extra movement equal to your speed this turn."
+	stepOfTheWindDisengageWords = "Spend 1 ki point to Disengage as a bonus action, so your movement does not provoke opportunity attacks."
+)
 
 // GetID implements core.Entity
 func (s *StepOfTheWind) GetID() string {
@@ -78,61 +85,81 @@ func (s *StepOfTheWind) CanActivate(_ context.Context, owner core.Entity, _ Feat
 	return nil
 }
 
-// Activate is [StepOfTheWind.ActivateGiving] with the giving dropped.
-func (s *StepOfTheWind) Activate(ctx context.Context, owner core.Entity, input FeatureInput) error {
-	_, err := s.ActivateGiving(ctx, owner, input)
-	return err
+// Activate refuses with [ErrUsedFromItsDescription]: Step of the Wind is used
+// from one of its options ([StepOfTheWind.Options]), whose cost the gate
+// charges and whose status the holder gives. Nothing is spent.
+func (s *StepOfTheWind) Activate(_ context.Context, _ core.Entity, _ FeatureInput) error {
+	return ErrUsedFromItsDescription
 }
 
-// ActivateGiving spends 1 ki and takes the chosen action (Disengage when
-// none is named, or Dash). Disengage returns the disengaging status giving
-// ([StepOfTheWind.StatusGiven]) for whoever holds statuses to give; Dash
-// returns none. It publishes no condition; with a bus it publishes the
-// StepOfTheWindActivatedEvent telemetry either way.
-func (s *StepOfTheWind) ActivateGiving(ctx context.Context, owner core.Entity, input FeatureInput) (*actions.EffectProfile, error) {
-	// Check if we can activate
-	if err := s.CanActivate(ctx, owner, input); err != nil {
-		return nil, err
-	}
+// The keys of Step of the Wind's options.
+const (
+	stepOfTheWindDash      = "dash"
+	stepOfTheWindDisengage = "disengage"
+)
 
-	// Cast owner to ResourceAccessor to consume Ki
-	accessor, ok := owner.(coreResources.ResourceAccessor)
-	if !ok {
-		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "owner does not implement ResourceAccessor")
-	}
+// hasSpeed is an owner that knows its speed in feet: the character sheet.
+type hasSpeed interface{ GetSpeed() int }
 
-	// Consume 1 Ki point
-	if err := accessor.UseResource(resources.Ki, 1); err != nil {
-		return nil, rpgerr.Wrapf(err, "failed to use ki for step of the wind")
+// Options describes Step of the Wind's two options, in this order:
+//
+//   - "dash": a bonus action and 1 ki, banking its owner's speed in movement.
+//     It has no profile; its whole effect is its price
+//     ([actions.Definition.OnlyItsPrice]).
+//   - "disengage": a bonus action and 1 ki, giving its user disengaging.
+//
+// Left out of the 2014 rule, named so a reader finds them:
+//
+//   - Dash banks the owner's BASE speed (GetSpeed, the race's), not its
+//     speed after modifiers, as the 2014 Dash does. Every turn's movement is
+//     seeded from the same base today, so the game agrees with itself, but a
+//     turn seeded at 40 plus this Dash gives 70, and a monk 2 banks 30 where
+//     Unarmored Movement (not built) would give 40. Modifiers are the
+//     movement owner's to apply.
+//   - Step of the Wind doubles its user's jump distance for the turn. Not
+//     built: there is no jump.
+//
+// Errors: an owner that has no speed to read, or a speed of 0 or less, is
+// refused (CodeInvalidArgument). Dash never banks 0 feet, and Disengage is
+// not listed without it.
+func (s *StepOfTheWind) Options(owner core.Entity) ([]Option, error) {
+	speed := 0
+	if walker, ok := owner.(hasSpeed); ok {
+		speed = walker.GetSpeed()
 	}
-
-	// Determine which action to take (defaults to "disengage" if not specified)
-	action := input.Action
-	if action == "" {
-		action = "disengage"
+	if speed <= 0 {
+		who := "there is no owner"
+		if owner != nil {
+			who = fmt.Sprintf("%s has none", owner.GetID())
+		}
+		return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "step of the wind: dash needs its owner's speed, and %s", who)
 	}
-
-	// Validate action choice
-	if action != "disengage" && action != "dash" {
-		return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "invalid action: %s (must be 'disengage' or 'dash')", action)
-	}
-
-	if input.Bus != nil {
-		topic := dnd5eEvents.StepOfTheWindActivatedTopic.On(input.Bus)
-		err := topic.Publish(ctx, dnd5eEvents.StepOfTheWindActivatedEvent{
-			CharacterID: owner.GetID(),
-			Action:      action,
-			Source:      refs.Features.StepOfTheWind().ID,
-		})
-		if err != nil {
-			return nil, rpgerr.Wrapf(err, "failed to publish step of the wind event")
+	price := func(grants map[dnd5eCombat.CapacityType]int) *dnd5eCombat.SpendProfile {
+		return &dnd5eCombat.SpendProfile{
+			Slots:  map[combat.ActionType]int{combat.ActionBonus: 1},
+			Pools:  map[coreResources.ResourceKey]int{resources.Ki: 1},
+			Grants: grants,
 		}
 	}
-
-	if action == "disengage" {
-		return given(s), nil
+	options := []Option{
+		{Key: stepOfTheWindDash, Name: "Step of the Wind: Dash", Definition: &actions.Definition{
+			Description: stepOfTheWindDashWords,
+			Cost:        price(map[dnd5eCombat.CapacityType]int{dnd5eCombat.CapacityMovement: speed}),
+		}},
+		{Key: stepOfTheWindDisengage, Name: "Step of the Wind: Disengage", Definition: &actions.Definition{
+			Description: stepOfTheWindDisengageWords,
+			Cost:        price(nil),
+			Effect:      &actions.EffectProfile{To: actions.EffectSelf, Status: &actions.StatusGiving{ID: disengagingStatus}},
+		}},
 	}
-	return nil, nil //nolint:nilnil // a Dash landed nothing: no giving is the answer
+	for _, option := range options {
+		option.Definition.Ref = *refs.Features.StepOfTheWind()
+		option.Definition.Name = option.Name
+		if err := option.Definition.Validate(); err != nil {
+			return nil, rpgerr.Wrapf(err, "step of the wind's %s description is invalid", option.Key)
+		}
+	}
+	return options, nil
 }
 
 // loadJSON loads Step of the Wind state from JSON

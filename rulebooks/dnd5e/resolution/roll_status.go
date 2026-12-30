@@ -78,7 +78,7 @@ func rollOnStatuses(ctx context.Context, checker *checker, surf *surface, door *
 // Errors: the save event's; [rollOnStatuses]'.
 func rollSaveOnStatuses(ctx context.Context, in *SaveRollInput, checker *checker, surf *surface) (*SaveRollOutput, error) {
 	id := checker.one.ID()
-	door, err := checker.cast.courier.saveTest(&doorSave{
+	door, err := checker.cast.courier.saveTest(ctx, &doorSave{
 		Saver: id, Ability: in.Ability,
 		Source: dnd5eEvents.RollSource{Ref: attackAbilityRef(in.Ability), Name: in.Ability.Display(), SourceID: id},
 		Parts:  map[string][]string{"saver": {id}}, Dice: in.Roller, Chooser: declineEveryOffer{},

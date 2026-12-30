@@ -524,20 +524,39 @@ func statusAttackMode(folded *dnd5eEvents.AttackChainEvent) generic.Value {
 }
 
 // statusSaveInput is what a saving throw's status event is built from: who
-// saves, with which ability, and the loaded cast — [SaveInput]'s SaverID and
-// Ability.
+// saves, with which ability, the loaded cast — [SaveInput]'s SaverID and
+// Ability — and whether the saver sees the creature the save came from
+// ([courier.saverSees]).
 type statusSaveInput struct {
 	SaverID string
 	Ability abilities.Ability
 	Cast    *Participants
+	// Seen is whether the saver can see the creature the save came from:
+	// no when there is no such creature; unknown when sight cannot say.
+	Seen contributions.Fact[bool]
 }
 
 // statusSaveEvent is a saving throw as its saver hears it: [status.Save], with
 // the saver as holder.
 //
-// Facts: ability, the save's ability. Left out: seen — a save is made with no
-// frame and no sight read, so whether the saver sees what it saves against
-// (Danger Sense's "effects that you can see") is unknown here.
+// Facts: ability, the save's ability; seen, whether the saver sees the
+// creature the save came from: a spell's caster, an attacker's on-hit save,
+// whoever gave the status that asks the save, the holder of an ungiven
+// status that asks someone else (Wrath of the Storm's cleric), the maker of
+// a place a spell opened. It is yes when the saver can see that creature
+// and no when she cannot. It is also no when no creature but the saver is
+// behind the save (a host-raised save, a bare save roll, her own ungiven
+// status asking her) and when a place is (a trap or a place an author put
+// in the room names itself, and a place is no creature, so Danger Sense
+// does not cover traps: rpg-project#1988 G1). Seen is left out when a
+// creature is behind the save and the sight cannot say (a source off the
+// map, a call with no world). A status whose When reads it then answers
+// Depends and the courier refuses the firing ([answerable], law 9). The
+// death save and a contest's carrier build their own save event and say
+// seen no; the carrier states the ability its save rolled, and the death
+// save states [status.NoAbility] (a death save rolls no ability). Only an
+// event built outside this door states NoAbility: the door states one of
+// the six.
 //
 // Numbers: the saver's own ([statusHolderNumbers]).
 //
@@ -550,9 +569,11 @@ func statusSaveEvent(in *statusSaveInput) (generic.Event, error) {
 	if _, err := abilities.GetByID(string(in.Ability)); err != nil {
 		return generic.Event{}, fmt.Errorf("%w: a save's status event: %w", ErrBadParticipant, err)
 	}
+	facts := generic.Facts{status.FacetAbility: generic.Value(in.Ability)}
+	setYesNo(facts, status.FacetSeen, in.Seen)
 	return generic.Event{
 		Subject: status.Save,
-		Facts:   generic.Facts{status.FacetAbility: generic.Value(in.Ability)},
+		Facts:   facts,
 		Numbers: statusHolderNumbers(in.Cast, in.SaverID),
 	}, nil
 }

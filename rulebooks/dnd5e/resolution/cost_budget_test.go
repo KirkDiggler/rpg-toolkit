@@ -78,13 +78,16 @@ func budgetFixtures(t *testing.T) *ActivationTestSuite {
 
 // wizardData is a hurt character in a fight with a bonus action and no fighter
 // levels, adapted from the activation suite's fighter fixture: same sheet, a
-// wizard's class, no Second Wind feature and no pools of its own.
+// wizard's class, no Second Wind feature, and only the one hit die every
+// level 1 character holds.
 func wizardData(a *ActivationTestSuite) *character.Data {
 	data := a.fighter(activationFighterID, 4, 12)
 	data.Name = "Wizard"
 	data.ClassID = classes.Wizard
 	data.Features = nil
-	data.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{}
+	data.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
+		resources.HitDice: {Current: 1, Maximum: 1},
+	}
 	return data
 }
 
@@ -124,7 +127,7 @@ func TestCostBudget(t *testing.T) {
 		a.Zero(sheet.ActionEconomy.BonusActionsRemaining, "the bonus action is spent")
 		a.Zero(budget.charges, "the budget paid its charge")
 		a.Equal(1, budget.spends)
-		a.Empty(sheet.Resources, "the character's own pools are untouched")
+		a.Equal(data.Resources, sheet.Resources, "the character's own pools are untouched")
 	})
 
 	t.Run("the bonus action is already spent", func(t *testing.T) {

@@ -6,22 +6,18 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/stretchr/testify/suite"
 )
-
-// Wave 2.11e (#666) — Step of the Wind tests below this line verify the
-// toolkit-side condition application added in this wave. Per director
-// signoff (#666 Q1=(a)), Activate with action="disengage" must apply
-// DisengagingCondition directly to input.Bus in addition to publishing
-// the existing telemetry event. The "dash" branch keeps event-only
-// behavior because Dash is not part of Wave 2.11e's OA-suppression goal.
 
 type StepOfTheWindTestSuite struct {
 	suite.Suite
@@ -84,154 +80,138 @@ func (s *StepOfTheWindTestSuite) TestCanActivate_WithoutKi() {
 	s.Assert().Equal(rpgerr.CodeResourceExhausted, rpgErr.Code)
 }
 
-func (s *StepOfTheWindTestSuite) TestActivate_ConsumesKi() {
-	// Arrange
-	ki := s.accessor.GetResource(resources.Ki)
-	initialKi := ki.Current()
-	s.Require().Equal(3, initialKi)
-
-	// Act
-	err := s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus:    s.bus,
-		Action: "disengage",
-	})
-
-	// Assert
-	s.Require().NoError(err)
-	s.Assert().Equal(2, ki.Current(), "Should consume 1 Ki point")
+// monkAt is the test monk with a speed.
+type monkAt struct {
+	*mockResourceAccessor
+	speed int
 }
 
-//nolint:dupl // Test functions intentionally similar - different action parameter
-func (s *StepOfTheWindTestSuite) TestActivate_PublishesEvent_Disengage() {
-	// Arrange
-	var receivedEvent *dnd5eEvents.StepOfTheWindActivatedEvent
-	topic := dnd5eEvents.StepOfTheWindActivatedTopic.On(s.bus)
-	_, err := topic.Subscribe(s.ctx, func(_ context.Context, event dnd5eEvents.StepOfTheWindActivatedEvent) error {
-		receivedEvent = &event
-		return nil
-	})
-	s.Require().NoError(err)
+func (m monkAt) GetSpeed() int { return m.speed }
 
-	// Act
-	err = s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus:    s.bus,
-		Action: "disengage",
-	})
-
-	// Assert
-	s.Require().NoError(err)
-	s.Require().NotNil(receivedEvent)
-	s.Assert().Equal(s.accessor.GetID(), receivedEvent.CharacterID)
-	s.Assert().Equal("disengage", receivedEvent.Action)
-	s.Assert().Equal(refs.Features.StepOfTheWind().ID, receivedEvent.Source)
+// optionsFor asks the feature for its options with owner.
+func (s *StepOfTheWindTestSuite) optionsFor(owner core.Entity) ([]features.Option, error) {
+	describes, ok := s.feature.(features.DescribesOptions)
+	s.Require().True(ok, "Step of the Wind describes its options")
+	return describes.Options(owner)
 }
 
-//nolint:dupl // Test functions intentionally similar - different action parameter
-func (s *StepOfTheWindTestSuite) TestActivate_PublishesEvent_Dash() {
-	// Arrange
-	var receivedEvent *dnd5eEvents.StepOfTheWindActivatedEvent
-	topic := dnd5eEvents.StepOfTheWindActivatedTopic.On(s.bus)
-	_, err := topic.Subscribe(s.ctx, func(_ context.Context, event dnd5eEvents.StepOfTheWindActivatedEvent) error {
-		receivedEvent = &event
-		return nil
-	})
+// options asks the feature for its options, with the test monk at speed 30
+// as owner.
+func (s *StepOfTheWindTestSuite) options() []features.Option {
+	options, err := s.optionsFor(monkAt{s.accessor, 30})
 	s.Require().NoError(err)
-
-	// Act
-	err = s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus:    s.bus,
-		Action: "dash",
-	})
-
-	// Assert
-	s.Require().NoError(err)
-	s.Require().NotNil(receivedEvent)
-	s.Assert().Equal(s.accessor.GetID(), receivedEvent.CharacterID)
-	s.Assert().Equal("dash", receivedEvent.Action)
-	s.Assert().Equal(refs.Features.StepOfTheWind().ID, receivedEvent.Source)
+	return options
 }
 
-func (s *StepOfTheWindTestSuite) TestActivate_DefaultsToDisengage() {
-	// Arrange
-	var receivedEvent *dnd5eEvents.StepOfTheWindActivatedEvent
-	topic := dnd5eEvents.StepOfTheWindActivatedTopic.On(s.bus)
-	_, err := topic.Subscribe(s.ctx, func(_ context.Context, event dnd5eEvents.StepOfTheWindActivatedEvent) error {
-		receivedEvent = &event
-		return nil
-	})
-	s.Require().NoError(err)
-
-	// Act - no action specified
-	err = s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus: s.bus,
-	})
-
-	// Assert - should default to "disengage"
-	s.Require().NoError(err)
-	s.Require().NotNil(receivedEvent)
-	s.Assert().Equal("disengage", receivedEvent.Action)
+// option is the option under key.
+func (s *StepOfTheWindTestSuite) option(key string) features.Option {
+	for _, option := range s.options() {
+		if option.Key == key {
+			return option
+		}
+	}
+	s.Failf("no option", "no option %q", key)
+	return features.Option{}
 }
 
-func (s *StepOfTheWindTestSuite) TestActivate_InvalidAction() {
-	// Act - invalid action
-	err := s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus:    s.bus,
-		Action: "jump", // Invalid action
-	})
+func (s *StepOfTheWindTestSuite) TestStepOfTheWindDescribesDisengageForOneKiAndABonusAction() {
+	disengage := s.option("disengage")
 
-	// Assert
+	s.Equal("disengage", disengage.Key)
+	s.Equal("Step of the Wind: Disengage", disengage.Name)
+	s.Require().NotNil(disengage.Definition)
+	s.Require().NoError(disengage.Definition.Validate())
+	s.Equal(*refs.Features.StepOfTheWind(), disengage.Definition.Ref)
+	s.Equal(disengage.Name, disengage.Definition.Name)
+	s.Require().NotNil(disengage.Definition.Cost)
+	s.Equal(map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1}, disengage.Definition.Cost.Slots)
+	s.Equal(map[coreResources.ResourceKey]int{resources.Ki: 1}, disengage.Definition.Cost.Pools)
+	s.Empty(disengage.Definition.Cost.Capacity)
+	s.Empty(disengage.Definition.Cost.GrantSlots)
+	s.Require().NotNil(disengage.Definition.Effect)
+	s.Equal(actions.EffectSelf, disengage.Definition.Effect.To)
+	s.Require().NotNil(disengage.Definition.Effect.Status)
+	s.Equal("disengaging", disengage.Definition.Effect.Status.ID)
+}
+
+// Each option says its own option, and the feature says both.
+func (s *StepOfTheWindTestSuite) TestEachOptionDescribesItselfAndTheFeatureNamesBoth() {
+	s.Equal("Spend 1 ki point to Disengage as a bonus action, so your movement does not provoke opportunity attacks.",
+		s.option("disengage").Definition.Description)
+	s.NotContains(s.option("disengage").Definition.Description, "Dash")
+	s.NotContains(s.option("dash").Definition.Description, "Disengage")
+	s.Contains(s.feature.Description(), "Dash")
+	s.Contains(s.feature.Description(), "Disengage")
+}
+
+func (s *StepOfTheWindTestSuite) TestStepOfTheWindOffersDashAndDisengage() {
+	keys := make([]string, 0)
+	for _, option := range s.options() {
+		keys = append(keys, option.Key)
+	}
+	s.Equal([]string{"dash", "disengage"}, keys)
+}
+
+// Dash is only its price: a bonus action and 1 ki, banking its owner's
+// speed in movement (rpg-project#1985).
+func (s *StepOfTheWindTestSuite) TestStepOfTheWindDescribesDashAsItsOwnersSpeedInMovement() {
+	for _, speed := range []int{30, 45} {
+		options, err := s.optionsFor(monkAt{s.accessor, speed})
+		s.Require().NoError(err)
+		var dash features.Option
+		for _, option := range options {
+			if option.Key == "dash" {
+				dash = option
+			}
+		}
+		s.Require().NotNil(dash.Definition, "speed %d", speed)
+
+		s.Equal("Step of the Wind: Dash", dash.Name)
+		s.Require().NoError(dash.Definition.Validate())
+		s.True(dash.Definition.OnlyItsPrice(), "no profile: it is its price")
+		s.Equal(*refs.Features.StepOfTheWind(), dash.Definition.Ref)
+		s.Equal("Spend 1 ki point to Dash as a bonus action: you gain extra movement equal to your speed this turn.", dash.Definition.Description)
+		s.Equal(map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1}, dash.Definition.Cost.Slots)
+		s.Equal(map[coreResources.ResourceKey]int{resources.Ki: 1}, dash.Definition.Cost.Pools)
+		s.Equal(map[combat.CapacityType]int{combat.CapacityMovement: speed}, dash.Definition.Cost.Grants, "its owner's speed, never a fixed 30")
+		s.Empty(dash.Definition.Cost.GrantSlots)
+	}
+}
+
+// An owner with no speed is refused: Dash never banks 0 feet.
+func (s *StepOfTheWindTestSuite) TestStepOfTheWindRefusesDashForAnOwnerWithNoSpeed() {
+	for name, owner := range map[string]core.Entity{
+		"no speed to read": s.accessor,
+		"speed 0":          monkAt{s.accessor, 0},
+	} {
+		options, err := s.optionsFor(owner)
+
+		s.Nil(options, name)
+		s.Require().Error(err, name)
+		s.Equal("step of the wind: dash needs its owner's speed, and test-monk has none", err.Error(), name)
+	}
+}
+
+func (s *StepOfTheWindTestSuite) TestStepOfTheWindActivateRefusesAsDescribed() {
+	err := s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{Bus: s.bus})
+
+	s.Require().ErrorIs(err, features.ErrUsedFromItsDescription)
+	s.Equal(3, s.accessor.GetResource(resources.Ki).Current(), "no ki is spent")
+}
+
+func (s *StepOfTheWindTestSuite) TestStepOfTheWindIsNoLongerAGivingFeature() {
+	_, giving := s.feature.(features.GivingFeature)
+	s.False(giving, "its giving is in its option's description")
+	_, described := s.feature.(features.Described)
+	s.False(described, "it has options, not one description")
+}
+
+func (s *StepOfTheWindTestSuite) TestStepOfTheWindNeedsATurn() {
+	err := features.RefuseOffATurn(*refs.Features.StepOfTheWind())
+
 	s.Require().Error(err)
-	var rpgErr *rpgerr.Error
-	s.True(errors.As(err, &rpgErr))
-	s.Assert().Equal(rpgerr.CodeInvalidArgument, rpgErr.Code)
-}
-
-func (s *StepOfTheWindTestSuite) TestActivate_FailsWhenNoKi() {
-	// Arrange - consume all Ki
-	ki := s.accessor.GetResource(resources.Ki)
-	err := ki.Use(3)
-	s.Require().NoError(err)
-
-	// Act
-	err = s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus:    s.bus,
-		Action: "disengage",
-	})
-
-	// Assert
-	s.Require().Error(err)
-	var rpgErr *rpgerr.Error
-	s.True(errors.As(err, &rpgErr))
-	s.Assert().Equal(rpgerr.CodeResourceExhausted, rpgErr.Code)
-}
-
-// The disengage branch gives its user disengaging, as the value it returns;
-// it publishes no condition. That disengaging cancels the next leaving of
-// reach is the status's (status StandardConditionsSuite
-// TestDisengagingCancelsLeavingReach).
-func (s *StepOfTheWindTestSuite) TestActivate_DisengageBranch_AppliesDisengagingCondition() {
-	gives, err := s.feature.(features.GivingFeature).ActivateGiving(s.ctx, s.accessor, features.FeatureInput{
-		Bus:    s.bus,
-		Action: "disengage",
-	})
-	s.Require().NoError(err)
-
-	s.Require().NotNil(gives)
-	s.Equal(actions.EffectSelf, gives.To)
-	s.Require().NotNil(gives.Status)
-	s.Equal("disengaging", gives.Status.ID)
-}
-
-// TestActivate_DashBranch_DoesNotApplyDisengagingCondition: the "dash" branch
-// gives nothing — Dash itself doesn't suppress OAs in 5e rules, so the value
-// is nil and the courier gives no status (Q2 director signoff).
-func (s *StepOfTheWindTestSuite) TestActivate_DashBranch_DoesNotApplyDisengagingCondition() {
-	gives, err := s.feature.(features.GivingFeature).ActivateGiving(s.ctx, s.accessor, features.FeatureInput{
-		Bus:    s.bus,
-		Action: "dash",
-	})
-	s.Require().NoError(err)
-	s.Nil(gives, "a Dash gives nothing")
+	s.Equal("only in a fight", err.Error())
+	s.True(features.NeedsATurn(*refs.Features.StepOfTheWind()))
 }
 
 func (s *StepOfTheWindTestSuite) TestToJSON() {

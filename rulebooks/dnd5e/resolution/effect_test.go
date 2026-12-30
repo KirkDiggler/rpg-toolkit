@@ -10,7 +10,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -206,7 +205,7 @@ func (s *ActivationTestSuite) TestAnEffectIsRefusedAtTheDoorWhenItCannotBePaid()
 		{"the bonus action is already spent", func(d *character.Data) { d.ActionEconomy.BonusActionsRemaining = 0 }, "bonus"},
 		{"the pool is at 0", func(d *character.Data) {
 			d.Resources[resources.SecondWind] = character.RecoverableResourceData{
-				Current: 0, Maximum: 1, ResetType: coreResources.ResetShortRest,
+				Current: 0, Maximum: 1,
 			}
 		}, "second_wind"},
 		{"the fighter is not in a fight", func(d *character.Data) { d.ActionEconomy = nil }, "combat"},

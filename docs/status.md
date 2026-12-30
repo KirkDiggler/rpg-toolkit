@@ -39,7 +39,18 @@ and `classes.GetGrantsGainedAtLevel` answers "what does level N add?" beside
 `GetGrantsForLevel`'s "what does a level-N character have?". Content at level
 2: the fighter's row gives Action Surge; the monk's gives Flurry of Blows,
 Patient Defense and Step of the Wind with the ki pool they spend; the
-barbarian's gives Reckless Attack.
+barbarian's gives Reckless Attack and Danger Sense (see below). A feature may describe options
+(`features.DescribesOptions`), a row per option under the one feature ref:
+Step of the Wind is used from its two options, Dash (a price that banks
+her speed in movement, rpg-project#1985) and Disengage. Two parts of the
+2014 rule are left out: the doubled jump distance (there is no jump), and
+Dash banks her base speed, not her speed after modifiers (Unarmored
+Movement is not built, so a monk 2 banks 30 feet where the rule gives 40).
+Handoff to rpg-project#1986: resolution checks only the turn slots a
+payment gives, not the movement it banks, so a payment with the movement
+removed would spend ki, bank nothing, and still report "30 feet of
+movement". No current caller sends such a payment, but resolution must
+not re-pin to this rulebook without rpg-project#1986 in the same PR.
 Rung 1 cannot be walked — there is no level field on the wire and no level-up
 RPC — so its evidence is the toolkit suite.
 
@@ -81,6 +92,19 @@ asks for its style at 2 (Defense, Dueling, Great Weapon Fighting, Protection)
 at the level the class's rows ask for it. Level-up still refuses a level whose
 row asks for skills, expertise, equipment, languages or tool proficiencies, and
 a subclass level none of whose options has rows.
+
+**Every class created with its level 1 proficiencies and fixed kit (rpg-project#1990).**
+All twelve classes now have a level 1 row, so all twelve are created holding the
+armour, weapon and tool proficiencies `classes.Data` states and their fixed
+starting kit. Druid, paladin, ranger, sorcerer, warlock and wizard had no row, and
+creation reads only rows, so they were created with neither. A paladin now adds
+its proficiency bonus to a greatsword (`TestAPaladinIsCreatedProficientWithItsGreatsword`).
+`classes.Data` and the rows both still hold proficiencies;
+`TestEveryClassLevelOneRowGivesItsClassDataProficiencies` holds them equal until
+one is retired. The six rows have no features, statuses or pools. Not given: the
+ranger's quiver and the druid's Druidic language, neither of which is in the
+catalog. Level-up at 2 and 3 for these six refuses and accepts exactly what it did
+before.
 
 **Cleric creation (rpg-project#406, merged #1585, D&D v0.150.0, 2026-09-08).**
 Cleric base proficiencies and fixed shield compile; Life's heavy-armor grant
@@ -589,6 +613,10 @@ See "Paused / on hold" below.
 
 ## Recently landed (last 30 days, highlights)
 
+- **A death save says it rolls no ability (rpg-project#1994).** The death save's `save` event states `ability: none` (`status.NoAbility`) beside `seen: no`. A held status whose When reads `ability` is refused by it rather than left depending on a missing fact. Fixed here: a dying creature holding dodging could not make a death save (`resolution: death save for "death-save-hero": resolution: a held status cannot answer: death-save-hero's dodging cannot answer "save": ability is missing`). A When may name `none` (an author writes `no ability`); only an event built outside the save door states it, since the door states one of the six. Every other save or check event states its ability: the door's saves and checks, and a contest's carrier.
+- **Barbarian 2 gives Danger Sense (rpg-project#1989).** The barbarian's level 2 row gives the Reckless Attack feature and the `danger_sense` status: advantage on a Dexterity saving throw when she sees the creature the save came from (the save's `seen` fact, rpg-project#1988). Three departures from 5e: a trap or an authored place is no creature, so its save says `seen: no` and Danger Sense does not apply; deafened is not checked (no deafened status exists); incapacitated is not checked (no such subject or facet, rpg-toolkit#1963). Blinded needs no check: a blinded barbarian's saves say `seen: no`. The refusal when the sight cannot say is under Known rough edges.
+- **A saving throw says whether the saver sees its source (rpg-project#1988).** The `save` event a held status hears carries `seen`, defined as whether the saver sees the creature the save came from: the caster of a spell, the attacker of an on-hit save, whoever gave the status that asks the save (a turn-end save on a status another creature gave her), the holder of an ungiven status that asks someone else (Wrath of the Storm's cleric, asking her attacker), or the maker of a place a spell opened. It is yes when the saver can see that creature and no when she cannot (a blinded saver, a wall between them). It is also no when no creature but the saver is behind the save (a host-raised `NewSave`, a bare `RollSave`, her own ungiven status asking her, a death save) and when a place is (a trap or a place an author put in the room; a place is no creature). The answer comes from the call's sight (`gamectx.Visibility`), the same answer an attack frame reads. See the rough edges below.
+
 - **Two-chamber generator: region tags, entrance cell, connectivity by construction (rpg-toolkit#804, 2026-07-19).** Wave 2 slice 2's toolkit leg (single-module, `encounter` only). `Encounter.InitTwoChamberRoom` builds two chambers in ONE continuous `Space` (design doc Fork 1 — chambers are a cheap region tag, not separate `spatial.Room`s), joined by a single plain door via the existing Slice-1 door machinery (rpg-toolkit#790, unchanged). Connectivity from the entrance through the door into chamber 2 is guaranteed BY CONSTRUCTION, not validated after the fact — the hard guarantee comes from `RandomPattern`'s own margin confinement (no wall ever touches the outer 1-2 cells of a chamber, for any seed), which the entrance and door-adjacent cells sit on; `PatternParams.Safety.RequiredPaths` is an additional interior reservation, not itself airtight against discretization edge cases. New `SpaceData.Regions`/`SpaceData.Entrance` fields carry the per-chamber tags and spawn-anchor cell downstream. Also closes both owed sweeps from PR #791's gate note: a permanent `InitRoom→AddDoor→ToData→LoadFromData→still-blocks` regression test, and a co-located door+wall dedup test. See [encounter.md](architecture/components/encounter.md#two-chamber-generator-region-tags-entrance-cell-connectivity-by-construction-rpg-toolkit804).
 - **Arcade recovery retired; first-admission normal LongRest implemented (rpg-toolkit#1365, #1396).** The published root D&D rules provide `Character.LongRest` as the single recovery meaning, the published resolution provider exposes the strict record-in/record-out operation, and Session now persists that rest on a character's first-ever admission before placement. The parallel persisted-data launch reset is gone. The thin rpg-api consumer that removes its old launch reset and adopts the new Session release is still pending; no Session tag is named here because CI mints it only after this change merges. Existing consumers remain on their pinned providers until they deliberately advance. See [encounter.md](architecture/components/encounter.md#cross-encounter-recovery-arcade-recovery-retired).
 - **TPK ends the encounter; mid-turn unconscious economy hole closed
@@ -949,6 +977,8 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   `Speed`, and a turn seeds base speed; #3175), level 4's hit point maximum halved
   (`MaxHitPoints` takes only `Bonus` amounts; #3176), and level 6's death (no kind
   kills its holder; #3177). The status's Detail names only what it applies.
+- **A save from a trap or an authored place says `seen: no`.** A trap or a place an author put in the room names itself as its save's source, and a place is no creature, so a status reading "an effect you can see" off such a save does not apply. Danger Sense does not cover traps yet (rpg-project#1988 G1).
+- **A save whose sight cannot be answered leaves `seen` out.** That happens when there is a real other creature but the sight cannot say: a source off the map, or a call with no world. An attack frame does the same. A held status whose When reads `seen` then answers Depends, and the courier refuses the whole firing (`ErrStatusCannotAnswer`, law 9) instead of passing the save over. A save from another creature asked with no visibility installed is refused as `ErrBadWorld`, as the attack frame and the reactor's sight refuse it; every entry installs one.
 
 - **Several `dnd5e` subpackages have zero test files:**
   `abilities`, `ammunition`, `armor`, `backgrounds`, `damage`, `effects`,
@@ -968,6 +998,15 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   shape. Irrelevant while every character is single-class (still today's only
   shape, though levels above 1 are now reachable) — revisit if multiclass
   ordering is ever exercised.
+
+- **Danger Sense refuses a save whose source's sight cannot be answered.**
+  `danger_sense` reads `{ability: dex, seen: yes}`. Where a creature is behind
+  a Dexterity save but the sight cannot say whether the barbarian sees it (a
+  source off the map), `seen` is left out, the status answers Depends, and the
+  courier refuses the save (`ErrStatusCannotAnswer`, law 9), as it refuses an
+  attack whose sight cannot be answered. A call with no visibility installed
+  is refused before that as a broken world.
+  `TestALevelTwoBarbariansSaveFromAnOffMapSourceIsRefused` pins it end to end.
 
 ### Retired top-level Encounter SDK (historical)
 

@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -142,26 +143,68 @@ func (s *ActivateStatusTestSuite) TestRecklessAttackIsItsUsersOwn() {
 	s.Equal(map[string]string{"reckless_attack": useLink}, s.holds(out, heroID))
 }
 
-func (s *ActivateStatusTestSuite) TestStepOfTheWindSpendsKiAndGivesDisengaging() {
-	out, err := s.activate(refs.Features.StepOfTheWind(), "", dice.NewRoller(), s.scene(s.fixtures.monk(2))...)
+// TestPatientDefenseSpendsKiAndGivesDodging: Patient Defense runs its own
+// activate on the feature path: a ki point and the bonus action are spent
+// on the sheet, and dodging lands on its user under the link.
+func (s *ActivateStatusTestSuite) TestPatientDefenseSpendsKiAndGivesDodging() {
+	out, err := s.activate(refs.Features.PatientDefense(), "", dice.NewRoller(), s.scene(s.fixtures.monk(2))...)
 	s.Require().NoError(err)
-	s.Equal(map[string]string{"disengaging": useLink}, s.holds(out, heroID))
+	s.Equal(map[string]string{"dodging": useLink}, s.holds(out, heroID))
 	sheet := dirty(out, heroID)
 	s.Equal(1, sheet.Resources[resources.Ki].Current, "the ki point is spent")
 	s.Equal(0, sheet.ActionEconomy.BonusActionsRemaining, "and the bonus action")
 }
 
-// bard is the hero as a bard with Bardic Inspiration and two uses of it.
+// TestStepOfTheWindsDisengageIsPaidAtTheDoorAndGivesDisengaging: Step of
+// the Wind is used from its option (rpg-toolkit#3171). The monk's sheet
+// compiles its Disengage option; resolved at the door, the ki point and the
+// bonus action are paid there and disengaging lands on her under the link.
+// The feature path refuses it (TestTheFeaturePathRefusesStepOfTheWind).
+func (s *ActivateStatusTestSuite) TestStepOfTheWindsDisengageIsPaidAtTheDoorAndGivesDisengaging() {
+	monk := s.fixtures.monk(2)
+	sheet, err := character.Load(s.ctx, monk)
+	s.Require().NoError(err)
+	option, err := sheet.AbilityOptionDefinition(&character.AbilityOptionInput{
+		Ref: *refs.Features.StepOfTheWind(), Option: "disengage",
+	})
+	s.Require().NoError(err)
+	machine, err := NewAction(&ActionInput{Definition: *option.Definition, AttackerID: heroID, StatusApplicationID: useLink})
+	s.Require().NoError(err)
+	cost := &Cost{PayerID: heroID, Profile: option.Definition.Cost, Turn: &Turn{Number: 1, Speed: 30}}
+
+	out, err := s.resolve(machine, dice.NewRoller(), cost, s.scene(monk)...)
+	s.Require().NoError(err)
+	s.Equal(map[string]string{"disengaging": useLink}, s.holds(out, heroID))
+	paid := dirty(out, heroID)
+	s.Equal(1, paid.Resources[resources.Ki].Current, "the ki point is spent at the door")
+	s.Equal(0, paid.ActionEconomy.BonusActionsRemaining, "and the bonus action")
+}
+
+// TestTheFeaturePathRefusesStepOfTheWind: asked to run itself, Step of the
+// Wind refuses in the rulebook's words, and nothing is spent or given.
+func (s *ActivateStatusTestSuite) TestTheFeaturePathRefusesStepOfTheWind() {
+	monk := s.fixtures.monk(2)
+	out, err := s.activate(refs.Features.StepOfTheWind(), "", dice.NewRoller(), s.scene(monk)...)
+	s.Require().ErrorIs(err, ErrActivationRefused)
+	s.Contains(err.Error(), "this ability is used from its description")
+	s.Nil(out, "nothing comes back to save")
+	s.Equal(2, monk.Resources[resources.Ki].Current, "the ki is untouched")
+}
+
+// bard is the hero as a bard with Bardic Inspiration and two uses of it. Her
+// Charisma is 14, so the rulebook's row sizes the pool at two (its modifier,
+// at least one) and the saved count is hers.
 func (s *ActivateStatusTestSuite) bard() *character.Data {
 	bard := s.fixtures.barbarian(0)
 	bard.ClassID = classes.Bard
+	bard.AbilityScores[abilities.CHA] = 14
 	inspiration, err := json.Marshal(features.BardicInspirationData{
 		Ref: refs.Features.BardicInspiration(), ID: heroID + "-inspiration", Name: "Bardic Inspiration",
 	})
 	s.Require().NoError(err)
 	bard.Features = []json.RawMessage{inspiration}
 	bard.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-		resources.Inspiration: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
+		resources.Inspiration: {Current: 2, Maximum: 2},
 	}
 	return bard
 }

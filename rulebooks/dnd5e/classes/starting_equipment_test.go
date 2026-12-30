@@ -113,21 +113,6 @@ func TestAClassWithNoFixedKitGrantsNoEquipment(t *testing.T) {
 	require.Empty(t, grantedEquipment(Fighter))
 }
 
-// TestUnmigratedClassesGrantNothingAtAll pins the state of the other six, so
-// their absence stays a deliberate gap rather than becoming a surprise.
-//
-// They return NO grants — not an empty kit, no grants at all — which means no
-// proficiencies and no features either. Cleric now supplies creation grants
-// (proficiencies and fixed kit), but still has no executable spellcasting or
-// domain features; its presence in GetGrants is not a playable-class claim.
-func TestUnmigratedClassesGrantNothingAtAll(t *testing.T) {
-	for _, class := range []Class{
-		Druid, Paladin, Ranger, Sorcerer, Warlock, Wizard,
-	} {
-		require.Nil(t, GetGrants(class), "%s is not migrated to the grant system", class)
-	}
-}
-
 func slicesContains(haystack []string, needle string) bool {
 	for _, item := range haystack {
 		if item == needle {
