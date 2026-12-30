@@ -1,7 +1,7 @@
 ---
 name: mechanics modules
 description: Generic resources and effect composition, with rulebook meaning supplied by consumers
-updated: 2026-11-06
+updated: 2026-12-30
 ---
 
 # Mechanics
@@ -31,6 +31,33 @@ verbs tell them of each rest.
 The API consumes the session/rulebook modules and receives resources as a
 transitive dependency. Absence of a direct API import is not evidence that a
 module is unused.
+
+## A pool's refill lines
+
+[`mechanics/effects/pools`](../../../mechanics/effects/pools/) holds a
+status's own counts. A `Resource` may carry refill lines, each a `Refill` with
+an event name `On` and an `Amount` to `Fill`. `Pool.Raised(event, numbers)`
+returns a new pool in which each resource with a line on that event is filled
+by the line's amount, up to its `Max`; the amount is a number, all of it, or a
+number named in `numbers`. An event is only a name: the package knows no rest
+or any other rulebook word, and one event never stands for another. The pool
+keeps no subscription; its caller tells it which event was raised.
+`Pool.Check` refuses a line with no event, an amount that sets more than one
+of `N`, `All` and `From` or a negative `N`, and two lines on one event.
+
+<details><summary>Proof: 7 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| A line filling all of it fills on its event and not on another. | `TestAllFillsOnItsEventAndNoOther` |
+| Each line fills on its own event; a line on one event does not fill on another. | `TestEachLineFillsOnItsOwnEvent` |
+| A named number fills by that number, up to `Max`; a name missing from `numbers` fills nothing. | `TestANamedNumberFillsUpToMax` |
+| A full resource stays full. | `TestAFullResourceStaysFull` |
+| Only a resource with a line on the event changes. | `TestOnlyAListeningResourceChanges` |
+| `Raised` and `Apply` leave the pool handed in alone, and the returned pool's lines are copies. | `TestRaisedLeavesThePoolHandedInAlone`; `TestApplySharesNoLinesWithThePoolHandedIn` |
+| `Check` refuses each bad line, naming the resource. | `TestCheckRefusesABadLine` |
+
+</details>
 
 ## Effects and the state machines
 
