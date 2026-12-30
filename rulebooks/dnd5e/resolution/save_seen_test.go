@@ -366,9 +366,9 @@ func (s *SaveSeenTestSuite) TestADeathSaveSaysUnseen() {
 
 // TestADangerSenseShapedStatusLetsADeathSaveResolve: a status whose When
 // is Danger Sense's ({ability: dex, seen: yes} on a save) does not refuse
-// a death save. The death save names no ability, but it says seen no, and a
-// refused fact decides the When whatever else is missing
-// ([generic.When]'s judge), so the status does not apply and the 3 stands.
+// a death save. The death save says it rolls no ability and seen no; either
+// refused fact decides the When ([generic.When]'s judge), so the status does
+// not apply and the 3 stands.
 func (s *SaveSeenTestSuite) TestADangerSenseShapedStatusLetsADeathSaveResolve() {
 	out, err := s.deathSaveHolding(status.Data{ID: "dex_if_seen"})
 	s.Require().NoError(err, "seen no refuses the When before the missing ability can make it depend")
