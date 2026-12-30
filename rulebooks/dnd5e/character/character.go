@@ -468,10 +468,12 @@ type ShortRestOutput struct {
 //
 // Each hit die spent rolls the character's class hit die plus its
 // Constitution modifier, each die floored at zero on its own (the letter),
-// and heals the sum up to maximum hit points. Then every character-owned pool
-// is told of the short rest and refills by its own data, and the rest event
-// goes out to whoever subscribes (no pool does). No verb names a pool: Second Wind refills because its pool resets on a short
-// rest, and Rage does not because its resets on a long one.
+// and heals the sum up to maximum hit points. Then the short rest's event is
+// raised once at the character's pools, each pool filling by its line on
+// that event, and the rest event goes out to whoever subscribes (no pool
+// does). A pool fills on the events its lines name and on no other: no verb
+// names a pool, so Second Wind refills because its pool has a short rest
+// line, and Rage does not because its pool has only a long rest line.
 //
 // # For resolution and session
 //
@@ -1145,9 +1147,9 @@ func (c *Character) IsDirty() bool {
 // everything they touch at once, hit points and death saves included, because a
 // rest is one change to the sheet rather than three.
 //
-// The load paths deliberately do not call this: loadResources and
-// LoadResourceData rebuild pools at the values they were read from, so the
-// sheet already matches storage, and marking there would make every loaded
+// The load path deliberately does not call this: loadResources rebuilds
+// pools at the values they were read from, so the sheet already matches
+// storage, and marking there would make every loaded
 // sheet write itself back over what it was read from.
 func (c *Character) poolChanged() {
 	c.dirty = true
@@ -1230,32 +1232,6 @@ func (c *Character) GetResourceData() map[coreResources.ResourceKey]RecoverableR
 		}
 	}
 	return data
-}
-
-// LoadResourceData puts character-owned pools on the sheet at their
-// persisted counts and sizes, each with no refill line: what fills a pool
-// comes from the rulebook (Load sizes a row's pool from its row), never from
-// the save. The context and bus remain for source compatibility.
-//
-// A load path, so it does not mark the sheet dirty: the pools come back at the
-// values they were read from, and a sheet that reported itself dirty for
-// having been read would write those values straight back over storage.
-func (c *Character) LoadResourceData(
-	_ context.Context,
-	_ events.EventBus,
-	data map[coreResources.ResourceKey]RecoverableResourceData,
-) {
-	if data == nil {
-		return
-	}
-
-	if c.resources == nil {
-		c.resources = pools.Pool{}
-	}
-
-	for key, resData := range data {
-		c.resources[string(key)] = pools.Resource{Max: resData.Maximum, Have: resData.Current}
-	}
 }
 
 // GetEquippedSlot returns the equipped item for a slot.

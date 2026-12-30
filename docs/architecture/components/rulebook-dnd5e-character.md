@@ -255,8 +255,8 @@ event.
 | The same after `ToData` and `Load` | `TestPoolFillsByItsLinesSuite/TestALoadedCharacterGetsHalfItsHitDiceBack` |
 | The same after `LoadFromData` | `TestPoolFillsByItsLinesSuite/TestALenientlyLoadedCharacterGetsHalfItsHitDiceBack` |
 | A row's lines reach its pool: a line on `half_hit_dice` fills 2 of 5 at character level 5; the monk's ki carries both rest lines | `TestPoolFillsByItsLinesSuite/TestARowsRefillReachesItsPool` |
-| A pool put back by `LoadResourceData` hears no raw `RestEvent` and fills on no rest | `TestCharacterResourceSuite/TestLoadResourceDataPoolsFillOnNoRest` |
-| A pool that rose during a short rest with no short rest line is not reported as refilled | `TestAPoolThatRoseForAnotherReasonIsNotARefill`, `TestAFeatureReportedPoolKeepsItsResetKind` |
+| A raw `RestEvent` refills no pool on a loaded sheet; `LongRest` does | `SheetKeeperTestSuite/TestCharacterResourcesRecoverOnlyThroughCharacterRest` |
+| A pool that rose during a short rest with no short rest line is not reported as refilled | `TestAPoolThatRoseForAnotherReasonIsNotARefill`, `TestAFeatureReportedPoolWithNoShortRestLineIsNotRefilled` |
 
 </details>
 

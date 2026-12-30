@@ -402,15 +402,15 @@ func TestRefilledIsSortedByRef(t *testing.T) {
 }
 
 // A pool that rose during the rest for another reason is not a refill: the
-// rest's own reset kind has to have fired for it.
+// pool has to have a line on the rest's event.
 func TestAPoolThatRoseForAnotherReasonIsNotARefill(t *testing.T) {
 	ctx := context.Background()
 	char := restFighter(t)
 	require.Equal(t, 0, heldPool(char, resources.RageCharges).Have)
 
 	// Something else on the bus hands back a rage charge while the short
-	// rest is under way. Rage resets on a long rest; a short rest did not
-	// refill it.
+	// rest is under way. Rage has only a long rest line; a short rest did
+	// not refill it.
 	_, err := dnd5eEvents.RestTopic.On(char.bus).Subscribe(ctx,
 		func(_ context.Context, _ dnd5eEvents.RestEvent) error {
 			risen := heldPool(char, resources.RageCharges)
@@ -426,11 +426,11 @@ func TestAPoolThatRoseForAnotherReasonIsNotARefill(t *testing.T) {
 	require.Equal(t, []string{refs.Features.SecondWind().String()}, refilledStrings(short.Refilled))
 }
 
-// The reset-kind check covers a pool a feature reports when the sheet also
-// holds it: Rage reports the sheet's long-rest rage charges, so a charge
-// handed back during a short rest is not a refill, under the feature's name
-// as under the key.
-func TestAFeatureReportedPoolKeepsItsResetKind(t *testing.T) {
+// The line check covers a pool a feature reports when the sheet also holds
+// it: Rage reports the sheet's rage charges, which have no short rest line,
+// so a charge handed back during a short rest is not a refill, under the
+// feature's name as under the key.
+func TestAFeatureReportedPoolWithNoShortRestLineIsNotRefilled(t *testing.T) {
 	ctx := context.Background()
 	data := restFighterData(t)
 	rageFeature, err := features.LoadJSON(mustJSON(t, features.RageData{Ref: refs.Features.Rage(), ID: "rage-kind", Name: "Rage"}))

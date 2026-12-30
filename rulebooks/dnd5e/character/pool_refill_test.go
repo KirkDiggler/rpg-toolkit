@@ -116,6 +116,8 @@ func (s *PoolFillsByItsLinesTestSuite) TestARowsRefillReachesItsPool() {
 	half, held := newRowPool(row, nil)
 	s.Require().True(held)
 	s.Equal(row.Refills, half.Refills)
+	row.Refills[0].On = "written_through_the_row"
+	s.Equal(string(status.LongRest), half.Refills[0].On, "the built pool's lines are its own copy")
 	half.Have = 0
 	numbers := classes.Numbers(classes.NumbersInput{CharacterLevel: 5})
 	after := pools.Pool{"row_refill_test": half}.Raised(string(status.LongRest), numbers)

@@ -27,9 +27,9 @@ are one [`mechanics/effects/pools`](../../../mechanics/effects/pools/) pool
 on the sheet, written as data on the class rows and filled by their refill
 lines (see
 [the character component](rulebook-dnd5e-character.md#every-class-pool-comes-from-a-row)).
-`rulebooks/dnd5e/resolution` and `rulebooks/dnd5e/session` require it only
-indirectly, through the rulebook version each pins. The examples under
-`examples/items` and `examples/world` require it directly.
+`examples/items` requires it directly; `examples/world` and the
+`rulebooks/dnd5e/resolution` and `rulebooks/dnd5e/session` modules require it
+only indirectly.
 
 The API consumes the session/rulebook modules and receives resources as a
 transitive dependency. Absence of a direct API import is not evidence that a
