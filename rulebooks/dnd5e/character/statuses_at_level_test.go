@@ -95,17 +95,28 @@ func (s *StatusesAtLevelSuite) TestAnAdvancedCharacterHoldsItsLevel() {
 
 func (s *StatusesAtLevelSuite) TestRefusals() {
 	for name, in := range map[string]*StatusesAtLevelInput{
-		"no input": nil,
-		"level 0":  {Class: classes.Fighter, Level: 0},
-		"level 21": {Class: classes.Fighter, Level: 21},
-		"unknown style": {Class: classes.Fighter, Level: 1,
-			FightingStyle: func() *fightingstyles.FightingStyle { f := fightingstyles.FightingStyle("juggling"); return &f }()},
+		"no input":      nil,
+		"level 0":       {Class: classes.Fighter, Level: 0},
+		"level 21":      {Class: classes.Fighter, Level: 21},
+		"unknown style": {Class: classes.Fighter, Level: 1, FightingStyle: juggling()},
+		"unknown style below the level its class asks for one": {
+			Class: classes.Paladin, Level: 1, FightingStyle: juggling(),
+		},
+		"unknown style for a class that never asks for one": {
+			Class: classes.Bard, Level: 3, FightingStyle: juggling(),
+		},
 	} {
 		out, err := StatusesAtLevel(in)
 		s.Require().Error(err, name)
 		s.Nil(out, name)
 		s.Equal(rpgerr.CodeInvalidArgument, rpgerr.GetCode(err), name)
 	}
+}
+
+// juggling is a fighting style the rulebook does not name.
+func juggling() *fightingstyles.FightingStyle {
+	f := fightingstyles.FightingStyle("juggling")
+	return &f
 }
 
 // clericDraft is ClericFinalizeSuite's cleric with the given domain.

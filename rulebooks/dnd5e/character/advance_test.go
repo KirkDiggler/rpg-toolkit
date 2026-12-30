@@ -1048,4 +1048,5 @@ func (s *AdvanceTestSuite) TestStatusesAtLevelGivesAPaladinItsStyleAtTwo() {
 	s.False(holds(classes.Paladin, 1), "a level 1 paladin has not yet chosen its style")
 	s.True(holds(classes.Paladin, 2), "a level 2 paladin holds it")
 	s.True(holds(classes.Fighter, 1), "a level 1 fighter still holds it")
+	s.False(holds(classes.Bard, 2), "a class whose rows never ask for a style is given it at no level")
 }
