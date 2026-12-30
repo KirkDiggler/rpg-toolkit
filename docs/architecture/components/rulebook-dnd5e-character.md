@@ -109,9 +109,10 @@ function of draft data.
 A class row (`classes.Grant`) brings pools as it brings statuses:
 `Grant.Pools` holds a `classes.PoolRef` per pool, with its key, the rule for
 its size (`classes.PoolSize`: a fixed `Number`, or the `ClassLevel` it is
-asked at) and the one rest that fills it (`RestoreOn`). The monk's level 2
-row brings ki: sized by the monk level, filled by a short rest, and so by a
-long one. Its key is spelled `"ki"` on the row because `resources` imports
+asked at), the one rest that fills it (`RestoreOn`) and how much comes back
+(`Refill`: `PoolRefillAll`, the zero value, or `PoolRefillHalfAtLeastOne`).
+The monk's level 2 row brings ki: sized by the monk level, filled all the way
+by a short rest, and so by a long one. Its key is spelled `"ki"` on the row because `resources` imports
 `classes`; it is the same key as `resources.Ki`.
 
 The sheet holds such a pool with no class-specific code:
@@ -131,8 +132,8 @@ The sheet holds such a pool with no class-specific code:
   above it, and a row's pool the save does not hold is added full. The saved
   shape (`Data.Resources`) is unchanged.
 
-A rest refills the pool by its reset word (`Character.recoverOnRest`), and a
-feature spends it by key (`Character.UseResource`).
+A rest refills the pool (below), and a feature spends it by key
+(`Character.UseResource`).
 
 | Claim | Test |
 |---|---|
@@ -144,6 +145,40 @@ feature spends it by key (`Character.UseResource`).
 | `LoadFromData` sizes it the same way, and adds it full when it drops a malformed saved pool | `character.TestRowPoolSuite/TestLenientLoadSizesARowsPoolFromItsRow` |
 | A level reports a row's pool only when its maximum moved | `character.TestRowPoolSuite/TestAdvanceFillsARowsPool` |
 | An unseeded monk's ki from creation through spend, short rest, reload and status view | `character.TestRowPoolSuite/TestAMonksKiFromCreationToRest` |
+
+### A pool refills itself
+
+A character-owned pool (`combat.RecoverableResource`) carries the rest that
+fills it (`ResetType`) and how much comes back (`Refill`): `RefillAll`, the
+zero value, or `RefillHalfAtLeastOne` — half the maximum, rounded down, at
+least one, never above the maximum. Told which rest happened
+(`RecoverableResource.Rest`), the pool answers for itself: a rest that
+satisfies its reset kind fills it by its refill, any other rest leaves it
+alone, and it reports whether its count rose. A long rest covers a short rest;
+`combat.RestSatisfies` is the one copy of that rule, read by the pool, by item
+pools (`restoreItemPools`) and by the rest report (`refilledSince`).
+
+The rest verbs only tell. `Character.recoverOnRest` tells every pool on the
+sheet which rest happened and names no pool. A pool keeps no listener on the
+bus: a `RestEvent` published straight on the bus refills nothing.
+
+Hit dice differ only by their value: `resources.NewHitDiceResource` sets
+`RefillHalfAtLeastOne`. The save holds no refill, so `loadResources`
+(`character/load.go`) builds the saved hit dice pool with
+`NewHitDiceResource`; it is the one pool named by key where pools are built,
+until hit dice come from a class row. A row's pool takes its refill from the
+row (`newRowPool` maps `classes.PoolRefill` onto `combat.Refill`).
+
+| Claim | Test |
+|---|---|
+| A pool with all, told its rest, is full; told a long rest, a short-rest pool is full | `combat.TestRecoverableResourceSuite/TestAPoolWithAllToldItsRestIsFull`, `combat.TestRecoverableResourceSuite/TestAShortRestPoolToldALongRestIsFull` |
+| A pool told a rest that does not fill it is unchanged and reports no rise | `combat.TestRecoverableResourceSuite/TestAPoolToldARestThatDoesNotFillItIsUnchanged` |
+| Half, at least one: 5 at 0 reads 2; 1 at 0 reads 1; 4 of 5 reads 5 | `combat.TestRecoverableResourceSuite/TestAPoolWithHalfAtLeastOne` |
+| A level 4 character at 0 hit dice reads 2 of 4 after a long rest | `character.TestPoolRefillSuite/TestALevelFourCharacterGetsHalfItsHitDiceBack` |
+| The same after `ToData` and `Load` | `character.TestPoolRefillSuite/TestALoadedCharacterGetsHalfItsHitDiceBack` |
+| The same after `LoadFromData` | `character.TestPoolRefillSuite/TestALenientlyLoadedCharacterGetsHalfItsHitDiceBack` |
+| A row's refill reaches its pool; the monk's ki row carries all | `character.TestPoolRefillSuite/TestARowsRefillReachesItsPool` |
+| A raw `RestEvent` moves no loaded pool; the verbs do | `character.TestCharacterResourceSuite/TestLoadResourceDataIsInertUntilCharacterRest` |
 
 ## Validation
 

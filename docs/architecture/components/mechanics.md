@@ -23,9 +23,10 @@ restores it. Those are the rulebook's rules.
 ## The live consumer
 
 [`combat.RecoverableResource`](../../../rulebooks/dnd5e/combat/recoverable_resource.go)
-wraps a generic resource and attaches the rulebook's recovery behavior to rest
-events. Characters persist these resources; class features and spellcasting
-spend and recover them through the existing rulebook paths.
+wraps a generic resource with the rest that fills it and how much comes back;
+told which rest happened (`Rest`), it refills itself. Characters persist these
+resources; class features and spellcasting spend them, and the character's rest
+verbs tell them of each rest.
 
 The API consumes the session/rulebook modules and receives resources as a
 transitive dependency. Absence of a direct API import is not evidence that a

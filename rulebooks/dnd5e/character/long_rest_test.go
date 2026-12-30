@@ -94,7 +94,7 @@ func (s *LongRestTestSuite) TestLongRest() {
 		s.Equal(0, state.Failures, "failures should be cleared")
 	})
 
-	s.Run("publishes RestEvent that triggers resource recovery", func() {
+	s.Run("refills a long-rest pool it tells of the rest", func() {
 		// Arrange: Add a rage resource with 0 uses remaining
 		rageResource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
 			ID:          "rage",
@@ -105,32 +105,27 @@ func (s *LongRestTestSuite) TestLongRest() {
 		_ = rageResource.Use(3) // Deplete all uses
 		s.Require().Equal(0, rageResource.Current(), "rage should be depleted")
 
-		// Apply resource so it subscribes to RestTopic
-		err := rageResource.Apply(s.ctx, s.bus)
-		s.Require().NoError(err)
 		s.character.AddResource("rage", rageResource)
 
 		// Act
-		_, err = s.character.LongRest(s.ctx)
+		_, err := s.character.LongRest(s.ctx)
 
 		// Assert
 		s.Require().NoError(err)
-		s.Equal(3, rageResource.Current(), "rage uses should be restored via RestEvent")
+		s.Equal(3, rageResource.Current(), "the pool refills itself when told of the long rest")
 	})
 
 	s.Run("recovers hit dice (half level, minimum 1)", func() {
 		// Arrange: Add hit dice resource with 0 remaining
-		hitDiceResource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-			ID:          string(resources.HitDice),
-			Maximum:     4, // Level 4 character
+		// The hit dice pool carries its own half-back refill.
+		hitDiceResource := resources.NewHitDiceResource(resources.HitDiceResourceConfig{
 			CharacterID: s.character.id,
-			ResetType:   coreResources.ResetLongRest,
-			// Note: RecoveryFunc not needed - LongRest handles hit dice specially
+			Level:       4, // Level 4 character
 		})
 		_ = hitDiceResource.Use(4) // Deplete all hit dice
 		s.Require().Equal(0, hitDiceResource.Current(), "hit dice should be depleted")
 
-		// Add resource to character (no event subscription needed - LongRest handles directly)
+		// Add resource to character; LongRest tells it of the rest
 		s.character.AddResource(resources.HitDice, hitDiceResource)
 
 		// Act

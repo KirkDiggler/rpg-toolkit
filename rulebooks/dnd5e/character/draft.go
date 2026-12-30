@@ -2044,11 +2044,16 @@ func classRowPools(class classes.Class, classLevel int) []classes.PoolRef {
 // newRowPool builds the pool a class row brings, full at its rule's size at
 // classLevel and filled by the rest its row names.
 func newRowPool(characterID string, pool classes.PoolRef, classLevel int) *combat.RecoverableResource {
+	refill := combat.RefillAll
+	if pool.Refill == classes.PoolRefillHalfAtLeastOne {
+		refill = combat.RefillHalfAtLeastOne
+	}
 	return combat.NewRecoverableResource(combat.RecoverableResourceConfig{
 		ID:          string(pool.Key),
 		Maximum:     pool.Size.At(classLevel),
 		CharacterID: characterID,
 		ResetType:   pool.RestoreOn[0],
+		Refill:      refill,
 	})
 }
 

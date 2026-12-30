@@ -10,6 +10,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
@@ -229,7 +230,7 @@ func (c *Character) restoreItemPools(rest coreResources.ResetType) {
 	for i := range c.items {
 		for name, pool := range c.items[i].Description.Pools {
 			if slices.ContainsFunc(pool.RestoreOn, func(reset coreResources.ResetType) bool {
-				return restSatisfies(rest, reset)
+				return combat.RestSatisfies(rest, reset)
 			}) {
 				c.items[i].Left[name] = pool.Maximum
 			}

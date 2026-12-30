@@ -5,36 +5,40 @@
 package combat
 
 import (
-	"context"
-
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/resources"
-	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 )
 
-// RecoveryFunc defines a custom recovery behavior for a resource.
-// If nil, the default behavior (RestoreToFull) is used.
-type RecoveryFunc func(r *RecoverableResource)
+// Refill is how much of a pool comes back when a rest fills it. It is a
+// value, read off the pool, never a function: the pool decides its own
+// refill from its own data.
+type Refill int
 
-// RecoverableResource wraps a mechanics/resources.Resource and implements
-// events.BusEffect to automatically restore resources based on rest events.
+const (
+	// RefillAll brings the pool back to its maximum. It is the zero value,
+	// so a pool that says nothing refills to full.
+	RefillAll Refill = iota
+
+	// RefillHalfAtLeastOne brings back half the pool's maximum, rounded
+	// down, at least one, never above the maximum (hit dice, PHB p.186).
+	RefillHalfAtLeastOne
+)
+
+// RecoverableResource is a pool an owner spends and a rest refills: a
+// mechanics/resources.Resource plus the rest that fills it (ResetType) and
+// how much comes back (Refill).
 //
-// Purpose: Provides self-managing resource recovery tied to the event system.
-// When applied, it subscribes to rest events and automatically restores the
-// resource when a matching rest type occurs.
+// The pool manages its own refill: told which rest happened (Rest), it
+// decides from its own data whether that rest fills it and by how much. It
+// keeps no listener on the bus; whoever owns the pool tells it.
 //
-// Example: A Fighter's Second Wind feature that recovers on a short rest,
-// or a Wizard's spell slots that recover on a long rest.
-// Hit dice use a custom RecoveryFunc to restore only half (minimum 1) on long rest.
+// Example: a monk's ki fills all the way on a short rest, a wizard's spell
+// slots on a long one; hit dice come back half, at least one, on a long rest.
 type RecoverableResource struct {
-	Resource       *resources.Resource     // The underlying resource (use explicit field, not embedding)
-	CharacterID    string                  // Filter rest events by character
-	ResetType      coreResources.ResetType // When to restore (short_rest, long_rest, etc)
-	recoveryFunc   RecoveryFunc            // Custom recovery behavior (nil = RestoreToFull)
-	subscriptionID string                  // Track subscription for removal
-	applied        bool                    // Track if subscribed
+	Resource    *resources.Resource     // The underlying resource (use explicit field, not embedding)
+	CharacterID string                  // The character this pool belongs to
+	ResetType   coreResources.ResetType // The rest that fills it (a long rest also covers a short rest)
+	Refill      Refill                  // How much comes back when a rest fills it
 }
 
 // Use consumes the specified amount from the resource.
@@ -83,106 +87,49 @@ func (r *RecoverableResource) IsAvailable() bool {
 	return r.Resource.IsAvailable()
 }
 
-// Ensure RecoverableResource implements events.BusEffect
-var _ events.BusEffect = (*RecoverableResource)(nil)
-
 // RecoverableResourceConfig provides configuration for creating a recoverable resource
 type RecoverableResourceConfig struct {
-	ID           string                  // Unique identifier for the resource
-	Maximum      int                     // Maximum value for the resource
-	CharacterID  string                  // Character this resource belongs to
-	ResetType    coreResources.ResetType // When the resource recovers
-	RecoveryFunc RecoveryFunc            // Optional custom recovery behavior (nil = RestoreToFull)
+	ID          string                  // Unique identifier for the resource
+	Maximum     int                     // Maximum value for the resource
+	CharacterID string                  // Character this resource belongs to
+	ResetType   coreResources.ResetType // When the resource recovers
+	Refill      Refill                  // How much comes back (zero value: all of it)
 }
 
 // NewRecoverableResource creates a new recoverable resource with the given configuration.
 // The resource starts at full capacity (Current = Maximum).
-// If RecoveryFunc is nil, the resource will restore to full on matching rest events.
 func NewRecoverableResource(config RecoverableResourceConfig) *RecoverableResource {
 	return &RecoverableResource{
-		Resource:     resources.NewResource(config.ID, config.Maximum),
-		CharacterID:  config.CharacterID,
-		ResetType:    config.ResetType,
-		recoveryFunc: config.RecoveryFunc,
-		applied:      false,
+		Resource:    resources.NewResource(config.ID, config.Maximum),
+		CharacterID: config.CharacterID,
+		ResetType:   config.ResetType,
+		Refill:      config.Refill,
 	}
 }
 
-// Apply subscribes this resource to the rest event system.
-// When a matching rest event occurs (same CharacterID and ResetType),
-// the resource will automatically restore to full.
-func (r *RecoverableResource) Apply(ctx context.Context, bus events.EventBus) error {
-	if r.applied {
-		return rpgerr.New(rpgerr.CodeAlreadyExists, "recoverable resource already applied")
+// Rest tells the pool a rest of the given kind happened. The pool answers
+// for itself: a rest that satisfies its ResetType ([RestSatisfies]) fills
+// it by its Refill; any other rest leaves it alone. It reports whether its
+// count rose.
+func (r *RecoverableResource) Rest(rest coreResources.ResetType) bool {
+	if !RestSatisfies(rest, r.ResetType) {
+		return false
 	}
 
-	// Subscribe to rest events
-	rests := dnd5eEvents.RestTopic.On(bus)
-	subID, err := rests.Subscribe(ctx, r.onRest)
-	if err != nil {
-		return err
-	}
-
-	r.subscriptionID = subID
-	r.applied = true
-	return nil
-}
-
-// Remove unsubscribes this resource from the rest event system.
-// After removal, rest events will no longer restore this resource.
-func (r *RecoverableResource) Remove(ctx context.Context, bus events.EventBus) error {
-	if !r.applied {
-		return nil // Not applied, nothing to remove
-	}
-
-	err := bus.Unsubscribe(ctx, r.subscriptionID)
-	if err != nil {
-		return err
-	}
-
-	r.subscriptionID = ""
-	r.applied = false
-	return nil
-}
-
-// IsApplied returns true if this resource is currently subscribed to rest events
-func (r *RecoverableResource) IsApplied() bool {
-	return r.applied
-}
-
-// onRest handles rest events and restores the resource if the event matches
-// our CharacterID and the rest type satisfies our ResetType
-func (r *RecoverableResource) onRest(_ context.Context, event dnd5eEvents.RestEvent) error {
-	// Only restore if the rest is for our character
-	if event.CharacterID != r.CharacterID {
-		return nil
-	}
-
-	// Only restore if the rest type satisfies our reset type
-	if !satisfiesReset(event.RestType, r.ResetType) {
-		return nil
-	}
-
-	// Use custom recovery function if provided, otherwise restore to full
-	if r.recoveryFunc != nil {
-		r.recoveryFunc(r)
-	} else {
+	before := r.Current()
+	switch r.Refill {
+	case RefillHalfAtLeastOne:
+		r.Restore(max(1, r.Maximum()/2))
+	default:
 		r.RestoreToFull()
 	}
-	return nil
+	return r.Current() > before
 }
 
-// satisfiesReset checks if the given rest type satisfies the required reset type.
-// In D&D 5e, a long rest provides all benefits of a short rest, so:
-//   - long_rest satisfies both long_rest and short_rest requirements
-//   - short_rest only satisfies short_rest requirements
-func satisfiesReset(restType, resetType coreResources.ResetType) bool {
-	if restType == resetType {
-		return true
-	}
-	// Long rest satisfies short rest requirements (D&D 5e PHB p. 186)
-	if restType == coreResources.ResetLongRest && resetType == coreResources.ResetShortRest {
-		return true
-	}
-	return false
+// RestSatisfies reports whether a rest of one kind fills a pool that resets
+// on another: like for like, and a long rest also fills what resets on a
+// short one (PHB p.186). It is the one copy of that rule; character pools,
+// item pools and the rest report all read it.
+func RestSatisfies(rest, reset coreResources.ResetType) bool {
+	return reset == rest || (rest == coreResources.ResetLongRest && reset == coreResources.ResetShortRest)
 }

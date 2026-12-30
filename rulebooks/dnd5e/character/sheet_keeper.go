@@ -19,10 +19,10 @@ import (
 // and until this type existed they were wired invisibly inside LoadFromData —
 // real behaviour that no caller could see, name, or take back.
 //
-// Character-owned recoverable resources deliberately do not subscribe here.
-// Character.LongRest and Character.ShortRest own those pools directly; putting
-// them on RestTopic as well would recover attached hit dice twice. Features
-// put nothing on a bus: they are values on the sheet.
+// Character-owned recoverable resources do not subscribe here, and cannot
+// subscribe anywhere: a pool keeps no bus listener. Character.LongRest and
+// Character.ShortRest tell each pool of the rest, and the pool refills by its
+// own data. Features put nothing on a bus: they are values on the sheet.
 //
 // Here it is an attachable like any other: [SheetKeeper.Apply] takes a bus,
 // [SheetKeeper.Remove] gives it back. Whoever owns the bus decides when the
@@ -74,8 +74,8 @@ func (k *SheetKeeper) Apply(ctx context.Context, bus events.EventBus) error {
 }
 
 // subscribeSelf makes the two self-subscriptions, and nothing else.
-// Character-owned resources are restored by the Character rest verbs, not by
-// subscribing the same pools to the RestTopic those verbs publish.
+// Character-owned resources are refilled by the Character rest verbs, which
+// tell each pool of the rest; no pool listens on the bus.
 func (k *SheetKeeper) subscribeSelf(ctx context.Context, bus events.EventBus) error {
 	if k.character == nil {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "sheet keeper has no character")

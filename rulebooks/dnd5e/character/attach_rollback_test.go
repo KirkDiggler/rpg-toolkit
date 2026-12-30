@@ -88,8 +88,6 @@ func (s *AttachRollbackTestSuite) assertRetryWorks(char *Character) {
 	bus := events.NewEventBus()
 
 	s.Require().NoError(Attach(s.ctx, char, bus))
-	s.Require().False(char.GetResource(resources.RageCharges).IsApplied(),
-		"a successful Attach still does not own character resources")
 
 	s.Require().NoError(dnd5eEvents.HealingReceivedTopic.On(bus).Publish(s.ctx, dnd5eEvents.HealingReceivedEvent{
 		TargetID: char.GetID(),
@@ -108,9 +106,6 @@ func (s *AttachRollbackTestSuite) TestKeeperRollsBackAPartialSubscribe() {
 	char, err := Load(s.ctx, fullSheet(&s.Suite))
 	s.Require().NoError(err)
 	before := marshalData(&s.Suite, mustToData(s.T(), char))
-	resource := char.GetResource(resources.RageCharges)
-	s.Require().False(resource.IsApplied())
-
 	bus := newFailingBus(2)
 	err = Attach(s.ctx, char, bus)
 
@@ -119,7 +114,6 @@ func (s *AttachRollbackTestSuite) TestKeeperRollsBackAPartialSubscribe() {
 	s.Require().Equal(before, marshalData(&s.Suite, mustToData(s.T(), char)))
 	s.Require().Empty(char.subscriptionIDs, "the sheet claims no subscriptions")
 	s.Require().Nil(char.bus, "and holds the bus it held before, which was none")
-	s.Require().False(resource.IsApplied(), "failed Attach does not change resource lifecycle")
 	s.assertNothingListening(char, bus)
 	s.assertRetryWorks(char)
 }

@@ -15,23 +15,16 @@ type HitDiceResourceConfig struct {
 	Level int
 }
 
-// NewHitDiceResource creates a RecoverableResource configured for hit dice.
-// Hit dice have special recovery: on long rest, regain half of maximum (minimum 1).
-// This differs from other resources which restore to full.
+// NewHitDiceResource creates a RecoverableResource configured for hit dice:
+// one die per level, filled by a long rest with half the maximum, at least
+// one (combat.RefillHalfAtLeastOne; PHB p.186). Nothing else about hit dice
+// differs from any other pool.
 func NewHitDiceResource(config HitDiceResourceConfig) *combat.RecoverableResource {
 	return combat.NewRecoverableResource(combat.RecoverableResourceConfig{
 		ID:          string(HitDice),
 		Maximum:     config.Level,
 		CharacterID: config.CharacterID,
 		ResetType:   coreResources.ResetLongRest,
-		RecoveryFunc: func(r *combat.RecoverableResource) {
-			// D&D 5e PHB p. 186: "...regain spent Hit Dice, up to a number
-			// of dice equal to half of your total number of them (minimum of one die)"
-			amount := r.Maximum() / 2
-			if amount < 1 {
-				amount = 1
-			}
-			r.Restore(amount)
-		},
+		Refill:      combat.RefillHalfAtLeastOne,
 	})
 }

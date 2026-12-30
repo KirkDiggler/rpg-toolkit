@@ -1,32 +1,19 @@
 package resources
 
 import (
-	"context"
 	"testing"
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/events"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/stretchr/testify/suite"
 )
 
 type HitDiceResourceTestSuite struct {
 	suite.Suite
-	ctx context.Context
-	bus events.EventBus
 }
 
 func TestHitDiceResourceSuite(t *testing.T) {
 	suite.Run(t, new(HitDiceResourceTestSuite))
-}
-
-func (s *HitDiceResourceTestSuite) SetupTest() {
-	s.ctx = context.Background()
-	s.bus = events.NewEventBus()
-}
-
-func (s *HitDiceResourceTestSuite) SetupSubTest() {
-	s.bus = events.NewEventBus()
 }
 
 func (s *HitDiceResourceTestSuite) TestNewHitDiceResource() {
@@ -40,6 +27,7 @@ func (s *HitDiceResourceTestSuite) TestNewHitDiceResource() {
 		s.Equal(5, resource.Current())
 		s.Equal(string(HitDice), resource.ID())
 		s.Equal(coreResources.ResetLongRest, resource.ResetType)
+		s.Equal(combat.RefillHalfAtLeastOne, resource.Refill)
 	})
 
 	s.Run("recovers half on long rest (rounded down, min 1)", func() {
@@ -49,21 +37,13 @@ func (s *HitDiceResourceTestSuite) TestNewHitDiceResource() {
 			Level:       8,
 		})
 
-		err := resource.Apply(s.ctx, s.bus)
-		s.Require().NoError(err)
-
 		// Use all hit dice
-		err = resource.Use(8)
+		err := resource.Use(8)
 		s.Require().NoError(err)
 		s.Equal(0, resource.Current())
 
-		// Publish long rest event
-		rests := dnd5eEvents.RestTopic.On(s.bus)
-		err = rests.Publish(s.ctx, dnd5eEvents.RestEvent{
-			RestType:    coreResources.ResetLongRest,
-			CharacterID: "char-1",
-		})
-		s.Require().NoError(err)
+		// Tell the pool a long rest happened
+		resource.Rest(coreResources.ResetLongRest)
 
 		// Should recover half (4)
 		s.Equal(4, resource.Current(), "should recover half of maximum")
@@ -76,21 +56,13 @@ func (s *HitDiceResourceTestSuite) TestNewHitDiceResource() {
 			Level:       1,
 		})
 
-		err := resource.Apply(s.ctx, s.bus)
-		s.Require().NoError(err)
-
 		// Use the one hit die
-		err = resource.Use(1)
+		err := resource.Use(1)
 		s.Require().NoError(err)
 		s.Equal(0, resource.Current())
 
-		// Publish long rest event
-		rests := dnd5eEvents.RestTopic.On(s.bus)
-		err = rests.Publish(s.ctx, dnd5eEvents.RestEvent{
-			RestType:    coreResources.ResetLongRest,
-			CharacterID: "char-1",
-		})
-		s.Require().NoError(err)
+		// Tell the pool a long rest happened
+		resource.Rest(coreResources.ResetLongRest)
 
 		// Should recover 1 (minimum)
 		s.Equal(1, resource.Current(), "should recover minimum of 1")
@@ -103,21 +75,13 @@ func (s *HitDiceResourceTestSuite) TestNewHitDiceResource() {
 			Level:       5,
 		})
 
-		err := resource.Apply(s.ctx, s.bus)
-		s.Require().NoError(err)
-
 		// Use all hit dice
-		err = resource.Use(5)
+		err := resource.Use(5)
 		s.Require().NoError(err)
 		s.Equal(0, resource.Current())
 
-		// Publish long rest event
-		rests := dnd5eEvents.RestTopic.On(s.bus)
-		err = rests.Publish(s.ctx, dnd5eEvents.RestEvent{
-			RestType:    coreResources.ResetLongRest,
-			CharacterID: "char-1",
-		})
-		s.Require().NoError(err)
+		// Tell the pool a long rest happened
+		resource.Rest(coreResources.ResetLongRest)
 
 		// Should recover 2 (half of 5 rounded down)
 		s.Equal(2, resource.Current(), "should recover 2 for level 5")
@@ -129,21 +93,13 @@ func (s *HitDiceResourceTestSuite) TestNewHitDiceResource() {
 			Level:       4,
 		})
 
-		err := resource.Apply(s.ctx, s.bus)
-		s.Require().NoError(err)
-
 		// Use all hit dice
-		err = resource.Use(4)
+		err := resource.Use(4)
 		s.Require().NoError(err)
 		s.Equal(0, resource.Current())
 
-		// Publish short rest event
-		rests := dnd5eEvents.RestTopic.On(s.bus)
-		err = rests.Publish(s.ctx, dnd5eEvents.RestEvent{
-			RestType:    coreResources.ResetShortRest,
-			CharacterID: "char-1",
-		})
-		s.Require().NoError(err)
+		// Tell the pool a short rest happened
+		resource.Rest(coreResources.ResetShortRest)
 
 		// Should NOT recover - hit dice only recover on long rest
 		s.Equal(0, resource.Current(), "should not recover on short rest")
@@ -156,21 +112,13 @@ func (s *HitDiceResourceTestSuite) TestNewHitDiceResource() {
 			Level:       6,
 		})
 
-		err := resource.Apply(s.ctx, s.bus)
-		s.Require().NoError(err)
-
 		// Use only 2 hit dice (leaving 4)
-		err = resource.Use(2)
+		err := resource.Use(2)
 		s.Require().NoError(err)
 		s.Equal(4, resource.Current())
 
-		// Publish long rest event
-		rests := dnd5eEvents.RestTopic.On(s.bus)
-		err = rests.Publish(s.ctx, dnd5eEvents.RestEvent{
-			RestType:    coreResources.ResetLongRest,
-			CharacterID: "char-1",
-		})
-		s.Require().NoError(err)
+		// Tell the pool a long rest happened
+		resource.Rest(coreResources.ResetLongRest)
 
 		// 4 + 3 = 7, but max is 6, so should cap at 6
 		s.Equal(6, resource.Current(), "should not exceed maximum")
