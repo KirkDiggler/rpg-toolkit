@@ -306,3 +306,25 @@ func (s *EveryPoolFromARowTestSuite) TestALevelTwentyBarbarianHoldsNoRagePool() 
 	_, hasRage = loaded.GetResourceData()[resources.RageCharges]
 	s.False(hasRage, "a saved rage pool is not held at barbarian 20")
 }
+
+// Hit dice count every level whatever class took it. A load refuses a record
+// in two classes (R2.4), so the load's sizing is asked directly of a
+// character whose record holds one fighter level among five.
+func (s *EveryPoolFromARowTestSuite) TestLoadSizingCountsHitDiceByTheCharacterLevel() {
+	levels := syntheticLevels(classes.Wizard, 5)
+	levels[0].ClassID = classes.Fighter
+	char := &Character{
+		id:        "one-fighter-level-among-five",
+		classID:   classes.Fighter,
+		levels:    levels,
+		resources: make(map[coreResources.ResourceKey]*combat.RecoverableResource),
+	}
+	s.Require().Equal(1, char.ClassLevel(classes.Fighter))
+	s.Require().Equal(4, char.ClassLevel(classes.Wizard))
+
+	sizeRowPools(char)
+
+	hitDice := char.GetResource(resources.HitDice)
+	s.Require().NotNil(hitDice)
+	s.Equal(5, hitDice.Maximum(), "five levels, five hit dice")
+}
