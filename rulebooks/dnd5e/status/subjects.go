@@ -562,16 +562,24 @@ func wordSet[W comparable](words ...W) map[W]bool {
 	return out
 }
 
-// The turn's economy as a cost. An [Offer]'s Costs (an effects.Cost) may
-// name the reserved status TurnCost with the resources CostAction,
-// CostBonusAction, CostReaction and CostMovement: no creature holds a status
-// of that name; the courier prices that part through the sheet's action
-// economy and pays the rest with Held.Pay ([SplitCost]). [Game.Check]
-// accepts a cost on it without a declared status, and [NewGame] refuses a
-// status whose id is TurnCost.
+// The turn's economy and the payer's pools as a cost. An [Offer]'s Costs
+// (an effects.Cost) may name the reserved status TurnCost with the
+// resources CostAction, CostBonusAction, CostReaction and CostMovement, and
+// the reserved status PoolCost with resource keys of pools on the payer's
+// sheet (warding_flare): no creature holds a status of either name; the
+// courier prices both parts through the payer's sheet and pays the rest
+// with Held.Pay ([SplitCost]). [Game.Check] accepts a cost on either
+// without a declared status, and refuses a pool cost that is not a whole
+// number above zero; it cannot know the payer's sheet, so it does not check
+// a pool's name. A status whose id is TurnCost or PoolCost is refused
+// wherever an id is taken ([NewGame], [Game.WithShapes], a world's list,
+// [CompileStatus]).
 const (
 	// TurnCost is the reserved name of the turn's economy in a cost.
 	TurnCost = "turn"
+	// PoolCost is the reserved name of the payer's pools in a cost: under
+	// it, each entry is a resource key on the payer's sheet and how many.
+	PoolCost = "pool"
 	// CostAction is the action, under TurnCost.
 	CostAction = "action"
 	// CostBonusAction is the bonus action, under TurnCost.
@@ -618,9 +626,10 @@ const (
 	// lasts (spell_lasting's, the spell's time with one minute ten rounds):
 	// its [Count]'s RoundsFrom reads it. Only the giving supplies it.
 	NumberRounds = "rounds"
-	// NumberUses is how many uses a feature's status holds, given with it
-	// (warding flare's and wrath of the storm's Wisdom modifier, at least
-	// 1): its "uses" resource is sized by it at [Game.Give].
+	// NumberUses is how many uses a status holds, given with it: a
+	// resource sized {From: NumberUses} is sized by it at [Game.Give]. No
+	// rulebook status reads it: the cleric's reaction uses are pools on the
+	// sheet a cost names ([PoolCost]).
 	NumberUses = "uses"
 	// NumberSaveDC is the holder's current spell save DC (8 + proficiency
 	// bonus + spellcasting modifier), which the courier puts on every

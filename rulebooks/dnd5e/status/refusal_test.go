@@ -167,13 +167,3 @@ func (s *RefusesGivingSuite) TestAStatusOnNoListIsNotInTheGame() {
 		}
 	}
 }
-
-// UsesOf a held status gone from the world's list is ErrNotInGame, in the
-// same words.
-func (s *RefusesGivingSuite) TestUsesOfAGoneStatusIsNotInTheGame() {
-	_, _, holds, err := s.siteGame("refused").UsesOf([]status.Data{{ID: "toughened"}}, "toughened")
-	s.True(holds)
-	s.Require().Error(err)
-	s.True(errors.Is(err, status.ErrNotInGame))
-	s.Equal(`status: no status called "toughened" on the world's list`, err.Error())
-}

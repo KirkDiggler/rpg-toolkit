@@ -282,12 +282,14 @@ func readAuthored(in *CompileInput) (*compiler, int, error) {
 
 // reserved refuses an author's status id that a game keeps for its own
 // statuses: a rulebook status's id ([Rulebook]; concentrating among them),
-// a group's status ([GroupPrefix]), a kept record ([KeptSuffix]) and the
-// turn's economy ([TurnCost]).
+// a group's status ([GroupPrefix]), a kept record ([KeptSuffix]), the
+// turn's economy ([TurnCost]) and the payer's pools ([PoolCost]).
 func reserved(id string) error {
 	switch {
 	case id == TurnCost:
 		return refuse("", "the id %q is the turn's economy (%q); choose another id", id, TurnCost)
+	case id == PoolCost:
+		return refuse("", "the id %q is the payer's pools in a cost (%q); choose another id", id, PoolCost)
 	case strings.HasPrefix(id, GroupPrefix):
 		return refuse("", "the id %q starts with %q, which names the status a keeper holds for a group (one_at_a_time); choose an id that does not", id, GroupPrefix)
 	case strings.HasSuffix(id, KeptSuffix):

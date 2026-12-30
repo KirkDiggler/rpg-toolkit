@@ -846,8 +846,9 @@ func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
 // resizeClassResources brings this character's class pools to what its new
 // level grants and reports every maximum that moved.
 //
-// Every class pool comes from a row ([classes.GetPoolsForLevel]): rage,
-// Second Wind, Action Surge, Bardic Inspiration, ki and hit dice. Each is
+// Every class pool comes from a row of the class or of the sheet's subclass
+// ([classes.GetPoolsForClassAndSubclass]): rage, Second Wind, Action Surge,
+// Bardic Inspiration, ki, hit dice and a cleric domain's reaction uses. Each is
 // replaced by the freshly built one (buildClassResources), full at its new
 // size, its size resolved from the named numbers at the new class level,
 // the new character level and the character's ability modifiers, its refill
@@ -871,7 +872,7 @@ func (c *Character) resizeClassResources(
 	built := buildClassResources(c, classID, classLevel, characterLevel)
 
 	fromRow := make(map[coreResources.ResourceKey]bool)
-	for _, pool := range classes.GetPoolsForLevel(classID, classLevel) {
+	for _, pool := range classes.GetPoolsForClassAndSubclass(classID, c.subclassID, classLevel) {
 		fromRow[pool.Key] = true
 		if _, held := built[pool.Key]; held {
 			continue

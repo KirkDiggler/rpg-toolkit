@@ -131,14 +131,14 @@ func (s *DraftStatusesSuite) TestEveryCharacterHoldsTheOpportunityAttack() {
 	}
 }
 
-func (s *DraftStatusesSuite) TestALightClericHoldsWardingFlareWithItsUses() {
-	// Human adds one to every score: 15 → 16 (+3), 7 → 8 (-1, at least one).
-	for wisdom, uses := range map[int]int{15: 3, 7: 1} {
+func (s *DraftStatusesSuite) TestALightClericHoldsWardingFlareWithNoCount() {
+	for _, wisdom := range []int{15, 7} {
 		char := s.finalize(s.cleric(classes.LightDomain, wisdom))
 
 		flare := s.held(char, "warding_flare")
-		s.Equal(map[string]any{"uses": uses, status.FromHole: "ref:dnd5e:features:warding_flare"}, flare.With, "wisdom %d", wisdom)
-		s.Equal(map[string]int{"uses": uses}, flare.Have, "the pool starts full")
+		s.Equal(map[string]any{status.FromHole: "ref:dnd5e:features:warding_flare"}, flare.With,
+			"wisdom %d: given with nothing but what it came from; the uses are the sheet's pool", wisdom)
+		s.Empty(flare.Have, "the status holds no count")
 		s.NotContains(s.ids(char), "wrath_of_the_storm")
 	}
 }
@@ -147,7 +147,8 @@ func (s *DraftStatusesSuite) TestATempestClericHoldsWrathWithoutASaveDC() {
 	char := s.finalize(s.cleric(classes.TempestDomain, 15))
 
 	wrath := s.held(char, "wrath_of_the_storm")
-	s.Equal(map[string]any{"uses": 3, status.FromHole: "ref:dnd5e:features:wrath_of_the_storm"}, wrath.With, "uses only: the save DC is the holder's own, read from the event")
+	s.Equal(map[string]any{status.FromHole: "ref:dnd5e:features:wrath_of_the_storm"}, wrath.With,
+		"no uses and no save DC: the uses are the sheet's pool, the DC the holder's own, read from the event")
 	s.NotContains(s.ids(char), "warding_flare")
 }
 

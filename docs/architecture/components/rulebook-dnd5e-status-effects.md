@@ -114,6 +114,40 @@ Every status's ref is `refs.Statuses`, `dnd5e:statuses:<id>`, the same ref
 
 </details>
 
+## What an offer costs
+
+An offer's cost (`effects.Cost`) names who pays what under an outer key.
+Two outer keys are reserved and are no status: `status.TurnCost` (`turn`),
+the turn's action, bonus action, reaction or movement, and
+`status.PoolCost` (`pool`), pools on the payer's sheet by resource key and
+how many. Every other outer key is a held status whose resource pays.
+`status.SplitCost` returns the three parts apart: the turn, the payer's
+pools, and what held statuses pay. `Game.Check` accepts a `pool` cost with
+no status and any key, since it cannot know the payer's sheet, and refuses
+an amount that is not a whole number above zero. `turn` and `pool` are
+refused as a status id wherever an id is taken: the rulebook's list, a
+world's list, `Game.WithShapes` and `CompileStatus`. Pricing the payer's
+part on its sheet is `rulebooks/dnd5e/resolution`'s.
+
+The cleric's Warding Flare and Wrath of the Storm are statuses that hold no
+count: each offer costs the turn's reaction and one of the payer's
+`warding_flare` or `wrath_of_the_storm` pool, which the cleric's domain row
+brings the sheet (the character component page, "Every class pool comes
+from a row").
+
+<details><summary>Proof: 6 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| `SplitCost` returns the turn's part, the payer's pools and the held part apart. | `TestCourierSuite/TestPoolCosts`; `TestCourierSuite/TestTurnCosts` |
+| The check accepts a `pool` cost naming any key with no status, and refuses 0 and -1. | `TestCourierSuite/TestPoolCosts` |
+| `pool` is refused as a status id on the rulebook's list, a world's list, by `WithShapes` and by `CompileStatus`, as `turn` is. | `TestCourierSuite/TestNewGameRefusesIDs`; `TestCourierSuite/TestWithShapesRefusesTheCostsReservedNames`; `TestCompileStatusWordsSuite/TestReservedIDsAreRefused` |
+| Warding Flare and Wrath of the Storm hold no resources, fill and drain nothing, and a long rest changes nothing they hold. | `TestClericPortSuite/TestTheStatusesHoldNoCount` |
+| Each of their offers costs the turn's reaction and one of the payer's pool of the feature's key, and nothing held. | `TestClericPortSuite/TestWardingFlareSpendsAUseAndTheReaction`; `TestClericPortSuite/TestWrathSpendsAUseAndTheReaction` |
+| A Light or Tempest cleric made through the draft holds its status given with nothing but what it came from, holding no resources. | `TestClericPoolsSuite/TestTheHeldStatusCarriesNoCount` |
+
+</details>
+
 ## The courier's side
 
 `rulebooks/dnd5e/resolution` carries these statuses: its courier holds

@@ -106,7 +106,8 @@ function of draft data.
 
 ## Every class pool comes from a row
 
-A class row (`classes.Grant`) brings pools as it brings statuses:
+A class row (`classes.Grant`) brings pools as it brings statuses, and a
+subclass row brings them the same way:
 `Grant.Pools` holds a `classes.PoolRef` per pool, written in the engine's
 words (`mechanics/effects/pools`): its key, its `Size` (a `pools.Amount`)
 and its `Refills`, one `pools.Refill` per event that fills it. A size is a
@@ -135,12 +136,18 @@ The rows:
 | Bard | `inspiration` | 1 | `charisma_modifier_at_least_1` | long rest: all |
 | Monk | `ki` | 2 | `monk_level` | short rest: all; long rest: all |
 | every class | `hit_dice` | 1 | `character_level` | long rest: `half_hit_dice` |
+| Cleric, Light domain | `warding_flare` | subclass row 1 | `wisdom_modifier_at_least_1` | long rest: all |
+| Cleric, Tempest domain | `wrath_of_the_storm` | subclass row 1 | `wisdom_modifier_at_least_1` | long rest: all |
 
 Hit dice are written once, in `classes`, as the pool every class brings at
-level 1, not on each class's rows. `classes.GetPoolsForLevel` gives the pools
-a class level holds, one per key, each with its own copy of its lines: the
-every-class pools, then the class's rows up to that level in level order, a
-later row that says a key again being the pool. A size that answers zero
+level 1, not on each class's rows. `classes.GetPoolsForClassAndSubclass`
+gives the pools a class level and subclass hold, one per key, each with its
+own copy of its lines: the every-class pools, then the class's rows and the
+subclass's rows (`classes.GetSubclassGrants`) up to that level in level
+order, a class row before a subclass row of the same level, a later row that
+says a key again being the pool. A subclass brings its pools only to its own
+class (`classes.Data.Subclasses`). `classes.GetPoolsForLevel` is its class
+half: the same answer with no subclass. A size that answers zero
 means the character holds no such pool: barbarian 20 says rage with 0,
 because rage is unlimited there. Each key is spelled on the row because
 `resources` imports `classes`; it is the same key as the `resources`
@@ -150,7 +157,8 @@ The sheet holds its pools as one `pools.Pool` keyed by resource key
 (`Character.resources`) and names none of them:
 
 - `buildClassResources` (`character/draft.go`) builds every pool
-  `GetPoolsForLevel` gives as a `pools.Resource`, full at its size resolved
+  `GetPoolsForClassAndSubclass` gives for the class and the sheet's subclass
+  as a `pools.Resource`, full at its size resolved
   from the named numbers at that class level and character level
   (`numbersAt`), its lines copied from the row, so a held pool never has
   `From` set; a pool whose size answers zero is not built. Spell slots are
@@ -183,7 +191,14 @@ size, and whether it is held) and hands none out; a feature spends one by key
 through `Character.UseResource`, which drains exactly the amount through
 `pools.Pool.Apply` or takes nothing.
 
-<details><summary>Proof: 33 claims</summary>
+A subclass's pool needs no case in `character`: the sheet's subclass is set
+before its pools are built at creation, at a level and at a load, and each
+of the three asks with it. The cleric's domain reactions (Warding Flare,
+Wrath of the Storm) are such pools; the statuses the cleric holds for them
+hold no count, and their offers' cost names the pool on the payer
+(`status.PoolCost`).
+
+<details><summary>Proof: 41 claims</summary>
 
 | Claim | Test |
 |---|---|
@@ -195,8 +210,11 @@ through `Character.UseResource`, which drains exactly the amount through
 | Every class brings hit dice at level 1, sized by `character_level`, with one line, a long rest fills `half_hit_dice` | `TestPoolRefSuite/TestEveryClassBringsHitDiceAtLevelOne` |
 | A key four rows say is held once, at the latest row's size | `TestPoolRefSuite/TestALaterRowSaysThePoolAgain` |
 | A pool `GetPoolsForLevel` returns shares no lines with the rulebook | `TestPoolRefSuite/TestAReturnedPoolSharesNoLinesWithTheRulebook` |
-| No pools below level 1 or for an unknown class | `TestPoolRefSuite/TestNoPoolsBeforeLevelOneOrForAnUnknownClass` |
-| Every granted pool has a key, a size that is a number or a named number and not all, a size when a key is first said, at least one line, lines `pools.Pool.Check` accepts, and lines only on the two rest words | `TestPoolRefSuite/TestEveryGrantedPoolIsWellFormed`, `TestPoolRefSuite/TestTheWellFormedCheckRefusesWhatItNames` |
+| No pools below level 1 or for an unknown class | `TestPoolRefSuite/TestNoPoolsBeforeLevelOneOrForAnUnknownClass`, `TestSubclassPoolSuite/TestNoPoolsBeforeLevelOneOrForAnUnknownClass` |
+| The Light domain brings `warding_flare` and the Tempest domain `wrath_of_the_storm` at cleric 1, 5 and 20, each sized by `wisdom_modifier_at_least_1` with one line, a long rest fills all; neither brings the other's and the Life domain brings neither | `TestSubclassPoolSuite/TestTheLightAndTempestDomainsBringTheirReactionsUses` |
+| The class's pools come with the subclass's; `GetPoolsForLevel` names no subclass pool; a subclass with no pools, or none, adds none | `TestSubclassPoolSuite/TestTheClassPoolsComeWithTheSubclassPools` |
+| A Light domain named beside a fighter brings it nothing | `TestSubclassPoolSuite/TestASubclassOfAnotherClassBringsNothing` |
+| Every granted pool, a class row's or a subclass row's, has a key, a size that is a number or a named number and not all, a size when a key is first said, at least one line, lines `pools.Pool.Check` accepts, and lines only on the two rest words | `TestPoolRefSuite/TestEveryGrantedPoolIsWellFormed`, `TestPoolRefSuite/TestTheWellFormedCheckRefusesWhatItNames` |
 | Every named number a row writes, as a size or a fill, is one `classes.Numbers` answers | `TestNumbersSuite/TestEveryNameARowWritesIsAnswered`, `TestNumbersSuite/TestTheWalkRefusesAnUnansweredName` |
 | Each class's level number is that class's level, 0 when not taken | `TestNumbersSuite/TestEveryClassHasItsLevel` |
 | `character_level` is the character level; `half_hit_dice` is 1, 1, 1, 2, 2, 10 at levels 1, 2, 3, 4, 5, 20 | `TestNumbersSuite/TestCharacterLevelAndHalfHitDice` |
@@ -217,6 +235,11 @@ through `Character.UseResource`, which drains exactly the amount through
 | A load sizes ki from the row, not the save | `TestRowPoolSuite/TestLoadSizesARowsPoolFromItsRow` |
 | `LoadFromData` sizes ki the same way, and adds it full when it drops a malformed saved ki | `TestRowPoolSuite/TestLenientLoadSizesARowsPoolFromItsRow` |
 | An unseeded monk's ki from creation through spend, short rest, reload and status view | `TestRowPoolSuite/TestAMonksKiFromCreationToRest` |
+| A Light cleric made through the draft holds `warding_flare` and a Tempest cleric `wrath_of_the_storm` at 3 with Wisdom 16 and 1 with Wisdom 8, full, with one line, a long rest fills all; neither holds the other's | `TestClericPoolsSuite/TestAReactionDomainClericHoldsItsPoolFull` |
+| A Life or War cleric holds neither | `TestClericPoolsSuite/TestAClericOfAnotherDomainHoldsNeither` |
+| Spent to 0, a short rest leaves the cleric's pool at 0 and a long rest fills it | `TestClericPoolsSuite/TestAShortRestLeavesItSpentAndALongRestFillsIt` |
+| A save and a load keep a spent use; loaded with Wisdom 18 the pool is 4, keeping what was left | `TestClericPoolsSuite/TestASaveAndALoadKeepTheSpentCountAndReadTheSize` |
+| A cleric at level 2 meets its pool full | `TestClericPoolsSuite/TestALevelUpMeetsItFull` |
 | A save with `reset_type` on its resources loads; ki saved as long rest still fills on a short rest, hit dice saved as short rest do not, a key no row gives fills on neither rest, and the sheet saves no `reset_type` | `TestClassPoolIsTheEnginePoolSuite/TestASavedResetTypeDecidesNothing` |
 | A read tells a held pool, an empty one and a missing one apart | `TestCharacterResourceSuite/TestResourceStatusReadsAHeldPool`, `TestCharacterResourceSuite/TestResourceStatusTellsAMissingPoolFromAnEmptyOne` |
 | A spend drains exactly the amount and marks the sheet, or takes nothing: more than is left, a negative amount, a key not held | `TestCharacterResourceSuite/TestUseResourceDrainsExactlyOrNothing` |
@@ -255,7 +278,7 @@ event.
 | The same after `ToData` and `Load` | `TestPoolFillsByItsLinesSuite/TestALoadedCharacterGetsHalfItsHitDiceBack` |
 | The same after `LoadFromData` | `TestPoolFillsByItsLinesSuite/TestALenientlyLoadedCharacterGetsHalfItsHitDiceBack` |
 | A row's lines reach its pool: a line on `half_hit_dice` fills 2 of 5 at character level 5; the monk's ki carries both rest lines | `TestPoolFillsByItsLinesSuite/TestARowsRefillReachesItsPool` |
-| A raw `RestEvent` refills no pool on a loaded sheet; `LongRest` does | `SheetKeeperTestSuite/TestCharacterResourcesRecoverOnlyThroughCharacterRest` |
+| A raw `RestEvent` refills no pool on a loaded sheet; `LongRest` does | `TestSheetKeeperSuite/TestCharacterResourcesRecoverOnlyThroughCharacterRest` |
 | A pool that rose during a short rest with no short rest line is not reported as refilled | `TestAPoolThatRoseForAnotherReasonIsNotARefill`, `TestAFeatureReportedPoolWithNoShortRestLineIsNotRefilled` |
 
 </details>
@@ -267,8 +290,8 @@ pool only when the rulebook gives it to the character. It asks the place
 that builds the pools: `poolsTheRulebookGives` (`character/status_view.go`)
 calls `buildClassResources` for each class in the character's level record,
 at the character's level in that class and its character level, and takes
-the keys it builds. So the allowed pools are the rows' pools at that class
-level with a size above zero (hit dice for every class) and the spell slot
+the keys it builds. So the allowed pools are the rows' pools (the class's and
+the sheet's subclass's) at that class level with a size above zero (hit dice for every class) and the spell slot
 pools the class's table gives at that level. `status_view.go` holds no list
 of pool keys per class: a class whose pools come from its rows and its spell
 table needs no entry there.
@@ -295,7 +318,8 @@ class's features that report a pool still need a row there.
 | A wizard's sheet carrying a key the rulebook gives nobody is refused, the error naming the key and wizard, with no output | `character.TestASheetCarryingAnUnknownKeyIsRefused` |
 | A level 1 monk's sheet carrying ki is refused, with no output | `character.TestALevelOneMonkCarryingKiIsRefused` |
 | A level 1 bard's sheet carrying 2nd-level slots is refused, with no output | `character.TestABardCarryingSecondLevelSlotsAtLevelOneIsRefused` |
-| Each feature that reports a pool names a pool its class's rows bring by level 2 | `character.TestEveryFeatureWithAPoolNamesAPoolItsClassesRowsBring` |
+| Each of the nine features that reports a pool names a pool its class's rows, or its subclass's (the Light and Tempest domains'), bring by level 2 | `character.TestEveryFeatureWithAPoolNamesAPoolItsClassesRowsBring` |
+| A Light or Tempest cleric's view names its pool once, 2 of 3 after a use, with its display name, before and after a load | `TestClericPoolsSuite/TestTheStatusViewNamesThePoolOnce` |
 
 ## Validation
 

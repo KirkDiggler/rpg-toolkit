@@ -15,12 +15,12 @@ package status_test
 // | … "out of range" (31 feet) | ported: TestWardingFlareReachesThirtyFeet (FacetWithin30ft, which the courier supplies) |
 // | … "fog" | ported: TestWardingFlareNeedsToSeeTheAttacker |
 // | … "unknown sight" | ported: TestWardingFlareNeedsToSeeTheAttacker (Depends, nothing offered) |
-// | (no old test) the uses sized by the Wisdom modifier, at least 1 | ported: TestTheUsesAreGiven (the giving's "uses") |
-// | … "exhausted" (no uses) | ported: TestWardingFlareSpendsAUseAndTheReaction (Pay is short, so the courier does not ask) |
+// | (no old test) the uses sized by the Wisdom modifier, at least 1 | character: the Light and Tempest domain rows bring the pool (classes.GetPoolsForClassAndSubclass); the status holds no count: TestTheStatusesHoldNoCount |
+// | … "exhausted" (no uses) | courier: the cost names the payer's pool (TestWardingFlareSpendsAUseAndTheReaction); the courier prices it through the sheet and does not ask a payer who cannot pay |
 // | … "incapacitated" | courier: the reaction is priced by the courier, which asks Can (CanAct) and does not ask a holder who cannot act; the old down and CanReact checks go the same way |
 // | … "another target" | courier: Attacked is fired only at the target's statuses |
 // | … "offering does not apply or spend the reaction" | ported: TestWardingFlareOffersBeforeTheRoll (the offer is no Mode, and Ask/Fire spend nothing) |
-// | … ResourceKey and Disadvantage.SourceRef on the offer | ported in part: TestWardingFlareSpendsAUseAndTheReaction (the cost names the feature's own uses); the source the courier shows is the offering status (Pause offer from Title/Detail) |
+// | … ResourceKey and Disadvantage.SourceRef on the offer | ported in part: TestWardingFlareSpendsAUseAndTheReaction (the cost names the feature's pool on the payer); the source the courier shows is the offering status (Pause offer from Title/Detail) |
 // | … Apply twice refused | ported: TestGivenAgainChangesNothing (Again Ignore) |
 // | … Remove revokes the offer | ported: TestRemovingItRevokesTheOffers |
 // | … Activate refused | machinery: a status has no standalone activation; it acts only on the events it hears |
@@ -31,13 +31,11 @@ package status_test
 // | (no old test) the DC 8 + proficiency + Wisdom, Dexterity save, half on success | ported: TestWrathAsksTheAttackerToSave (the save at the given DC) and TestWrathDeals2d8HalfOnASave |
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
-	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -65,9 +63,10 @@ func (s *ClericPortSuite) SetupTest() {
 	s.game = g
 }
 
-// clericCost is what each offer costs: the reaction and one use.
-func clericCost(id string) effects.Cost {
-	return effects.Cost{status.TurnCost: {status.CostReaction: 1}, id: {"uses": 1}}
+// clericCost is what each offer costs: the reaction and one of the
+// payer's pool called key.
+func clericCost(key string) effects.Cost {
+	return effects.Cost{status.TurnCost: {status.CostReaction: 1}, status.PoolCost: {key: 1}}
 }
 
 // clericChoice is the answer to the offer for, fired back.
@@ -96,48 +95,43 @@ var (
 		Label: "Thunder", Says: "Deal 2d8 thunder damage to the attacker. It makes a Dexterity saving throw and takes half damage on a success."}
 )
 
-// clericWith is with and one use, as the feature gives it to a cleric
-// with Wisdom +1 or less.
-func clericWith(with map[string]any) map[string]any {
-	out := map[string]any{status.NumberUses: 1}
-	for k, v := range with {
-		out[k] = v
-	}
-	return out
+func (s *ClericPortSuite) give(id string) status.Held {
+	return status.Held{given(s.T(), s.game, id, nil)}
 }
 
-func (s *ClericPortSuite) give(id string, with map[string]any) status.Held {
-	return status.Held{given(s.T(), s.game, id, clericWith(with))}
-}
-
-// The uses are the number given with the status: the Wisdom modifier, at
-// least 1, worked out by the feature. A giving without it is refused.
-func (s *ClericPortSuite) TestTheUsesAreGiven() {
+// The uses are not the status's: they are a pool the domain's row brings
+// the cleric's sheet. Each status is given with nothing, holds no
+// resources, and nothing it does fills a count.
+func (s *ClericPortSuite) TestTheStatusesHoldNoCount() {
 	for _, id := range []string{clericFlare, clericWrath} {
-		cleric := status.Held{given(s.T(), s.game, id, map[string]any{status.NumberUses: 3})}
-		s.Equal(pools.Resource{Max: 3, Have: 3}, cleric[0].Resources["uses"], id)
-		_, err := s.game.Give(&status.GiveInput{ID: id, With: map[string]any{}})
-		s.EqualError(err, id+`: resource "uses" is sized by "uses", and nothing whole was given for it`)
+		cleric := s.give(id)
+		s.Empty(cleric[0].Resources, id)
+		for _, e := range cleric[0].Effects {
+			s.Empty(e.Fill, "%s, effect %q fills nothing", id, e.Name)
+			s.Empty(e.Drain, "%s, effect %q drains nothing", id, e.Name)
+		}
+		_, rested, gone := cleric.Hear(event(status.LongRest, nil))
+		s.Empty(gone, id)
+		s.Equal(cleric, rested, "%s: a long rest changes nothing the status holds", id)
 	}
 }
 
 func (s *ClericPortSuite) TestTheSetIsSound() {
 	s.Empty(s.game.Check())
-	flare := given(s.T(), s.game, clericFlare, clericWith(nil))
+	flare := given(s.T(), s.game, clericFlare, nil)
 	s.Equal("Warding Flare", flare.Title)
 	s.Equal("As a reaction, spend a use to impose disadvantage on an attack roll against you from a creature you can see within 30 feet.", flare.Detail)
-	wrath := given(s.T(), s.game, clericWrath, clericWith(nil))
+	wrath := given(s.T(), s.game, clericWrath, nil)
 	s.Equal("Wrath of the Storm", wrath.Title)
 	s.Equal("As a reaction when a creature you can see within 5 feet hits you, spend a use to deal 2d8 lightning or thunder damage to it. It makes a Dexterity saving throw and takes half damage on a success.", wrath.Detail)
 }
 
 func (s *ClericPortSuite) TestWardingFlareOffersBeforeTheRoll() {
-	cleric := s.give(clericFlare, nil)
+	cleric := s.give(clericFlare)
 	dos, cleric, gone := cleric.Hear(clericAttacked(status.Yes))
 	s.Equal([]status.Do{clericFlareOffer}, dos, "offered, before the roll")
 	s.Empty(status.Of[status.Mode](dos), "offering imposes nothing")
 	s.Empty(gone)
-	s.Equal(1, cleric[0].Resources["uses"].Have, "offering spends nothing")
 
 	s.Empty(asked(cleric, clericChoice(clericFlareFor, status.No)), "a no imposes nothing")
 	s.Equal([]status.Do{status.Mode{Toward: status.ModeDisadvantage}}, asked(cleric, clericChoice(clericFlareFor, status.Yes)),
@@ -150,14 +144,14 @@ func (s *ClericPortSuite) TestWardingFlareOffersBeforeTheRoll() {
 // a ward may still stop the attack and the reaction would be spent on
 // nothing.
 func (s *ClericPortSuite) TestWardingFlareWaitsForTheAttackToProceed() {
-	cleric := s.give(clericFlare, nil)
+	cleric := s.give(clericFlare)
 	seen := facts{status.FacetSeen: status.Yes, status.FacetWithin30ft: status.Yes, status.FacetReach: status.Melee}
 	s.Empty(asked(cleric, event(status.Attacked, seen)), "attacked: a ward may still stop it")
 	s.Equal([]status.Do{clericFlareOffer}, asked(cleric, event(status.AttackProceeds, seen)))
 }
 
 func (s *ClericPortSuite) TestWardingFlareNeedsToSeeTheAttacker() {
-	cleric := s.give(clericFlare, nil)
+	cleric := s.give(clericFlare)
 	s.Empty(asked(cleric, clericAttacked(status.No)), "fog: not offered")
 	s.Equal(effects.DoesNotApply, cleric.Ask(clericAttacked(status.No))[0].State)
 
@@ -171,7 +165,7 @@ func (s *ClericPortSuite) TestWardingFlareNeedsToSeeTheAttacker() {
 // "Within 30 feet" is FacetWithin30ft: a seen attacker at range within it
 // is offered, one beyond it is not, and an unknown distance offers nothing.
 func (s *ClericPortSuite) TestWardingFlareReachesThirtyFeet() {
-	cleric := s.give(clericFlare, nil)
+	cleric := s.give(clericFlare)
 	at := func(within30 effects.Value) effects.Event {
 		f := facts{status.FacetSeen: status.Yes, status.FacetWithin5ft: status.No, status.FacetReach: status.Ranged}
 		if within30 != "" {
@@ -186,50 +180,31 @@ func (s *ClericPortSuite) TestWardingFlareReachesThirtyFeet() {
 }
 
 func (s *ClericPortSuite) TestWardingFlareSpendsAUseAndTheReaction() {
-	cleric := s.give(clericFlare, nil)
-	turn, held := status.SplitCost(clericFlareOffer.Costs)
+	turn, payer, held := status.SplitCost(clericFlareOffer.Costs)
 	s.Equal(map[string]int{status.CostReaction: 1}, turn, "the courier prices the reaction through the sheet")
-	s.Equal(effects.Cost{clericFlare: {"uses": 1}}, held, "and a use of its own")
-
-	_, cleric, gone, err := cleric.Pay(held)
-	s.Require().NoError(err)
-	s.Empty(gone, "no uses left does not end the feature")
-	s.Equal(0, cleric[0].Resources["uses"].Have)
-
-	s.Equal([]status.Do{clericFlareOffer}, asked(cleric, clericAttacked(status.Yes)), "the offer stands")
-	_, _, _, err = cleric.Pay(held)
-	var short *pools.Short
-	s.True(errors.As(err, &short), "exhausted: it cannot be paid, so the courier does not ask")
-
-	_, cleric, gone = cleric.Hear(event(status.ShortRest, nil))
-	s.Empty(gone)
-	s.Equal(0, cleric[0].Resources["uses"].Have, "a short rest refills nothing")
-	_, cleric, gone = cleric.Hear(event(status.LongRest, nil))
-	s.Empty(gone)
-	s.Equal(1, cleric[0].Resources["uses"].Have, "a long rest refills the uses")
+	s.Equal(map[string]int{clericFlare: 1}, payer, "and one of the payer's warding_flare pool")
+	s.Empty(held, "nothing is taken from a held status")
 }
 
 func (s *ClericPortSuite) TestGivenAgainChangesNothing() {
 	for _, id := range []string{clericFlare, clericWrath} {
-		cleric := s.give(id, nil)
-		_, cleric, _, err := cleric.Pay(effects.Cost{id: {"uses": 1}})
-		s.Require().NoError(err)
-		_, after, gone := took(s.T(), cleric, given(s.T(), s.game, id, clericWith(nil)))
+		cleric := s.give(id)
+		_, after, gone := took(s.T(), cleric, given(s.T(), s.game, id, nil))
 		s.Empty(gone, id)
 		s.Equal([]string{id}, heldNames(after), id)
-		s.Equal(0, after[0].Resources["uses"].Have, "%s: giving it again does not refill the uses", id)
+		s.Equal(cleric, after, "%s: giving it again changes nothing", id)
 	}
 }
 
 func (s *ClericPortSuite) TestRemovingItRevokesTheOffers() {
 	for id, e := range map[string]effects.Event{clericFlare: clericAttacked(status.Yes), clericWrath: clericHit(status.Yes, status.Yes)} {
-		_, after := s.give(id, nil).End(func(st status.Status) bool { return st.Name == id })
+		_, after := s.give(id).End(func(st status.Status) bool { return st.Name == id })
 		s.Empty(asked(after, e), id)
 	}
 }
 
 func (s *ClericPortSuite) TestWrathNeedsToSeeTheAttackerWithin5Feet() {
-	cleric := s.give(clericWrath, nil)
+	cleric := s.give(clericWrath)
 	s.Equal([]status.Do{clericLightningOffer, clericThunderOffer}, asked(cleric, clericHit(status.Yes, status.Yes)),
 		"visible: offered, one offer per damage type")
 	s.Empty(asked(cleric, clericHit(status.No, status.Yes)), "hidden by fog")
@@ -244,20 +219,15 @@ func (s *ClericPortSuite) TestWrathNeedsToSeeTheAttackerWithin5Feet() {
 
 func (s *ClericPortSuite) TestWrathSpendsAUseAndTheReaction() {
 	for _, offer := range []status.Offer{clericLightningOffer, clericThunderOffer} {
-		turn, held := status.SplitCost(offer.Costs)
-		s.Equal(map[string]int{status.CostReaction: 1}, turn, "a reaction only")
-		s.Equal(effects.Cost{clericWrath: {"uses": 1}}, held, "from the wrath pool")
+		turn, payer, held := status.SplitCost(offer.Costs)
+		s.Equal(map[string]int{status.CostReaction: 1}, turn, "the turn's reaction")
+		s.Equal(map[string]int{clericWrath: 1}, payer, "and one of the payer's wrath_of_the_storm pool")
+		s.Empty(held, "nothing is taken from a held status")
 	}
-	cleric := s.give(clericWrath, nil)
-	_, cleric, gone, err := cleric.Pay(effects.Cost{clericWrath: {"uses": 1}})
-	s.Require().NoError(err)
-	s.Empty(gone)
-	_, cleric, _ = cleric.Hear(event(status.LongRest, nil))
-	s.Equal(1, cleric[0].Resources["uses"].Have, "a long rest refills")
 }
 
 func (s *ClericPortSuite) TestWrathAsksTheAttackerToSave() {
-	cleric := s.give(clericWrath, nil)
+	cleric := s.give(clericWrath)
 	for forWhat, want := range map[effects.Value]effects.Value{clericLightning: clericLightning, clericThunder: clericThunder} {
 		dos := asked(cleric, clericChoice(forWhat, status.Yes))
 		filled, err := status.FillFor(cleric[0], dos, map[string]int{"wis_mod": 2, status.NumberSaveDC: 13})
@@ -275,7 +245,7 @@ func (s *ClericPortSuite) TestWrathAsksTheAttackerToSave() {
 // 2d8 of the chosen type to the saver: whole on a failed save, half on a
 // passed one. The courier rolls the dice.
 func (s *ClericPortSuite) TestWrathDeals2d8HalfOnASave() {
-	cleric := s.give(clericWrath, nil)
+	cleric := s.give(clericWrath)
 	for forWhat, kind := range map[effects.Value]effects.Value{clericLightning: status.Lightning, clericThunder: status.Thunder} {
 		for save, half := range map[effects.Value]bool{status.Failed: false, status.Passed: true} {
 			dos := asked(cleric, event(status.SaveResult, facts{status.FacetFor: forWhat, status.FacetSave: save}))

@@ -204,6 +204,7 @@ func (s *CompileStatusWordsSuite) TestReservedIDsAreRefused() {
 		"song" + status.KeptSuffix:   `the id "song-kept" ends with "-kept", which names the record a giver keeps (kept_by: giver); choose an id that does not`,
 		"pit" + status.TouchedSuffix: `the id "pit-touched" ends with "-touched", which names the marker a place gives whoever is in it (occupants); choose an id that does not`,
 		status.TurnCost:              `the id "turn" is the turn's economy ("turn"); choose another id`,
+		status.PoolCost:              `the id "pool" is the payer's pools in a cost ("pool"); choose another id`,
 	} {
 		_, err := status.CompileStatus(&status.CompileInput{ID: id, Status: doc})
 		var refusal *status.Refusal

@@ -51,6 +51,10 @@ func (s *CourierSuite) TestNewGameRefusesIDs() {
 			`status: "turn" is the turn's economy, not a status`},
 		{"a world status called turn", &status.GameInput{World: map[string]json.RawMessage{"turn": json.RawMessage(`{"name": "Turn"}`)}},
 			`status: world status "turn" has a name the rules reserve`},
+		{"a rulebook status called pool", &status.GameInput{Rulebook: []status.Status{{Name: status.PoolCost, Again: effects.Replace}}},
+			`status: "pool" is the payer's pools, not a status`},
+		{"a world status called pool", &status.GameInput{World: map[string]json.RawMessage{"pool": json.RawMessage(`{"name": "Pool"}`)}},
+			`status: world status "pool" has a name the rules reserve`},
 		{"a world status that is a kept record", &status.GameInput{World: map[string]json.RawMessage{"drunk-kept": json.RawMessage(`{"name": "Drunk"}`)}},
 			`status: world status "drunk-kept" has a name the rules reserve`},
 		{"a world status that is a group", &status.GameInput{World: map[string]json.RawMessage{"group-song": json.RawMessage(`{"name": "Song"}`)}},
@@ -78,12 +82,58 @@ func (s *CourierSuite) TestTurnCosts() {
 		"a cost on turn needs no status; only its four resources are known")
 
 	cost := effects.Cost{status.TurnCost: {status.CostReaction: 1, status.CostMovement: 5}, "slots": {"slots": 1}}
-	turn, held := status.SplitCost(cost)
+	turn, payer, held := status.SplitCost(cost)
 	s.Equal(map[string]int{status.CostReaction: 1, status.CostMovement: 5}, turn)
+	s.Empty(payer)
 	s.Equal(effects.Cost{"slots": {"slots": 1}}, held)
-	turn, held = status.SplitCost(nil)
+	turn, payer, held = status.SplitCost(nil)
 	s.Empty(turn)
+	s.Empty(payer)
 	s.Empty(held)
+}
+
+// A cost may name a pool on whoever pays, by its key, under the reserved
+// outer key "pool": the check needs no status for it and cannot know the
+// payer's sheet, so it refuses only an amount that is not whole and above
+// zero. SplitCost hands that part to the payer's pools, apart from the
+// turn and from held statuses.
+func (s *CourierSuite) TestPoolCosts() {
+	g := siteGame(s.T(), `{
+	  "flare": {"again": "ignore", "effects": [
+	    {"on": ["attack_proceeds"], "do": [{"kind": "offer", "to": "holder", "for": "flare", "label": "Flare", "says": "Flare?", "costs": {"turn": {"reaction": 1}, "pool": {"warding_flare": 1}}}]},
+	    {"on": ["choice"], "when": [{"for": ["flare"], "choice": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]}
+	  ]},
+	  "free": {"again": "ignore", "effects": [
+	    {"on": ["attack_proceeds"], "do": [{"kind": "offer", "to": "holder", "for": "free", "label": "Free", "says": "Free?", "costs": {"pool": {"ki": 0}}}]},
+	    {"on": ["choice"], "when": [{"for": ["free"], "choice": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]}
+	  ]},
+	  "owed": {"again": "ignore", "effects": [
+	    {"on": ["attack_proceeds"], "do": [{"kind": "offer", "to": "holder", "for": "owed", "label": "Owed", "says": "Owed?", "costs": {"pool": {"ki": -1}}}]},
+	    {"on": ["choice"], "when": [{"for": ["owed"], "choice": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]}
+	  ]}
+	}`)
+	s.Equal([]string{
+		`free: effect 0 offers "free" for 0 of the payer's pool "ki"; a pool cost is a whole number above zero`,
+		`owed: effect 0 offers "owed" for -1 of the payer's pool "ki"; a pool cost is a whole number above zero`,
+	}, messages(g.Check()), "a pool cost needs no status and names any key; only its amount is checked")
+
+	turn, payer, held := status.SplitCost(effects.Cost{
+		status.TurnCost: {status.CostReaction: 1}, status.PoolCost: {"warding_flare": 1}, "slots": {"slots": 1},
+	})
+	s.Equal(map[string]int{status.CostReaction: 1}, turn)
+	s.Equal(map[string]int{"warding_flare": 1}, payer, "the payer's own pool, by key")
+	s.Equal(effects.Cost{"slots": {"slots": 1}}, held, "and nothing of it is taken from a held status")
+}
+
+// WithShapes refuses the two reserved outer keys of a cost as status ids.
+func (s *CourierSuite) TestWithShapesRefusesTheCostsReservedNames() {
+	for id, want := range map[string]string{
+		status.TurnCost: `status: "turn" is the turn's economy, not a status`,
+		status.PoolCost: `status: "pool" is the payer's pools, not a status`,
+	} {
+		_, err := status.RulebookGame().WithShapes(map[string]json.RawMessage{id: json.RawMessage(`{"name": "X"}`)})
+		s.EqualError(err, want, id)
+	}
 }
 
 // Steps fire on hurt; damaged is asked per component, and the check says

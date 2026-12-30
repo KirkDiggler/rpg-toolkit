@@ -21,8 +21,8 @@ func TestNumbersSuite(t *testing.T) {
 	suite.Run(t, new(NumbersTestSuite))
 }
 
-// TestEveryNameARowWritesIsAnswered walks every pool every class's rows
-// bring, and the pools every class brings, and holds each From it writes,
+// TestEveryNameARowWritesIsAnswered walks every pool every class's and
+// subclass's rows bring, and the pools every class brings, and holds each From it writes,
 // as a size or as a fill, to a name Numbers answers.
 func (s *NumbersTestSuite) TestEveryNameARowWritesIsAnswered() {
 	answered := Numbers(NumbersInput{})
@@ -31,6 +31,11 @@ func (s *NumbersTestSuite) TestEveryNameARowWritesIsAnswered() {
 	for _, class := range All {
 		for _, grant := range GetGrants(class) {
 			rows = append(rows, grant.Pools...)
+		}
+		for _, sub := range GetData(class).Subclasses {
+			for _, grant := range GetSubclassGrants(sub) {
+				rows = append(rows, grant.Pools...)
+			}
 		}
 	}
 	s.Require().NotEmpty(rows)

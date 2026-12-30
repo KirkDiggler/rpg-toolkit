@@ -277,7 +277,8 @@ type AskRoll struct {
 // what saying yes costs them. The courier does not ask someone who cannot
 // pay, takes the cost on a yes, and fires [Choice] back at the status that
 // offered, with FacetChoice (Yes or No) and FacetFor set to For. Costs may
-// name [TurnCost] for the turn's economy (see [SplitCost]). When the
+// name [TurnCost] for the turn's economy and [PoolCost] for pools on the
+// payer's sheet (see [SplitCost]). When the
 // event that offered is still pending (a roll on [Rolled], an attack on
 // [OtherAttacked]), the answers that Choice returns apply to that event:
 // guidance's +1d4 joins the check it was offered on. A cost that empties
