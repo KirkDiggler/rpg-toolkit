@@ -72,6 +72,16 @@ holds `improved_critical` with `crit_from` 19
 (`TestAFighterTakesChampionAtLevelThree`). Every other subclass has no rows, so
 a level whose subclasses all lack them — rogue 3, wizard 2 — is refused.
 
+**A fighting style chosen at a level (rpg-project#1966).** A level whose
+requirement row asks for a fighting style is answered with a
+`ChoiceFightingStyle` choice, and `Character.Advance` gives that style's status
+with the class as its origin, the way creation gives a fighter's. The paladin
+asks for its style at 2 (Defense, Dueling, Great Weapon Fighting, Protection)
+(`TestAPaladinTakesAFightingStyleAtLevelTwo`). `StatusesAtLevel` gives a style
+at the level the class's rows ask for it. Level-up still refuses a level whose
+row asks for skills, expertise, equipment, languages or tool proficiencies, and
+a subclass level none of whose options has rows.
+
 **Cleric creation (rpg-project#406, merged #1585, D&D v0.150.0, 2026-09-08).**
 Cleric base proficiencies and fixed shield compile; Life's heavy-armor grant
 and selected domain reach the finalized sheet. Draft validation uses subclass

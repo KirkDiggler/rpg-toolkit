@@ -26,6 +26,7 @@ const (
 	TypeStatuses        core.Type = "statuses"
 	TypeClasses         core.Type = "classes"
 	TypeSubclasses      core.Type = "subclasses"
+	TypeFightingStyles  core.Type = "fighting_styles"
 	TypeRaces           core.Type = "races"
 	TypeWeapons         core.Type = "weapons"
 	TypeSpells          core.Type = "spells"

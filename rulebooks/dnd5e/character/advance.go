@@ -18,6 +18,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -200,6 +201,21 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 	newStatuses, err := c.buildGrantedStatuses(grants, input.ClassID)
 	if err != nil {
 		return nil, err
+	}
+
+	// The fighting style this level chose, if it asked for one, given the way
+	// creation gives a fighter's ([fightingStyleGiving]): its status, with
+	// the class being advanced as what it came from.
+	if style := chosenFightingStyle(input.Choices); style != nil {
+		giving, err := fightingStyleGiving(*style, input.ClassID)
+		if err != nil {
+			return nil, err
+		}
+		styled, err := giveStatuses([]classes.StatusRef{giving})
+		if err != nil {
+			return nil, err
+		}
+		newStatuses = append(newStatuses, withoutHeld(slices.Concat(c.statuses, newStatuses), styled)...)
 	}
 
 	// The subclass this level chose, if it asked for one, and what that
@@ -516,6 +532,20 @@ func chosenSubclass(supplied []choices.ChoiceData) classes.Subclass {
 	return ""
 }
 
+// chosenFightingStyle is the fighting style a level's choices name, or nil
+// when they name none. It takes the first answer for the choice, the one
+// the validator held to the level's options; a second submission for the
+// same choice is not yet refused (rpg-toolkit#3147).
+func chosenFightingStyle(recorded []choices.ChoiceData) *fightingstyles.FightingStyle {
+	for _, choice := range recorded {
+		if choice.Category == shared.ChoiceFightingStyle && choice.FightingStyleSelection != nil {
+			style := *choice.FightingStyleSelection
+			return &style
+		}
+	}
+	return nil
+}
+
 // withoutKnown returns the options that are not already on a known list.
 //
 // A ref's ID *is* the spell id — everything after the second separator — so the
@@ -598,10 +628,10 @@ func refuseAlreadyKnown(characterID string, held, chosen []*core.Ref, role strin
 // checkRequirementsApplicable refuses a level whose question advancement could
 // take an answer to and then do nothing with.
 //
-// This wave applies spells, cantrips and a subclass whose rows give something
-// ([classes.SubclassHasGrants]). A subclass requirement none of whose options
-// has rows is refused, as is every other kind — a fighting style, expertise,
-// skills — until a level that asks for it arrives with the compiler that
+// This wave applies spells, cantrips, a fighting style and a subclass whose
+// rows give something ([classes.SubclassHasGrants]). A subclass requirement
+// none of whose options has rows is refused, as is every other kind —
+// expertise, skills — until a level that asks for it arrives with the compiler that
 // applies it (R4.4c). It is the shape [checkGrantsApplicable] already has
 // for the other half of a level, and for the same reason: failing closed and
 // loudly beats a sheet that is quietly missing half a level.
@@ -616,8 +646,6 @@ func checkRequirementsApplicable(
 		asks = "a subclass"
 	case required.Skills != nil || len(required.AdditionalSkills) > 0:
 		asks = "skills"
-	case required.FightingStyle != nil:
-		asks = "a fighting style"
 	case required.Expertise != nil:
 		asks = "expertise"
 	case len(required.Equipment) > 0 || len(required.EquipmentCategories) > 0:

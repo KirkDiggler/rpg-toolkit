@@ -498,6 +498,49 @@ func newFighterDraft(t *testing.T) *Draft {
 	return draft
 }
 
+// newPaladinDraft is a Human Paladin with a longsword and shield. A level 1
+// paladin is asked no fighting style: it chooses one at level 2.
+func newPaladinDraft(t *testing.T) *Draft {
+	t.Helper()
+	draft, err := NewDraft(&DraftConfig{ID: "paladin-draft", PlayerID: "player-1"})
+	require.NoError(t, err)
+
+	require.NoError(t, draft.SetName(&SetNameInput{Name: "Galen"}))
+	require.NoError(t, draft.SetRace(&SetRaceInput{
+		RaceID:  races.Human,
+		Choices: RaceChoices{Languages: []languages.Language{languages.Dwarvish}},
+	}))
+	require.NoError(t, draft.SetClass(&SetClassInput{
+		ClassID: classes.Paladin,
+		Choices: ClassChoices{
+			Skills: []skills.Skill{skills.Athletics, skills.Religion},
+			Equipment: []EquipmentChoiceSelection{
+				{
+					ChoiceID:           choices.PaladinWeaponsPrimary,
+					OptionID:           choices.PaladinWeaponMartialShield,
+					CategorySelections: []shared.EquipmentID{weapons.Longsword},
+				},
+				{ChoiceID: choices.PaladinWeaponsSecondary, OptionID: choices.PaladinSecondaryJavelins},
+				{ChoiceID: choices.PaladinPack, OptionID: choices.PaladinPackPriest},
+				{
+					ChoiceID:           choices.PaladinHolySymbol,
+					OptionID:           choices.PaladinHolySymbolOption,
+					CategorySelections: []shared.EquipmentID{"holy-symbol"},
+				},
+			},
+		},
+	}))
+	require.NoError(t, draft.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.Hermit}))
+	require.NoError(t, draft.SetAbilityScores(&SetAbilityScoresInput{
+		Scores: shared.AbilityScores{
+			abilities.STR: 15, abilities.DEX: 10, abilities.CON: 13,
+			abilities.INT: 8, abilities.WIS: 12, abilities.CHA: 14,
+		},
+		Method: "standard-array",
+	}))
+	return draft
+}
+
 // newBarbarianDraft mirrors the barbarian_finalize_test fixture.
 func newBarbarianDraft(t *testing.T) *Draft {
 	t.Helper()
