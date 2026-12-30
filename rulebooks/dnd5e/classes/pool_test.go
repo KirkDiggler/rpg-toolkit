@@ -59,6 +59,25 @@ func (s *PoolRefTestSuite) TestMonkLevelTwoBringsKi() {
 	s.Equal([]coreResources.ResetType{coreResources.ResetShortRest}, ki.RestoreOn)
 }
 
+func (s *PoolRefTestSuite) TestAPoolSizeReadsItsOneRule() {
+	s.Equal(4, PoolSize{Number: 4}.At(at(1, 1, 0)), "a fixed size ignores the levels")
+	s.Equal(4, PoolSize{Number: 4}.At(at(9, 9, 5)), "and the modifier")
+	s.Equal(7, PoolSize{ClassLevel: true}.At(at(7, 9, 0)), "a class-level size is the class level asked at")
+	s.Equal(9, PoolSize{CharacterLevel: true}.At(at(7, 9, 0)), "a character-level size is the character level")
+
+	modifier := PoolSize{Modifier: PoolModifier{Ability: abilities.CHA, AtLeast: 1}}
+	s.Equal(3, modifier.At(at(1, 1, 3)), "a modifier size is the modifier")
+	s.Equal(1, modifier.At(at(1, 1, -2)), "never below its floor")
+}
+
+func (s *PoolRefTestSuite) TestMergeGrantsCarriesPools() {
+	merged := MergeGrants(GetGrantsForLevel(Monk, 2))
+
+	s.Require().NotNil(merged)
+	s.Require().Len(merged.Pools, 1)
+	s.Equal(coreResources.ResourceKey("ki"), merged.Pools[0].Key)
+}
+
 func (s *PoolRefTestSuite) TestBarbarianRowsBringRage() {
 	cases := []struct {
 		level int

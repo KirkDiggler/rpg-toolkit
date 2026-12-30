@@ -167,6 +167,8 @@ A rest refills the pool (below), and a feature spends it by key
 | Claim | Test |
 |---|---|
 | The monk's level 2 row brings ki, sized by the class level, filled by a short rest | `classes.TestPoolRefSuite/TestMonkLevelTwoBringsKi` |
+| A size reads its one rule: a fixed number ignores the levels and the modifier; a class-level size is the class level; a character-level size is the character level; a modifier size is the modifier, never below its floor | `classes.TestPoolRefSuite/TestAPoolSizeReadsItsOneRule` |
+| Merging a monk's rows to level 2 carries its one pool, ki | `classes.TestPoolRefSuite/TestMergeGrantsCarriesPools` |
 | The barbarian's rows bring rage, 2 at 1 and 2, 3 at 3 and 5, 4 at 6 and 11, 5 at 12 and 16, 6 at 17 and 19, a size of 0 at 20, filled by a long rest | `classes.TestPoolRefSuite/TestBarbarianRowsBringRage` |
 | The fighter's rows bring Second Wind at 1 and Action Surge from 2, each 1, filled by a short rest | `classes.TestPoolRefSuite/TestFighterRowsBringSecondWindThenActionSurge` |
 | The bard's row brings Bardic Inspiration: it reads Charisma, at least 1, filled by a long rest | `classes.TestPoolRefSuite/TestBardRowBringsBardicInspiration` |

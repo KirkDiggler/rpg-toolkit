@@ -84,6 +84,13 @@ func newBardDraft(t *testing.T, charisma int) *Draft {
 	return draft
 }
 
+// holds reports whether the character's sheet holds the pool. GetResource
+// never answers nil, so existence is read from the sheet's resource data.
+func holds(char *Character, key coreResources.ResourceKey) bool {
+	_, ok := char.GetResourceData()[key]
+	return ok
+}
+
 // hitDicePool is the hit dice pool a character of characterLevel holds,
 // built from the row every class brings, full.
 func hitDicePool(t *testing.T, characterID string, characterLevel int) *combat.RecoverableResource {
@@ -134,13 +141,15 @@ func (s *EveryPoolFromARowTestSuite) TestEverySpelledKeyIsItsResourceKey() {
 }
 
 func (s *EveryPoolFromARowTestSuite) TestBardicInspirationIsTheCharismaModifierAtLeastOne() {
-	low := s.bard(8).GetResource(resources.Inspiration)
-	s.Require().NotNil(low)
+	lowBard := s.bard(8)
+	s.Require().True(holds(lowBard, resources.Inspiration), "a bard with Charisma 8 holds inspiration")
+	low := lowBard.GetResource(resources.Inspiration)
 	s.Equal(1, low.Maximum(), "Charisma 8 is -1, and the floor is one")
 	s.Equal(1, low.Current())
 
-	high := s.bard(16).GetResource(resources.Inspiration)
-	s.Require().NotNil(high)
+	highBard := s.bard(16)
+	s.Require().True(holds(highBard, resources.Inspiration), "a bard with Charisma 16 holds inspiration")
+	high := highBard.GetResource(resources.Inspiration)
 	s.Equal(3, high.Maximum(), "Charisma 16 is +3")
 	s.Equal(3, high.Current())
 }
@@ -171,8 +180,8 @@ func (s *EveryPoolFromARowTestSuite) lifecycle(
 	all := append(append([]coreResources.ResourceKey{}, shortRest...), longRest...)
 	full := make(map[coreResources.ResourceKey]int)
 	for _, key := range all {
+		s.Require().Truef(holds(char, key), "%s holds %s", char.GetID(), key)
 		pool := char.GetResource(key)
-		s.Require().NotNilf(pool, "%s holds %s", char.GetID(), key)
 		s.Require().Equalf(pool.Maximum(), pool.Current(), "%s starts full", key)
 		full[key] = pool.Maximum()
 		s.Require().NoError(char.UseResource(key, 1), "spend one %s", key)
@@ -203,8 +212,8 @@ func (s *EveryPoolFromARowTestSuite) lifecycle(
 	s.Require().NoError(err)
 	for _, key := range all {
 		for name, loaded := range map[string]*Character{"Load": strict, "LoadFromData": lenient} {
+			s.Require().Truef(holds(loaded, key), "%s keeps %s", name, key)
 			pool := loaded.GetResource(key)
-			s.Require().NotNilf(pool, "%s keeps %s", name, key)
 			s.Equalf(full[key], pool.Maximum(), "%s: %s maximum", name, key)
 			s.Equalf(full[key]-1, pool.Current(), "%s: %s current", name, key)
 		}
@@ -252,8 +261,8 @@ func (s *EveryPoolFromARowTestSuite) TestAFighterMeetsLevelTwoFull() {
 	secondWind := char.GetResource(resources.SecondWind)
 	s.Equal(1, secondWind.Maximum())
 	s.Equal(1, secondWind.Current(), "a level is taken at a long rest, so Second Wind meets it full")
+	s.Require().True(holds(char, resources.ActionSurge), "a level 2 fighter holds action_surge")
 	surge := char.GetResource(resources.ActionSurge)
-	s.Require().NotNil(surge)
 	s.Equal(1, surge.Maximum())
 	s.Equal(1, surge.Current())
 	hitDice := char.GetResource(resources.HitDice)
@@ -288,7 +297,7 @@ func (s *EveryPoolFromARowTestSuite) TestASavedHitDiceMaximumIsNotTrusted() {
 func (s *EveryPoolFromARowTestSuite) TestALevelTwentyBarbarianHoldsNoRagePool() {
 	char, err := newBarbarianDraft(s.T()).ToCharacter(s.ctx, "row-barbarian", s.bus)
 	s.Require().NoError(err)
-	s.Require().NotNil(char.GetResource(resources.RageCharges))
+	s.Require().True(holds(char, resources.RageCharges), "a level 1 barbarian holds rage_charges")
 
 	changes := char.resizeClassResources(classes.Barbarian, 20, 20)
 	_, hasRage := char.GetResourceData()[resources.RageCharges]
@@ -324,7 +333,7 @@ func (s *EveryPoolFromARowTestSuite) TestLoadSizingCountsHitDiceByTheCharacterLe
 
 	sizeRowPools(char)
 
+	s.Require().True(holds(char, resources.HitDice), "the character holds hit_dice")
 	hitDice := char.GetResource(resources.HitDice)
-	s.Require().NotNil(hitDice)
 	s.Equal(5, hitDice.Maximum(), "five levels, five hit dice")
 }

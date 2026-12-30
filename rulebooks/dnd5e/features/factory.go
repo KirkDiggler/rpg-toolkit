@@ -108,9 +108,9 @@ func createRage() *Rage {
 	}
 }
 
-// createSecondWind creates a second wind feature. The grant's {"uses": n}
-// config is read where the character's pool is built, not here: the feature
-// keeps no counter, so config is accepted and ignored.
+// createSecondWind creates a second wind feature. Its uses are the
+// character's pool, sized by the class row's PoolRef (classes.Grant.Pools);
+// the feature keeps no counter, so config is accepted and ignored.
 func createSecondWind(_ json.RawMessage, characterID string) (*SecondWind, error) {
 	return &SecondWind{
 		id:          refs.Features.SecondWind().ID,
@@ -119,9 +119,9 @@ func createSecondWind(_ json.RawMessage, characterID string) (*SecondWind, error
 	}, nil
 }
 
-// createActionSurge creates an action surge feature. The grant's {"uses": n}
-// config is read where the character's pool is built, not here: the feature
-// keeps no counter, so config is accepted and ignored.
+// createActionSurge creates an action surge feature. Its uses are the
+// character's pool, sized by the class row's PoolRef (classes.Grant.Pools);
+// the feature keeps no counter, so config is accepted and ignored.
 func createActionSurge(_ json.RawMessage, characterID string) (*ActionSurge, error) {
 	return &ActionSurge{
 		id:          refs.Features.ActionSurge().ID,

@@ -108,7 +108,9 @@ const (
 // PoolSize is the rule for a pool's size. At most one of ClassLevel,
 // CharacterLevel and Modifier is set, and then Number is zero; with none of
 // them set, the fixed Number is the rule, and a Number of zero says the
-// character holds no such pool (rage at barbarian 20).
+// character holds no such pool (rage at barbarian 20). A row that says a key
+// again with no size rule set therefore ends the pool at that level, so each
+// re-saying's size is pinned in its class's test.
 type PoolSize struct {
 	// Number is a fixed size.
 	Number int
