@@ -22,11 +22,14 @@ restores it. Those are the rulebook's rules.
 
 ## The live consumer
 
-[`combat.RecoverableResource`](../../../rulebooks/dnd5e/combat/recoverable_resource.go)
-wraps a generic resource with the rest that fills it and how much comes back;
-told which rest happened (`Rest`), it refills itself. Characters persist these
-resources; class features and spellcasting spend them, and the character's rest
-verbs tell them of each rest.
+`rulebooks/dnd5e` does not import this module: a character's class pools
+are one [`mechanics/effects/pools`](../../../mechanics/effects/pools/) pool
+on the sheet, written as data on the class rows and filled by their refill
+lines (see
+[the character component](rulebook-dnd5e-character.md#every-class-pool-comes-from-a-row)).
+`rulebooks/dnd5e/resolution` and `rulebooks/dnd5e/session` require it only
+indirectly, through the rulebook version each pins. The examples under
+`examples/items` and `examples/world` require it directly.
 
 The API consumes the session/rulebook modules and receives resources as a
 transitive dependency. Absence of a direct API import is not evidence that a

@@ -1,7 +1,7 @@
 ---
 name: rulebooks/dnd5e/character module
 description: Character creation mechanics — two-phase draft/finalize, the three-identifier choice model, source clearing, equipment structure, compilation, validation, worked examples, and known gaps
-updated: 2026-12-29
+updated: 2026-12-30
 confidence: high — moved verbatim from rulebooks/dnd5e/character/CLAUDE.md (the injected file now carries only charter, laws, and pointers); code references re-verified against draft.go
 ---
 
@@ -107,124 +107,156 @@ function of draft data.
 ## Every class pool comes from a row
 
 A class row (`classes.Grant`) brings pools as it brings statuses:
-`Grant.Pools` holds a `classes.PoolRef` per pool, with its key, the rule for
-its size (`classes.PoolSize`), the one rest that fills it (`RestoreOn`) and
-how much comes back (`Refill`: `PoolRefillAll`, the zero value, or
-`PoolRefillHalfAtLeastOne`). The pool does not know what its size means: the
-rule is the rulebook working out the number, and `PoolSize.At` answers it
-from a `classes.PoolSizeInput` (the class level, the character level and a
-reader for the character's ability modifiers). A rule is one of:
+`Grant.Pools` holds a `classes.PoolRef` per pool, written in the engine's
+words (`mechanics/effects/pools`): its key, its `Size` (a `pools.Amount`)
+and its `Refills`, one `pools.Refill` per event that fills it. A size is a
+number (`{N: 2}`) or a named number (`{From: "monk_level"}`); all of it is not
+a size. A refill line's `On` is the word the status rulebook raises for that
+rest (`status.ShortRest`, `status.LongRest`), and its `Fill` is all of it, a
+number, or a named number. A pool that comes back on a short rest and on a
+long rest writes both lines: one event never stands for another, and nothing
+stands in for "a long rest covers a short one".
 
-- a fixed `Number` (rage, Second Wind, Action Surge);
-- `ClassLevel`, the class level it is asked at (ki);
-- `CharacterLevel`, every level whatever class took it (hit dice);
-- `Modifier`, an ability's modifier with a floor (`PoolModifier`: Bardic
-  Inspiration is Charisma, at least 1).
+The named numbers are answered in one place, `classes.Numbers`, from plain
+inputs (`classes.NumbersInput`: the level held in each class, the character
+level and the ability modifiers). It answers one level per class
+(`monk_level` and its siblings, 0 for a class not taken), `character_level`,
+`half_hit_dice` (half the character level, rounded down, at least 1) and one
+"modifier, at least 1" per ability (`charisma_modifier_at_least_1` and its
+siblings). A row writes the word, never a function.
 
 The rows:
 
-| Class | Pool | Row | Size | Filled by |
+| Class | Pool | Row | Size | Refill lines |
 |---|---|---|---|---|
-| Barbarian | `rage_charges` | 1, said again at 3, 6, 12, 17, 20 | 2, then 3, 4, 5, 6, and 0 at 20 | long rest |
-| Fighter | `second_wind` | 1 | 1 | short rest |
-| Fighter | `action_surge` | 2 | 1 | short rest |
-| Bard | `inspiration` | 1 | Charisma modifier, at least 1 | long rest |
-| Monk | `ki` | 2 | the monk level | short rest |
-| every class | `hit_dice` | 1 | the character level | long rest, half back, at least one |
+| Barbarian | `rage_charges` | 1, said again at 3, 6, 12, 17, 20 | 2, then 3, 4, 5, 6, and 0 at 20 | long rest: all |
+| Fighter | `second_wind` | 1 | 1 | short rest: all; long rest: all |
+| Fighter | `action_surge` | 2 | 1 | short rest: all; long rest: all |
+| Bard | `inspiration` | 1 | `charisma_modifier_at_least_1` | long rest: all |
+| Monk | `ki` | 2 | `monk_level` | short rest: all; long rest: all |
+| every class | `hit_dice` | 1 | `character_level` | long rest: `half_hit_dice` |
 
 Hit dice are written once, in `classes`, as the pool every class brings at
 level 1, not on each class's rows. `classes.GetPoolsForLevel` gives the pools
-a class level holds, one per key: the every-class pools, then the class's rows
-up to that level in level order, a later row that says a key again being the
-pool. A size that answers zero means the character holds no such pool:
-barbarian 20 says rage with 0, because rage is unlimited there. Each key is
-spelled on the row because `resources` imports `classes`; it is the same key
-as the `resources` constant.
+a class level holds, one per key, each with its own copy of its lines: the
+every-class pools, then the class's rows up to that level in level order, a
+later row that says a key again being the pool. A size that answers zero
+means the character holds no such pool: barbarian 20 says rage with 0,
+because rage is unlimited there. Each key is spelled on the row because
+`resources` imports `classes`; it is the same key as the `resources`
+constant.
 
-The sheet holds every class pool from these rows and names none of them:
+The sheet holds its pools as one `pools.Pool` keyed by resource key
+(`Character.resources`) and names none of them:
 
 - `buildClassResources` (`character/draft.go`) builds every pool
-  `GetPoolsForLevel` gives, full at its rule's size; a pool whose size
-  answers zero is not built. Spell slots are the one class pool not from a
-  row: `addSpellSlots` sizes them from the class's spell progression table.
+  `GetPoolsForLevel` gives as a `pools.Resource`, full at its size resolved
+  from the named numbers at that class level and character level
+  (`numbersAt`), its lines copied from the row, so a held pool never has
+  `From` set; a pool whose size answers zero is not built. Spell slots are
+  the one class pool not from a row: `addSpellSlots` sizes them from the
+  class's spell progression table, each with one line, a long rest fills all
+  of it.
 - `resizeClassResources` (`character/advance.go`) replaces each row's pool
   with the freshly built one, full at its new size, and reports the move when
   its maximum changed. A level is taken at a long rest, never inside an
   encounter, so the pool meets its new size full. A row's pool whose size now
   answers zero is removed and reported as moved to 0. Spell slots grow by the
   difference and keep what was spent.
-- `Load` and `LoadFromData` (`character/load.go`, `sizeRowPools`) size every
-  row's pool from its row, at the class level, the character level and the
-  saved ability scores, never from the saved maximum: the saved current is
-  kept, lowered to the row's maximum when above it, a row's pool the save does
-  not hold is added full, and a row's pool whose size answers zero is removed.
-  `loadResources` names no pool by key. The saved shape (`Data.Resources`) is
-  unchanged.
+- `Load` and `LoadFromData` (`character/load.go`) put every saved pool back
+  at its saved counts with no line (`loadResources`); then `sizeRowPools`
+  rebuilds each pool the rulebook gives the character's classes from the
+  rulebook, never from the saved maximum: the saved current is kept, lowered
+  to the size when above it, a row's pool the save does not hold is added
+  full, and a row's pool whose size answers zero is removed. A saved spell
+  slot pool is sized from the table the same way; a slot pool the save does
+  not hold is not added. A saved key the rulebook does not give keeps its
+  saved counts and fills on no rest.
 
-A rest refills the pool (below), and a feature spends it by key
-(`Character.UseResource`).
+The saved shape (`Data.Resources`, `RecoverableResourceData`) is a count and
+a size, `current` and `maximum`. What fills a pool is never saved and never
+read from a save: a save written with the old `reset_type` field still
+decodes, and the field decides nothing.
 
-| Claim | Test |
-|---|---|
-| The monk's level 2 row brings ki, sized by the class level, filled by a short rest | `classes.TestPoolRefSuite/TestMonkLevelTwoBringsKi` |
-| A size reads its one rule: a fixed number ignores the levels and the modifier; a class-level size is the class level; a character-level size is the character level; a modifier size is the modifier, never below its floor | `classes.TestPoolRefSuite/TestAPoolSizeReadsItsOneRule` |
-| Merging a monk's rows to level 2 carries its one pool, ki | `classes.TestPoolRefSuite/TestMergeGrantsCarriesPools` |
-| The barbarian's rows bring rage, 2 at 1 and 2, 3 at 3 and 5, 4 at 6 and 11, 5 at 12 and 16, 6 at 17 and 19, a size of 0 at 20, filled by a long rest | `classes.TestPoolRefSuite/TestBarbarianRowsBringRage` |
-| The fighter's rows bring Second Wind at 1 and Action Surge from 2, each 1, filled by a short rest | `classes.TestPoolRefSuite/TestFighterRowsBringSecondWindThenActionSurge` |
-| The bard's row brings Bardic Inspiration: it reads Charisma, at least 1, filled by a long rest | `classes.TestPoolRefSuite/TestBardRowBringsBardicInspiration` |
-| Every class brings hit dice at level 1, sized by the character level, half back on a long rest | `classes.TestPoolRefSuite/TestEveryClassBringsHitDiceAtLevelOne` |
-| A key four rows say is held once, at the latest row's size | `classes.TestPoolRefSuite/TestALaterRowSaysThePoolAgain` |
-| No pools below level 1 or for an unknown class | `classes.TestPoolRefSuite/TestNoPoolsBeforeLevelOneOrForAnUnknownClass` |
-| Every granted pool has a key, at most one size rule, a size when a key is first said, a floor only on a modifier, and one rest | `classes.TestPoolRefSuite/TestEveryGrantedPoolIsWellFormed`, `classes.TestPoolRefSuite/TestTheWellFormedCheckRefusesWhatItNames` |
-| Every key a row spells is its `resources` key | `character.TestEveryPoolFromARowSuite/TestEverySpelledKeyIsItsResourceKey`, `character.TestRowPoolSuite/TestTheMonkRowKeyIsTheKiResource` |
-| A bard with Charisma 8 has 1 use, with Charisma 16 has 3 | `character.TestEveryPoolFromARowSuite/TestBardicInspirationIsTheCharismaModifierAtLeastOne` |
-| A bard saved with Charisma 16 and inspiration 5 of 5 loads as 3 of 3, through `Load` and `LoadFromData` | `character.TestEveryPoolFromARowSuite/TestASavedInspirationIsSizedFromCharisma` |
-| A created barbarian's rage and hit dice: spend one, a short rest leaves them, a long rest fills them, both loaders read the same counts | `character.TestEveryPoolFromARowSuite/TestABarbariansPools` |
-| A level 2 fighter's Second Wind and Action Surge: spend one, a short rest fills them; hit dice: a long rest fills them; both loaders read the same counts | `character.TestEveryPoolFromARowSuite/TestAFightersPools` |
-| A created bard's inspiration and hit dice: as the barbarian's | `character.TestEveryPoolFromARowSuite/TestABardsPools` |
-| A level 2 monk's ki: a short rest fills it; hit dice: a long rest fills them; both loaders read the same counts | `character.TestEveryPoolFromARowSuite/TestAMonksPools` |
-| A level 1 fighter with Second Wind and a hit die spent, advanced to 2, has Second Wind 1 of 1, Action Surge 1 of 1 and hit dice 2 of 2 | `character.TestEveryPoolFromARowSuite/TestAFighterMeetsLevelTwoFull` |
-| A level meets its hit dice full | `character.TestAdvanceSuite/TestALevelMeetsItsHitDiceFull` |
-| A level meets a row's pool full, and reports it only when its maximum moved | `character.TestRowPoolSuite/TestAdvanceFillsARowsPool` |
-| Barbarian 20 holds no rage pool: the resize removes it and reports 2 to 0; a strict load of a saved rage pool at 20 drops it | `character.TestEveryPoolFromARowSuite/TestALevelTwentyBarbarianHoldsNoRagePool` |
-| A saved hit dice maximum of 9 at level 2 loads as 2, keeping the saved 1 left, through `Load` and `LoadFromData` | `character.TestEveryPoolFromARowSuite/TestASavedHitDiceMaximumIsNotTrusted` |
-| The load's sizing counts hit dice by the character level, not a class level | `character.TestEveryPoolFromARowSuite/TestLoadSizingCountsHitDiceByTheCharacterLevel` |
-| A load sizes ki from the row, not the save | `character.TestRowPoolSuite/TestLoadSizesARowsPoolFromItsRow` |
-| `LoadFromData` sizes ki the same way, and adds it full when it drops a malformed saved ki | `character.TestRowPoolSuite/TestLenientLoadSizesARowsPoolFromItsRow` |
-| An unseeded monk's ki from creation through spend, short rest, reload and status view | `character.TestRowPoolSuite/TestAMonksKiFromCreationToRest` |
+The sheet reads a pool through `Character.ResourceStatus` (what is left, the
+size, and whether it is held) and hands none out; a feature spends one by key
+through `Character.UseResource`, which drains exactly the amount through
+`pools.Pool.Apply` or takes nothing.
 
-### A pool refills itself
-
-A character-owned pool (`combat.RecoverableResource`) carries the rest that
-fills it (`ResetType`) and how much comes back (`Refill`): `RefillAll`, the
-zero value, or `RefillHalfAtLeastOne` — half the maximum, rounded down, at
-least one, never above the maximum. Told which rest happened
-(`RecoverableResource.Rest`), the pool answers for itself: a rest that
-satisfies its reset kind fills it by its refill, any other rest leaves it
-alone, and it reports whether its count rose. A long rest covers a short rest;
-`combat.RestSatisfies` is the one copy of that rule, read by the pool, by item
-pools (`restoreItemPools`) and by the rest report (`refilledSince`).
-
-The rest verbs only tell. `Character.recoverOnRest` tells every pool on the
-sheet which rest happened and names no pool. A pool keeps no listener on the
-bus: a `RestEvent` published straight on the bus refills nothing.
-
-A row's pool takes its refill from the row (`newRowPool` maps
-`classes.PoolRefill` onto `combat.Refill`). Hit dice differ only by their
-row's value, `PoolRefillHalfAtLeastOne`. The save holds no refill, and a
-loaded class pool takes its refill from its row when `sizeRowPools` rebuilds
-it.
+<details><summary>Proof: 33 claims</summary>
 
 | Claim | Test |
 |---|---|
-| A pool with all, told its rest, is full; told a long rest, a short-rest pool is full | `combat.TestRecoverableResourceSuite/TestAPoolWithAllToldItsRestIsFull`, `combat.TestRecoverableResourceSuite/TestAShortRestPoolToldALongRestIsFull` |
-| A pool told a rest that does not fill it is unchanged and reports no rise | `combat.TestRecoverableResourceSuite/TestAPoolToldARestThatDoesNotFillItIsUnchanged` |
-| Half, at least one: 5 at 0 reads 2; 1 at 0 reads 1; 4 of 5 reads 5 | `combat.TestRecoverableResourceSuite/TestAPoolWithHalfAtLeastOne` |
-| A level 4 character at 0 hit dice reads 2 of 4 after a long rest | `character.TestPoolRefillSuite/TestALevelFourCharacterGetsHalfItsHitDiceBack` |
-| The same after `ToData` and `Load` | `character.TestPoolRefillSuite/TestALoadedCharacterGetsHalfItsHitDiceBack` |
-| The same after `LoadFromData` | `character.TestPoolRefillSuite/TestALenientlyLoadedCharacterGetsHalfItsHitDiceBack` |
-| A row's refill reaches its pool; the monk's ki row carries all | `character.TestPoolRefillSuite/TestARowsRefillReachesItsPool` |
-| A raw `RestEvent` moves no loaded pool; the verbs do | `character.TestCharacterResourceSuite/TestLoadResourceDataIsInertUntilCharacterRest` |
+| The monk's level 2 row brings ki, sized by `monk_level`, with a short rest line and a long rest line, each all | `TestPoolRefSuite/TestMonkLevelTwoBringsKi` |
+| Merging a monk's rows to level 2 carries its one pool, ki | `TestPoolRefSuite/TestMergeGrantsCarriesPools` |
+| The barbarian's rows bring rage, 2 at 1 and 2, 3 at 3 and 5, 4 at 6 and 11, 5 at 12 and 16, 6 at 17 and 19, a size of 0 at 20, with one line, a long rest fills all | `TestPoolRefSuite/TestBarbarianRowsBringRage` |
+| The fighter's rows bring Second Wind at 1 and Action Surge from 2, each 1, each with a short rest line and a long rest line | `TestPoolRefSuite/TestFighterRowsBringSecondWindThenActionSurge` |
+| The bard's row brings Bardic Inspiration sized by `charisma_modifier_at_least_1`, which reads Charisma and is at least 1, with one long rest line | `TestPoolRefSuite/TestBardRowBringsBardicInspiration` |
+| Every class brings hit dice at level 1, sized by `character_level`, with one line, a long rest fills `half_hit_dice` | `TestPoolRefSuite/TestEveryClassBringsHitDiceAtLevelOne` |
+| A key four rows say is held once, at the latest row's size | `TestPoolRefSuite/TestALaterRowSaysThePoolAgain` |
+| A pool `GetPoolsForLevel` returns shares no lines with the rulebook | `TestPoolRefSuite/TestAReturnedPoolSharesNoLinesWithTheRulebook` |
+| No pools below level 1 or for an unknown class | `TestPoolRefSuite/TestNoPoolsBeforeLevelOneOrForAnUnknownClass` |
+| Every granted pool has a key, a size that is a number or a named number and not all, a size when a key is first said, at least one line, lines `pools.Pool.Check` accepts, and lines only on the two rest words | `TestPoolRefSuite/TestEveryGrantedPoolIsWellFormed`, `TestPoolRefSuite/TestTheWellFormedCheckRefusesWhatItNames` |
+| Every named number a row writes, as a size or a fill, is one `classes.Numbers` answers | `TestNumbersSuite/TestEveryNameARowWritesIsAnswered`, `TestNumbersSuite/TestTheWalkRefusesAnUnansweredName` |
+| Each class's level number is that class's level, 0 when not taken | `TestNumbersSuite/TestEveryClassHasItsLevel` |
+| `character_level` is the character level; `half_hit_dice` is 1, 1, 1, 2, 2, 10 at levels 1, 2, 3, 4, 5, 20 | `TestNumbersSuite/TestCharacterLevelAndHalfHitDice` |
+| Each ability's "modifier, at least 1" is its modifier, 1 for a zero or negative one | `TestNumbersSuite/TestEveryAbilityModifierAtLeastOne` |
+| Every key a row spells is its `resources` key | `TestEveryPoolFromARowSuite/TestEverySpelledKeyIsItsResourceKey`, `TestRowPoolSuite/TestTheMonkRowKeyIsTheKiResource` |
+| A bard with Charisma 8 has 1 use, with Charisma 16 has 3 | `TestEveryPoolFromARowSuite/TestBardicInspirationIsTheCharismaModifierAtLeastOne` |
+| A bard saved with Charisma 16 and inspiration 5 of 5 loads as 3 of 3, through `Load` and `LoadFromData` | `TestEveryPoolFromARowSuite/TestASavedInspirationIsSizedFromCharisma` |
+| A created barbarian's rage and hit dice: spend one, a short rest leaves them, a long rest fills them, both loaders read the same counts | `TestEveryPoolFromARowSuite/TestABarbariansPools` |
+| A level 2 fighter's Second Wind and Action Surge: spend one, a short rest fills them; hit dice: a long rest fills them; both loaders read the same counts | `TestEveryPoolFromARowSuite/TestAFightersPools` |
+| A created bard's inspiration and hit dice: as the barbarian's | `TestEveryPoolFromARowSuite/TestABardsPools` |
+| A level 2 monk's ki: a short rest fills it; hit dice: a long rest fills them; both loaders read the same counts | `TestEveryPoolFromARowSuite/TestAMonksPools` |
+| A level 1 fighter with Second Wind and a hit die spent, advanced to 2, has Second Wind 1 of 1, Action Surge 1 of 1 and hit dice 2 of 2 | `TestEveryPoolFromARowSuite/TestAFighterMeetsLevelTwoFull` |
+| A level meets its hit dice full | `TestAdvanceSuite/TestALevelMeetsItsHitDiceFull` |
+| A level meets a row's pool full, and reports it only when its maximum moved | `TestRowPoolSuite/TestAdvanceFillsARowsPool` |
+| Barbarian 20 holds no rage pool: the resize removes it and reports 2 to 0; a strict load of a saved rage pool at 20 drops it | `TestEveryPoolFromARowSuite/TestALevelTwentyBarbarianHoldsNoRagePool` |
+| A saved hit dice maximum of 9 at level 2 loads as 2, keeping the saved 1 left, through `Load` and `LoadFromData` | `TestEveryPoolFromARowSuite/TestASavedHitDiceMaximumIsNotTrusted` |
+| The load's sizing counts hit dice by the character level, not a class level | `TestEveryPoolFromARowSuite/TestLoadSizingCountsHitDiceByTheCharacterLevel` |
+| A load sizes ki from the row, not the save | `TestRowPoolSuite/TestLoadSizesARowsPoolFromItsRow` |
+| `LoadFromData` sizes ki the same way, and adds it full when it drops a malformed saved ki | `TestRowPoolSuite/TestLenientLoadSizesARowsPoolFromItsRow` |
+| An unseeded monk's ki from creation through spend, short rest, reload and status view | `TestRowPoolSuite/TestAMonksKiFromCreationToRest` |
+| A save with `reset_type` on its resources loads; ki saved as long rest still fills on a short rest, hit dice saved as short rest do not, a key no row gives fills on neither rest, and the sheet saves no `reset_type` | `TestClassPoolIsTheEnginePoolSuite/TestASavedResetTypeDecidesNothing` |
+| A read tells a held pool, an empty one and a missing one apart | `TestCharacterResourceSuite/TestResourceStatusReadsAHeldPool`, `TestCharacterResourceSuite/TestResourceStatusTellsAMissingPoolFromAnEmptyOne` |
+| A spend drains exactly the amount and marks the sheet, or takes nothing: more than is left, a negative amount, a key not held | `TestCharacterResourceSuite/TestUseResourceDrainsExactlyOrNothing` |
+
+</details>
+
+### A rest raises its event at the pool
+
+`Character.recoverOnRest` raises the rest's event once at the sheet's pool:
+`c.resources = c.resources.Raised(<the rest's word>, c.poolNumbers())`, with
+`string(status.ShortRest)` for `ShortRest` and `string(status.LongRest)` for
+`LongRest`. Each pool with a line on that event fills by its line, up to its
+size, a named number read from the character's named numbers
+(`classes.Numbers` at its own levels); every other pool is left as it was. No
+code asks a pool what kind it is. A pool keeps no listener on the bus: a
+`RestEvent` published straight on the bus refills nothing. Item pools refill
+by their own `restore_on` (`restoreItemPools`), which still reads
+`combat.RestSatisfies`, the one place a long rest still covers a short one;
+whether items keep it is open on rpg-project#1977.
+
+The rest report (`refilledSince`) names a pool the sheet holds as refilled
+only when its count rose across the rest and it has a line on the rest's
+event.
+
+<details><summary>Proof: 10 claims</summary>
+
+| Claim | Test |
+|---|---|
+| A level 3 monk at 1 ki and 0 hit dice reads ki 3 of 3 and hit dice 1 of 3 after a long rest | `TestClassPoolIsTheEnginePoolSuite/TestALongRestFillsKiAndHalfTheHitDice` |
+| The same monk reads ki 3 of 3 and hit dice 0 of 3 after a short rest | `TestClassPoolIsTheEnginePoolSuite/TestAShortRestFillsKiAndNoHitDice` |
+| A barbarian at 0 rage reads 0 after a short rest and 2 of 2 after a long rest | `TestClassPoolIsTheEnginePoolSuite/TestRageWaitsForALongRest` |
+| A pool with only a short rest line is not filled by a long rest, and is by a short rest | `TestClassPoolIsTheEnginePoolSuite/TestAShortRestLineDoesNotHearALongRest` |
+| A level 4 character at 0 hit dice reads 2 of 4 after a long rest | `TestPoolFillsByItsLinesSuite/TestALevelFourCharacterGetsHalfItsHitDiceBack` |
+| The same after `ToData` and `Load` | `TestPoolFillsByItsLinesSuite/TestALoadedCharacterGetsHalfItsHitDiceBack` |
+| The same after `LoadFromData` | `TestPoolFillsByItsLinesSuite/TestALenientlyLoadedCharacterGetsHalfItsHitDiceBack` |
+| A row's lines reach its pool: a line on `half_hit_dice` fills 2 of 5 at character level 5; the monk's ki carries both rest lines | `TestPoolFillsByItsLinesSuite/TestARowsRefillReachesItsPool` |
+| A pool put back by `LoadResourceData` hears no raw `RestEvent` and fills on no rest | `TestCharacterResourceSuite/TestLoadResourceDataPoolsFillOnNoRest` |
+| A pool that rose during a short rest with no short rest line is not reported as refilled | `TestAPoolThatRoseForAnotherReasonIsNotARefill`, `TestAFeatureReportedPoolKeepsItsResetKind` |
+
+</details>
 
 ### The status view reads the same pools
 

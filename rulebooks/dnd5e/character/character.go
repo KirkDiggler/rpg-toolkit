@@ -458,8 +458,8 @@ type ShortRestOutput struct {
 	// Healed is the healing that landed: the hit points gained, after the
 	// cap.
 	Healed int
-	// Refilled names every resource the rest refilled: one whose reset kind
-	// a short rest satisfies and whose current count rose. See
+	// Refilled names every resource the rest refilled: one with a refill
+	// line on the short rest whose current count rose. See
 	// [LongRestOutput.Refilled] for how each is named.
 	Refilled []*core.Ref
 }
@@ -690,9 +690,8 @@ func (c *Character) poolNumbers() map[string]int {
 
 // LongRestOutput is what a long rest did.
 type LongRestOutput struct {
-	// Refilled names every resource the rest refilled: one whose reset kind a
-	// long rest satisfies (a short or a long rest) and whose current count
-	// rose. A pool a feature reports is named by the feature's ref
+	// Refilled names every resource the rest refilled: one with a refill
+	// line on the long rest whose current count rose. A pool a feature reports is named by the feature's ref
 	// ("dnd5e:features:second_wind", "dnd5e:features:rage"); a character
 	// pool no feature reports, by its key ("dnd5e:resources:spell_slots_1").
 	// Hit dice are not listed: their return is counted on its own. Sorted,
