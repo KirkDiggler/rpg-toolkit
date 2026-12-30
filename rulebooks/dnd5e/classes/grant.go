@@ -12,8 +12,11 @@ import (
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/ammunition"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/items"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/packs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
@@ -147,9 +150,125 @@ func GetGrants(classID Class) []Grant {
 		return getBardGrants()
 	case Cleric:
 		return getClericGrants()
+	case Druid:
+		return getDruidGrants()
+	case Paladin:
+		return getPaladinGrants()
+	case Ranger:
+		return getRangerGrants()
+	case Sorcerer:
+		return getSorcererGrants()
+	case Warlock:
+		return getWarlockGrants()
+	case Wizard:
+		return getWizardGrants()
 	default:
-		// Unmigrated classes return nil - add them explicitly above
+		// Every class this rulebook defines has rows above; an id that is not
+		// a class has none.
 		return nil
+	}
+}
+
+// The six level 1 rows below are creation's half of each class: the armour,
+// weapon and tool proficiencies [Data] states for it (the two are held equal
+// by TestEveryClassLevelOneRowGivesItsClassDataProficiencies), and the kit
+// every member of the class starts with — what no equipment requirement
+// offers. They carry no features, statuses or pools: those arrive with the
+// stories that own them, never to make a class look whole.
+
+// getDruidGrants is the druid's level 1 row: light and medium armour and
+// shields, its ten named weapons, the herbalism kit, leather armour and an
+// explorer's pack.
+func getDruidGrants() []Grant {
+	return []Grant{{
+		Level: 1,
+		ArmorProficiencies: []proficiencies.Armor{
+			proficiencies.ArmorLight, proficiencies.ArmorMedium, proficiencies.ArmorShields,
+		},
+		WeaponProficiencies: []proficiencies.Weapon{
+			proficiencies.WeaponClub, proficiencies.WeaponDagger, proficiencies.WeaponDart,
+			proficiencies.WeaponJavelin, proficiencies.WeaponMace, proficiencies.WeaponQuarterstaff,
+			proficiencies.WeaponScimitar, proficiencies.WeaponSickle, proficiencies.WeaponSling,
+			proficiencies.WeaponSpear,
+		},
+		ToolProficiencies: []proficiencies.Tool{proficiencies.ToolHerbalism},
+		Equipment: []EquipmentItem{
+			{ID: armor.Leather, Quantity: 1},
+			{ID: packs.ExplorerPack, Quantity: 1},
+		},
+	}}
+}
+
+// getPaladinGrants is the paladin's level 1 row: all armour and shields,
+// simple and martial weapons, and chain mail.
+func getPaladinGrants() []Grant {
+	return []Grant{{
+		Level: 1,
+		ArmorProficiencies: []proficiencies.Armor{
+			proficiencies.ArmorLight, proficiencies.ArmorMedium, proficiencies.ArmorHeavy,
+			proficiencies.ArmorShields,
+		},
+		WeaponProficiencies: []proficiencies.Weapon{proficiencies.WeaponSimple, proficiencies.WeaponMartial},
+		Equipment:           []EquipmentItem{{ID: armor.ChainMail, Quantity: 1}},
+	}}
+}
+
+// getRangerGrants is the ranger's level 1 row: light and medium armour and
+// shields, simple and martial weapons, a longbow and twenty arrows. The
+// quiver the class also starts with is not in the catalog.
+func getRangerGrants() []Grant {
+	return []Grant{{
+		Level: 1,
+		ArmorProficiencies: []proficiencies.Armor{
+			proficiencies.ArmorLight, proficiencies.ArmorMedium, proficiencies.ArmorShields,
+		},
+		WeaponProficiencies: []proficiencies.Weapon{proficiencies.WeaponSimple, proficiencies.WeaponMartial},
+		Equipment: []EquipmentItem{
+			{ID: weapons.Longbow, Quantity: 1},
+			{ID: ammunition.Arrows20, Quantity: 1},
+		},
+	}}
+}
+
+// getSorcererGrants is the sorcerer's level 1 row: no armour, daggers, darts,
+// slings, quarterstaffs and light crossbows, and two daggers.
+func getSorcererGrants() []Grant {
+	return []Grant{{
+		Level:               1,
+		WeaponProficiencies: arcaneCasterWeapons(),
+		Equipment:           []EquipmentItem{{ID: weapons.Dagger, Quantity: 2}},
+	}}
+}
+
+// getWarlockGrants is the warlock's level 1 row: light armour, simple
+// weapons, leather armour and two daggers.
+func getWarlockGrants() []Grant {
+	return []Grant{{
+		Level:               1,
+		ArmorProficiencies:  []proficiencies.Armor{proficiencies.ArmorLight},
+		WeaponProficiencies: []proficiencies.Weapon{proficiencies.WeaponSimple},
+		Equipment: []EquipmentItem{
+			{ID: armor.Leather, Quantity: 1},
+			{ID: weapons.Dagger, Quantity: 2},
+		},
+	}}
+}
+
+// getWizardGrants is the wizard's level 1 row: no armour, the sorcerer's five
+// weapons, and a spellbook.
+func getWizardGrants() []Grant {
+	return []Grant{{
+		Level:               1,
+		WeaponProficiencies: arcaneCasterWeapons(),
+		Equipment:           []EquipmentItem{{ID: items.Spellbook, Quantity: 1}},
+	}}
+}
+
+// arcaneCasterWeapons is the weapon list the sorcerer and the wizard share.
+func arcaneCasterWeapons() []proficiencies.Weapon {
+	return []proficiencies.Weapon{
+		proficiencies.WeaponDagger, proficiencies.WeaponDart, proficiencies.WeaponSling,
+		proficiencies.WeaponQuarterstaff, proficiencies.WeaponLightCrossbow,
 	}
 }
 
@@ -446,8 +565,7 @@ var (
 // ([PoolRef.Size]), which means the character holds no such pool. Each
 // returned pool's Refills is its own copy: writing to it reaches no row.
 //
-// Returns nil below level 1 and for a class this package does not know. A
-// class with no rows yet still brings the pools every class brings.
+// Returns nil below level 1 and for a class this package does not know.
 func GetPoolsForLevel(classID Class, classLevel int) []PoolRef {
 	if classLevel < 1 || GetData(classID) == nil {
 		return nil
