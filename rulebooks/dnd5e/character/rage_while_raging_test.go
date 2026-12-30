@@ -63,7 +63,7 @@ func (s *RageWhileRagingSuite) TestActivatingRageWhileRagingIsRefused() {
 
 	s.Require().NoError(useRageFromItsDescription(s.ctx, s.T(), char, s.bus))
 	s.Require().Equal(1, s.ragingCount(char))
-	charges := char.GetResource(resources.RageCharges).Current()
+	charges := heldPool(char, resources.RageCharges).Have
 	bonus := char.GetActionEconomy().BonusActionsRemaining
 
 	second := useRageFromItsDescription(s.ctx, s.T(), char, s.bus)
@@ -71,7 +71,7 @@ func (s *RageWhileRagingSuite) TestActivatingRageWhileRagingIsRefused() {
 	s.Require().Error(second)
 	s.Contains(second.Error(), "already raging")
 	s.Equal(1, s.ragingCount(char), "one raging status on the sheet")
-	s.Equal(charges, char.GetResource(resources.RageCharges).Current(), "no charge spent")
+	s.Equal(charges, heldPool(char, resources.RageCharges).Have, "no charge spent")
 	s.Equal(bonus, char.GetActionEconomy().BonusActionsRemaining, "no bonus action spent")
 }
 
@@ -84,5 +84,5 @@ func (s *RageWhileRagingSuite) TestRageReadsUnavailableWhileRaging() {
 	rage := s.rageAvailability(char)
 	s.False(rage.CanUse, "Rage is not offered while raging")
 	s.Contains(rage.Reason, "already raging")
-	s.Greater(char.GetResource(resources.RageCharges).Current(), 0, "unavailable for the rage, not for charges")
+	s.Greater(heldPool(char, resources.RageCharges).Have, 0, "unavailable for the rage, not for charges")
 }

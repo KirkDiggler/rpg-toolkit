@@ -10,7 +10,6 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
@@ -224,13 +223,23 @@ func (c *Character) grantedEntry(item magicitems.Data, grantName string) Availab
 	return entry
 }
 
+// itemRestCovers reports whether a rest of one kind refills an item pool
+// whose restore_on lists reset: like for like, and a long rest also refills
+// what resets on a short one (PHB p.186). It is the item pools' rule alone:
+// a class pool fills by its own refill lines, one per event, and never calls
+// this. It goes when item pools become the engine's pool
+// (mechanics/effects/pools).
+func itemRestCovers(rest, reset coreResources.ResetType) bool {
+	return reset == rest || (rest == coreResources.ResetLongRest && reset == coreResources.ResetShortRest)
+}
+
 // restoreItemPools refills, for every item the character owns, worn or not,
 // each pool whose restore_on lists a reset the rest satisfies.
 func (c *Character) restoreItemPools(rest coreResources.ResetType) {
 	for i := range c.items {
 		for name, pool := range c.items[i].Description.Pools {
 			if slices.ContainsFunc(pool.RestoreOn, func(reset coreResources.ResetType) bool {
-				return combat.RestSatisfies(rest, reset)
+				return itemRestCovers(rest, reset)
 			}) {
 				c.items[i].Left[name] = pool.Maximum
 			}

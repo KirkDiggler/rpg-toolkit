@@ -4,6 +4,7 @@ package character
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -14,6 +15,8 @@ import (
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
@@ -111,7 +114,13 @@ type Character struct {
 	// a string it has to parse again. See [Data.KnownCantrips].
 	knownCantrips []*core.Ref
 	knownSpells   []*core.Ref
-	resources     map[coreResources.ResourceKey]*combat.RecoverableResource
+
+	// resources are the character's own pools, by resource key: one engine
+	// pool (pools.Pool). A class pool is built from its row with its size
+	// resolved and its refill lines copied from the row; a rest raises its
+	// event at the whole pool (recoverOnRest). Read through ResourceStatus,
+	// spent through UseResource; never handed out.
+	resources pools.Pool
 
 	// Features (rage, second wind, etc) grant capacity and conditions.
 	features []features.Feature
@@ -449,8 +458,8 @@ type ShortRestOutput struct {
 	// Healed is the healing that landed: the hit points gained, after the
 	// cap.
 	Healed int
-	// Refilled names every resource the rest refilled: one whose reset kind
-	// a short rest satisfies and whose current count rose. See
+	// Refilled names every resource the rest refilled: one with a refill
+	// line on the short rest whose current count rose. See
 	// [LongRestOutput.Refilled] for how each is named.
 	Refilled []*core.Ref
 }
@@ -459,10 +468,12 @@ type ShortRestOutput struct {
 //
 // Each hit die spent rolls the character's class hit die plus its
 // Constitution modifier, each die floored at zero on its own (the letter),
-// and heals the sum up to maximum hit points. Then every character-owned pool
-// is told of the short rest and refills by its own data, and the rest event
-// goes out to whoever subscribes (no pool does). No verb names a pool: Second Wind refills because its pool resets on a short
-// rest, and Rage does not because its resets on a long one.
+// and heals the sum up to maximum hit points. Then the short rest's event is
+// raised once at the character's pools, each pool filling by its line on
+// that event, and the rest event goes out to whoever subscribes (no pool
+// does). A pool fills on the events its lines name and on no other: no verb
+// names a pool, so Second Wind refills because its pool has a short rest
+// line, and Rage does not because its pool has only a long rest line.
 //
 // # For resolution and session
 //
@@ -501,13 +512,13 @@ func (c *Character) ShortRest(ctx context.Context, input *ShortRestInput) (*Shor
 		return nil, rpgerr.New(rpgerr.CodeInvalidState, "dead characters cannot rest")
 	}
 
-	pool := c.GetResource(resources.HitDice)
-	if input.HitDice > 0 && pool.Maximum() == 0 {
+	hitDiceLeft, hitDiceMax, _ := c.ResourceStatus(resources.HitDice)
+	if input.HitDice > 0 && hitDiceMax == 0 {
 		return nil, rpgerr.New(rpgerr.CodeNotFound, "character has no hit dice")
 	}
-	if pool.Current() < input.HitDice {
+	if hitDiceLeft < input.HitDice {
 		return nil, rpgerr.Newf(rpgerr.CodeResourceExhausted,
-			"not enough hit dice: have %d, asked to spend %d", pool.Current(), input.HitDice)
+			"not enough hit dice: have %d, asked to spend %d", hitDiceLeft, input.HitDice)
 	}
 
 	// Read before anything moves, so a feature that cannot report its pool
@@ -523,12 +534,12 @@ func (c *Character) ShortRest(ctx context.Context, input *ShortRestInput) (*Shor
 		if err != nil {
 			return nil, err
 		}
-		if err := pool.Use(input.HitDice); err != nil {
+		if err := c.drainPool(resources.HitDice, input.HitDice); err != nil {
 			return nil, rpgerr.Wrapf(err, "failed to spend hit dice")
 		}
 	}
 
-	c.recoverOnRest(coreResources.ResetShortRest)
+	c.recoverOnRest(status.ShortRest, coreResources.ResetShortRest)
 
 	// Unconditional rather than only when a pool actually moved: the rest event
 	// published below may reach a subscriber that changes the sheet, and a
@@ -561,15 +572,16 @@ func (c *Character) ShortRest(ctx context.Context, input *ShortRestInput) (*Shor
 		return nil, rpgerr.Wrapf(err, "failed to publish rest event")
 	}
 
-	refilled, err := c.refilledSince(before, coreResources.ResetShortRest)
+	refilled, err := c.refilledSince(before, status.ShortRest)
 	if err != nil {
 		return nil, err
 	}
 
+	hitDiceLeft, _, _ = c.ResourceStatus(resources.HitDice)
 	return &ShortRestOutput{
 		Refilled:         refilled,
 		HitDiceSpent:     input.HitDice,
-		HitDiceRemaining: pool.Current(),
+		HitDiceRemaining: hitDiceLeft,
 		Healing:          healing,
 		Requested:        requested,
 		Healed:           c.hitPoints - hpBefore,
@@ -653,28 +665,35 @@ func (c *Character) hitDieRef() core.Ref {
 	return core.Ref{Module: refs.Module, Type: refs.TypeClasses, ID: core.ID(c.classID)}
 }
 
-// recoverOnRest tells every character-owned pool which rest happened, and
-// each pool answers for itself ([combat.RecoverableResource.Rest]): whether
-// this rest fills it, from its own reset kind, and by how much, from its own
-// refill. The verb holds no rule about any pool by name. Item pools refill
-// by their own restore_on (restoreItemPools).
+// recoverOnRest raises the rest's event once at the character's pools
+// (pools.Pool.Raised), with the character's named numbers
+// ([classes.Numbers]): each pool with a refill line on that event fills by
+// its line, and every other pool is left as it was. The verb asks no pool
+// what kind it is and holds no rule about any pool by name; the lines came
+// from the rulebook's rows when the pool was built. event is the word the
+// status rulebook raises for the rest (status.ShortRest, status.LongRest).
+// Item pools refill by their own restore_on (restoreItemPools), told rest.
 //
 // Every pool a feature spends (Second Wind, Action Surge, Rage, ki, Bardic
-// Inspiration) is a character-owned pool, so this loop refills it. A held
+// Inspiration) is a character-owned pool, so this refills it. A held
 // status's own uses are not here: they refill or end on status.ShortRest or
 // status.LongRest, which resolution's courier carries to the status.
-func (c *Character) recoverOnRest(rest coreResources.ResetType) {
-	for _, resource := range c.resources {
-		resource.Rest(rest)
-	}
+func (c *Character) recoverOnRest(event effects.Subject, rest coreResources.ResetType) {
+	c.resources = c.resources.Raised(string(event), c.poolNumbers())
 	c.restoreItemPools(rest)
+}
+
+// poolNumbers is the character's named numbers ([classes.Numbers]) at its
+// own levels: its level in each class of its record, its character level,
+// and its ability modifiers.
+func (c *Character) poolNumbers() map[string]int {
+	return numbersAt(c, "", 0, c.GetLevel())
 }
 
 // LongRestOutput is what a long rest did.
 type LongRestOutput struct {
-	// Refilled names every resource the rest refilled: one whose reset kind a
-	// long rest satisfies (a short or a long rest) and whose current count
-	// rose. A pool a feature reports is named by the feature's ref
+	// Refilled names every resource the rest refilled: one with a refill
+	// line on the long rest whose current count rose. A pool a feature reports is named by the feature's ref
 	// ("dnd5e:features:second_wind", "dnd5e:features:rage"); a character
 	// pool no feature reports, by its key ("dnd5e:resources:spell_slots_1").
 	// Hit dice are not listed: their return is counted on its own. Sorted,
@@ -709,8 +728,8 @@ func (c *Character) LongRest(ctx context.Context) (*LongRestOutput, error) {
 	// Clear death save state (use empty struct for consistency with ResetDeathSaveState)
 	c.deathSaveState = &saves.DeathSaveState{}
 
-	// Every pool hears the long rest and refills by its own data.
-	c.recoverOnRest(coreResources.ResetLongRest)
+	// The long rest is raised at the pools; each fills by its own line.
+	c.recoverOnRest(status.LongRest, coreResources.ResetLongRest)
 
 	// Covers the hit-point, death-save, and resource writes above in one
 	// place, because a rest is one change to the sheet.
@@ -730,7 +749,7 @@ func (c *Character) LongRest(ctx context.Context) (*LongRestOutput, error) {
 		return nil, err
 	}
 
-	refilled, err := c.refilledSince(before, coreResources.ResetLongRest)
+	refilled, err := c.refilledSince(before, status.LongRest)
 	if err != nil {
 		return nil, err
 	}
@@ -742,11 +761,23 @@ type refillPool struct {
 	ref     core.Ref
 	current int
 
-	// reset is the pool's reset kind where the sheet holds it: every
-	// character-owned pool, a shared one a feature reports included. Empty
-	// for a pool private to a feature, which refills only through its own
-	// rest handler — so a rise across the rest is that kind firing.
-	reset coreResources.ResetType
+	// held is true where the sheet holds the pool: every character-owned
+	// pool, a shared one a feature reports included. False for a pool
+	// private to a feature, which refills only through its own rest
+	// handler — so a rise across the rest is that handler firing.
+	held bool
+	// refills are the held pool's refill lines.
+	refills []pools.Refill
+}
+
+// listensFor reports whether the pool's rise across a rest raising event
+// is that rest's refill: a pool the sheet holds only when it has a line on
+// event; a pool private to a feature always.
+func (p refillPool) listensFor(event effects.Subject) bool {
+	if !p.held {
+		return true
+	}
+	return slices.ContainsFunc(p.refills, func(line pools.Refill) bool { return line.On == string(event) })
 }
 
 // refillSnapshot reads every resource a rest can refill, keyed by resource
@@ -764,12 +795,13 @@ func (c *Character) refillSnapshot() (map[coreResources.ResourceKey]refillPool, 
 			continue
 		}
 		pool := refillPool{ref: out.Status.Ref, current: out.Status.Resource.Current}
-		if shared, ok := c.resources[out.Status.Resource.Key]; ok {
-			pool.reset = shared.ResetType
+		if shared, ok := c.resources[string(out.Status.Resource.Key)]; ok {
+			pool.held, pool.refills = true, shared.Refills
 		}
 		pools[out.Status.Resource.Key] = pool
 	}
-	for key, resource := range c.resources {
+	for name, resource := range c.resources {
+		key := coreResources.ResourceKey(name)
 		if key == resources.HitDice {
 			continue
 		}
@@ -778,19 +810,20 @@ func (c *Character) refillSnapshot() (map[coreResources.ResourceKey]refillPool, 
 		}
 		pools[key] = refillPool{
 			ref:     core.Ref{Module: refs.Module, Type: refs.TypeResources, ID: core.ID(key)},
-			current: resource.Current(),
-			reset:   resource.ResetType,
+			current: resource.Have,
+			held:    true,
+			refills: resource.Refills,
 		}
 	}
 	return pools, nil
 }
 
 // refilledSince names the pools this rest refilled: those whose count rose
-// since the snapshot AND whose reset kind the rest satisfies. A pool that
-// rose during the rest for any other reason is not a refill. Keys are read
+// since the snapshot AND that have a refill line on the rest's event. A pool
+// that rose during the rest for any other reason is not a refill. Keys are read
 // in a fixed order and the refs sorted, so the list is stable.
 func (c *Character) refilledSince(
-	before map[coreResources.ResourceKey]refillPool, rest coreResources.ResetType,
+	before map[coreResources.ResourceKey]refillPool, event effects.Subject,
 ) ([]*core.Ref, error) {
 	after, err := c.refillSnapshot()
 	if err != nil {
@@ -807,7 +840,7 @@ func (c *Character) refilledSince(
 		if !ok || now.current <= was.current {
 			continue
 		}
-		if now.reset != "" && !combat.RestSatisfies(rest, now.reset) {
+		if !now.listensFor(event) {
 			continue
 		}
 		ref := now.ref
@@ -1114,89 +1147,42 @@ func (c *Character) IsDirty() bool {
 // everything they touch at once, hit points and death saves included, because a
 // rest is one change to the sheet rather than three.
 //
-// The load paths deliberately do not call this: loadResources and
-// LoadResourceData rebuild pools at the values they were read from, so the
-// sheet already matches storage, and marking there would make every loaded
+// The load path deliberately does not call this: loadResources rebuilds
+// pools at the values they were read from, so the sheet already matches
+// storage, and marking there would make every loaded
 // sheet write itself back over what it was read from.
 func (c *Character) poolChanged() {
 	c.dirty = true
 }
 
-// emptyResource is returned when a resource doesn't exist.
-// It has 0 maximum and 0 current, so IsEmpty() returns true.
-var emptyResource = combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-	ID:      "",
-	Maximum: 0,
-})
-
-// ResourceStatus implements features.ResourceReader by reading the character's
-// actual resources map with presence. It never falls back to GetResource's
-// absent-key zero value: a key the sheet does not carry reports ok=false so a
-// feature's Status (and the StatusView projection) can tell a missing pool
-// from an empty one and fail loudly rather than silently reporting zeros.
+// ResourceStatus implements features.ResourceReader by reading the
+// character's own pool with presence: what is left, the size, and whether
+// the sheet holds the pool at all. A key the sheet does not carry reports
+// ok=false, so a feature's Status (and the StatusView projection) can tell
+// a missing pool from an empty one and fail loudly rather than silently
+// reporting zeros. It is the one way to read a pool; the sheet hands none
+// out.
 func (c *Character) ResourceStatus(key coreResources.ResourceKey) (int, int, bool) {
-	if c.resources == nil {
-		return 0, 0, false
-	}
-	r, ok := c.resources[key]
+	r, ok := c.resources[string(key)]
 	if !ok {
 		return 0, 0, false
 	}
-	return r.Current(), r.Maximum(), true
-}
-
-// GetResource returns the resource for the given key.
-// If the resource doesn't exist, returns an empty resource (not nil).
-// Use IsEmpty() to check if the resource exists and has uses available.
-//
-// The pool comes back live, not copied. Reading it is free; spending through it
-// mutates the sheet without the sheet noticing, and the spend is then dropped
-// on the next write-back. Spend through UseResource, which marks the sheet
-// dirty (#1087).
-func (c *Character) GetResource(key coreResources.ResourceKey) *combat.RecoverableResource {
-	if c.resources == nil {
-		return emptyResource
-	}
-	if r, ok := c.resources[key]; ok {
-		return r
-	}
-	return emptyResource
-}
-
-// AddResource adds a new recoverable resource to the character
-func (c *Character) AddResource(key coreResources.ResourceKey, resource *combat.RecoverableResource) {
-	if c.resources == nil {
-		c.resources = make(map[coreResources.ResourceKey]*combat.RecoverableResource)
-	}
-	c.resources[key] = resource
-	c.poolChanged()
+	return r.Have, r.Max, true
 }
 
 // IsResourceAvailable implements coreResources.ResourceAccessor.
 // Returns true if the resource exists and has at least 1 use remaining.
 func (c *Character) IsResourceAvailable(key coreResources.ResourceKey) bool {
-	if c.resources == nil {
-		return false
-	}
-	r, ok := c.resources[key]
-	if !ok {
-		return false
-	}
-	return r.IsAvailable()
+	have, _, ok := c.ResourceStatus(key)
+	return ok && have > 0
 }
 
-// UseResource implements coreResources.ResourceAccessor.
-// Attempts to consume the specified amount from a resource.
-// Returns an error if the resource doesn't exist or has insufficient uses.
+// UseResource implements coreResources.ResourceAccessor: it drains exactly
+// amount from the pool through pools.Pool.Apply and marks the sheet dirty.
+// It refuses, spending nothing, a negative amount, a key the sheet does not
+// hold (CodeNotFound), and an amount larger than what is left.
 func (c *Character) UseResource(key coreResources.ResourceKey, amount int) error {
-	if c.resources == nil {
-		return rpgerr.Newf(rpgerr.CodeNotFound, "resource %s not found", key)
-	}
-	r, ok := c.resources[key]
-	if !ok {
-		return rpgerr.Newf(rpgerr.CodeNotFound, "resource %s not found", key)
-	}
-	if err := r.Use(amount); err != nil {
+	if err := c.drainPool(key, amount); err != nil {
 		return err
 	}
 
@@ -1208,60 +1194,44 @@ func (c *Character) UseResource(key coreResources.ResourceKey, amount int) error
 	return nil
 }
 
-// GetResourceData returns serializable resource data for persistence
+// drainPool takes exactly amount from the pool under key, or nothing: a
+// negative amount, a key the sheet does not hold and an amount larger than
+// what is left are refused with the pool unchanged.
+func (c *Character) drainPool(key coreResources.ResourceKey, amount int) error {
+	if amount < 0 {
+		return fmt.Errorf("cannot use negative amount: %d", amount)
+	}
+	if _, ok := c.resources[string(key)]; !ok {
+		return rpgerr.Newf(rpgerr.CodeNotFound, "resource %s not found", key)
+	}
+	after, err := c.resources.Apply(pools.Change{Drain: map[string]pools.Amount{string(key): {N: amount}}}, nil)
+	if err != nil {
+		var short *pools.Short
+		if errors.As(err, &short) {
+			return fmt.Errorf("insufficient %s: have %d, need %d", key, short.Have, short.Want)
+		}
+		return rpgerr.Wrapf(err, "failed to use %s", key)
+	}
+	c.resources = after
+	return nil
+}
+
+// GetResourceData returns serializable resource data for persistence: each
+// pool's count and size. What fills a pool is never saved; it comes from the
+// rulebook when the sheet is built or loaded.
 func (c *Character) GetResourceData() map[coreResources.ResourceKey]RecoverableResourceData {
 	if c.resources == nil {
 		return nil
 	}
 
 	data := make(map[coreResources.ResourceKey]RecoverableResourceData, len(c.resources))
-	for key, resource := range c.resources {
-		data[key] = RecoverableResourceData{
-			Current:   resource.Current(),
-			Maximum:   resource.Maximum(),
-			ResetType: resource.ResetType,
+	for name, resource := range c.resources {
+		data[coreResources.ResourceKey(name)] = RecoverableResourceData{
+			Current: resource.Have,
+			Maximum: resource.Max,
 		}
 	}
 	return data
-}
-
-// LoadResourceData loads character-owned resources from serialized data at
-// their persisted values. The context and bus remain for source compatibility;
-// resources stay inert because Character.LongRest and Character.ShortRest own
-// their recovery directly.
-//
-// A load path, so it does not mark the sheet dirty: the pools come back at the
-// values they were read from, and a sheet that reported itself dirty for
-// having been read would write those values straight back over storage.
-func (c *Character) LoadResourceData(
-	_ context.Context,
-	_ events.EventBus,
-	data map[coreResources.ResourceKey]RecoverableResourceData,
-) {
-	if data == nil {
-		return
-	}
-
-	if c.resources == nil {
-		c.resources = make(map[coreResources.ResourceKey]*combat.RecoverableResource)
-	}
-
-	for key, resData := range data {
-		resource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-			ID:          string(key),
-			Maximum:     resData.Maximum,
-			CharacterID: c.id,
-			ResetType:   resData.ResetType,
-		})
-
-		// Set current value if different from maximum
-		if resData.Current != resData.Maximum {
-			deficit := resData.Maximum - resData.Current
-			_ = resource.Use(deficit) // Ignore error - we know the value is valid
-		}
-
-		c.resources[key] = resource
-	}
 }
 
 // GetEquippedSlot returns the equipped item for a slot.
@@ -1520,14 +1490,7 @@ func (c *Character) ToData() (*Data, error) {
 
 	// Convert resources to data
 	if len(c.resources) > 0 {
-		data.Resources = make(map[coreResources.ResourceKey]RecoverableResourceData, len(c.resources))
-		for key, resource := range c.resources {
-			data.Resources[key] = RecoverableResourceData{
-				Current:   resource.Current(),
-				Maximum:   resource.Maximum(),
-				ResetType: resource.ResetType,
-			}
-		}
+		data.Resources = c.GetResourceData()
 	}
 
 	// Convert features to persisted JSON

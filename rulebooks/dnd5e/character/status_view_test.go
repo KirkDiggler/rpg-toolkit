@@ -224,7 +224,7 @@ func TestStatusViewRejectsCurrentAboveMaximum(t *testing.T) {
 
 func TestStatusViewRejectsUnknownSpellLikeOwnerResourceKey(t *testing.T) {
 	fighter := newLevel3Fighter(t)
-	fighter.resources[coreResources.ResourceKey("spell_slots")] = fighter.resources[resources.HitDice]
+	fighter.resources[string(coreResources.ResourceKey("spell_slots"))] = fighter.resources[string(resources.HitDice)]
 
 	out, err := fighter.StatusView(&StatusViewInput{})
 	require.Error(t, err)
@@ -233,7 +233,7 @@ func TestStatusViewRejectsUnknownSpellLikeOwnerResourceKey(t *testing.T) {
 
 func TestStatusViewRejectsCrossClassOwnerResourceKey(t *testing.T) {
 	fighter := newLevel3Fighter(t)
-	fighter.resources[resources.Ki] = fighter.resources[resources.HitDice]
+	fighter.resources[string(resources.Ki)] = fighter.resources[string(resources.HitDice)]
 
 	out, err := fighter.StatusView(&StatusViewInput{})
 	require.Error(t, err)

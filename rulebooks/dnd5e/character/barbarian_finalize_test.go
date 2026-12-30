@@ -142,16 +142,16 @@ func (s *BarbarianFinalizeSuite) TestCompleteHumanBarbarianFinalization() {
 
 	// Verify class resources were initialized
 	// Level 1 barbarian should have 2 rage charges
-	rageResource := char.GetResource(resources.RageCharges)
+	rageResource := heldPool(char, resources.RageCharges)
 	s.Require().NotNil(rageResource, "Barbarian should have RageCharges resource")
-	s.Equal(2, rageResource.Maximum(), "Level 1 barbarian should have 2 max rage charges")
-	s.Equal(2, rageResource.Current(), "Rage charges should start at maximum")
+	s.Equal(2, rageResource.Max, "Level 1 barbarian should have 2 max rage charges")
+	s.Equal(2, rageResource.Have, "Rage charges should start at maximum")
 
 	// All characters should have hit dice
-	hitDiceResource := char.GetResource(resources.HitDice)
+	hitDiceResource := heldPool(char, resources.HitDice)
 	s.Require().NotNil(hitDiceResource, "Character should have HitDice resource")
-	s.Equal(1, hitDiceResource.Maximum(), "Level 1 character should have 1 max hit die")
-	s.Equal(1, hitDiceResource.Current(), "Hit dice should start at maximum")
+	s.Equal(1, hitDiceResource.Max, "Level 1 character should have 1 max hit die")
+	s.Equal(1, hitDiceResource.Have, "Hit dice should start at maximum")
 }
 
 func (s *BarbarianFinalizeSuite) TestFinalizedCharacterPreservesMetadata() {

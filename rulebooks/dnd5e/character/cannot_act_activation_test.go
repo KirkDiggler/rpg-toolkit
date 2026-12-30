@@ -32,7 +32,7 @@ func activationSheet(t *testing.T, class classes.Class, feature *core.Ref) *Char
 	}
 	if class == classes.Monk {
 		data.Resources = map[coreResources.ResourceKey]RecoverableResourceData{
-			resources.Ki: {Current: 2, Maximum: 2, ResetType: coreResources.ResetShortRest},
+			resources.Ki: {Current: 2, Maximum: 2},
 		}
 	}
 	c, err := LoadFromData(t.Context(), data, events.NewEventBus())

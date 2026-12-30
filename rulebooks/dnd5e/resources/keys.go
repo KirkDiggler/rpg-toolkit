@@ -8,7 +8,8 @@ import (
 )
 
 // Resource key constants for D&D 5e class resources.
-// These are used with Character.GetResource() to access resource pools.
+// These are read with Character.ResourceStatus and spent with
+// Character.UseResource.
 const (
 	// WardingFlare and WrathOfTheStorm key the sheet rows of a cleric
 	// domain's reaction uses. No sheet resource carries them: the uses are
