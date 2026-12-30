@@ -105,9 +105,9 @@ type Answer[D any] struct {
 }
 
 // Again is what happens when a status is given to someone who already
-// holds one of its name. The zero value is not an Again: Status.Check
-// refuses it. A fleeting status is never held, so a second giving of one
-// always acts, whatever its Again.
+// holds one of its name: one of five words. The zero value is not an
+// Again: Status.Check refuses it. A fleeting status is never held, so a
+// second giving of one always acts, whatever its Again.
 type Again string
 
 const (
@@ -123,7 +123,26 @@ const (
 	// Ignore means a second giving is ignored: nothing changes and nothing
 	// fires, not even Taken.
 	Ignore Again = "ignore"
+	// Deepen means a second giving deepens the copy already held: the
+	// resource its Deepens names fills by Deepens' amount, up to that
+	// resource's Max. No copy is added, none is replaced, and nothing
+	// fires, not even Taken; the held copy keeps its Link, Given and
+	// Marks. A count that goes up with each giving (a level of
+	// exhaustion) is one status with one pool, never copies counted.
+	// Held.Deepens reports what a giving would do.
+	Deepen Again = "deepen"
 )
+
+// Deepening is what a second giving of a Deepen status fills on the copy
+// already held: Resource, one the status declares, by By. By is a fixed
+// number (N, at least 1); an amount that is all of it or a number the
+// giving supplies (From) is refused by Status.Check, since Take takes no
+// numbers. The zero value deepens nothing, and only a status whose Again
+// is not Deepen has it.
+type Deepening struct {
+	Resource string
+	By       pools.Amount
+}
 
 // Status is a pool of resources and the effects that use it. It ends when
 // a resource named in EndsWhenEmpty is empty, or when one of its Ends comes
@@ -146,6 +165,9 @@ type Status[D any] struct {
 	// Again is what happens when it is given to someone who holds one of
 	// its name.
 	Again Again
+	// Deepens is what a second giving fills on the held copy when Again is
+	// Deepen; the zero value otherwise.
+	Deepens Deepening
 	// Resources is the status's own pool.
 	Resources pools.Pool
 	// EndsWhenEmpty names resources; the status ends when a drain leaves any
@@ -170,8 +192,11 @@ type Status[D any] struct {
 // Check reports the first thing wrong with c: no Name; a resource that starts
 // outside 0 to its Max; an EndsWhenEmpty that names no resource; a fleeting
 // status with resources, endings, EndsWhenEmpty or an effect on any subject
-// but Taken; an Again that is not Replace, Stack, Overlap or Ignore
-// (including the empty value, unless the status is fleeting); an effect with OncePer and no Name, or two
+// but Taken; an Again that is not Replace, Stack, Overlap, Ignore or
+// Deepen (including the empty value, unless the status is fleeting); a
+// Deepen with no Deepens, or a Deepens without Deepen (a fleeting status
+// included); a Deepens naming a resource c does not declare, or filling by
+// anything but a fixed number of at least 1; an effect with OncePer and no Name, or two
 // effects with one Name; an ending with Unless and no Name, two endings
 // with one Name, one with Grace and no Unless, or one whose Why is a
 // reason the leaf keeps (Emptied, Ended, Replaced, Done); a fleeting status with an
@@ -197,11 +222,14 @@ func (c Status[D]) Check() error {
 	case c.Fleeting && c.Again != "":
 		return fmt.Errorf("a fleeting status is never held, so again says nothing")
 	case c.Fleeting:
-	case c.Again == Replace, c.Again == Stack, c.Again == Overlap, c.Again == Ignore:
+	case c.Again == Replace, c.Again == Stack, c.Again == Overlap, c.Again == Ignore, c.Again == Deepen:
 	case c.Again == "":
-		return fmt.Errorf("again is not set: write %q, %q, %q or %q", Replace, Stack, Overlap, Ignore)
+		return fmt.Errorf("again is not set: write %q, %q, %q, %q or %q", Replace, Stack, Overlap, Ignore, Deepen)
 	default:
 		return fmt.Errorf("unknown again %q", c.Again)
+	}
+	if err := c.checkDeepens(); err != nil {
+		return err
 	}
 	named := map[string]bool{}
 	for i, effect := range c.Effects {
@@ -284,4 +312,33 @@ func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 func (c Status[D]) with(pool pools.Pool, marks map[string]bool) Status[D] {
 	c.Resources, c.Marks = pool, marks
 	return c
+}
+
+// checkDeepens reports what is wrong with c's Again Deepen and its
+// Deepens together: either without the other, a resource c does not
+// declare, or an amount that is not a fixed number of at least 1.
+func (c Status[D]) checkDeepens() error {
+	d := c.Deepens
+	switch {
+	case c.Again == Deepen && d == Deepening{}:
+		return fmt.Errorf("again is %q and deepens nothing: name the resource it fills and by how much", Deepen)
+	case c.Again != Deepen && d != Deepening{} && c.Fleeting:
+		return fmt.Errorf("deepens %q, which only again %q does: a fleeting status is never held", d.Resource, Deepen)
+	case c.Again != Deepen && d != Deepening{}:
+		return fmt.Errorf("deepens %q, which only again %q does: a %q giving never deepens", d.Resource, Deepen, c.Again)
+	case c.Again != Deepen:
+		return nil
+	}
+	if _, ok := c.Resources[d.Resource]; !ok {
+		return fmt.Errorf("deepens %q, which is not a declared resource", d.Resource)
+	}
+	switch {
+	case d.By.All:
+		return fmt.Errorf("deepens %q by all of it: a deepening fills by a fixed number", d.Resource)
+	case d.By.From != "":
+		return fmt.Errorf("deepens %q by the number %q: a deepening fills by a fixed number", d.Resource, d.By.From)
+	case d.By.N < 1:
+		return fmt.Errorf("deepens %q by %d: a deepening fills by at least 1", d.Resource, d.By.N)
+	}
+	return nil
 }

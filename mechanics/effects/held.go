@@ -351,8 +351,9 @@ func (h Held[D]) Pay(cost Cost) ([]D, Held[D], []Gone, error) {
 }
 
 // Give returns h with given added, and what the statuses it replaced did as
-// they ended and what given did on Taken. Take also says which ended. It
-// fails as Take does. It drops which statuses ended and why: a caller that
+// they ended and what given did on Taken; a Deepen giving to a holder
+// deepens the held copy instead, as Take does. Take also says which ended.
+// It fails as Take does. It drops which statuses ended and why: a caller that
 // shows or acts on an ending uses Take. h is left alone.
 func (h Held[D]) Give(given Status[D]) ([]D, Held[D], error) {
 	last, after, _, err := h.Take(given)
@@ -363,8 +364,15 @@ func (h Held[D]) Give(given Status[D]) ([]D, Held[D], error) {
 // status of its name already held ends with the reason Replaced first: Take
 // returns what those did on Ends and a Gone for each. With Ignore, if one of
 // its name is held, nothing changes and nothing fires: Take returns h
-// itself. With Stack or Overlap, given is added after what is held. A
-// status that has not passed Check, with no Again, is added as with Stack.
+// itself. With Deepen, if one of its name is held, the first such copy is
+// deepened as [Held.Deepens] reports: its Deepens resource fills by the
+// amount, up to that resource's Max, and nothing else changes. No copy is
+// added, nothing fires (not even Taken), nothing ends, and the giving's own
+// Link, Given and resources are dropped; Take returns h with that one copy
+// changed, or with nothing changed when it was already at Max. With none
+// held, a Deepen status is added as with Stack. With Stack or Overlap,
+// given is added after what is held. A status that has not passed Check,
+// with no Again, is added as with Stack.
 //
 // Once added, given alone hears Taken, an event with no facts, as the
 // newest status held: under Overlap an older one of its name answers
@@ -377,7 +385,8 @@ func (h Held[D]) Give(given Status[D]) ([]D, Held[D], error) {
 //
 // Take fails, returning nothing done, h unchanged and nothing gone, when
 // given has a resource whose From is still set (pools.Pool.Unresolved): the
-// giver must fill its size first. h is left alone.
+// giver must fill its size first; and when a Deepen giving finds the held
+// copy without the resource it deepens. h is left alone.
 func (h Held[D]) Take(given Status[D]) ([]D, Held[D], []Gone, error) {
 	if err := given.Resources.Unresolved(); err != nil {
 		return nil, h, nil, fmt.Errorf("%s: %w", given.Name, err)
@@ -385,6 +394,15 @@ func (h Held[D]) Take(given Status[D]) ([]D, Held[D], []Gone, error) {
 	held := func(s Status[D]) bool { return s.Name == given.Name }
 	if given.Again == Ignore && slices.ContainsFunc(h, held) {
 		return nil, h, nil, nil
+	}
+	at, pool, _, deepens, err := h.deepening(given)
+	if err != nil {
+		return nil, h, nil, err
+	}
+	if deepens {
+		after := slices.Clone(h)
+		after[at] = after[at].with(pool, after[at].Marks)
+		return nil, after, nil, nil
 	}
 	replace := func(Status[D]) bool { return false }
 	if given.Again == Replace {
@@ -427,4 +445,62 @@ func (h Held[D]) Leave(match func(Status[D]) bool, why Value) ([]D, Held[D], []G
 		after = append(after, held)
 	}
 	return do, after, gone
+}
+
+// Deepened is what a Deepen giving does to the copy already held, as
+// [Held.Deepens] reports it: the held copy by its Status name and Link
+// (never the giving's), the Resource that fills, and its count Before and
+// After, out of Max. Before equal to After means nothing changed: the copy
+// was already at Max.
+type Deepened struct {
+	Status   string
+	Link     string
+	Resource string
+	Before   int
+	After    int
+	Max      int
+}
+
+// AtMax reports whether the held copy was already at its Max before the
+// giving, so the giving changed nothing.
+func (d Deepened) AtMax() bool { return d.Before >= d.Max }
+
+// Deepens reports what [Held.Take] does with given when given deepens a
+// copy already held: true, and the copy, the resource and its count before
+// and after, when given's Again is Deepen and one of its name is held (the
+// first, if several are). It is false, with a zero Deepened, for any other
+// Again or when none of its name is held: Take then adds given as its
+// Again says. It changes nothing; Take acts on the same reading, so the
+// report and the taking cannot disagree.
+//
+// It fails when the held copy does not declare the resource given
+// deepens: Take fails the same way.
+func (h Held[D]) Deepens(given Status[D]) (Deepened, bool, error) {
+	_, _, report, deepens, err := h.deepening(given)
+	return report, deepens, err
+}
+
+// deepening is Deepens with where the held copy is and its pool after the
+// fill, for Take to write back.
+func (h Held[D]) deepening(given Status[D]) (int, pools.Pool, Deepened, bool, error) {
+	if given.Again != Deepen {
+		return 0, nil, Deepened{}, false, nil
+	}
+	at := slices.IndexFunc(h, func(s Status[D]) bool { return s.Name == given.Name })
+	if at < 0 {
+		return 0, nil, Deepened{}, false, nil
+	}
+	copyHeld, name := h[at], given.Deepens.Resource
+	before, ok := copyHeld.Resources[name]
+	if !ok {
+		return 0, nil, Deepened{}, false, fmt.Errorf("%s deepens %q, which the held copy does not declare", given.Name, name)
+	}
+	pool, err := copyHeld.Resources.Apply(pools.Change{Fill: map[string]pools.Amount{name: given.Deepens.By}}, nil)
+	if err != nil {
+		return 0, nil, Deepened{}, false, fmt.Errorf("%s deepens %q: %w", given.Name, name, err)
+	}
+	return at, pool, Deepened{
+		Status: copyHeld.Name, Link: copyHeld.Link, Resource: name,
+		Before: before.Have, After: pool[name].Have, Max: before.Max,
+	}, true, nil
 }
