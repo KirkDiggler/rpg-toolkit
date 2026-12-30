@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -84,7 +86,7 @@ func (m *Manager) buildActivationOffers(
 		giver, name := activationGiver(ability)
 
 		id, variant, err := selectorIDFor(session, member, VerbActivate, slot, nil, nil,
-			activationIdentity(ref, giver), "")
+			activationIdentity(ref, giver, ability.Option), "")
 		if err != nil {
 			return nil, err
 		}
@@ -93,7 +95,7 @@ func (m *Manager) buildActivationOffers(
 			Verb:       VerbActivate,
 			Slot:       slot,
 			Available:  ability.CanUse,
-			Ability:    &AbilityRef{Ref: ref, Name: name, Giver: giver},
+			Ability:    &AbilityRef{Ref: ref, Name: name, Giver: giver, Option: ability.Option},
 			TargetKind: targetKindOfAbility(ability.TargetKind),
 			ID:         id,
 			Candidates: []TargetCandidate{},
@@ -207,20 +209,28 @@ func activationGiver(ability character.AvailableAbility) (*AbilityGiver, string)
 }
 
 // activationIdentity is the selector material of one Activate row: the
-// ability's ref, and for an item's grant the item and the grant as well, so
-// the same ability from two givers has two ids. The member's own is the ref
-// alone, byte for byte what it was before a row could have a giver. The
-// parts are length-prefixed so no pair of values can read as another.
-func activationIdentity(ref string, giver *AbilityGiver) string {
-	if giver == nil {
-		return ref
+// ability's ref, for an item's grant the item and the grant as well, so the
+// same ability from two givers has two ids, and for an option of a feature
+// the option's key, so two options of one feature have two ids
+// (rpg-project#1984). The member's own row without an option is the ref
+// alone, byte for byte what it was before a row could have a giver or an
+// option. The parts are length-prefixed so no pair of values can read as
+// another.
+func activationIdentity(ref string, giver *AbilityGiver, option string) string {
+	identity := ref
+	if giver != nil {
+		identity = fmt.Sprintf("%s|item:%d:%s|grant:%d:%s",
+			identity, len(giver.ItemID), giver.ItemID, len(giver.Grant), giver.Grant)
 	}
-	return fmt.Sprintf("%s|item:%d:%s|grant:%d:%s",
-		ref, len(giver.ItemID), giver.ItemID, len(giver.Grant), giver.Grant)
+	if option != "" {
+		identity = fmt.Sprintf("%s|option:%d:%s", identity, len(option), option)
+	}
+	return identity
 }
 
 // abilityRowLess orders Activate rows: by ability ref, the member's own before
-// an item's, then by item id and grant. One order for both places that sort.
+// an item's, then by item id and grant, then by option key. One order for
+// both places that sort, and a total one: no two rows tie.
 func abilityRowLess(a, b *AbilityRef) bool {
 	if a.Ref != b.Ref {
 		return a.Ref < b.Ref
@@ -228,13 +238,35 @@ func abilityRowLess(a, b *AbilityRef) bool {
 	if (a.Giver == nil) != (b.Giver == nil) {
 		return a.Giver == nil
 	}
-	if a.Giver == nil {
-		return false
+	if a.Giver != nil {
+		if a.Giver.ItemID != b.Giver.ItemID {
+			return a.Giver.ItemID < b.Giver.ItemID
+		}
+		if a.Giver.Grant != b.Giver.Grant {
+			return a.Giver.Grant < b.Giver.Grant
+		}
 	}
-	if a.Giver.ItemID != b.Giver.ItemID {
-		return a.Giver.ItemID < b.Giver.ItemID
+	return a.Option < b.Option
+}
+
+// ownDefinition is the sheet's description of one of the member's own
+// abilities: the named option's ([character.Character.AbilityOptionDefinition])
+// when the row is an option, the feature's one description
+// ([character.Character.AbilityDefinition]) when it is not. described is
+// false for an ability with no description, which keeps the activation
+// machine. An option the sheet does not describe is an error, never another
+// option or the feature's single description.
+func ownDefinition(
+	sheet *character.Character, ref core.Ref, option string,
+) (definition *combatActions.Definition, described bool, err error) {
+	if option == "" {
+		return sheet.AbilityDefinition(ref)
 	}
-	return a.Giver.Grant < b.Giver.Grant
+	out, err := sheet.AbilityOptionDefinition(&character.AbilityOptionInput{Ref: ref, Option: option})
+	if err != nil {
+		return nil, false, err
+	}
+	return out.Definition, true, nil
 }
 
 // activationWhy turns the rulebook's prose refusal into the structured one this
@@ -516,7 +548,7 @@ func heldStatusRefusal(sheet *character.Character, ability character.AvailableAb
 			ItemID: ability.Giver.ItemID, Grant: ability.Giver.Grant,
 		})
 	} else {
-		definition, described, err := sheet.AbilityDefinition(*ability.Ref)
+		definition, described, err := ownDefinition(sheet, *ability.Ref, ability.Option)
 		if err != nil || !described {
 			return nil
 		}

@@ -42,7 +42,11 @@ Patient Defense and Step of the Wind with the ki pool they spend; the
 barbarian's gives Reckless Attack. A feature may describe options
 (`features.DescribesOptions`), a row per option under the one feature ref:
 Step of the Wind is used from its one option, Disengage, and its Dash waits
-on the price that can bank movement (rpg-project#1985).
+on the price that can bank movement (rpg-project#1985). The session lists one
+Activate row per option, the option's key part of the row's id, and pays it at
+the door: a level 2 monk's bonus slot shows "Step of the Wind: Disengage",
+which spends 1 ki and the bonus action and leaves her disengaging
+(rpg-project#1984).
 Rung 1 cannot be walked — there is no level field on the wire and no level-up
 RPC — so its evidence is the toolkit suite.
 

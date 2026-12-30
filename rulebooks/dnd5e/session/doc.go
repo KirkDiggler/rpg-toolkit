@@ -134,6 +134,14 @@
 // movement is undeclared). On the world clock Afford offers Attack, Activate,
 // Cast and Speak, priced in rounds of the world (rpg-project#785).
 //
+// An Activate row is one per thing, and a feature that describes options is
+// one row per option ("Step of the Wind: Disengage"), each with its own ID
+// (rpg-project#1984). The option is part of the row's identity
+// (AbilityRef.Option, beside the giver): the ID the client echoes is what
+// names it, and the client never supplies an option itself. Activate compiles
+// the selected row from its option and pays it at the door; an option the
+// sheet no longer describes is ErrStaleDeclaration, never another option.
+//
 // A mutating verb reloads current state, regenerates only its own offer, and
 // selects the echoed ID before touching dice, movement, storage, or story.
 // Turn-clock Move therefore never inherits Attack pricing, target-view, or

@@ -1972,6 +1972,16 @@ type AbilityRef struct {
 	// the fighter's own Second Wind and a cloak's are two rows with two ids,
 	// because the uses a giver holds are that giver's own.
 	Giver *AbilityGiver `json:"giver,omitempty"`
+
+	// Option is the key of the option this row is, for a feature that
+	// describes several (rpg-project#1984): "disengage" on Step of the
+	// Wind's row. A lower-case id the rulebook authors, never prose; Name
+	// carries the words. Empty on every row that is not an option.
+	//
+	// It is SELECTOR MATERIAL, as Giver is: two options of one feature are
+	// two rows with two ids, and the id a client echoes is what names the
+	// option. A client never supplies the option itself.
+	Option string `json:"option,omitempty"`
 }
 
 // AbilityGiver names the item behind a granted ability.
