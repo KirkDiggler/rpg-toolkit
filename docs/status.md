@@ -940,6 +940,16 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
 
 ### dnd5e rulebook
 
+- **Exhaustion applies levels 1, 3 and 5 only** (`status/rulebook_exhaustion.go`,
+  the 2014 rule). One status carries its level (1–6) in its own pool: each
+  giving adds one, a long rest takes one off, and it ends at 0. Level 1 gives
+  disadvantage on ability checks, level 3 disadvantage on attack rolls and saving
+  throws, and level 5 "cannot move". Not applied, because nothing in the
+  vocabulary can say them yet: level 2's speed halved (no status answers
+  `Speed`, and a turn seeds base speed; #3175), level 4's hit point maximum halved
+  (`MaxHitPoints` takes only `Bonus` amounts; #3176), and level 6's death (no kind
+  kills its holder; #3177). The status's Detail names only what it applies.
+
 - **Several `dnd5e` subpackages have zero test files:**
   `abilities`, `ammunition`, `armor`, `backgrounds`, `damage`, `effects`,
   `fightingstyles`, `items`, `languages`, `packs`, `proficiencies`, `race`,

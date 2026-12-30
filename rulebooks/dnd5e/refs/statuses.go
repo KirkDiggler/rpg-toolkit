@@ -58,6 +58,7 @@ var (
 	statusShillelagh                       = statusRef("shillelagh")
 	statusBlinded                          = statusRef("blinded")
 	statusPoisoned                         = statusRef("poisoned")
+	statusExhaustion                       = statusRef("exhaustion")
 	statusProne                            = statusRef("prone")
 	statusImmunity                         = statusRef("immunity")
 	statusVulnerability                    = statusRef("vulnerability")
@@ -177,6 +178,10 @@ func (n statusesNS) Blinded() *core.Ref { return statusBlinded }
 
 // Poisoned is the ref of the poisoned status: the poisoned condition.
 func (n statusesNS) Poisoned() *core.Ref { return statusPoisoned }
+
+// Exhaustion is the ref of the exhaustion status: the exhaustion condition,
+// one status that carries its level.
+func (n statusesNS) Exhaustion() *core.Ref { return statusExhaustion }
 
 // Prone is the ref of the prone status: the prone condition.
 func (n statusesNS) Prone() *core.Ref { return statusProne }

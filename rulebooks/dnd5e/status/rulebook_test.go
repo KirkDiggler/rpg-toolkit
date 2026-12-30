@@ -128,6 +128,7 @@ var (
 		"fighting_style_great_weapon_fighting", "fighting_style_protection", "fighting_style_two_weapon_fighting"}
 	rulebookTraits        = []string{"immunity", "vulnerability", "pack_tactics", "undead_fortitude", "nimble_escape"}
 	rulebookCleric        = []string{"warding_flare", "wrath_of_the_storm"}
+	rulebookExhaustion    = []string{"exhaustion"}
 	rulebookConcentration = []string{status.ConcentratingID}
 	rulebookLasting       = []string{status.SpellLastingID}
 	rulebookPlaces        = []string{status.FogCloudID}
@@ -155,7 +156,7 @@ func rulebookFamily(t *testing.T, ids []string) []status.Status {
 // all of it.
 func (s *RulebookSuite) TestTheFamiliesAreTheRulebook() {
 	var all []string
-	for _, ids := range [][]string{rulebookStandard, rulebookTraits, rulebookMartial, rulebookStyles,
+	for _, ids := range [][]string{rulebookStandard, rulebookExhaustion, rulebookTraits, rulebookMartial, rulebookStyles,
 		rulebookSpellscreature, rulebookSpellsclocks, rulebookCleric, rulebookConcentration, rulebookLasting, rulebookPlaces, rulebookSenses} {
 		all = append(all, ids...)
 	}
