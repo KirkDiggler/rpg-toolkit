@@ -18,18 +18,19 @@ import (
 )
 
 // activate_status.go is an activation on the statuses path (courier plan
-// R9): Dodge, Disengage, Help, Hide, Reckless Attack, Step of the Wind and
+// R9): Dodge, Disengage, Help, Hide, Reckless Attack, Patient Defense and
 // Bardic Inspiration give their rulebook status through the courier
 // ([combatActions.GivesStatus]) instead of keeping the condition their own
-// Activate publishes.
+// Activate publishes. Step of the Wind is not among them: it is used from
+// its option's description at the door ([NewAction]), and the feature path
+// refuses it in the rulebook's words (rpg-toolkit#3171).
 //
 // The ability still runs its own Activate on the sheet: that is where its
 // price is paid, from the sheet's economy (the action, the bonus action,
 // a ki point, a use of inspiration) and where a use can fail (Hide's
-// Stealth check, Step of the Wind's Dash). Activate publishes no condition;
-// the status it landed is [character.ActivateAbilityOutput.Gives], nil when
-// the use landed none (a failed Hide, Step of the Wind's Dash), and only
-// then is a status given.
+// Stealth check). Activate publishes no condition; the status it landed is
+// [character.ActivateAbilityOutput.Gives], nil when the use landed none (a
+// failed Hide), and only then is a status given.
 //
 // The status lands where the ability says ([combatActions.EffectProfile]
 // To: the user, or the creature named, for Help and Bardic Inspiration),

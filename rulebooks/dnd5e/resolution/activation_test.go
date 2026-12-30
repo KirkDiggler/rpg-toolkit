@@ -157,14 +157,23 @@ func (s *ActivationTestSuite) barbarian(charges int) *character.Data {
 	}
 }
 
-// monk is a level-1 monk holding Step of the Wind, in combat, with ki points.
+// monk is a monk holding Patient Defense and Step of the Wind, in combat,
+// with ki points.
 //
-// It is the fixture of the FEATURE PATH's own tests since Rage is described and
-// retired its own code (rpg-project#1131, slice 7d): Step of the Wind still
-// runs its own Activate. It spends one ki from a pool on the sheet, takes a
-// bonus action, and on the bus puts Disengaging on its user: the three things
-// those tests hold of an ability the feature path runs.
+// It is the fixture of the FEATURE PATH's own tests: Patient Defense still
+// runs its own Activate, now that Rage (rpg-project#1131, slice 7d) and Step
+// of the Wind (rpg-toolkit#3171) are used from their descriptions. It spends
+// one ki from a pool on the sheet, refuses in its own words ("no ki points
+// remaining") when the pool is empty, takes a bonus action, and on the bus
+// puts dodging on its user: the things those tests hold of an ability the
+// feature path runs. Step of the Wind is held for its option, used from its
+// description at the door (activate_status_test.go).
 func (s *ActivationTestSuite) monk(ki int) *character.Data {
+	patientDefense, err := json.Marshal(features.PatientDefenseData{
+		Ref: refs.Features.PatientDefense(), ID: heroID + "-patient-defense", Name: "Patient Defense",
+		CharacterID: heroID,
+	})
+	s.Require().NoError(err)
 	stepOfTheWind, err := json.Marshal(features.StepOfTheWindData{
 		Ref: refs.Features.StepOfTheWind(), ID: heroID + "-step-of-the-wind", Name: "Step of the Wind",
 		CharacterID: heroID,
@@ -177,13 +186,15 @@ func (s *ActivationTestSuite) monk(ki int) *character.Data {
 	data.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
 		resources.Ki: {Current: ki, Maximum: 2},
 	}
-	data.Features = []json.RawMessage{stepOfTheWind}
+	data.Features = []json.RawMessage{patientDefense, stepOfTheWind}
 	return data
 }
 
-// stepOfTheWind is the feature-path activation every monk test asks for.
-func stepOfTheWind() *ActivationInput {
-	return &ActivationInput{MemberID: heroID, Ability: refs.Features.StepOfTheWind(), Roller: dice.NewRoller()}
+// patientDefense is the feature-path activation every monk test asks for,
+// under a link for the dodging it gives (it counts "next turn").
+func patientDefense() *ActivationInput {
+	return &ActivationInput{MemberID: heroID, Ability: refs.Features.PatientDefense(), Roller: dice.NewRoller(),
+		ApplicationID: "patient-1"}
 }
 
 func (s *ActivationTestSuite) fighter(id string, hitPoints, maxHitPoints int) *character.Data {
@@ -359,7 +370,7 @@ func (s *ActivationTestSuite) TestAnAbilityThatRefusesIsAnErrorNotADoneInteracti
 	before, marshalErr := json.Marshal(record)
 	s.Require().NoError(marshalErr)
 
-	out, err := s.run(stepOfTheWind(), s.world(), []Participant{{Character: record}})
+	out, err := s.run(patientDefense(), s.world(), []Participant{{Character: record}})
 
 	s.Require().Error(err)
 	s.Require().ErrorIs(err, ErrActivationRefused)
@@ -379,7 +390,7 @@ func (s *ActivationTestSuite) TestAnAbilityThatRefusesIsAnErrorNotADoneInteracti
 // same problem: a developer chasing ErrBadActivation must never be handed a
 // monk who is simply out of ki.
 func (s *ActivationTestSuite) TestARefusalIsNotAMalformedActivation() {
-	_, err := s.run(stepOfTheWind(), s.world(), []Participant{{Character: s.monk(0)}})
+	_, err := s.run(patientDefense(), s.world(), []Participant{{Character: s.monk(0)}})
 
 	s.Require().ErrorIs(err, ErrActivationRefused)
 	s.False(errors.Is(err, ErrBadActivation))
@@ -505,9 +516,9 @@ func (s *ActivationTestSuite) TestTheInputIsCopied() {
 //
 // This is the failure NewActivation exists to prevent, run deliberately: the
 // same monk, the same ability, the same call — on a sheet that was LOADED
-// but never ATTACHED. Step of the Wind's Activate guards its publish with
-// `if input.Bus != nil`, so with no bus it skips the publish, spends the
-// ki, and RETURNS NIL.
+// but never ATTACHED. Patient Defense spends the ki and hands back the
+// dodging it gives; with no bus, nothing lands that giving, and the call
+// RETURNS SUCCESS.
 //
 // Every signal a caller has says it worked. The call succeeded. Success is
 // true. The ki came off. And the sheet that would be written carries no
@@ -524,7 +535,7 @@ func (s *ActivationTestSuite) TestOffTheBusTheSameCallSucceedsAndAppliesNothing(
 	s.Require().NoError(err)
 
 	out, err := sheet.ActivateAbility(s.ctx, &character.ActivateAbilityInput{
-		AbilityRef: refs.Features.StepOfTheWind(),
+		AbilityRef: refs.Features.PatientDefense(),
 	})
 
 	// Nothing complained.
@@ -535,10 +546,10 @@ func (s *ActivationTestSuite) TestOffTheBusTheSameCallSucceedsAndAppliesNothing(
 	s.Require().NoError(err)
 	// The ki is gone, so something definitely happened...
 	s.Equal(1, data.Resources[resources.Ki].Current)
-	// ...and the monk holds the statuses it started with: not disengaging.
+	// ...and the monk holds the statuses it started with: not dodging.
 	before := s.monk(2).Statuses
 	s.Equal(twinHeldNames(before), twinHeldNames(data.Statuses), "off the bus nothing is given")
-	s.NotContains(twinHeldNames(data.Statuses), "disengaging")
+	s.NotContains(twinHeldNames(data.Statuses), "dodging")
 }
 
 // --- The target contract, which the doc promised before the code kept it ---
@@ -871,7 +882,7 @@ func (s *ActivationTestSuite) TestActivationSuccessPreservesCollectorCleanupErro
 	cleanupErr := errors.New("collector cleanup failed")
 	bus := newActivationFaultBus()
 	bus.unsubscribeErrs = []error{cleanupErr}
-	machine, err := NewActivation(stepOfTheWind())
+	machine, err := NewActivation(patientDefense())
 	s.Require().NoError(err)
 
 	out, err := resolveOn(s.ctx, &Input{Game: s.theGame(),
@@ -900,7 +911,7 @@ func (s *ActivationTestSuite) TestActivationErrorJoinsCollectorCleanupError() {
 	cleanupErr := errors.New("collector cleanup failed")
 	bus := newActivationFaultBus()
 	bus.unsubscribeErrs = []error{cleanupErr}
-	machine, err := NewActivation(stepOfTheWind())
+	machine, err := NewActivation(patientDefense())
 	s.Require().NoError(err)
 
 	out, err := resolveOn(s.ctx, &Input{Game: s.theGame(),
