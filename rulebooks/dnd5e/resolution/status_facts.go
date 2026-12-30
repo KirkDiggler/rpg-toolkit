@@ -526,7 +526,7 @@ func statusAttackMode(folded *dnd5eEvents.AttackChainEvent) generic.Value {
 // statusSaveInput is what a saving throw's status event is built from: who
 // saves, with which ability, the loaded cast — [SaveInput]'s SaverID and
 // Ability — and whether the saver sees the creature the save came from
-// ([saverSees]).
+// ([courier.saverSees]).
 type statusSaveInput struct {
 	SaverID string
 	Ability abilities.Ability
@@ -541,16 +541,17 @@ type statusSaveInput struct {
 //
 // Facts: ability, the save's ability; seen, whether the saver sees the
 // creature the save came from (a spell's caster, an attacker's on-hit save,
-// the giver of a status that asks a save). It is yes when the saver can see
-// that creature and no when it cannot. It is also no when the save came from
-// no other creature (a host-raised save, a bare save roll, a status whose
-// giver is unknown): with no such creature there is none the saver sees, so
-// a status that wants a seen source does not apply. A trap or a place is
-// not a creature, so a save from one says no, and a status that would read
-// "an effect you can see" off it cannot (rpg-project#1988 G1). Seen is left
-// out when there is a creature and the sight cannot say (a source off the
-// map, a call with no world). A status whose When reads it then answers
-// Depends and the courier refuses the firing ([answerable], law 9).
+// the maker of a place a spell opened). It is yes when the saver can see
+// that creature and no when it cannot. It is also no when no creature is
+// behind the save: a host-raised save, a bare save roll, a status a member
+// holds that asks a save (it names the saver, [courier.statusSaveInput]),
+// and a trap or a place an author put in the room (it names itself, and a
+// place is no creature). A status that wants a seen source then does not
+// apply, so Danger Sense does not cover traps (rpg-project#1988 G1). Seen
+// is left out when a creature is behind the save and the sight cannot say
+// (a source off the map, a call with no world). A status whose When reads
+// it then answers Depends and the courier refuses the firing ([answerable],
+// law 9).
 //
 // Numbers: the saver's own ([statusHolderNumbers]).
 //

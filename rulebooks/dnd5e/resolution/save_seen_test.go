@@ -228,3 +228,27 @@ func (s *SaveSeenTestSuite) TestASaveWithNoVisibilityInstalledIsABrokenWorld() {
 	s.Require().NoError(err)
 	s.Equal(status.No, test.Event.Facts[status.FacetSeen])
 }
+
+// TestAnAuthoredPlacesSaveSaysUnseen: a place an author put in the room
+// names itself as its save's source ([courier.madeBy]), and a place is no
+// creature, so its save says seen no (rpg-project#1988 G1). The hero
+// starting her turn in the burning pit, and standing in it at a world
+// round, holds a status that fails her save on seen no: each save
+// resolves, and fails.
+func (s *PlacesTestSuite) TestAnAuthoredPlacesSaveSaysUnseen() {
+	for name, machine := range map[string]func(*facesRoller) Machine{
+		"turn start":  func(r *facesRoller) Machine { return s.turnStart(r) },
+		"world round": func(r *facesRoller) Machine { return s.worldRound(r, nil) },
+	} {
+		s.Run(name, func() {
+			s.game = s.authoredGame(seenSite)
+			places, area := s.pit()
+			before := s.member(heroID).Character.HitPoints
+			roller := &facesRoller{faces: []int{20, 3, 4}}
+			out, err := s.run(machine(roller), roller, s.placesWorld(floorCentre, area), places,
+				s.party([]status.Data{failsIfUnseen}, nil, nil)...)
+			s.Require().NoError(err, "the pit's save says seen, so a status reading it can answer")
+			s.Equal(before-7, s.hp(out, before), "a 20 that fails on seen no takes the whole 2d6")
+		})
+	}
+}

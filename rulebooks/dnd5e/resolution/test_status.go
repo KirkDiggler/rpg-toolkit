@@ -289,16 +289,16 @@ type doorSave struct {
 }
 
 // saveTest is in as the d20 test its saver throws: the save event at the
-// saver, with whether the saver sees the save's source ([saverSees]), and
+// saver, with whether the saver sees the save's source ([courier.saverSees]), and
 // the saver's modifier named by the ability.
 //
-// Errors: the saver's sheet ([ErrNoSaver]); [saverSees]'s; the event's.
+// Errors: the saver's sheet ([ErrNoSaver]); [courier.saverSees]'s; the event's.
 func (c *courier) saveTest(ctx context.Context, in *doorSave) (*doorTest, error) {
 	modifier, err := savingThrowModifier(c.cast, in.Saver, in.Ability)
 	if err != nil {
 		return nil, err
 	}
-	seen, err := saverSees(ctx, in.Saver, in.Source.SourceID)
+	seen, err := c.saverSees(ctx, in.Saver, in.Source.SourceID)
 	if err != nil {
 		return nil, err
 	}
@@ -316,18 +316,21 @@ func (c *courier) saveTest(ctx context.Context, in *doorSave) (*doorTest, error)
 // saverSees is whether saver can see source, the creature a save came from
 // ([dnd5eEvents.RollSource.SourceID]), as the installed visibility says.
 //
-// No when source is empty or is the saver itself: there is no creature the
-// save came from, so none the saver sees. A host-raised save and a bare
-// save roll name the saver, and a status that asks a save names its holder
-// when its giver is unknown. Unknown when the visibility cannot say (a
+// No when source is empty, is the saver itself, or is a place
+// ([courier.isPlace]): there is no creature the save came from, so none the
+// saver sees. A host-raised save and a bare save roll name the saver, a
+// status a member holds that asks a save names the saver
+// ([courier.statusSaveInput]), and a place an author put in the room names
+// itself ([courier.madeBy]). A real creature off the map is not a place,
+// and its answer is unknown, as an attack's is. Unknown when the visibility cannot say (a
 // source off the map, a call with no world), as an attack frame leaves its
 // Sees ([strikeMachine.attackRollFrame]) and [reactorSight] leaves its
 // answer.
 //
 // Errors: no installed visibility for a save from another creature
 // ([ErrBadWorld]), as the attack frame and [reactorSight] refuse it.
-func saverSees(ctx context.Context, saver, source string) (contributions.Fact[bool], error) {
-	if source == "" || source == saver {
+func (c *courier) saverSees(ctx context.Context, saver, source string) (contributions.Fact[bool], error) {
+	if source == "" || source == saver || c.isPlace(source) {
 		return contributions.Known(false), nil
 	}
 	sight, ok := gamectx.Visibility(ctx)
