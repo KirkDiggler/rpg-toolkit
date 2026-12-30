@@ -143,6 +143,18 @@ func (s *ActivateStatusTestSuite) TestRecklessAttackIsItsUsersOwn() {
 	s.Equal(map[string]string{"reckless_attack": useLink}, s.holds(out, heroID))
 }
 
+// TestPatientDefenseSpendsKiAndGivesDodging: Patient Defense runs its own
+// activate on the feature path: a ki point and the bonus action are spent
+// on the sheet, and dodging lands on its user under the link.
+func (s *ActivateStatusTestSuite) TestPatientDefenseSpendsKiAndGivesDodging() {
+	out, err := s.activate(refs.Features.PatientDefense(), "", dice.NewRoller(), s.scene(s.fixtures.monk(2))...)
+	s.Require().NoError(err)
+	s.Equal(map[string]string{"dodging": useLink}, s.holds(out, heroID))
+	sheet := dirty(out, heroID)
+	s.Equal(1, sheet.Resources[resources.Ki].Current, "the ki point is spent")
+	s.Equal(0, sheet.ActionEconomy.BonusActionsRemaining, "and the bonus action")
+}
+
 // TestStepOfTheWindsDisengageIsPaidAtTheDoorAndGivesDisengaging: Step of
 // the Wind is used from its option (rpg-toolkit#3171). The monk's sheet
 // compiles its Disengage option; resolved at the door, the ki point and the

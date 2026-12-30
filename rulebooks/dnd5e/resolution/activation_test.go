@@ -394,6 +394,7 @@ func (s *ActivationTestSuite) TestARefusalIsNotAMalformedActivation() {
 
 	s.Require().ErrorIs(err, ErrActivationRefused)
 	s.False(errors.Is(err, ErrBadActivation))
+	s.Contains(err.Error(), "no ki points remaining", "Patient Defense's own refusal")
 }
 
 func (s *ActivationTestSuite) TestAMemberWhoIsNotInTheCastIsRefused() {
@@ -904,6 +905,7 @@ func (s *ActivationTestSuite) TestActivationSuccessPreservesCollectorCleanupErro
 
 	s.Nil(out, "cleanup failure cannot accompany a successful outcome")
 	s.Require().ErrorIs(err, cleanupErr)
+	s.False(errors.Is(err, ErrActivationRefused), "the activation itself succeeded")
 	s.Empty(bus.active)
 }
 
@@ -934,6 +936,7 @@ func (s *ActivationTestSuite) TestActivationErrorJoinsCollectorCleanupError() {
 	s.Nil(out)
 	s.Require().ErrorIs(err, ErrActivationRefused)
 	s.Require().ErrorIs(err, cleanupErr)
+	s.Contains(err.Error(), "no ki points remaining", "Patient Defense's own refusal")
 	s.Empty(bus.active)
 }
 
