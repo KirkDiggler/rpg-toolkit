@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -70,12 +70,7 @@ func createTestFighterCharacter(t *testing.T, bus events.EventBus) *Character {
 		maxHitPoints: 28,
 		skills:       make(map[skills.Skill]shared.ProficiencyLevel),
 		savingThrows: make(map[abilities.Ability]shared.ProficiencyLevel),
-		resources: map[coreResources.ResourceKey]*combat.RecoverableResource{
-			resources.SecondWind: combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-				ID: string(resources.SecondWind), Maximum: 1, CharacterID: "fighter-1",
-				ResetType: coreResources.ResetShortRest,
-			}),
-		},
+		resources:    pools.Pool{string(resources.SecondWind): {Max: 1, Have: 1}},
 		combatAbilities: []combatabilities.CombatAbility{
 			combatabilities.NewAttack("attack-1"),
 			combatabilities.NewDash("dash-1"),

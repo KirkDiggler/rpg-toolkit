@@ -8,9 +8,9 @@ import (
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -55,7 +55,7 @@ func (s *LongRestTestSuite) createFreshCharacter() {
 			abilities.CON: 14, // +2 modifier
 		},
 		bus:       s.bus,
-		resources: make(map[coreResources.ResourceKey]*combat.RecoverableResource),
+		resources: pools.Pool{},
 	}
 
 	// Subscribe to events
@@ -95,35 +95,23 @@ func (s *LongRestTestSuite) TestLongRest() {
 	})
 
 	s.Run("refills a long-rest pool it tells of the rest", func() {
-		// Arrange: Add a rage resource with 0 uses remaining
-		rageResource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-			ID:          "rage",
-			Maximum:     3,
-			CharacterID: s.character.id,
-			ResetType:   coreResources.ResetLongRest,
-		})
-		_ = rageResource.Use(3) // Deplete all uses
-		s.Require().Equal(0, rageResource.Current(), "rage should be depleted")
-
-		s.character.AddResource("rage", rageResource)
+		// Arrange: a rage pool with 0 uses remaining and a long rest line
+		givePool(s.character, "rage", pools.Resource{Max: 3, Have: 0, Refills: fillsOnLongRest()})
 
 		// Act
 		_, err := s.character.LongRest(s.ctx)
 
 		// Assert
 		s.Require().NoError(err)
-		s.Equal(3, rageResource.Current(), "the pool refills itself when told of the long rest")
+		s.Equal(3, heldPool(s.character, "rage").Have, "the pool fills by its line when the long rest is raised")
 	})
 
 	s.Run("recovers hit dice (half level, minimum 1)", func() {
-		// Arrange: Add hit dice resource with 0 remaining
-		// The hit dice pool carries its own half-back refill.
-		hitDiceResource := hitDicePool(s.T(), s.character.id, 4) // Level 4 character
-		_ = hitDiceResource.Use(4)                               // Deplete all hit dice
-		s.Require().Equal(0, hitDiceResource.Current(), "hit dice should be depleted")
-
-		// Add resource to character; LongRest tells it of the rest
-		s.character.AddResource(resources.HitDice, hitDiceResource)
+		// Arrange: the hit dice pool from its row, every die spent. Its line
+		// fills half the character level.
+		hitDiceResource := hitDicePool(s.T(), 4) // Level 4 character
+		hitDiceResource.Have = 0
+		givePool(s.character, resources.HitDice, hitDiceResource)
 
 		// Act
 		_, err := s.character.LongRest(s.ctx)
@@ -131,7 +119,7 @@ func (s *LongRestTestSuite) TestLongRest() {
 		// Assert
 		s.Require().NoError(err)
 		// Should recover 2 hit dice (half of 4)
-		s.Equal(2, hitDiceResource.Current(), "hit dice should recover half (2 of 4)")
+		s.Equal(2, heldPool(s.character, resources.HitDice).Have, "hit dice should recover half (2 of 4)")
 	})
 
 	s.Run("returns error when bus is nil", func() {
@@ -181,9 +169,14 @@ func TestLongRestSuite(t *testing.T) {
 func TestLongRestRestoresTheLevelOneSpellSlotResource(t *testing.T) {
 	ctx := context.Background()
 	data := longRestEconomyTestData(nil)
+	// A level 1 bard: its progression table gives two 1st-level slots and
+	// their long rest line, so the saved slot pool is the rulebook's.
+	data.ClassID = classes.Bard
+	data.Levels = syntheticLevels(classes.Bard, 1)
+	data.Level = 1
 	data.Resources = map[coreResources.ResourceKey]RecoverableResourceData{
 		resources.SpellSlotLevel1: {
-			Current: 1, Maximum: 2, ResetType: coreResources.ResetLongRest,
+			Current: 1, Maximum: 2,
 		},
 	}
 	char, err := Load(ctx, data)
@@ -192,7 +185,7 @@ func TestLongRestRestoresTheLevelOneSpellSlotResource(t *testing.T) {
 	require.NoError(t, Attach(ctx, char, bus))
 
 	require.NoError(t, restErr(char.LongRest(ctx)))
-	require.Equal(t, 2, char.GetResource(resources.SpellSlotLevel1).Current())
+	require.Equal(t, 2, heldPool(char, resources.SpellSlotLevel1).Have)
 	require.Equal(t, 2, mustToData(t, char).Resources[resources.SpellSlotLevel1].Current)
 }
 
@@ -374,15 +367,19 @@ func TestLongRestPersistsCompleteRecoveryOnAttachedSheet(t *testing.T) {
 		MaxHitPoints:   36,
 		DeathSaveState: &saves.DeathSaveState{Successes: 1, Failures: 2},
 		Resources: map[coreResources.ResourceKey]RecoverableResourceData{
-			shortRestPool:        {Current: 0, Maximum: 2, ResetType: coreResources.ResetShortRest},
-			resources.HitDice:    {Current: 0, Maximum: 4, ResetType: coreResources.ResetLongRest},
-			resources.SecondWind: {Current: 0, Maximum: 1, ResetType: coreResources.ResetShortRest},
+			shortRestPool:        {Current: 0, Maximum: 2},
+			resources.HitDice:    {Current: 0, Maximum: 4},
+			resources.SecondWind: {Current: 0, Maximum: 1},
 		},
 		Features: []json.RawMessage{secondWind},
 	}
 
 	char, err := Load(ctx, data)
 	require.NoError(t, err)
+	// No row gives this pool and the save carries nothing that fills it, so
+	// it is given its lines here, at its saved count: a short rest and a long
+	// rest each fill it, written out.
+	givePool(char, shortRestPool, pools.Resource{Max: 2, Have: 0, Refills: fillsOnBothRests()})
 	bus := events.NewEventBus()
 	require.NoError(t, Attach(ctx, char, bus))
 

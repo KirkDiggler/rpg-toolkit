@@ -100,8 +100,8 @@ func fullSheet(s *suite.Suite) *Data {
 		Wallet:         currency.FromGold(15),
 		EquipmentSlots: EquipmentSlots{SlotMainHand: string(weapons.Longsword)},
 		Resources: map[coreResources.ResourceKey]RecoverableResourceData{
-			resources.RageCharges: {Current: 2, Maximum: 3, ResetType: coreResources.ResetLongRest},
-			resources.HitDice:     {Current: 1, Maximum: 3, ResetType: coreResources.ResetLongRest},
+			resources.RageCharges: {Current: 2, Maximum: 3},
+			resources.HitDice:     {Current: 1, Maximum: 3},
 		},
 		Features: []json.RawMessage{rageBlob(s)},
 		ActionEconomy: &ActionEconomyData{
@@ -326,8 +326,8 @@ func (s *PureLoadTestSuite) TestLenientLoadDropsMalformedOwnerResourcesWithoutNo
 		}, out.View.Resources,
 			"malformed persisted counts are dropped, never clamped into a valid-looking row")
 		s.Equal(map[coreResources.ResourceKey]RecoverableResourceData{
-			resources.HitDice:    {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
-			resources.SecondWind: {Current: 1, Maximum: 1, ResetType: coreResources.ResetShortRest},
+			resources.HitDice:    {Current: 1, Maximum: 1},
+			resources.SecondWind: {Current: 1, Maximum: 1},
 		}, mustToData(s.T(), loaded).Resources)
 	}
 }

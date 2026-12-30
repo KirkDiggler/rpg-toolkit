@@ -71,7 +71,7 @@ func (s *SheetLedgerTestSuite) monk() *Data {
 		HitPoints:    32,
 		MaxHitPoints: 32,
 		Resources: map[coreResources.ResourceKey]RecoverableResourceData{
-			resources.Ki: {Current: 3, Maximum: 5, ResetType: coreResources.ResetShortRest},
+			resources.Ki: {Current: 3, Maximum: 5},
 		},
 	}
 }
@@ -105,7 +105,7 @@ func (s *SheetLedgerTestSuite) TestPayingMarksTheSheetDirty() {
 
 	s.True(char.IsDirty(), "a spend the sheet does not report is a spend that is lost")
 	s.Equal(0, char.GetActionEconomy().BonusActionsRemaining)
-	s.Equal(2, char.GetResource(resources.Ki).Current())
+	s.Equal(2, heldPool(char, resources.Ki).Have)
 }
 
 // TestSpellSlotResourceSpendSurvivesReload catches a generic pool debit being
@@ -113,7 +113,7 @@ func (s *SheetLedgerTestSuite) TestPayingMarksTheSheetDirty() {
 func (s *SheetLedgerTestSuite) TestSpellSlotResourceSpendSurvivesReload() {
 	data := s.monk()
 	data.Resources[resources.SpellSlotLevel1] = RecoverableResourceData{
-		Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest,
+		Current: 2, Maximum: 2,
 	}
 	char, err := Load(s.ctx, data)
 	s.Require().NoError(err)
@@ -121,8 +121,8 @@ func (s *SheetLedgerTestSuite) TestSpellSlotResourceSpendSurvivesReload() {
 
 	loaded, err := Load(s.ctx, mustToData(s.T(), char))
 	s.Require().NoError(err)
-	s.Equal(1, loaded.GetResource(resources.SpellSlotLevel1).Current())
-	s.Equal(2, loaded.GetResource(resources.SpellSlotLevel1).Maximum())
+	s.Equal(1, heldPool(loaded, resources.SpellSlotLevel1).Have)
+	s.Equal(2, heldPool(loaded, resources.SpellSlotLevel1).Max)
 }
 
 // Every currency dirties on its own — a profile that only spends a slot, only
@@ -178,7 +178,7 @@ func (s *SheetLedgerTestSuite) TestCanPayLeavesTheSheetClean() {
 	s.True(combat.CanPay(char, profile))
 	s.False(char.IsDirty())
 	s.Equal(1, char.GetActionEconomy().BonusActionsRemaining)
-	s.Equal(3, char.GetResource(resources.Ki).Current())
+	s.Equal(3, heldPool(char, resources.Ki).Have)
 }
 
 // Atomicity on the real thing: the slot is affordable, the ki is not, and the
@@ -195,7 +195,7 @@ func (s *SheetLedgerTestSuite) TestARefusedPaymentChangesNothingOnTheSheet() {
 	s.Require().Error(combat.Pay(char, profile))
 
 	s.Equal(1, char.GetActionEconomy().ActionsRemaining)
-	s.Equal(3, char.GetResource(resources.Ki).Current())
+	s.Equal(3, heldPool(char, resources.Ki).Have)
 	s.False(char.IsDirty(), "nothing changed, so there is nothing to save")
 }
 
@@ -212,7 +212,7 @@ func (s *SheetLedgerTestSuite) TestARefusedPaymentChangesNothingWhateverIsShort(
 	}
 
 	s.Require().Error(combat.Pay(char, profile))
-	s.Equal(3, char.GetResource(resources.Ki).Current())
+	s.Equal(3, heldPool(char, resources.Ki).Have)
 	s.False(char.IsDirty())
 }
 
@@ -237,7 +237,7 @@ func (s *SheetLedgerTestSuite) TestASheetOutOfCombatCannotPay() {
 	}
 
 	s.False(char.IsDirty())
-	s.Equal(3, char.GetResource(resources.Ki).Current())
+	s.Equal(3, heldPool(char, resources.Ki).Have)
 }
 
 // Every declared capacity round-trips through the sheet. The census's finding
@@ -601,7 +601,7 @@ func (s *SheetLedgerTestSuite) TestASheetOutOfCombatPaysAPoolOnlyCost() {
 	s.False(char.IsDirty(), "asking marks nothing")
 	s.Require().NoError(combat.Pay(char, profile))
 
-	s.Equal(2, char.GetResource(resources.Ki).Current())
+	s.Equal(2, heldPool(char, resources.Ki).Have)
 	s.True(char.IsDirty())
 	s.Nil(char.GetActionEconomy(), "paying a pool does not start a turn")
 }
@@ -642,7 +642,7 @@ func (s *SheetLedgerTestSuite) TestASheetOutOfCombatPaysABudgetsPool() {
 	s.Require().NoError(combat.Pay(combat.WithPools(char, budget), profile))
 
 	s.Equal(2, budget.left["wand-charges"])
-	s.Equal(3, char.GetResource(resources.Ki).Current(), "the sheet's pool is untouched")
+	s.Equal(3, heldPool(char, resources.Ki).Have, "the sheet's pool is untouched")
 	s.False(char.IsDirty(), "nothing on the sheet moved")
 }
 
@@ -693,7 +693,7 @@ func (s *SheetLedgerTestSuite) TestASheetOutOfCombatRefusesEveryCostThatTouchesT
 		s.Require().Errorf(err, "%s", name)
 		s.Containsf(err.Error(), "not in combat", "%s", name)
 		s.Falsef(char.IsDirty(), "%s", name)
-		s.Equalf(3, char.GetResource(resources.Ki).Current(), "%s: ki is not spent", name)
+		s.Equalf(3, heldPool(char, resources.Ki).Have, "%s: ki is not spent", name)
 		s.Nilf(char.GetActionEconomy(), "%s", name)
 	}
 }
@@ -704,6 +704,6 @@ func (s *SheetLedgerTestSuite) TestASheetInCombatStillPaysAPoolOnlyCost() {
 
 	s.Require().NoError(combat.Pay(char,
 		&combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{resources.Ki: 1}}))
-	s.Equal(2, char.GetResource(resources.Ki).Current())
+	s.Equal(2, heldPool(char, resources.Ki).Have)
 	s.True(char.IsDirty())
 }

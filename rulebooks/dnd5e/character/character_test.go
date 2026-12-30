@@ -7,10 +7,10 @@ import (
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/customization"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -34,108 +34,63 @@ func (s *CharacterResourceTestSuite) SetupTest() {
 	s.bus = events.NewEventBus()
 	s.character = &Character{
 		id:        "test-char",
-		resources: make(map[coreResources.ResourceKey]*combat.RecoverableResource),
+		resources: pools.Pool{},
 	}
 }
 
-func (s *CharacterResourceTestSuite) TestAddResourceAndGetResource() {
-	// Create a resource
-	resource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-		ID:          "rage",
-		Maximum:     2,
-		CharacterID: "test-char",
-		ResetType:   coreResources.ResetLongRest,
-	})
+func (s *CharacterResourceTestSuite) TestResourceStatusReadsAHeldPool() {
+	givePool(s.character, "rage", pools.Resource{Max: 2, Have: 1})
 
-	// Add it to character
-	s.character.AddResource("rage", resource)
-
-	// Retrieve it
-	retrieved := s.character.GetResource("rage")
-	s.Require().NotNil(retrieved)
-	s.Assert().Equal(2, retrieved.Maximum())
-	s.Assert().Equal(2, retrieved.Current())
-	s.Assert().Equal(coreResources.ResetLongRest, retrieved.ResetType)
+	have, maximum, ok := s.character.ResourceStatus("rage")
+	s.Require().True(ok)
+	s.Equal(1, have)
+	s.Equal(2, maximum)
 }
 
-func (s *CharacterResourceTestSuite) TestGetResourceReturnsEmptyForUnknownKey() {
-	retrieved := s.character.GetResource("nonexistent")
-	s.Assert().NotNil(retrieved, "should return empty resource, not nil")
-	s.Assert().True(retrieved.IsEmpty(), "empty resource should be empty")
-	s.Assert().Equal(0, retrieved.Maximum(), "empty resource should have 0 maximum")
+func (s *CharacterResourceTestSuite) TestResourceStatusTellsAMissingPoolFromAnEmptyOne() {
+	givePool(s.character, "ki", pools.Resource{Max: 3, Have: 0})
+
+	_, _, ok := s.character.ResourceStatus("nonexistent")
+	s.False(ok, "a key the sheet does not hold")
+	have, maximum, ok := s.character.ResourceStatus("ki")
+	s.True(ok, "an empty pool is still held")
+	s.Equal(0, have)
+	s.Equal(3, maximum)
+
+	_, _, ok = (&Character{id: "test-char"}).ResourceStatus("anything")
+	s.False(ok, "a sheet with no pools holds none")
 }
 
-func (s *CharacterResourceTestSuite) TestGetResourceReturnsEmptyWhenMapIsNil() {
-	char := &Character{
-		id:        "test-char",
-		resources: nil,
-	}
-	retrieved := char.GetResource("anything")
-	s.Assert().NotNil(retrieved, "should return empty resource, not nil")
-	s.Assert().True(retrieved.IsEmpty(), "empty resource should be empty")
-}
+func (s *CharacterResourceTestSuite) TestUseResourceDrainsExactlyOrNothing() {
+	givePool(s.character, "ki", pools.Resource{Max: 5, Have: 3})
 
-func (s *CharacterResourceTestSuite) TestAddResourceInitializesMapIfNil() {
-	char := &Character{
-		id:        "test-char",
-		resources: nil,
-	}
+	s.Require().NoError(s.character.UseResource("ki", 2))
+	s.Equal(1, heldPool(s.character, "ki").Have)
+	s.True(s.character.IsDirty(), "a spend marks the sheet")
 
-	resource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-		ID:          "ki",
-		Maximum:     3,
-		CharacterID: "test-char",
-		ResetType:   coreResources.ResetShortRest,
-	})
+	err := s.character.UseResource("ki", 2)
+	s.Require().Error(err)
+	s.Contains(err.Error(), "insufficient ki: have 1, need 2")
+	s.Equal(1, heldPool(s.character, "ki").Have, "a refused spend takes nothing")
 
-	char.AddResource("ki", resource)
+	s.Error(s.character.UseResource("ki", -1), "a negative spend is refused")
+	s.Equal(1, heldPool(s.character, "ki").Have)
 
-	s.Assert().NotNil(char.resources)
-	s.Assert().Contains(char.resources, coreResources.ResourceKey("ki"))
-	retrieved := char.GetResource("ki")
-	s.Require().NotNil(retrieved)
-	s.Assert().Equal(3, retrieved.Maximum())
+	err = s.character.UseResource("nonexistent", 1)
+	s.Require().Error(err)
+	s.Equal(rpgerr.CodeNotFound, rpgerr.GetCode(err))
 }
 
 func (s *CharacterResourceTestSuite) TestGetResourceDataReturnsCorrectValues() {
-	// Add a resource at full
-	resource1 := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-		ID:          "rage",
-		Maximum:     2,
-		CharacterID: "test-char",
-		ResetType:   coreResources.ResetLongRest,
-	})
-	s.character.AddResource("rage", resource1)
+	givePool(s.character, "rage", pools.Resource{Max: 2, Have: 2, Refills: fillsOnLongRest()})
+	givePool(s.character, "ki", pools.Resource{Max: 5, Have: 3, Refills: fillsOnBothRests()})
 
-	// Add a resource with some used
-	resource2 := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-		ID:          "ki",
-		Maximum:     5,
-		CharacterID: "test-char",
-		ResetType:   coreResources.ResetShortRest,
-	})
-	_ = resource2.Use(2) // Use 2, leaving 3
-	s.character.AddResource("ki", resource2)
-
-	// Get data
 	data := s.character.GetResourceData()
 	s.Require().NotNil(data)
-	s.Assert().Contains(data, coreResources.ResourceKey("rage"))
-	s.Assert().Contains(data, coreResources.ResourceKey("ki"))
-
-	// Check rage data
-	rageData, exists := data["rage"]
-	s.Require().True(exists)
-	s.Assert().Equal(2, rageData.Current)
-	s.Assert().Equal(2, rageData.Maximum)
-	s.Assert().Equal(coreResources.ResetLongRest, rageData.ResetType)
-
-	// Check ki data
-	kiData, exists := data["ki"]
-	s.Require().True(exists)
-	s.Assert().Equal(3, kiData.Current)
-	s.Assert().Equal(5, kiData.Maximum)
-	s.Assert().Equal(coreResources.ResetShortRest, kiData.ResetType)
+	s.Equal(map[coreResources.ResourceKey]RecoverableResourceData{
+		"rage": {Current: 2, Maximum: 2},
+		"ki":   {Current: 3, Maximum: 5},
+	}, data, "a count and a size; what fills a pool is not saved")
 }
 
 func (s *CharacterResourceTestSuite) TestGetResourceDataReturnsNilWhenResourcesNil() {
@@ -145,146 +100,6 @@ func (s *CharacterResourceTestSuite) TestGetResourceDataReturnsNilWhenResourcesN
 	}
 	data := char.GetResourceData()
 	s.Assert().Nil(data)
-}
-
-func (s *CharacterResourceTestSuite) TestLoadResourceDataIsInertUntilCharacterRest() {
-	data := map[coreResources.ResourceKey]RecoverableResourceData{
-		"rage": {
-			Current:   1,
-			Maximum:   2,
-			ResetType: coreResources.ResetLongRest,
-		},
-		"ki": {
-			Current:   3,
-			Maximum:   5,
-			ResetType: coreResources.ResetShortRest,
-		},
-	}
-
-	s.character.LoadResourceData(s.ctx, s.bus, data)
-	s.Require().Contains(s.character.resources, coreResources.ResourceKey("rage"))
-	s.Require().Contains(s.character.resources, coreResources.ResourceKey("ki"))
-	rage := s.character.GetResource("rage")
-	ki := s.character.GetResource("ki")
-	s.Require().Equal(2, rage.Maximum())
-	s.Require().Equal(coreResources.ResetLongRest, rage.ResetType)
-	s.Require().Equal(5, ki.Maximum())
-	s.Require().Equal(coreResources.ResetShortRest, ki.ResetType)
-
-	// Neither the supplied bus nor any other bus owns character-resource
-	// recovery. Raw events cannot move the persisted values.
-	otherBus := events.NewEventBus()
-	for _, bus := range []events.EventBus{otherBus, s.bus} {
-		err := dnd5eEvents.RestTopic.On(bus).Publish(s.ctx, dnd5eEvents.RestEvent{
-			RestType: coreResources.ResetLongRest, CharacterID: s.character.GetID(),
-		})
-		s.Require().NoError(err)
-		s.Require().Equal(1, rage.Current())
-		s.Require().Equal(3, ki.Current())
-	}
-
-	// The Character verbs remain the sole rule owners and respect each reset
-	// type: short rest restores Ki only; long rest restores both.
-	s.character.bus = s.bus
-	_, err := s.character.ShortRest(s.ctx, &ShortRestInput{})
-	s.Require().NoError(err)
-	s.Equal(1, rage.Current())
-	s.Equal(5, ki.Current())
-	s.Require().NoError(ki.Use(2))
-	s.Require().NoError(restErr(s.character.LongRest(s.ctx)))
-	s.Equal(2, rage.Current())
-	s.Equal(5, ki.Current())
-}
-
-func (s *CharacterResourceTestSuite) TestLoadResourceDataWithFullResources() {
-	// Create data for resources at maximum
-	data := map[coreResources.ResourceKey]RecoverableResourceData{
-		"rage": {
-			Current:   2,
-			Maximum:   2,
-			ResetType: coreResources.ResetLongRest,
-		},
-	}
-
-	// Load it
-	s.character.LoadResourceData(s.ctx, s.bus, data)
-
-	// Verify resource is at full
-	rage := s.character.GetResource("rage")
-	s.Require().NotNil(rage)
-	s.Assert().Equal(2, rage.Current())
-	s.Assert().Equal(2, rage.Maximum())
-	s.Assert().True(rage.IsFull())
-}
-
-func (s *CharacterResourceTestSuite) TestLoadResourceDataHandlesNilData() {
-	s.character.LoadResourceData(s.ctx, s.bus, nil)
-	// Should not panic, resources should remain as initialized
-	s.Assert().NotNil(s.character.resources)
-	s.Assert().Empty(s.character.resources)
-}
-
-func (s *CharacterResourceTestSuite) TestLoadResourceDataInitializesMapIfNil() {
-	char := &Character{
-		id:        "test-char",
-		resources: nil,
-	}
-
-	data := map[coreResources.ResourceKey]RecoverableResourceData{
-		"rage": {
-			Current:   2,
-			Maximum:   2,
-			ResetType: coreResources.ResetLongRest,
-		},
-	}
-
-	char.LoadResourceData(s.ctx, s.bus, data)
-
-	s.Assert().NotNil(char.resources)
-	s.Assert().Contains(char.resources, coreResources.ResourceKey("rage"))
-}
-
-func (s *CharacterResourceTestSuite) TestRoundTripSerialization() {
-	// Add resources
-	resource1 := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-		ID:          "rage",
-		Maximum:     2,
-		CharacterID: "test-char",
-		ResetType:   coreResources.ResetLongRest,
-	})
-	_ = resource1.Use(1) // Use 1, leaving 1
-	s.character.AddResource("rage", resource1)
-
-	resource2 := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-		ID:          "ki",
-		Maximum:     5,
-		CharacterID: "test-char",
-		ResetType:   coreResources.ResetShortRest,
-	})
-	s.character.AddResource("ki", resource2)
-
-	// Serialize to data
-	data := s.character.GetResourceData()
-
-	// Create new character and load data
-	newChar := &Character{
-		id:        "test-char",
-		resources: make(map[coreResources.ResourceKey]*combat.RecoverableResource),
-	}
-	newChar.LoadResourceData(s.ctx, s.bus, data)
-
-	// Verify resources match
-	rage := newChar.GetResource("rage")
-	s.Require().NotNil(rage)
-	s.Assert().Equal(1, rage.Current())
-	s.Assert().Equal(2, rage.Maximum())
-	s.Assert().Equal(coreResources.ResetLongRest, rage.ResetType)
-
-	ki := newChar.GetResource("ki")
-	s.Require().NotNil(ki)
-	s.Assert().Equal(5, ki.Current())
-	s.Assert().Equal(5, ki.Maximum())
-	s.Assert().Equal(coreResources.ResetShortRest, ki.ResetType)
 }
 
 func TestCharacterResourceSuite(t *testing.T) {
@@ -457,7 +272,7 @@ func (s *CharacterHitDiceTestSuite) createFreshCharacter() {
 			abilities.CON: 14, // +2 modifier
 		},
 		bus:       s.bus,
-		resources: make(map[coreResources.ResourceKey]*combat.RecoverableResource),
+		resources: pools.Pool{},
 	}
 
 	// Subscribe to events
@@ -465,19 +280,18 @@ func (s *CharacterHitDiceTestSuite) createFreshCharacter() {
 	s.Require().NoError(err)
 }
 
-func (s *CharacterHitDiceTestSuite) hitDicePool(spent int) *combat.RecoverableResource {
-	pool := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-		ID:          string(resources.HitDice),
-		Maximum:     4,
-		CharacterID: "test-fighter",
-		ResetType:   coreResources.ResetLongRest,
-	})
-	if spent > 0 {
-		s.Require().NoError(pool.Use(spent))
-	}
-	s.character.AddResource(resources.HitDice, pool)
-	return pool
+// hitDicePool puts four hit dice on the sheet, spent of them used, with no
+// refill line, and returns a reader of what is left.
+func (s *CharacterHitDiceTestSuite) hitDicePool(spent int) hitDiceLeft {
+	givePool(s.character, resources.HitDice, pools.Resource{Max: 4, Have: 4 - spent})
+	return hitDiceLeft{s.character}
 }
+
+// hitDiceLeft reads the hit dice the sheet has left.
+type hitDiceLeft struct{ c *Character }
+
+// Current is the hit dice the sheet has left now.
+func (h hitDiceLeft) Current() int { return heldPool(h.c, resources.HitDice).Have }
 
 func (s *CharacterHitDiceTestSuite) TestShortRestHitDice() {
 	s.Run("dead character is rejected before rolling or spending", func() {
@@ -511,7 +325,7 @@ func (s *CharacterHitDiceTestSuite) TestShortRestHitDice() {
 		s.Equal(16, result.Healed, "2 * (6 + 2) = 16")
 		s.Equal(2, result.HitDiceRemaining, "4 - 2 = 2 remaining")
 		s.Equal(31, s.character.GetHitPoints(), "15 + 16")
-		s.Equal(2, s.character.GetResource(resources.HitDice).Current())
+		s.Equal(2, heldPool(s.character, resources.HitDice).Have)
 	})
 
 	s.Run("caps healing at max HP", func() {

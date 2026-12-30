@@ -6,11 +6,12 @@ package classes
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/ammunition"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/items"
@@ -19,6 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
@@ -28,8 +30,9 @@ import (
 // One shape for everything - proficiencies, statuses, pools, features, spells, equipment, languages.
 //
 // A class row brings pools as it brings statuses: [Grant.Pools] names each
-// pool by key with the rule for its size and the rest that fills it, and the
-// character sheet builds, sizes and fills it from the row. Every class pool
+// pool by key with its size and one refill line per event that fills it, and
+// the character sheet builds the engine's pool from the row, its size
+// resolved from the named numbers ([Numbers]). Every class pool
 // the sheet holds but spell slots (sized from the class's spell progression
 // table) comes from a row: the sheet asks [GetPoolsForLevel], which
 // reads the class's own rows and the pools every class brings at level 1
@@ -63,12 +66,12 @@ type Grant struct {
 	Statuses []StatusRef
 
 	// Pools are the resource pools this class row brings its character: each
-	// one's key, the rule for its size and the rests that fill it. A later
+	// one's key, its size and its refill lines ([PoolRef]). A later
 	// row that brings a key an earlier row brought says that pool again, and
 	// the later row is the pool; a size that answers zero means the
 	// character holds no such pool. The sheet sizes a row's pool from its
-	// rule each time the sheet is built, levelled or loaded, never from a
-	// saved maximum. Read from class rows only; a subclass row's Pools is not
+	// size each time the sheet is built, levelled or loaded, never from a
+	// saved maximum, and fills it by its lines, never by anything saved. Read from class rows only; a subclass row's Pools is not
 	// read.
 	Pools []PoolRef
 
@@ -76,92 +79,26 @@ type Grant struct {
 	Languages []languages.Language
 }
 
-// PoolRef is a pool a grant brings: its key, the rule for its size, the
-// rests that fill it and how much comes back. The pool does not know what
-// its size means; the rule is the rulebook working out the number.
+// PoolRef is a pool a grant brings, written in the engine's words
+// ([pools.Resource]): its key, its size, and one refill line per event that
+// fills it. The pool does not know what its size means or what an event is;
+// the row says both as data, and the sheet resolves the size from
+// [Numbers] when it builds the pool.
 type PoolRef struct {
 	// Key is the pool's resource key, e.g. "ki". It is spelled here rather
 	// than taken from the resources package, which imports this one; the
 	// character package pins each spelling to its resources key.
 	Key coreResources.ResourceKey
-	// Size is the rule for the pool's size.
-	Size PoolSize
-	// RestoreOn names the rests that fill the pool, the same word an item's
-	// pool uses. Exactly one entry.
-	RestoreOn []coreResources.ResetType
-	// Refill is how much comes back when a rest fills the pool; the zero
-	// value is all of it.
-	Refill PoolRefill
-}
-
-// PoolRefill is how much of a row's pool comes back when a rest fills it.
-// It is spelled here rather than taken from the combat package, so classes
-// imports neither combat nor resources; the sheet maps it onto the pool.
-type PoolRefill int
-
-const (
-	// PoolRefillAll brings the pool back to its maximum. The zero value.
-	PoolRefillAll PoolRefill = iota
-
-	// PoolRefillHalfAtLeastOne brings back half the maximum, rounded down,
-	// at least one, never above the maximum.
-	PoolRefillHalfAtLeastOne
-)
-
-// PoolSize is the rule for a pool's size. At most one of ClassLevel,
-// CharacterLevel and Modifier is set, and then Number is zero; with none of
-// them set, the fixed Number is the rule, and a Number of zero says the
-// character holds no such pool (rage at barbarian 20). A row that says a key
-// again with no size rule set therefore ends the pool at that level, so each
-// re-saying's size is pinned in its class's test.
-type PoolSize struct {
-	// Number is a fixed size.
-	Number int
-	// ClassLevel sizes the pool by the class level it is asked at (ki).
-	ClassLevel bool
-	// CharacterLevel sizes the pool by the character level, every level
-	// whatever class took it (hit dice).
-	CharacterLevel bool
-	// Modifier sizes the pool by an ability modifier with a floor (Bardic
-	// Inspiration: Charisma, at least 1). Set when its Ability is.
-	Modifier PoolModifier
-}
-
-// PoolModifier is the ability-modifier size rule: the modifier of Ability,
-// never below AtLeast.
-type PoolModifier struct {
-	// Ability is the ability whose modifier is the size.
-	Ability abilities.Ability
-	// AtLeast is the size's floor.
-	AtLeast int
-}
-
-// PoolSizeInput is what a size rule is asked with: the class level, the
-// character level and a way to read an ability modifier.
-type PoolSizeInput struct {
-	// ClassLevel is the level of the class whose row brings the pool.
-	ClassLevel int
-	// CharacterLevel is the character's total level.
-	CharacterLevel int
-	// Modifier reads the character's modifier for an ability. It is called
-	// only for a [PoolSize.Modifier] rule, which needs it set.
-	Modifier func(abilities.Ability) int
-}
-
-// At returns the size the rule answers for in: the class level, the
-// character level, or the ability modifier raised to its floor, for the rule
-// that is set; else the fixed [PoolSize.Number].
-func (s PoolSize) At(in PoolSizeInput) int {
-	switch {
-	case s.ClassLevel:
-		return in.ClassLevel
-	case s.CharacterLevel:
-		return in.CharacterLevel
-	case s.Modifier.Ability != "":
-		return max(in.Modifier(s.Modifier.Ability), s.Modifier.AtLeast)
-	default:
-		return s.Number
-	}
+	// Size is the pool's size: a number ({N: 2}) or a named number the
+	// rulebook answers ({From: NumberMonkLevel}, see [Numbers]). All is not a
+	// size. A size that answers zero means the character holds no such pool.
+	Size pools.Amount
+	// Refills are the pool's refill lines, one per event that fills it. On
+	// is the word the status rulebook raises for that event
+	// (status.ShortRest, status.LongRest); Fill is how much comes back. A
+	// pool that comes back on a short rest and on a long rest writes both
+	// lines: one event never stands for another.
+	Refills []pools.Refill
 }
 
 // StatusRef is a rulebook status a grant gives: the status's id in the
@@ -371,25 +308,32 @@ func getFighterGrants() []Grant {
 			Features: []FeatureRef{
 				{Ref: refs.Features.SecondWind().String()},
 			},
-			// Second Wind: once, filled by a short rest (and so by a long
-			// one). The feature spends it by key.
+			// Second Wind: once, all of it back on a short rest and all of it
+			// back on a long rest. The feature spends it by key.
 			Pools: []PoolRef{{
-				Key:       "second_wind",
-				Size:      PoolSize{Number: 1},
-				RestoreOn: []coreResources.ResetType{coreResources.ResetShortRest},
+				Key:  "second_wind",
+				Size: pools.Amount{N: 1},
+				Refills: []pools.Refill{
+					{On: onShortRest, Fill: pools.Amount{All: true}},
+					{On: onLongRest, Fill: pools.Amount{All: true}},
+				},
 			}},
 		},
 		{
-			// Action Surge: the feature, and its pool of one use, filled by a
-			// short rest. This row is the whole of what level 2 adds.
+			// Action Surge: the feature, and its pool of one use, all of it
+			// back on a short rest and on a long rest. This row is the whole
+			// of what level 2 adds.
 			Level: 2,
 			Features: []FeatureRef{
 				{Ref: refs.Features.ActionSurge().String()},
 			},
 			Pools: []PoolRef{{
-				Key:       "action_surge",
-				Size:      PoolSize{Number: 1},
-				RestoreOn: []coreResources.ResetType{coreResources.ResetShortRest},
+				Key:  "action_surge",
+				Size: pools.Amount{N: 1},
+				Refills: []pools.Refill{
+					{On: onShortRest, Fill: pools.Amount{All: true}},
+					{On: onLongRest, Fill: pools.Amount{All: true}},
+				},
 			}},
 		},
 	}
@@ -425,7 +369,7 @@ func getBarbarianGrants() []Grant {
 			Statuses: []StatusRef{
 				{ID: refs.Statuses.UnarmoredDefense().ID, With: map[string]any{"mod": "con_mod", "with_shield": "yes"}},
 			},
-			// Rage: two charges, filled by a long rest. The Rage feature
+			// Rage: two charges, all back on a long rest. The Rage feature
 			// spends them by key.
 			Pools: []PoolRef{rageCharges(2)},
 		},
@@ -450,12 +394,12 @@ func getBarbarianGrants() []Grant {
 }
 
 // rageCharges is the barbarian's rage pool at a fixed number of charges,
-// filled by a long rest.
+// all back on a long rest, with no short rest line.
 func rageCharges(charges int) PoolRef {
 	return PoolRef{
-		Key:       "rage_charges",
-		Size:      PoolSize{Number: charges},
-		RestoreOn: []coreResources.ResetType{coreResources.ResetLongRest},
+		Key:     "rage_charges",
+		Size:    pools.Amount{N: charges},
+		Refills: []pools.Refill{{On: onLongRest, Fill: pools.Amount{All: true}}},
 	}
 }
 
@@ -485,8 +429,8 @@ func getMonkGrants() []Grant {
 			},
 		},
 		{
-			// Ki: as many points as the monk's level, filled by a short rest
-			// (and so by a long one). Flurry of Blows, Patient Defense and Step
+			// Ki: as many points as the monk's level, all back on a short
+			// rest and all back on a long rest. Flurry of Blows, Patient Defense and Step
 			// of the Wind come with it and each spends one ki by key; they take
 			// no config.
 			Level: 2,
@@ -496,9 +440,12 @@ func getMonkGrants() []Grant {
 				{Ref: refs.Features.StepOfTheWind().String()},
 			},
 			Pools: []PoolRef{{
-				Key:       "ki",
-				Size:      PoolSize{ClassLevel: true},
-				RestoreOn: []coreResources.ResetType{coreResources.ResetShortRest},
+				Key:  "ki",
+				Size: pools.Amount{From: NumberMonkLevel},
+				Refills: []pools.Refill{
+					{On: onShortRest, Fill: pools.Amount{All: true}},
+					{On: onLongRest, Fill: pools.Amount{All: true}},
+				},
 			}},
 		},
 	}
@@ -544,13 +491,13 @@ func getBardGrants() []Grant {
 			Features: []FeatureRef{
 				{Ref: refs.Features.BardicInspiration().String()},
 			},
-			// Bardic Inspiration: the Charisma modifier, at least one, filled
-			// by a long rest. The floor keeps a bard with a low Charisma from
+			// Bardic Inspiration: the Charisma modifier, at least one, all
+			// back on a long rest. The floor keeps a bard with a low Charisma from
 			// holding a pool nothing can spend.
 			Pools: []PoolRef{{
-				Key:       "inspiration",
-				Size:      PoolSize{Modifier: PoolModifier{Ability: abilities.CHA, AtLeast: 1}},
-				RestoreOn: []coreResources.ResetType{coreResources.ResetLongRest},
+				Key:     "inspiration",
+				Size:    pools.Amount{From: NumberCharismaModifierAtLeast1},
+				Refills: []pools.Refill{{On: onLongRest, Fill: pools.Amount{All: true}}},
 			}},
 		},
 	}
@@ -595,20 +542,28 @@ func getRogueGrants() []Grant {
 
 // everyClassPools are the pools every class brings at level 1, written once
 // here rather than on each class's rows: hit dice, one per character level,
-// filled by a long rest with half the maximum, at least one (PHB p.186).
+// and a long rest fills half the character level, at least one (PHB p.186);
+// a short rest has no line.
 var everyClassPools = []PoolRef{{
-	Key:       "hit_dice",
-	Size:      PoolSize{CharacterLevel: true},
-	RestoreOn: []coreResources.ResetType{coreResources.ResetLongRest},
-	Refill:    PoolRefillHalfAtLeastOne,
+	Key:     "hit_dice",
+	Size:    pools.Amount{From: NumberCharacterLevel},
+	Refills: []pools.Refill{{On: onLongRest, Fill: pools.Amount{From: NumberHalfHitDice}}},
 }}
+
+// onShortRest and onLongRest are the words a refill line is on: the same
+// words the status rulebook raises for the two rests, never a second copy.
+var (
+	onShortRest = string(status.ShortRest)
+	onLongRest  = string(status.LongRest)
+)
 
 // GetPoolsForLevel returns the pools a character of this class level holds,
 // one per key: the pools every class brings at level 1 ([everyClassPools]),
 // then the pools of the class's rows up to and including classLevel, in level
 // order. A later row that says a key again replaces the earlier saying, so
 // the later level's row is the pool. A returned pool's size may answer zero
-// ([PoolSize]), which means the character holds no such pool.
+// ([PoolRef.Size]), which means the character holds no such pool. Each
+// returned pool's Refills is its own copy: writing to it reaches no row.
 //
 // Returns nil below level 1 and for a class this package does not know. A
 // class with no rows yet still brings the pools every class brings.
@@ -620,22 +575,26 @@ func GetPoolsForLevel(classID Class, classLevel int) []PoolRef {
 	rows := GetGrantsForLevel(classID, classLevel)
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Level < rows[j].Level })
 
-	pools := append([]PoolRef(nil), everyClassPools...)
-	at := make(map[coreResources.ResourceKey]int, len(pools))
-	for i, pool := range pools {
-		at[pool.Key] = i
+	held := make([]PoolRef, 0, len(everyClassPools))
+	at := make(map[coreResources.ResourceKey]int, len(everyClassPools))
+	say := func(pool PoolRef) {
+		pool.Refills = slices.Clone(pool.Refills)
+		if i, said := at[pool.Key]; said {
+			held[i] = pool
+			return
+		}
+		at[pool.Key] = len(held)
+		held = append(held, pool)
+	}
+	for _, pool := range everyClassPools {
+		say(pool)
 	}
 	for _, row := range rows {
 		for _, pool := range row.Pools {
-			if i, said := at[pool.Key]; said {
-				pools[i] = pool
-				continue
-			}
-			at[pool.Key] = len(pools)
-			pools = append(pools, pool)
+			say(pool)
 		}
 	}
-	return pools
+	return held
 }
 
 // GetGrantsGainedAtLevel returns only the grants a class gains AT the given
