@@ -13,6 +13,7 @@ import (
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -398,4 +399,36 @@ func (s *PlacesTestSuite) TestAResumedSaveFromACreatureReadsTheResumesSight() {
 	s.Require().Nil(again.Posed)
 	_, save := s.dealtBy(again)
 	s.Equal(allyID, save, "the save still names the ally who made the floor")
+}
+
+// contestHolding is the cleric's Dexterity contest (DC 30, a failure gives
+// prone) against the hero holding held, the d20 a 3 and then a 17. It
+// hands back the outcome's save total: a 17 means a status gave her
+// advantage.
+func (s *SaveSeenTestSuite) contestHolding(held ...status.Data) int {
+	roller := &facesRoller{faces: []int{3, 17}}
+	gate := &saves.SaveGate{Abilities: []abilities.Ability{abilities.DEX}, DC: saves.DCStatic(30), OnSuccess: saves.Negated, Recurrence: saves.RecurrenceNone}
+	cause := dnd5eEvents.SaveCause{Trigger: dnd5eEvents.SaveTriggerSpell, EffectRef: refs.Statuses.Prone(), InstigatorID: courierClericID}
+	out := s.resolveSeen(NewContest(&ContestInput{
+		Gate: gate, SaverID: heroID, Statuses: []combatActions.StatusGiving{{ID: "prone"}}, Cause: cause, Roller: roller,
+	}), roller, s.member(heroID, held...), s.member(allyID), s.member(courierClericID))
+	o, ok := out.Outcome.(ContestOutcome)
+	s.Require().True(ok, "a contest outcome, not %T", out.Outcome)
+	s.False(o.Succeeded, "DC 30 fails")
+	s.Contains(heldIDs(out, heroID), "prone", "and the failure gives prone under the contest's carrier")
+	return o.Save.Result.Roll
+}
+
+// TestAContestSaveStatesItsFactsToDodgingAndDangerSense: a contest's save
+// is thrown through the save door and states its ability and seen (the
+// contest's instigator is the cleric, whom the hero sees, but the save
+// the contest raises is host-raised and names the hero: seen no). A
+// holder of dodging ({ability: dex}) or of Danger Sense's shape
+// ({ability: dex, seen: yes}) makes it with no error: dodging advantages
+// her Dexterity save; Danger Sense's shape is refused by seen no. The
+// carrier the failure's prone is given under states the same facts, and
+// is never heard.
+func (s *SaveSeenTestSuite) TestAContestSaveStatesItsFactsToDodgingAndDangerSense() {
+	s.Equal(17, s.contestHolding(status.Data{ID: "dodging"}), "dodging: advantage on the Dexterity save")
+	s.Equal(3, s.contestHolding(status.Data{ID: "dex_if_seen"}), "Danger Sense's shape: seen no, no advantage")
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -80,12 +81,15 @@ func (m *contestMachine) statusOrigin() error {
 }
 
 // statusAt is the happening a contest's giving and ending are carried
-// under: the save that failed, the saver its part. It is a carrier, never
-// heard: a giving reads its parts. It says seen no, as every save the
-// courier builds says seen, so the fact is never absent from a save event.
-func (m *contestMachine) statusAt() courierEvent {
+// under: the save that failed, rolled with ability, the saver its part. It
+// is a carrier, never heard: a giving reads its parts. It states its facts
+// as every save the courier builds does: the ability rolled, and seen no
+// (no creature but the saver is behind it as a carrier).
+func (m *contestMachine) statusAt(ability abilities.Ability) courierEvent {
 	return courierEvent{Holder: m.in.Cause.InstigatorID, Parts: map[string][]string{"saver": {m.in.SaverID}},
-		Event: generic.Event{Subject: status.Save, Facts: generic.Facts{status.FacetBy: status.BySave, status.FacetSeen: status.No}}}
+		Event: generic.Event{Subject: status.Save, Facts: generic.Facts{
+			status.FacetBy: status.BySave, status.FacetAbility: generic.Value(ability), status.FacetSeen: status.No,
+		}}}
 }
 
 // statusAtStake is what the save is against on the statuses path: the
@@ -107,10 +111,11 @@ func (m *contestMachine) statusAtStake() ImposedEffect {
 	return removedEffect(owner, name, m.in.Removal.Reason, name+" ends")
 }
 
-// statusGive gives a failed save's Statuses to the saver, in order, and
-// hands next what landed ([appliedStatuses]). A saver whose status
+// statusGive gives a failed save's Statuses to the saver, in order, under
+// the save rolled with ability ([contestMachine.statusAt]), and hands next
+// what landed ([appliedStatuses]). A saver whose status
 // refuses a second giving is skipped: it keeps what it holds.
-func (m *contestMachine) statusGive(next func([]ImposedEffect) (Step, error)) Gather {
+func (m *contestMachine) statusGive(ability abilities.Ability, next func([]ImposedEffect) (Step, error)) Gather {
 	return Gather{name: "give what the save failed against", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
 		c := m.cast.courier
 		mark := len(c.given)
@@ -123,7 +128,7 @@ func (m *contestMachine) statusGive(next func([]ImposedEffect) (Step, error)) Ga
 				continue
 			}
 			apply := status.Apply{Status: g.ID, To: m.in.SaverID, With: maps.Clone(g.With)}
-			if _, err := c.giveOne(ctx, m.statusSource(), apply, m.statusAt()); err != nil {
+			if _, err := c.giveOne(ctx, m.statusSource(), apply, m.statusAt(ability)); err != nil {
 				return nil, err
 			}
 		}

@@ -553,7 +553,8 @@ type statusSaveInput struct {
 // map, a call with no world). A status whose When reads it then answers
 // Depends and the courier refuses the firing ([answerable], law 9). The
 // death save and a contest's carrier build their own save event and say
-// seen no.
+// seen no; the carrier states the ability its save rolled, and the death
+// save names none (a death save has no ability).
 //
 // Numbers: the saver's own ([statusHolderNumbers]).
 //
