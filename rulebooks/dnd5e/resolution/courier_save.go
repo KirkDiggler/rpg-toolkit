@@ -91,7 +91,7 @@ func (c *courier) carrySave(ctx context.Context, frame *courierFrame) error {
 			if err := c.spend(ss.Step, frame.Event); err != nil {
 				return err
 			}
-			door, err := c.statusSaveDoor(ss.Step, saver, frame.Event.Parts)
+			door, err := c.statusSaveDoor(ctx, ss.Step, saver, frame.Event.Parts)
 			if err != nil {
 				return err
 			}
@@ -121,7 +121,7 @@ func (c *courier) resumeSave(ctx context.Context, frame *courierFrame, joined []
 		frame.Joined = append(frame.Joined, joined...)
 		return c.carrySave(ctx, frame)
 	}
-	door, err := c.statusSaveDoor(ss.Step, ss.Saver, frame.Event.Parts)
+	door, err := c.statusSaveDoor(ctx, ss.Step, ss.Saver, frame.Event.Parts)
 	if err != nil {
 		return err
 	}
@@ -172,12 +172,12 @@ func (c *courier) firedSave(ctx context.Context, frame *courierFrame) error {
 // ([courier.saveTest]).
 //
 // Errors: [courier.statusSaveInput]'s; [courier.saveTest]'s.
-func (c *courier) statusSaveDoor(s sourced, saver string, parts map[string][]string) (*doorTest, error) {
+func (c *courier) statusSaveDoor(ctx context.Context, s sourced, saver string, parts map[string][]string) (*doorTest, error) {
 	in, err := c.statusSaveInput(s, saver, parts)
 	if err != nil {
 		return nil, err
 	}
-	return c.saveTest(in)
+	return c.saveTest(ctx, in)
 }
 
 // statusSaveInput is the saving throw saver makes for the AskSave s

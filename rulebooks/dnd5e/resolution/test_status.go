@@ -6,12 +6,15 @@ package resolution
 import (
 	"context"
 	"fmt"
+	"math"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -286,15 +289,19 @@ type doorSave struct {
 }
 
 // saveTest is in as the d20 test its saver throws: the save event at the
-// saver, the saver's modifier named by the ability.
+// saver, with whether the saver sees the save's source ([saverSees]), and
+// the saver's modifier named by the ability.
 //
 // Errors: the saver's sheet ([ErrNoSaver]); the event's.
-func (c *courier) saveTest(in *doorSave) (*doorTest, error) {
+func (c *courier) saveTest(ctx context.Context, in *doorSave) (*doorTest, error) {
 	modifier, err := savingThrowModifier(c.cast, in.Saver, in.Ability)
 	if err != nil {
 		return nil, err
 	}
-	e, err := statusSaveEvent(&statusSaveInput{SaverID: in.Saver, Ability: in.Ability, Cast: c.cast})
+	e, err := statusSaveEvent(&statusSaveInput{
+		SaverID: in.Saver, Ability: in.Ability, Cast: c.cast,
+		Seen: saverSees(ctx, in.Saver, in.Source.SourceID),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -303,6 +310,28 @@ func (c *courier) saveTest(in *doorSave) (*doorTest, error) {
 		Source: in.Source, Modifier: modifier, ModifierSource: abilitySource(in.Ability),
 		Parts: in.Parts, Dice: in.Dice, Chooser: in.Chooser,
 	}, nil
+}
+
+// saverSees is whether saver can see source, the creature a save came from
+// ([dnd5eEvents.RollSource.SourceID]), as the installed visibility says.
+//
+// Unknown when source is empty or is the saver itself: a host-raised save
+// and a bare save roll name the saver, and a status that asks a save names
+// its holder when its giver is unknown, and none of those is a creature the
+// saver sees. Unknown when no visibility is installed or it cannot say: a
+// save is never refused for want of a room, unlike [reactorSight].
+func saverSees(ctx context.Context, saver, source string) contributions.Fact[bool] {
+	if source == "" || source == saver {
+		return contributions.Unknown[bool]()
+	}
+	sight, ok := gamectx.Visibility(ctx)
+	if !ok {
+		return contributions.Unknown[bool]()
+	}
+	if visible, known := sight.SeesWithin(saver, source, math.MaxInt); known {
+		return contributions.Known(visible)
+	}
+	return contributions.Unknown[bool]()
 }
 
 // gateSave is the saving throw a gate asks of a creature, as the courier
@@ -322,11 +351,11 @@ type gateSave struct {
 // gateTest is in as the d20 test its saver throws ([courier.saveTest]).
 //
 // Errors: a gate of no ability ([ErrBadStep]); [courier.saveTest]'s.
-func (c *courier) gateTest(in *gateSave) (*doorTest, error) {
+func (c *courier) gateTest(ctx context.Context, in *gateSave) (*doorTest, error) {
 	if in.Gate == nil || len(in.Gate.Abilities) != 1 {
 		return nil, fmt.Errorf("%w: a gated save names exactly one ability", ErrBadStep)
 	}
-	return c.saveTest(&doorSave{
+	return c.saveTest(ctx, &doorSave{
 		Saver: in.Saver, Ability: in.Gate.Abilities[0], DC: in.Gate.DC.DC(in.DC),
 		Source: in.Source, Parts: in.Parts,
 	})

@@ -524,20 +524,30 @@ func statusAttackMode(folded *dnd5eEvents.AttackChainEvent) generic.Value {
 }
 
 // statusSaveInput is what a saving throw's status event is built from: who
-// saves, with which ability, and the loaded cast — [SaveInput]'s SaverID and
-// Ability.
+// saves, with which ability, the loaded cast — [SaveInput]'s SaverID and
+// Ability — and whether the saver sees the creature the save came from
+// ([saverSees]).
 type statusSaveInput struct {
 	SaverID string
 	Ability abilities.Ability
 	Cast    *Participants
+	// Seen is whether the saver can see the creature the save came from;
+	// unknown when the save came from no other creature or nothing can say.
+	Seen contributions.Fact[bool]
 }
 
 // statusSaveEvent is a saving throw as its saver hears it: [status.Save], with
 // the saver as holder.
 //
-// Facts: ability, the save's ability. Left out: seen — a save is made with no
-// frame and no sight read, so whether the saver sees what it saves against
-// (Danger Sense's "effects that you can see") is unknown here.
+// Facts: ability, the save's ability; seen, yes when the saver can see the
+// creature the save came from (a spell's caster, an attacker's on-hit save,
+// the giver of a status that asks a save) and no when it cannot. Seen is left
+// out when the save came from no other creature (a host-raised save, a bare
+// save roll, a status whose giver is unknown) or when nothing can say. A
+// status whose When reads it then answers Depends, and the courier refuses
+// the firing ([answerable], law 9) rather than read it as yes or no. A save
+// from a thing that is not a creature (a trap, a place with no maker) is one
+// it cannot say.
 //
 // Numbers: the saver's own ([statusHolderNumbers]).
 //
@@ -550,9 +560,11 @@ func statusSaveEvent(in *statusSaveInput) (generic.Event, error) {
 	if _, err := abilities.GetByID(string(in.Ability)); err != nil {
 		return generic.Event{}, fmt.Errorf("%w: a save's status event: %w", ErrBadParticipant, err)
 	}
+	facts := generic.Facts{status.FacetAbility: generic.Value(in.Ability)}
+	setYesNo(facts, status.FacetSeen, in.Seen)
 	return generic.Event{
 		Subject: status.Save,
-		Facts:   generic.Facts{status.FacetAbility: generic.Value(in.Ability)},
+		Facts:   facts,
 		Numbers: statusHolderNumbers(in.Cast, in.SaverID),
 	}, nil
 }
