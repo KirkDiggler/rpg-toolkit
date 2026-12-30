@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
 )
 
 // optionKey is what an option's key is: a lower-case id, never prose.
@@ -39,7 +41,7 @@ func TestEveryOptionIsAValidDescriptionWithAnIDKey(t *testing.T) {
 			continue
 		}
 		seen++
-		options, err := describes.Options(nil)
+		options, err := describes.Options(walker{speed: 30})
 		require.NoError(t, err, ref.ID)
 		require.NotEmpty(t, options, ref.ID)
 		keys := map[string]bool{}
@@ -56,4 +58,24 @@ func TestEveryOptionIsAValidDescriptionWithAnIDKey(t *testing.T) {
 		require.True(t, NeedsATurn(*ref), "%s's options are turn actions", ref.ID)
 	}
 	require.NotZero(t, seen, "Step of the Wind describes options")
+}
+
+// walker is an owner with a speed and nothing else, for the options that
+// read it.
+type walker struct{ speed int }
+
+func (walker) GetID() string            { return "walker" }
+func (walker) GetType() core.EntityType { return "character" }
+func (w walker) GetSpeed() int          { return w.speed }
+
+// optionKeyed is the option under key, failing the test without it.
+func optionKeyed(t *testing.T, options []Option, key string) Option {
+	t.Helper()
+	for _, option := range options {
+		if option.Key == key {
+			return option
+		}
+	}
+	require.Failf(t, "no option", "no option %q in %+v", key, options)
+	return Option{}
 }
