@@ -163,9 +163,10 @@ func (s *SecondWindPoolSuite) assertViewRows(current, maximum int) {
 func (s *SecondWindPoolSuite) TestTheStatusViewOfAFighterDoesNotFail() {
 	out, err := s.char.StatusView(&StatusViewInput{})
 	s.Require().NoError(err)
-	s.True(ownerResourceAllowed(classes.Fighter, resources.SecondWind))
-	s.True(ownerResourceAllowed(classes.Fighter, resources.HitDice))
-	s.False(ownerResourceAllowed(classes.Fighter, resources.RageCharges), "the fighter still holds no rage")
+	given := s.char.poolsTheRulebookGives()
+	s.True(given[resources.SecondWind])
+	s.True(given[resources.HitDice])
+	s.False(given[resources.RageCharges], "the fighter still holds no rage")
 	s.NotEmpty(out.View.Resources)
 }
 

@@ -255,6 +255,6 @@ func (s *ActionSurgePoolSuite) TestHerSheetShowsOneActionSurgeRowAndTheFeatureAg
 		s.Equal(rows[0].Maximum, status.Status.Resource.Maximum)
 	}
 
-	s.True(ownerResourceAllowed(classes.Fighter, resources.ActionSurge))
-	s.False(ownerResourceAllowed(classes.Monk, resources.ActionSurge), "another class's sheet is still refused")
+	s.True(s.char.poolsTheRulebookGives()[resources.ActionSurge])
+	s.False(newLevel3Monk(s.T()).poolsTheRulebookGives()[resources.ActionSurge], "another class's sheet is still refused")
 }

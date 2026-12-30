@@ -223,7 +223,7 @@ func (s *ClericFinalizeSuite) TestStatusProjectionStillRejectsCrossClassResource
 	s.Require().NoError(err)
 	char.resources[resources.Inspiration] = char.resources[resources.HitDice]
 	out, err := char.StatusView(&StatusViewInput{})
-	s.Require().ErrorContains(err, "not in the cleric status-view owner catalog")
+	s.Require().ErrorContains(err, "resource inspiration is not a pool the rulebook gives this cleric")
 	s.Nil(out, "invalid resources must not produce a partial sheet")
 }
 
