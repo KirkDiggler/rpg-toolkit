@@ -217,7 +217,7 @@ func TestAWizardsViewNamesItsSlots(t *testing.T) {
 func TestAFighterCarryingKiIsRefused(t *testing.T) {
 	c, err := newFighterDraft(t).ToCharacter(context.Background(), "fighter-1", events.NewEventBus())
 	require.NoError(t, err)
-	c.resources[resources.Ki] = c.resources[resources.HitDice]
+	c.resources[string(resources.Ki)] = c.resources[string(resources.HitDice)]
 
 	out, err := c.StatusView(&StatusViewInput{})
 	require.Error(t, err)
@@ -231,7 +231,7 @@ func TestAFighterCarryingKiIsRefused(t *testing.T) {
 func TestASheetCarryingAnUnknownKeyIsRefused(t *testing.T) {
 	c, err := levelOneDraftOf(t, classes.Wizard).ToCharacter(context.Background(), "wizard-1", events.NewEventBus())
 	require.NoError(t, err)
-	c.resources[coreResources.ResourceKey("sorcery_points")] = c.resources[resources.HitDice]
+	c.resources[string(coreResources.ResourceKey("sorcery_points"))] = c.resources[string(resources.HitDice)]
 
 	out, err := c.StatusView(&StatusViewInput{})
 	require.Error(t, err)
@@ -246,7 +246,7 @@ func TestASheetCarryingAnUnknownKeyIsRefused(t *testing.T) {
 func TestALevelOneMonkCarryingKiIsRefused(t *testing.T) {
 	c, err := newMonkDraft(t).ToCharacter(context.Background(), "monk-1", events.NewEventBus())
 	require.NoError(t, err)
-	c.resources[resources.Ki] = c.resources[resources.HitDice]
+	c.resources[string(resources.Ki)] = c.resources[string(resources.HitDice)]
 
 	out, err := c.StatusView(&StatusViewInput{})
 	require.ErrorContains(t, err, string(resources.Ki))
@@ -259,7 +259,7 @@ func TestALevelOneMonkCarryingKiIsRefused(t *testing.T) {
 // class's level.
 func TestABardCarryingSecondLevelSlotsAtLevelOneIsRefused(t *testing.T) {
 	c := newLevel1Bard(t)
-	c.resources[resources.SpellSlotLevel2] = c.resources[resources.SpellSlotLevel1]
+	c.resources[string(resources.SpellSlotLevel2)] = c.resources[string(resources.SpellSlotLevel1)]
 
 	out, err := c.StatusView(&StatusViewInput{})
 	require.ErrorContains(t, err, string(resources.SpellSlotLevel2))
@@ -282,7 +282,7 @@ func TestEveryClassInTheRecordIsAsked(t *testing.T) {
 	require.Equal(t, 2, c.ClassLevel(classes.Monk))
 	ki, built := buildClassResources(c, classes.Monk, 2, 3)[resources.Ki]
 	require.True(t, built, "a monk 2 is built ki")
-	c.resources[resources.Ki] = ki
+	c.resources[string(resources.Ki)] = ki
 
 	out, err := c.StatusView(&StatusViewInput{})
 	require.NoError(t, err)

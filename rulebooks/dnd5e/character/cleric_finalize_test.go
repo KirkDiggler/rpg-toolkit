@@ -88,7 +88,7 @@ func (s *ClericFinalizeSuite) TestTempestWrathUsesFinalWisdomAndPersists() {
 // status's own long-rest fill refills it (rulebook_cleric_port_test.go);
 // the sheet's long rest does not touch it.
 func (s *ClericFinalizeSuite) assertOneCount(char *Character, id string, key coreResources.ResourceKey, name string) {
-	_, onSheet := char.resources[key]
+	_, onSheet := char.resources[string(key)]
 	s.False(onSheet, "no sheet resource duplicates the status's uses")
 	held := char.Statuses()
 	at := slices.IndexFunc(held, func(d status.Data) bool { return d.ID == id })
@@ -131,8 +131,8 @@ func (s *ClericFinalizeSuite) TestCreationAndPersistence() {
 	s.Require().NoError(json.Unmarshal(encoded, &saved))
 	char, err := LoadDraftFromData(&saved).ToCharacter(context.Background(), "cleric-1", events.NewEventBus())
 	s.Require().NoError(err)
-	s.Equal(2, char.GetResource(resources.SpellSlotLevel1).Current())
-	s.Equal(2, char.GetResource(resources.SpellSlotLevel1).Maximum())
+	s.Equal(2, heldPool(char, resources.SpellSlotLevel1).Have)
+	s.Equal(2, heldPool(char, resources.SpellSlotLevel1).Max)
 	s.Require().NoError(char.UseResource(resources.SpellSlotLevel1, 1))
 	data := mustToData(s.T(), char)
 	s.Equal(classes.LifeDomain, data.SubclassID)
@@ -183,9 +183,9 @@ func (s *ClericFinalizeSuite) TestCreationAndPersistence() {
 	}
 	s.Equal(data.Resources, back.Resources)
 	s.Equal(4, back.HitPoints, "loading is not a rest")
-	s.Equal(1, loaded.GetResource(resources.SpellSlotLevel1).Current())
+	s.Equal(1, heldPool(loaded, resources.SpellSlotLevel1).Have)
 	s.Require().NoError(restErr(loaded.LongRest(context.Background())))
-	s.Equal(2, loaded.GetResource(resources.SpellSlotLevel1).Current())
+	s.Equal(2, heldPool(loaded, resources.SpellSlotLevel1).Have)
 	s.Equal(data.KnownSpells, mustToData(s.T(), loaded).KnownSpells, "rest restores slots without choosing spells")
 }
 
@@ -221,7 +221,7 @@ func (s *ClericFinalizeSuite) TestStatusProjectionAfterFinalizationAndReload() {
 func (s *ClericFinalizeSuite) TestStatusProjectionStillRejectsCrossClassResources() {
 	char, err := s.draft(s.classInput()).ToCharacter(context.Background(), "cleric-invalid-resource", events.NewEventBus())
 	s.Require().NoError(err)
-	char.resources[resources.Inspiration] = char.resources[resources.HitDice]
+	char.resources[string(resources.Inspiration)] = char.resources[string(resources.HitDice)]
 	out, err := char.StatusView(&StatusViewInput{})
 	s.Require().ErrorContains(err, "resource inspiration is not a pool the rulebook gives this cleric")
 	s.Nil(out, "invalid resources must not produce a partial sheet")
@@ -347,7 +347,7 @@ func (s *ClericFinalizeSuite) TestChosenSpareTheDyingCompilesAfterDraftAndCharac
 	s.Require().NoError(definition.Validate())
 	s.True(definition.Cast.Stabilize)
 	s.Empty(definition.Cost.Pools)
-	s.Equal(2, loaded.GetResource(resources.SpellSlotLevel1).Current())
+	s.Equal(2, heldPool(loaded, resources.SpellSlotLevel1).Have)
 	_, err = loaded.StatusView(&StatusViewInput{})
 	s.NoError(err, "private-sheet projection accepts the normally finalized cleric")
 }
@@ -840,7 +840,7 @@ func (s *ClericFinalizeSuite) TestLightWardingFlareLifecycle() {
 	loaded, err := LoadFromData(context.Background(), data, events.NewEventBus())
 	s.Require().NoError(err)
 	s.Require().NoError(restErr(loaded.LongRest(context.Background())))
-	s.Equal(2, loaded.GetResource(resources.SpellSlotLevel1).Current())
+	s.Equal(2, heldPool(loaded, resources.SpellSlotLevel1).Have)
 	s.NotContains(data.ArmorProficiencies, proficiencies.ArmorHeavy)
 	s.NotContains(data.WeaponProficiencies, proficiencies.WeaponMartial)
 }
@@ -886,7 +886,7 @@ func (s *ClericFinalizeSuite) TestNatureCreationGrantsPersistAndProject() {
 			s.Len(data.KnownSpells, 6, "four preparations plus two domain spells")
 			_, err = c.StatusView(&StatusViewInput{})
 			s.Require().NoError(err)
-			s.Equal(2, c.GetResource(resources.SpellSlotLevel1).Maximum())
+			s.Equal(2, heldPool(c, resources.SpellSlotLevel1).Max)
 			s.Require().NoError(restErr(c.LongRest(context.Background())))
 			_, err = c.StatusView(&StatusViewInput{})
 			s.Require().NoError(err)

@@ -19,10 +19,10 @@ import (
 // and until this type existed they were wired invisibly inside LoadFromData —
 // real behaviour that no caller could see, name, or take back.
 //
-// Character-owned recoverable resources do not subscribe here, and cannot
-// subscribe anywhere: a pool keeps no bus listener. Character.LongRest and
-// Character.ShortRest tell each pool of the rest, and the pool refills by its
-// own data. Features put nothing on a bus: they are values on the sheet.
+// Character-owned pools do not subscribe here, and cannot subscribe
+// anywhere: a pool keeps no bus listener. Character.LongRest and
+// Character.ShortRest raise the rest's event at the sheet's pool, and each
+// pool fills by its own refill line. Features put nothing on a bus: they are values on the sheet.
 //
 // Here it is an attachable like any other: [SheetKeeper.Apply] takes a bus,
 // [SheetKeeper.Remove] gives it back. Whoever owns the bus decides when the
@@ -85,10 +85,8 @@ func (k *SheetKeeper) subscribeSelf(ctx context.Context, bus events.EventBus) er
 	}
 	if len(k.subscriptionIDs) > 0 {
 		// Attaching a sheet twice would double every handler it has: a healing
-		// event would heal twice, a granted action would be added twice. The
-		// recoverable resources refuse a second Apply for the same reason, so
-		// this was already an error for any character carrying one — it is an
-		// error for all of them now, and it says so.
+		// event would heal twice, a granted action would be added twice, so a
+		// second Apply is an error for every sheet, and it says so.
 		return rpgerr.New(rpgerr.CodeAlreadyExists, "sheet keeper is already applied")
 	}
 

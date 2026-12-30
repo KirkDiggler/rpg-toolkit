@@ -5,9 +5,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
 
@@ -32,7 +31,7 @@ func newTestMonkDraftAndCharacter(level int) (*Draft, *Character) {
 		id:        "test-monk",
 		classID:   classes.Monk,
 		levels:    syntheticLevels(classes.Monk, level),
-		resources: make(map[coreResources.ResourceKey]*combat.RecoverableResource),
+		resources: pools.Pool{},
 	}
 	return draft, char
 }
@@ -42,7 +41,7 @@ func (s *MonkResourcesTestSuite) TestLevel1MonkHasNoKiResource() {
 
 	draft.initializeClassResources(char)
 
-	_, ok := char.resources[resources.Ki]
+	_, ok := char.resources[string(resources.Ki)]
 	s.False(ok, "Level 1 Monk should not have a Ki resource (Ki starts at Monk level 2)")
 }
 
@@ -51,8 +50,8 @@ func (s *MonkResourcesTestSuite) TestLevel2MonkHasKiResource() {
 
 	draft.initializeClassResources(char)
 
-	kiResource, ok := char.resources[resources.Ki]
+	kiResource, ok := char.resources[string(resources.Ki)]
 	s.Require().True(ok, "Level 2 Monk should have a Ki resource")
-	s.Equal(2, kiResource.Maximum(), "Level 2 Monk should have 2 max Ki points")
-	s.Equal(2, kiResource.Current(), "Ki should start at maximum")
+	s.Equal(2, kiResource.Max, "Level 2 Monk should have 2 max Ki points")
+	s.Equal(2, kiResource.Have, "Ki should start at maximum")
 }

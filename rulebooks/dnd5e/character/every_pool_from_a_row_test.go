@@ -12,11 +12,11 @@ import (
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -84,8 +84,8 @@ func newBardDraft(t *testing.T, charisma int) *Draft {
 	return draft
 }
 
-// holds reports whether the character's sheet holds the pool. GetResource
-// never answers nil, so existence is read from the sheet's resource data.
+// holds reports whether the character's sheet holds the pool, read from the
+// sheet's resource data.
 func holds(char *Character, key coreResources.ResourceKey) bool {
 	_, ok := char.GetResourceData()[key]
 	return ok
@@ -93,15 +93,17 @@ func holds(char *Character, key coreResources.ResourceKey) bool {
 
 // hitDicePool is the hit dice pool a character of characterLevel holds,
 // built from the row every class brings, full.
-func hitDicePool(t *testing.T, characterID string, characterLevel int) *combat.RecoverableResource {
+func hitDicePool(t *testing.T, characterLevel int) pools.Resource {
 	t.Helper()
 	for _, pool := range classes.GetPoolsForLevel(classes.Fighter, 1) {
 		if pool.Key == resources.HitDice {
-			return newRowPool(characterID, pool, classes.PoolSizeInput{ClassLevel: 1, CharacterLevel: characterLevel})
+			built, held := newRowPool(pool, classes.Numbers(classes.NumbersInput{CharacterLevel: characterLevel}))
+			require.True(t, held)
+			return built
 		}
 	}
 	require.FailNow(t, "no hit dice row")
-	return nil
+	return pools.Resource{}
 }
 
 func (s *EveryPoolFromARowTestSuite) bard(charisma int) *Character {
@@ -143,15 +145,15 @@ func (s *EveryPoolFromARowTestSuite) TestEverySpelledKeyIsItsResourceKey() {
 func (s *EveryPoolFromARowTestSuite) TestBardicInspirationIsTheCharismaModifierAtLeastOne() {
 	lowBard := s.bard(8)
 	s.Require().True(holds(lowBard, resources.Inspiration), "a bard with Charisma 8 holds inspiration")
-	low := lowBard.GetResource(resources.Inspiration)
-	s.Equal(1, low.Maximum(), "Charisma 8 is -1, and the floor is one")
-	s.Equal(1, low.Current())
+	low := heldPool(lowBard, resources.Inspiration)
+	s.Equal(1, low.Max, "Charisma 8 is -1, and the floor is one")
+	s.Equal(1, low.Have)
 
 	highBard := s.bard(16)
 	s.Require().True(holds(highBard, resources.Inspiration), "a bard with Charisma 16 holds inspiration")
-	high := highBard.GetResource(resources.Inspiration)
-	s.Equal(3, high.Maximum(), "Charisma 16 is +3")
-	s.Equal(3, high.Current())
+	high := heldPool(highBard, resources.Inspiration)
+	s.Equal(3, high.Max, "Charisma 16 is +3")
+	s.Equal(3, high.Have)
 }
 
 func (s *EveryPoolFromARowTestSuite) TestASavedInspirationIsSizedFromCharisma() {
@@ -162,13 +164,13 @@ func (s *EveryPoolFromARowTestSuite) TestASavedInspirationIsSizedFromCharisma() 
 
 	loaded, err := Load(s.ctx, data)
 	s.Require().NoError(err)
-	s.Equal(3, loaded.GetResource(resources.Inspiration).Maximum(), "a size is never trusted from a save")
-	s.Equal(3, loaded.GetResource(resources.Inspiration).Current())
+	s.Equal(3, heldPool(loaded, resources.Inspiration).Max, "a size is never trusted from a save")
+	s.Equal(3, heldPool(loaded, resources.Inspiration).Have)
 
 	lenient, err := LoadFromData(s.ctx, data, events.NewEventBus())
 	s.Require().NoError(err)
-	s.Equal(3, lenient.GetResource(resources.Inspiration).Maximum())
-	s.Equal(3, lenient.GetResource(resources.Inspiration).Current())
+	s.Equal(3, heldPool(lenient, resources.Inspiration).Max)
+	s.Equal(3, heldPool(lenient, resources.Inspiration).Have)
 }
 
 // lifecycle spends one of each named pool, takes a short rest (which fills
@@ -181,24 +183,24 @@ func (s *EveryPoolFromARowTestSuite) lifecycle(
 	full := make(map[coreResources.ResourceKey]int)
 	for _, key := range all {
 		s.Require().Truef(holds(char, key), "%s holds %s", char.GetID(), key)
-		pool := char.GetResource(key)
-		s.Require().Equalf(pool.Maximum(), pool.Current(), "%s starts full", key)
-		full[key] = pool.Maximum()
+		pool := heldPool(char, key)
+		s.Require().Equalf(pool.Max, pool.Have, "%s starts full", key)
+		full[key] = pool.Max
 		s.Require().NoError(char.UseResource(key, 1), "spend one %s", key)
 	}
 
 	_, err := char.ShortRest(s.ctx, &ShortRestInput{})
 	s.Require().NoError(err)
 	for _, key := range shortRest {
-		s.Equalf(full[key], char.GetResource(key).Current(), "a short rest fills %s", key)
+		s.Equalf(full[key], heldPool(char, key).Have, "a short rest fills %s", key)
 	}
 	for _, key := range longRest {
-		s.Equalf(full[key]-1, char.GetResource(key).Current(), "a short rest leaves %s", key)
+		s.Equalf(full[key]-1, heldPool(char, key).Have, "a short rest leaves %s", key)
 	}
 
 	s.Require().NoError(restErr(char.LongRest(s.ctx)))
 	for _, key := range all {
-		s.Equalf(full[key], char.GetResource(key).Current(), "a long rest fills %s", key)
+		s.Equalf(full[key], heldPool(char, key).Have, "a long rest fills %s", key)
 	}
 
 	for _, key := range all {
@@ -213,9 +215,9 @@ func (s *EveryPoolFromARowTestSuite) lifecycle(
 	for _, key := range all {
 		for name, loaded := range map[string]*Character{"Load": strict, "LoadFromData": lenient} {
 			s.Require().Truef(holds(loaded, key), "%s keeps %s", name, key)
-			pool := loaded.GetResource(key)
-			s.Equalf(full[key], pool.Maximum(), "%s: %s maximum", name, key)
-			s.Equalf(full[key]-1, pool.Current(), "%s: %s current", name, key)
+			pool := heldPool(loaded, key)
+			s.Equalf(full[key], pool.Max, "%s: %s maximum", name, key)
+			s.Equalf(full[key]-1, pool.Have, "%s: %s current", name, key)
 		}
 	}
 }
@@ -258,16 +260,16 @@ func (s *EveryPoolFromARowTestSuite) TestAFighterMeetsLevelTwoFull() {
 
 	s.advanceTo(char, classes.Fighter, 2)
 
-	secondWind := char.GetResource(resources.SecondWind)
-	s.Equal(1, secondWind.Maximum())
-	s.Equal(1, secondWind.Current(), "a level is taken at a long rest, so Second Wind meets it full")
+	secondWind := heldPool(char, resources.SecondWind)
+	s.Equal(1, secondWind.Max)
+	s.Equal(1, secondWind.Have, "a level is taken at a long rest, so Second Wind meets it full")
 	s.Require().True(holds(char, resources.ActionSurge), "a level 2 fighter holds action_surge")
-	surge := char.GetResource(resources.ActionSurge)
-	s.Equal(1, surge.Maximum())
-	s.Equal(1, surge.Current())
-	hitDice := char.GetResource(resources.HitDice)
-	s.Equal(2, hitDice.Maximum())
-	s.Equal(2, hitDice.Current(), "hit dice meet the new level full")
+	surge := heldPool(char, resources.ActionSurge)
+	s.Equal(1, surge.Max)
+	s.Equal(1, surge.Have)
+	hitDice := heldPool(char, resources.HitDice)
+	s.Equal(2, hitDice.Max)
+	s.Equal(2, hitDice.Have, "hit dice meet the new level full")
 }
 
 func (s *EveryPoolFromARowTestSuite) TestASavedHitDiceMaximumIsNotTrusted() {
@@ -285,9 +287,9 @@ func (s *EveryPoolFromARowTestSuite) TestASavedHitDiceMaximumIsNotTrusted() {
 	lenient, err := LoadFromData(s.ctx, data, events.NewEventBus())
 	s.Require().NoError(err)
 	for name, loaded := range map[string]*Character{"Load": strict, "LoadFromData": lenient} {
-		hitDice := loaded.GetResource(resources.HitDice)
-		s.Equalf(2, hitDice.Maximum(), "%s: hit dice are the character level, not the save's", name)
-		s.Equalf(1, hitDice.Current(), "%s: what was saved as left is kept", name)
+		hitDice := heldPool(loaded, resources.HitDice)
+		s.Equalf(2, hitDice.Max, "%s: hit dice are the character level, not the save's", name)
+		s.Equalf(1, hitDice.Have, "%s: what was saved as left is kept", name)
 	}
 }
 
@@ -308,7 +310,7 @@ func (s *EveryPoolFromARowTestSuite) TestALevelTwentyBarbarianHoldsNoRagePool() 
 	data.Levels = syntheticLevels(classes.Barbarian, 20)
 	data.Level = 20
 	data.Resources[resources.RageCharges] = RecoverableResourceData{
-		Current: 6, Maximum: 6, ResetType: coreResources.ResetLongRest,
+		Current: 6, Maximum: 6,
 	}
 	loaded, err := Load(s.ctx, data)
 	s.Require().NoError(err)
@@ -326,7 +328,7 @@ func (s *EveryPoolFromARowTestSuite) TestLoadSizingCountsHitDiceByTheCharacterLe
 		id:        "one-fighter-level-among-five",
 		classID:   classes.Fighter,
 		levels:    levels,
-		resources: make(map[coreResources.ResourceKey]*combat.RecoverableResource),
+		resources: pools.Pool{},
 	}
 	s.Require().Equal(1, char.ClassLevel(classes.Fighter))
 	s.Require().Equal(4, char.ClassLevel(classes.Wizard))
@@ -334,6 +336,6 @@ func (s *EveryPoolFromARowTestSuite) TestLoadSizingCountsHitDiceByTheCharacterLe
 	sizeRowPools(char)
 
 	s.Require().True(holds(char, resources.HitDice), "the character holds hit_dice")
-	hitDice := char.GetResource(resources.HitDice)
-	s.Equal(5, hitDice.Maximum(), "five levels, five hit dice")
+	hitDice := heldPool(char, resources.HitDice)
+	s.Equal(5, hitDice.Max, "five levels, five hit dice")
 }

@@ -127,7 +127,7 @@ func (s *SecondWindRetiredSuite) TestAFeatureWithNoDescriptionIsUntouched() {
 		HitPoints:    18,
 		MaxHitPoints: 24,
 		Resources: map[coreResources.ResourceKey]RecoverableResourceData{
-			resources.Ki: {Current: 3, Maximum: 3, ResetType: coreResources.ResetShortRest},
+			resources.Ki: {Current: 3, Maximum: 3},
 		},
 		Features: []json.RawMessage{json.RawMessage(
 			`{"ref":{"module":"dnd5e","type":"features","id":"flurry_of_blows"},"id":"flurry_of_blows","name":"Flurry of Blows"}`)},

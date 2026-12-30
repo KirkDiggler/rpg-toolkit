@@ -244,11 +244,13 @@ type InventoryItemData struct {
 	Authored *magicitems.Data `json:"authored,omitempty"`
 }
 
-// RecoverableResourceData represents serializable recoverable resource state
+// RecoverableResourceData is one saved pool: what is left and its size.
+// What fills a pool is not saved: it comes from the rulebook (a row's refill
+// lines) when the sheet is built or loaded. A save written with the old
+// reset_type field still decodes; the field is read by nothing.
 type RecoverableResourceData struct {
-	Current   int                     `json:"current"`
-	Maximum   int                     `json:"maximum"`
-	ResetType coreResources.ResetType `json:"reset_type"`
+	Current int `json:"current"`
+	Maximum int `json:"maximum"`
 }
 
 // LoadFromData creates a Character from persistent data and puts it on the bus.
