@@ -561,6 +561,8 @@ func TestRosterReturnedCustomizationIsDetached(t *testing.T) {
 
 func TestRosterSurvivesManagerRestartFromCopiedPersistence(t *testing.T) {
 	fixture := newRosterFixture(t)
+	const selectedBody = "provider:body:female"
+	fixture.characters.byID["alice"].Appearance.BodyRef = selectedBody
 	first, err := fixture.manager.Roster(context.Background(), &session.RosterInput{
 		Session: "sess", Player: "player-alice", Member: "alice",
 	})
@@ -593,6 +595,9 @@ func TestRosterSurvivesManagerRestartFromCopiedPersistence(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, first, afterRestart)
+	require.Equal(t, selectedBody, afterRestart.Members[0].Customization.BodyRef)
+	require.Empty(t, afterRestart.Members[1].Customization.BodyRef, "legacy sheet keeps its provider default")
+	require.Empty(t, afterRestart.Members[2].Customization.BodyRef, "no player body on an NPC")
 
 	// The copied stores, not the original manager or its loaded values, are the
 	// source of truth after the restart.
