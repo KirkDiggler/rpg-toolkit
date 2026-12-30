@@ -93,6 +93,7 @@ func (s *MartialSetSuite) TestNamesAndTitlesAreTheOldOnes() {
 		martialRagingID:           "Raging",
 		martialBrutalCriticalID:   "Brutal Critical",
 		martialRecklessAttackID:   "Reckless Attack",
+		martialDangerSenseID:      "Danger Sense",
 		martialUnarmoredDefenseID: "Unarmored Defense",
 		martialImprovedCriticalID: "Improved Critical",
 		martialMartialArtsID:      "Martial Arts",

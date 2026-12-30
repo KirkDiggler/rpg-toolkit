@@ -171,6 +171,37 @@ var martialRecklessAttack = Status{
 	}...),
 }
 
+// martialDangerSense is the barbarian's Danger Sense (level 2): advantage
+// on a Dexterity saving throw when its holder sees the creature the save
+// came from. The save's seen fact says that (rpg-project#1988): yes when
+// she can see the caster, the attacker or the maker of a spell's place; no
+// when she cannot (blinded, a wall between) and when no creature is behind
+// the save; left out when a creature is and the sight cannot say, and then
+// the effect depends and nothing is fired (law 9).
+//
+// Departures from 5e (it reads "effects that you can see, such as traps
+// and spells"; not while blinded, deafened or incapacitated):
+//   - traps: a trap or a place an author put in the room is no creature, so
+//     its save says seen no and Danger Sense does not apply;
+//   - deafened: there is no deafened status in the rulebook, so it is not
+//     checked;
+//   - incapacitated: there is no incapacitated subject or facet
+//     (rpg-toolkit#1963), so it is not checked.
+//
+// Blinded needs no check of its own: a blinded holder sees nothing, so her
+// saves say seen no.
+var martialDangerSense = Status{
+	Name:   "danger_sense",
+	Title:  "Danger Sense",
+	Detail: "Advantage on Dexterity saving throws against effects you can see.",
+	Again:  effects.Ignore,
+	Effects: []Effect{{
+		Name: "sees it coming", On: []effects.Subject{Save},
+		When: []effects.When{{FacetAbility: {Dex}, FacetSeen: {Yes}}},
+		Do:   []Do{Mode{Toward: ModeAdvantage}},
+	}},
+}
+
 // martialUnarmoredDefense is unarmored defense as the old code has it
 // (conditions/unarmored_defense.go): while its holder wears no armor, its
 // secondary ability modifier is added to the armor class the sheet already
@@ -304,6 +335,7 @@ func martialStatuses() []Status {
 		martialRaging,
 		martialBrutalCritical,
 		martialRecklessAttack,
+		martialDangerSense,
 		martialUnarmoredDefense,
 		martialImprovedCritical,
 		martialMartialArts,
