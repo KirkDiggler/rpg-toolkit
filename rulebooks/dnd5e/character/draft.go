@@ -1907,8 +1907,9 @@ func (d *Draft) initializeClassResources(char *Character) {
 // buildClassResources returns the class-granted pools a character of this
 // class level has, each at full.
 //
-// Every class pool comes from a row: [classes.GetPoolsForLevel] gives the
-// pools the class's rows bring at classLevel and the pools every class
+// Every class pool but spell slots comes from a row:
+// [classes.GetPoolsForLevel] gives the pools the class's rows bring up to
+// classLevel and the pools every class
 // brings (hit dice), one per key, the later row's saying of a key being the
 // pool. Each is sized by its row's rule asked with poolSizeInput: classLevel
 // for a class-level rule (ki), characterLevel for a character-level rule (hit

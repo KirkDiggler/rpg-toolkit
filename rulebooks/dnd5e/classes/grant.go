@@ -22,19 +22,21 @@ import (
 
 // Grant represents what a character receives at a given level.
 // Used by classes, races, backgrounds, and subclasses.
-// One shape for everything - proficiencies, conditions, features, spells, equipment, languages.
+// One shape for everything - proficiencies, statuses, pools, features, spells, equipment, languages.
 //
 // A class row brings pools as it brings statuses: [Grant.Pools] names each
 // pool by key with the rule for its size and the rest that fills it, and the
 // character sheet builds, sizes and fills it from the row. Every class pool
-// the sheet holds comes from a row: the sheet asks [GetPoolsForLevel], which
+// the sheet holds but spell slots (sized from the class's spell progression
+// table) comes from a row: the sheet asks [GetPoolsForLevel], which
 // reads the class's own rows and the pools every class brings at level 1
 // (hit dice); a later row that says a key again is the pool. A subclass
 // row's Pools is not read.
 //
-// For intrinsic class properties (hit dice, saving throws), see classes.Data.
-// Grant = "what you get" (features, conditions, proficiencies granted at levels)
-// Data = "what you are" (intrinsic properties like hit dice, saving throws)
+// For intrinsic class properties (the hit die's size, saving throws), see
+// classes.Data; the hit dice pool is a row's pool (see [GetPoolsForLevel]).
+// Grant = "what you get" (features, statuses, pools, proficiencies granted at levels)
+// Data = "what you are" (intrinsic properties like the hit die, saving throws)
 type Grant struct {
 	// Level indicates when this grant is given (1 = character creation, 2+ = level up)
 	Level int

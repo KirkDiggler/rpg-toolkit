@@ -575,8 +575,8 @@ func sizeRowPools(char *Character) {
 // no listener on the bus: Character.LongRest and Character.ShortRest tell it
 // the rest happened, and it refills by its own data. No pool is named by key
 // here: each is rebuilt from its saved maximum, current and reset kind, and
-// a class pool is then rebuilt from its row by sizeRowPools, which gives it
-// its row's size and refill.
+// a pool the character's class rows bring is then rebuilt from its row by
+// sizeRowPools, which gives it its row's size and refill.
 func loadResources(
 	persisted map[coreResources.ResourceKey]RecoverableResourceData,
 	characterID string,
