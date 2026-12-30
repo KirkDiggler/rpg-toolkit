@@ -1,6 +1,6 @@
 # Run — 2026-12-30 — Barbarian two senses danger
 
-Slice S20b, [rpg-project#1989](https://github.com/KirkDiggler/rpg-project/issues/1989), of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949). It rests on S20, the save's `seen` fact ([rpg-toolkit#3172](https://github.com/KirkDiggler/rpg-toolkit/pull/3172), module `rulebooks/dnd5e/resolution`, not merged when this was written).
+PR [rpg-toolkit#3174](https://github.com/KirkDiggler/rpg-toolkit/pull/3174), slice S20b, [rpg-project#1989](https://github.com/KirkDiggler/rpg-project/issues/1989), of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949). It rests on S20, the save's `seen` fact ([rpg-toolkit#3172](https://github.com/KirkDiggler/rpg-toolkit/pull/3172), module `rulebooks/dnd5e/resolution`, not merged when this was written).
 
 ## Shipped
 
