@@ -39,7 +39,10 @@ and `classes.GetGrantsGainedAtLevel` answers "what does level N add?" beside
 `GetGrantsForLevel`'s "what does a level-N character have?". Content at level
 2: the fighter's row gives Action Surge; the monk's gives Flurry of Blows,
 Patient Defense and Step of the Wind with the ki pool they spend; the
-barbarian's gives Reckless Attack.
+barbarian's gives Reckless Attack. A feature may describe options
+(`features.DescribesOptions`), a row per option under the one feature ref:
+Step of the Wind is used from its one option, Disengage, and its Dash waits
+on the price that can bank movement (rpg-project#1985).
 Rung 1 cannot be walked — there is no level field on the wire and no level-up
 RPC — so its evidence is the toolkit suite.
 

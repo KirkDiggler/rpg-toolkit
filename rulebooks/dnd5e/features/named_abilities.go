@@ -260,11 +260,26 @@ func MustBeCounted(ref core.Ref) bool {
 	return ok && entry.counted
 }
 
-// NeedsATurn reports whether the named ability means something only on a
-// turn. It is false for a ref no entry knows.
+// NeedsATurn reports whether the ability means something only on a turn: a
+// named ability whose entry says so, or a feature that describes options,
+// each of which is a turn's action. It is false for any other ref.
 func NeedsATurn(ref core.Ref) bool {
-	entry, ok := namedAbilityTable.byRef(ref)
-	return ok && entry.needsTurn
+	if entry, ok := namedAbilityTable.byRef(ref); ok {
+		return entry.needsTurn
+	}
+	return describesOptions(ref)
+}
+
+// describesOptions reports whether the feature the factory builds for this
+// ref describes options. A ref the factory does not build does not. The
+// feature is built for no character: only its kind is asked.
+func describesOptions(ref core.Ref) bool {
+	out, err := CreateFromRef(&CreateFromRefInput{Ref: ref.String(), CharacterID: "kind-only"})
+	if err != nil {
+		return false
+	}
+	_, ok := out.Feature.(DescribesOptions)
+	return ok
 }
 
 // NamedAbility returns the ref of a described ability by the plain name an

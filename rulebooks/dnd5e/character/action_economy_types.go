@@ -80,8 +80,12 @@ const (
 // AvailableAbility represents something a character can do that consumes
 // primary action economy resources (action, bonus action, reaction).
 type AvailableAbility struct {
-	Ref         *core.Ref             // e.g. "dnd5e:combat_abilities:attack"
-	Name        string                // e.g. "Attack"
+	Ref  *core.Ref // e.g. "dnd5e:combat_abilities:attack"
+	Name string    // e.g. "Attack"; an option's row carries the option's name
+	// Option is the key of the feature option this row is, e.g. "disengage"
+	// under Step of the Wind's ref; empty for every row that is not an
+	// option. Compile it with [Character.AbilityOptionDefinition].
+	Option      string
 	Description string                // authored prose from the ability or feature; empty when it has none
 	ActionType  coreCombat.ActionType // ActionStandard, ActionBonus, ActionReaction
 	EconomySlot EconomySlot           // which slot this draws from (menu grouping)
