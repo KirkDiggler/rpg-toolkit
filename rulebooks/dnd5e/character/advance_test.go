@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -747,16 +748,38 @@ func (s *AdvanceTestSuite) TestARogueSecondLevelHasNoRowAndIsStillALevel() {
 	s.Len(char.statuses, statusesBefore)
 }
 
-// --- A level whose row brings a pool and no feature ---
+// --- The monk's and the barbarian's level-2 rows ---
 
-func (s *AdvanceTestSuite) TestAMonkSecondLevelGrantsNoFeatureAndIsStillValid() {
-	draft := newMonkDraft(s.T())
-	char, err := draft.ToCharacter(s.ctx, "advancing-monk", s.bus)
+// monkAtTwo takes the shared level-1 monk to monk level 2 the way a player
+// does, so every feature and pool arrives from the level-2 row.
+func (s *AdvanceTestSuite) monkAtTwo() (*Character, *AdvanceOutput) {
+	char, err := newMonkDraft(s.T()).ToCharacter(s.ctx, "advancing-monk", s.bus)
 	s.Require().NoError(err)
 	char.experience = ExperienceThresholdForLevel(2)
-	before := len(char.GetFeatures())
-	_, hadKi := char.GetResourceData()[resources.Ki]
-	s.Require().False(hadKi, "a level-1 monk has no Ki")
+	out, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Monk,
+		HitPointMethod: HitPointMethodAverage,
+	})
+	s.Require().NoError(err)
+	s.Require().Equal(2, char.GetLevel())
+	return char, out
+}
+
+// monkKiFeatures are the two features the monk's level-2 row grants.
+func monkKiFeatures() []string {
+	return []string{
+		refs.Features.FlurryOfBlows().ID,
+		refs.Features.StepOfTheWind().ID,
+	}
+}
+
+func (s *AdvanceTestSuite) TestAMonkTakesLevelTwoAndGainsItsKiFeatures() {
+	char, err := newMonkDraft(s.T()).ToCharacter(s.ctx, "advancing-monk", s.bus)
+	s.Require().NoError(err)
+	char.experience = ExperienceThresholdForLevel(2)
+	for _, id := range monkKiFeatures() {
+		s.Require().False(s.hasFeature(char, id), "a level-1 monk does not hold %s", id)
+	}
 
 	out, err := char.Advance(s.ctx, &AdvanceInput{
 		ClassID:        classes.Monk,
@@ -764,14 +787,147 @@ func (s *AdvanceTestSuite) TestAMonkSecondLevelGrantsNoFeatureAndIsStillValid() 
 	})
 
 	s.Require().NoError(err)
-	s.Empty(out.Gained.Features, "the monk's level-2 row brings a pool and no feature")
-	s.Len(char.GetFeatures(), before, "and gained no feature")
-	s.Equal(2, char.GetLevel(), "which does not make it an invalid level")
+	gained := make([]string, 0, len(out.Gained.Features))
+	for _, feature := range out.Gained.Features {
+		gained = append(gained, feature.ID)
+	}
+	s.ElementsMatch(monkKiFeatures(), gained,
+		"the monk's level-2 row brings exactly its two ki features")
+	for _, id := range monkKiFeatures() {
+		s.True(s.hasFeature(char, id), "the monk holds %s", id)
+	}
+	s.False(s.hasFeature(char, refs.Features.PatientDefense().ID),
+		"Patient Defense has no row while using it gives nothing")
 
 	ki := char.GetResource(resources.Ki)
 	s.Require().NotNil(ki, "Ki arrives at monk level 2 from the level-2 class row")
 	s.Equal(2, ki.Maximum())
 	s.Equal(2, ki.Current())
+}
+
+func (s *AdvanceTestSuite) TestALevelTwoMonkSpendsKiOnFlurryOfBlows() {
+	char, _ := s.monkAtTwo()
+	_, err := char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+
+	out, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.FlurryOfBlows()})
+	s.Require().NoError(err)
+	s.Require().True(out.Success, "the held Flurry of Blows activates: %s", out.Error)
+	current, _, _ := char.ResourceStatus(resources.Ki)
+	s.Equal(1, current, "one ki is spent: 2 to 1")
+
+	// Ki at 0, a fresh turn with its bonus action: the refusal is the ki.
+	s.Require().NoError(char.UseResource(resources.Ki, 1))
+	_, err = char.EndTurn(s.ctx, &EndTurnInput{})
+	s.Require().NoError(err)
+	_, err = char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 2, Speed: 30})
+	s.Require().NoError(err)
+	s.Require().Equal(1, char.actionEconomy.BonusActionsRemaining)
+
+	out, err = char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.FlurryOfBlows()})
+	s.Require().NoError(err)
+	s.False(out.Success, "with no ki Flurry of Blows is refused")
+	s.Contains(out.Error, "no ki points remaining")
+	s.Equal(1, char.actionEconomy.BonusActionsRemaining, "and the bonus action is not taken")
+}
+
+func (s *AdvanceTestSuite) TestALevelTwoMonkSpendsKiOnStepOfTheWindAndDisengages() {
+	char, _ := s.monkAtTwo()
+	_, err := char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+
+	out, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.StepOfTheWind()})
+	s.Require().NoError(err)
+	s.Require().True(out.Success, "the held Step of the Wind activates: %s", out.Error)
+	current, _, _ := char.ResourceStatus(resources.Ki)
+	s.Equal(1, current, "one ki is spent: 2 to 1")
+	s.Require().NotNil(out.Gives)
+	s.Require().NotNil(out.Gives.Status)
+	s.Equal(refs.Statuses.Disengaging().ID, out.Gives.Status.ID,
+		"using it gives the disengaging status")
+}
+
+func (s *AdvanceTestSuite) TestALevelTwoMonksKiFeaturesSurviveSaveAndLoad() {
+	char, _ := s.monkAtTwo()
+
+	raw, err := json.Marshal(mustToData(s.T(), char))
+	s.Require().NoError(err)
+	var data Data
+	s.Require().NoError(json.Unmarshal(raw, &data))
+	loaded, err := LoadFromData(s.ctx, &data, events.NewEventBus())
+	s.Require().NoError(err)
+
+	for _, id := range monkKiFeatures() {
+		s.True(s.hasFeature(loaded, id), "%s survives save and load", id)
+	}
+}
+
+// barbarianAtTwo takes the shared level-1 barbarian to barbarian level 2 the
+// way a player does.
+func (s *AdvanceTestSuite) barbarianAtTwo() *Character {
+	char, err := newBarbarianDraft(s.T()).ToCharacter(s.ctx, "advancing-barbarian", s.bus)
+	s.Require().NoError(err)
+	char.experience = ExperienceThresholdForLevel(2)
+	_, err = char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Barbarian,
+		HitPointMethod: HitPointMethodAverage,
+	})
+	s.Require().NoError(err)
+	s.Require().Equal(2, char.GetLevel())
+	return char
+}
+
+func (s *AdvanceTestSuite) TestALevelTwoBarbariansRecklessAttackSurvivesSaveAndLoad() {
+	char := s.barbarianAtTwo()
+
+	raw, err := json.Marshal(mustToData(s.T(), char))
+	s.Require().NoError(err)
+	var data Data
+	s.Require().NoError(json.Unmarshal(raw, &data))
+	loaded, err := LoadFromData(s.ctx, &data, events.NewEventBus())
+	s.Require().NoError(err)
+
+	s.True(s.hasFeature(loaded, refs.Features.RecklessAttack().ID), "Reckless Attack survives save and load")
+	_, err = loaded.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+	used, err := loaded.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.RecklessAttack()})
+	s.Require().NoError(err)
+	s.Require().True(used.Success, "the reloaded Reckless Attack activates: %s", used.Error)
+	s.Require().NotNil(used.Gives)
+	s.Require().NotNil(used.Gives.Status)
+	s.Equal(refs.Statuses.RecklessAttack().ID, used.Gives.Status.ID)
+}
+
+func (s *AdvanceTestSuite) TestABarbarianTakesLevelTwoAndGainsRecklessAttack() {
+	char, err := newBarbarianDraft(s.T()).ToCharacter(s.ctx, "advancing-barbarian", s.bus)
+	s.Require().NoError(err)
+	char.experience = ExperienceThresholdForLevel(2)
+	s.Require().False(s.hasFeature(char, refs.Features.RecklessAttack().ID))
+
+	out, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Barbarian,
+		HitPointMethod: HitPointMethodAverage,
+	})
+
+	s.Require().NoError(err)
+	s.Require().Len(out.Gained.Features, 1, "the barbarian's level-2 row brings one feature")
+	s.Equal(refs.Features.RecklessAttack().ID, out.Gained.Features[0].ID)
+	s.True(s.hasFeature(char, refs.Features.RecklessAttack().ID), "the barbarian holds Reckless Attack")
+	for _, held := range char.Statuses() {
+		s.NotEqual(refs.Statuses.RecklessAttack().ID, held.ID,
+			"the level gives the feature, not the reckless_attack status")
+	}
+
+	// Used, the feature gives the status.
+	_, err = char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+	used, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.RecklessAttack()})
+	s.Require().NoError(err)
+	s.Require().True(used.Success, "the held Reckless Attack activates: %s", used.Error)
+	s.Require().NotNil(used.Gives)
+	s.Require().NotNil(used.Gives.Status)
+	s.Equal(refs.Statuses.RecklessAttack().ID, used.Gives.Status.ID,
+		"using it gives the reckless_attack status")
 }
 
 func (s *AdvanceTestSuite) TestALevelRaisesThePoolWithoutStandingUpADyingCharacter() {
@@ -917,4 +1073,133 @@ func (s *AdvanceTestSuite) TestAdvanceSizesAClassPoolByTheClassLevel() {
 		"Ki is sized by the MONK level, not by the seven levels this character holds")
 	s.Equal(7, char.GetResource(resources.HitDice).Maximum(),
 		"and hit dice by every level it holds")
+}
+
+// --- rpg-project#1966: a paladin chooses its fighting style at level 2 ---
+
+// paladin finalizes a level-1 paladin onto this suite's bus, with the
+// experience for any level these tests take.
+func (s *AdvanceTestSuite) paladin() *Character {
+	char, err := newPaladinDraft(s.T()).ToCharacter(s.ctx, "advancing-paladin", s.bus)
+	s.Require().NoError(err)
+	char.experience = ExperienceThresholdForLevel(MaxCharacterLevel)
+	return char
+}
+
+// paladinStyle is the level-2 choice naming style as the paladin's fighting
+// style.
+func paladinStyle(style fightingstyles.FightingStyle) choices.ChoiceData {
+	return choices.ChoiceData{
+		Category:               shared.ChoiceFightingStyle,
+		Source:                 shared.SourceClass,
+		ChoiceID:               choices.PaladinFightingStyle,
+		FightingStyleSelection: &style,
+	}
+}
+
+// paladinOrigin is the origin a paladin's style is saved with: a style has no
+// ref of its own, so the class that offers it is what it came from.
+const paladinOrigin = "ref:dnd5e:classes:paladin"
+
+func (s *AdvanceTestSuite) TestAPaladinTakesAFightingStyleAtLevelTwo() {
+	char := s.paladin()
+	_, held := status.Find(char.Statuses(), refs.Statuses.FightingStyleDefense().ID)
+	s.Require().False(held, "a level 1 paladin holds no style")
+
+	reqs := char.NextLevelRequirements()
+	s.Require().NotNil(reqs.FightingStyle, "paladin 2 asks for a fighting style")
+	s.Equal(choices.PaladinFightingStyle, reqs.FightingStyle.ID)
+	s.ElementsMatch([]fightingstyles.FightingStyle{
+		fightingstyles.Defense, fightingstyles.Dueling,
+		fightingstyles.GreatWeaponFighting, fightingstyles.Protection,
+	}, reqs.FightingStyle.Options)
+
+	out, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Paladin,
+		HitPointMethod: HitPointMethodAverage,
+		Choices:        []choices.ChoiceData{paladinStyle(fightingstyles.Defense)},
+	})
+
+	s.Require().NoError(err)
+	s.Equal(2, char.GetLevel())
+	style, ok := status.Find(char.Statuses(), "fighting_style_defense")
+	s.Require().True(ok, "the paladin holds the style it chose")
+	s.Equal(paladinOrigin, style.With[status.FromHole], "the paladin's class is what it came from")
+	s.Contains(out.Gained.Statuses, "fighting_style_defense")
+}
+
+func (s *AdvanceTestSuite) TestAPaladinIsRefusedLevelTwoWithoutAFightingStyle() {
+	char := s.paladin()
+	// ToData stamps UpdatedAt with the wall clock; it is zeroed on both sides.
+	snapshot := func() *Data {
+		data := mustToData(s.T(), char)
+		data.UpdatedAt = time.Time{}
+		return data
+	}
+	before := snapshot()
+
+	out, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Paladin,
+		HitPointMethod: HitPointMethodAverage,
+	})
+
+	s.Require().Error(err)
+	s.Nil(out)
+	s.ErrorContains(err, "Choose a fighting style",
+		"the refusal is the validator's: the style was asked for and not answered")
+	s.Equal(1, char.GetLevel(), "the character is still level 1")
+	s.Equal(before, snapshot(), "nothing was saved")
+}
+
+func (s *AdvanceTestSuite) TestAPaladinIsRefusedAStyleItIsNotOffered() {
+	char := s.paladin()
+
+	out, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Paladin,
+		HitPointMethod: HitPointMethodAverage,
+		Choices:        []choices.ChoiceData{paladinStyle(fightingstyles.Archery)},
+	})
+
+	s.Require().Error(err)
+	s.Nil(out)
+	s.ErrorContains(err, "archery")
+	s.Equal(1, char.GetLevel(), "the character is still level 1")
+	_, held := status.Find(char.Statuses(), "fighting_style_archery")
+	s.False(held)
+}
+
+func (s *AdvanceTestSuite) TestAPaladinsFightingStyleSurvivesSaveAndLoad() {
+	char := s.paladin()
+	_, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Paladin,
+		HitPointMethod: HitPointMethodAverage,
+		Choices:        []choices.ChoiceData{paladinStyle(fightingstyles.Dueling)},
+	})
+	s.Require().NoError(err)
+
+	loaded, err := Load(s.ctx, mustToData(s.T(), char))
+	s.Require().NoError(err)
+
+	style, ok := status.Find(loaded.Statuses(), "fighting_style_dueling")
+	s.Require().True(ok, "the style survives the round trip")
+	s.Equal(paladinOrigin, style.With[status.FromHole], "its origin survives the round trip")
+	recorded := loaded.Levels()[1].Choices
+	s.Require().Len(recorded, 1)
+	s.Require().NotNil(recorded[0].FightingStyleSelection)
+	s.Equal(fightingstyles.Dueling, *recorded[0].FightingStyleSelection, "the record keeps the choice")
+}
+
+func (s *AdvanceTestSuite) TestStatusesAtLevelGivesAPaladinItsStyleAtTwo() {
+	defense := fightingstyles.Defense
+	holds := func(class classes.Class, level int) bool {
+		out, err := StatusesAtLevel(&StatusesAtLevelInput{Class: class, Level: level, FightingStyle: &defense})
+		s.Require().NoError(err)
+		_, ok := status.Find(out.Statuses, "fighting_style_defense")
+		return ok
+	}
+
+	s.False(holds(classes.Paladin, 1), "a level 1 paladin has not yet chosen its style")
+	s.True(holds(classes.Paladin, 2), "a level 2 paladin holds it")
+	s.True(holds(classes.Fighter, 1), "a level 1 fighter still holds it")
+	s.False(holds(classes.Bard, 2), "a class whose rows never ask for a style is given it at no level")
 }

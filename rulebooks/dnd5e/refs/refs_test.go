@@ -83,6 +83,7 @@ func TestModuleConstants(t *testing.T) {
 	assert.Equal(t, core.Type("features"), refs.TypeFeatures)
 	assert.Equal(t, core.Type("statuses"), refs.TypeStatuses)
 	assert.Equal(t, core.Type("classes"), refs.TypeClasses)
+	assert.Equal(t, core.Type("fighting_styles"), refs.TypeFightingStyles)
 	assert.Equal(t, core.Type("npcs"), refs.TypeNPCs)
 }
 

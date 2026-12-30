@@ -485,7 +485,8 @@ func monkLevelRequirements() []LevelRequirements {
 
 // getPaladinRequirements returns requirements for Paladin class
 // paladinLevelRequirements is what a paladin is asked at each of its class
-// levels. Level 1 is the class as creation has always built it.
+// levels. Level 1 is the class as creation has always built it; level 2 asks
+// for its fighting style.
 func paladinLevelRequirements() []LevelRequirements {
 	return []LevelRequirements{{
 		Level: 1,
@@ -498,7 +499,20 @@ func paladinLevelRequirements() []LevelRequirements {
 			},
 			Equipment: enrichEquipmentRequirements(getPaladinEquipmentRequirements()),
 			// Note: Paladins get spells at level 2, not level 1
-			// Fighting style comes at level 2 for Paladins
+		},
+	}, {
+		Level: 2,
+		Requirements: Requirements{
+			FightingStyle: &FightingStyleRequirement{
+				ID: PaladinFightingStyle,
+				Options: []fightingstyles.FightingStyle{
+					fightingstyles.Defense,
+					fightingstyles.Dueling,
+					fightingstyles.GreatWeaponFighting,
+					fightingstyles.Protection,
+				},
+				Label: "Choose a fighting style",
+			},
 		},
 	}}
 }

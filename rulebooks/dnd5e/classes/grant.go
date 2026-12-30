@@ -310,6 +310,15 @@ func getBarbarianGrants() []Grant {
 			// spends them by key.
 			Pools: []PoolRef{rageCharges(2)},
 		},
+		{
+			// Reckless Attack takes no config: it costs nothing, and using it
+			// gives the reckless_attack status. The row grants the feature,
+			// never the status.
+			Level: 2,
+			Features: []FeatureRef{
+				{Ref: refs.Features.RecklessAttack().String()},
+			},
+		},
 		// Each later row says rage again with its new number of charges
 		// (PHB p.48). At 20 rage is unlimited: the row says it with zero, so
 		// the barbarian holds no rage pool and the feature checks the level.
@@ -358,9 +367,15 @@ func getMonkGrants() []Grant {
 		},
 		{
 			// Ki: as many points as the monk's level, filled by a short rest
-			// (and so by a long one). Flurry of Blows, Patient Defense and Step
-			// of the Wind spend it by key from features/; no row grants them.
+			// (and so by a long one). Flurry of Blows and Step of the Wind come
+			// with it and each spends one ki by key; they take no config.
+			// Patient Defense has no row yet: using it spends ki and gives
+			// nothing, no dodging (rpg-project#1970).
 			Level: 2,
+			Features: []FeatureRef{
+				{Ref: refs.Features.FlurryOfBlows().String()},
+				{Ref: refs.Features.StepOfTheWind().String()},
+			},
 			Pools: []PoolRef{{
 				Key:       "ki",
 				Size:      PoolSize{ClassLevel: true},

@@ -219,21 +219,22 @@ func (s *GrantTestSuite) TestGetGrants_Fighter_NoStatusesAtLevel1() {
 // =============================================================================
 
 func (s *GrantTestSuite) TestGetGrants_Barbarian_ReturnsGrants() {
-	grants := GetGrantsGainedAtLevel(Barbarian, 1)
+	grants := GetGrants(Barbarian)
 
-	s.Require().NotNil(grants, "the barbarian has a level 1 row")
-	s.Require().Len(grants, 1, "Barbarian should have 1 grant at level 1")
+	s.Require().NotNil(grants, "GetGrants(Barbarian) should not return nil")
 
-	level1 := grants[0]
-	s.Equal(1, level1.Level, "First grant should be at level 1")
+	levels := make([]int, 0, len(grants))
+	for _, grant := range grants {
+		levels = append(levels, grant.Level)
+	}
+	s.Equal([]int{1, 2, 3, 6, 12, 17, 20}, levels,
+		"Barbarian grants at level 1 (Rage) and level 2 (Reckless Attack), then the rows that say rage again, in order")
 }
 
 func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1Proficiencies() {
-	grants := GetGrantsGainedAtLevel(Barbarian, 1)
+	grants := GetGrants(Barbarian)
 	s.Require().NotNil(grants)
-	s.Require().Len(grants, 1)
-
-	level1 := grants[0]
+	level1 := s.grantAtLevel(grants, 1)
 
 	// Armor: Light, medium, and shields - NO heavy armor (PHB p.47)
 	s.Contains(level1.ArmorProficiencies, proficiencies.ArmorLight,
@@ -261,11 +262,9 @@ func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1Proficiencies() {
 }
 
 func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1Rage() {
-	grants := GetGrantsGainedAtLevel(Barbarian, 1)
+	grants := GetGrants(Barbarian)
 	s.Require().NotNil(grants)
-	s.Require().Len(grants, 1)
-
-	level1 := grants[0]
+	level1 := s.grantAtLevel(grants, 1)
 
 	// Rage feature (PHB p.48)
 	s.Require().Len(level1.Features, 1, "Barbarian should have 1 feature at level 1")
@@ -277,11 +276,9 @@ func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1Rage() {
 }
 
 func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1UnarmoredDefense() {
-	grants := GetGrantsGainedAtLevel(Barbarian, 1)
+	grants := GetGrants(Barbarian)
 	s.Require().NotNil(grants)
-	s.Require().Len(grants, 1)
-
-	level1 := grants[0]
+	level1 := s.grantAtLevel(grants, 1)
 
 	// Unarmored Defense status (PHB p.48)
 	s.Require().Len(level1.Statuses, 1, "Barbarian should have 1 status at level 1")
@@ -294,11 +291,9 @@ func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1UnarmoredDefense() {
 }
 
 func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1Equipment() {
-	grants := GetGrantsGainedAtLevel(Barbarian, 1)
+	grants := GetGrants(Barbarian)
 	s.Require().NotNil(grants)
-	s.Require().Len(grants, 1)
-
-	level1 := grants[0]
+	level1 := s.grantAtLevel(grants, 1)
 	s.Require().Len(level1.Equipment, 1, "Barbarian should have one fixed starting equipment grant")
 	s.Contains(level1.Equipment, EquipmentItem{ID: weapons.Javelin, Quantity: 4},
 		"Barbarian should have four javelins")
@@ -382,7 +377,7 @@ func (s *GrantTestSuite) TestGetGrants_Monk_NoFeaturesAtLevel1() {
 	s.Require().NotNil(grants)
 	level1 := s.grantAtLevel(grants, 1)
 
-	// Monk gets Ki and Flurry of Blows at level 2, not level 1
+	// Ki, Flurry of Blows and Step of the Wind come at level 2, not level 1
 	s.Empty(level1.Features,
 		"Monk should have no features at level 1 (Ki comes at level 2)")
 }
@@ -411,6 +406,44 @@ func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_FighterTwoIsActionSurgeAlone
 	s.Empty(gained[0].ArmorProficiencies, "and re-grants no proficiency it already has")
 	s.Empty(gained[0].WeaponProficiencies)
 	s.Empty(gained[0].Statuses)
+	s.Empty(gained[0].Equipment)
+}
+
+func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_MonkTwoIsKiAndItsTwoFeatures() {
+	gained := GetGrantsGainedAtLevel(Monk, 2)
+
+	s.Require().Len(gained, 1, "exactly one grant belongs to level 2")
+	s.Equal(2, gained[0].Level)
+	refsGained := make([]string, 0, len(gained[0].Features))
+	for _, feature := range gained[0].Features {
+		refsGained = append(refsGained, feature.Ref)
+		s.Empty(feature.Config, "%s takes no config", feature.Ref)
+	}
+	s.ElementsMatch([]string{
+		refs.Features.FlurryOfBlows().String(),
+		refs.Features.StepOfTheWind().String(),
+	}, refsGained, "level 2 adds Flurry of Blows and Step of the Wind and no other: Patient Defense has no row while using it gives nothing")
+	s.Require().Len(gained[0].Pools, 1, "and the ki pool they spend")
+	s.Equal("ki", string(gained[0].Pools[0].Key))
+	s.Empty(gained[0].Statuses)
+	s.Empty(gained[0].ArmorProficiencies, "and re-grants no proficiency it already has")
+	s.Empty(gained[0].WeaponProficiencies)
+	s.Empty(gained[0].Equipment)
+}
+
+func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_BarbarianTwoIsRecklessAttackAlone() {
+	gained := GetGrantsGainedAtLevel(Barbarian, 2)
+
+	s.Require().Len(gained, 1, "exactly one grant belongs to level 2")
+	s.Equal(2, gained[0].Level)
+	s.Require().Len(gained[0].Features, 1)
+	s.Equal(refs.Features.RecklessAttack().String(), gained[0].Features[0].Ref,
+		"level 2 adds Reckless Attack and nothing else")
+	s.Empty(gained[0].Features[0].Config, "Reckless Attack takes no config")
+	s.Empty(gained[0].Statuses, "the feature gives the reckless_attack status when used; the row never does")
+	s.Empty(gained[0].Pools)
+	s.Empty(gained[0].ArmorProficiencies, "and re-grants no proficiency it already has")
+	s.Empty(gained[0].WeaponProficiencies)
 	s.Empty(gained[0].Equipment)
 }
 

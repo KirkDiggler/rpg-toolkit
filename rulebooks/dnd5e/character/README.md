@@ -320,6 +320,45 @@ as a class row is. Held by `TestAFighterTakesChampionAtLevelThree`,
 subclass row carrying more than features and statuses has no test, because
 no subclass row carries more today.
 
+### A fighting style chosen at a level
+
+A level whose requirement row asks for a fighting style (a paladin's at 2;
+`choices.GetClassRequirementsGainedAtLevel`) is answered with a
+`ChoiceFightingStyle` choice:
+
+```go
+defense := fightingstyles.Defense
+out, err := char.Advance(ctx, &character.AdvanceInput{
+    ClassID:        classes.Paladin,
+    HitPointMethod: character.HitPointMethodAverage,
+    Choices: []choices.ChoiceData{{
+        Category:               shared.ChoiceFightingStyle,
+        Source:                 shared.SourceClass,
+        ChoiceID:               choices.PaladinFightingStyle,
+        FightingStyleSelection: &defense,
+    }},
+})
+// char holds fighting_style_defense; out.Gained.Statuses names it
+```
+
+The validator holds the answer to the row: a paladin offers Defense, Dueling,
+Great Weapon Fighting and Protection, refuses Archery, and refuses level 2
+with no style chosen. The style is given the way creation gives a fighter's,
+through the same giving: its status, saved with the class as what it came
+from (`"from": "ref:dnd5e:classes:paladin"`). `StatusesAtLevel` gives a style
+at the level the class's requirement rows ask for it and at no other, so a
+level 1 paladin holds none and a level 2 paladin holds its own. Held by
+`TestAPaladinTakesAFightingStyleAtLevelTwo`,
+`TestAPaladinIsRefusedLevelTwoWithoutAFightingStyle`,
+`TestAPaladinIsRefusedAStyleItIsNotOffered`,
+`TestAPaladinsFightingStyleSurvivesSaveAndLoad`,
+`TestStatusesAtLevelGivesAPaladinItsStyleAtTwo` and
+`TestAnAdvancedCharacterHoldsItsLevel`.
+
+A level whose row asks for skills, expertise, equipment, languages or tool
+proficiencies is refused as a choice advancement cannot apply
+(`checkRequirementsApplicable`).
+
 ## Future Enhancements
 
 - [ ] Spell choices with full spell data
