@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -74,14 +75,19 @@ func (s *StatusesAtLevelSuite) TestAnAdvancedCharacterHoldsItsLevel() {
 	for name, made := range map[string]struct {
 		draft *Draft
 		style *fightingstyles.FightingStyle
+		// chosen is what level 2 asks for, answered.
+		chosen []choices.ChoiceData
 	}{
-		"fighter with Defense": {newFighterDraft(s.T()), &defense},
-		"barbarian":            {newBarbarianDraft(s.T()), nil},
+		"fighter with Defense": {newFighterDraft(s.T()), &defense, nil},
+		"barbarian":            {newBarbarianDraft(s.T()), nil, nil},
+		"paladin with Defense": {newPaladinDraft(s.T()), &defense, []choices.ChoiceData{paladinStyle(defense)}},
 	} {
 		char, err := made.draft.ToCharacter(s.ctx, "c-1", events.NewEventBus())
 		s.Require().NoError(err, name)
 		char.experience = ExperienceThresholdForLevel(2)
-		_, err = char.Advance(s.ctx, &AdvanceInput{ClassID: char.classID, HitPointMethod: HitPointMethodAverage})
+		_, err = char.Advance(s.ctx, &AdvanceInput{
+			ClassID: char.classID, HitPointMethod: HitPointMethodAverage, Choices: made.chosen,
+		})
 		s.Require().NoError(err, name)
 		s.Equal(char.Statuses(), s.of(char, 2, made.style), name)
 	}

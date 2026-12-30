@@ -10,6 +10,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -131,7 +132,9 @@ type StatusesAtLevelInput struct {
 	// ([classes.GetSubclassGrants]) give at each level from 2 up, a
 	// Champion's improved_critical at 3.
 	Subclass classes.Subclass
-	// FightingStyle is its chosen fighting style, or nil.
+	// FightingStyle is its chosen fighting style, or nil. It is given at the
+	// class level whose requirement row asks for a style: a fighter's 1, a
+	// paladin's 2.
 	FightingStyle *fightingstyles.FightingStyle
 	// Scores are its final ability scores.
 	Scores shared.AbilityScores
@@ -152,10 +155,15 @@ type StatusesAtLevelOutput struct {
 // StatusesAtLevel is what a character of in's class, subclass, style and
 // scores holds at in.Level, made the way the rules make it: what creation
 // gives at level 1 (its class's level-1 grant statuses, the chosen fighting
-// style's status, a Light or Tempest cleric's reaction with its uses, and
-// what every combatant holds, [status.FreeReactions]), then what each level
-// from 2 up gives ([Character.Advance]'s statuses: its class's grants, then
-// its subclass's, [classes.GetSubclassGrantsGainedAtLevel]), each held once. Creation
+// style's status when the class asks for its style at level 1, a Light or
+// Tempest cleric's reaction with its uses, and what every combatant holds,
+// [status.FreeReactions]), then what each level from 2 up gives
+// ([Character.Advance]'s statuses: its class's grants, then the chosen
+// fighting style's status at the level the class's requirements ask for it,
+// a paladin's 2, then its subclass's, [classes.GetSubclassGrantsGainedAtLevel]),
+// each held once. A style is given at the level its class's requirement rows
+// ask for it and at no other: a style named for a class that never asks for
+// one is given at no level. Creation
 // calls it at level 1, so a host's fixture and a created sheet cannot say
 // different things. It needs no event bus and changes nothing.
 //
@@ -169,6 +177,13 @@ func StatusesAtLevel(in *StatusesAtLevelInput) (*StatusesAtLevelOutput, error) {
 	if in.Level < 1 || in.Level > 20 {
 		return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "level %d is not 1 through 20", in.Level)
 	}
+	if in.FightingStyle != nil {
+		// An unknown style is refused whatever the level, also one below the
+		// level the class asks for its style.
+		if _, err := fightingStyleGiving(*in.FightingStyle, in.Class); err != nil {
+			return nil, err
+		}
+	}
 	held, err := bornHolding(in)
 	if err != nil {
 		return nil, err
@@ -179,6 +194,18 @@ func StatusesAtLevel(in *StatusesAtLevelInput) (*StatusesAtLevelOutput, error) {
 			return nil, err
 		}
 		held = append(held, gained...)
+
+		if in.FightingStyle != nil && styleAskedAt(in.Class, level) {
+			giving, err := fightingStyleGiving(*in.FightingStyle, in.Class)
+			if err != nil {
+				return nil, err
+			}
+			styled, err := giveStatuses([]classes.StatusRef{giving})
+			if err != nil {
+				return nil, err
+			}
+			held = append(held, withoutHeld(held, styled)...)
+		}
 
 		subGrants := classes.GetSubclassGrantsGainedAtLevel(in.Subclass, level)
 		if len(subGrants) == 0 {
@@ -194,7 +221,8 @@ func StatusesAtLevel(in *StatusesAtLevelInput) (*StatusesAtLevelOutput, error) {
 }
 
 // bornHolding is what a new character holds at level 1: its class's level-1
-// grant statuses, the status of its chosen fighting style, its domain's
+// grant statuses, the status of its chosen fighting style when its class asks
+// for the style at level 1 ([fightingStyleGiving]), its domain's
 // reaction with its uses, the senses its race lists, and what every
 // combatant holds. Each records what
 // it came from ([status.FromHole]): a grant's and a fighting style's, the
@@ -210,12 +238,12 @@ func bornHolding(in *StatusesAtLevelInput) ([]status.Data, error) {
 		}
 	}
 
-	if in.FightingStyle != nil {
-		id, ok := fightingstyles.StatusID(*in.FightingStyle)
-		if !ok {
-			return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "unknown fighting style: %s", *in.FightingStyle)
+	if in.FightingStyle != nil && styleAskedAt(in.Class, 1) {
+		giving, err := fightingStyleGiving(*in.FightingStyle, in.Class)
+		if err != nil {
+			return nil, err
 		}
-		givings = append(givings, givenFrom(classes.StatusRef{ID: id}, class))
+		givings = append(givings, giving)
 	}
 
 	if in.Class == classes.Cleric {
@@ -243,6 +271,26 @@ func bornHolding(in *StatusesAtLevelInput) ([]status.Data, error) {
 		return nil, err
 	}
 	return withoutHeld(nil, given), nil
+}
+
+// fightingStyleGiving is the status a chosen fighting style gives a
+// character of class: the style's status, recording the class as what it
+// came from (a style has no ref of its own; the class is what offers it).
+// Creation and [Character.Advance] both give a style through it. It fails
+// on a style [fightingstyles.StatusID] does not name.
+func fightingStyleGiving(style fightingstyles.FightingStyle, class classes.Class) (classes.StatusRef, error) {
+	id, ok := fightingstyles.StatusID(style)
+	if !ok {
+		return classes.StatusRef{}, rpgerr.Newf(rpgerr.CodeInvalidArgument, "unknown fighting style: %s", style)
+	}
+	return givenFrom(classes.StatusRef{ID: id}, classRef(class)), nil
+}
+
+// styleAskedAt reports whether class's requirement row at classLevel asks
+// for a fighting style: the level its style is given at, read from the
+// requirements ([choices.GetClassRequirementsGainedAtLevel]).
+func styleAskedAt(class classes.Class, classLevel int) bool {
+	return choices.GetClassRequirementsGainedAtLevel(class, classLevel).FightingStyle != nil
 }
 
 // statusesGained gives the statuses grants of class name, from the

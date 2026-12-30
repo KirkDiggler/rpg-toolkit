@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -919,4 +920,132 @@ func (s *AdvanceTestSuite) TestAdvanceSizesAClassPoolByTheClassLevel() {
 		"Ki is sized by the MONK level, not by the seven levels this character holds")
 	s.Equal(7, char.GetResource(resources.HitDice).Maximum(),
 		"and hit dice by every level it holds")
+}
+
+// --- rpg-project#1966: a paladin chooses its fighting style at level 2 ---
+
+// paladin finalizes a level-1 paladin onto this suite's bus, with the
+// experience for any level these tests take.
+func (s *AdvanceTestSuite) paladin() *Character {
+	char, err := newPaladinDraft(s.T()).ToCharacter(s.ctx, "advancing-paladin", s.bus)
+	s.Require().NoError(err)
+	char.experience = ExperienceThresholdForLevel(MaxCharacterLevel)
+	return char
+}
+
+// paladinStyle is the level-2 choice naming style as the paladin's fighting
+// style.
+func paladinStyle(style fightingstyles.FightingStyle) choices.ChoiceData {
+	return choices.ChoiceData{
+		Category:               shared.ChoiceFightingStyle,
+		Source:                 shared.SourceClass,
+		ChoiceID:               choices.PaladinFightingStyle,
+		FightingStyleSelection: &style,
+	}
+}
+
+// paladinOrigin is the origin a paladin's style is saved with: a style has no
+// ref of its own, so the class that offers it is what it came from.
+const paladinOrigin = "ref:dnd5e:classes:paladin"
+
+func (s *AdvanceTestSuite) TestAPaladinTakesAFightingStyleAtLevelTwo() {
+	char := s.paladin()
+	_, held := status.Find(char.Statuses(), refs.Statuses.FightingStyleDefense().ID)
+	s.Require().False(held, "a level 1 paladin holds no style")
+
+	reqs := char.NextLevelRequirements()
+	s.Require().NotNil(reqs.FightingStyle, "paladin 2 asks for a fighting style")
+	s.Equal(choices.PaladinFightingStyle, reqs.FightingStyle.ID)
+	s.ElementsMatch([]fightingstyles.FightingStyle{
+		fightingstyles.Defense, fightingstyles.Dueling,
+		fightingstyles.GreatWeaponFighting, fightingstyles.Protection,
+	}, reqs.FightingStyle.Options)
+
+	out, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Paladin,
+		HitPointMethod: HitPointMethodAverage,
+		Choices:        []choices.ChoiceData{paladinStyle(fightingstyles.Defense)},
+	})
+
+	s.Require().NoError(err)
+	s.Equal(2, char.GetLevel())
+	style, ok := status.Find(char.Statuses(), "fighting_style_defense")
+	s.Require().True(ok, "the paladin holds the style it chose")
+	s.Equal(paladinOrigin, style.With[status.FromHole], "the paladin's class is what it came from")
+	s.Contains(out.Gained.Statuses, "fighting_style_defense")
+}
+
+func (s *AdvanceTestSuite) TestAPaladinIsRefusedLevelTwoWithoutAFightingStyle() {
+	char := s.paladin()
+	// ToData stamps UpdatedAt with the wall clock; it is zeroed on both sides.
+	snapshot := func() *Data {
+		data := mustToData(s.T(), char)
+		data.UpdatedAt = time.Time{}
+		return data
+	}
+	before := snapshot()
+
+	out, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Paladin,
+		HitPointMethod: HitPointMethodAverage,
+	})
+
+	s.Require().Error(err)
+	s.Nil(out)
+	s.ErrorContains(err, "Choose a fighting style",
+		"the refusal is the validator's: the style was asked for and not answered")
+	s.Equal(1, char.GetLevel(), "the character is still level 1")
+	s.Equal(before, snapshot(), "nothing was saved")
+}
+
+func (s *AdvanceTestSuite) TestAPaladinIsRefusedAStyleItIsNotOffered() {
+	char := s.paladin()
+
+	out, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Paladin,
+		HitPointMethod: HitPointMethodAverage,
+		Choices:        []choices.ChoiceData{paladinStyle(fightingstyles.Archery)},
+	})
+
+	s.Require().Error(err)
+	s.Nil(out)
+	s.ErrorContains(err, "archery")
+	s.Equal(1, char.GetLevel(), "the character is still level 1")
+	_, held := status.Find(char.Statuses(), "fighting_style_archery")
+	s.False(held)
+}
+
+func (s *AdvanceTestSuite) TestAPaladinsFightingStyleSurvivesSaveAndLoad() {
+	char := s.paladin()
+	_, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Paladin,
+		HitPointMethod: HitPointMethodAverage,
+		Choices:        []choices.ChoiceData{paladinStyle(fightingstyles.Dueling)},
+	})
+	s.Require().NoError(err)
+
+	loaded, err := Load(s.ctx, mustToData(s.T(), char))
+	s.Require().NoError(err)
+
+	style, ok := status.Find(loaded.Statuses(), "fighting_style_dueling")
+	s.Require().True(ok, "the style survives the round trip")
+	s.Equal(paladinOrigin, style.With[status.FromHole], "its origin survives the round trip")
+	recorded := loaded.Levels()[1].Choices
+	s.Require().Len(recorded, 1)
+	s.Require().NotNil(recorded[0].FightingStyleSelection)
+	s.Equal(fightingstyles.Dueling, *recorded[0].FightingStyleSelection, "the record keeps the choice")
+}
+
+func (s *AdvanceTestSuite) TestStatusesAtLevelGivesAPaladinItsStyleAtTwo() {
+	defense := fightingstyles.Defense
+	holds := func(class classes.Class, level int) bool {
+		out, err := StatusesAtLevel(&StatusesAtLevelInput{Class: class, Level: level, FightingStyle: &defense})
+		s.Require().NoError(err)
+		_, ok := status.Find(out.Statuses, "fighting_style_defense")
+		return ok
+	}
+
+	s.False(holds(classes.Paladin, 1), "a level 1 paladin has not yet chosen its style")
+	s.True(holds(classes.Paladin, 2), "a level 2 paladin holds it")
+	s.True(holds(classes.Fighter, 1), "a level 1 fighter still holds it")
 }
