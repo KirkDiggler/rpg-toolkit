@@ -800,12 +800,6 @@ type PostAttackRollEvent struct {
 // Monk Feature Events
 // =============================================================================
 
-// PatientDefenseActivatedEvent is published when a monk activates Patient Defense
-type PatientDefenseActivatedEvent struct {
-	CharacterID string // ID of the monk activating the feature
-	Source      string // Feature that triggered this (refs.Features.PatientDefense().ID)
-}
-
 // StepOfTheWindActivatedEvent is published when a monk activates Step of the Wind
 type StepOfTheWindActivatedEvent struct {
 	CharacterID string // ID of the monk activating the feature
@@ -926,10 +920,6 @@ var (
 
 	// NextTurnAwaitedTopic reports that a held part is waiting for its holder's next turn.
 	NextTurnAwaitedTopic = events.DefineTypedTopic[NextTurnAwaitedEvent]("dnd5e.status.next_turn_awaited")
-
-	// PatientDefenseActivatedTopic provides typed pub/sub for patient defense activation events
-	PatientDefenseActivatedTopic = events.DefineTypedTopic[PatientDefenseActivatedEvent](
-		"dnd5e.feature.patient_defense.activated")
 
 	// StepOfTheWindActivatedTopic provides typed pub/sub for step of the wind activation events
 	StepOfTheWindActivatedTopic = events.DefineTypedTopic[StepOfTheWindActivatedEvent](

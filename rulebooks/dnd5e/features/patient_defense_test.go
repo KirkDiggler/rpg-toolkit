@@ -10,7 +10,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -99,26 +99,22 @@ func (s *PatientDefenseTestSuite) TestActivate_ConsumesKi() {
 	s.Assert().Equal(2, ki.Current(), "Should consume 1 Ki point")
 }
 
-func (s *PatientDefenseTestSuite) TestActivate_PublishesEvent() {
-	// Arrange
-	var receivedEvent *dnd5eEvents.PatientDefenseActivatedEvent
-	topic := dnd5eEvents.PatientDefenseActivatedTopic.On(s.bus)
-	_, err := topic.Subscribe(s.ctx, func(_ context.Context, event dnd5eEvents.PatientDefenseActivatedEvent) error {
-		receivedEvent = &event
-		return nil
-	})
-	s.Require().NoError(err)
+func (s *PatientDefenseTestSuite) TestActivateGiving_GivesDodgingToItsUser() {
+	giving, ok := s.feature.(features.GivingFeature)
+	s.Require().True(ok, "Patient Defense's use gives a status")
 
-	// Act
-	err = s.feature.Activate(s.ctx, s.accessor, features.FeatureInput{
-		Bus: s.bus,
-	})
+	gives, err := giving.ActivateGiving(s.ctx, s.accessor, features.FeatureInput{Bus: s.bus})
 
-	// Assert
 	s.Require().NoError(err)
-	s.Require().NotNil(receivedEvent)
-	s.Assert().Equal(s.accessor.GetID(), receivedEvent.CharacterID)
-	s.Assert().Equal(refs.Features.PatientDefense().ID, receivedEvent.Source)
+	s.Require().NotNil(gives)
+	s.Require().NotNil(gives.Status)
+	s.Equal("dodging", gives.Status.ID)
+	s.Equal(actions.EffectSelf, gives.To, "the monk dodges, nobody else")
+	s.Equal(2, s.accessor.GetResource(resources.Ki).Current(), "and one ki is spent")
+}
+
+func (s *PatientDefenseTestSuite) TestDescriptionSaysWhatUseDoes() {
+	s.NotEmpty(s.feature.(interface{ Description() string }).Description())
 }
 
 func (s *PatientDefenseTestSuite) TestActivate_FailsWhenNoKi() {

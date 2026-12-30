@@ -26,6 +26,7 @@ type GivingFeature interface {
 const (
 	recklessAttackStatus = "reckless_attack"
 	disengagingStatus    = "disengaging"
+	dodgingStatus        = "dodging"
 	inspiredStatus       = "inspired"
 	inspiredDie          = "die"
 )
@@ -33,9 +34,11 @@ const (
 var (
 	_ GivingFeature       = (*RecklessAttack)(nil)
 	_ GivingFeature       = (*StepOfTheWind)(nil)
+	_ GivingFeature       = (*PatientDefense)(nil)
 	_ GivingFeature       = (*BardicInspiration)(nil)
 	_ actions.GivesStatus = (*RecklessAttack)(nil)
 	_ actions.GivesStatus = (*StepOfTheWind)(nil)
+	_ actions.GivesStatus = (*PatientDefense)(nil)
 	_ actions.GivesStatus = (*BardicInspiration)(nil)
 )
 
@@ -48,6 +51,11 @@ func (r *RecklessAttack) StatusGiven() actions.EffectProfile {
 // disengaging. Its Dash gives none.
 func (s *StepOfTheWind) StatusGiven() actions.EffectProfile {
 	return actions.EffectProfile{To: actions.EffectSelf, Status: &actions.StatusGiving{ID: disengagingStatus}}
+}
+
+// StatusGiven is the status Patient Defense's Dodge gives its user: dodging.
+func (p *PatientDefense) StatusGiven() actions.EffectProfile {
+	return actions.EffectProfile{To: actions.EffectSelf, Status: &actions.StatusGiving{ID: dodgingStatus}}
 }
 
 // StatusGiven is the status Bardic Inspiration gives the creature inspired,
