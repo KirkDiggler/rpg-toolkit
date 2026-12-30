@@ -39,8 +39,59 @@ func NewValidator() *Validator {
 	return &Validator{}
 }
 
-// Validate validates submissions against requirements
+// Validate validates submissions against requirements.
+//
+// A choice takes one answer: two submissions carrying the same choice id are
+// refused, naming the choice, before any submission is validated against its
+// requirement ([answeredMoreThanOnce]). Only those refusals are returned
+// then, because which of two answers a requirement would read is exactly
+// what cannot be known (rpg-toolkit#3147).
 func (v *Validator) Validate(requirements *Requirements, submissions *Submissions) *ValidationResult {
+	if refused := answeredMoreThanOnce(submissions); refused != nil {
+		return refused
+	}
+	return v.validateRequirements(requirements, submissions)
+}
+
+// answeredMoreThanOnce is the refusal of every choice id two or more
+// submissions carry, one error per id in the order the ids first appear, or
+// nil when each choice is answered at most once. A submission with no choice
+// id answers no choice (a race's recorded cantrip carries none) and is never
+// counted.
+func answeredMoreThanOnce(submissions *Submissions) *ValidationResult {
+	if submissions == nil {
+		return nil
+	}
+	seen := make(map[ChoiceID]int, len(submissions.Choices))
+	var order []Submission
+	for _, sub := range submissions.Choices {
+		if sub.ChoiceID == "" {
+			continue
+		}
+		seen[sub.ChoiceID]++
+		if seen[sub.ChoiceID] == 2 {
+			order = append(order, sub)
+		}
+	}
+	if len(order) == 0 {
+		return nil
+	}
+	result := &ValidationResult{Valid: false, Errors: make([]ValidationError, 0, len(order))}
+	for _, sub := range order {
+		result.Errors = append(result.Errors, ValidationError{
+			Source:   sub.Source,
+			Category: sub.Category,
+			ChoiceID: sub.ChoiceID,
+			Message: fmt.Sprintf("choice '%s' is answered more than once (%d answers); a choice takes one answer",
+				sub.ChoiceID, seen[sub.ChoiceID]),
+		})
+	}
+	return result
+}
+
+// validateRequirements validates submissions against each requirement in
+// requirements, once the submissions answer each choice at most once.
+func (v *Validator) validateRequirements(requirements *Requirements, submissions *Submissions) *ValidationResult {
 	result := &ValidationResult{
 		Valid:  true,
 		Errors: []ValidationError{},
@@ -185,15 +236,20 @@ func (v *Validator) ValidateCharacterCreation(
 }
 
 // validatePerSource validates each of reqs independently against the same
-// Submissions pool and combines the results. nil entries are skipped.
+// Submissions pool and combines the results. nil entries are skipped. A
+// choice answered more than once is refused once for the pool, before any
+// requirement is read, as [Validator.Validate] refuses it.
 func (v *Validator) validatePerSource(submissions *Submissions, reqs ...*Requirements) *ValidationResult {
+	if refused := answeredMoreThanOnce(submissions); refused != nil {
+		return refused
+	}
 	result := &ValidationResult{Valid: true, Errors: []ValidationError{}}
 
 	for _, req := range reqs {
 		if req == nil {
 			continue
 		}
-		sub := v.Validate(req, submissions)
+		sub := v.validateRequirements(req, submissions)
 		if !sub.Valid {
 			result.Valid = false
 			result.Errors = append(result.Errors, sub.Errors...)

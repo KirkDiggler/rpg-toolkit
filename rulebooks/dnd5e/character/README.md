@@ -71,6 +71,11 @@ Submission{
 ### 3. Validation
 
 The validator checks submissions against requirements:
+- Is each choice answered at most once? Two submissions carrying the same
+  choice id are refused, naming the choice, before either is checked against
+  its requirement (`answeredMoreThanOnce`; held by
+  `TestOneAnswerPerChoiceSuite` and `TestAFighterIsRefusedASecondArchetype`).
+  A submission with no choice id answers no choice and is not counted.
 - Are all required choices made?
 - Are the choices valid options?
 - Are the counts correct?

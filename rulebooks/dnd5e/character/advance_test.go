@@ -488,6 +488,37 @@ func (s *AdvanceTestSuite) TestAFighterIsRefusedLevelThreeWithoutAnArchetype() {
 	s.Equal(2, char.GetLevel(), "the character is still level 2")
 }
 
+func (s *AdvanceTestSuite) TestAFighterIsRefusedASecondArchetype() {
+	// rpg-toolkit#3147: one choice takes one answer. Every order is refused
+	// the same way, before either answer is read, and nothing is taken.
+	for name, answers := range map[string][]classes.Subclass{
+		"champion, then battle master": {classes.Champion, classes.BattleMaster},
+		"battle master, then champion": {classes.BattleMaster, classes.Champion},
+		"champion twice":               {classes.Champion, classes.Champion},
+	} {
+		char := s.fighterAtTwo()
+		supplied := make([]choices.ChoiceData, 0, len(answers))
+		for _, sub := range answers {
+			supplied = append(supplied, archetype(sub))
+		}
+
+		out, err := char.Advance(s.ctx, &AdvanceInput{
+			ClassID:        classes.Fighter,
+			HitPointMethod: HitPointMethodAverage,
+			Choices:        supplied,
+		})
+
+		s.Require().Error(err, name)
+		s.Nil(out, name)
+		s.ErrorContains(err, "fighter-archetype", name)
+		s.ErrorContains(err, "more than once", name)
+		s.Equal(2, char.GetLevel(), "%s: the character is still level 2", name)
+		s.Empty(char.Subclass(), name)
+		_, held := heldImprovedCritical(char)
+		s.False(held, name)
+	}
+}
+
 func (s *AdvanceTestSuite) TestAFighterAtTwoIsOfferedOnlyTheArchetypeThatBringsSomething() {
 	char := s.fighterAtTwo()
 
