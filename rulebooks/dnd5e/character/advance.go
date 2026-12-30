@@ -533,9 +533,9 @@ func chosenSubclass(supplied []choices.ChoiceData) classes.Subclass {
 }
 
 // chosenFightingStyle is the fighting style a level's choices name, or nil
-// when they name none. It takes the first answer for the choice, the one
-// the validator held to the level's options; a second submission for the
-// same choice is not yet refused (rpg-toolkit#3147).
+// when they name none. The validator has already held the choice to one
+// answer, one of the level's options: a second submission for the same
+// choice is refused before this runs (rpg-toolkit#3147).
 func chosenFightingStyle(recorded []choices.ChoiceData) *fightingstyles.FightingStyle {
 	for _, choice := range recorded {
 		if choice.Category == shared.ChoiceFightingStyle && choice.FightingStyleSelection != nil {
