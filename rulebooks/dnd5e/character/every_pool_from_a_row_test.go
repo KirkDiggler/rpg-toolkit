@@ -115,7 +115,7 @@ func (s *EveryPoolFromARowTestSuite) advanceTo(char *Character, class classes.Cl
 
 func (s *EveryPoolFromARowTestSuite) TestEverySpelledKeyIsItsResourceKey() {
 	spelled := make(map[coreResources.ResourceKey]bool)
-	for _, class := range classes.All {
+	for class := range classes.ClassData {
 		for level := 1; level <= MaxCharacterLevel; level++ {
 			for _, pool := range classes.GetPoolsForLevel(class, level) {
 				spelled[pool.Key] = true
