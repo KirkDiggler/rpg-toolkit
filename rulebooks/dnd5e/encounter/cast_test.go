@@ -41,6 +41,48 @@ func TestRecordCastSuite(t *testing.T) {
 	suite.Run(t, new(RecordCastSuite))
 }
 
+func (s *RecordCastSuite) TestHealingInCombatRefreshesWitnessesBeforeAnotherAction() {
+	standing := &downList{down: []encounter.MemberID{castFighter}}
+	sight := &sightList{reach: map[encounter.MemberID]int{}, fallback: unlimitedSight}
+	caps := headingCapabilities()
+	caps.Participation, caps.Sight, caps.Sheets = standing, sight, zeroSheets{}
+	enc, err := encounter.NewEncounter(&encounter.SetupInput{
+		Retention: encounter.RetentionUnbounded,
+		Field:     encounter.FieldInput{Canvas: openAir(), Regions: []encounter.RegionInput{rectRegion("yard", 0, 0, 12, 12)}},
+		Members: []encounter.MemberInput{
+			player(castBard, 1, 1), player(castFighter, 2, 1),
+			{ID: castSkeleton, Kind: encounter.KindMonster, Position: spatial.Position{X: 4, Y: 1}},
+		},
+		Endings:      []encounter.EndingInput{{Key: "withdrawn", Trigger: encounter.TriggerExternal{}}},
+		Capabilities: caps,
+	})
+	s.Require().NoError(err)
+	for _, who := range []encounter.MemberID{castBard, castSkeleton} {
+		s.Require().Equal(true, *seenBy(s.T(), enc, who, castFighter).Down)
+	}
+	// The spell restores the sheet without a step. The skeleton no longer sees the target.
+	sight.reach[castSkeleton] = 0
+	standing.down = nil
+	spell := encounter.SpellIdentity{Ref: "dnd5e:spells:healing-word", Name: "Healing Word"}
+	heal := healingWithTotal(castFighter, spell.Ref, spell.Name, 5, 4, 1)
+	heal.Before, heal.After = 0, 5
+	out, err := enc.RecordCast(&encounter.RecordCastInput{Actor: castBard, Spell: spell,
+		Targets: []encounter.CastTargetResult{{Target: castFighter, Results: []encounter.ActivationResult{heal}}},
+	})
+	s.Require().NoError(err)
+	s.False(*seenBy(s.T(), enc, castBard, castFighter).Down)
+	s.Require().NotNil(out.IntelDeltas[castBard])
+	s.Contains(out.IntelDeltas[castBard].Changed, castFighter)
+	data, err := json.Marshal(enc.ToData())
+	s.Require().NoError(err)
+	var saved encounter.EncounterData
+	s.Require().NoError(json.Unmarshal(data, &saved))
+	loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: saved, Capabilities: caps})
+	s.Require().NoError(err)
+	s.False(*seenBy(s.T(), loaded, castBard, castFighter).Down)
+	s.True(*seenBy(s.T(), loaded, castSkeleton, castFighter).Down, "lost sight must not learn the recovery")
+}
+
 func (s *RecordCastSuite) TestMixedMissAndDeliveryRecordsInOrderAndSurvivesReload() {
 	enc := s.scene(everyoneStanding{})
 	spell := encounter.SpellIdentity{Ref: "dnd5e:spells:bless", Name: "Bless"}
