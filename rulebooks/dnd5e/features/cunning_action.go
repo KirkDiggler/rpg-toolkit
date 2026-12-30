@@ -57,7 +57,7 @@ func (c *CunningAction) Name() string { return c.name }
 // options, and that Hide is not one yet. Each option says its own in its
 // description.
 func (c *CunningAction) Description() string {
-	return "Dash or Disengage as a bonus action. Hide joins when hiding can be described."
+	return "Dash or Disengage as a bonus action. Hiding as a bonus action is not available yet."
 }
 
 // Status reports the feature's non-mutating status surface. Cunning Action

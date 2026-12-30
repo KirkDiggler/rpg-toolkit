@@ -59,6 +59,10 @@ type dashAndDisengage struct {
 // Errors: an owner that has no speed to read, or a speed of 0 or less, is
 // refused (CodeInvalidArgument). Dash never banks 0 feet, and Disengage is
 // not listed without it. A description that does not validate is an error.
+// The refusal takes the WHOLE feature: the pair needs speed, but an option
+// that needs none (Cunning Action's Hide, once it can be described,
+// rpg-project#2001) must not be lost with it, so the feature that gains such
+// an option lists it apart from this pair.
 func (d dashAndDisengage) options(owner core.Entity) ([]Option, error) {
 	speed := 0
 	if walker, ok := owner.(hasSpeed); ok {

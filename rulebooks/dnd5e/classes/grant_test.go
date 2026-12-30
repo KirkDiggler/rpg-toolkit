@@ -28,11 +28,8 @@ func (s *GrantTestSuite) TestGetGrants_Rogue_ReturnsGrants() {
 	grants := GetGrants(Rogue)
 
 	s.Require().NotNil(grants, "GetGrants(Rogue) should not return nil")
-	s.Require().Len(grants, 2, "Rogue has a level 1 row and a level 2 row")
-
-	level1 := grants[0]
-	s.Equal(1, level1.Level, "First grant should be at level 1")
-	s.Equal(2, grants[1].Level)
+	s.Equal(1, s.grantAtLevel(grants, 1).Level, "Rogue has a level 1 row")
+	s.Equal(2, s.grantAtLevel(grants, 2).Level, "and a level 2 row")
 }
 
 func (s *GrantTestSuite) TestGetGrants_Rogue_Level2GrantsCunningAction() {

@@ -201,6 +201,12 @@ one more damage only on melee attacks. At each of the holder's turn ends it
 asks a Constitution saving throw against 12, and a failure ends it. A
 second helping is held beside the first, and both count.
 
+A status that reads whether its holder sees the creature a save came from
+(the save's `seen` fact, as `danger_sense` does) is refused on a save whose
+source creature is off the map, because the sight cannot say: a player sees
+`<status> cannot answer "save": seen is missing`, and the save is not made
+([Known rough edges](../../../docs/status.md#known-rough-edges)).
+
 ### The feast, which moves its guests
 
 <!-- give: feast {"place": "great-hall"} -->

@@ -795,20 +795,47 @@ func (s *AdvanceTestSuite) TestALoadedSheetWithNoBusCanStillAdvance() {
 
 // --- Design R4.5: a level that grants nothing is still a level ---
 
-// The monk's level 3 has no row and asks for nothing today (Deflect
-// Missiles and the Monastic Tradition are not on its rows); the rogue's
-// level 2 was this test's level until Cunning Action (rpg-project#1987).
-func (s *AdvanceTestSuite) TestAMonkThirdLevelHasNoRowAndIsStillALevel() {
-	s.Empty(classes.GetGrantsGainedAtLevel(classes.Monk, 3), "the monk has no level-3 grant row")
-	s.Empty(choices.GetClassChoiceIDsGainedAtLevel(classes.Monk, 3), "and its level 3 asks for nothing")
+// atTwoWithAnEmptyThird finds, at run time, a class this suite can stand at
+// level 2 whose level 3 has no grant row and asks for nothing, and returns
+// that class at level 2. The property is the engine's, not a class's, so the
+// test does not name one: monk 3 is empty today, and when its row arrives the
+// search moves on. When no candidate is left it fails loudly, naming the fix.
+func (s *AdvanceTestSuite) atTwoWithAnEmptyThird() (classes.Class, *Character) {
+	candidates := []struct {
+		class classes.Class
+		atTwo func() *Character
+	}{
+		{classes.Monk, func() *Character { char, _ := s.monkAtTwo(); return char }},
+		{classes.Barbarian, s.barbarianAtTwo},
+		{classes.Fighter, s.fighterAtTwo},
+		{classes.Rogue, func() *Character {
+			char, err := newRogueDraft(s.T()).ToCharacter(s.ctx, "advancing-rogue", s.bus)
+			s.Require().NoError(err)
+			char.experience = ExperienceThresholdForLevel(2)
+			_, err = char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
+			s.Require().NoError(err)
+			return char
+		}},
+	}
+	for _, c := range candidates {
+		if len(classes.GetGrantsGainedAtLevel(c.class, 3)) == 0 &&
+			len(choices.GetClassChoiceIDsGainedAtLevel(c.class, 3)) == 0 {
+			return c.class, c.atTwo()
+		}
+	}
+	s.Require().Fail("no class this suite can stand at level 2 has an empty level 3",
+		"the R4.5 test needs a level that grants nothing: give it a test-only class row table")
+	return "", nil
+}
 
-	char, _ := s.monkAtTwo()
+func (s *AdvanceTestSuite) TestALevelThatGrantsNothingIsStillALevel() {
+	class, char := s.atTwoWithAnEmptyThird()
 	char.experience = ExperienceThresholdForLevel(3)
 	featuresBefore := len(char.GetFeatures())
 	statusesBefore := len(char.statuses)
 
 	out, err := char.Advance(s.ctx, &AdvanceInput{
-		ClassID:        classes.Monk,
+		ClassID:        class,
 		HitPointMethod: HitPointMethodAverage,
 	})
 

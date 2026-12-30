@@ -114,7 +114,7 @@ func (s *CunningActionSuite) TestEachOptionDescribesItselfAndTheFeatureNamesBoth
 		s.option("disengage").Definition.Description)
 	s.NotContains(s.option("dash").Definition.Description, "Disengage")
 	s.NotContains(s.option("disengage").Definition.Description, "Dash")
-	s.Equal("Dash or Disengage as a bonus action. Hide joins when hiding can be described.", s.feature.Description())
+	s.Equal("Dash or Disengage as a bonus action. Hiding as a bonus action is not available yet.", s.feature.Description())
 }
 
 func (s *CunningActionSuite) TestCunningActionRefusesAnOwnerWithNoSpeed() {

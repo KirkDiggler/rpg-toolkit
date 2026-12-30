@@ -57,6 +57,12 @@ Cunning Action's Dash shares the same base-speed gap: a rogue banks her
 base speed, not her speed after modifiers. Hide, the rule's third
 Cunning Action option, is not built: a description cannot carry a check
 yet (the described check, rpg-project#2001).
+A session pin bump alone gives a level 2 rogue two Cunning Action rows
+that refuse when used, with nothing spent: the session cannot yet offer or
+run a row per option. The order is rpg-project#1984 (the session offers a
+row per option and runs the option it compiled) and rpg-project#1986 (the
+gift machine carries and reports banked movement) first, then the
+session's pin bump. Step of the Wind sits in the same gap.
 Rung 1 cannot be walked — there is no level field on the wire and no level-up
 RPC — so its evidence is the toolkit suite.
 
