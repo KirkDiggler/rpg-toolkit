@@ -10,8 +10,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	dnd5eCombat "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
@@ -92,74 +90,30 @@ func (s *StepOfTheWind) Activate(_ context.Context, _ core.Entity, _ FeatureInpu
 	return ErrUsedFromItsDescription
 }
 
-// The keys of Step of the Wind's options.
-const (
-	stepOfTheWindDash      = "dash"
-	stepOfTheWindDisengage = "disengage"
-)
-
-// hasSpeed is an owner that knows its speed in feet: the character sheet.
-type hasSpeed interface{ GetSpeed() int }
-
-// Options describes Step of the Wind's two options, in this order:
-//
-//   - "dash": a bonus action and 1 ki, banking its owner's speed in movement.
-//     It has no profile; its whole effect is its price
-//     ([actions.Definition.OnlyItsPrice]).
-//   - "disengage": a bonus action and 1 ki, giving its user disengaging.
+// Options describes Step of the Wind's two options, "dash" then
+// "disengage", each a bonus action and 1 ki: Dash banks its owner's speed in
+// movement and Disengage gives disengaging. The pair is built by
+// [dashAndDisengage], which Cunning Action shares; its godoc names how Dash
+// reads speed and what an owner with no speed is answered.
 //
 // Left out of the 2014 rule, named so a reader finds them:
 //
 //   - Dash banks the owner's BASE speed (GetSpeed, the race's), not its
-//     speed after modifiers, as the 2014 Dash does. Every turn's movement is
-//     seeded from the same base today, so the game agrees with itself, but a
-//     turn seeded at 40 plus this Dash gives 70, and a monk 2 banks 30 where
-//     Unarmored Movement (not built) would give 40. Modifiers are the
-//     movement owner's to apply.
+//     speed after modifiers: a monk 2 banks 30 where Unarmored Movement (not
+//     built) would give 40.
 //   - Step of the Wind doubles its user's jump distance for the turn. Not
 //     built: there is no jump.
 //
-// Errors: an owner that has no speed to read, or a speed of 0 or less, is
-// refused (CodeInvalidArgument). Dash never banks 0 feet, and Disengage is
-// not listed without it.
+// Errors: as [dashAndDisengage], "step of the wind: dash needs its owner's
+// speed, and <id> has none".
 func (s *StepOfTheWind) Options(owner core.Entity) ([]Option, error) {
-	speed := 0
-	if walker, ok := owner.(hasSpeed); ok {
-		speed = walker.GetSpeed()
-	}
-	if speed <= 0 {
-		who := "there is no owner"
-		if owner != nil {
-			who = fmt.Sprintf("%s has none", owner.GetID())
-		}
-		return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "step of the wind: dash needs its owner's speed, and %s", who)
-	}
-	price := func(grants map[dnd5eCombat.CapacityType]int) *dnd5eCombat.SpendProfile {
-		return &dnd5eCombat.SpendProfile{
-			Slots:  map[combat.ActionType]int{combat.ActionBonus: 1},
-			Pools:  map[coreResources.ResourceKey]int{resources.Ki: 1},
-			Grants: grants,
-		}
-	}
-	options := []Option{
-		{Key: stepOfTheWindDash, Name: "Step of the Wind: Dash", Definition: &actions.Definition{
-			Description: stepOfTheWindDashWords,
-			Cost:        price(map[dnd5eCombat.CapacityType]int{dnd5eCombat.CapacityMovement: speed}),
-		}},
-		{Key: stepOfTheWindDisengage, Name: "Step of the Wind: Disengage", Definition: &actions.Definition{
-			Description: stepOfTheWindDisengageWords,
-			Cost:        price(nil),
-			Effect:      &actions.EffectProfile{To: actions.EffectSelf, Status: &actions.StatusGiving{ID: disengagingStatus}},
-		}},
-	}
-	for _, option := range options {
-		option.Definition.Ref = *refs.Features.StepOfTheWind()
-		option.Definition.Name = option.Name
-		if err := option.Definition.Validate(); err != nil {
-			return nil, rpgerr.Wrapf(err, "step of the wind's %s description is invalid", option.Key)
-		}
-	}
-	return options, nil
+	return dashAndDisengage{
+		ref:            refs.Features.StepOfTheWind(),
+		title:          "Step of the Wind",
+		pools:          map[coreResources.ResourceKey]int{resources.Ki: 1},
+		dashWords:      stepOfTheWindDashWords,
+		disengageWords: stepOfTheWindDisengageWords,
+	}.options(owner)
 }
 
 // loadJSON loads Step of the Wind state from JSON

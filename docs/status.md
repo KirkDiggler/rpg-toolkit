@@ -39,7 +39,9 @@ and `classes.GetGrantsGainedAtLevel` answers "what does level N add?" beside
 `GetGrantsForLevel`'s "what does a level-N character have?". Content at level
 2: the fighter's row gives Action Surge; the monk's gives Flurry of Blows,
 Patient Defense and Step of the Wind with the ki pool they spend; the
-barbarian's gives Reckless Attack and Danger Sense (see below). A feature may describe options
+barbarian's gives Reckless Attack and Danger Sense (see below); the
+rogue's gives Cunning Action (Dash or Disengage as a bonus action, no
+pool, rpg-project#1987). A feature may describe options
 (`features.DescribesOptions`), a row per option under the one feature ref:
 Step of the Wind is used from its two options, Dash (a price that banks
 her speed in movement, rpg-project#1985) and Disengage. Two parts of the
@@ -51,6 +53,16 @@ payment gives, not the movement it banks, so a payment with the movement
 removed would spend ki, bank nothing, and still report "30 feet of
 movement". No current caller sends such a payment, but resolution must
 not re-pin to this rulebook without rpg-project#1986 in the same PR.
+Cunning Action's Dash shares the same base-speed gap: a rogue banks her
+base speed, not her speed after modifiers. Hide, the rule's third
+Cunning Action option, is not built: a description cannot carry a check
+yet (the described check, rpg-project#2001).
+A session pin bump alone gives a level 2 rogue two Cunning Action rows
+that refuse when used, with nothing spent: the session cannot yet offer or
+run a row per option. The order is rpg-project#1984 (the session offers a
+row per option and runs the option it compiled) and rpg-project#1986 (the
+gift machine carries and reports banked movement) first, then the
+session's pin bump. Step of the Wind sits in the same gap.
 Rung 1 cannot be walked — there is no level field on the wire and no level-up
 RPC — so its evidence is the toolkit suite.
 

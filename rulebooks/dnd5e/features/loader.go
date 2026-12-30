@@ -95,6 +95,13 @@ func LoadJSON(data json.RawMessage) (Feature, error) {
 		}
 
 		return patientDefense, nil
+	case refs.Features.CunningAction().ID:
+		cunningAction := &CunningAction{}
+		if err := cunningAction.loadJSON(data); err != nil {
+			return nil, fmt.Errorf("failed to load cunning action: %w", err)
+		}
+
+		return cunningAction, nil
 	case refs.Features.StepOfTheWind().ID:
 		stepOfTheWind := &StepOfTheWind{}
 		if err := stepOfTheWind.loadJSON(data); err != nil {

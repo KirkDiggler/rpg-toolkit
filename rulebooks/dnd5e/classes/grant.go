@@ -542,6 +542,13 @@ func getRogueGrants() []Grant {
 			},
 			// Note: Expertise is a CHOICE, not a grant - handled separately
 		},
+		{
+			Level: 2,
+			// Cunning Action: Dash or Disengage as a bonus action, no pool.
+			// Hide, its third option, waits on the described check
+			// (rpg-project#2001).
+			Features: []FeatureRef{{Ref: refs.Features.CunningAction().String()}},
+		},
 	}
 }
 

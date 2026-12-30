@@ -11,8 +11,9 @@
 // option under the one feature ref and compiles the option a caller names.
 // Step of the Wind is the first, with two: "dash", a description that is only
 // its price (a bonus action and 1 ki, banking its owner's speed in movement),
-// and "disengage", which gives disengaging. A feature
-// is never both, and either kind refuses its own Activate with
+// and "disengage", which gives disengaging. The rogue's Cunning Action
+// describes the same pair for a bonus action alone; one builder makes both
+// features' pair (dashAndDisengage). A feature is never both, and either kind refuses its own Activate with
 // [ErrUsedFromItsDescription]: it is used from its description, paid at the
 // gate. A feature that implements [GivingFeature] is used through its own
 // code and returns the status its use gives.
