@@ -113,7 +113,7 @@ func secondWindFighter(t *testing.T, id string, hp, maxHP int) *character.Data {
 	fighter.Features = []json.RawMessage{feature}
 	// The uses are the character's shared pool (rulebook v0.227.0).
 	fighter.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-		resources.SecondWind: {Current: 1, Maximum: 1, ResetType: coreResources.ResetShortRest},
+		resources.SecondWind: {Current: 1, Maximum: 1},
 	}
 	return fighter
 }

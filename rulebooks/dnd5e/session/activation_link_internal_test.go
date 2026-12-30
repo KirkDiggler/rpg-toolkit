@@ -43,7 +43,7 @@ func (s *ActivationLinkSuite) SetupTest() {
 	alice := strikeFixtureFighter("alice")
 	alice.Levels, alice.Level, alice.ClassID = nil, 1, classes.Barbarian
 	alice.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-		resources.RageCharges: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
+		resources.RageCharges: {Current: 2, Maximum: 2},
 	}
 	alice.Features = []json.RawMessage{json.RawMessage(
 		`{"ref":{"module":"dnd5e","type":"features","id":"rage"},"id":"rage","name":"Rage","level":1}`)}

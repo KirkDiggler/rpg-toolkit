@@ -27,7 +27,7 @@ func healingCleric() *character.Data {
 	sheet := castingCleric()
 	sheet.KnownSpells = []string{refs.Spells.CureWounds().String()}
 	sheet.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-		resources.SpellSlotLevel1: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
+		resources.SpellSlotLevel1: {Current: 2, Maximum: 2},
 	}
 	return sheet
 }

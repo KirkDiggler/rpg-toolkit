@@ -58,7 +58,7 @@ func levelOneBard(id string, uses int) *character.Data {
 		HitPoints: 9, MaxHitPoints: 9, ProficiencyBonus: 2,
 		Features: []json.RawMessage{feature},
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
-			resources.Inspiration: {Current: uses, Maximum: 2, ResetType: coreResources.ResetLongRest},
+			resources.Inspiration: {Current: uses, Maximum: 2},
 		},
 	}
 }
