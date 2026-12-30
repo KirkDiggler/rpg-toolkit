@@ -112,8 +112,9 @@ type TakenOffer struct {
 	// as the root gives it, or For when it has none.
 	Label string
 	// Spent is what taking it cost, as the offer states it: the turn's
-	// economy under [status.TurnCost] (a reaction) and what the held
-	// statuses paid (a use of the offering status's pool).
+	// economy under [status.TurnCost] (a reaction), the payer's sheet pools
+	// under [status.PoolCost] (a use of warding_flare), and what the held
+	// statuses paid (a use of a status that keeps its own count).
 	Spent generic.Cost
 }
 

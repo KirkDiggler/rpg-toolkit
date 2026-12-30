@@ -339,3 +339,48 @@ func (s *OfferPoolCostSuite) TestOffersAtDifferentPoolsAreNotOneQuestion() {
 	s.Empty(out.Posed.Ask.Offer.Choices, "asked alone, not as one of two choices")
 	s.Equal(price(heroID, resources.WardingFlare), out.Posed.Cost, "at the first offer's own pool")
 }
+
+// poolOnly is a status shape whose offer costs only one warding_flare on
+// the payer's sheet, nothing of the turn.
+const poolOnly = `{"pool_only": {"again": "replace", "effects": [
+  {"on": ["attack_proceeds"], "do": [
+    {"kind": "offer", "to": "holder", "for": "spend", "costs": {"pool": {"warding_flare": 1}}}]}]}}`
+
+// An offer that costs only a pool is priced with the pool alone, asked of
+// a holder who has a use and not of one who has none, and a yes spends the
+// use at the door and no reaction.
+func (s *OfferPoolCostSuite) TestAnOfferThatCostsOnlyAPoolIsPricedAndPaid() {
+	shapes := map[string]json.RawMessage{}
+	s.Require().NoError(json.Unmarshal([]byte(poolOnly), &shapes))
+	game, err := shapesGame(shapes, nil)
+	s.Require().NoError(err)
+	holder := func(uses int) *character.Data {
+		hero := actionHero()
+		hero.ActionEconomy = &character.ActionEconomyData{TurnNumber: 1, ReactionsRemaining: 1}
+		hero.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
+			resources.WardingFlare: {Current: uses, Maximum: 1},
+		}
+		hero.Statuses = []status.Data{{ID: "pool_only"}}
+		return hero
+	}
+	bite := func(roller dice.Roller) Machine {
+		return NewStrike(&StrikeInput{AttackerID: wolfID, TargetID: heroID, Definition: validMeleeDefinition(), Roller: roller})
+	}
+
+	none := s.strikes(game, monsters.NewWolf(wolfID).ToData(), holder(0), bite(flareRoller()))
+	s.Nil(none.Posed, "no use, not asked")
+
+	roller := flareRoller()
+	out := s.strikes(game, monsters.NewWolf(wolfID).ToData(), holder(1), bite(roller))
+	s.Require().NotNil(out.Posed, "a use, asked")
+	s.Equal(&Cost{PayerID: heroID, Profile: &combat.SpendProfile{
+		Pools: map[coreResources.ResourceKey]int{resources.WardingFlare: 1},
+	}}, out.Posed.Cost, "the pool alone")
+
+	m, err := Resume(&ResumeInput{Pause: *out.Posed, Answer: Take(""), Roller: roller})
+	s.Require().NoError(err)
+	paid := sheetOf(s.strikes(game, monsters.NewWolf(wolfID).ToData(), holder(1), m), heroID)
+	s.Require().NotNil(paid)
+	s.Equal(0, paid.Resources[resources.WardingFlare].Current, "the use")
+	s.Equal(1, paid.ActionEconomy.ReactionsRemaining, "no reaction")
+}

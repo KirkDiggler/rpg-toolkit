@@ -136,6 +136,32 @@ rolls and fires the result back at the status that asked.
 
 </details>
 
+An offer's price is priced on the payer's sheet. The courier puts the
+turn part of the offer's cost and the pools it names on the payer
+(`status.PoolCost`) into one `combat.SpendProfile` (`offerCost`): a
+chooser `combat.CanPay` refuses is not asked and nothing is passed over,
+and a yes pays both at the door with `combat.Pay`, all or none; a no pays
+nothing. A monster's sheet keeps only its kit's pools, so a monster
+holding the cleric's Warding Flare is not asked. Offers of one status on
+one hearing are one question only at the same turn part and the same
+pools. What a status that keeps its own count spends is stated on the
+pause as `Cost.Uses` and paid by the taking, after the choice.
+
+<details><summary>Proof: 8 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| A drafted Light cleric attacked by a creature it sees is asked at a reaction and one `warding_flare` in `Profile.Pools`, nothing spent at the pause; a yes spends one use and the reaction and the attack rolls at disadvantage. | `TestOfferPoolCostSuite/TestALightClericIsAskedAndAYesPaysTheReactionAndAUseAtTheDoor` |
+| A cleric with no use left, or no reaction left, is not asked and spends nothing. | `TestOfferPoolCostSuite/TestAClericWhoCannotPayIsNotAsked` |
+| A decline spends neither the use nor the reaction. | `TestOfferPoolCostSuite/TestADeclineSpendsNothing` |
+| A drafted Tempest cleric is asked once with two choices at one price; one yes spends one use and the other choice is not asked. | `TestOfferPoolCostSuite/TestATempestClericIsAskedOnceWithTwoChoicesAndOneYesSpendsOneUse` |
+| A pause saved as JSON charges the price it froze, pool included; the price with the pool edited off is refused. | `TestOfferPoolCostSuite/TestASavedPauseChargesTheFrozenPricePoolIncluded` |
+| A monster holding Warding Flare is not asked: `combat.CanPay` refuses a wolf a `warding_flare`. | `TestOfferPoolCostSuite/TestAMonsterHoldingTheStatusIsNotAsked` |
+| Two offers of one status at the same turn part and different pools are asked apart. | `TestOfferPoolCostSuite/TestOffersAtDifferentPoolsAreNotOneQuestion` |
+| A status that keeps its own count states one use on the pause, pays it once on a yes, and is not asked with none left. | `TestCostUsesSuite/TestAStatusWithUsesLeftStatesOneUse`; `TestCostUsesSuite/TestATakenOfferPaysOneUseOnce`; `TestCostUsesSuite/TestAStatusWithNoUsesLeftIsNotOffered` |
+
+</details>
+
 The encounter keeps a part's clocks and tells what ended:
 
 ![A next-turn part can end on its holder's fight turn or on a one-round deadline kept by the encounter.](../drawings/two-clocks.svg)

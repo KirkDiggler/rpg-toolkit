@@ -208,8 +208,8 @@ func (p *courierPaused) Error() string {
 // pauses ([courierPaused]), which a hearing that cannot pause refuses.
 //
 // ONE STATUS, ONE QUESTION: the offers the same status makes next to this
-// one in the same hearing, to the same audience at the same turn cost
-// ([courier.siblingOffers]), are put as ONE ask whose [Offer.Choices] are
+// one in the same hearing, to the same audience at the same price from the
+// payer's sheet ([courier.siblingOffers]), are put as ONE ask whose [Offer.Choices] are
 // each payable offer's For (wrath of the storm: lightning or thunder). The
 // answer names the choice; only the chosen offer is answered yes, so only
 // its cost is paid and only its effect runs. A no answers each no. An
@@ -634,13 +634,16 @@ func addSlot(slots map[coreCombat.ActionType]int, slot coreCombat.ActionType, n 
 	return slots
 }
 
-// canPay says whether chooser can pay an offer: the turn part from its
-// sheet's economy, without spending it, and the rest from its held
-// statuses, without paying it. A chooser holding a status that says it
+// canPay says whether chooser can pay an offer: cost, the turn part and
+// the payer's pool part ([offerCost]), from its sheet, without spending it
+// ([combat.CanPay]: a pool chooser does not hold reads zero, so a monster,
+// whose sheet keeps only its kit's pools, cannot pay a cleric's use and is
+// not asked); and pool, the held-status part, from its held statuses,
+// without paying it. A chooser holding a status that says it
 // cannot act cannot pay a turn part that acts ([cannotAct]): its offer is
 // passed over, driven or played, as the legacy path passed over a driven
 // reactor who could not pay, rather than taken and refused at the door.
-// A chooser at 0 hit points is unconscious and pays no turn part at all
+// A chooser at 0 hit points is unconscious and pays nothing from its sheet
 // ([downAt]): a blow that drops Wrath of the Storm's holder is offered
 // nothing, though the storm hears its hurt.
 //
