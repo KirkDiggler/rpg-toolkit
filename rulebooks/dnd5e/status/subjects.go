@@ -414,10 +414,10 @@ const (
 	FacetForced effects.Facet = "forced"
 )
 
-// Ability is one of the six scores. It is a fact's value.
+// Ability is one of the six scores, or [NoAbility]. It is a fact's value.
 type Ability = effects.Value
 
-// The six abilities.
+// The six abilities, and NoAbility.
 const (
 	// Str is Strength.
 	Str Ability = "str"
@@ -431,6 +431,11 @@ const (
 	Wis Ability = "wis"
 	// Cha is Charisma.
 	Cha Ability = "cha"
+	// NoAbility is a roll tied to no ability score: in the 2014 rules, a
+	// death save. It is a value of [FacetAbility] only, so a When can name
+	// it and an event can state it; it is never a score, and nothing that is
+	// rolled or looked up by its ability ([AskSave], [Use]) takes it.
+	NoAbility Ability = "none"
 )
 
 // DamageType is a kind of damage. It is a fact's value.

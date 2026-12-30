@@ -291,6 +291,8 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 	c["change/when"] = compileStatusWordCase{doc: compileStatusDoc(`{"advantage":"attacks","when":{"ability":"strength","attack":"melee"}}`, ""),
 		check: s.change(status.Effect{On: subjects(status.Attack), When: []effects.When{{status.FacetAbility: {"str"}, status.FacetReach: {status.Melee}}},
 			Do: []status.Do{status.Mode{Toward: status.ModeAdvantage}}})}
+	c["when/ability=no ability"] = compileStatusWordCase{doc: compileStatusDoc(`{"damage":1,"when":{"ability":"no ability"}}`, ""),
+		check: s.change(status.Effect{On: subjects(status.Damage), When: []effects.When{{status.FacetAbility: {status.NoAbility}}}, Do: []status.Do{status.Bonus{Amount: 1}}})}
 	for word, ability := range compileStatusAbilities {
 		c["when/ability="+word] = compileStatusWordCase{doc: compileStatusDoc(fmt.Sprintf(`{"damage":1,"when":{"ability":%q}}`, word), ""),
 			check: s.change(status.Effect{On: subjects(status.Damage), When: []effects.When{{status.FacetAbility: {ability}}}, Do: []status.Do{status.Bonus{Amount: 1}}})}

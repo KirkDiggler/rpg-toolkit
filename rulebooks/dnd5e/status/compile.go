@@ -1377,9 +1377,10 @@ func narrows(place Place, word string) bool {
 
 // saveAbility reads the ability and the difficulty of an until save as the
 // author wrote them: the ability by its word (constitution), the difficulty a
-// whole number from 1 to 30.
+// whole number from 1 to 30. The ability is read from the save words'
+// list, the six scores: a when's "no ability" is not a save's ability.
 func saveAbility(save *UntilSave) (string, error) {
-	e, _ := lookup(PlaceWhen, wordAbility)
+	e, _ := lookup(PlaceSaveWhen, wordAbility)
 	v, ok := e.valueOf(save.Ability)
 	if !ok {
 		return "", refuse("", "until.save.ability: %q is not one of: %s", save.Ability, allWords.valueWords(e))

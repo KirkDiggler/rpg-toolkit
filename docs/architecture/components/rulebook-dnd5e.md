@@ -269,8 +269,10 @@ Patient Defense, Bardic Inspiration) return an
 and whoever holds statuses gives it. Rage is used from its description:
 `Rage.Activate` refuses, and the resolver builds the status from
 `Rage.Definition`. A feature may instead describe options
-(`features.DescribesOptions`): Step of the Wind's one option, `disengage`,
-is a bonus action and 1 ki giving `disengaging`. The sheet lists a row per
+(`features.DescribesOptions`): Step of the Wind's two options are each a
+bonus action and 1 ki. `dash` has no profile and banks its owner's speed in
+movement (`SpendProfile.Grants`, a description that is only its price), and
+`disengage` gives `disengaging`. The sheet lists a row per
 option (`AvailableAbility.Option`) and compiles the one named
 (`Character.AbilityOptionDefinition`); `Character.AbilityDefinition` answers
 false for such a feature.

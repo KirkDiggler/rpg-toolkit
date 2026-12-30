@@ -25,6 +25,7 @@ var (
 	statusRaging                           = statusRef("raging")
 	statusBrutalCritical                   = statusRef("brutal_critical")
 	statusRecklessAttack                   = statusRef("reckless_attack")
+	statusDangerSense                      = statusRef("danger_sense")
 	statusUnarmoredDefense                 = statusRef("unarmored_defense")
 	statusImprovedCritical                 = statusRef("improved_critical")
 	statusMartialArts                      = statusRef("martial_arts")
@@ -74,6 +75,9 @@ func (n statusesNS) BrutalCritical() *core.Ref { return statusBrutalCritical }
 
 // RecklessAttack is the ref of the reckless_attack status: Reckless Attack's advantage and exposure.
 func (n statusesNS) RecklessAttack() *core.Ref { return statusRecklessAttack }
+
+// DangerSense is the ref of the danger_sense status: the barbarian's advantage on Dexterity saves against a creature she sees.
+func (n statusesNS) DangerSense() *core.Ref { return statusDangerSense }
 
 // UnarmoredDefense is the ref of the unarmored_defense status: Unarmored Defense's armor class.
 func (n statusesNS) UnarmoredDefense() *core.Ref { return statusUnarmoredDefense }

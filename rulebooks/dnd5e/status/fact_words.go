@@ -46,7 +46,8 @@ func twoVoices(yours, theirs FactWords) FactWords {
 var factWords = map[effects.Facet]FactWords{
 	FacetAbility: {Unknown: "Depends on which ability is used", Is: map[effects.Value]string{
 		Str: "It uses Strength", Dex: "It uses Dexterity", Con: "It uses Constitution",
-		Int: "It uses Intelligence", Wis: "It uses Wisdom", Cha: "It uses Charisma"}},
+		Int: "It uses Intelligence", Wis: "It uses Wisdom", Cha: "It uses Charisma",
+		NoAbility: "It uses no ability"}},
 	FacetReach: {Unknown: "Depends on whether it is melee or ranged", Is: map[effects.Value]string{
 		Melee: "It is a melee attack", Ranged: "It is a ranged attack"}},
 	FacetFinesse: yesNoWords("Depends on whether the weapon has finesse",

@@ -64,6 +64,18 @@ func rowsFor(abilities []AvailableAbility, ref *core.Ref) []AvailableAbility {
 	return rows
 }
 
+// stepOfTheWindKeys is Step of the Wind's options, in the order it lists them.
+var stepOfTheWindKeys = []string{"dash", "disengage"}
+
+// optionKeys is the rows' option keys, in order.
+func optionKeys(rows []AvailableAbility) []string {
+	keys := make([]string, 0, len(rows))
+	for _, row := range rows {
+		keys = append(keys, row.Option)
+	}
+	return keys
+}
+
 // twoOptions is a test feature that describes two options: a bonus-action one
 // that costs a ki point and a reaction one that costs nothing more. It borrows
 // the rest of a feature from the one it wraps.
@@ -156,11 +168,11 @@ func (s *FeatureOptionsSuite) TestAnOptionRowCannotBeUsedWhenItsPoolIsEmpty() {
 
 	rows := rowsFor(char.AvailableAbilities(), refs.Features.StepOfTheWind())
 
-	s.Require().Len(rows, 1, "Step of the Wind has one option today")
-	s.Equal("disengage", rows[0].Option)
-	s.Equal("Step of the Wind: Disengage", rows[0].Name)
-	s.False(rows[0].CanUse, "no ki, no Step of the Wind")
-	s.Equal("no ki points remaining", rows[0].Reason)
+	s.Require().Equal(stepOfTheWindKeys, optionKeys(rows))
+	for _, row := range rows {
+		s.False(row.CanUse, "no ki, no %s", row.Name)
+		s.Equal("no ki points remaining", row.Reason)
+	}
 	s.Equal(1, char.actionEconomy.BonusActionsRemaining, "the slot is there; the pool is what is short")
 }
 
@@ -170,25 +182,83 @@ func (s *FeatureOptionsSuite) TestAnOptionRowNamesTheSlotWhenTheSlotIsShort() {
 
 	rows := rowsFor(char.AvailableAbilities(), refs.Features.StepOfTheWind())
 
-	s.Require().Len(rows, 1)
-	s.False(rows[0].CanUse)
-	s.Equal("no bonus action remaining", rows[0].Reason)
+	s.Require().Equal(stepOfTheWindKeys, optionKeys(rows))
+	for _, row := range rows {
+		s.False(row.CanUse)
+		s.Equal("no bonus action remaining", row.Reason)
+	}
 }
 
-func (s *FeatureOptionsSuite) TestStepOfTheWindListsItsDisengageRow() {
+func (s *FeatureOptionsSuite) TestStepOfTheWindListsItsDashAndDisengageRows() {
 	char := s.monkAtTwoOnATurn()
 
 	rows := rowsFor(char.AvailableAbilities(), refs.Features.StepOfTheWind())
 
-	s.Require().Len(rows, 1)
-	row := rows[0]
-	s.Equal("disengage", row.Option)
-	s.Equal("Step of the Wind: Disengage", row.Name)
-	s.Equal(coreCombat.ActionBonus, row.ActionType)
-	s.Equal(EconomySlotBonusAction, row.EconomySlot)
-	s.True(row.CanUse, row.Reason)
-	s.Equal(2, row.ResourceCurrent)
-	s.Equal(2, row.ResourceMax)
+	s.Require().Equal(stepOfTheWindKeys, optionKeys(rows))
+	for i, name := range []string{"Step of the Wind: Dash", "Step of the Wind: Disengage"} {
+		row := rows[i]
+		s.Equal(name, row.Name)
+		s.Equal(coreCombat.ActionBonus, row.ActionType)
+		s.Equal(EconomySlotBonusAction, row.EconomySlot)
+		s.True(row.CanUse, row.Reason)
+		s.Equal(2, row.ResourceCurrent)
+		s.Equal(2, row.ResourceMax)
+	}
+}
+
+// Each row's text says its own option and never the other's: the player
+// reads what the row does.
+func (s *FeatureOptionsSuite) TestEachStepOfTheWindRowSaysItsOwnOption() {
+	char := s.monkAtTwoOnATurn()
+
+	rows := rowsFor(char.AvailableAbilities(), refs.Features.StepOfTheWind())
+
+	s.Require().Equal(stepOfTheWindKeys, optionKeys(rows))
+	for _, x := range []struct {
+		row         AvailableAbility
+		says, never string
+	}{
+		{rows[0], "Dash", "Disengage"},
+		{rows[1], "Disengage", "Dash"},
+	} {
+		s.Contains(x.row.Description, x.says, x.row.Name)
+		s.NotContains(x.row.Description, x.never, x.row.Name)
+	}
+}
+
+// payOption compiles Step of the Wind's option under key on char and pays
+// its cost at the gate.
+func (s *FeatureOptionsSuite) payOption(char *Character, key string) {
+	out, err := char.AbilityOptionDefinition(&AbilityOptionInput{Ref: *refs.Features.StepOfTheWind(), Option: key})
+	s.Require().NoError(err)
+	s.Require().NoError(combat.Pay(char, out.Definition.Cost))
+}
+
+func (s *FeatureOptionsSuite) TestStepOfTheWindDashBanksHerSpeedForOneKiAndABonusAction() {
+	char := s.monkAtTwoOnATurn()
+	s.Require().Equal(30, char.GetSpeed())
+	before := char.actionEconomy.MovementRemaining
+
+	s.payOption(char, "dash")
+
+	current, _, _ := char.ResourceStatus(resources.Ki)
+	s.Equal(1, current, "one ki is spent: 2 to 1")
+	s.Equal(0, char.actionEconomy.BonusActionsRemaining, "and the bonus action")
+	s.Equal(before+30, char.actionEconomy.MovementRemaining, "her speed is banked in movement")
+}
+
+// The reviewer's use: after Dash a 60-foot move is affordable; after
+// Disengage it is not.
+func (s *FeatureOptionsSuite) TestAfterDashASixtyFootMoveIsAffordableAndAfterDisengageItIsNot() {
+	sixtyFeet := &combat.SpendProfile{Capacity: map[combat.CapacityType]int{combat.CapacityMovement: 60}}
+
+	dashed := s.monkAtTwoOnATurn()
+	s.payOption(dashed, "dash")
+	s.True(combat.CanPay(dashed, sixtyFeet), "30 feet of speed and 30 banked")
+
+	disengaged := s.monkAtTwoOnATurn()
+	s.payOption(disengaged, "disengage")
+	s.False(combat.CanPay(disengaged, sixtyFeet), "only her 30 feet of speed")
 }
 
 func (s *FeatureOptionsSuite) TestTheDisengageOptionIsPaidAtTheGate() {
@@ -212,11 +282,11 @@ func (s *FeatureOptionsSuite) TestTheDisengageOptionIsPaidAtTheGate() {
 func (s *FeatureOptionsSuite) TestAnUnknownOptionIsRefused() {
 	char := s.monkAtTwoOnATurn()
 
-	for _, key := range []string{"dash", "nope", ""} {
+	for _, key := range []string{"Dash", "nope", ""} {
 		out, err := char.AbilityOptionDefinition(&AbilityOptionInput{
 			Ref: *refs.Features.StepOfTheWind(), Option: key,
 		})
-		s.Error(err, "option %q is refused, never a fallback to disengage", key)
+		s.Error(err, "option %q is refused, never a fallback to another option", key)
 		s.Nil(out)
 	}
 }
@@ -298,18 +368,22 @@ func (s *FeatureOptionsSuite) TestStepOfTheWindSurvivesSaveAndLoadWithItsOption(
 	_, err = loaded.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 2, Speed: 30})
 	s.Require().NoError(err)
 	rows := rowsFor(loaded.AvailableAbilities(), refs.Features.StepOfTheWind())
-	s.Require().Len(rows, 1)
-	s.True(rows[0].CanUse, rows[0].Reason)
-	s.Equal(1, rows[0].ResourceCurrent, "the ki spent before the save stays spent")
+	s.Require().Equal(stepOfTheWindKeys, optionKeys(rows))
+	for _, row := range rows {
+		s.True(row.CanUse, row.Reason)
+		s.Equal(1, row.ResourceCurrent, "the ki spent before the save stays spent")
+	}
 	s.Require().NoError(combat.Pay(loaded, out.Definition.Cost))
 	current, _, _ := loaded.ResourceStatus(resources.Ki)
 	s.Equal(0, current)
 	loaded.GrantSlots(coreCombat.ActionBonus, 1)
 	rows = rowsFor(loaded.AvailableAbilities(), refs.Features.StepOfTheWind())
-	s.Require().Len(rows, 1)
-	s.False(rows[0].CanUse)
-	s.Equal("no ki points remaining", rows[0].Reason)
-	s.Equal(0, rows[0].ResourceCurrent)
+	s.Require().Equal(stepOfTheWindKeys, optionKeys(rows))
+	for _, row := range rows {
+		s.False(row.CanUse)
+		s.Equal("no ki points remaining", row.Reason)
+		s.Equal(0, row.ResourceCurrent)
+	}
 }
 
 // TestFeaturesWithOneDescriptionAreUnchanged pins the rows of the features
