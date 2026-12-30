@@ -60,7 +60,7 @@ func advancingFighter(id string) *character.Data {
 		},
 		HitPoints: 12, MaxHitPoints: 12, ProficiencyBonus: 2,
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
-			resources.HitDice: {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
+			resources.HitDice: {Current: 1, Maximum: 1},
 		},
 	}
 }
@@ -76,7 +76,7 @@ func advancingLevelTwoFighter(id string) *character.Data {
 	fighter.Experience = 900
 	fighter.HitPoints, fighter.MaxHitPoints = 20, 20
 	fighter.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-		resources.HitDice: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
+		resources.HitDice: {Current: 2, Maximum: 2},
 	}
 	return fighter
 }
@@ -109,9 +109,9 @@ func advancingBard(id string) *character.Data {
 		},
 		HitPoints: 9, MaxHitPoints: 9, ProficiencyBonus: 2,
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
-			resources.HitDice:         {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
-			resources.Inspiration:     {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
-			resources.SpellSlotLevel1: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
+			resources.HitDice:         {Current: 1, Maximum: 1},
+			resources.Inspiration:     {Current: 2, Maximum: 2},
+			resources.SpellSlotLevel1: {Current: 2, Maximum: 2},
 		},
 	}
 	bard.KnownCantrips = spellRefs(spells.ViciousMockery, spells.TrueStrike)
@@ -135,7 +135,7 @@ func advancingWizard(id string) *character.Data {
 		},
 		HitPoints: 7, MaxHitPoints: 7, ProficiencyBonus: 2,
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
-			resources.HitDice: {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
+			resources.HitDice: {Current: 1, Maximum: 1},
 		},
 	}
 }
@@ -159,7 +159,7 @@ func advancingDruid(id string) *character.Data {
 		},
 		HitPoints: 21, MaxHitPoints: 21, ProficiencyBonus: 2,
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
-			resources.HitDice: {Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest},
+			resources.HitDice: {Current: 3, Maximum: 3},
 		},
 	}
 }
@@ -184,7 +184,7 @@ func advancingRanger(id string) *character.Data {
 		},
 		HitPoints: 12, MaxHitPoints: 12, ProficiencyBonus: 2,
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
-			resources.HitDice: {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
+			resources.HitDice: {Current: 1, Maximum: 1},
 		},
 	}
 }
@@ -207,7 +207,7 @@ func advancingPaladin(id string) *character.Data {
 		},
 		HitPoints: 12, MaxHitPoints: 12, ProficiencyBonus: 2,
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
-			resources.HitDice: {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
+			resources.HitDice: {Current: 1, Maximum: 1},
 		},
 	}
 }

@@ -961,13 +961,16 @@ func (c *countingSight) Sight(members []encounter.MemberID) (map[encounter.Membe
 // CARRIED: the composition refuses to load without one (rpg-toolkit#1111), so a
 // Resolve that succeeds at all is proof this reached LoadEncounter.
 //
-// NEVER ASKED: the composition asks how far somebody can see at exactly one
-// place — where it rebuilds percepts — and the only two things that reach it are
-// its own Setup and its refreshSight. This package calls neither: it loads a
-// world and reads it back out. So the count stays zero, and the zero is the
-// assertion rather than an accident, because a later change that started
-// consulting it would be this package answering a question about light and
-// darkvision it holds nothing of.
+// NEVER ASKED, for a door that reads no sight: this package asks the
+// composition whether one creature sees another in three places, and each
+// reaches the capability through the encounter's own answer
+// ([encounter.Encounter.SeesWithin]), never on its own: an attack's frame
+// ([strikeMachine.attackRollFrame]), a reactor's sight ([reactorSight]) and a
+// save from another creature ([courier.saverSees]). The scenario here is a
+// host-raised save, which names the saver as its source and so asks nothing.
+// The count stays zero, and the zero is the assertion: a self-sourced save
+// that started consulting sight would be this package answering a question
+// about light and darkvision the save does not need.
 func TestTheSightCapabilityIsCarriedAndNeverAsked(t *testing.T) {
 	world, err := encounter.NewEncounter(&encounter.SetupInput{
 		Field: encounter.FieldInput{
@@ -1027,7 +1030,7 @@ func TestTheSightCapabilityIsCarriedAndNeverAsked(t *testing.T) {
 
 	require.NoError(t, err, "the world loads, which it cannot do without the capability")
 	require.NotNil(t, out)
-	require.Zero(t, counter.asks, "and this package never asks how far anybody can see")
+	require.Zero(t, counter.asks, "and a self-sourced save never asks how far anybody can see")
 }
 
 // fullInput is an input every presence check passes.
