@@ -11,7 +11,7 @@ Slice [rpg-project#1977](https://github.com/KirkDiggler/rpg-project/issues/1977)
 
 ## Decided
 
-- `combat.RestSatisfies` stays, read only by item pools (`restoreItemPools`), until the gap on the issue is answered. See [gap comment](https://github.com/KirkDiggler/rpg-project/issues/1977#issuecomment-8233602292).
+- Item pools keep "a long rest also refills a short-rest pool", ruled by the lead on the gap: the exported `combat.RestSatisfies` is deleted and the rule is one unexported helper, `itemRestCovers`, beside `restoreItemPools`, which goes when item pools become the engine's pool. See [gap comment](https://github.com/KirkDiggler/rpg-project/issues/1977#issuecomment-8233602292).
 - Named-number spellings (`monk_level`, `character_level`, `half_hit_dice`, `charisma_modifier_at_least_1`) were the builder's choice. See [rpg-toolkit#3169](https://github.com/KirkDiggler/rpg-toolkit/pull/3169).
 - A test that needs a pool no row gives puts it on with one helper, `givePool`; the fixtures for the rest fighter's rage and `test-short-rest-pool` get their lines that way, and no asserted number changed. See [rpg-toolkit#3169](https://github.com/KirkDiggler/rpg-toolkit/pull/3169).
 - A saved spell slot pool is sized from the table on load; a slot pool the save does not hold is not added (the cleric's no-implicit-grants test holds that). See [rpg-toolkit#3169](https://github.com/KirkDiggler/rpg-toolkit/pull/3169).
@@ -21,7 +21,7 @@ Slice [rpg-project#1977](https://github.com/KirkDiggler/rpg-project/issues/1977)
 
 - The level-1 spell slot test used a fixture whose slot no rulebook row gives; it now uses a level 1 bard so the slot is the rulebook's. See [rpg-toolkit#3169](https://github.com/KirkDiggler/rpg-toolkit/pull/3169).
 - `resolution` and `session` production code reads pools only through `Character.ResourceStatus`; their tests break on the removed `ResetType` field of `RecoverableResourceData` when they adopt this tag. See [rpg-toolkit#3169](https://github.com/KirkDiggler/rpg-toolkit/pull/3169).
-- Eleven mutants of the new code, each caught; the first spell slot mutant did not compile, and the compiling one (a slot line on the short rest) was caught by three suites. See [rpg-toolkit#3169](https://github.com/KirkDiggler/rpg-toolkit/pull/3169).
+- Thirteen mutants of the new code, each caught (two on `itemRestCovers`); the first spell slot mutant did not compile, and the compiling one (a slot line on the short rest) was caught by three suites. See [rpg-toolkit#3169](https://github.com/KirkDiggler/rpg-toolkit/pull/3169).
 
 ## Mistaken
 

@@ -233,9 +233,11 @@ size, a named number read from the character's named numbers
 (`classes.Numbers` at its own levels); every other pool is left as it was. No
 code asks a pool what kind it is. A pool keeps no listener on the bus: a
 `RestEvent` published straight on the bus refills nothing. Item pools refill
-by their own `restore_on` (`restoreItemPools`), which still reads
-`combat.RestSatisfies`, the one place a long rest still covers a short one;
-whether items keep it is open on rpg-project#1977.
+by their own `restore_on` (`restoreItemPools`) through one unexported
+helper, `itemRestCovers` (`character/worn_items.go`): like for like, and a
+long rest also refills what resets on a short one. It is the item pools'
+rule alone, never called for a class pool, and goes when item pools become
+the engine's pool (ruled on rpg-project#1977).
 
 The rest report (`refilledSince`) names a pool the sheet holds as refilled
 only when its count rose across the rest and it has a line on the rest's
