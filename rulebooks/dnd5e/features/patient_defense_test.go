@@ -6,10 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -39,12 +37,7 @@ func (s *PatientDefenseTestSuite) SetupTest() {
 	}
 
 	// Add Ki resource (3 Ki points for level 3 monk)
-	kiResource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-		ID:          string(resources.Ki),
-		Maximum:     3,
-		CharacterID: s.accessor.id,
-		ResetType:   coreResources.ResetShortRest,
-	})
+	kiResource := newMockPool(3)
 	s.accessor.AddResource(resources.Ki, kiResource)
 
 	// Create the Patient Defense feature via factory

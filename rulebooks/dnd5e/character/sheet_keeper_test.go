@@ -92,7 +92,7 @@ func keeperSheet() *Data {
 		HitPoints:    10,
 		MaxHitPoints: 30,
 		Resources: map[coreResources.ResourceKey]RecoverableResourceData{
-			resources.RageCharges: {Current: 1, Maximum: 3, ResetType: coreResources.ResetLongRest},
+			resources.RageCharges: {Current: 1, Maximum: 3},
 		},
 	}
 }
@@ -472,18 +472,18 @@ func (s *SheetKeeperTestSuite) TestHealingIsCappedAtMaximum() {
 // not RestTopic. A naked event cannot recover the same pool a second time;
 // LongRest remains the positive owner proof.
 func (s *SheetKeeperTestSuite) TestCharacterResourcesRecoverOnlyThroughCharacterRest() {
-	s.Require().Equal(1, s.char.GetResource(resources.RageCharges).Current())
+	s.Require().Equal(1, heldPool(s.char, resources.RageCharges).Have)
 
 	err := dnd5eEvents.RestTopic.On(s.bus).Publish(s.ctx, dnd5eEvents.RestEvent{
 		RestType:    coreResources.ResetLongRest,
 		CharacterID: s.char.GetID(),
 	})
 	s.Require().NoError(err)
-	s.Require().Equal(1, s.char.GetResource(resources.RageCharges).Current(),
+	s.Require().Equal(1, heldPool(s.char, resources.RageCharges).Have,
 		"a naked RestEvent does not own character pools")
 
 	s.Require().NoError(restErr(s.char.LongRest(s.ctx)))
-	s.Require().Equal(3, s.char.GetResource(resources.RageCharges).Current(),
+	s.Require().Equal(3, heldPool(s.char, resources.RageCharges).Have,
 		"the Character rest verb owns pool recovery")
 }
 

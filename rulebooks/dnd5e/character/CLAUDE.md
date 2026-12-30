@@ -88,13 +88,37 @@ The re-finalize-a-draft pattern is NOT the shape: a draft carries creation
 totals, so replaying one would re-grant every level-1 proficiency. See
 rpg-project `ideas/characters/advancement/design.md`, and toolkit#1764.
 
+## A class pool is the engine's pool
+
+The sheet holds its pools as one `pools.Pool` (`mechanics/effects/pools`),
+keyed by resource key. A class row writes each pool as data
+(`classes.PoolRef`): a size that is a number or a named number, and one
+refill line per event that fills it, on the word the status rulebook raises
+for that rest. `classes.Numbers` answers every named number in one place.
+The sheet resolves a size when it builds the pool (creation, advance, load),
+so a held pool never has `From` set. A rest raises its event once at the
+pool (`recoverOnRest`, `pools.Pool.Raised`); no code asks a pool what kind
+it is, and one event never stands for another, so a pool a short rest and a
+long rest both fill writes both lines.
+
+- Read a pool through `ResourceStatus` and spend through `UseResource`; the
+  sheet hands no pool out. A test that needs a pool no row gives puts it on
+  with `givePool` (`pool_helper_test.go`).
+- What fills a pool is never saved or read from a save
+  (`RecoverableResourceData` is `current` and `maximum`). A saved key the
+  rulebook does not give loads at its saved counts and fills on no rest.
+- A new class pool is a row and, if it reads a number no row reads yet, a
+  name `classes.Numbers` answers; never a Go function or a switch over
+  classes. `classes.TestNumbersSuite/TestEveryNameARowWritesIsAnswered`
+  holds every name a row writes to one `Numbers` answers.
+
 ## Spell slot state and casting direction
 
 Character data carries spell slots only through recoverable `Resources`.
 `resources.SpellSlotLevel1` is the sole mutable level-1 authority; level-1 Bard
 finalization seeds two uses from the factual class progression table. Generic
-resource spending persists the debit, and normal long-rest recovery restores
-the pool. There is no legacy `SpellSlots` field, compatibility reader, or dual
+resource spending persists the debit, and the slot pool's one refill line (a
+long rest fills all of it, written by `addSpellSlots`) restores it. There is no legacy `SpellSlots` field, compatibility reader, or dual
 writer. Class spell-slot tables remain source progression data, not a second
 runtime pool.
 

@@ -7,7 +7,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -53,11 +52,11 @@ func (s *SecondWindPoolSuite) secondWindFeature() features.Feature {
 }
 
 func (s *SecondWindPoolSuite) TestANewFighterHasThePool() {
-	pool, ok := s.char.resources[resources.SecondWind]
+	pool, ok := s.char.resources[string(resources.SecondWind)]
 	s.Require().True(ok, "a level-1 fighter carries the shared second_wind pool")
-	s.Equal(1, pool.Current())
-	s.Equal(1, pool.Maximum())
-	s.Equal(coreResources.ResetShortRest, pool.ResetType)
+	s.Equal(1, pool.Have)
+	s.Equal(1, pool.Max)
+	s.Equal(fillsOnBothRests(), pool.Refills)
 }
 
 func (s *SecondWindPoolSuite) TestUsingSecondWindSpendsThePoolAndHealsAsBefore() {
@@ -202,17 +201,17 @@ func (s *SecondWindPoolSuite) TestNeighboursAreUnchanged() {
 	pools := buildClassResources(&Character{id: "b"}, classes.Barbarian, 1, 1)
 	rage, ok := pools[resources.RageCharges]
 	s.Require().True(ok)
-	s.Equal(2, rage.Maximum())
-	s.Equal(coreResources.ResetLongRest, rage.ResetType)
+	s.Equal(2, rage.Max)
+	s.Equal(fillsOnLongRest(), rage.Refills)
 	_, hasSecondWind := pools[resources.SecondWind]
 	s.False(hasSecondWind, "a barbarian holds no second wind")
 
-	// A monk's ki: level 2 and up, short rest.
+	// A monk's ki: level 2 and up, a short rest and a long rest.
 	pools = buildClassResources(&Character{id: "m"}, classes.Monk, 2, 2)
 	ki, ok := pools[resources.Ki]
 	s.Require().True(ok)
-	s.Equal(2, ki.Maximum())
-	s.Equal(coreResources.ResetShortRest, ki.ResetType)
+	s.Equal(2, ki.Max)
+	s.Equal(fillsOnBothRests(), ki.Refills)
 	_, hasSecondWind = pools[resources.SecondWind]
 	s.False(hasSecondWind)
 }

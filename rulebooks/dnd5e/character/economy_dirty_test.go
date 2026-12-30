@@ -79,8 +79,8 @@ func (s *EconomyDirtyTestSuite) sheet() *Data {
 		HitPoints:    18,
 		MaxHitPoints: 24,
 		Resources: map[coreResources.ResourceKey]RecoverableResourceData{
-			resources.Ki:      {Current: 3, Maximum: 3, ResetType: coreResources.ResetShortRest},
-			resources.HitDice: {Current: 3, Maximum: 3, ResetType: coreResources.ResetLongRest},
+			resources.Ki:      {Current: 3, Maximum: 3},
+			resources.HitDice: {Current: 3, Maximum: 3},
 		},
 	}
 }
@@ -119,7 +119,7 @@ func (s *EconomyDirtyTestSuite) TestALoadedSheetIsClean() {
 	s.Require().NoError(err)
 
 	s.False(char.IsDirty(), "a sheet that was only read back has nothing to write")
-	s.Equal(3, char.GetResource(resources.Ki).Current(), "and it came back at its stored ki")
+	s.Equal(3, heldPool(char, resources.Ki).Have, "and it came back at its stored ki")
 }
 
 func (s *EconomyDirtyTestSuite) TestAttachingASheetLeavesItClean() {
@@ -281,7 +281,7 @@ func (s *EconomyDirtyTestSuite) TestSpendingAPoolMarksWithoutTouchingHitPoints()
 
 	s.Require().NoError(char.UseResource(resources.Ki, 1))
 
-	s.Equal(2, char.GetResource(resources.Ki).Current())
+	s.Equal(2, heldPool(char, resources.Ki).Have)
 	s.Equal(hitPoints, char.GetHitPoints(), "no hit point moved")
 	s.True(char.IsDirty(), "a ki-shaped spend is the whole reason Data.Resources exists")
 }
@@ -299,19 +299,8 @@ func (s *EconomyDirtyTestSuite) TestSpendingMorePoolThanRemainsLeavesTheSheetCle
 
 	s.Require().Error(char.UseResource(resources.Ki, 99))
 
-	s.Equal(3, char.GetResource(resources.Ki).Current())
+	s.Equal(3, heldPool(char, resources.Ki).Have)
 	s.False(char.IsDirty())
-}
-
-func (s *EconomyDirtyTestSuite) TestAddingAPoolMarks() {
-	char := s.loaded()
-
-	char.AddResource(resources.RageCharges, combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-		ID:      string(resources.RageCharges),
-		Maximum: 2,
-	}))
-
-	s.True(char.IsDirty(), "a pool the sheet did not have is a pool ToData now writes")
 }
 
 // The sheet holds the bus but its keeper was never applied, so nothing is
@@ -338,7 +327,7 @@ func (s *EconomyDirtyTestSuite) TestAShortRestMarks() {
 	_, err := char.ShortRest(s.ctx, &ShortRestInput{})
 	s.Require().NoError(err)
 
-	s.Equal(3, char.GetResource(resources.Ki).Current())
+	s.Equal(3, heldPool(char, resources.Ki).Have)
 	s.True(char.IsDirty(), "restored pools are as persisted as spent ones")
 }
 

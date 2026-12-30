@@ -174,9 +174,8 @@ func (s *MonkEncounterSuite) createLevel2Monk() *character.Character {
 		},
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
 			resources.Ki: {
-				Current:   2,
-				Maximum:   2,
-				ResetType: coreResources.ResetShortRest,
+				Current: 2,
+				Maximum: 2,
 			},
 		},
 		Features: []json.RawMessage{
@@ -259,7 +258,7 @@ func (s *MonkEncounterSuite) TestFlurryOfBlows_BanksTwoStrikes() {
 		_, err := s.monk.StartTurn(s.ctx, &character.StartTurnInput{TurnNumber: 1, Speed: 30})
 		s.Require().NoError(err)
 
-		ki := s.monk.GetResource(resources.Ki)
+		ki := kiOf{s.monk}
 		s.Require().NotNil(ki)
 		s.Require().Equal(2, ki.Current())
 		s.Zero(s.monk.CapacityLeft(combat.CapacityFlurryStrike))
@@ -288,7 +287,7 @@ func (s *MonkEncounterSuite) TestPatientDefense_GivesDodging() {
 		s.bus = events.NewEventBus()
 		s.monk = s.createLevel2Monk()
 
-		ki := s.monk.GetResource(resources.Ki)
+		ki := kiOf{s.monk}
 		s.Require().Equal(2, ki.Current())
 		s.T().Logf("  Monk: %s (Level 2)", s.monk.GetName())
 		s.T().Logf("  Initial Ki: %d/2", ki.Current())
@@ -342,7 +341,7 @@ func (s *MonkEncounterSuite) TestStepOfTheWind_PublishesDashEvent() {
 		s.bus = events.NewEventBus()
 		s.monk = s.createLevel2Monk()
 
-		ki := s.monk.GetResource(resources.Ki)
+		ki := kiOf{s.monk}
 		s.Require().Equal(2, ki.Current())
 		s.T().Logf("  Monk: %s (Level 2)", s.monk.GetName())
 		s.T().Logf("  Initial Ki: %d/2", ki.Current())
@@ -404,7 +403,7 @@ func (s *MonkEncounterSuite) TestStepOfTheWind_PublishesDisengageEvent() {
 		s.bus = events.NewEventBus()
 		s.monk = s.createLevel2Monk()
 
-		ki := s.monk.GetResource(resources.Ki)
+		ki := kiOf{s.monk}
 		s.Require().Equal(2, ki.Current())
 
 		// Get the Step of the Wind feature
@@ -466,7 +465,7 @@ func (s *MonkEncounterSuite) TestKi_ExhaustionPreventsActivation() {
 		s.bus = events.NewEventBus()
 		s.monk = s.createLevel2Monk()
 
-		ki := s.monk.GetResource(resources.Ki)
+		ki := kiOf{s.monk}
 		s.T().Logf("  Monk: %s (Level 2, Ki: %d/2)", s.monk.GetName(), ki.Current())
 		s.T().Log("")
 
@@ -529,4 +528,13 @@ func (s *MonkEncounterSuite) TestMartialArts_UnarmedStrikeTypedCoverage() {
 
 func TestMonkEncounterSuite(t *testing.T) {
 	suite.Run(t, new(MonkEncounterSuite))
+}
+
+// kiOf reads the monk's ki through the sheet's one read, ResourceStatus.
+type kiOf struct{ monk *character.Character }
+
+// Current is the ki the monk has left now.
+func (k kiOf) Current() int {
+	have, _, _ := k.monk.ResourceStatus(resources.Ki)
+	return have
 }

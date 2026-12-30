@@ -8,12 +8,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -57,7 +57,7 @@ func (s *ShortRestTestSuite) createFreshCharacter() {
 			abilities.CON: 14, // +2 modifier
 		},
 		bus:       s.bus,
-		resources: make(map[coreResources.ResourceKey]*combat.RecoverableResource),
+		resources: pools.Pool{},
 	}
 
 	// Subscribe to events
@@ -67,45 +67,27 @@ func (s *ShortRestTestSuite) createFreshCharacter() {
 
 func (s *ShortRestTestSuite) TestShortRest() {
 	s.Run("restores resources that reset on short rest", func() {
-		// Arrange: Add Second Wind resource with 0 uses remaining
-		secondWindResource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-			ID:          "second-wind",
-			Maximum:     1,
-			CharacterID: s.character.id,
-			ResetType:   coreResources.ResetShortRest,
-		})
-		_ = secondWindResource.Use(1) // Deplete all uses
-		s.Require().Equal(0, secondWindResource.Current(), "second wind should be depleted")
-
-		s.character.AddResource("second-wind", secondWindResource)
+		// Arrange: a Second Wind pool with 0 uses, filled by either rest
+		givePool(s.character, "second-wind", pools.Resource{Max: 1, Have: 0, Refills: fillsOnBothRests()})
 
 		// Act
 		_, err := s.character.ShortRest(s.ctx, &ShortRestInput{})
 
 		// Assert
 		s.Require().NoError(err)
-		s.Equal(1, secondWindResource.Current(), "second wind uses should be restored")
+		s.Equal(1, heldPool(s.character, "second-wind").Have, "second wind uses should be restored")
 	})
 
 	s.Run("does NOT restore resources that reset on long rest", func() {
-		// Arrange: Add Rage resource (long rest only) with 0 uses remaining
-		rageResource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-			ID:          "rage",
-			Maximum:     2,
-			CharacterID: s.character.id,
-			ResetType:   coreResources.ResetLongRest,
-		})
-		_ = rageResource.Use(2) // Deplete all uses
-		s.Require().Equal(0, rageResource.Current(), "rage should be depleted")
-
-		s.character.AddResource("rage", rageResource)
+		// Arrange: a Rage pool (long rest only) with 0 uses remaining
+		givePool(s.character, "rage", pools.Resource{Max: 2, Have: 0, Refills: fillsOnLongRest()})
 
 		// Act
 		_, err := s.character.ShortRest(s.ctx, &ShortRestInput{})
 
 		// Assert
 		s.Require().NoError(err)
-		s.Equal(0, rageResource.Current(), "rage should NOT be restored by short rest")
+		s.Equal(0, heldPool(s.character, "rage").Have, "rage should NOT be restored by short rest")
 	})
 
 	s.Run("does NOT restore HP", func() {
@@ -172,33 +154,17 @@ func (s *ShortRestTestSuite) TestShortRest() {
 	})
 
 	s.Run("works with multiple short rest resources", func() {
-		// Arrange: Add multiple short rest resources
-		secondWindResource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-			ID:          "second-wind",
-			Maximum:     1,
-			CharacterID: s.character.id,
-			ResetType:   coreResources.ResetShortRest,
-		})
-		_ = secondWindResource.Use(1)
-
-		actionSurgeResource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-			ID:          "action-surge",
-			Maximum:     1,
-			CharacterID: s.character.id,
-			ResetType:   coreResources.ResetShortRest,
-		})
-		_ = actionSurgeResource.Use(1)
-
-		s.character.AddResource("second-wind", secondWindResource)
-		s.character.AddResource("action-surge", actionSurgeResource)
+		// Arrange: two pools a short rest fills
+		givePool(s.character, "second-wind", pools.Resource{Max: 1, Have: 0, Refills: fillsOnBothRests()})
+		givePool(s.character, "action-surge", pools.Resource{Max: 1, Have: 0, Refills: fillsOnBothRests()})
 
 		// Act
 		_, err := s.character.ShortRest(s.ctx, &ShortRestInput{})
 
 		// Assert
 		s.Require().NoError(err)
-		s.Equal(1, secondWindResource.Current(), "second wind should be restored")
-		s.Equal(1, actionSurgeResource.Current(), "action surge should be restored")
+		s.Equal(1, heldPool(s.character, "second-wind").Have, "second wind should be restored")
+		s.Equal(1, heldPool(s.character, "action-surge").Have, "action surge should be restored")
 	})
 }
 
@@ -240,19 +206,27 @@ func restFighterData(t *testing.T) *Data {
 		HitPoints:    3,
 		MaxHitPoints: 24,
 		Resources: map[coreResources.ResourceKey]RecoverableResourceData{
-			resources.HitDice:     {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
-			resources.RageCharges: {Current: 0, Maximum: 2, ResetType: coreResources.ResetLongRest},
-			resources.SecondWind:  {Current: 0, Maximum: 1, ResetType: coreResources.ResetShortRest},
+			resources.HitDice:     {Current: 2, Maximum: 2},
+			resources.RageCharges: {Current: 0, Maximum: 2},
+			resources.SecondWind:  {Current: 0, Maximum: 1},
 		},
 		Features: []json.RawMessage{secondWind},
 	}
 }
 
+// attachRestFighter loads and attaches the rest fighter. No fighter row
+// gives rage, and what fills a pool is never read from a save, so the saved
+// rage pool loads with no refill line; it is given its long rest line here,
+// at its saved counts, to stand for a pool a long rest fills and a short
+// rest does not.
 func attachRestFighter(t *testing.T, data *Data) *Character {
 	t.Helper()
 	ctx := context.Background()
 	char, err := Load(ctx, data)
 	require.NoError(t, err)
+	if rage, ok := data.Resources[resources.RageCharges]; ok {
+		givePool(char, resources.RageCharges, pools.Resource{Max: rage.Maximum, Have: rage.Current, Refills: fillsOnLongRest()})
+	}
 	require.NoError(t, Attach(ctx, char, events.NewEventBus()))
 	return char
 }
@@ -278,9 +252,9 @@ func TestShortRestSpendsHitDiceAndRefillsByResetKind(t *testing.T) {
 	require.Equal(t, 15, out.Requested, "3 + 8 + 2*2")
 	require.Equal(t, 15, out.Healed, "all of it lands")
 	require.Equal(t, 18, char.GetHitPoints(), "3 + 15")
-	require.Equal(t, 0, char.GetResource(resources.HitDice).Current(), "exactly two dice spent")
+	require.Equal(t, 0, heldPool(char, resources.HitDice).Have, "exactly two dice spent")
 	require.Equal(t, 1, secondWindUses(t, char), "Second Wind resets on a short rest")
-	require.Equal(t, 0, char.GetResource(resources.RageCharges).Current(), "Rage resets on a long rest only")
+	require.Equal(t, 0, heldPool(char, resources.RageCharges).Have, "Rage resets on a long rest only")
 	require.True(t, char.IsDirty())
 }
 
@@ -307,7 +281,7 @@ func TestShortRestRefusingTheCountSpendsNothing(t *testing.T) {
 	require.Error(t, err)
 	require.Nil(t, out)
 	require.Zero(t, roller.calls)
-	require.Equal(t, 2, char.GetResource(resources.HitDice).Current())
+	require.Equal(t, 2, heldPool(char, resources.HitDice).Have)
 	require.Equal(t, 3, char.GetHitPoints())
 	require.Equal(t, 0, secondWindUses(t, char), "a refused rest refills nothing")
 	require.False(t, char.IsDirty())
@@ -319,13 +293,13 @@ func TestLongRestRefillsBothKindsAndHalfTheHitDice(t *testing.T) {
 	char := restFighter(t)
 	_, err := char.ShortRest(ctx, &ShortRestInput{HitDice: 2, Roller: &mockHitDiceRoller{rolls: []int{1, 1}}})
 	require.NoError(t, err)
-	require.Equal(t, 0, char.GetResource(resources.HitDice).Current())
+	require.Equal(t, 0, heldPool(char, resources.HitDice).Have)
 
 	require.NoError(t, restErr(char.LongRest(ctx)))
 
 	require.Equal(t, 1, secondWindUses(t, char))
-	require.Equal(t, 2, char.GetResource(resources.RageCharges).Current())
-	require.Equal(t, 1, char.GetResource(resources.HitDice).Current(), "half of two")
+	require.Equal(t, 2, heldPool(char, resources.RageCharges).Have)
+	require.Equal(t, 1, heldPool(char, resources.HitDice).Have, "half of two")
 	require.Equal(t, 24, char.GetHitPoints())
 }
 
@@ -333,12 +307,12 @@ func TestLongRestRefillsBothKindsAndHalfTheHitDice(t *testing.T) {
 func TestLongRestReturnsAtLeastOneHitDie(t *testing.T) {
 	ctx := context.Background()
 	char := restFighter(t)
-	pool := hitDicePool(t, char.GetID(), 1)
-	require.NoError(t, pool.Use(1))
-	char.AddResource(resources.HitDice, pool)
+	pool := hitDicePool(t, 1)
+	pool.Have = 0
+	givePool(char, resources.HitDice, pool)
 
 	require.NoError(t, restErr(char.LongRest(ctx)))
-	require.Equal(t, 1, pool.Current())
+	require.Equal(t, 1, heldPool(char, resources.HitDice).Have)
 }
 
 // A rest reports which resources it refilled, each named by the feature that
@@ -402,7 +376,7 @@ func TestARestNeverListsHitDice(t *testing.T) {
 
 	long, err := char.LongRest(ctx)
 	require.NoError(t, err)
-	require.Equal(t, 1, char.GetResource(resources.HitDice).Current(), "the long rest did return a die")
+	require.Equal(t, 1, heldPool(char, resources.HitDice).Have, "the long rest did return a die")
 	require.NotContains(t, refilledStrings(long.Refilled), "dnd5e:resources:hit_dice")
 }
 
@@ -413,11 +387,7 @@ func TestARestNeverListsHitDice(t *testing.T) {
 func TestRefilledIsSortedByRef(t *testing.T) {
 	char := restFighter(t)
 	for _, key := range []coreResources.ResourceKey{"c_pool", "b_pool", "a_pool"} {
-		pool := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-			ID: string(key), Maximum: 1, CharacterID: char.GetID(), ResetType: coreResources.ResetLongRest,
-		})
-		require.NoError(t, pool.Use(1))
-		char.AddResource(key, pool)
+		givePool(char, key, pools.Resource{Max: 1, Have: 0, Refills: fillsOnLongRest()})
 	}
 
 	long, err := char.LongRest(context.Background())
@@ -432,34 +402,35 @@ func TestRefilledIsSortedByRef(t *testing.T) {
 }
 
 // A pool that rose during the rest for another reason is not a refill: the
-// rest's own reset kind has to have fired for it.
+// pool has to have a line on the rest's event.
 func TestAPoolThatRoseForAnotherReasonIsNotARefill(t *testing.T) {
 	ctx := context.Background()
 	char := restFighter(t)
-	rage := char.GetResource(resources.RageCharges)
-	require.Equal(t, 0, rage.Current())
+	require.Equal(t, 0, heldPool(char, resources.RageCharges).Have)
 
 	// Something else on the bus hands back a rage charge while the short
-	// rest is under way. Rage resets on a long rest; a short rest did not
-	// refill it.
+	// rest is under way. Rage has only a long rest line; a short rest did
+	// not refill it.
 	_, err := dnd5eEvents.RestTopic.On(char.bus).Subscribe(ctx,
 		func(_ context.Context, _ dnd5eEvents.RestEvent) error {
-			rage.Restore(1)
+			risen := heldPool(char, resources.RageCharges)
+			risen.Have++
+			givePool(char, resources.RageCharges, risen)
 			return nil
 		})
 	require.NoError(t, err)
 
 	short, err := char.ShortRest(ctx, &ShortRestInput{})
 	require.NoError(t, err)
-	require.Equal(t, 1, rage.Current(), "the pool did rise")
+	require.Equal(t, 1, heldPool(char, resources.RageCharges).Have, "the pool did rise")
 	require.Equal(t, []string{refs.Features.SecondWind().String()}, refilledStrings(short.Refilled))
 }
 
-// The reset-kind check covers a pool a feature reports when the sheet also
-// holds it: Rage reports the sheet's long-rest rage charges, so a charge
-// handed back during a short rest is not a refill, under the feature's name
-// as under the key.
-func TestAFeatureReportedPoolKeepsItsResetKind(t *testing.T) {
+// The line check covers a pool a feature reports when the sheet also holds
+// it: Rage reports the sheet's rage charges, which have no short rest line,
+// so a charge handed back during a short rest is not a refill, under the
+// feature's name as under the key.
+func TestAFeatureReportedPoolWithNoShortRestLineIsNotRefilled(t *testing.T) {
 	ctx := context.Background()
 	data := restFighterData(t)
 	rageFeature, err := features.LoadJSON(mustJSON(t, features.RageData{Ref: refs.Features.Rage(), ID: "rage-kind", Name: "Rage"}))
@@ -468,18 +439,18 @@ func TestAFeatureReportedPoolKeepsItsResetKind(t *testing.T) {
 	require.NoError(t, err)
 	data.Features = append(data.Features, blob)
 	char := attachRestFighter(t, data)
-	rage := char.GetResource(resources.RageCharges)
-
 	_, err = dnd5eEvents.RestTopic.On(char.bus).Subscribe(ctx,
 		func(_ context.Context, _ dnd5eEvents.RestEvent) error {
-			rage.Restore(1)
+			risen := heldPool(char, resources.RageCharges)
+			risen.Have++
+			givePool(char, resources.RageCharges, risen)
 			return nil
 		})
 	require.NoError(t, err)
 
 	short, err := char.ShortRest(ctx, &ShortRestInput{})
 	require.NoError(t, err)
-	require.Equal(t, 1, rage.Current(), "the pool did rise")
+	require.Equal(t, 1, heldPool(char, resources.RageCharges).Have, "the pool did rise")
 	require.NotContains(t, refilledStrings(short.Refilled), refs.Features.Rage().String())
 	require.Equal(t, []string{refs.Features.SecondWind().String()}, refilledStrings(short.Refilled))
 }
