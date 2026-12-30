@@ -367,7 +367,7 @@ var table = []entry{
 	{place: PlaceChange, word: wordDrawnOn, shape: ShapeText, label: "drawn on it: {value}"},
 	{place: PlaceChange, word: wordWhen, shape: ShapeEntries, holds: PlaceWhen, label: "narrows the change it sits beside"},
 
-	{place: PlaceWhen, word: wordAbility, shape: ShapeOneOf, label: "only when the ability is {value}", values: abilityValues()},
+	{place: PlaceWhen, word: wordAbility, shape: ShapeOneOf, label: "only when the ability is {value}", values: whenAbilityValues()},
 	{place: PlaceWhen, word: wordAttack, shape: ShapeOneOf, label: "only for {value} attacks", values: []value{
 		{word: "melee", label: "only for melee attacks", to: "action.melee"},
 	}},
@@ -524,6 +524,13 @@ func saveAbilityValues() []value {
 		out[i].label = strings.ToLower(ability.Display())
 	}
 	return out
+}
+
+// whenAbilityValues is each value a when may narrow a change's ability to:
+// the six scores and "no ability" ([NoAbility], a roll tied to no score).
+// Only a when takes it; every word that names a score is abilityValues.
+func whenAbilityValues() []value {
+	return append(abilityValues(), value{word: "no ability", label: "only when no ability is used", to: string(NoAbility)})
 }
 
 func abilityValues() []value {
