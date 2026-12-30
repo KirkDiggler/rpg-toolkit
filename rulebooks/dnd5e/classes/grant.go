@@ -6,9 +6,11 @@ package classes
 
 import (
 	"encoding/json"
+	"sort"
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
@@ -24,9 +26,11 @@ import (
 //
 // A class row brings pools as it brings statuses: [Grant.Pools] names each
 // pool by key with the rule for its size and the rest that fills it, and the
-// character sheet builds, sizes and fills it from the row. The sheet reads
-// pools from class rows only ([GetGrantsForLevel]); a subclass row's Pools is
-// not read.
+// character sheet builds, sizes and fills it from the row. Every class pool
+// the sheet holds comes from a row: the sheet asks [GetPoolsForLevel], which
+// reads the class's own rows and the pools every class brings at level 1
+// (hit dice); a later row that says a key again is the pool. A subclass
+// row's Pools is not read.
 //
 // For intrinsic class properties (hit dice, saving throws), see classes.Data.
 // Grant = "what you get" (features, conditions, proficiencies granted at levels)
@@ -54,10 +58,13 @@ type Grant struct {
 	Statuses []StatusRef
 
 	// Pools are the resource pools this class row brings its character: each
-	// one's key, the rule for its size and the rests that fill it. The sheet
-	// sizes a row's pool from this rule at the class level it is asked at,
-	// never from a saved maximum. Read from class rows only; a subclass row's
-	// Pools is not read.
+	// one's key, the rule for its size and the rests that fill it. A later
+	// row that brings a key an earlier row brought says that pool again, and
+	// the later row is the pool; a size that answers zero means the
+	// character holds no such pool. The sheet sizes a row's pool from its
+	// rule each time the sheet is built, levelled or loaded, never from a
+	// saved maximum. Read from class rows only; a subclass row's Pools is not
+	// read.
 	Pools []PoolRef
 
 	// Languages
@@ -65,10 +72,12 @@ type Grant struct {
 }
 
 // PoolRef is a pool a grant brings: its key, the rule for its size, the
-// rests that fill it and how much comes back.
+// rests that fill it and how much comes back. The pool does not know what
+// its size means; the rule is the rulebook working out the number.
 type PoolRef struct {
 	// Key is the pool's resource key, e.g. "ki". It is spelled here rather
-	// than taken from the resources package, which imports this one.
+	// than taken from the resources package, which imports this one; the
+	// character package pins each spelling to its resources key.
 	Key coreResources.ResourceKey
 	// Size is the rule for the pool's size.
 	Size PoolSize
@@ -94,19 +103,58 @@ const (
 	PoolRefillHalfAtLeastOne
 )
 
-// PoolSize is the rule for a pool's size. Exactly one field is set.
+// PoolSize is the rule for a pool's size. At most one of ClassLevel,
+// CharacterLevel and Modifier is set, and then Number is zero; with none of
+// them set, the fixed Number is the rule, and a Number of zero says the
+// character holds no such pool (rage at barbarian 20).
 type PoolSize struct {
-	Number     int  // a fixed size
-	ClassLevel bool // the class level the pool is asked at
+	// Number is a fixed size.
+	Number int
+	// ClassLevel sizes the pool by the class level it is asked at (ki).
+	ClassLevel bool
+	// CharacterLevel sizes the pool by the character level, every level
+	// whatever class took it (hit dice).
+	CharacterLevel bool
+	// Modifier sizes the pool by an ability modifier with a floor (Bardic
+	// Inspiration: Charisma, at least 1). Set when its Ability is.
+	Modifier PoolModifier
 }
 
-// At returns the size at classLevel: the class level itself for a
-// [PoolSize.ClassLevel] rule, else the fixed [PoolSize.Number].
-func (s PoolSize) At(classLevel int) int {
-	if s.ClassLevel {
-		return classLevel
+// PoolModifier is the ability-modifier size rule: the modifier of Ability,
+// never below AtLeast.
+type PoolModifier struct {
+	// Ability is the ability whose modifier is the size.
+	Ability abilities.Ability
+	// AtLeast is the size's floor.
+	AtLeast int
+}
+
+// PoolSizeInput is what a size rule is asked with: the class level, the
+// character level and a way to read an ability modifier.
+type PoolSizeInput struct {
+	// ClassLevel is the level of the class whose row brings the pool.
+	ClassLevel int
+	// CharacterLevel is the character's total level.
+	CharacterLevel int
+	// Modifier reads the character's modifier for an ability. It is called
+	// only for a [PoolSize.Modifier] rule, which needs it set.
+	Modifier func(abilities.Ability) int
+}
+
+// At returns the size the rule answers for in: the class level, the
+// character level, or the ability modifier raised to its floor, for the rule
+// that is set; else the fixed [PoolSize.Number].
+func (s PoolSize) At(in PoolSizeInput) int {
+	switch {
+	case s.ClassLevel:
+		return in.ClassLevel
+	case s.CharacterLevel:
+		return in.CharacterLevel
+	case s.Modifier.Ability != "":
+		return max(in.Modifier(s.Modifier.Ability), s.Modifier.AtLeast)
+	default:
+		return s.Number
 	}
-	return s.Number
 }
 
 // StatusRef is a rulebook status a grant gives: the status's id in the
@@ -197,26 +245,29 @@ func getFighterGrants() []Grant {
 				proficiencies.WeaponMartial,
 			},
 			// Note: Fighting style is a CHOICE, not a grant
-			// Note: Second Wind is granted but handled as a feature
 			Features: []FeatureRef{
-				{
-					Ref:    refs.Features.SecondWind().String(),
-					Config: json.RawMessage(`{"uses": 1}`),
-				},
+				{Ref: refs.Features.SecondWind().String()},
 			},
+			// Second Wind: once, filled by a short rest (and so by a long
+			// one). The feature spends it by key.
+			Pools: []PoolRef{{
+				Key:       "second_wind",
+				Size:      PoolSize{Number: 1},
+				RestoreOn: []coreResources.ResetType{coreResources.ResetShortRest},
+			}},
 		},
 		{
-			// Action Surge, the first grant in this repository above level 1.
-			// The feature itself is already built, routed by the factory and
-			// the loader, and carries its own once-per-short-rest resource;
-			// this row is the whole of what level 2 adds.
+			// Action Surge: the feature, and its pool of one use, filled by a
+			// short rest. This row is the whole of what level 2 adds.
 			Level: 2,
 			Features: []FeatureRef{
-				{
-					Ref:    refs.Features.ActionSurge().String(),
-					Config: json.RawMessage(`{"uses": 1}`),
-				},
+				{Ref: refs.Features.ActionSurge().String()},
 			},
+			Pools: []PoolRef{{
+				Key:       "action_surge",
+				Size:      PoolSize{Number: 1},
+				RestoreOn: []coreResources.ResetType{coreResources.ResetShortRest},
+			}},
 		},
 	}
 }
@@ -251,7 +302,28 @@ func getBarbarianGrants() []Grant {
 			Statuses: []StatusRef{
 				{ID: refs.Statuses.UnarmoredDefense().ID, With: map[string]any{"mod": "con_mod", "with_shield": "yes"}},
 			},
+			// Rage: two charges, filled by a long rest. The Rage feature
+			// spends them by key.
+			Pools: []PoolRef{rageCharges(2)},
 		},
+		// Each later row says rage again with its new number of charges
+		// (PHB p.48). At 20 rage is unlimited: the row says it with zero, so
+		// the barbarian holds no rage pool and the feature checks the level.
+		{Level: 3, Pools: []PoolRef{rageCharges(3)}},
+		{Level: 6, Pools: []PoolRef{rageCharges(4)}},
+		{Level: 12, Pools: []PoolRef{rageCharges(5)}},
+		{Level: 17, Pools: []PoolRef{rageCharges(6)}},
+		{Level: 20, Pools: []PoolRef{rageCharges(0)}},
+	}
+}
+
+// rageCharges is the barbarian's rage pool at a fixed number of charges,
+// filled by a long rest.
+func rageCharges(charges int) PoolRef {
+	return PoolRef{
+		Key:       "rage_charges",
+		Size:      PoolSize{Number: charges},
+		RestoreOn: []coreResources.ResetType{coreResources.ResetLongRest},
 	}
 }
 
@@ -334,6 +406,14 @@ func getBardGrants() []Grant {
 			Features: []FeatureRef{
 				{Ref: refs.Features.BardicInspiration().String()},
 			},
+			// Bardic Inspiration: the Charisma modifier, at least one, filled
+			// by a long rest. The floor keeps a bard with a low Charisma from
+			// holding a pool nothing can spend.
+			Pools: []PoolRef{{
+				Key:       "inspiration",
+				Size:      PoolSize{Modifier: PoolModifier{Ability: abilities.CHA, AtLeast: 1}},
+				RestoreOn: []coreResources.ResetType{coreResources.ResetLongRest},
+			}},
 		},
 	}
 }
@@ -373,6 +453,51 @@ func getRogueGrants() []Grant {
 			// Note: Expertise is a CHOICE, not a grant - handled separately
 		},
 	}
+}
+
+// everyClassPools are the pools every class brings at level 1, written once
+// here rather than on each class's rows: hit dice, one per character level,
+// filled by a long rest with half the maximum, at least one (PHB p.186).
+var everyClassPools = []PoolRef{{
+	Key:       "hit_dice",
+	Size:      PoolSize{CharacterLevel: true},
+	RestoreOn: []coreResources.ResetType{coreResources.ResetLongRest},
+	Refill:    PoolRefillHalfAtLeastOne,
+}}
+
+// GetPoolsForLevel returns the pools a character of this class level holds,
+// one per key: the pools every class brings at level 1 ([everyClassPools]),
+// then the pools of the class's rows up to and including classLevel, in level
+// order. A later row that says a key again replaces the earlier saying, so
+// the later level's row is the pool. A returned pool's size may answer zero
+// ([PoolSize]), which means the character holds no such pool.
+//
+// Returns nil below level 1 and for a class this package does not know. A
+// class with no rows yet still brings the pools every class brings.
+func GetPoolsForLevel(classID Class, classLevel int) []PoolRef {
+	if classLevel < 1 || GetData(classID) == nil {
+		return nil
+	}
+
+	rows := GetGrantsForLevel(classID, classLevel)
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Level < rows[j].Level })
+
+	pools := append([]PoolRef(nil), everyClassPools...)
+	at := make(map[coreResources.ResourceKey]int, len(pools))
+	for i, pool := range pools {
+		at[pool.Key] = i
+	}
+	for _, row := range rows {
+		for _, pool := range row.Pools {
+			if i, said := at[pool.Key]; said {
+				pools[i] = pool
+				continue
+			}
+			at[pool.Key] = len(pools)
+			pools = append(pools, pool)
+		}
+	}
+	return pools
 }
 
 // GetGrantsGainedAtLevel returns only the grants a class gains AT the given

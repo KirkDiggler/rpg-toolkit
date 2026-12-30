@@ -200,7 +200,7 @@ func (s *GrantTestSuite) TestGetGrants_Fighter_Level1SecondWind() {
 	secondWind := level1.Features[0]
 	s.Equal(refs.Features.SecondWind().String(), secondWind.Ref,
 		"Fighter should have Second Wind feature")
-	s.NotEmpty(secondWind.Config, "Second Wind should have config")
+	s.Empty(secondWind.Config, "Second Wind's uses are its row's pool, not feature config")
 }
 
 func (s *GrantTestSuite) TestGetGrants_Fighter_NoStatusesAtLevel1() {
@@ -219,9 +219,9 @@ func (s *GrantTestSuite) TestGetGrants_Fighter_NoStatusesAtLevel1() {
 // =============================================================================
 
 func (s *GrantTestSuite) TestGetGrants_Barbarian_ReturnsGrants() {
-	grants := GetGrants(Barbarian)
+	grants := GetGrantsGainedAtLevel(Barbarian, 1)
 
-	s.Require().NotNil(grants, "GetGrants(Barbarian) should not return nil")
+	s.Require().NotNil(grants, "the barbarian has a level 1 row")
 	s.Require().Len(grants, 1, "Barbarian should have 1 grant at level 1")
 
 	level1 := grants[0]
@@ -229,7 +229,7 @@ func (s *GrantTestSuite) TestGetGrants_Barbarian_ReturnsGrants() {
 }
 
 func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1Proficiencies() {
-	grants := GetGrants(Barbarian)
+	grants := GetGrantsGainedAtLevel(Barbarian, 1)
 	s.Require().NotNil(grants)
 	s.Require().Len(grants, 1)
 
@@ -261,7 +261,7 @@ func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1Proficiencies() {
 }
 
 func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1Rage() {
-	grants := GetGrants(Barbarian)
+	grants := GetGrantsGainedAtLevel(Barbarian, 1)
 	s.Require().NotNil(grants)
 	s.Require().Len(grants, 1)
 
@@ -277,7 +277,7 @@ func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1Rage() {
 }
 
 func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1UnarmoredDefense() {
-	grants := GetGrants(Barbarian)
+	grants := GetGrantsGainedAtLevel(Barbarian, 1)
 	s.Require().NotNil(grants)
 	s.Require().Len(grants, 1)
 
@@ -294,7 +294,7 @@ func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1UnarmoredDefense() {
 }
 
 func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1Equipment() {
-	grants := GetGrants(Barbarian)
+	grants := GetGrantsGainedAtLevel(Barbarian, 1)
 	s.Require().NotNil(grants)
 	s.Require().Len(grants, 1)
 

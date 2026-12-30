@@ -24,7 +24,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
 
 // effectPolicy decides what a load does with a persisted blob it cannot make
@@ -536,10 +535,13 @@ func loadFeatures(raw []json.RawMessage, characterID string, policy effectPolicy
 	return loaded, nil
 }
 
-// sizeRowPools sizes every pool the character's class rows bring at its
-// class level from the row's rule: the saved current is kept, lowered to the
-// row's maximum when above it, and a row's pool the save does not hold is
-// added full. A saved maximum is never trusted for a row's pool.
+// sizeRowPools sizes every pool the character's class rows bring
+// ([classes.GetPoolsForLevel]) from the row's rule, asked with the class
+// level, the character level and the character's ability modifiers: the
+// saved current is kept, lowered to the row's maximum when above it, and a
+// row's pool the save does not hold is added full. A row's pool whose size
+// answers zero is removed, saved or not. A saved maximum is never trusted
+// for a row's pool, and every class pool is a row's pool.
 func sizeRowPools(char *Character) {
 	seen := make(map[classes.Class]bool)
 	for _, entry := range char.levels {
@@ -549,8 +551,13 @@ func sizeRowPools(char *Character) {
 		seen[entry.ClassID] = true
 
 		classLevel := char.ClassLevel(entry.ClassID)
-		for _, pool := range classRowPools(entry.ClassID, classLevel) {
-			sized := newRowPool(char.id, pool, classLevel)
+		in := poolSizeInput(char, classLevel, char.GetLevel())
+		for _, pool := range classes.GetPoolsForLevel(entry.ClassID, classLevel) {
+			sized := newRowPool(char.id, pool, in)
+			if sized == nil {
+				delete(char.resources, pool.Key)
+				continue
+			}
 			if saved, ok := char.resources[pool.Key]; ok {
 				if spent := sized.Maximum() - saved.Current(); spent > 0 {
 					_ = sized.Use(spent)
@@ -566,9 +573,10 @@ func sizeRowPools(char *Character) {
 // lenient loads drop those entries rather than allowing a constructor or failed
 // Use call to normalize them into valid-looking counts. A rebuilt pool keeps
 // no listener on the bus: Character.LongRest and Character.ShortRest tell it
-// the rest happened, and it refills by its own data. The save holds no
-// refill, so the hit dice pool is built by resources.NewHitDiceResource to
-// carry its half-back refill; every other saved pool refills all the way.
+// the rest happened, and it refills by its own data. No pool is named by key
+// here: each is rebuilt from its saved maximum, current and reset kind, and
+// a class pool is then rebuilt from its row by sizeRowPools, which gives it
+// its row's size and refill.
 func loadResources(
 	persisted map[coreResources.ResourceKey]RecoverableResourceData,
 	characterID string,
@@ -589,24 +597,12 @@ func loadResources(
 			continue
 		}
 
-		// The one pool named by key where pools are built: the save holds no
-		// refill, and hit dice come back half, at least one. This case goes
-		// when hit dice come from a class row (rpg-project#1947, the next
-		// slice), as the monk's ki does.
-		var resource *combat.RecoverableResource
-		if key == resources.HitDice {
-			resource = resources.NewHitDiceResource(resources.HitDiceResourceConfig{
-				CharacterID: characterID,
-				Level:       resData.Maximum,
-			})
-		} else {
-			resource = combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-				ID:          string(key),
-				Maximum:     resData.Maximum,
-				CharacterID: characterID,
-				ResetType:   resData.ResetType,
-			})
-		}
+		resource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
+			ID:          string(key),
+			Maximum:     resData.Maximum,
+			CharacterID: characterID,
+			ResetType:   resData.ResetType,
+		})
 
 		if resData.Current != resData.Maximum {
 			deficit := resData.Maximum - resData.Current

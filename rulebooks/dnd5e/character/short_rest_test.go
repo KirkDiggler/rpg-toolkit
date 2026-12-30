@@ -333,7 +333,7 @@ func TestLongRestRefillsBothKindsAndHalfTheHitDice(t *testing.T) {
 func TestLongRestReturnsAtLeastOneHitDie(t *testing.T) {
 	ctx := context.Background()
 	char := restFighter(t)
-	pool := resources.NewHitDiceResource(resources.HitDiceResourceConfig{CharacterID: char.GetID(), Level: 1})
+	pool := hitDicePool(t, char.GetID(), 1)
 	require.NoError(t, pool.Use(1))
 	char.AddResource(resources.HitDice, pool)
 

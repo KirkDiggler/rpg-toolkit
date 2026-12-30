@@ -294,7 +294,9 @@ func (s *AdvanceTestSuite) TestTheRolledMethodRollsTheClassHitDie() {
 	s.Equal(9+conMod, out.Entry.HitPointGain)
 }
 
-func (s *AdvanceTestSuite) TestALevelGrantsAnUnspentHitDieWithoutRefillingTheRest() {
+// A level is taken at a long rest, never inside an encounter, so the hit
+// dice pool meets its new size full, the spent die included.
+func (s *AdvanceTestSuite) TestALevelMeetsItsHitDiceFull() {
 	char := s.fighter()
 	s.Require().NoError(char.GetResource(resources.HitDice).Use(1))
 	s.Require().Equal(0, char.GetResource(resources.HitDice).Current())
@@ -307,8 +309,7 @@ func (s *AdvanceTestSuite) TestALevelGrantsAnUnspentHitDieWithoutRefillingTheRes
 
 	hitDice := char.GetResource(resources.HitDice)
 	s.Equal(2, hitDice.Maximum(), "the maximum grew with the level")
-	s.Equal(1, hitDice.Current(),
-		"the new die arrives unspent and the spent one stays spent")
+	s.Equal(2, hitDice.Current(), "the pool meets its new size full")
 }
 
 func (s *AdvanceTestSuite) TestAdvancingMarksTheSheetForWriteBack() {
@@ -839,10 +840,7 @@ func (s *AdvanceTestSuite) oneFighterLevelAmongFive() *Character {
 		abilityScores: shared.AbilityScores{abilities.CON: 10},
 		resources:     make(map[coreResources.ResourceKey]*combat.RecoverableResource),
 	}
-	char.resources[resources.HitDice] = resources.NewHitDiceResource(resources.HitDiceResourceConfig{
-		CharacterID: char.id,
-		Level:       5,
-	})
+	char.resources[resources.HitDice] = hitDicePool(s.T(), char.id, 5)
 
 	s.Require().Equal(5, char.GetLevel())
 	s.Require().Equal(1, char.ClassLevel(classes.Fighter))

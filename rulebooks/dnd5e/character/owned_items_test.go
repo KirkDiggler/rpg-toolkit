@@ -21,6 +21,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
 
@@ -37,6 +38,12 @@ func fighterData() *Data {
 		HitPoints: 12, MaxHitPoints: 12,
 		Inventory:      []InventoryItemData{{Type: shared.EquipmentTypeWeapon, ID: "longsword", Quantity: 1}},
 		EquipmentSlots: EquipmentSlots{SlotMainHand: "longsword"},
+		// The pools a level 1 fighter's rows bring; a load adds any the
+		// sheet lacks, so the sheet states them.
+		Resources: map[coreResources.ResourceKey]RecoverableResourceData{
+			resources.HitDice:    {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
+			resources.SecondWind: {Current: 1, Maximum: 1, ResetType: coreResources.ResetShortRest},
+		},
 	}
 }
 
@@ -86,9 +93,10 @@ func loadWith(t *testing.T, items ...magicitems.Data) (*Data, *Character) {
 }
 
 // Test 1. The bytes below were captured from this same fighter on
-// origin/main (28b42774) before data.go changed; UpdatedAt is zeroed because
-// ToData stamps the clock.
-const fighterWithoutItemsJSON = `{"id":"char-1","player_id":"player-1","name":"Serialized","level":1,"proficiency_bonus":2,"levels":[{"level":1,"class_id":"fighter","hit_point_gain":12,"hit_point_method":"max"}],"experience":0,"race_id":"human","class_id":"fighter","background_id":"","ability_scores":{"cha":10,"con":14,"dex":12,"int":10,"str":14,"wis":10},"hit_points":12,"max_hit_points":12,"skills":null,"saving_throws":null,"languages":null,"armor_proficiencies":null,"weapon_proficiencies":null,"tool_proficiencies":null,"inventory":[{"type":"weapon","id":"longsword","quantity":1}],"wallet":{"copper":0},"equipment_slots":{"main_hand":"longsword"},"created_at":"0001-01-01T00:00:00Z","updated_at":"0001-01-01T00:00:00Z"}`
+// origin/main (28b42774) before data.go changed, with the fighter's two row
+// pools added to the sheet when every class pool came from a row
+// (rpg-project#1963); UpdatedAt is zeroed because ToData stamps the clock.
+const fighterWithoutItemsJSON = `{"id":"char-1","player_id":"player-1","name":"Serialized","level":1,"proficiency_bonus":2,"levels":[{"level":1,"class_id":"fighter","hit_point_gain":12,"hit_point_method":"max"}],"experience":0,"race_id":"human","class_id":"fighter","background_id":"","ability_scores":{"cha":10,"con":14,"dex":12,"int":10,"str":14,"wis":10},"hit_points":12,"max_hit_points":12,"skills":null,"saving_throws":null,"languages":null,"armor_proficiencies":null,"weapon_proficiencies":null,"tool_proficiencies":null,"inventory":[{"type":"weapon","id":"longsword","quantity":1}],"wallet":{"copper":0},"equipment_slots":{"main_hand":"longsword"},"resources":{"hit_dice":{"current":1,"maximum":1,"reset_type":"long_rest"},"second_wind":{"current":1,"maximum":1,"reset_type":"short_rest"}},"created_at":"0001-01-01T00:00:00Z","updated_at":"0001-01-01T00:00:00Z"}`
 
 func TestACharacterWithNoItemsSavesTheBytesItSavedBefore(t *testing.T) {
 	c, err := Load(context.Background(), fighterData())

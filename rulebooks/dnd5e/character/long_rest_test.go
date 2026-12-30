@@ -118,11 +118,8 @@ func (s *LongRestTestSuite) TestLongRest() {
 	s.Run("recovers hit dice (half level, minimum 1)", func() {
 		// Arrange: Add hit dice resource with 0 remaining
 		// The hit dice pool carries its own half-back refill.
-		hitDiceResource := resources.NewHitDiceResource(resources.HitDiceResourceConfig{
-			CharacterID: s.character.id,
-			Level:       4, // Level 4 character
-		})
-		_ = hitDiceResource.Use(4) // Deplete all hit dice
+		hitDiceResource := hitDicePool(s.T(), s.character.id, 4) // Level 4 character
+		_ = hitDiceResource.Use(4)                               // Deplete all hit dice
 		s.Require().Equal(0, hitDiceResource.Current(), "hit dice should be depleted")
 
 		// Add resource to character; LongRest tells it of the rest

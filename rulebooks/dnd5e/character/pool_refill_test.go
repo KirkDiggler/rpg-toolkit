@@ -110,14 +110,19 @@ func (s *PoolRefillTestSuite) TestARowsRefillReachesItsPool() {
 		Size:      classes.PoolSize{Number: 5},
 		RestoreOn: []coreResources.ResetType{coreResources.ResetLongRest},
 		Refill:    classes.PoolRefillHalfAtLeastOne,
-	}, 1)
+	}, classes.PoolSizeInput{ClassLevel: 1, CharacterLevel: 1})
 	s.Equal(combat.RefillHalfAtLeastOne, half.Refill)
 	s.Require().NoError(half.Use(5))
 	s.True(half.Rest(coreResources.ResetLongRest))
 	s.Equal(2, half.Current())
 
-	monkPools := classRowPools(classes.Monk, 2)
-	s.Require().Len(monkPools, 1, "the monk's level 2 row brings one pool, ki")
-	ki := newRowPool("row-refill", monkPools[0], 2)
+	var kiRow *classes.PoolRef
+	for _, pool := range classes.GetPoolsForLevel(classes.Monk, 2) {
+		if pool.Key == resources.Ki {
+			kiRow = &pool
+		}
+	}
+	s.Require().NotNil(kiRow, "the monk's level 2 row brings ki")
+	ki := newRowPool("row-refill", *kiRow, classes.PoolSizeInput{ClassLevel: 2, CharacterLevel: 2})
 	s.Equal(combat.RefillAll, ki.Refill)
 }

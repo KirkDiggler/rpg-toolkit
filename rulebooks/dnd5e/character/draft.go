@@ -1896,26 +1896,6 @@ func (d *Draft) recordCategoryEquipment(selection EquipmentChoiceSelection, sour
 	return nil
 }
 
-// calculateBarbarianRageUses determines max rage uses based on barbarian level.
-// Duplicated here intentionally - character creation owns resource initialization,
-// features package owns resource consumption. Each proves the values independently.
-func calculateBarbarianRageUses(level int) int {
-	switch {
-	case level < 3:
-		return 2
-	case level < 6:
-		return 3
-	case level < 12:
-		return 4
-	case level < 17:
-		return 5
-	case level < 20:
-		return 6
-	default:
-		return -1 // Unlimited at level 20
-	}
-}
-
 // initializeClassResources adds class-specific resources to the character.
 // Called during ToCharacter after the character struct is created.
 func (d *Draft) initializeClassResources(char *Character) {
@@ -1927,160 +1907,68 @@ func (d *Draft) initializeClassResources(char *Character) {
 // buildClassResources returns the class-granted pools a character of this
 // class level has, each at full.
 //
-// classLevel sizes what the CLASS grants — rage charges, a row's pool such as
-// the monk's ki, the spell slots — because a feature arrives at its own
-// class's level (R4.6). A pool a class row brings ([classes.Grant.Pools]) is
-// built from the row, sized by its rule at classLevel; the switch below holds
-// only the pools no row brings yet.
-// characterLevel sizes hit dice, which count every level whatever class took
-// it. Today R2.4 forces the two equal; they are passed separately so the
-// arithmetic stays true when it stops being.
+// Every class pool comes from a row: [classes.GetPoolsForLevel] gives the
+// pools the class's rows bring at classLevel and the pools every class
+// brings (hit dice), one per key, the later row's saying of a key being the
+// pool. Each is sized by its row's rule asked with poolSizeInput: classLevel
+// for a class-level rule (ki), characterLevel for a character-level rule (hit
+// dice, which count every level whatever class took it), the character's
+// ability modifier for a modifier rule (Bardic Inspiration). A pool whose
+// size answers zero is not built: the character holds no such pool (rage at
+// barbarian 20). Today R2.4 forces the two levels equal; they are passed
+// separately so the arithmetic stays true when it stops being.
+//
+// Spell slots are not from a row: they are sized from the class's spell
+// progression table by addSpellSlots.
 //
 // Creation assigns these as they come. [Character.Advance] meets a row's pool
-// full at its new size, and for the others keeps what is already spent and
-// grants only the difference; see resizeClassResources.
+// full at its new size; see resizeClassResources.
 func buildClassResources(
 	char *Character, class classes.Class, classLevel, characterLevel int,
 ) map[coreResources.ResourceKey]*combat.RecoverableResource {
 	built := make(map[coreResources.ResourceKey]*combat.RecoverableResource)
-	level := classLevel
 
-	switch class {
-	case classes.Barbarian:
-		// Rage charges - recovered on long rest
-		maxRages := calculateBarbarianRageUses(level)
-		if maxRages > 0 {
-			// Level 20 barbarians return -1 (unlimited rages) and don't need a resource.
-			// The Rage feature's CanActivate checks level >= 20 and bypasses resource check.
-			rageResource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-				ID:          string(resources.RageCharges),
-				Maximum:     maxRages,
-				CharacterID: char.id,
-				ResetType:   coreResources.ResetLongRest,
-			})
-			built[resources.RageCharges] = rageResource
+	in := poolSizeInput(char, classLevel, characterLevel)
+	for _, pool := range classes.GetPoolsForLevel(class, classLevel) {
+		if resource := newRowPool(char.id, pool, in); resource != nil {
+			built[pool.Key] = resource
 		}
-
-	case classes.Fighter:
-		// Second Wind uses - the number the class grant carries, recovered on
-		// a short rest like Ki. The Second Wind feature spends from this pool.
-		if uses := fighterGrantUses(level, refs.Features.SecondWind()); uses > 0 {
-			built[resources.SecondWind] = combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-				ID:          string(resources.SecondWind),
-				Maximum:     uses,
-				CharacterID: char.id,
-				ResetType:   coreResources.ResetShortRest,
-			})
-		}
-
-		// Action Surge uses - the number its class grant carries (level 2 and
-		// after), recovered on a short rest. A level-1 fighter has no such
-		// pool. The Action Surge description is paid from it at the gate.
-		if uses := fighterGrantUses(level, refs.Features.ActionSurge()); uses > 0 {
-			built[resources.ActionSurge] = combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-				ID:          string(resources.ActionSurge),
-				Maximum:     uses,
-				CharacterID: char.id,
-				ResetType:   coreResources.ResetShortRest,
-			})
-		}
-
-	// A cleric domain's reaction keeps its uses in the status it is given
-	// (warding_flare, wrath_of_the_storm: status_givings.go), the one count
-	// the courier spends and the status's long rest refills; no sheet
-	// resource is granted for it.
-
-	case classes.Bard:
-		// Bardic Inspiration uses - Charisma modifier, minimum one, recovered
-		// on long rest. The minimum is RAW and is what keeps a bard with a
-		// Charisma of 10 from carrying a pool nothing can ever spend.
-		maxUses := char.abilityScores.Modifier(abilities.CHA)
-		if maxUses < 1 {
-			maxUses = 1
-		}
-		built[resources.Inspiration] = combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-			ID:          string(resources.Inspiration),
-			Maximum:     maxUses,
-			CharacterID: char.id,
-			ResetType:   coreResources.ResetLongRest,
-		})
-
 	}
 
-	// The pools the class's rows bring, each sized by its row's rule at this
-	// class level. Not a case in the switch above: the row says which pool,
-	// how big and what fills it.
-	for _, pool := range classRowPools(class, classLevel) {
-		built[pool.Key] = newRowPool(char.id, pool, classLevel)
-	}
-
-	// Spell slots - every class whose progression table has them, at the size
-	// that table gives its class level. Not a case in the switch above: the
-	// table is what says which classes cast and how much.
 	addSpellSlots(built, char, class, classLevel)
-
-	// Hit dice - all classes get hit dice for short rest healing.
-	// Uses helper which includes special recovery logic (half per long rest, min 1).
-	// Counted by CHARACTER level: every level taken adds a die, whatever class
-	// took it.
-	built[resources.HitDice] = resources.NewHitDiceResource(resources.HitDiceResourceConfig{
-		CharacterID: char.id,
-		Level:       characterLevel,
-	})
 
 	return built
 }
 
-// classRowPools returns the pools the class's rows bring at classLevel, every
-// row up to and including that level.
-func classRowPools(class classes.Class, classLevel int) []classes.PoolRef {
-	var pools []classes.PoolRef
-	for _, grant := range classes.GetGrantsForLevel(class, classLevel) {
-		pools = append(pools, grant.Pools...)
+// poolSizeInput is what a row's size rule is asked with for this character
+// at these levels: the levels, and the character's ability modifiers.
+func poolSizeInput(char *Character, classLevel, characterLevel int) classes.PoolSizeInput {
+	return classes.PoolSizeInput{
+		ClassLevel:     classLevel,
+		CharacterLevel: characterLevel,
+		Modifier:       char.GetAbilityModifier,
 	}
-	return pools
 }
 
-// newRowPool builds the pool a class row brings, full at its rule's size at
-// classLevel and filled by the rest its row names.
-func newRowPool(characterID string, pool classes.PoolRef, classLevel int) *combat.RecoverableResource {
+// newRowPool builds the pool a class row brings, full at its rule's size for
+// in and filled by the rest its row names. It returns nil when the size
+// answers zero or less: the character holds no such pool.
+func newRowPool(characterID string, pool classes.PoolRef, in classes.PoolSizeInput) *combat.RecoverableResource {
+	size := pool.Size.At(in)
+	if size <= 0 {
+		return nil
+	}
 	refill := combat.RefillAll
 	if pool.Refill == classes.PoolRefillHalfAtLeastOne {
 		refill = combat.RefillHalfAtLeastOne
 	}
 	return combat.NewRecoverableResource(combat.RecoverableResourceConfig{
 		ID:          string(pool.Key),
-		Maximum:     pool.Size.At(classLevel),
+		Maximum:     size,
 		CharacterID: characterID,
 		ResetType:   pool.RestoreOn[0],
 		Refill:      refill,
 	})
-}
-
-// fighterGrantUses reads the uses the fighter's grant of this feature carries
-// at this class level, zero when the class level holds no such grant. A grant
-// whose config names no uses means one, as the features' factories always did.
-func fighterGrantUses(classLevel int, feature *core.Ref) int {
-	for _, grant := range classes.GetGrantsForLevel(classes.Fighter, classLevel) {
-		for _, ref := range grant.Features {
-			if ref.Ref != feature.String() {
-				continue
-			}
-			var cfg struct {
-				Uses int `json:"uses"`
-			}
-			if len(ref.Config) > 0 {
-				if err := json.Unmarshal(ref.Config, &cfg); err != nil {
-					return 0
-				}
-			}
-			if cfg.Uses == 0 {
-				return 1
-			}
-			return cfg.Uses
-		}
-	}
-	return 0
 }
 
 // addSpellSlots sizes a caster's slot pools from its class progression table,
@@ -2088,8 +1976,7 @@ func fighterGrantUses(classLevel int, feature *core.Ref) int {
 //
 // This replaced a per-class switch case that read a single level-1 constant
 // (design R4.6a: "Slot pools are sized from the table by class level for every
-// class whose table has slots; the per-class switch case in buildClassResources
-// goes"). Under the old shape a level-2 bard computed a gain of 2 - 2 = 0 and
+// class whose table has slots"). Under the old shape a level-2 bard computed a gain of 2 - 2 = 0 and
 // its pool never moved, and wizard, druid and sorcerer had slot data and never
 // received a pool at all, so casting was silently impossible for them.
 //

@@ -103,7 +103,8 @@ type GainedAtLevel struct {
 // ResourceChange is one pool whose maximum a level moved.
 //
 // From is 0 for a pool the character did not have before, which is the same
-// thing said about a maximum that rose from nothing.
+// thing said about a maximum that rose from nothing; To is 0 for a pool the
+// level removed (rage at barbarian 20, which is unlimited).
 type ResourceChange struct {
 	// Key names the pool.
 	Key coreResources.ResourceKey
@@ -817,16 +818,19 @@ func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
 // resizeClassResources brings this character's class pools to what its new
 // level grants and reports every maximum that moved.
 //
-// A pool a class row brings ([classes.Grant.Pools], the monk's ki) is
-// replaced by the freshly built one, full at its new size: a level is taken
-// at a long rest, never inside an encounter, so the pool meets its new size
-// full.
+// Every class pool comes from a row ([classes.GetPoolsForLevel]): rage,
+// Second Wind, Action Surge, Bardic Inspiration, ki and hit dice. Each is
+// replaced by the freshly built one, full at its new size, its rule asked
+// with the new class level, the new character level and the character's
+// ability modifiers: a level is taken at a long rest, never inside an
+// encounter, so the pool meets its new size full. A row's pool whose size
+// now answers zero (rage at barbarian 20) is removed, and reported as a
+// maximum moved to zero.
 //
-// Every other pool (rage, Second Wind, Action Surge, Bardic Inspiration,
-// spell slots, hit dice) grows WITHOUT refilling what was already spent: a
-// level that raises its maximum hands over the difference unspent. A pool the
-// character does not have yet arrives full, which is the same thing said
-// about a maximum that rose from zero.
+// Spell slots, which come from the class's spell progression table and not
+// from a row, grow WITHOUT refilling what was already spent: a level that
+// raises a slot pool's maximum hands over the difference unspent. A slot
+// pool the character does not have yet arrives full.
 func (c *Character) resizeClassResources(
 	classID classes.Class, classLevel, characterLevel int,
 ) []ResourceChange {
@@ -835,13 +839,21 @@ func (c *Character) resizeClassResources(
 	}
 
 	changes := make([]ResourceChange, 0)
+	built := buildClassResources(c, classID, classLevel, characterLevel)
 
 	fromRow := make(map[coreResources.ResourceKey]bool)
-	for _, pool := range classRowPools(classID, classLevel) {
+	for _, pool := range classes.GetPoolsForLevel(classID, classLevel) {
 		fromRow[pool.Key] = true
+		if _, held := built[pool.Key]; held {
+			continue
+		}
+		if existing, had := c.resources[pool.Key]; had {
+			delete(c.resources, pool.Key)
+			changes = append(changes, ResourceChange{Key: pool.Key, From: existing.Maximum(), To: 0})
+		}
 	}
 
-	for key, resized := range buildClassResources(c, classID, classLevel, characterLevel) {
+	for key, resized := range built {
 		existing, had := c.resources[key]
 		if !had {
 			c.resources[key] = resized
