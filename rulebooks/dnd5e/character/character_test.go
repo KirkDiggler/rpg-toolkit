@@ -182,8 +182,6 @@ func (s *CharacterResourceTestSuite) TestLoadResourceDataIsInertUntilCharacterRe
 		s.Require().Equal(1, rage.Current())
 		s.Require().Equal(3, ki.Current())
 	}
-	s.False(rage.IsApplied())
-	s.False(ki.IsApplied())
 
 	// The Character verbs remain the sole rule owners and respect each reset
 	// type: short rest restores Ki only; long rest restores both.
@@ -217,7 +215,6 @@ func (s *CharacterResourceTestSuite) TestLoadResourceDataWithFullResources() {
 	s.Assert().Equal(2, rage.Current())
 	s.Assert().Equal(2, rage.Maximum())
 	s.Assert().True(rage.IsFull())
-	s.Assert().False(rage.IsApplied())
 }
 
 func (s *CharacterResourceTestSuite) TestLoadResourceDataHandlesNilData() {
@@ -282,14 +279,12 @@ func (s *CharacterResourceTestSuite) TestRoundTripSerialization() {
 	s.Assert().Equal(1, rage.Current())
 	s.Assert().Equal(2, rage.Maximum())
 	s.Assert().Equal(coreResources.ResetLongRest, rage.ResetType)
-	s.Assert().False(rage.IsApplied())
 
 	ki := newChar.GetResource("ki")
 	s.Require().NotNil(ki)
 	s.Assert().Equal(5, ki.Current())
 	s.Assert().Equal(5, ki.Maximum())
 	s.Assert().Equal(coreResources.ResetShortRest, ki.ResetType)
-	s.Assert().False(ki.IsApplied())
 }
 
 func TestCharacterResourceSuite(t *testing.T) {

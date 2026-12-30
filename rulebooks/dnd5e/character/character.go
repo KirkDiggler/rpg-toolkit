@@ -459,13 +459,10 @@ type ShortRestOutput struct {
 //
 // Each hit die spent rolls the character's class hit die plus its
 // Constitution modifier, each die floored at zero on its own (the letter),
-// and heals the sum up to maximum hit points. Then every resource whose own
-// reset kind is a short rest refills, and the rest event goes out so anything
-// that ends on a
-// rest — Rage, a held Bardic Inspiration — ends itself and anything holding
-// its own pool refills it. No verb names a feature: Second Wind refills
-// because its resource resets on a short rest, and Rage does not because its
-// resets on a long one.
+// and heals the sum up to maximum hit points. Then every character-owned pool
+// is told of the short rest and refills by its own data, and the rest event
+// goes out to whoever subscribes (no pool does). No verb names a pool: Second Wind refills because its pool resets on a short
+// rest, and Rage does not because its resets on a long one.
 //
 // # For resolution and session
 //
@@ -534,10 +531,9 @@ func (c *Character) ShortRest(ctx context.Context, input *ShortRestInput) (*Shor
 	c.recoverOnRest(coreResources.ResetShortRest)
 
 	// Unconditional rather than only when a pool actually moved: the rest event
-	// published below also reaches resources and conditions that restore or
-	// remove themselves, and a rest that changed nothing costs one redundant
-	// write while a rest that changed something silently would cost the party
-	// its ki.
+	// published below may reach a subscriber that changes the sheet, and a
+	// rest that changed nothing costs one redundant write while a rest that
+	// changed something silently would cost the party its ki.
 	c.poolChanged()
 
 	requested, hpBefore := 0, c.hitPoints
@@ -657,25 +653,17 @@ func (c *Character) hitDieRef() core.Ref {
 	return core.Ref{Module: refs.Module, Type: refs.TypeClasses, ID: core.ID(c.classID)}
 }
 
-// recoverOnRest refills every character-owned resource the rest satisfies,
-// read off the resource's own reset kind. It is the one reset rule both rests
-// share: a short rest refills what resets on a short rest; a long rest refills
-// that and what resets on a long rest, and returns hit dice by their own rule
-// — half the total, at least one (PHB p.186) — rather than to full.
+// recoverOnRest tells every character-owned pool which rest happened, and
+// each pool answers for itself ([combat.RecoverableResource.Rest]): whether
+// this rest fills it, from its own reset kind, and by how much, from its own
+// refill. The verb holds no rule about any pool by name. Item pools refill
+// by their own restore_on (restoreItemPools).
 //
 // Feature- and condition-owned pools are not here: they hear the rest event
 // and refill or end themselves.
 func (c *Character) recoverOnRest(rest coreResources.ResetType) {
-	for key, resource := range c.resources {
-		if !restSatisfies(rest, resource.ResetType) {
-			continue
-		}
-
-		if key == resources.HitDice {
-			resource.Restore(max(1, resource.Maximum()/2))
-			continue
-		}
-		resource.RestoreToFull()
+	for _, resource := range c.resources {
+		resource.Rest(rest)
 	}
 	c.restoreItemPools(rest)
 }
@@ -692,9 +680,10 @@ type LongRestOutput struct {
 	Refilled []*core.Ref
 }
 
-// LongRest performs a long rest, restoring HP to maximum and all long-rest resources.
-// It publishes RestEvent for the recoverable resources subscribed to it,
-// then leaves any prior combat turn, and reports which resources refilled.
+// LongRest performs a long rest, restoring HP to maximum and telling every
+// character-owned pool of the rest, each refilling by its own data. It
+// publishes RestEvent for whoever subscribes (no pool does), then
+// leaves any prior combat turn, and reports which resources refilled.
 // A held status's rest ending is not this: it is the status's own ending
 // on status.LongRest, which the courier carries to it.
 func (c *Character) LongRest(ctx context.Context) (*LongRestOutput, error) {
@@ -718,15 +707,14 @@ func (c *Character) LongRest(ctx context.Context) (*LongRestOutput, error) {
 	// Clear death save state (use empty struct for consistency with ResetDeathSaveState)
 	c.deathSaveState = &saves.DeathSaveState{}
 
-	// Every resource whose reset kind a long rest satisfies, hit dice by
-	// their own half-back rule.
+	// Every pool hears the long rest and refills by its own data.
 	c.recoverOnRest(coreResources.ResetLongRest)
 
 	// Covers the hit-point, death-save, and resource writes above in one
 	// place, because a rest is one change to the sheet.
 	c.poolChanged()
 
-	// Publish RestEvent for the recoverable resources subscribed to it
+	// Publish RestEvent for whoever subscribes; no pool does
 	restTopic := dnd5eEvents.RestTopic.On(c.bus)
 	err = restTopic.Publish(ctx, dnd5eEvents.RestEvent{
 		RestType:    coreResources.ResetLongRest,
@@ -817,7 +805,7 @@ func (c *Character) refilledSince(
 		if !ok || now.current <= was.current {
 			continue
 		}
-		if now.reset != "" && !restSatisfies(rest, now.reset) {
+		if now.reset != "" && !combat.RestSatisfies(rest, now.reset) {
 			continue
 		}
 		ref := now.ref
@@ -825,13 +813,6 @@ func (c *Character) refilledSince(
 	}
 	slices.SortFunc(out, func(a, b *core.Ref) int { return strings.Compare(a.String(), b.String()) })
 	return out, nil
-}
-
-// restSatisfies reports whether a rest of one kind refills a pool that resets
-// on another: like for like, and a long rest also refills what resets on a
-// short one (PHB p.186).
-func restSatisfies(rest, reset coreResources.ResetType) bool {
-	return reset == rest || (rest == coreResources.ResetLongRest && reset == coreResources.ResetShortRest)
 }
 
 // EndCombat used to sit here, and it is gone (rpg-project#319 Phase 6). It

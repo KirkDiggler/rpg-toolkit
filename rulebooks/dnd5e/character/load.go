@@ -24,6 +24,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
 
 // effectPolicy decides what a load does with a persisted blob it cannot make
@@ -563,9 +564,11 @@ func sizeRowPools(char *Character) {
 // loadResources rebuilds the character's recoverable resources at their
 // persisted values. Strict loads reject malformed bounds before construction;
 // lenient loads drop those entries rather than allowing a constructor or failed
-// Use call to normalize them into valid-looking counts. Valid resources stay
-// inert: Character.LongRest and Character.ShortRest recover these
-// character-owned pools directly rather than subscribing them to RestTopic.
+// Use call to normalize them into valid-looking counts. A rebuilt pool keeps
+// no listener on the bus: Character.LongRest and Character.ShortRest tell it
+// the rest happened, and it refills by its own data. The save holds no
+// refill, so the hit dice pool is built by resources.NewHitDiceResource to
+// carry its half-back refill; every other saved pool refills all the way.
 func loadResources(
 	persisted map[coreResources.ResourceKey]RecoverableResourceData,
 	characterID string,
@@ -592,6 +595,16 @@ func loadResources(
 			CharacterID: characterID,
 			ResetType:   resData.ResetType,
 		})
+		// The one pool named by key where pools are built: the save holds no
+		// refill, and hit dice come back half, at least one. This case goes
+		// when hit dice come from a class row (rpg-project#1947, the next
+		// slice), as the monk's ki does.
+		if key == resources.HitDice {
+			resource = resources.NewHitDiceResource(resources.HitDiceResourceConfig{
+				CharacterID: characterID,
+				Level:       resData.Maximum,
+			})
+		}
 
 		if resData.Current != resData.Maximum {
 			deficit := resData.Maximum - resData.Current

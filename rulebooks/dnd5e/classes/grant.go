@@ -64,8 +64,8 @@ type Grant struct {
 	Languages []languages.Language
 }
 
-// PoolRef is a pool a grant brings: its key, the rule for its size and
-// the rests that fill it.
+// PoolRef is a pool a grant brings: its key, the rule for its size, the
+// rests that fill it and how much comes back.
 type PoolRef struct {
 	// Key is the pool's resource key, e.g. "ki". It is spelled here rather
 	// than taken from the resources package, which imports this one.
@@ -75,7 +75,24 @@ type PoolRef struct {
 	// RestoreOn names the rests that fill the pool, the same word an item's
 	// pool uses. Exactly one entry.
 	RestoreOn []coreResources.ResetType
+	// Refill is how much comes back when a rest fills the pool; the zero
+	// value is all of it.
+	Refill PoolRefill
 }
+
+// PoolRefill is how much of a row's pool comes back when a rest fills it.
+// It is spelled here rather than taken from the combat package, so classes
+// imports neither combat nor resources; the sheet maps it onto the pool.
+type PoolRefill int
+
+const (
+	// PoolRefillAll brings the pool back to its maximum. The zero value.
+	PoolRefillAll PoolRefill = iota
+
+	// PoolRefillHalfAtLeastOne brings back half the maximum, rounded down,
+	// at least one, never above the maximum.
+	PoolRefillHalfAtLeastOne
+)
 
 // PoolSize is the rule for a pool's size. Exactly one field is set.
 type PoolSize struct {
