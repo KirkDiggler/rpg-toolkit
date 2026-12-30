@@ -64,7 +64,7 @@ func lastingCleric() *character.Data {
 		HitPoints: 10, MaxHitPoints: 10, ProficiencyBonus: 2,
 		KnownSpells: []string{refs.Spells.Bless().String()},
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
-			resources.SpellSlotLevel1: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
+			resources.SpellSlotLevel1: {Current: 2, Maximum: 2},
 		},
 	}
 }
