@@ -114,9 +114,20 @@ its proficiency bonus to a greatsword (`TestAPaladinIsCreatedProficientWithItsGr
 `classes.Data` and the rows both still hold proficiencies;
 `TestEveryClassLevelOneRowGivesItsClassDataProficiencies` holds them equal until
 one is retired. The six rows have no features, statuses or pools. Not given: the
-ranger's quiver and the druid's Druidic language, neither of which is in the
-catalog. Level-up at 2 and 3 for these six refuses and accepts exactly what it did
-before.
+ranger's quiver, which is not in the catalog. Level-up at 2 and 3 for these six
+refuses and accepts exactly what it did before.
+
+**Class rows' languages reach a created character (rpg-project#2003).**
+Creation reads the languages of the class's level 1 rows, through the same
+`classes.GetGrantsForLevel` read as their proficiencies and kit, after the
+race's and the picked languages. A rogue is created speaking Thieves' Cant and
+a druid speaking Druidic (`languages.Druidic`, a secret language like Thieves'
+Cant: in `languages.All`, in neither the standard nor the exotic list). A class
+row's language the character already holds is listed once. Both are kept across
+a save and a load. Two gaps stand. A Half-Elf's or High Elf's language pick
+offers "any language", so it can name either secret language
+(rpg-project#2003 gap). The wire has no value for either, so rpg-api sends
+`LANGUAGE_UNSPECIFIED` for them until the protos follow-on (rpg-project#2006).
 
 **Cleric creation (rpg-project#406, merged #1585, D&D v0.150.0, 2026-09-08).**
 Cleric base proficiencies and fixed shield compile; Life's heavy-armor grant

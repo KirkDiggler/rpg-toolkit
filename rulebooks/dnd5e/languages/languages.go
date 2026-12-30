@@ -37,6 +37,7 @@ const (
 // Secret languages known only to specific classes or groups
 const (
 	ThievesCant Language = "thieves-cant" // Secret rogue language of signs, symbols, and slang
+	Druidic     Language = "druidic"      // Secret druid language, known from the druid's level 1 row
 )
 
 // All contains all languages mapped by ID for O(1) lookup
@@ -58,6 +59,7 @@ var All = map[string]Language{
 	"sylvan":       Sylvan,
 	"undercommon":  Undercommon,
 	"thieves-cant": ThievesCant,
+	"druidic":      Druidic,
 }
 
 // StandardLanguages returns all standard languages
@@ -160,6 +162,8 @@ func Display(l Language) string {
 		return "Undercommon"
 	case ThievesCant:
 		return "Thieves' Cant"
+	case Druidic:
+		return "Druidic"
 	default:
 		return l
 	}

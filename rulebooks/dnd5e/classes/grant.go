@@ -196,6 +196,10 @@ func getDruidGrants() []Grant {
 			{ID: armor.Leather, Quantity: 1},
 			{ID: packs.ExplorerPack, Quantity: 1},
 		},
+		// Druidic - secret druid language
+		Languages: []languages.Language{
+			languages.Druidic,
+		},
 	}}
 }
 

@@ -101,6 +101,18 @@ func (s *GrantTestSuite) TestGetGrants_Rogue_Level1ThievesCant() {
 		"Rogue should have Thieves' Cant language")
 }
 
+func (s *GrantTestSuite) TestGetGrants_Druid_Level1Druidic() {
+	grants := GetGrants(Druid)
+	s.Require().NotNil(grants)
+
+	level1 := s.grantAtLevel(grants, 1)
+
+	// Druidic - secret druid language
+	s.Require().Len(level1.Languages, 1, "Druid should have 1 language at level 1")
+	s.Equal(languages.Druidic, level1.Languages[0],
+		"Druid should have the Druidic language")
+}
+
 func (s *GrantTestSuite) TestGetGrants_Rogue_Level1Equipment() {
 	grants := GetGrants(Rogue)
 	s.Require().NotNil(grants)

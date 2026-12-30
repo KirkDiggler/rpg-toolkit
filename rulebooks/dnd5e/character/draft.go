@@ -1192,7 +1192,11 @@ func compileKnownSpells(
 	return known, nil
 }
 
-// compileLanguages builds the language list
+// compileLanguages builds the language list: the race's languages, the
+// chosen languages, then the languages the class's level 1 row grants (the
+// rogue's Thieves' Cant, the druid's Druidic, rpg-project#2003), read from the
+// same rows as the class's proficiencies and kit. A class row's language the
+// character already holds from its race or a pick is not listed again.
 func (d *Draft) compileLanguages(raceData *races.Data) []languages.Language {
 	langs := make([]languages.Language, 0)
 
@@ -1203,6 +1207,17 @@ func (d *Draft) compileLanguages(raceData *races.Data) []languages.Language {
 	for _, choice := range d.choices {
 		if choice.Category == shared.ChoiceLanguages {
 			langs = append(langs, choice.LanguageSelection...)
+		}
+	}
+
+	// Add the class's level 1 row languages, each held once
+	if d.class != "" {
+		for _, grant := range classes.GetGrantsForLevel(d.class, 1) {
+			for _, lang := range grant.Languages {
+				if !slices.Contains(langs, lang) {
+					langs = append(langs, lang)
+				}
+			}
 		}
 	}
 
