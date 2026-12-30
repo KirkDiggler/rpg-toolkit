@@ -6,7 +6,6 @@ package resolution
 import (
 	"encoding/json"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
@@ -31,7 +30,7 @@ func (s *ActivationTestSuite) surgeFighter() *character.Data {
 	s.Require().NoError(err)
 	data.Features = append(data.Features, surgeFeature)
 	data.Resources[resources.ActionSurge] = character.RecoverableResourceData{
-		Current: 1, Maximum: 1, ResetType: coreResources.ResetShortRest,
+		Current: 1, Maximum: 1,
 	}
 
 	return data

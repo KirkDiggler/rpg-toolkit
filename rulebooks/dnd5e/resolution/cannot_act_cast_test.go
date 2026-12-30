@@ -32,7 +32,7 @@ func (s *CastStatusTestSuite) castPriced(app string, cast ...Participant) (*Outp
 				TurnNumber: 1, ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1, MovementRemaining: 30,
 			}
 			p.Character.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-				resources.SpellSlotLevel1: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
+				resources.SpellSlotLevel1: {Current: 2, Maximum: 2},
 			}
 		}
 	}

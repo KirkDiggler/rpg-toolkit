@@ -301,10 +301,10 @@ func (s *LongRestTestSuite) fighter() *character.Data {
 		},
 		EquipmentSlots: character.EquipmentSlots{character.SlotMainHand: "longsword"},
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
-			resources.HitDice:     {Current: 1, Maximum: 4, ResetType: coreResources.ResetLongRest},
-			fighterRestPool:       {Current: 0, Maximum: 2, ResetType: coreResources.ResetShortRest},
-			resources.SecondWind:  {Current: 0, Maximum: 1, ResetType: coreResources.ResetShortRest},
-			resources.ActionSurge: {Current: 0, Maximum: 1, ResetType: coreResources.ResetShortRest},
+			resources.HitDice:     {Current: 1, Maximum: 4},
+			fighterRestPool:       {Current: 0, Maximum: 2},
+			resources.SecondWind:  {Current: 0, Maximum: 1},
+			resources.ActionSurge: {Current: 0, Maximum: 1},
 		},
 		Features: []json.RawMessage{secondWind, actionSurge},
 		Statuses: append(status.FreeReactions(), status.Data{ID: "prone"}),
@@ -323,9 +323,9 @@ func (s *LongRestTestSuite) barbarian() *character.Data {
 		HitPoints: 0, MaxHitPoints: 55,
 		DeathSaveState: &saves.DeathSaveState{Successes: 2, Failures: 1, Dead: true},
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
-			resources.HitDice:     {Current: 0, Maximum: 5, ResetType: coreResources.ResetLongRest},
-			resources.RageCharges: {Current: 0, Maximum: 3, ResetType: coreResources.ResetLongRest},
-			barbarianRestPool:     {Current: 0, Maximum: 2, ResetType: coreResources.ResetShortRest},
+			resources.HitDice:     {Current: 0, Maximum: 5},
+			resources.RageCharges: {Current: 0, Maximum: 3},
+			barbarianRestPool:     {Current: 0, Maximum: 2},
 		},
 		Statuses: []status.Data{
 			{ID: "unarmored_defense", With: map[string]any{"mod": "con_mod", "with_shield": "yes"}},

@@ -144,7 +144,7 @@ func (s *ActivationTestSuite) barbarian(charges int) *character.Data {
 		HitPoints: 15, MaxHitPoints: 15,
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
 			resources.RageCharges: {
-				Current: charges, Maximum: 2, ResetType: coreResources.ResetLongRest,
+				Current: charges, Maximum: 2,
 			},
 		},
 		Features: []json.RawMessage{json.RawMessage(
@@ -175,7 +175,7 @@ func (s *ActivationTestSuite) monk(ki int) *character.Data {
 	data.Name = "Mira"
 	data.ClassID = classes.Monk
 	data.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-		resources.Ki: {Current: ki, Maximum: 2, ResetType: coreResources.ResetShortRest},
+		resources.Ki: {Current: ki, Maximum: 2},
 	}
 	data.Features = []json.RawMessage{stepOfTheWind}
 	return data
@@ -201,7 +201,7 @@ func (s *ActivationTestSuite) fighter(id string, hitPoints, maxHitPoints int) *c
 	data.HitPoints = hitPoints
 	data.MaxHitPoints = maxHitPoints
 	data.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-		resources.SecondWind: {Current: 1, Maximum: 1, ResetType: coreResources.ResetShortRest},
+		resources.SecondWind: {Current: 1, Maximum: 1},
 	}
 	data.Features = []json.RawMessage{secondWind}
 	return data
