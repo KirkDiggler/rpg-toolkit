@@ -140,10 +140,13 @@ func TestARingFitsBothRingSlots(t *testing.T) {
 	assert.Equal(t, SlotDefView{Key: "ring_right", DisplayLabel: "Ring (right)", Accepts: []string{"ring"}}, ev.Slots[4])
 }
 
-// Test 6.
-func TestAWizardWearingTheCloakGetsBothViews(t *testing.T) {
+// Test 6. A non-fighter wears the cloak. The wearer is a rogue, not a
+// wizard: every class holds hit dice from its level 1 row, and the status
+// view's owner catalog has no wizard arm, so a wizard's status view is
+// refused (rpg-project#1963 gap).
+func TestANonFighterWearingTheCloakGetsBothViews(t *testing.T) {
 	cloak := newItem(t, "cloak-1", cloakDescription())
-	c := wearer(t, classes.Wizard, map[InventorySlot]string{SlotCloak: "cloak-1"}, cloak)
+	c := wearer(t, classes.Rogue, map[InventorySlot]string{SlotCloak: "cloak-1"}, cloak)
 
 	ev, resources := viewsOf(t, c)
 	assert.Len(t, customRows(ev), 1)

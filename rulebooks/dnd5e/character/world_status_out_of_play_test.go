@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -38,7 +38,10 @@ func (s *WorldStatusOutOfPlaySuite) SetupTest() {
 // feasted is a character holding Feasted, given in the castle's game, read
 // over game (none when nil), and its maximum hit points before any status.
 func (s *WorldStatusOutOfPlaySuite) feasted(game *status.Game) (*Character, int) {
-	c := packOwner(s.T(), events.NewEventBus())
+	// A rogue, not packOwner's wizard: every class holds hit dice from its
+	// level 1 row, and the status view's owner catalog has no wizard arm,
+	// so a wizard's status view is refused (rpg-project#1963 gap).
+	c := wearer(s.T(), classes.Rogue, nil)
 	base := c.maxHitPoints
 	given, err := s.castle.Give(&status.GiveInput{ID: "feasted", With: map[string]any{status.GiverHole: "cook-1"}})
 	s.Require().NoError(err)

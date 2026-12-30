@@ -200,7 +200,7 @@ func (s *GrantTestSuite) TestGetGrants_Fighter_Level1SecondWind() {
 	secondWind := level1.Features[0]
 	s.Equal(refs.Features.SecondWind().String(), secondWind.Ref,
 		"Fighter should have Second Wind feature")
-	s.NotEmpty(secondWind.Config, "Second Wind should have config")
+	s.Empty(secondWind.Config, "Second Wind's uses are its row's pool, not feature config")
 }
 
 func (s *GrantTestSuite) TestGetGrants_Fighter_NoStatusesAtLevel1() {
@@ -227,8 +227,8 @@ func (s *GrantTestSuite) TestGetGrants_Barbarian_ReturnsGrants() {
 	for _, grant := range grants {
 		levels = append(levels, grant.Level)
 	}
-	s.Equal([]int{1, 2}, levels,
-		"Barbarian grants at level 1 (Rage) and level 2 (Reckless Attack), in order")
+	s.Equal([]int{1, 2, 3, 6, 12, 17, 20}, levels,
+		"Barbarian grants at level 1 (Rage) and level 2 (Reckless Attack), then the rows that say rage again, in order")
 }
 
 func (s *GrantTestSuite) TestGetGrants_Barbarian_Level1Proficiencies() {
