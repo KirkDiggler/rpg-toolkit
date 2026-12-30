@@ -25,15 +25,18 @@ import (
 //	marker            held so a call is on the statuses path; does nothing
 //	fails_if_seen     fails its holder's save when seen is yes
 //	fails_if_unseen   fails its holder's save when seen is no
+//	quick_if_unseen   advantage on its holder's save when seen is no
 //
-// A save with seen left out is one neither can answer, and the courier
-// refuses it ([answerable], law 9).
+// A save with seen left out is one none can answer, and the courier refuses
+// it ([answerable], law 9).
 const seenSite = `{
   "marker": {"again": "stack"},
   "fails_if_seen": {"again": "replace", "effects": [
     {"on": ["save"], "when": [{"seen": ["yes"]}], "do": [{"kind": "auto_fail"}]}]},
   "fails_if_unseen": {"again": "replace", "effects": [
-    {"on": ["save"], "when": [{"seen": ["no"]}], "do": [{"kind": "auto_fail"}]}]}
+    {"on": ["save"], "when": [{"seen": ["no"]}], "do": [{"kind": "auto_fail"}]}]},
+  "quick_if_unseen": {"again": "replace", "effects": [
+    {"on": ["save"], "when": [{"seen": ["no"]}], "do": [{"kind": "mode", "toward": "advantage"}]}]}
 }`
 
 // seenHolds are the two auto-fail statuses, so a save that fails names
@@ -145,76 +148,83 @@ func (s *SaveSeenTestSuite) TestAnOnHitSaveIsSeenFromTheAttacker() {
 	s.True(s.knockedDown(failsIfUnseen), "and not seen no")
 }
 
-func (s *SaveSeenTestSuite) TestASaveWithNoOtherSourceLeavesSeenOut() {
-	// seen is left out of a save that came from no other creature. A held
-	// status that reads it cannot answer such a save, and the courier
-	// refuses the firing rather than read the missing fact as either answer
-	// ([answerable], law 9): the refusal naming "seen is missing" is how the
-	// absence shows. Without such a status the same save resolves.
-	hostRaised := func(held ...status.Data) (*Output, error) {
+// TestASaveWithNoOtherSourceSaysUnseen: a save that came from no other
+// creature says seen no, because there is no creature the saver sees
+// (rpg-project#1988 gap ruling). A host-raised save and a bare roll both
+// name the saver as their source, whatever the host's die names.
+func (s *SaveSeenTestSuite) TestASaveWithNoOtherSourceSaysUnseen() {
+	hostRaised := func(held status.Data) bool {
 		roller := &facesRoller{faces: []int{20}}
 		machine := NewSave(&SaveInput{
 			SaverID: heroID, Ability: abilities.DEX, DC: 10,
 			D20Source: dnd5eEvents.RollSource{Ref: refs.Spells.ViciousMockery(), Name: "Test Save", SourceID: courierClericID},
 			Roller:    roller, Chooser: takeEveryOffer{},
 		})
-		return Resolve(s.ctx, &Input{
-			World: s.placedWorld(), Machine: machine, Game: s.game,
-			Participants: []Participant{s.member(heroID, held...), s.member(allyID), s.member(courierClericID)},
-			Capabilities: encounter.Capabilities{
-				Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-				Sight: s.sight, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
-				Sheets: noSheetsAsked{}, Roller: roller, Actors: Actors,
-			},
-		})
-	}
-	bareRoll := func(held ...status.Data) (*SaveRollOutput, error) {
-		return RollSave(s.ctx, &SaveRollInput{
-			Character: s.member(heroID, held...).Character, Ability: abilities.DEX,
-			Roller: &facesRoller{faces: []int{12}}, Game: s.game,
-		})
-	}
-
-	s.Run("a host-raised save", func() {
-		_, err := hostRaised(failsIfSeen)
-		s.Require().ErrorIs(err, ErrStatusCannotAnswer, "the save names the saver as its source, whatever the host's die names")
-		s.ErrorContains(err, "seen is missing")
-
-		out, err := hostRaised(status.Data{ID: "marker"})
-		s.Require().NoError(err)
+		out := s.resolveSeen(machine, roller, s.member(heroID, held), s.member(allyID), s.member(courierClericID))
 		outcome, ok := out.Outcome.(SaveOutcome)
 		s.Require().True(ok)
-		s.True(outcome.Result.Success, "with nothing reading seen, the save resolves")
+		s.Require().NotNil(outcome.Result)
+		return outcome.Result.Success
+	}
+	s.Run("a host-raised save", func() {
+		s.False(hostRaised(failsIfUnseen), "the save says seen no")
+		s.True(hostRaised(failsIfSeen), "and not seen yes")
 	})
 	s.Run("a bare save roll", func() {
-		_, err := bareRoll(failsIfSeen)
-		s.Require().ErrorIs(err, ErrStatusCannotAnswer, "a bare roll names the saver as its source")
-		s.ErrorContains(err, "seen is missing")
-
-		out, err := bareRoll(status.Data{ID: "marker"})
+		out, err := RollSave(s.ctx, &SaveRollInput{
+			Character: s.member(heroID, status.Data{ID: "quick_if_unseen"}).Character, Ability: abilities.DEX,
+			Roller: &facesRoller{faces: []int{3, 17}}, Game: s.game,
+		})
 		s.Require().NoError(err)
-		s.Equal(12, out.Roll)
+		s.Equal(17, out.Roll, "seen no: advantage keeps the higher of two dice")
 	})
 }
 
-// TestASaveWithNoVisibilityInstalledStillThrows is the courier's save door
-// asked with a context that carries no visibility at all, as a caller
-// that never went through an entry would: the save still throws, the
-// cleric named as its source, and seen is left out because nothing can
-// say.
-func (s *SaveSeenTestSuite) TestASaveWithNoVisibilityInstalledStillThrows() {
+// courierFor is a courier over the hero and the cleric, for asking its
+// save door directly.
+func (s *SaveSeenTestSuite) courierFor() *courier {
 	cast, err := attachAll(s.ctx, newSurface(events.NewEventBus()), &attachAllInput{
 		Game: s.game, Participants: []Participant{s.member(heroID), s.member(courierClericID)}, Roller: &facesRoller{},
 	})
 	s.Require().NoError(err)
-	c := &courier{game: s.game, cast: cast, held: map[string]status.Held{}}
-	test, err := c.saveTest(context.Background(), &doorSave{
+	return &courier{game: s.game, cast: cast, held: map[string]status.Held{}}
+}
+
+// clericSave is the hero's Dexterity save with the cleric as its source.
+func clericSave() *doorSave {
+	return &doorSave{
 		Saver: heroID, Ability: abilities.DEX, DC: 10,
 		Source: dnd5eEvents.RollSource{Ref: refs.Spells.ViciousMockery(), Name: "Test Save", SourceID: courierClericID},
-	})
-	s.Require().NoError(err, "no visibility is no refusal")
+	}
+}
+
+// TestASaveWhoseSightCannotBeAnsweredLeavesSeenOut: the cleric is a real
+// source, and the door installed with no world ([installTruth], as every
+// entry but Resolve installs it) cannot say whether the hero sees it, so
+// seen is left out, as an attack frame leaves Sees unknown
+// ([strikeMachine.attackRollFrame]).
+func (s *SaveSeenTestSuite) TestASaveWhoseSightCannotBeAnsweredLeavesSeenOut() {
+	c := s.courierFor()
+	test, err := c.saveTest(installTruth(s.ctx, nil, c.cast, nil), clericSave())
+	s.Require().NoError(err)
 	s.Equal(status.Save, test.Event.Subject)
 	s.Equal(generic.Value(abilities.DEX), test.Event.Facts[status.FacetAbility])
 	_, said := test.Event.Facts[status.FacetSeen]
 	s.False(said, "nothing can say whether the hero sees the cleric")
+}
+
+// TestASaveWithNoVisibilityInstalledIsABrokenWorld: every entry installs a
+// visibility ([installTruth]), so a save from a real source asked with none
+// is refused as the attack frame and the reactor's sight refuse it
+// ([ErrBadWorld]). A save from no other creature needs no sight and says no.
+func (s *SaveSeenTestSuite) TestASaveWithNoVisibilityInstalledIsABrokenWorld() {
+	c := s.courierFor()
+	_, err := c.saveTest(context.Background(), clericSave())
+	s.Require().ErrorIs(err, ErrBadWorld)
+
+	own := clericSave()
+	own.Source.SourceID = heroID
+	test, err := c.saveTest(context.Background(), own)
+	s.Require().NoError(err)
+	s.Equal(status.No, test.Event.Facts[status.FacetSeen])
 }

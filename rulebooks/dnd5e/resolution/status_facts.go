@@ -531,23 +531,26 @@ type statusSaveInput struct {
 	SaverID string
 	Ability abilities.Ability
 	Cast    *Participants
-	// Seen is whether the saver can see the creature the save came from;
-	// unknown when the save came from no other creature or nothing can say.
+	// Seen is whether the saver can see the creature the save came from:
+	// no when there is no such creature; unknown when sight cannot say.
 	Seen contributions.Fact[bool]
 }
 
 // statusSaveEvent is a saving throw as its saver hears it: [status.Save], with
 // the saver as holder.
 //
-// Facts: ability, the save's ability; seen, yes when the saver can see the
+// Facts: ability, the save's ability; seen, whether the saver sees the
 // creature the save came from (a spell's caster, an attacker's on-hit save,
-// the giver of a status that asks a save) and no when it cannot. Seen is left
-// out when the save came from no other creature (a host-raised save, a bare
-// save roll, a status whose giver is unknown) or when nothing can say. A
-// status whose When reads it then answers Depends, and the courier refuses
-// the firing ([answerable], law 9) rather than read it as yes or no. A save
-// from a thing that is not a creature (a trap, a place with no maker) is one
-// it cannot say.
+// the giver of a status that asks a save). It is yes when the saver can see
+// that creature and no when it cannot. It is also no when the save came from
+// no other creature (a host-raised save, a bare save roll, a status whose
+// giver is unknown): with no such creature there is none the saver sees, so
+// a status that wants a seen source does not apply. A trap or a place is
+// not a creature, so a save from one says no, and a status that would read
+// "an effect you can see" off it cannot (rpg-project#1988 G1). Seen is left
+// out when there is a creature and the sight cannot say (a source off the
+// map, a call with no world). A status whose When reads it then answers
+// Depends and the courier refuses the firing ([answerable], law 9).
 //
 // Numbers: the saver's own ([statusHolderNumbers]).
 //
