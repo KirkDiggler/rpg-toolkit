@@ -206,10 +206,9 @@ func getFighterGrants() []Grant {
 			},
 		},
 		{
-			// Action Surge, the first grant in this repository above level 1.
-			// The feature itself is already built, routed by the factory and
-			// the loader, and carries its own once-per-short-rest resource;
-			// this row is the whole of what level 2 adds.
+			// Action Surge. The feature itself is already built, routed by the
+			// factory and the loader, and carries its own once-per-short-rest
+			// resource; this row is the whole of what level 2 adds.
 			Level: 2,
 			Features: []FeatureRef{
 				{
@@ -252,6 +251,15 @@ func getBarbarianGrants() []Grant {
 				{ID: refs.Statuses.UnarmoredDefense().ID, With: map[string]any{"mod": "con_mod", "with_shield": "yes"}},
 			},
 		},
+		{
+			// Reckless Attack takes no config: it costs nothing, and using it
+			// gives the reckless_attack status. The row grants the feature,
+			// never the status.
+			Level: 2,
+			Features: []FeatureRef{
+				{Ref: refs.Features.RecklessAttack().String()},
+			},
+		},
 	}
 }
 
@@ -282,9 +290,15 @@ func getMonkGrants() []Grant {
 		},
 		{
 			// Ki: as many points as the monk's level, filled by a short rest
-			// (and so by a long one). Flurry of Blows, Patient Defense and Step
-			// of the Wind spend it by key from features/; no row grants them.
+			// (and so by a long one). Flurry of Blows and Step of the Wind come
+			// with it and each spends one ki by key; they take no config.
+			// Patient Defense has no row yet: using it spends ki and gives
+			// nothing, no dodging (rpg-project#1970).
 			Level: 2,
+			Features: []FeatureRef{
+				{Ref: refs.Features.FlurryOfBlows().String()},
+				{Ref: refs.Features.StepOfTheWind().String()},
+			},
 			Pools: []PoolRef{{
 				Key:       "ki",
 				Size:      PoolSize{ClassLevel: true},
