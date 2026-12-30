@@ -377,10 +377,11 @@ type concentrationEndedPayload struct {
 // special case.
 //
 // noticeDown runs exactly once after all transaction beats, never between
-// them, so a damaged member who drops is noticed once for the whole cast. A
-// noticeDown error leaves the complete transaction appended in memory and
-// returns no output; doc.go's caller rule applies: discard the encounter
-// unsaved.
+// them, so a damaged member who drops is noticed once for the whole cast.
+// Before the world advances, refresh current witnesses of changed standing
+// and merge their intel deltas with noticeDown's. An error in either step
+// leaves the transaction appended in memory and returns no output; discard
+// the encounter unsaved.
 //
 // Errors: ErrNilInput, ErrClosed, ErrNoMember (empty actor, listed target,
 // saver or result target), ErrNotMember (unknown actor, listed target, saver
@@ -391,8 +392,8 @@ type concentrationEndedPayload struct {
 // whose Total does not equal the requested amount, a push on a member the cast
 // did not target), ErrNoCause (pushes under a spell ref that does not parse),
 // ErrTurnPaused (pushes while a walk is held), an append error, anything
-// [Encounter.Direct] returns for a push, or anything the Standing capability
-// returns from noticeDown.
+// [Encounter.Direct] returns for a push, a noticeDown error, or an error
+// refreshing observed standing.
 //
 // # A push walks inside the landing
 //
