@@ -18,6 +18,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -764,10 +765,11 @@ func (s *AdvanceTestSuite) monkAtTwo() (*Character, *AdvanceOutput) {
 	return char, out
 }
 
-// monkKiFeatures are the two features the monk's level-2 row grants.
+// monkKiFeatures are the three features the monk's level-2 row grants.
 func monkKiFeatures() []string {
 	return []string{
 		refs.Features.FlurryOfBlows().ID,
+		refs.Features.PatientDefense().ID,
 		refs.Features.StepOfTheWind().ID,
 	}
 }
@@ -791,12 +793,10 @@ func (s *AdvanceTestSuite) TestAMonkTakesLevelTwoAndGainsItsKiFeatures() {
 		gained = append(gained, feature.ID)
 	}
 	s.ElementsMatch(monkKiFeatures(), gained,
-		"the monk's level-2 row brings exactly its two ki features")
+		"the monk's level-2 row brings exactly its three ki features")
 	for _, id := range monkKiFeatures() {
 		s.True(s.hasFeature(char, id), "the monk holds %s", id)
 	}
-	s.False(s.hasFeature(char, refs.Features.PatientDefense().ID),
-		"Patient Defense has no row while using it gives nothing")
 
 	ki := char.GetResource(resources.Ki)
 	s.Require().NotNil(ki, "Ki arrives at monk level 2 from the level-2 class row")
@@ -844,6 +844,27 @@ func (s *AdvanceTestSuite) TestALevelTwoMonkSpendsKiOnStepOfTheWindAndDisengages
 	s.Require().NotNil(out.Gives.Status)
 	s.Equal(refs.Statuses.Disengaging().ID, out.Gives.Status.ID,
 		"using it gives the disengaging status")
+}
+
+func (s *AdvanceTestSuite) TestALevelTwoMonkUsesPatientDefenseAndIsGivenDodging() {
+	char, _ := s.monkAtTwo()
+	_, err := char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+	s.Require().Equal(1, char.actionEconomy.BonusActionsRemaining)
+
+	out, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.PatientDefense()})
+	s.Require().NoError(err)
+	s.Require().True(out.Success, "the held Patient Defense activates: %s", out.Error)
+	current, _, _ := char.ResourceStatus(resources.Ki)
+	s.Equal(1, current, "one ki is spent: 2 to 1")
+	s.Equal(0, char.actionEconomy.BonusActionsRemaining, "the bonus action is spent")
+	s.Require().NotNil(out.Gives, "using it gives a status")
+	s.Require().NotNil(out.Gives.Status)
+	s.Equal("dodging", out.Gives.Status.ID, "using it gives the dodging status")
+	s.Equal(combatActions.EffectSelf, out.Gives.To, "to the monk herself")
+	for _, held := range char.Statuses() {
+		s.NotEqual("dodging", held.ID, "the feature returns the giving; the holder applies it")
+	}
 }
 
 func (s *AdvanceTestSuite) TestALevelTwoMonksKiFeaturesSurviveSaveAndLoad() {

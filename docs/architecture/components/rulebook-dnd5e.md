@@ -263,7 +263,8 @@ to a chain. See [Statuses](rulebook-dnd5e-status-effects.md).
 
 An ability or feature whose use gives a status returns the giving as a
 value: `combatabilities.GivingAbility.ActivateGiving` (Dodge, Disengage,
-Help, Hide) and `features.StepOfTheWind.ActivateGiving` return an
+Help, Hide) and `features.GivingFeature.ActivateGiving` (Reckless Attack,
+Patient Defense, Step of the Wind, Bardic Inspiration) return an
 `*actions.EffectProfile` naming the status (`disengaging`, `dodging`, ...),
 and whoever holds statuses gives it. Rage is used from its description:
 `Rage.Activate` refuses, and the resolver builds the status from

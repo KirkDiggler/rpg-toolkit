@@ -377,7 +377,8 @@ func (s *GrantTestSuite) TestGetGrants_Monk_NoFeaturesAtLevel1() {
 	s.Require().NotNil(grants)
 	level1 := s.grantAtLevel(grants, 1)
 
-	// Ki, Flurry of Blows and Step of the Wind come at level 2, not level 1
+	// Ki, Flurry of Blows, Patient Defense and Step of the Wind come at
+	// level 2, not level 1
 	s.Empty(level1.Features,
 		"Monk should have no features at level 1 (Ki comes at level 2)")
 }
@@ -409,7 +410,7 @@ func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_FighterTwoIsActionSurgeAlone
 	s.Empty(gained[0].Equipment)
 }
 
-func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_MonkTwoIsKiAndItsTwoFeatures() {
+func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_MonkTwoIsKiAndItsThreeFeatures() {
 	gained := GetGrantsGainedAtLevel(Monk, 2)
 
 	s.Require().Len(gained, 1, "exactly one grant belongs to level 2")
@@ -421,8 +422,9 @@ func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_MonkTwoIsKiAndItsTwoFeatures
 	}
 	s.ElementsMatch([]string{
 		refs.Features.FlurryOfBlows().String(),
+		refs.Features.PatientDefense().String(),
 		refs.Features.StepOfTheWind().String(),
-	}, refsGained, "level 2 adds Flurry of Blows and Step of the Wind and no other: Patient Defense has no row while using it gives nothing")
+	}, refsGained, "level 2 adds the three ki features and no other")
 	s.Require().Len(gained[0].Pools, 1, "and the ki pool they spend")
 	s.Equal("ki", string(gained[0].Pools[0].Key))
 	s.Empty(gained[0].Statuses)

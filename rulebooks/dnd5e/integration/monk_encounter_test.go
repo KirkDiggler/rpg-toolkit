@@ -275,10 +275,10 @@ func (s *MonkEncounterSuite) TestFlurryOfBlows_BanksTwoStrikes() {
 	})
 }
 
-func (s *MonkEncounterSuite) TestPatientDefense_PublishesDodgeEvent() {
-	s.Run("Patient Defense consumes 1 Ki and publishes dodge event", func() {
+func (s *MonkEncounterSuite) TestPatientDefense_GivesDodging() {
+	s.Run("Patient Defense consumes 1 Ki and gives dodging", func() {
 		s.T().Log("╔══════════════════════════════════════════════════════════════════╗")
-		s.T().Log("║  MONK PATIENT DEFENSE: Ki + Dodge Event                         ║")
+		s.T().Log("║  MONK PATIENT DEFENSE: Ki + Dodging                             ║")
 		s.T().Log("╚══════════════════════════════════════════════════════════════════╝")
 		s.T().Log("")
 
@@ -297,21 +297,13 @@ func (s *MonkEncounterSuite) TestPatientDefense_PublishesDodgeEvent() {
 		// Get the Patient Defense feature
 		patientDefense := s.monk.GetFeature("patient_defense")
 		s.Require().NotNil(patientDefense, "Monk should have Patient Defense feature loaded from Data")
-
-		// Subscribe to the event to verify it fires
-		var receivedEvent *dnd5eEvents.PatientDefenseActivatedEvent
-		topic := dnd5eEvents.PatientDefenseActivatedTopic.On(s.bus)
-		_, err := topic.Subscribe(s.ctx, func(_ context.Context, event dnd5eEvents.PatientDefenseActivatedEvent) error {
-			receivedEvent = &event
-			return nil
-		})
-		s.Require().NoError(err)
+		giving, ok := patientDefense.(features.GivingFeature)
+		s.Require().True(ok, "Patient Defense's use gives a status")
 
 		s.T().Log("→ Shadow uses Patient Defense!")
 		s.T().Log("  [Bonus Action] Spend 1 Ki")
 
-		// Activate Patient Defense
-		err = patientDefense.Activate(s.ctx, s.monk, features.FeatureInput{
+		gives, err := giving.ActivateGiving(s.ctx, s.monk, features.FeatureInput{
 			Bus: s.bus,
 		})
 		s.Require().NoError(err)
@@ -320,20 +312,20 @@ func (s *MonkEncounterSuite) TestPatientDefense_PublishesDodgeEvent() {
 		s.Equal(1, ki.Current(), "Should consume 1 Ki point")
 		s.T().Logf("  Ki remaining: %d/2", ki.Current())
 
-		// Verify the event was published with correct data
-		s.Require().NotNil(receivedEvent, "PatientDefenseActivatedEvent should have been published")
-		s.Equal(s.monk.GetID(), receivedEvent.CharacterID)
-		s.Equal(refs.Features.PatientDefense().ID, receivedEvent.Source)
+		// Verify the giving: dodging, to the monk herself
+		s.Require().NotNil(gives)
+		s.Require().NotNil(gives.Status)
+		s.Equal("dodging", gives.Status.ID)
 
 		s.T().Log("")
-		s.T().Logf("  Event received: CharacterID=%s, Source=%s", receivedEvent.CharacterID, receivedEvent.Source)
+		s.T().Logf("  Gives: %s", gives.Status.ID)
 		s.T().Log("")
 		s.T().Log("  Patient Defense:")
 		s.T().Log("    Cost: 1 Ki point")
 		s.T().Log("    Effect: Dodge action as bonus action")
 		s.T().Log("    Dodge: Attack rolls against you have disadvantage")
 		s.T().Log("")
-		s.T().Log("✓ Patient Defense consumes Ki AND publishes dodge event")
+		s.T().Log("✓ Patient Defense consumes Ki AND gives dodging")
 	})
 }
 

@@ -10,14 +10,15 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
 
 // PatientDefense represents the monk's Patient Defense feature.
 // It implements core.Action[FeatureInput] for activation.
-// When activated, consumes 1 Ki point and allows the monk to take the Dodge action as a bonus action.
+// Used, it spends 1 Ki point and the bonus action and gives its user the
+// dodging status ([PatientDefense.ActivateGiving]).
 type PatientDefense struct {
 	id          string
 	name        string
@@ -46,11 +47,10 @@ func (p *PatientDefense) Status(in *StatusInput) (*StatusOutput, error) {
 // Name returns the display name for the Patient Defense feature.
 func (p *PatientDefense) Name() string { return p.name }
 
-// Description returns "" on purpose. Patient Defense spends ki without
-// delivering the Dodge it promises (toolkit#1986), so the card shows missing
-// information rather than a benefit the code does not deliver. The prose lands
-// with that repair.
-func (p *PatientDefense) Description() string { return "" }
+// Description returns the player-facing text for Patient Defense.
+func (p *PatientDefense) Description() string {
+	return "Spend 1 ki point to Dodge as a bonus action: until your next turn, attacks against you have disadvantage and you have advantage on Dexterity saving throws."
+}
 
 // GetID implements core.Entity
 func (p *PatientDefense) GetID() string {
@@ -78,38 +78,30 @@ func (p *PatientDefense) CanActivate(_ context.Context, owner core.Entity, _ Fea
 	return nil
 }
 
-// Activate implements core.Action[FeatureInput]
+// Activate is [PatientDefense.ActivateGiving] with the giving dropped.
 func (p *PatientDefense) Activate(ctx context.Context, owner core.Entity, input FeatureInput) error {
-	// Check if we can activate
+	_, err := p.ActivateGiving(ctx, owner, input)
+	return err
+}
+
+// ActivateGiving spends 1 Ki point and returns the dodging status giving
+// ([PatientDefense.StatusGiven]) for whoever holds statuses to give. It
+// publishes nothing and gives the status to no one itself. A monk with no Ki,
+// or an owner that cannot spend resources, is refused.
+func (p *PatientDefense) ActivateGiving(ctx context.Context, owner core.Entity, input FeatureInput) (*actions.EffectProfile, error) {
 	if err := p.CanActivate(ctx, owner, input); err != nil {
-		return err
+		return nil, err
 	}
 
-	// Cast owner to ResourceAccessor to consume Ki
 	accessor, ok := owner.(coreResources.ResourceAccessor)
 	if !ok {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, "owner does not implement ResourceAccessor")
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "owner does not implement ResourceAccessor")
 	}
-
-	// Consume 1 Ki point
 	if err := accessor.UseResource(resources.Ki, 1); err != nil {
-		return rpgerr.Wrapf(err, "failed to use ki for patient defense")
+		return nil, rpgerr.Wrapf(err, "failed to use ki for patient defense")
 	}
 
-	// Publish event granting Dodge effect (attackers have disadvantage)
-	// The game server is responsible for applying and tracking the Dodge condition
-	if input.Bus != nil {
-		topic := dnd5eEvents.PatientDefenseActivatedTopic.On(input.Bus)
-		err := topic.Publish(ctx, dnd5eEvents.PatientDefenseActivatedEvent{
-			CharacterID: owner.GetID(),
-			Source:      refs.Features.PatientDefense().ID,
-		})
-		if err != nil {
-			return rpgerr.Wrapf(err, "failed to publish patient defense event")
-		}
-	}
-
-	return nil
+	return given(p), nil
 }
 
 // loadJSON loads Patient Defense state from JSON

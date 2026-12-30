@@ -15,7 +15,6 @@ import (
 // their benefit, so their card shows missing information rather than prose the
 // code does not honour. Each entry names the defect that lifts it.
 var undescribedFeatures = map[string]string{
-	refs.Features.PatientDefense().ID:  "toolkit#1986",
 	refs.Features.DeflectMissiles().ID: "toolkit#1992",
 }
 

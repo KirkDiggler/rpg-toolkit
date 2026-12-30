@@ -290,13 +290,13 @@ func getMonkGrants() []Grant {
 		},
 		{
 			// Ki: as many points as the monk's level, filled by a short rest
-			// (and so by a long one). Flurry of Blows and Step of the Wind come
-			// with it and each spends one ki by key; they take no config.
-			// Patient Defense has no row yet: using it spends ki and gives
-			// nothing, no dodging (rpg-project#1970).
+			// (and so by a long one). Flurry of Blows, Patient Defense and Step
+			// of the Wind come with it and each spends one ki by key; they take
+			// no config.
 			Level: 2,
 			Features: []FeatureRef{
 				{Ref: refs.Features.FlurryOfBlows().String()},
+				{Ref: refs.Features.PatientDefense().String()},
 				{Ref: refs.Features.StepOfTheWind().String()},
 			},
 			Pools: []PoolRef{{
