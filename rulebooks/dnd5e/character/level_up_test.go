@@ -13,11 +13,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -433,7 +433,7 @@ func (s *LevelUpSuite) TestABardTakesLevelTwoAndKnowsTheSpellItChose() {
 	char := s.bard()
 	startKnown := knownSpellIDs(char)
 	s.Require().NotEmpty(startKnown)
-	s.Require().Equal(2, char.GetResource(resources.SpellSlotLevel1).Maximum())
+	s.Require().Equal(2, heldPool(char, resources.SpellSlotLevel1).Max)
 
 	out, err := char.Advance(s.ctx, &AdvanceInput{
 		ClassID:        classes.Bard,
@@ -453,7 +453,7 @@ func (s *LevelUpSuite) TestABardTakesLevelTwoAndKnowsTheSpellItChose() {
 		"what was chosen at creation, and the one chosen at level 2")
 
 	// The slots the table gives a level-2 bard, applied without asking.
-	s.Equal(3, char.GetResource(resources.SpellSlotLevel1).Maximum())
+	s.Equal(3, heldPool(char, resources.SpellSlotLevel1).Max)
 
 	// The record holds both levels and the second one holds its input.
 	record := char.Levels()
@@ -747,7 +747,7 @@ func (s *LevelUpSuite) TestTheMartialClassesTakeLevelTwoWithNoQuestion() {
 
 func (s *LevelUpSuite) TestAClericTakesLevelTwoWithAnotherPreparationAndGainsASlot() {
 	char := s.cleric()
-	s.Require().Equal(2, char.GetResource(resources.SpellSlotLevel1).Maximum())
+	s.Require().Equal(2, heldPool(char, resources.SpellSlotLevel1).Max)
 	s.Equal(1, char.NextLevelRequirements().Spellbook.Count)
 	s.NotContains(char.NextLevelRequirements().Spellbook.Options, spells.Bless)
 
@@ -758,7 +758,7 @@ func (s *LevelUpSuite) TestAClericTakesLevelTwoWithAnotherPreparationAndGainsASl
 	})
 	s.Require().NoError(err)
 
-	s.Equal(3, char.GetResource(resources.SpellSlotLevel1).Maximum())
+	s.Equal(3, heldPool(char, resources.SpellSlotLevel1).Max)
 	slots, ok := resourceChange(out, resources.SpellSlotLevel1)
 	s.Require().True(ok)
 	s.Equal(2, slots.From)
@@ -770,9 +770,9 @@ func (s *LevelUpSuite) TestAClericTakesLevelTwoWithAnotherPreparationAndGainsASl
 func (s *LevelUpSuite) TestAWizardHasTheSlotPoolItNeverHad() {
 	char := s.wizard()
 
-	pool := char.GetResource(resources.SpellSlotLevel1)
+	pool := heldPool(char, resources.SpellSlotLevel1)
 	s.Require().NotNil(pool, "a level-1 wizard has two 1st-level slots")
-	s.Equal(2, pool.Maximum())
+	s.Equal(2, pool.Max)
 }
 
 func (s *LevelUpSuite) TestAWizardAddsTwoSpellsToItsSpellbookAtLevelTwo() {
@@ -819,7 +819,7 @@ func (s *LevelUpSuite) TestSlotsFollowTheClassLevelNotTheCharacterLevel() {
 		levels:        levels,
 		experience:    ExperienceThresholdForLevel(MaxCharacterLevel),
 		abilityScores: shared.AbilityScores{abilities.CON: 10, abilities.CHA: 10},
-		resources:     make(map[coreResources.ResourceKey]*combat.RecoverableResource),
+		resources:     pools.Pool{},
 	}
 	s.Require().Equal(4, char.GetLevel())
 	s.Require().Equal(1, char.ClassLevel(classes.Bard))
@@ -833,9 +833,9 @@ func (s *LevelUpSuite) TestSlotsFollowTheClassLevelNotTheCharacterLevel() {
 	s.Equal(5, out.Gained.CharacterLevel)
 	s.Equal(2, out.Gained.ClassLevel)
 
-	s.Equal(3, char.GetResource(resources.SpellSlotLevel1).Maximum(),
+	s.Equal(3, heldPool(char, resources.SpellSlotLevel1).Max,
 		"three 1st-level slots is BARD level 2; character level 5 would be four")
-	s.Zero(char.GetResource(resources.SpellSlotLevel2).Maximum(),
+	s.Zero(heldPool(char, resources.SpellSlotLevel2).Max,
 		"a level-5 caster has 2nd-level slots and a bard 2 does not")
 
 	// Hit dice are the other half of the same rule: they count every level,
@@ -868,7 +868,7 @@ func (s *LevelUpSuite) TestALevelWithNoContentToAnswerItIsRefused() {
 		levels:        []LevelEntry{{Level: 1, ClassID: classes.Ranger, HitPointMethod: HitPointMethodMax}},
 		experience:    ExperienceThresholdForLevel(2),
 		abilityScores: shared.AbilityScores{abilities.CON: 10},
-		resources:     make(map[coreResources.ResourceKey]*combat.RecoverableResource),
+		resources:     pools.Pool{},
 	}
 
 	out, err := char.Advance(s.ctx, &AdvanceInput{

@@ -90,7 +90,10 @@ func (s *FeaturesGiveStatusesSuite) TestRecklessAttackGivesItsStatus() {
 }
 
 func (s *FeaturesGiveStatusesSuite) TestStepOfTheWindDisengageGivesDisengaging() {
-	effect := (&StepOfTheWind{}).StatusGiven()
+	options, err := (&StepOfTheWind{}).Options(nil)
+	s.Require().NoError(err)
+	s.Require().NotEmpty(options)
+	effect := *options[0].Definition.Effect
 	s.Equal(actions.EffectSelf, effect.To)
 	s.Equal("disengaging", s.give(effect).ID)
 }

@@ -12,11 +12,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -848,9 +848,10 @@ func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
 //
 // Every class pool comes from a row ([classes.GetPoolsForLevel]): rage,
 // Second Wind, Action Surge, Bardic Inspiration, ki and hit dice. Each is
-// replaced by the freshly built one, full at its new size, its rule asked
-// with the new class level, the new character level and the character's
-// ability modifiers: a level is taken at a long rest, never inside an
+// replaced by the freshly built one (buildClassResources), full at its new
+// size, its size resolved from the named numbers at the new class level,
+// the new character level and the character's ability modifiers, its refill
+// lines the row's: a level is taken at a long rest, never inside an
 // encounter, so the pool meets its new size full. A row's pool whose size
 // now answers zero (rage at barbarian 20) is removed, and reported as a
 // maximum moved to zero.
@@ -863,7 +864,7 @@ func (c *Character) resizeClassResources(
 	classID classes.Class, classLevel, characterLevel int,
 ) []ResourceChange {
 	if c.resources == nil {
-		c.resources = make(map[coreResources.ResourceKey]*combat.RecoverableResource)
+		c.resources = pools.Pool{}
 	}
 
 	changes := make([]ResourceChange, 0)
@@ -875,44 +876,41 @@ func (c *Character) resizeClassResources(
 		if _, held := built[pool.Key]; held {
 			continue
 		}
-		if existing, had := c.resources[pool.Key]; had {
-			delete(c.resources, pool.Key)
-			changes = append(changes, ResourceChange{Key: pool.Key, From: existing.Maximum(), To: 0})
+		if existing, had := c.resources[string(pool.Key)]; had {
+			delete(c.resources, string(pool.Key))
+			changes = append(changes, ResourceChange{Key: pool.Key, From: existing.Max, To: 0})
 		}
 	}
 
 	for key, resized := range built {
-		existing, had := c.resources[key]
+		existing, had := c.resources[string(key)]
 		if !had {
-			c.resources[key] = resized
-			changes = append(changes, ResourceChange{Key: key, From: 0, To: resized.Maximum()})
+			c.resources[string(key)] = resized
+			changes = append(changes, ResourceChange{Key: key, From: 0, To: resized.Max})
 			continue
 		}
 
 		if fromRow[key] {
-			c.resources[key] = resized
-			if resized.Maximum() != existing.Maximum() {
+			c.resources[string(key)] = resized
+			if resized.Max != existing.Max {
 				changes = append(changes, ResourceChange{
-					Key: key, From: existing.Maximum(), To: resized.Maximum(),
+					Key: key, From: existing.Max, To: resized.Max,
 				})
 			}
 			continue
 		}
 
-		gain := resized.Maximum() - existing.Maximum()
+		gain := resized.Max - existing.Max
 		if gain <= 0 {
 			// Not a level this pool grows on. Leave the character's own pool
 			// alone rather than replacing it with a fresh full one.
 			continue
 		}
 
-		current := existing.Current() + gain
-		if spend := resized.Maximum() - current; spend > 0 {
-			_ = resized.Use(spend)
-		}
-		c.resources[key] = resized
+		resized.Have = min(existing.Have+gain, resized.Max)
+		c.resources[string(key)] = resized
 		changes = append(changes, ResourceChange{
-			Key: key, From: existing.Maximum(), To: resized.Maximum(),
+			Key: key, From: existing.Max, To: resized.Max,
 		})
 	}
 

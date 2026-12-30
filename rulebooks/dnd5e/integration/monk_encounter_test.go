@@ -17,7 +17,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
-	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -174,9 +173,8 @@ func (s *MonkEncounterSuite) createLevel2Monk() *character.Character {
 		},
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
 			resources.Ki: {
-				Current:   2,
-				Maximum:   2,
-				ResetType: coreResources.ResetShortRest,
+				Current: 2,
+				Maximum: 2,
 			},
 		},
 		Features: []json.RawMessage{
@@ -259,7 +257,7 @@ func (s *MonkEncounterSuite) TestFlurryOfBlows_BanksTwoStrikes() {
 		_, err := s.monk.StartTurn(s.ctx, &character.StartTurnInput{TurnNumber: 1, Speed: 30})
 		s.Require().NoError(err)
 
-		ki := s.monk.GetResource(resources.Ki)
+		ki := kiOf{s.monk}
 		s.Require().NotNil(ki)
 		s.Require().Equal(2, ki.Current())
 		s.Zero(s.monk.CapacityLeft(combat.CapacityFlurryStrike))
@@ -288,7 +286,7 @@ func (s *MonkEncounterSuite) TestPatientDefense_GivesDodging() {
 		s.bus = events.NewEventBus()
 		s.monk = s.createLevel2Monk()
 
-		ki := s.monk.GetResource(resources.Ki)
+		ki := kiOf{s.monk}
 		s.Require().Equal(2, ki.Current())
 		s.T().Logf("  Monk: %s (Level 2)", s.monk.GetName())
 		s.T().Logf("  Initial Ki: %d/2", ki.Current())
@@ -329,10 +327,10 @@ func (s *MonkEncounterSuite) TestPatientDefense_GivesDodging() {
 	})
 }
 
-func (s *MonkEncounterSuite) TestStepOfTheWind_PublishesDashEvent() {
-	s.Run("Step of the Wind with dash action publishes correct event", func() {
+func (s *MonkEncounterSuite) TestStepOfTheWind_DisengageIsPaidAtTheGate() {
+	s.Run("Step of the Wind's Disengage option costs 1 Ki and a bonus action and gives disengaging", func() {
 		s.T().Log("╔══════════════════════════════════════════════════════════════════╗")
-		s.T().Log("║  MONK STEP OF THE WIND: Ki + Dash Event                         ║")
+		s.T().Log("║  MONK STEP OF THE WIND: the Disengage option                    ║")
 		s.T().Log("╚══════════════════════════════════════════════════════════════════╝")
 		s.T().Log("")
 
@@ -341,107 +339,26 @@ func (s *MonkEncounterSuite) TestStepOfTheWind_PublishesDashEvent() {
 		// monk set up above is still subscribed to this one.
 		s.bus = events.NewEventBus()
 		s.monk = s.createLevel2Monk()
-
-		ki := s.monk.GetResource(resources.Ki)
-		s.Require().Equal(2, ki.Current())
-		s.T().Logf("  Monk: %s (Level 2)", s.monk.GetName())
-		s.T().Logf("  Initial Ki: %d/2", ki.Current())
-		s.T().Log("")
-
-		// Get the Step of the Wind feature
-		stepOfWind := s.monk.GetFeature("step_of_the_wind")
-		s.Require().NotNil(stepOfWind, "Monk should have Step of the Wind feature loaded from Data")
-
-		// Subscribe to the event
-		var receivedEvent *dnd5eEvents.StepOfTheWindActivatedEvent
-		topic := dnd5eEvents.StepOfTheWindActivatedTopic.On(s.bus)
-		_, err := topic.Subscribe(s.ctx, func(_ context.Context, event dnd5eEvents.StepOfTheWindActivatedEvent) error {
-			receivedEvent = &event
-			return nil
-		})
+		_, err := s.monk.StartTurn(s.ctx, &character.StartTurnInput{TurnNumber: 1, Speed: 30})
 		s.Require().NoError(err)
 
-		s.T().Log("→ Shadow uses Step of the Wind (Dash)!")
-		s.T().Log("  [Bonus Action] Spend 1 Ki")
-
-		// Activate Step of the Wind with "dash"
-		err = stepOfWind.Activate(s.ctx, s.monk, features.FeatureInput{
-			Bus:    s.bus,
-			Action: "dash",
-		})
-		s.Require().NoError(err)
-
-		// Verify Ki was consumed
-		s.Equal(1, ki.Current(), "Should consume 1 Ki point")
-
-		// Verify the event was published with correct action
-		s.Require().NotNil(receivedEvent, "StepOfTheWindActivatedEvent should have been published")
-		s.Equal(s.monk.GetID(), receivedEvent.CharacterID)
-		s.Equal("dash", receivedEvent.Action)
-		s.Equal(refs.Features.StepOfTheWind().ID, receivedEvent.Source)
-
-		s.T().Log("")
-		s.T().Logf("  Event received: CharacterID=%s, Action=%s", receivedEvent.CharacterID, receivedEvent.Action)
-		s.T().Log("")
-		s.T().Log("  Step of the Wind (Dash):")
-		s.T().Log("    Cost: 1 Ki point")
-		s.T().Log("    Effect: Dash as bonus action + double jump distance")
-		s.T().Log("")
-		s.T().Log("✓ Step of the Wind (Dash) consumes Ki AND publishes correct event")
-	})
-}
-
-func (s *MonkEncounterSuite) TestStepOfTheWind_PublishesDisengageEvent() {
-	s.Run("Step of the Wind with disengage action publishes correct event", func() {
-		s.T().Log("╔══════════════════════════════════════════════════════════════════╗")
-		s.T().Log("║  MONK STEP OF THE WIND: Ki + Disengage Event                    ║")
-		s.T().Log("╚══════════════════════════════════════════════════════════════════╝")
-		s.T().Log("")
-
-		// Override with level 2 monk
-		// A level 2 monk of the same id needs a bus of its own: the level 1
-		// monk set up above is still subscribed to this one.
-		s.bus = events.NewEventBus()
-		s.monk = s.createLevel2Monk()
-
-		ki := s.monk.GetResource(resources.Ki)
+		ki := kiOf{s.monk}
 		s.Require().Equal(2, ki.Current())
 
-		// Get the Step of the Wind feature
-		stepOfWind := s.monk.GetFeature("step_of_the_wind")
-		s.Require().NotNil(stepOfWind)
-
-		// Subscribe to the event
-		var receivedEvent *dnd5eEvents.StepOfTheWindActivatedEvent
-		topic := dnd5eEvents.StepOfTheWindActivatedTopic.On(s.bus)
-		_, err := topic.Subscribe(s.ctx, func(_ context.Context, event dnd5eEvents.StepOfTheWindActivatedEvent) error {
-			receivedEvent = &event
-			return nil
+		s.T().Log("→ Shadow uses Step of the Wind: Disengage!")
+		out, err := s.monk.AbilityOptionDefinition(&character.AbilityOptionInput{
+			Ref: *refs.Features.StepOfTheWind(), Option: "disengage",
 		})
 		s.Require().NoError(err)
+		s.Require().NoError(combat.Pay(s.monk, out.Definition.Cost))
 
-		s.T().Log("→ Shadow uses Step of the Wind (Disengage)!")
-
-		// Activate Step of the Wind with "disengage"
-		err = stepOfWind.Activate(s.ctx, s.monk, features.FeatureInput{
-			Bus:    s.bus,
-			Action: "disengage",
-		})
-		s.Require().NoError(err)
-
-		// Verify Ki was consumed
 		s.Equal(1, ki.Current(), "Should consume 1 Ki point")
-
-		// Verify event
-		s.Require().NotNil(receivedEvent)
-		s.Equal(s.monk.GetID(), receivedEvent.CharacterID)
-		s.Equal("disengage", receivedEvent.Action)
-		s.Equal(refs.Features.StepOfTheWind().ID, receivedEvent.Source)
+		gives, onUser := out.Definition.StatusOnUser()
+		s.True(onUser)
+		s.Equal("disengaging", gives)
 
 		s.T().Log("")
-		s.T().Logf("  Event received: CharacterID=%s, Action=%s, Source=%s", receivedEvent.CharacterID, receivedEvent.Action, receivedEvent.Source)
-		s.T().Log("")
-		s.T().Log("✓ Step of the Wind (Disengage) consumes Ki AND publishes correct event")
+		s.T().Log("✓ Step of the Wind (Disengage) is paid at the gate and gives disengaging")
 	})
 }
 
@@ -466,7 +383,7 @@ func (s *MonkEncounterSuite) TestKi_ExhaustionPreventsActivation() {
 		s.bus = events.NewEventBus()
 		s.monk = s.createLevel2Monk()
 
-		ki := s.monk.GetResource(resources.Ki)
+		ki := kiOf{s.monk}
 		s.T().Logf("  Monk: %s (Level 2, Ki: %d/2)", s.monk.GetName(), ki.Current())
 		s.T().Log("")
 
@@ -489,18 +406,21 @@ func (s *MonkEncounterSuite) TestKi_ExhaustionPreventsActivation() {
 		s.T().Logf("  Ki remaining: %d/2", ki.Current())
 		s.Equal(0, ki.Current(), "All Ki should be consumed")
 
-		// Now Step of the Wind should fail
-		stepOfWind := s.monk.GetFeature("step_of_the_wind")
-		s.Require().NotNil(stepOfWind)
+		// Now Step of the Wind's Disengage cannot be paid: on a turn, with
+		// the bonus action there and no ki.
+		_, err = s.monk.StartTurn(s.ctx, &character.StartTurnInput{TurnNumber: 1, Speed: 30})
+		s.Require().NoError(err)
+		out, err := s.monk.AbilityOptionDefinition(&character.AbilityOptionInput{
+			Ref: *refs.Features.StepOfTheWind(), Option: "disengage",
+		})
+		s.Require().NoError(err)
 
 		s.T().Log("")
 		s.T().Log("→ Shadow tries Step of the Wind with 0 Ki...")
 
-		err = stepOfWind.Activate(s.ctx, s.monk, features.FeatureInput{
-			Bus:    s.bus,
-			Action: "dash",
-		})
+		err = combat.Pay(s.monk, out.Definition.Cost)
 		s.Require().Error(err, "Step of the Wind should fail with no Ki")
+		s.Contains(err.Error(), "ki")
 		s.T().Logf("  Error: %v", err)
 
 		s.T().Log("")
@@ -529,4 +449,13 @@ func (s *MonkEncounterSuite) TestMartialArts_UnarmedStrikeTypedCoverage() {
 
 func TestMonkEncounterSuite(t *testing.T) {
 	suite.Run(t, new(MonkEncounterSuite))
+}
+
+// kiOf reads the monk's ki through the sheet's one read, ResourceStatus.
+type kiOf struct{ monk *character.Character }
+
+// Current is the ki the monk has left now.
+func (k kiOf) Current() int {
+	have, _, _ := k.monk.ResourceStatus(resources.Ki)
+	return have
 }

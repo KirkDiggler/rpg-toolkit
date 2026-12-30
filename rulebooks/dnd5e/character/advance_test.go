@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -300,8 +300,8 @@ func (s *AdvanceTestSuite) TestTheRolledMethodRollsTheClassHitDie() {
 // dice pool meets its new size full, the spent die included.
 func (s *AdvanceTestSuite) TestALevelMeetsItsHitDiceFull() {
 	char := s.fighter()
-	s.Require().NoError(char.GetResource(resources.HitDice).Use(1))
-	s.Require().Equal(0, char.GetResource(resources.HitDice).Current())
+	s.Require().NoError(char.UseResource(resources.HitDice, 1))
+	s.Require().Equal(0, heldPool(char, resources.HitDice).Have)
 
 	_, err := char.Advance(s.ctx, &AdvanceInput{
 		ClassID:        classes.Fighter,
@@ -309,9 +309,9 @@ func (s *AdvanceTestSuite) TestALevelMeetsItsHitDiceFull() {
 	})
 	s.Require().NoError(err)
 
-	hitDice := char.GetResource(resources.HitDice)
-	s.Equal(2, hitDice.Maximum(), "the maximum grew with the level")
-	s.Equal(2, hitDice.Current(), "the pool meets its new size full")
+	hitDice := heldPool(char, resources.HitDice)
+	s.Equal(2, hitDice.Max, "the maximum grew with the level")
+	s.Equal(2, hitDice.Have, "the pool meets its new size full")
 }
 
 func (s *AdvanceTestSuite) TestAdvancingMarksTheSheetForWriteBack() {
@@ -654,7 +654,7 @@ func (s *AdvanceTestSuite) mixedRecordCharacter() *Character {
 		levels:        levels,
 		experience:    ExperienceThresholdForLevel(MaxCharacterLevel),
 		abilityScores: shared.AbilityScores{abilities.CON: 10},
-		resources:     make(map[coreResources.ResourceKey]*combat.RecoverableResource),
+		resources:     pools.Pool{},
 	}
 }
 
@@ -698,11 +698,11 @@ func (s *AdvanceTestSuite) TestClassPoolsFollowClassLevelAndHitDiceFollowCharact
 
 	ki, ok := built[resources.Ki]
 	s.Require().True(ok, "two monk levels grant Ki")
-	s.Equal(2, ki.Maximum(), "Ki is sized by the CLASS level")
+	s.Equal(2, ki.Max, "Ki is sized by the CLASS level")
 
 	hitDice, ok := built[resources.HitDice]
 	s.Require().True(ok)
-	s.Equal(5, hitDice.Maximum(), "hit dice are counted by the CHARACTER level")
+	s.Equal(5, hitDice.Max, "hit dice are counted by the CHARACTER level")
 }
 
 // --- Design §9.6: the proficiency bonus is derived ---
@@ -751,7 +751,7 @@ func (s *AdvanceTestSuite) TestALevelOneFighterIsUnchangedByTheRecord() {
 	data := mustToData(s.T(), char)
 	s.Equal(1, data.Level)
 	s.Equal(2, data.ProficiencyBonus)
-	s.Equal(1, char.GetResource(resources.HitDice).Maximum())
+	s.Equal(1, heldPool(char, resources.HitDice).Max)
 }
 
 // refIDs flattens refs to their ids for readable assertions.
@@ -868,10 +868,10 @@ func (s *AdvanceTestSuite) TestAMonkTakesLevelTwoAndGainsItsKiFeatures() {
 		s.True(s.hasFeature(char, id), "the monk holds %s", id)
 	}
 
-	ki := char.GetResource(resources.Ki)
+	ki := heldPool(char, resources.Ki)
 	s.Require().NotNil(ki, "Ki arrives at monk level 2 from the level-2 class row")
-	s.Equal(2, ki.Maximum())
-	s.Equal(2, ki.Current())
+	s.Equal(2, ki.Max)
+	s.Equal(2, ki.Have)
 }
 
 func (s *AdvanceTestSuite) TestALevelTwoMonkSpendsKiOnFlurryOfBlows() {
@@ -905,15 +905,16 @@ func (s *AdvanceTestSuite) TestALevelTwoMonkSpendsKiOnStepOfTheWindAndDisengages
 	_, err := char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
 	s.Require().NoError(err)
 
-	out, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.StepOfTheWind()})
+	out, err := char.AbilityOptionDefinition(&AbilityOptionInput{
+		Ref: *refs.Features.StepOfTheWind(), Option: "disengage",
+	})
 	s.Require().NoError(err)
-	s.Require().True(out.Success, "the held Step of the Wind activates: %s", out.Error)
+	s.Require().NoError(combat.Pay(char, out.Definition.Cost), "the held Step of the Wind's Disengage is paid")
 	current, _, _ := char.ResourceStatus(resources.Ki)
 	s.Equal(1, current, "one ki is spent: 2 to 1")
-	s.Require().NotNil(out.Gives)
-	s.Require().NotNil(out.Gives.Status)
-	s.Equal(refs.Statuses.Disengaging().ID, out.Gives.Status.ID,
-		"using it gives the disengaging status")
+	given, onUser := out.Definition.StatusOnUser()
+	s.True(onUser)
+	s.Equal(refs.Statuses.Disengaging().ID, given, "using it gives the disengaging status")
 }
 
 func (s *AdvanceTestSuite) TestALevelTwoMonkUsesPatientDefenseAndIsGivenDodging() {
@@ -1084,9 +1085,9 @@ func (s *AdvanceTestSuite) oneFighterLevelAmongFive() *Character {
 		hitPoints:     30,
 		maxHitPoints:  30,
 		abilityScores: shared.AbilityScores{abilities.CON: 10},
-		resources:     make(map[coreResources.ResourceKey]*combat.RecoverableResource),
+		resources:     pools.Pool{},
 	}
-	char.resources[resources.HitDice] = hitDicePool(s.T(), char.id, 5)
+	char.resources[string(resources.HitDice)] = hitDicePool(s.T(), 5)
 
 	s.Require().Equal(5, char.GetLevel())
 	s.Require().Equal(1, char.ClassLevel(classes.Fighter))
@@ -1123,7 +1124,7 @@ func (s *AdvanceTestSuite) TestAdvanceIndexesGrantsByClassLevelAndTheEntryByChar
 	// Hit dice count every level whatever class took it, so the pool grows
 	// from five to six. Sized by the class level it would be asked to shrink
 	// to two, which resizeClassResources refuses — leaving it at five.
-	s.Equal(6, char.GetResource(resources.HitDice).Maximum(),
+	s.Equal(6, heldPool(char, resources.HitDice).Max,
 		"hit dice are counted by the CHARACTER level")
 }
 
@@ -1148,7 +1149,7 @@ func (s *AdvanceTestSuite) TestAdvanceSizesAClassPoolByTheClassLevel() {
 		hitPoints:     30,
 		maxHitPoints:  30,
 		abilityScores: shared.AbilityScores{abilities.CON: 10},
-		resources:     make(map[coreResources.ResourceKey]*combat.RecoverableResource),
+		resources:     pools.Pool{},
 	}
 
 	out, err := char.Advance(s.ctx, &AdvanceInput{
@@ -1159,9 +1160,9 @@ func (s *AdvanceTestSuite) TestAdvanceSizesAClassPoolByTheClassLevel() {
 
 	s.Equal(7, out.Gained.CharacterLevel)
 	s.Equal(3, out.Gained.ClassLevel)
-	s.Equal(3, char.GetResource(resources.Ki).Maximum(),
+	s.Equal(3, heldPool(char, resources.Ki).Max,
 		"Ki is sized by the MONK level, not by the seven levels this character holds")
-	s.Equal(7, char.GetResource(resources.HitDice).Maximum(),
+	s.Equal(7, heldPool(char, resources.HitDice).Max,
 		"and hit dice by every level it holds")
 }
 

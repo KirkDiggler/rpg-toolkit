@@ -12,10 +12,9 @@ import (
 
 // GivingFeature is a feature whose use gives a rulebook status. Its use is
 // [GivingFeature.ActivateGiving]: the price and any choice as Activate, and,
-// as a value, the status giving this use landed (nil when it landed none,
-// such as Step of the Wind's Dash). Nothing is published for the status: the
-// giving is returned, and whoever holds statuses gives it. Activate is
-// ActivateGiving with the giving dropped.
+// as a value, the status giving this use landed (nil when it landed none).
+// Nothing is published for the status: the giving is returned, and whoever
+// holds statuses gives it. Activate is ActivateGiving with the giving dropped.
 type GivingFeature interface {
 	Feature
 	ActivateGiving(ctx context.Context, owner core.Entity, input FeatureInput) (*actions.EffectProfile, error)
@@ -33,11 +32,9 @@ const (
 
 var (
 	_ GivingFeature       = (*RecklessAttack)(nil)
-	_ GivingFeature       = (*StepOfTheWind)(nil)
 	_ GivingFeature       = (*PatientDefense)(nil)
 	_ GivingFeature       = (*BardicInspiration)(nil)
 	_ actions.GivesStatus = (*RecklessAttack)(nil)
-	_ actions.GivesStatus = (*StepOfTheWind)(nil)
 	_ actions.GivesStatus = (*PatientDefense)(nil)
 	_ actions.GivesStatus = (*BardicInspiration)(nil)
 )
@@ -45,12 +42,6 @@ var (
 // StatusGiven is the status Reckless Attack gives its user: reckless_attack.
 func (r *RecklessAttack) StatusGiven() actions.EffectProfile {
 	return actions.EffectProfile{To: actions.EffectSelf, Status: &actions.StatusGiving{ID: recklessAttackStatus}}
-}
-
-// StatusGiven is the status Step of the Wind's Disengage gives its user:
-// disengaging. Its Dash gives none.
-func (s *StepOfTheWind) StatusGiven() actions.EffectProfile {
-	return actions.EffectProfile{To: actions.EffectSelf, Status: &actions.StatusGiving{ID: disengagingStatus}}
 }
 
 // StatusGiven is the status Patient Defense's Dodge gives its user: dodging.

@@ -19,8 +19,8 @@ import (
 
 // GetActionEconomy returns the current action economy data, or nil if not in combat.
 //
-// The economy comes back live, not copied — the same shape as GetResource, and
-// the same warning. Reading it is free; writing through it moves persisted
+// The economy comes back live, not copied (a pool, by contrast, is never
+// handed out: read it through ResourceStatus). Reading it is free; writing through it moves persisted
 // state without the sheet noticing, and the write is then dropped by the next
 // write-back. Spend through the methods on this file, which mark the sheet
 // dirty (#1087).
@@ -346,6 +346,10 @@ func (c *Character) buildAvailableAbilities() []AvailableAbility {
 
 	// Features
 	for _, f := range c.features {
+		if described, ok := f.(features.DescribesOptions); ok {
+			result = append(result, c.optionRows(f, described)...)
+			continue
+		}
 		canUse := c.canUseAbilityByActionType(f.ActionType())
 		reason := c.actionReason(canUse, f.ActionType())
 
@@ -444,10 +448,13 @@ func (c *Character) activateCombatAbility(
 // activateFeature directly manages action economy for feature activation.
 // Features manage their own resources while Character manages slot consumption.
 //
-// A feature that carries a description is not activated here: it is used from
-// its description, so it is refused before the turn is touched.
+// A feature that carries a description, or describes options, is not
+// activated here: it is used from its description, so it is refused before
+// the turn is touched.
 func (c *Character) activateFeature(f features.Feature, input *ActivateAbilityInput) (*ActivateAbilityOutput, error) {
-	if _, described := f.(features.Described); described {
+	_, described := f.(features.Described)
+	_, hasOptions := f.(features.DescribesOptions)
+	if described || hasOptions {
 		return &ActivateAbilityOutput{
 			Success:   false,
 			Error:     features.ErrUsedFromItsDescription.Error(),
@@ -702,20 +709,20 @@ func (c *Character) featureResourceInfo(f features.Feature) (current, max int) {
 
 	switch ref.ID {
 	case refs.Features.Rage().ID:
-		r := c.GetResource(resources.RageCharges)
-		return r.Current(), r.Maximum()
+		current, max, _ := c.ResourceStatus(resources.RageCharges)
+		return current, max
 	case refs.Features.SecondWind().ID:
-		r := c.GetResource(resources.SecondWind)
-		return r.Current(), r.Maximum()
+		current, max, _ := c.ResourceStatus(resources.SecondWind)
+		return current, max
 	case refs.Features.ActionSurge().ID:
-		r := c.GetResource(resources.ActionSurge)
-		return r.Current(), r.Maximum()
+		current, max, _ := c.ResourceStatus(resources.ActionSurge)
+		return current, max
 	case refs.Features.FlurryOfBlows().ID, refs.Features.PatientDefense().ID, refs.Features.StepOfTheWind().ID:
-		r := c.GetResource(resources.Ki)
-		return r.Current(), r.Maximum()
+		current, max, _ := c.ResourceStatus(resources.Ki)
+		return current, max
 	case refs.Features.BardicInspiration().ID:
-		r := c.GetResource(resources.Inspiration)
-		return r.Current(), r.Maximum()
+		current, max, _ := c.ResourceStatus(resources.Inspiration)
+		return current, max
 	}
 
 	_ = key

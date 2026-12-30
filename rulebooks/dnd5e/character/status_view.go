@@ -237,7 +237,8 @@ func (c *Character) ownerResourceReports() ([]resourceReport, error) {
 	}
 	given := c.poolsTheRulebookGives()
 	rows := make([]resourceReport, 0, len(c.resources))
-	for key, r := range c.resources {
+	for name, r := range c.resources {
+		key := coreResources.ResourceKey(name)
 		if !given[key] {
 			return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
 				"resource %s is not a pool the rulebook gives this %s", key, c.classID)
@@ -250,8 +251,8 @@ func (c *Character) ownerResourceReports() ([]resourceReport, error) {
 		rows = append(rows, resourceReport{
 			Key:     key,
 			Name:    name,
-			Current: r.Current(),
-			Maximum: r.Maximum(),
+			Current: r.Have,
+			Maximum: r.Max,
 		})
 	}
 	return rows, nil

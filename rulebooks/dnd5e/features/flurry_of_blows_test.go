@@ -21,7 +21,7 @@ import (
 // and is shared by the other feature tests in this package.
 type mockResourceAccessor struct {
 	id        string
-	resources map[coreResources.ResourceKey]*combat.RecoverableResource
+	resources map[coreResources.ResourceKey]*mockPool
 	statuses  []status.Data
 }
 
@@ -55,18 +55,42 @@ func (m *mockResourceAccessor) UseResource(key coreResources.ResourceKey, amount
 	return resource.Use(amount)
 }
 
-func (m *mockResourceAccessor) GetResource(key coreResources.ResourceKey) *combat.RecoverableResource {
+func (m *mockResourceAccessor) GetResource(key coreResources.ResourceKey) *mockPool {
 	if resource, ok := m.resources[key]; ok {
 		return resource
 	}
-	return combat.NewRecoverableResource(combat.RecoverableResourceConfig{ID: "", Maximum: 0})
+	return newMockPool(0)
 }
 
+// mockPool is the mock's count for one resource: what is left and its size.
+type mockPool struct{ current, maximum int }
+
+// newMockPool is a full pool of size maximum.
+func newMockPool(maximum int) *mockPool { return &mockPool{current: maximum, maximum: maximum} }
+
+// Use takes amount, refusing a negative amount or more than is left.
+func (p *mockPool) Use(amount int) error {
+	if amount < 0 || amount > p.current {
+		return rpgerr.Newf(rpgerr.CodeResourceExhausted, "cannot use %d of %d", amount, p.current)
+	}
+	p.current -= amount
+	return nil
+}
+
+// Current is what is left.
+func (p *mockPool) Current() int { return p.current }
+
+// Maximum is the pool's size.
+func (p *mockPool) Maximum() int { return p.maximum }
+
+// IsAvailable reports whether any is left.
+func (p *mockPool) IsAvailable() bool { return p.current > 0 }
+
 func (m *mockResourceAccessor) AddResource(
-	key coreResources.ResourceKey, resource *combat.RecoverableResource,
+	key coreResources.ResourceKey, resource *mockPool,
 ) {
 	if m.resources == nil {
-		m.resources = make(map[coreResources.ResourceKey]*combat.RecoverableResource)
+		m.resources = make(map[coreResources.ResourceKey]*mockPool)
 	}
 	m.resources[key] = resource
 }
@@ -104,12 +128,7 @@ func (s *FlurryOfBlowsTestSuite) SetupTest() {
 		mockResourceAccessor: mockResourceAccessor{id: "test-monk"},
 	}
 
-	ki := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-		ID:          string(resources.Ki),
-		Maximum:     3,
-		CharacterID: s.character.GetID(),
-		ResetType:   coreResources.ResetShortRest,
-	})
+	ki := newMockPool(3)
 	s.character.AddResource(resources.Ki, ki)
 
 	output, err := features.CreateFromRef(&features.CreateFromRefInput{

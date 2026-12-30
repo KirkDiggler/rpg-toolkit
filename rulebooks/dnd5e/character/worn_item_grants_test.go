@@ -169,7 +169,7 @@ func TestTheCloaksUseIsPaidInOnePaymentFromTheCloaksOwnCount(t *testing.T) {
 
 	assert.Equal(t, 0, c.actionEconomy.BonusActionsRemaining)
 	assert.Equal(t, 0, chargesOf(c, "cloak-1"))
-	assert.Equal(t, 1, c.GetResource(resources.SecondWind).Current(), "their own count is untouched")
+	assert.Equal(t, 1, heldPool(c, resources.SecondWind).Have, "their own count is untouched")
 	assert.True(t, c.IsDirty())
 
 	d, err := c.ToData()
@@ -220,7 +220,7 @@ func TestPayingTheFightersOwnSecondWindLeavesTheCloaksCount(t *testing.T) {
 	require.True(t, ok)
 	require.NoError(t, combat.Pay(c, definition.Cost))
 
-	assert.Equal(t, 0, c.GetResource(resources.SecondWind).Current())
+	assert.Equal(t, 0, heldPool(c, resources.SecondWind).Have)
 	assert.Equal(t, 1, chargesOf(c, "cloak-1"))
 }
 

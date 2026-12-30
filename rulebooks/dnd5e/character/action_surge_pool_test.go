@@ -63,21 +63,21 @@ func (s *ActionSurgePoolSuite) surgeRow() AvailableAbility {
 
 // Test 1: the pool is hers.
 func (s *ActionSurgePoolSuite) TestALevelTwoFighterHasThePoolAndALevelOneFighterHasNone() {
-	pool, ok := s.char.resources[resources.ActionSurge]
+	pool, ok := s.char.resources[string(resources.ActionSurge)]
 	s.Require().True(ok, "a level-2 fighter carries the shared action_surge pool")
-	s.Equal(1, pool.Current())
-	s.Equal(1, pool.Maximum())
-	s.Equal(coreResources.ResetShortRest, pool.ResetType)
+	s.Equal(1, pool.Have)
+	s.Equal(1, pool.Max)
+	s.Equal(fillsOnBothRests(), pool.Refills)
 
 	levelOne, err := newFighterDraft(s.T()).ToCharacter(s.ctx, "level-one", events.NewEventBus())
 	s.Require().NoError(err)
-	_, has := levelOne.resources[resources.ActionSurge]
+	_, has := levelOne.resources[string(resources.ActionSurge)]
 	s.False(has, "a level-1 fighter has no Action Surge pool")
 	_, has = buildClassResources(&Character{id: "x"}, classes.Fighter, 1, 1)[resources.ActionSurge]
 	s.False(has)
 	built, has := buildClassResources(&Character{id: "x"}, classes.Fighter, 2, 2)[resources.ActionSurge]
 	s.Require().True(has)
-	s.Equal(1, built.Maximum())
+	s.Equal(1, built.Max)
 	_, has = buildClassResources(&Character{id: "x"}, classes.Barbarian, 2, 2)[resources.ActionSurge]
 	s.False(has, "no other class gets it")
 }
@@ -87,16 +87,16 @@ func (s *ActionSurgePoolSuite) TestTheLevelThatGrantsItGivesThePoolFullAndReport
 	char, err := newFighterDraft(s.T()).ToCharacter(s.ctx, "rising", events.NewEventBus())
 	s.Require().NoError(err)
 	char.experience = ExperienceThresholdForLevel(2)
-	_, has := char.resources[resources.ActionSurge]
+	_, has := char.resources[string(resources.ActionSurge)]
 	s.Require().False(has)
 
 	out, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Fighter, HitPointMethod: HitPointMethodAverage})
 	s.Require().NoError(err)
 
-	pool, has := char.resources[resources.ActionSurge]
+	pool, has := char.resources[string(resources.ActionSurge)]
 	s.Require().True(has)
-	s.Equal(1, pool.Current(), "arrives full")
-	s.Equal(1, pool.Maximum())
+	s.Equal(1, pool.Have, "arrives full")
+	s.Equal(1, pool.Max)
 	s.Equal([]ResourceChange{
 		{Key: resources.ActionSurge, From: 0, To: 1},
 		{Key: resources.HitDice, From: 1, To: 2},

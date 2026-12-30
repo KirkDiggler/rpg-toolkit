@@ -477,12 +477,14 @@ func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_ALevelThatGrantsNothingIsEmp
 }
 
 func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_AClassWithNoGrantsIsNil() {
-	s.Nil(GetGrantsGainedAtLevel(Wizard, 1),
-		"an unmigrated class has no grants at all, which is not the same as granting nothing")
+	// Every class this rulebook defines has rows (rpg-project#1990), so the
+	// class with none is an id that is not one of them.
+	s.Nil(GetGrantsGainedAtLevel(Class("artificer"), 1),
+		"a class with no grants at all is not the same as one granting nothing")
 }
 
 func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_LevelOneIsUnchangedForEveryClass() {
-	for _, classID := range []Class{Fighter, Barbarian, Monk, Rogue, Bard, Cleric} {
+	for _, classID := range allClasses {
 		gained := GetGrantsGainedAtLevel(classID, 1)
 		held := GetGrantsForLevel(classID, 1)
 

@@ -118,8 +118,8 @@ func (s *KnownSpellsSuite) TestALevelOneBardFinalizesWithSupportedKnowledgeAndRe
 		refs.Spells.DissonantWhispers().String(),
 		refs.Spells.Command().String(),
 	}, spellRefsAsStrings(char.KnownSpells()), "the existing four-spell selection remains valid")
-	s.Equal(2, char.GetResource(resources.SpellSlotLevel1).Maximum())
-	s.Equal(2, char.GetResource(resources.SpellSlotLevel1).Current())
+	s.Equal(2, heldPool(char, resources.SpellSlotLevel1).Max)
+	s.Equal(2, heldPool(char, resources.SpellSlotLevel1).Have)
 }
 
 // TestTheBardChoosesFourSupportedLevelledSpells pins the supported acquisition
@@ -183,8 +183,8 @@ func (s *KnownSpellsSuite) TestEveryFourSpellBardSelectionFinalizesAndSurvivesRe
 				s.Require().NotNil(definition)
 				s.Require().NoError(definition.Validate())
 			}
-			s.Equal(1, loaded.GetResource(resources.SpellSlotLevel1).Current())
-			s.Equal(2, loaded.GetResource(resources.SpellSlotLevel1).Maximum())
+			s.Equal(1, heldPool(loaded, resources.SpellSlotLevel1).Have)
+			s.Equal(2, heldPool(loaded, resources.SpellSlotLevel1).Max)
 		})
 	}
 }
@@ -208,14 +208,14 @@ func (s *KnownSpellsSuite) TestBaneKnowledgeAndSpellSlotResourceSurviveReloadAnd
 	s.Equal([]string{
 		refs.Spells.TrueStrike().String(), refs.Spells.ViciousMockery().String(),
 	}, spellRefsAsStrings(loaded.KnownCantrips()))
-	s.Equal(1, loaded.GetResource(resources.SpellSlotLevel1).Current(),
+	s.Equal(1, heldPool(loaded, resources.SpellSlotLevel1).Have,
 		"loading preserves the spent use")
-	s.Equal(2, loaded.GetResource(resources.SpellSlotLevel1).Maximum())
+	s.Equal(2, heldPool(loaded, resources.SpellSlotLevel1).Max)
 
 	bus := events.NewEventBus()
 	s.Require().NoError(Attach(ctx, loaded, bus))
 	s.Require().NoError(restErr(loaded.LongRest(ctx)))
-	s.Equal(2, loaded.GetResource(resources.SpellSlotLevel1).Current())
+	s.Equal(2, heldPool(loaded, resources.SpellSlotLevel1).Have)
 }
 
 // TestAFighterKnowsNothing — the fields are absent rather than empty on a
