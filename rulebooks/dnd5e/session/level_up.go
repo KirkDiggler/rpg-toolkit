@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -53,9 +54,10 @@ import (
 //
 // Returns ErrNilInput, ErrNoMemberID (empty character), ErrBadLevelRequest (an
 // unknown hit point method, a choice the level did not ask for, a selection
-// that is not a canonical spell ref, a subclass choice that is not exactly one
-// canonical subclass ref, or anything the rulebook calls an invalid argument,
-// such as a subclass it does not offer), ErrLevelNotOffered (a requirement kind this seam cannot
+// that is not a canonical spell ref, a subclass or fighting style choice that
+// is not exactly one canonical ref of its kind, or anything the rulebook calls
+// an invalid argument, such as a subclass or style it does not offer),
+// ErrLevelNotOffered (a requirement kind this seam cannot
 // translate), ErrCannotAdvance (not enough experience, in a fight, nothing to
 // advance from), ErrNoCharacter / ErrBadCharacter / ErrBadRepository (loading
 // the stored sheet or the seat), or ErrSaveFailed with a populated report.
@@ -171,8 +173,9 @@ func advanceHitPointMethod(method LevelUpHitPointMethod) (character.HitPointMeth
 // never read.
 //
 // A [LevelChoiceSubclass] submission becomes a SubclassSelection
-// ([selectedSubclass]); every other kind becomes a SpellSelection
-// ([selectedSpells]).
+// ([selectedSubclass]), a [LevelChoiceFightingStyle] submission a
+// FightingStyleSelection ([selectedFightingStyle]); every other kind becomes a
+// SpellSelection ([selectedSpells]).
 func levelChoiceData(
 	required *choices.Requirements, classID classes.Class, classLevel int,
 	submissions []LevelChoiceSubmission,
@@ -212,13 +215,20 @@ func levelChoiceData(
 			Source:   shared.SourceClass,
 			ChoiceID: choices.ChoiceID(submission.ChoiceID),
 		}
-		if choice.Kind == LevelChoiceSubclass {
+		switch choice.Kind {
+		case LevelChoiceSubclass:
 			subclass, err := selectedSubclass(submission)
 			if err != nil {
 				return nil, err
 			}
 			data.SubclassSelection = &subclass
-		} else {
+		case LevelChoiceFightingStyle:
+			style, err := selectedFightingStyle(submission)
+			if err != nil {
+				return nil, err
+			}
+			data.FightingStyleSelection = &style
+		default:
 			selected, err := selectedSpells(submission)
 			if err != nil {
 				return nil, err
@@ -235,7 +245,7 @@ func levelChoiceData(
 // choiceCategoryOf maps a projected kind onto the rulebook's category.
 //
 // The default arm is unreachable through [levelChoicesOf], which mints only
-// the three kinds below — and it is here for the day it mints a fourth: a new
+// the kinds below — and it is here for the day it mints another: a new
 // kind whose translation nobody wrote is refused rather than silently sent
 // down as a spell selection.
 func choiceCategoryOf(kind LevelChoiceKind) (shared.ChoiceCategory, error) {
@@ -246,6 +256,8 @@ func choiceCategoryOf(kind LevelChoiceKind) (shared.ChoiceCategory, error) {
 		return shared.ChoiceSpells, nil
 	case LevelChoiceSubclass:
 		return shared.ChoiceSubclass, nil
+	case LevelChoiceFightingStyle:
+		return shared.ChoiceFightingStyle, nil
 	default:
 		return "", fmt.Errorf(
 			"%w: choices of kind %q cannot be submitted through this seam yet", ErrLevelNotOffered, kind)
@@ -300,10 +312,33 @@ func selectedSpells(submission LevelChoiceSubmission) ([]spells.Spell, error) {
 // Returns ErrBadLevelRequest for no selection or more than one, a selection
 // that is not a ref, or a ref that does not name a subclass.
 func selectedSubclass(submission LevelChoiceSubmission) (classes.Subclass, error) {
+	id, err := selectedOneRef(submission, refs.TypeSubclasses, "subclass")
+	return classes.Subclass(id), err
+}
+
+// selectedFightingStyle reads a fighting style submission's one canonical ref
+// back as the bare style id the rulebook's choice vocabulary uses.
+//
+// It checks the SHAPE only — exactly one selection, a ref, of type
+// [refs.TypeFightingStyles] — and leaves whether that style is on offer to
+// [character.Character.Advance], which refuses a style its row does not list
+// as an invalid argument. The seam keeps no copy of the offer.
+//
+// Returns ErrBadLevelRequest for no selection or more than one, a selection
+// that is not a ref, or a ref that does not name a fighting style.
+func selectedFightingStyle(submission LevelChoiceSubmission) (fightingstyles.FightingStyle, error) {
+	id, err := selectedOneRef(submission, refs.TypeFightingStyles, "fighting style")
+	return fightingstyles.FightingStyle(id), err
+}
+
+// selectedOneRef is the shape check a one-pick choice shares: exactly one
+// selection, a ref, in this module and of type want. noun names the kind in
+// the refusal. It returns the ref's bare id, or "" with ErrBadLevelRequest.
+func selectedOneRef(submission LevelChoiceSubmission, want core.Type, noun string) (core.ID, error) {
 	if len(submission.Selections) != 1 {
 		return "", fmt.Errorf(
-			"%w: choice %q selects one subclass and %d were sent",
-			ErrBadLevelRequest, submission.ChoiceID, len(submission.Selections))
+			"%w: choice %q selects one %s and %d were sent",
+			ErrBadLevelRequest, submission.ChoiceID, noun, len(submission.Selections))
 	}
 
 	selection := submission.Selections[0]
@@ -313,13 +348,13 @@ func selectedSubclass(submission LevelChoiceSubmission) (classes.Subclass, error
 			"%w: choice %q selected %q, which is not a ref: %v",
 			ErrBadLevelRequest, submission.ChoiceID, selection, err)
 	}
-	if parsed.Module != refs.Module || parsed.Type != refs.TypeSubclasses {
+	if parsed.Module != refs.Module || parsed.Type != want {
 		return "", fmt.Errorf(
-			"%w: choice %q selected %q, which does not name a subclass",
-			ErrBadLevelRequest, submission.ChoiceID, selection)
+			"%w: choice %q selected %q, which does not name a %s",
+			ErrBadLevelRequest, submission.ChoiceID, selection, noun)
 	}
 
-	return classes.Subclass(parsed.ID), nil
+	return parsed.ID, nil
 }
 
 // translateAdvance maps the rulebook's coded refusals onto this package's own

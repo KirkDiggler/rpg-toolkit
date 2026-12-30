@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
@@ -186,6 +187,37 @@ func advancingRanger(id string) *character.Data {
 			resources.HitDice: {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
 		},
 	}
+}
+
+// advancingPaladin is a level-1 paladin who has earned level 2 — the level a
+// paladin chooses its fighting style at.
+//
+// CONSTITUTION 14 and the d10 make it the fighter's arithmetic; what matters
+// here is the question the level asks, not the hit points it adds.
+func advancingPaladin(id string) *character.Data {
+	return &character.Data{
+		ID: id, PlayerID: "player-" + id, Name: "Perrin", Level: 1,
+		Levels:     syntheticLevels(classes.Paladin, 1),
+		ClassID:    classes.Paladin,
+		RaceID:     "human",
+		Experience: levelUpXP,
+		AbilityScores: shared.AbilityScores{
+			abilities.STR: 16, abilities.DEX: 10, abilities.CON: 14,
+			abilities.INT: 8, abilities.WIS: 10, abilities.CHA: 14,
+		},
+		HitPoints: 12, MaxHitPoints: 12, ProficiencyBonus: 2,
+		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
+			resources.HitDice: {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
+		},
+	}
+}
+
+// fightingStyleRef is a fighting style's canonical ref, the string a
+// fighting-style choice offers and a submission names. There is no ref
+// catalog for fighting styles, so it is composed.
+func fightingStyleRef(style fightingstyles.FightingStyle) string {
+	ref := core.Ref{Module: refs.Module, Type: refs.TypeFightingStyles, ID: core.ID(style)}
+	return ref.String()
 }
 
 // spellRefs writes bare spell ids the way a finalized sheet stores them, as

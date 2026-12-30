@@ -2525,11 +2525,11 @@ type RecheckOutput struct {
 // A string enum of this package's own, for the reason [MemberKind] is one: it
 // maps onto a proto enum, so adding a kind must be a compatible change. It is
 // deliberately NOT a mirror of the rulebook's [choices.Requirements] fields —
-// that shape names many more kinds than this seam translates, which is three:
-// cantrips, spells, and a subclass the rulebook offers at least one option
-// for. A kind
-// missing from this list is refused with [ErrLevelNotOffered] rather than
-// dropped; see [Manager.NextLevel].
+// that shape names more kinds than this seam translates, which are the
+// constants below: cantrips, spells, a subclass the rulebook offers at least
+// one option for, and a fighting style. A kind missing from this list is
+// refused with [ErrLevelNotOffered] rather than dropped; see
+// [Manager.NextLevel].
 type LevelChoiceKind string
 
 const (
@@ -2547,6 +2547,12 @@ const (
 	// subclass refs, e.g. "dnd5e:subclasses:champion", and the options are
 	// exactly the subclasses the rulebook offers at that level.
 	LevelChoiceSubclass LevelChoiceKind = "subclass"
+
+	// LevelChoiceFightingStyle asks for a fighting style: a paladin's at 2.
+	// Count is 1. Options and selections are canonical fighting style refs,
+	// e.g. "dnd5e:fighting_styles:defense", and the options are exactly the
+	// styles the rulebook offers at that level.
+	LevelChoiceFightingStyle LevelChoiceKind = "fighting_style"
 )
 
 // LevelChoice is one question the next level asks.
@@ -2556,7 +2562,8 @@ const (
 // character's own view of the row rather than the class's (rpg-toolkit#1781).
 // For [LevelChoiceSubclass] it is the subclasses the rulebook's
 // NextLevelRequirements offers, which it narrows to those whose rows give
-// something; this seam carries that list and never chooses it.
+// something, and for [LevelChoiceFightingStyle] the styles the class's row
+// lists; this seam carries those lists and never chooses them.
 //
 // Options is therefore never shorter than Count. A row this build cannot
 // satisfy — the class table says two spells are learned and no list has been
@@ -2594,8 +2601,9 @@ type LevelChoice struct {
 	SpellLevel int `json:"spell_level,omitempty"`
 
 	// Options are the canonical refs this choice may select from, e.g.
-	// "dnd5e:spells:healing-word", or "dnd5e:subclasses:champion" for a
-	// [LevelChoiceSubclass].
+	// "dnd5e:spells:healing-word", "dnd5e:subclasses:champion" for a
+	// [LevelChoiceSubclass], or "dnd5e:fighting_styles:defense" for a
+	// [LevelChoiceFightingStyle].
 	Options []string `json:"options,omitempty"`
 }
 
@@ -2697,11 +2705,13 @@ type LevelChoiceSubmission struct {
 	ChoiceID string
 
 	// Selections are canonical refs: spell refs for a cantrip or spell
-	// choice, e.g. "dnd5e:spells:healing-word", and exactly one subclass ref
-	// for a [LevelChoiceSubclass], e.g. "dnd5e:subclasses:champion". A string
-	// that is not a ref, a spell ref naming no spell this build carries, or a
-	// subclass submission that is not exactly one subclass ref is refused
-	// before the rulebook is called. A subclass the rulebook does not offer is
+	// choice, e.g. "dnd5e:spells:healing-word"; exactly one subclass ref for
+	// a [LevelChoiceSubclass], e.g. "dnd5e:subclasses:champion"; exactly one
+	// fighting style ref for a [LevelChoiceFightingStyle], e.g.
+	// "dnd5e:fighting_styles:defense". A string that is not a ref, a spell
+	// ref naming no spell this build carries, or a subclass or fighting style
+	// submission that is not exactly one ref of its kind is refused before the
+	// rulebook is called. A subclass or style the rulebook does not offer is
 	// refused BY the rulebook, with [ErrBadLevelRequest]: this seam keeps no
 	// copy of the offer.
 	Selections []string
