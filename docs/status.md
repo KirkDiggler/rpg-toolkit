@@ -605,6 +605,7 @@ See "Paused / on hold" below.
 
 ## Recently landed (last 30 days, highlights)
 
+- **A death save says it rolls no ability (rpg-project#1994).** The death save's `save` event states `ability: none` (`status.NoAbility`) beside `seen: no`. A held status whose When reads `ability` is refused by it rather than left depending on a missing fact. Fixed here: a dying creature holding dodging could not make a death save (`resolution: death save for "death-save-hero": resolution: a held status cannot answer: death-save-hero's dodging cannot answer "save": ability is missing`). A When may name `none` (an author writes `no ability`); only an event built outside the save door states it, since the door states one of the six. Every other save or check event states its ability: the door's saves and checks, and a contest's carrier.
 - **Barbarian 2 gives Danger Sense (rpg-project#1989).** The barbarian's level 2 row gives the Reckless Attack feature and the `danger_sense` status: advantage on a Dexterity saving throw when she sees the creature the save came from (the save's `seen` fact, rpg-project#1988). Three departures from 5e: a trap or an authored place is no creature, so its save says `seen: no` and Danger Sense does not apply; deafened is not checked (no deafened status exists); incapacitated is not checked (no such subject or facet, rpg-toolkit#1963). Blinded needs no check: a blinded barbarian's saves say `seen: no`. The refusal when the sight cannot say is under Known rough edges.
 - **A saving throw says whether the saver sees its source (rpg-project#1988).** The `save` event a held status hears carries `seen`, defined as whether the saver sees the creature the save came from: the caster of a spell, the attacker of an on-hit save, whoever gave the status that asks the save (a turn-end save on a status another creature gave her), the holder of an ungiven status that asks someone else (Wrath of the Storm's cleric, asking her attacker), or the maker of a place a spell opened. It is yes when the saver can see that creature and no when she cannot (a blinded saver, a wall between them). It is also no when no creature but the saver is behind the save (a host-raised `NewSave`, a bare `RollSave`, her own ungiven status asking her, a death save) and when a place is (a trap or a place an author put in the room; a place is no creature). The answer comes from the call's sight (`gamectx.Visibility`), the same answer an attack frame reads. See the rough edges below.
 
@@ -960,7 +961,6 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
 ### dnd5e rulebook
 
 - **A save from a trap or an authored place says `seen: no`.** A trap or a place an author put in the room names itself as its save's source, and a place is no creature, so a status reading "an effect you can see" off such a save does not apply. Danger Sense does not cover traps yet (rpg-project#1988 G1).
-- **A death save names no ability.** The death save's `save` event says `seen: no` and carries no `ability`, so a held status whose When reads `ability` answers Depends on it and the courier refuses the death save (`ErrStatusCannotAnswer`). Dodging (`{ability: dex}` on a save) does this today: a dying creature still holding dodging cannot make a death save (`death-save-hero's dodging cannot answer "save": ability is missing`). The bug stands on main. The fix is a present "no ability" word, which the vocabulary lacks (`FacetAbility` is closed to the six); the death save states it once it exists (rpg-project#1994). Danger Sense's When (`{ability: dex, seen: yes}`) is refused by the `seen: no` first and does not apply.
 - **A save whose sight cannot be answered leaves `seen` out.** That happens when there is a real other creature but the sight cannot say: a source off the map, or a call with no world. An attack frame does the same. A held status whose When reads `seen` then answers Depends, and the courier refuses the whole firing (`ErrStatusCannotAnswer`, law 9) instead of passing the save over. A save from another creature asked with no visibility installed is refused as `ErrBadWorld`, as the attack frame and the reactor's sight refuse it; every entry installs one.
 
 - **Several `dnd5e` subpackages have zero test files:**
@@ -988,8 +988,8 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   source off the map), `seen` is left out, the status answers Depends, and the
   courier refuses the save (`ErrStatusCannotAnswer`, law 9), as it refuses an
   attack whose sight cannot be answered. A call with no visibility installed
-  is refused before that as a broken world. The resolution follow-on to
-  rpg-project#1989 pins it end to end.
+  is refused before that as a broken world.
+  `TestALevelTwoBarbariansSaveFromAnOffMapSourceIsRefused` pins it end to end.
 
 ### Retired top-level Encounter SDK (historical)
 

@@ -179,8 +179,11 @@ const deathSaveDC = 10
 // save action with the dying creature as its SourceID, no sheet modifier,
 // DC 10, the saver hearing [status.Save] (so Bless adds its die and Bane
 // takes its away). The save says seen no: no creature but the dying one is
-// behind it ([courier.saverSees]'s rule for a self-sourced save). It names
-// no ability, since a death save has none. Nothing can pause here: an offer no chooser answers is
+// behind it ([courier.saverSees]'s rule for a self-sourced save). It says
+// it rolls no ability ([status.NoAbility]): a death save is tied to no
+// ability score in the 2014 rules, so a status reading the save's ability
+// (dodging's Dexterity) is refused by it rather than left depending on a
+// missing fact. Nothing can pause here: an offer no chooser answers is
 // passed over. It hands back the settled calculation for
 // [character.MakeDeathSaveInput.Thrown].
 //
@@ -189,7 +192,7 @@ func throwDeathSave(ctx context.Context, c *courier, dyingID string, roller dice
 	source := dnd5eEvents.RollSource{Ref: refs.Actions.DeathSave(), Name: "Death Save", SourceID: dyingID}
 	t, err := c.throwTest(ctx, &doorTest{
 		Kind: status.RollSave, Roller: dyingID, Against: deathSaveDC, Source: source,
-		Event: generic.Event{Subject: status.Save, Facts: generic.Facts{status.FacetSeen: status.No}, Numbers: statusHolderNumbers(c.cast, dyingID)},
+		Event: generic.Event{Subject: status.Save, Facts: generic.Facts{status.FacetAbility: status.NoAbility, status.FacetSeen: status.No}, Numbers: statusHolderNumbers(c.cast, dyingID)},
 		Parts: map[string][]string{"saver": {dyingID}}, Dice: roller,
 	})
 	if err != nil {
