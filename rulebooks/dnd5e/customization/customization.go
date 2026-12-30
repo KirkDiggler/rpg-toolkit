@@ -49,8 +49,11 @@ type OutfitCustomization struct {
 // Appearance represents provider-neutral cosmetic character customization.
 // Nil nested values preserve the provider's defaults or authored outfit colors.
 type Appearance struct {
-	Hair   *HairCustomization   `json:"hair,omitempty"`
-	Outfit *OutfitCustomization `json:"outfit,omitempty"`
+	// BodyRef is an opaque cosmetic variant. Empty keeps the original provider
+	// default. It neither selects nor restricts hairstyles, outfits or rules.
+	BodyRef string               `json:"body_ref,omitempty"`
+	Hair    *HairCustomization   `json:"hair,omitempty"`
+	Outfit  *OutfitCustomization `json:"outfit,omitempty"`
 }
 
 // ValidateAppearance validates the neutral shape and scalar bounds of an
@@ -60,6 +63,10 @@ type Appearance struct {
 func ValidateAppearance(appearance *Appearance) error {
 	if appearance == nil {
 		return nil
+	}
+
+	if len(appearance.BodyRef) > maxStyleRefBytes {
+		return invalidArgument("appearance.body_ref must be at most 256 bytes")
 	}
 
 	if appearance.Hair != nil {

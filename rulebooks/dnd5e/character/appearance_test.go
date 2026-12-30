@@ -2,6 +2,7 @@ package character_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -180,6 +181,39 @@ func TestDraftSetAppearanceValidatesAtomicallyAndPreservesClassCarryover(t *test
 
 	require.NoError(t, draft.SetClass(validRogueClassInput()))
 	require.Equal(t, replacement, draft.Appearance(), "changing class must carry appearance over")
+}
+
+func TestBodyRefSurvivesCharacterCreation(t *testing.T) {
+	const look = `{"body_ref":"provider:body:female","hair":{"facial_hair":{"kind":"style","style_ref":"provider:beard:02"}},"outfit":{"primary_color_srgb":0}}`
+	var appearance customization.Appearance
+	require.NoError(t, json.Unmarshal([]byte(look), &appearance))
+	draft := completeDraft(t, &appearance)
+	raw, err := json.Marshal(draft.ToData())
+	require.NoError(t, err)
+	var saved character.DraftData
+	require.NoError(t, json.Unmarshal(raw, &saved))
+	reopened := character.LoadDraftFromData(&saved)
+	assertLook := func(got *customization.Appearance) {
+		t.Helper()
+		encoded, err := json.Marshal(got)
+		require.NoError(t, err)
+		require.JSONEq(t, look, string(encoded))
+	}
+	assertLook(reopened.Appearance())
+	ctx := context.Background()
+	final, err := reopened.ToCharacter(ctx, "body-choice", events.NewEventBus())
+	require.NoError(t, err)
+	assertLook(final.Appearance())
+	raw, err = json.Marshal(mustToData(t, final))
+	require.NoError(t, err)
+	var sheet character.Data
+	require.NoError(t, json.Unmarshal(raw, &sheet))
+	strict, err := character.Load(ctx, &sheet)
+	require.NoError(t, err)
+	assertLook(strict.Appearance())
+	legacy, err := character.LoadFromData(ctx, &sheet, events.NewEventBus())
+	require.NoError(t, err)
+	assertLook(legacy.Appearance())
 }
 
 func TestDraftAppearanceRoundTripDeepCopiesEveryNestedPointer(t *testing.T) {

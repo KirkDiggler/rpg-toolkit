@@ -1,6 +1,7 @@
 package customization_test
 
 import (
+	"encoding/json"
 	"math"
 	"strings"
 	"testing"
@@ -10,6 +11,23 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/customization"
 )
+
+func TestBodyRefBounds(t *testing.T) {
+	var look customization.Appearance
+	encoded, err := json.Marshal(look)
+	require.NoError(t, err)
+	require.JSONEq(t, `{}`, string(encoded))
+	limit := strings.Repeat("é", 128)
+	for _, ref := range []string{limit, limit + "x"} {
+		require.NoError(t, json.Unmarshal([]byte(`{"body_ref":"`+ref+`"}`), &look))
+		err = customization.ValidateAppearance(&look)
+		if ref == limit {
+			require.NoError(t, err)
+		} else {
+			require.ErrorContains(t, err, "appearance.body_ref")
+		}
+	}
+}
 
 func TestValidateAppearanceAcceptsValidAppearance(t *testing.T) {
 	maxStyleRef := strings.Repeat("é", 128)
