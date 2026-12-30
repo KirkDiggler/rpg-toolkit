@@ -66,7 +66,11 @@ func (s *ConditionsTestSuite) launch() {
 	launchScene(s.T(), s.mgr, ambushWorld())
 	// The launch long-rests every party sheet, and a long rest ends a rage:
 	// alice is put back mid-rage after it, as the suite's subject needs.
-	s.characters.byID["alice"] = withFreeStatuses(ragingDwarfOnStatuses("alice"))
+	// Keep the fighter pools populated by launch; a synthetic sheet without
+	// them would also exercise missing-pool backfill on the next save.
+	raging := withFreeStatuses(ragingDwarfOnStatuses("alice"))
+	raging.Resources = s.characters.byID["alice"].Resources
+	s.characters.byID["alice"] = raging
 	lookAgainOnStatuses(s.T(), s.mgr, s.characters, s.sessions, "sess")
 }
 

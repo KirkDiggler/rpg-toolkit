@@ -467,8 +467,9 @@ func projectCustomization(in *customization.Appearance) Customization {
 		return Customization{}
 	}
 	return Customization{
-		Hair:   projectHairCustomization(in.Hair),
-		Outfit: projectOutfitCustomization(in.Outfit),
+		BodyRef: in.BodyRef,
+		Hair:    projectHairCustomization(in.Hair),
+		Outfit:  projectOutfitCustomization(in.Outfit),
 	}
 }
 
