@@ -10,8 +10,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -19,7 +17,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
@@ -319,28 +316,23 @@ func TestAffordSessionVerbsDescribedIncludingBlocked(t *testing.T) {
 	})
 }
 
-// TestAffordAbsentProseStaysAbsent: Patient Defense's feature authors no
-// prose (provider-design O2: it spends ki without delivering its benefit,
-// toolkit#1986), so its row carries no information at all — its name is right
-// there on the row and is never turned into a description.
+// TestAffordAbsentProseStaysAbsent: Deflect Missiles' feature authors no
+// prose (its Description is "" on purpose: activation spends the reaction and
+// reduces no damage yet, toolkit#1992), so its row carries no information at
+// all — its name is right there on the row and is never turned into a
+// description.
 func TestAffordAbsentProseStaysAbsent(t *testing.T) {
 	monk := quarterstaffMonk(t, "alice")
-	setLevel(monk, 2)
-	raw, err := json.Marshal(features.PatientDefenseData{
-		Ref: refs.Features.PatientDefense(), ID: "patient-defense", Name: "Patient Defense", CharacterID: "alice",
+	setLevel(monk, 3)
+	raw, err := json.Marshal(features.DeflectMissilesData{
+		Ref: refs.Features.DeflectMissiles(), ID: "deflect-missiles", Name: "Deflect Missiles", CharacterID: "alice",
 	})
 	require.NoError(t, err)
 	monk.Features = append(monk.Features, raw)
-	if monk.Resources == nil {
-		monk.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{}
-	}
-	monk.Resources[resources.Ki] = character.RecoverableResourceData{
-		Current: 2, Maximum: 2, ResetType: coreResources.ResetShortRest,
-	}
 	mgr, _, _, _ := aFight(t, monk, []int{1})
 
-	row := activationFor(t, affordRows(t, mgr, "alice"), refs.Features.PatientDefense().String())
-	require.Equal(t, "Patient Defense", row.Ability.Name, "precondition: the name is on the row")
+	row := activationFor(t, affordRows(t, mgr, "alice"), refs.Features.DeflectMissiles().String())
+	require.Equal(t, "Deflect Missiles", row.Ability.Name, "precondition: the name is on the row")
 	require.Nil(t, row.Information, "no prose and no facts is no information, never one synthesised from the name")
 	encoded, err := json.Marshal(row)
 	require.NoError(t, err)
