@@ -141,4 +141,5 @@ func (s *LevelOneRowsSuite) TestADruidsExplorersPackIsUnpackedIntoItsContents() 
 	s.Require().NoError(err)
 	held := inventoryCounts(s.savedAndLoaded(char))
 	s.Positive(held["bedroll"], "an explorer's pack holds a bedroll")
+	s.NotContains(held, "explorer-pack", "the pack is unpacked, not held as a pack")
 }

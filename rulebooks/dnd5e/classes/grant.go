@@ -565,8 +565,7 @@ var (
 // ([PoolRef.Size]), which means the character holds no such pool. Each
 // returned pool's Refills is its own copy: writing to it reaches no row.
 //
-// Returns nil below level 1 and for a class this package does not know. A
-// class with no rows yet still brings the pools every class brings.
+// Returns nil below level 1 and for a class this package does not know.
 func GetPoolsForLevel(classID Class, classLevel int) []PoolRef {
 	if classLevel < 1 || GetData(classID) == nil {
 		return nil

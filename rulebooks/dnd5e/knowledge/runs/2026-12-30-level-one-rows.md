@@ -16,6 +16,8 @@ Slice [rpg-project#1990](https://github.com/KirkDiggler/rpg-project/issues/1990)
 - `TestGetGrantsGainedAtLevel_AClassWithNoGrantsIsNil` had used the wizard as its class with no rows. It now asks for `Class("artificer")`, an id that is not a class. `TestGetGrantsGainedAtLevel_LevelOneIsUnchangedForEveryClass` now covers all twelve classes — [rpg-project#1990](https://github.com/KirkDiggler/rpg-project/issues/1990).
 - `docs/status.md` now says every class is created with its level 1 proficiencies and fixed kit — [rpg-project#1990](https://github.com/KirkDiggler/rpg-project/issues/1990).
 
+- Review minors taken after merging main (#3169): `TestADruidsExplorersPackIsUnpackedIntoItsContents` now also asserts that no `explorer-pack` is held. A keep-the-pack mutant of `materializeItem` fails on it. The `GetPoolsForLevel` godoc sentence about "a class with no rows yet" is gone, and the PR's Try-it has a druid line — [rpg-toolkit#3173 review](https://github.com/KirkDiggler/rpg-toolkit/pull/3173#pullrequestreview-6566923149).
+
 ## Decided
 
 - The character tests build drafts with the existing `levelOneDraftOf` (first legal option for every requirement, from #3166), not a second copy of it. The paladin test starts from `newPaladinDraft` and calls `SetClass` again with a greatsword, the way a player changes a pick — [status_view_reads_pools_test.go](https://github.com/KirkDiggler/rpg-toolkit/blob/3a9d85531/rulebooks/dnd5e/character/status_view_reads_pools_test.go#L31-L34).
