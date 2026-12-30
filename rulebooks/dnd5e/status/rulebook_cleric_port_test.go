@@ -16,18 +16,18 @@ package status_test
 // | … "fog" | ported: TestWardingFlareNeedsToSeeTheAttacker |
 // | … "unknown sight" | ported: TestWardingFlareNeedsToSeeTheAttacker (Depends, nothing offered) |
 // | (no old test) the uses sized by the Wisdom modifier, at least 1 | character: the Light and Tempest domain rows bring the pool (classes.GetPoolsForClassAndSubclass); the status holds no count: TestTheStatusesHoldNoCount |
-// | … "exhausted" (no uses) | courier: the cost names the payer's pool (TestWardingFlareSpendsAUseAndTheReaction); the courier prices it through the sheet and does not ask a payer who cannot pay |
+// | … "exhausted" (no uses) | courier: the cost names the payer's pool (TestWardingFlareCostsTheReactionAndAPoolUse); the courier prices it through the sheet and does not ask a payer who cannot pay |
 // | … "incapacitated" | courier: the reaction is priced by the courier, which asks Can (CanAct) and does not ask a holder who cannot act; the old down and CanReact checks go the same way |
 // | … "another target" | courier: Attacked is fired only at the target's statuses |
 // | … "offering does not apply or spend the reaction" | ported: TestWardingFlareOffersBeforeTheRoll (the offer is no Mode, and Ask/Fire spend nothing) |
-// | … ResourceKey and Disadvantage.SourceRef on the offer | ported in part: TestWardingFlareSpendsAUseAndTheReaction (the cost names the feature's pool on the payer); the source the courier shows is the offering status (Pause offer from Title/Detail) |
+// | … ResourceKey and Disadvantage.SourceRef on the offer | ported in part: TestWardingFlareCostsTheReactionAndAPoolUse (the cost names the feature's pool on the payer); the source the courier shows is the offering status (Pause offer from Title/Detail) |
 // | … Apply twice refused | ported: TestGivenAgainChangesNothing (Again Ignore) |
 // | … Remove revokes the offer | ported: TestRemovingItRevokesTheOffers |
 // | … Activate refused | machinery: a status has no standalone activation; it acts only on the events it hears |
 // | … the JSON round trip (CreateFromRef, ToJSON, LoadJSON) | machinery: a held status saves as Data (kinds_saved_test.go) |
-// | wrath_of_the_storm_test.go TestWrathOfTheStormIsReactionOnly | ported: TestWrathSpendsAUseAndTheReaction (the cost is the turn's reaction); "refuses standalone activation" is machinery as above |
+// | wrath_of_the_storm_test.go TestWrathOfTheStormIsReactionOnly | ported: TestWrathCostsTheReactionAndAPoolUse (the cost is the turn's reaction); "refuses standalone activation" is machinery as above |
 // | wrath_of_the_storm_test.go TestWrathOfTheStormRoundTripsIdentity | machinery: the feature's saved identity |
-// | wrath_of_the_storm_test.go TestWrathOfTheStormRequiresVisibleAttacker | ported: TestWrathNeedsToSeeTheAttackerWithin5Feet; every offer naming the wrath pool is TestWrathSpendsAUseAndTheReaction |
+// | wrath_of_the_storm_test.go TestWrathOfTheStormRequiresVisibleAttacker | ported: TestWrathNeedsToSeeTheAttackerWithin5Feet; every offer naming the wrath pool is TestWrathCostsTheReactionAndAPoolUse |
 // | (no old test) the DC 8 + proficiency + Wisdom, Dexterity save, half on success | ported: TestWrathAsksTheAttackerToSave (the save at the given DC) and TestWrathDeals2d8HalfOnASave |
 
 import (
@@ -179,7 +179,7 @@ func (s *ClericPortSuite) TestWardingFlareReachesThirtyFeet() {
 	s.Empty(asked(cleric, at("")))
 }
 
-func (s *ClericPortSuite) TestWardingFlareSpendsAUseAndTheReaction() {
+func (s *ClericPortSuite) TestWardingFlareCostsTheReactionAndAPoolUse() {
 	turn, payer, held := status.SplitCost(clericFlareOffer.Costs)
 	s.Equal(map[string]int{status.CostReaction: 1}, turn, "the courier prices the reaction through the sheet")
 	s.Equal(map[string]int{clericFlare: 1}, payer, "and one of the payer's warding_flare pool")
@@ -217,7 +217,7 @@ func (s *ClericPortSuite) TestWrathNeedsToSeeTheAttackerWithin5Feet() {
 		"a blow from a failed save is no hit")
 }
 
-func (s *ClericPortSuite) TestWrathSpendsAUseAndTheReaction() {
+func (s *ClericPortSuite) TestWrathCostsTheReactionAndAPoolUse() {
 	for _, offer := range []status.Offer{clericLightningOffer, clericThunderOffer} {
 		turn, payer, held := status.SplitCost(offer.Costs)
 		s.Equal(map[string]int{status.CostReaction: 1}, turn, "the turn's reaction")

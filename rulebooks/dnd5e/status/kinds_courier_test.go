@@ -107,15 +107,23 @@ func (s *CourierSuite) TestPoolCosts() {
 	    {"on": ["attack_proceeds"], "do": [{"kind": "offer", "to": "holder", "for": "free", "label": "Free", "says": "Free?", "costs": {"pool": {"ki": 0}}}]},
 	    {"on": ["choice"], "when": [{"for": ["free"], "choice": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]}
 	  ]},
+	  "half": {"again": "ignore", "effects": [
+	    {"on": ["attack_proceeds"], "do": [{"kind": "offer", "to": "holder", "for": "half", "label": "Half", "says": "Half?", "costs": {"pool": {"ki": 1.5}}}]},
+	    {"on": ["choice"], "when": [{"for": ["half"], "choice": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]}
+	  ]},
 	  "owed": {"again": "ignore", "effects": [
 	    {"on": ["attack_proceeds"], "do": [{"kind": "offer", "to": "holder", "for": "owed", "label": "Owed", "says": "Owed?", "costs": {"pool": {"ki": -1}}}]},
 	    {"on": ["choice"], "when": [{"for": ["owed"], "choice": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]}
 	  ]}
 	}`)
-	s.Equal([]string{
-		`free: effect 0 offers "free" for 0 of the payer's pool "ki"; a pool cost is a whole number above zero`,
-		`owed: effect 0 offers "owed" for -1 of the payer's pool "ki"; a pool cost is a whole number above zero`,
-	}, messages(g.Check()), "a pool cost needs no status and names any key; only its amount is checked")
+	problems := messages(g.Check())
+	s.Contains(problems, `free: effect 0 offers "free" for 0 of the payer's pool "ki"; a pool cost is a whole number above zero`)
+	s.Contains(problems, `owed: effect 0 offers "owed" for -1 of the payer's pool "ki"; a pool cost is a whole number above zero`)
+	s.Contains(problems, `half: effect 0 offers "half" for 1.5 of the payer's pool "ki"; a pool cost is a whole number above zero`,
+		"a fraction is refused in the pool cost's own words")
+	for _, p := range problems {
+		s.NotContains(p, "flare:", "a pool cost needs no status and names any key; only its amount is checked")
+	}
 
 	turn, payer, held := status.SplitCost(effects.Cost{
 		status.TurnCost: {status.CostReaction: 1}, status.PoolCost: {"warding_flare": 1}, "slots": {"slots": 1},

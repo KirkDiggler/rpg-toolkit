@@ -198,7 +198,7 @@ Wrath of the Storm) are such pools; the statuses the cleric holds for them
 hold no count, and their offers' cost names the pool on the payer
 (`status.PoolCost`).
 
-<details><summary>Proof: 41 claims</summary>
+<details><summary>Proof: 42 claims</summary>
 
 | Claim | Test |
 |---|---|
@@ -240,6 +240,7 @@ hold no count, and their offers' cost names the pool on the payer
 | Spent to 0, a short rest leaves the cleric's pool at 0 and a long rest fills it | `TestClericPoolsSuite/TestAShortRestLeavesItSpentAndALongRestFillsIt` |
 | A save and a load keep a spent use; loaded with Wisdom 18 the pool is 4, keeping what was left | `TestClericPoolsSuite/TestASaveAndALoadKeepTheSpentCountAndReadTheSize` |
 | A cleric at level 2 meets its pool full | `TestClericPoolsSuite/TestALevelUpMeetsItFull` |
+| A Light or Tempest cleric's save that does not hold its pool loads with it full, 3 with Wisdom 16 and 1 with Wisdom 8 | `TestClericPoolsSuite/TestASaveWithoutThePoolLoadsItFull` |
 | A save with `reset_type` on its resources loads; ki saved as long rest still fills on a short rest, hit dice saved as short rest do not, a key no row gives fills on neither rest, and the sheet saves no `reset_type` | `TestClassPoolIsTheEnginePoolSuite/TestASavedResetTypeDecidesNothing` |
 | A read tells a held pool, an empty one and a missing one apart | `TestCharacterResourceSuite/TestResourceStatusReadsAHeldPool`, `TestCharacterResourceSuite/TestResourceStatusTellsAMissingPoolFromAnEmptyOne` |
 | A spend drains exactly the amount and marks the sheet, or takes nothing: more than is left, a negative amount, a key not held | `TestCharacterResourceSuite/TestUseResourceDrainsExactlyOrNothing` |

@@ -137,6 +137,58 @@ func (s *ClericPoolsSuite) TestASaveAndALoadKeepTheSpentCountAndReadTheSize() {
 	}
 }
 
+// A save that does not hold the pool (every save written before the domain
+// row brought it) loads with the pool at its size, full: the load adds a
+// row's pool the save lacks. A lower Wisdom on that save sizes it lower.
+func (s *ClericPoolsSuite) TestASaveWithoutThePoolLoadsItFull() {
+	for sub, key := range clericPoolOf {
+		char := s.cleric(sub, 15)
+		for wisdom, uses := range map[int]int{16: 3, 8: 1} {
+			stored := s.roundTrip(char)
+			delete(stored.Resources, key)
+			stored.AbilityScores[abilities.WIS] = wisdom
+			loaded, err := LoadFromData(s.ctx, stored, events.NewEventBus())
+			s.Require().NoError(err, string(key))
+			s.Equal(pools.Resource{
+				Max: uses, Have: uses,
+				Refills: []pools.Refill{{On: string(status.LongRest), Fill: pools.Amount{All: true}}},
+			}, heldPool(loaded, key), "%s, wisdom %d: added at its size, full", key, wisdom)
+		}
+	}
+}
+
+// Every pool a rulebook status's offer names on its payer ([status.PoolCost])
+// is one some class's or subclass's rows bring at some level, so a key
+// spelled wrong cannot ship as an offer nobody can pay and nobody is asked.
+// status cannot import classes; this package reads both.
+func (s *ClericPoolsSuite) TestEveryPoolAnOfferCostsIsOneARowBrings() {
+	brought := make(map[string]bool)
+	for class, data := range classes.ClassData {
+		subs := append([]classes.Subclass{""}, data.Subclasses...)
+		for _, sub := range subs {
+			for level := 1; level <= 20; level++ {
+				for _, pool := range classes.GetPoolsForClassAndSubclass(class, sub, level) {
+					brought[string(pool.Key)] = true
+				}
+			}
+		}
+	}
+	named := 0
+	for _, st := range status.Rulebook() {
+		for _, e := range st.Effects {
+			for _, offer := range status.Of[status.Offer](e.Do) {
+				_, payer, _ := status.SplitCost(offer.Costs)
+				for key := range payer {
+					named++
+					s.True(brought[key], "%s offers %q for the payer's %q, which no class or subclass row brings", st.Name, offer.For, key)
+				}
+			}
+		}
+	}
+	s.NotZero(named, "the rulebook's offers name pools on the payer, so the walk reads some")
+	s.False(brought["warding_flair"], "a misspelled key is brought by no row")
+}
+
 // A level-up meets the pool full.
 func (s *ClericPoolsSuite) TestALevelUpMeetsItFull() {
 	for sub, key := range clericPoolOf {

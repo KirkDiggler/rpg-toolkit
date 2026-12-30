@@ -135,16 +135,17 @@ count: each offer costs the turn's reaction and one of the payer's
 brings the sheet (the character component page, "Every class pool comes
 from a row").
 
-<details><summary>Proof: 6 claims</summary>
+<details><summary>Proof: 7 claims</summary>
 
 | Claim | Proof |
 |---|---|
 | `SplitCost` returns the turn's part, the payer's pools and the held part apart. | `TestCourierSuite/TestPoolCosts`; `TestCourierSuite/TestTurnCosts` |
-| The check accepts a `pool` cost naming any key with no status, and refuses 0 and -1. | `TestCourierSuite/TestPoolCosts` |
+| The check accepts a `pool` cost naming any key with no status, and refuses 0, -1 and 1.5. | `TestCourierSuite/TestPoolCosts` |
 | `pool` is refused as a status id on the rulebook's list, a world's list, by `WithShapes` and by `CompileStatus`, as `turn` is. | `TestCourierSuite/TestNewGameRefusesIDs`; `TestCourierSuite/TestWithShapesRefusesTheCostsReservedNames`; `TestCompileStatusWordsSuite/TestReservedIDsAreRefused` |
 | Warding Flare and Wrath of the Storm hold no resources, fill and drain nothing, and a long rest changes nothing they hold. | `TestClericPortSuite/TestTheStatusesHoldNoCount` |
-| Each of their offers costs the turn's reaction and one of the payer's pool of the feature's key, and nothing held. | `TestClericPortSuite/TestWardingFlareSpendsAUseAndTheReaction`; `TestClericPortSuite/TestWrathSpendsAUseAndTheReaction` |
+| Each of their offers costs the turn's reaction and one of the payer's pool of the feature's key, and nothing held. | `TestClericPortSuite/TestWardingFlareCostsTheReactionAndAPoolUse`; `TestClericPortSuite/TestWrathCostsTheReactionAndAPoolUse` |
 | A Light or Tempest cleric made through the draft holds its status given with nothing but what it came from, holding no resources. | `TestClericPoolsSuite/TestTheHeldStatusCarriesNoCount` |
+| Every pool a rulebook status's offer names on its payer is one some class's or subclass's rows bring. | `TestClericPoolsSuite/TestEveryPoolAnOfferCostsIsOneARowBrings` |
 
 </details>
 
