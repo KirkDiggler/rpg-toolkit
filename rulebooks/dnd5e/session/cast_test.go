@@ -11,7 +11,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
@@ -110,7 +109,7 @@ func castingBardWithSpells(id string, known ...spells.Spell) *character.Data {
 		bard.KnownSpells = append(bard.KnownSpells, ref.String())
 	}
 	bard.Resources[resources.SpellSlotLevel1] = character.RecoverableResourceData{
-		Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest,
+		Current: 2, Maximum: 2,
 	}
 	return bard
 }

@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
@@ -44,7 +43,7 @@ func TestLaunchSuite(t *testing.T) { suite.Run(t, new(LaunchSuite)) }
 func (s *LaunchSuite) SetupTest() {
 	tired := func(id string) *character.Data {
 		data := withHitDice(armedFighter(id), 3)
-		data.Resources[resources.HitDice] = character.RecoverableResourceData{Current: 0, Maximum: 3, ResetType: coreResources.ResetLongRest}
+		data.Resources[resources.HitDice] = character.RecoverableResourceData{Current: 0, Maximum: 3}
 		data.HitPoints = 5
 		return data
 	}

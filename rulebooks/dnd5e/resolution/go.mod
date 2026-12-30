@@ -8,7 +8,7 @@ require (
 	github.com/KirkDiggler/rpg-toolkit/events v0.6.3
 	github.com/KirkDiggler/rpg-toolkit/mechanics/effects v0.10.1
 	github.com/KirkDiggler/rpg-toolkit/mind/perception v0.4.0
-	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.335.1
+	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.336.1
 	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.349.0
 	github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.17.0
 	github.com/stretchr/testify v1.11.1

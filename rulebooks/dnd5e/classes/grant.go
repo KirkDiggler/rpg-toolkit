@@ -375,11 +375,16 @@ func getBarbarianGrants() []Grant {
 		},
 		{
 			// Reckless Attack takes no config: it costs nothing, and using it
-			// gives the reckless_attack status. The row grants the feature,
-			// never the status.
+			// gives the reckless_attack status. The row grants that feature,
+			// never its status. Danger Sense is always on, so the row gives
+			// its status: advantage on Dexterity saves against a creature
+			// she sees.
 			Level: 2,
 			Features: []FeatureRef{
 				{Ref: refs.Features.RecklessAttack().String()},
+			},
+			Statuses: []StatusRef{
+				{ID: refs.Statuses.DangerSense().ID},
 			},
 		},
 		// Each later row says rage again with its new number of charges

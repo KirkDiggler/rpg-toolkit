@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -235,7 +234,7 @@ func (s *RestSuite) TestTheRestBeatTellsWhatItRefilledAndWhatItEnded() {
 	bob := withHitDice(secondWindFighter(s.T(), "bob", 10, 28), 1)
 	// Spent: the uses are the shared pool (rulebook v0.227.0), not a feature key.
 	bob.Resources[resources.SecondWind] = character.RecoverableResourceData{
-		Current: 0, Maximum: 1, ResetType: coreResources.ResetShortRest,
+		Current: 0, Maximum: 1,
 	}
 	// Concentrating on Fog Cloud and dodging, as statuses.
 	bob.Statuses = append(bob.Statuses, fogConcentration()...)

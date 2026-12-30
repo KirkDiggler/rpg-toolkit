@@ -30,7 +30,7 @@ func (s *CastSuite) TestAWardEndsWithTheClericWhoLeft() {
 	cleric := castingCleric()
 	cleric.KnownSpells = []string{refs.Spells.Sanctuary().String()}
 	cleric.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-		resources.SpellSlotLevel1: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
+		resources.SpellSlotLevel1: {Current: 2, Maximum: 2},
 	}
 	// Initiative, then the skeleton's attack roll: a natural 1, so the swing
 	// misses and asks for no damage die.

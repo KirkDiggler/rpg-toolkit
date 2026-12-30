@@ -69,7 +69,7 @@ func (s *StabilizationSessionSuite) TestCompiledProfilePersistsAndDeliversReplay
 			alice, bob := strikeFixtureFighter("alice"), strikeFixtureFighter("bob")
 			alice.ActionEconomy = &character.ActionEconomyData{TurnNumber: 1, ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1, MovementRemaining: 30}
 			alice.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-				resources.SpellSlotLevel1: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
+				resources.SpellSlotLevel1: {Current: 2, Maximum: 2},
 			}
 			bob.HitPoints = 0
 			bob.DeathSaveState = &saves.DeathSaveState{Successes: 1, Failures: 2, Stabilized: stable}
