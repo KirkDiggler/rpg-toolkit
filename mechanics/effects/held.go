@@ -369,7 +369,11 @@ func (h Held[D]) Give(given Status[D]) ([]D, Held[D], error) {
 // amount, up to that resource's Max, and nothing else changes. No copy is
 // added, nothing fires (not even Taken), nothing ends, and the giving's own
 // Link, Given and resources are dropped; Take returns h with that one copy
-// changed, or with nothing changed when it was already at Max. With none
+// changed, or with nothing changed when it was already at Max. The
+// deepened copy keeps the first giving's Link, so ending by that link ends
+// the whole status, whoever deepened it, and ending by a later giving's
+// link takes nothing back: each link's share of the count is not recorded.
+// With none
 // held, a Deepen status is added as with Stack. With Stack or Overlap,
 // given is added after what is held. A status that has not passed Check,
 // with no Again, is added as with Stack.
@@ -388,16 +392,13 @@ func (h Held[D]) Give(given Status[D]) ([]D, Held[D], error) {
 // giver must fill its size first; and when a Deepen giving finds the held
 // copy without the resource it deepens. h is left alone.
 func (h Held[D]) Take(given Status[D]) ([]D, Held[D], []Gone, error) {
-	if err := given.Resources.Unresolved(); err != nil {
-		return nil, h, nil, fmt.Errorf("%s: %w", given.Name, err)
+	at, pool, _, deepens, err := h.deepening(given)
+	if err != nil {
+		return nil, h, nil, err
 	}
 	held := func(s Status[D]) bool { return s.Name == given.Name }
 	if given.Again == Ignore && slices.ContainsFunc(h, held) {
 		return nil, h, nil, nil
-	}
-	at, pool, _, deepens, err := h.deepening(given)
-	if err != nil {
-		return nil, h, nil, err
 	}
 	if deepens {
 		after := slices.Clone(h)
@@ -450,8 +451,7 @@ func (h Held[D]) Leave(match func(Status[D]) bool, why Value) ([]D, Held[D], []G
 // Deepened is what a Deepen giving does to the copy already held, as
 // [Held.Deepens] reports it: the held copy by its Status name and Link
 // (never the giving's), the Resource that fills, and its count Before and
-// After, out of Max. Before equal to After means nothing changed: the copy
-// was already at Max.
+// After, out of Max, the held copy's own Max that capped the fill.
 type Deepened struct {
 	Status   string
 	Link     string
@@ -461,9 +461,15 @@ type Deepened struct {
 	Max      int
 }
 
-// AtMax reports whether the held copy was already at its Max before the
-// giving, so the giving changed nothing.
-func (d Deepened) AtMax() bool { return d.Before >= d.Max }
+// Unchanged reports whether the giving changed nothing: the held copy was
+// already at its Max. The zero Deepened, which reports no deepening, is
+// not unchanged.
+func (d Deepened) Unchanged() bool { return d.Resource != "" && d.After == d.Before }
+
+// Reached reports whether this giving brought the held copy to its Max
+// from below it. A giving at a copy already at Max did not reach it
+// ([Deepened.Unchanged]), and the zero Deepened reached nothing.
+func (d Deepened) Reached() bool { return d.Resource != "" && d.Before < d.Max && d.After >= d.Max }
 
 // Deepens reports what [Held.Take] does with given when given deepens a
 // copy already held: true, and the copy, the resource and its count before
@@ -473,16 +479,21 @@ func (d Deepened) AtMax() bool { return d.Before >= d.Max }
 // Again says. It changes nothing; Take acts on the same reading, so the
 // report and the taking cannot disagree.
 //
-// It fails when the held copy does not declare the resource given
-// deepens: Take fails the same way.
+// It fails as Take fails, with the same error: when given has a resource
+// still sized by From, whatever its Again, and when the held copy does not
+// declare the resource given deepens.
 func (h Held[D]) Deepens(given Status[D]) (Deepened, bool, error) {
 	_, _, report, deepens, err := h.deepening(given)
 	return report, deepens, err
 }
 
 // deepening is Deepens with where the held copy is and its pool after the
-// fill, for Take to write back.
+// fill, for Take to write back. It holds every refusal Take makes, so the
+// two cannot disagree.
 func (h Held[D]) deepening(given Status[D]) (int, pools.Pool, Deepened, bool, error) {
+	if err := given.Resources.Unresolved(); err != nil {
+		return 0, nil, Deepened{}, false, fmt.Errorf("%s: %w", given.Name, err)
+	}
 	if given.Again != Deepen {
 		return 0, nil, Deepened{}, false, nil
 	}

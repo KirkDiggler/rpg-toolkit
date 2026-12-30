@@ -53,7 +53,8 @@ func (s *DeepenSuite) TestADeepeningGivingFillsTheHeldCopy() {
 	s.True(deepens)
 	s.Equal(effects.Deepened{Status: "weariness", Link: "a", Resource: "level", Before: 1, After: 2, Max: 6}, report,
 		"the report names the held copy, by its link, not the giving's")
-	s.False(report.AtMax())
+	s.False(report.Unchanged())
+	s.False(report.Reached())
 
 	_, h, _ = take(s.Require(), h, weariness("b", 6))
 	s.Len(h, 1, "one copy is held")
@@ -67,7 +68,8 @@ func (s *DeepenSuite) TestDeepeningStopsAtMax() {
 	s.Require().NoError(err)
 	s.True(deepens, "a giving at Max still deepens: it is not refused, it changes nothing")
 	s.Equal(effects.Deepened{Status: "weariness", Link: "a", Resource: "level", Before: 3, After: 3, Max: 3}, report)
-	s.True(report.AtMax(), "the report says it was already at Max")
+	s.True(report.Unchanged(), "the report says it was already at Max, so nothing changed")
+	s.False(report.Reached(), "this giving did not reach Max: it was there before")
 
 	_, h, gone := take(s.Require(), h, weariness("d", 3))
 	s.Empty(gone)
@@ -106,7 +108,10 @@ func (s *DeepenSuite) TestTheHeldCopyKeepsItsLinkAndWith() {
 
 	second := weariness("b", 6)
 	second.Given = map[string]any{"giver": "the river"}
-	second.Resources = pools.Pool{"level": {Max: 6, Have: 5}}
+	second.Resources = pools.Pool{"level": {Max: 10, Have: 5}}
+	report, _, err := h.Deepens(second)
+	s.Require().NoError(err)
+	s.Equal(6, report.Max, "the reported Max is the held copy's, not the giving's")
 	_, h, _ = take(s.Require(), h, second)
 
 	s.Len(h, 1)
@@ -193,4 +198,71 @@ func (s *DeepenSuite) TestCheckRefusesABadDeepen() {
 			s.EqualError(st.Check(), c.err)
 		})
 	}
+}
+
+// The cap is the held copy's Max, never the giving's: a held copy at its
+// Max of 3, given by one whose Max is 10, stays at 3.
+func (s *DeepenSuite) TestTheCapIsTheHeldCopysMax() {
+	h := s.givenTimes(3, 3)
+	report, deepens, err := h.Deepens(weariness("d", 10))
+	s.Require().NoError(err)
+	s.True(deepens)
+	s.Equal(effects.Deepened{Status: "weariness", Link: "a", Resource: "level", Before: 3, After: 3, Max: 3}, report)
+	_, h, _ = take(s.Require(), h, weariness("d", 10))
+	s.Equal(3, level(h))
+}
+
+// A giving that reaches Max says so; one that was already there does not.
+func (s *DeepenSuite) TestTheReportSaysWhenAGivingReachesMax() {
+	report, _, err := s.givenTimes(2, 3).Deepens(weariness("c", 3))
+	s.Require().NoError(err)
+	s.Equal(3, report.After)
+	s.True(report.Reached(), "2 to 3 of 3 reaches Max")
+	s.False(report.Unchanged())
+}
+
+// The zero report claims nothing: it is what Deepens returns with false.
+func (s *DeepenSuite) TestTheZeroReportClaimsNothing() {
+	var d effects.Deepened
+	s.False(d.Unchanged())
+	s.False(d.Reached())
+}
+
+// A giving whose resource is still sized by From is refused alike by the
+// report and by the taking, so the two cannot disagree.
+func (s *DeepenSuite) TestDeepensAndTakeRefuseAnUnresolvedGivingAlike() {
+	h := s.givenTimes(1, 6)
+	unresolved := weariness("b", 6)
+	unresolved.Resources = pools.Pool{"level": {From: "n"}}
+	_, deepens, deepensErr := h.Deepens(unresolved)
+	_, after, _, takeErr := h.Take(unresolved)
+	s.Require().Error(takeErr)
+	s.Require().Error(deepensErr, "the report refuses what the taking refuses")
+	s.False(deepens)
+	s.Equal(takeErr.Error(), deepensErr.Error())
+	s.Equal(h, after)
+}
+
+// What ending by link does to a deepened copy today: the copy keeps the
+// first giving's link, so ending that link ends the whole status, whoever
+// deepened it, and a later giving's link takes nothing back. Each link's
+// share of a deepened count is not recorded; that is a later opt-in
+// (rpg-project#1997), not this word.
+func (s *DeepenSuite) TestEndingByLinkTakesBackNoShareOfADeepenedCount() {
+	byLink := func(link string) func(effects.Status[string]) bool {
+		return func(st effects.Status[string]) bool { return st.Link == link }
+	}
+
+	_, roadFirst, _ := take(s.Require(), nil, weariness("road", 6))
+	_, roadFirst, _ = take(s.Require(), roadFirst, weariness("spell", 6))
+	_, roadFirst, _ = take(s.Require(), roadFirst, weariness("spell", 6))
+	_, after, gone := roadFirst.Leave(byLink("spell"), effects.Ended)
+	s.Empty(gone, "nothing is held under the later giving's link")
+	s.Equal(3, level(after), "the spell's two levels stay")
+
+	_, spellFirst, _ := take(s.Require(), nil, weariness("spell", 6))
+	_, spellFirst, _ = take(s.Require(), spellFirst, weariness("road", 6))
+	_, after, gone = spellFirst.Leave(byLink("spell"), effects.Ended)
+	s.Equal([]effects.Gone{{Status: "weariness", Link: "spell", Why: effects.Ended}}, gone)
+	s.Empty(after, "the whole count ends, the road's level with it")
 }

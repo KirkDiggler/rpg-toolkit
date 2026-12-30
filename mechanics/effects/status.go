@@ -127,8 +127,11 @@ const (
 	// resource its Deepens names fills by Deepens' amount, up to that
 	// resource's Max. No copy is added, none is replaced, and nothing
 	// fires, not even Taken; the held copy keeps its Link, Given and
-	// Marks. A count that goes up with each giving (a level of
-	// exhaustion) is one status with one pool, never copies counted.
+	// Marks. Ending by link therefore ends a deepened copy whole if the
+	// link is the first giving's, and takes nothing back if it is a later
+	// giving's: each link's share of the count is not recorded. A count
+	// that goes up with each giving (a level of exhaustion) is one status
+	// with one pool, never copies counted.
 	// Held.Deepens reports what a giving would do.
 	Deepen Again = "deepen"
 )
