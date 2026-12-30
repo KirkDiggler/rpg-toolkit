@@ -763,11 +763,10 @@ func (s *AdvanceTestSuite) monkAtTwo() (*Character, *AdvanceOutput) {
 	return char, out
 }
 
-// monkKiFeatures are the three features the monk's level-2 row grants.
+// monkKiFeatures are the two features the monk's level-2 row grants.
 func monkKiFeatures() []string {
 	return []string{
 		refs.Features.FlurryOfBlows().ID,
-		refs.Features.PatientDefense().ID,
 		refs.Features.StepOfTheWind().ID,
 	}
 }
@@ -791,10 +790,12 @@ func (s *AdvanceTestSuite) TestAMonkTakesLevelTwoAndGainsItsKiFeatures() {
 		gained = append(gained, feature.ID)
 	}
 	s.ElementsMatch(monkKiFeatures(), gained,
-		"the monk's level-2 row brings exactly its three ki features")
+		"the monk's level-2 row brings exactly its two ki features")
 	for _, id := range monkKiFeatures() {
 		s.True(s.hasFeature(char, id), "the monk holds %s", id)
 	}
+	s.False(s.hasFeature(char, refs.Features.PatientDefense().ID),
+		"Patient Defense has no row while using it gives nothing")
 
 	ki := char.GetResource(resources.Ki)
 	s.Require().NotNil(ki, "Ki arrives at monk level 2 from the level-2 class row")
@@ -828,6 +829,22 @@ func (s *AdvanceTestSuite) TestALevelTwoMonkSpendsKiOnFlurryOfBlows() {
 	s.Equal(1, char.actionEconomy.BonusActionsRemaining, "and the bonus action is not taken")
 }
 
+func (s *AdvanceTestSuite) TestALevelTwoMonkSpendsKiOnStepOfTheWindAndDisengages() {
+	char, _ := s.monkAtTwo()
+	_, err := char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+
+	out, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.StepOfTheWind()})
+	s.Require().NoError(err)
+	s.Require().True(out.Success, "the held Step of the Wind activates: %s", out.Error)
+	current, _, _ := char.ResourceStatus(resources.Ki)
+	s.Equal(1, current, "one ki is spent: 2 to 1")
+	s.Require().NotNil(out.Gives)
+	s.Require().NotNil(out.Gives.Status)
+	s.Equal(refs.Statuses.Disengaging().ID, out.Gives.Status.ID,
+		"using it gives the disengaging status")
+}
+
 func (s *AdvanceTestSuite) TestALevelTwoMonksKiFeaturesSurviveSaveAndLoad() {
 	char, _ := s.monkAtTwo()
 
@@ -841,6 +858,42 @@ func (s *AdvanceTestSuite) TestALevelTwoMonksKiFeaturesSurviveSaveAndLoad() {
 	for _, id := range monkKiFeatures() {
 		s.True(s.hasFeature(loaded, id), "%s survives save and load", id)
 	}
+}
+
+// barbarianAtTwo takes the shared level-1 barbarian to barbarian level 2 the
+// way a player does.
+func (s *AdvanceTestSuite) barbarianAtTwo() *Character {
+	char, err := newBarbarianDraft(s.T()).ToCharacter(s.ctx, "advancing-barbarian", s.bus)
+	s.Require().NoError(err)
+	char.experience = ExperienceThresholdForLevel(2)
+	_, err = char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Barbarian,
+		HitPointMethod: HitPointMethodAverage,
+	})
+	s.Require().NoError(err)
+	s.Require().Equal(2, char.GetLevel())
+	return char
+}
+
+func (s *AdvanceTestSuite) TestALevelTwoBarbariansRecklessAttackSurvivesSaveAndLoad() {
+	char := s.barbarianAtTwo()
+
+	raw, err := json.Marshal(mustToData(s.T(), char))
+	s.Require().NoError(err)
+	var data Data
+	s.Require().NoError(json.Unmarshal(raw, &data))
+	loaded, err := LoadFromData(s.ctx, &data, events.NewEventBus())
+	s.Require().NoError(err)
+
+	s.True(s.hasFeature(loaded, refs.Features.RecklessAttack().ID), "Reckless Attack survives save and load")
+	_, err = loaded.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+	used, err := loaded.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.RecklessAttack()})
+	s.Require().NoError(err)
+	s.Require().True(used.Success, "the reloaded Reckless Attack activates: %s", used.Error)
+	s.Require().NotNil(used.Gives)
+	s.Require().NotNil(used.Gives.Status)
+	s.Equal(refs.Statuses.RecklessAttack().ID, used.Gives.Status.ID)
 }
 
 func (s *AdvanceTestSuite) TestABarbarianTakesLevelTwoAndGainsRecklessAttack() {
