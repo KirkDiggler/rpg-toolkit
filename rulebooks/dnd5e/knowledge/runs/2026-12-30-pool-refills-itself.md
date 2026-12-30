@@ -22,10 +22,13 @@ Slice [rpg-project#1962](https://github.com/KirkDiggler/rpg-project/issues/1962)
 ## Found
 
 - No non-test code in the toolkit subscribes to `RestTopic`. A raw `RestEvent` refills nothing on a character, and the `decisions.md` line saying it refills "only features that subscribe" is corrected to match. See [rpg-toolkit#3152](https://github.com/KirkDiggler/rpg-toolkit/pull/3152).
-- `character/sheet_keeper.go` (outside this slice's path) says that putting pools on `RestTopic` "would recover attached hit dice twice". A pool can no longer subscribe, so the comment describes something impossible. It is left for a later slice. See [rpg-toolkit#3152](https://github.com/KirkDiggler/rpg-toolkit/pull/3152).
-- The Done-means grep for `IsApplied` still prints five lines. All of them are status-test names and one comment in `encounter`, `resolution` and `status` that were already on `main`, and none is pool code. See [rpg-toolkit#3152](https://github.com/KirkDiggler/rpg-toolkit/pull/3152).
+- `character/sheet_keeper.go` (outside this slice's path) says that putting pools on `RestTopic` "would recover attached hit dice twice". A pool can no longer subscribe, so the comment describes something impossible. It is corrected in the fix round, which the lead authorized outside the Path. See [rpg-toolkit#3152](https://github.com/KirkDiggler/rpg-toolkit/pull/3152).
+- The Done-means grep for `IsApplied` still prints six lines. All of them are status-test names and one comment in `encounter`, `resolution` and `status` that were already on `main`, and none is pool code. See [rpg-toolkit#3152](https://github.com/KirkDiggler/rpg-toolkit/pull/3152).
 - Mutants: with step 8's load case disabled, both loaded-character tests fail. With `Refill` dropped from `NewHitDiceResource`, all three hit dice tests fail. See [rpg-toolkit#3152](https://github.com/KirkDiggler/rpg-toolkit/pull/3152).
 
 ## Mistaken
+
+- The last paragraph of `recoverOnRest`'s godoc still said feature- and condition-owned pools "hear the rest event", after the same belief had been fixed in two other places. The independent review caught it, and the fix round rewrites it. See [rpg-toolkit#3152](https://github.com/KirkDiggler/rpg-toolkit/pull/3152).
+- The PR body counted five leftover grep hits when there are six. Corrected in the fix round. See [rpg-toolkit#3152](https://github.com/KirkDiggler/rpg-toolkit/pull/3152).
 
 - The first push was refused by GitHub's email-privacy rule. The unpushed commit was re-authored with the account's no-reply address, as the operator ruled on 2026-12-30. See [rpg-toolkit#3152](https://github.com/KirkDiggler/rpg-toolkit/pull/3152).

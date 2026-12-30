@@ -177,7 +177,7 @@ row (`newRowPool` maps `classes.PoolRefill` onto `combat.Refill`).
 | A level 4 character at 0 hit dice reads 2 of 4 after a long rest | `character.TestPoolRefillSuite/TestALevelFourCharacterGetsHalfItsHitDiceBack` |
 | The same after `ToData` and `Load` | `character.TestPoolRefillSuite/TestALoadedCharacterGetsHalfItsHitDiceBack` |
 | The same after `LoadFromData` | `character.TestPoolRefillSuite/TestALenientlyLoadedCharacterGetsHalfItsHitDiceBack` |
-| A row's refill reaches its pool; the monk's ki comes back all the way | `character.TestPoolRefillSuite/TestARowsRefillReachesItsPool` |
+| A row's refill reaches its pool; the monk's ki row carries all | `character.TestPoolRefillSuite/TestARowsRefillReachesItsPool` |
 | A raw `RestEvent` moves no loaded pool; the verbs do | `character.TestCharacterResourceSuite/TestLoadResourceDataIsInertUntilCharacterRest` |
 
 ## Validation

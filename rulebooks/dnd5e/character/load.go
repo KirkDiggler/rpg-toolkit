@@ -589,20 +589,22 @@ func loadResources(
 			continue
 		}
 
-		resource := combat.NewRecoverableResource(combat.RecoverableResourceConfig{
-			ID:          string(key),
-			Maximum:     resData.Maximum,
-			CharacterID: characterID,
-			ResetType:   resData.ResetType,
-		})
 		// The one pool named by key where pools are built: the save holds no
 		// refill, and hit dice come back half, at least one. This case goes
 		// when hit dice come from a class row (rpg-project#1947, the next
 		// slice), as the monk's ki does.
+		var resource *combat.RecoverableResource
 		if key == resources.HitDice {
 			resource = resources.NewHitDiceResource(resources.HitDiceResourceConfig{
 				CharacterID: characterID,
 				Level:       resData.Maximum,
+			})
+		} else {
+			resource = combat.NewRecoverableResource(combat.RecoverableResourceConfig{
+				ID:          string(key),
+				Maximum:     resData.Maximum,
+				CharacterID: characterID,
+				ResetType:   resData.ResetType,
 			})
 		}
 

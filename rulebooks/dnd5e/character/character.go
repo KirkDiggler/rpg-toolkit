@@ -659,8 +659,10 @@ func (c *Character) hitDieRef() core.Ref {
 // refill. The verb holds no rule about any pool by name. Item pools refill
 // by their own restore_on (restoreItemPools).
 //
-// Feature- and condition-owned pools are not here: they hear the rest event
-// and refill or end themselves.
+// Every pool a feature spends (Second Wind, Action Surge, Rage, ki, Bardic
+// Inspiration) is a character-owned pool, so this loop refills it. A held
+// status's own uses are not here: they refill or end on status.ShortRest or
+// status.LongRest, which resolution's courier carries to the status.
 func (c *Character) recoverOnRest(rest coreResources.ResetType) {
 	for _, resource := range c.resources {
 		resource.Rest(rest)
