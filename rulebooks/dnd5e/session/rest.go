@@ -26,9 +26,10 @@ import (
 //
 // The rules are resolution's and the rulebook's: each spent hit die rolls the
 // class die plus the Constitution modifier, floored at zero per die, capped
-// at maximum hit points; every resource whose own reset kind is a short rest
-// refills; concentration and effects an hour outlasts end. The dice are the
-// world's, and each die names the resting character as its source.
+// at maximum hit points; every pool the rulebook gives a short-rest refill
+// line refills by that line; concentration and effects an hour outlasts end.
+// The dice are the world's, and each die names the resting character as its
+// source.
 //
 // A long rest inside a run is not taken (R13, deferred until a use case): the
 // long rest is the first-admission rest only.

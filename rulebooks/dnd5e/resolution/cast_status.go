@@ -556,7 +556,7 @@ func (m *castMachine) statusReach(ctx context.Context, targetID, noEffect string
 	if err != nil {
 		return err
 	}
-	door, err := m.statusSaveDoor(targetID)
+	door, err := m.statusSaveDoor(ctx, targetID)
 	if err != nil {
 		return err
 	}
@@ -772,9 +772,9 @@ func (m *castMachine) statusGiverOf(src heldSource) string {
 // sourced to the spell and its caster, rolled heard.
 //
 // Errors: [courier.gateTest]'s.
-func (m *castMachine) statusSaveDoor(saverID string) (*doorTest, error) {
+func (m *castMachine) statusSaveDoor(ctx context.Context, saverID string) (*doorTest, error) {
 	spell := m.spell
-	return m.cast.courier.gateTest(&gateSave{
+	return m.cast.courier.gateTest(ctx, &gateSave{
 		Saver: saverID, Gate: m.profile.Save,
 		Source: dnd5eEvents.RollSource{Ref: &spell, Name: m.spellName, SourceID: m.casterID},
 		Parts:  m.statusParts(saverID),

@@ -68,7 +68,7 @@ func (m *strikeMachine) statusOnHit(ctx context.Context) (Step, error) {
 	if m.attack.OnHitSave == nil {
 		return m.statusGiveOnHit(ctx, nil)
 	}
-	door, err := m.statusOnHitSaveDoor()
+	door, err := m.statusOnHitSaveDoor(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func (m *strikeMachine) statusResumeOnHit(ctx context.Context, f *frozenCourier)
 	if st.save == nil {
 		return nil, fmt.Errorf("%w: a strike frozen at its on-hit save with no save", ErrBadFrozen)
 	}
-	door, err := m.statusOnHitSaveDoor()
+	door, err := m.statusOnHitSaveDoor(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -105,8 +105,8 @@ func (m *strikeMachine) statusResumeOnHit(ctx context.Context, f *frozenCourier)
 // with the damage the hit dealt.
 //
 // Errors: [courier.gateTest]'s.
-func (m *strikeMachine) statusOnHitSaveDoor() (*doorTest, error) {
-	return m.cast.courier.gateTest(&gateSave{
+func (m *strikeMachine) statusOnHitSaveDoor(ctx context.Context) (*doorTest, error) {
+	return m.cast.courier.gateTest(ctx, &gateSave{
 		Saver: m.in.TargetID, Gate: m.attack.OnHitSave, DC: saves.DCInput{DamageTaken: m.outcome.Damage},
 		Source: dnd5eEvents.RollSource{
 			Ref: cloneCoreRef(&m.in.Definition.Ref), Name: m.in.Definition.Name, SourceID: m.in.AttackerID,
