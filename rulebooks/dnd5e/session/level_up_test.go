@@ -11,6 +11,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
@@ -340,6 +341,108 @@ func (s *LevelUpSuite) TestASubclassSelectionOfTheWrongShapeIsRefusedBeforeTheRu
 					ChoiceID:   "fighter-archetype",
 					Selections: tc.selections,
 				}},
+			})
+			s.Require().Error(err)
+			s.ErrorIs(err, session.ErrBadLevelRequest)
+			s.Contains(err.Error(), tc.expect)
+			if len(tc.selections) == 1 {
+				s.Contains(err.Error(), tc.selections[0], "the refusal quotes what the host actually sent")
+			}
+			s.Zero(characters.saves, "a refused level writes nothing")
+		})
+	}
+}
+
+// paladinTakesStyle is the level-2 submission naming one fighting style.
+func paladinTakesStyle(selections ...string) []session.LevelChoiceSubmission {
+	return []session.LevelChoiceSubmission{{
+		ChoiceID:   "paladin-fighting-style",
+		Selections: selections,
+	}}
+}
+
+// TestAPaladinTakesAFightingStyle is the fighting-style choice taken through the
+// write, asserted on the STORED sheet: level 2, holding the Defense style's
+// status.
+func (s *LevelUpSuite) TestAPaladinTakesAFightingStyle() {
+	mgr, characters := advancementManager(s.T(), testDice{}, advancingPaladin("perrin"))
+
+	out, err := mgr.LevelUp(context.Background(), &session.LevelUpInput{
+		Character:      "perrin",
+		HitPointMethod: session.HitPointsAverage,
+		Choices:        paladinTakesStyle(fightingStyleRef(fightingstyles.Defense)),
+	})
+	s.Require().NoError(err)
+
+	stored := characters.byID["perrin"]
+	s.Equal(2, stored.Level, "the stored sheet is level 2")
+	held := false
+	for _, st := range stored.Statuses {
+		if st.ID == "fighting_style_defense" {
+			held = true
+		}
+	}
+	s.True(held, "the stored sheet holds fighting_style_defense")
+
+	s.Equal([]string{"character:perrin"}, out.Saved.Written)
+	s.Equal(2, out.Gained.ClassLevel)
+}
+
+// TestAFightingStyleThatIsNotOfferedIsRefused is a style that exists and that
+// a paladin is not offered: Archery. The refusal is the RULEBOOK's, asserted in
+// its own words, so a seam-side copy of the offer would turn this red.
+func (s *LevelUpSuite) TestAFightingStyleThatIsNotOfferedIsRefused() {
+	mgr, characters := advancementManager(s.T(), testDice{}, advancingPaladin("perrin"))
+
+	out, err := mgr.LevelUp(context.Background(), &session.LevelUpInput{
+		Character:      "perrin",
+		HitPointMethod: session.HitPointsAverage,
+		Choices:        paladinTakesStyle(fightingStyleRef(fightingstyles.Archery)),
+	})
+	s.Require().Error(err)
+	s.ErrorIs(err, session.ErrBadLevelRequest)
+	s.Contains(err.Error(), "Invalid fighting style choice 'archery'",
+		"the rulebook's own words: a seam-side copy of the offer would refuse in its own")
+	s.Nil(out)
+
+	s.Zero(characters.saves, "a refused level writes nothing")
+	s.Equal(1, characters.byID["perrin"].Level)
+}
+
+// TestAFightingStyleSelectionOfTheWrongShapeIsRefusedBeforeTheRulebook covers
+// the shape a fighting-style submission must have — exactly one ref, of this
+// module's fighting styles — which the seam checks itself. Whether that style
+// is OFFERED is the rulebook's, above.
+func (s *LevelUpSuite) TestAFightingStyleSelectionOfTheWrongShapeIsRefusedBeforeTheRulebook() {
+	ctx := context.Background()
+	defense := fightingStyleRef(fightingstyles.Defense)
+
+	for _, tc := range []struct {
+		name       string
+		selections []string
+		expect     string
+	}{
+		{name: "no selection", selections: nil, expect: "selects one fighting style and 0 were sent"},
+		{name: "two selections", selections: []string{defense, defense}, expect: "selects one fighting style and 2 were sent"},
+		{name: "not a ref at all", selections: []string{"defense"}, expect: "is not a ref"},
+		{
+			name:       "a foreign module's ref",
+			selections: []string{"foo:fighting_styles:defense"},
+			expect:     "does not name a fighting style",
+		},
+		{
+			name:       "a ref of another type",
+			selections: []string{subclassRef(classes.Champion)},
+			expect:     "does not name a fighting style",
+		},
+	} {
+		s.Run(tc.name, func() {
+			mgr, characters := advancementManager(s.T(), testDice{}, advancingPaladin("perrin"))
+
+			_, err := mgr.LevelUp(ctx, &session.LevelUpInput{
+				Character:      "perrin",
+				HitPointMethod: session.HitPointsAverage,
+				Choices:        paladinTakesStyle(tc.selections...),
 			})
 			s.Require().Error(err)
 			s.ErrorIs(err, session.ErrBadLevelRequest)

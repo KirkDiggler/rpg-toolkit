@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 )
@@ -46,8 +47,10 @@ import (
 // at least one option (a fighter's Martial Archetype at 3, the Champion). A
 // requirement kind this seam cannot offer — a subclass with no option left, as
 // at wizard or druid 2 — is REFUSED here with [ErrLevelNotOffered] rather than
-// dropped, and so is a spell option the ref catalog cannot name. Refusing at the read is what keeps a client from being
-// shown a confirmation [Manager.LevelUp] would go on to refuse.
+// dropped, and so is a spell option the ref catalog cannot name. A fighting
+// style is offered as a [LevelChoiceFightingStyle] (a paladin's at 2). Refusing
+// at the read is what keeps a client from being shown a confirmation
+// [Manager.LevelUp] would go on to refuse.
 //
 // Returns ErrNilInput, ErrNoMemberID (empty character), ErrNoCharacter /
 // ErrBadCharacter / ErrBadRepository (loading the stored sheet),
@@ -158,8 +161,11 @@ func classRef(classID classes.Class) string {
 // least one option — which becomes a [LevelChoiceSubclass] with a count of 1
 // and the rulebook's options as canonical subclass refs, in the rulebook's
 // order. A subclass requirement with no options is left untranslated and so
-// refused, as at wizard 2. Which subclasses are offered is the rulebook's
-// answer (NextLevelRequirements), never this function's.
+// refused, as at wizard 2. A fighting style requirement becomes a
+// [LevelChoiceFightingStyle] with a count of 1 and the rulebook's options as
+// canonical fighting style refs, in the rulebook's order; with no option it
+// fails the count check below. Which subclasses and styles are offered is the
+// rulebook's answer (NextLevelRequirements), never this function's.
 //
 // A row whose options cannot satisfy its count is refused too (R4.4f), and the
 // class and level are parameters for no other reason than to name the class and
@@ -171,8 +177,8 @@ func levelChoicesOf(
 		return nil, nil
 	}
 
-	asked := make([]LevelChoice, 0, 3)
-	translated := make(map[choices.ChoiceID]struct{}, 3)
+	asked := make([]LevelChoice, 0, 4)
+	translated := make(map[choices.ChoiceID]struct{}, 4)
 
 	if reqs.Cantrips != nil {
 		options, err := spellRefOptions(reqs.Cantrips.Options)
@@ -220,6 +226,19 @@ func levelChoicesOf(
 		translated[reqs.Subclass.ID] = struct{}{}
 	}
 
+	// A fighting style is one pick from the rulebook's list. A row with no
+	// option is still translated, and the count check below refuses it.
+	if reqs.FightingStyle != nil {
+		asked = append(asked, LevelChoice{
+			ID:      string(reqs.FightingStyle.ID),
+			Label:   reqs.FightingStyle.Label,
+			Kind:    LevelChoiceFightingStyle,
+			Count:   1,
+			Options: fightingStyleRefOptions(reqs.FightingStyle.Options),
+		})
+		translated[reqs.FightingStyle.ID] = struct{}{}
+	}
+
 	for _, choice := range asked {
 		if len(choice.Options) >= choice.Count {
 			continue
@@ -250,9 +269,13 @@ func levelChoicesOf(
 // content fact in the seam, and the two would drift. This form needs no table
 // and loses nothing a reader needs.
 func choiceDemand(choice LevelChoice) string {
-	if choice.Kind == LevelChoiceSubclass {
+	switch choice.Kind {
+	case LevelChoiceSubclass:
 		// Always one: levelChoicesOf mints a subclass row with a count of 1.
 		return fmt.Sprintf("%d subclass", choice.Count)
+	case LevelChoiceFightingStyle:
+		// Always one, for the same reason.
+		return fmt.Sprintf("%d fighting style", choice.Count)
 	}
 	noun := "cantrips"
 	if choice.Kind == LevelChoiceSpell {
@@ -353,6 +376,21 @@ func subclassRefOptions(options []classes.Subclass) []string {
 	out := make([]string, 0, len(options))
 	for _, option := range options {
 		ref := core.Ref{Module: refs.Module, Type: refs.TypeSubclasses, ID: core.ID(option)}
+		out = append(out, ref.String())
+	}
+	return out
+}
+
+// fightingStyleRefOptions writes the fighting styles the rulebook offers as
+// canonical refs, e.g. "dnd5e:fighting_styles:defense".
+//
+// Composed rather than looked up, for the reason [subclassRefOptions] is:
+// refs has no fighting style catalog to ask. Every option came from the
+// rulebook's own list, so nothing here can name a style it does not know.
+func fightingStyleRefOptions(options []fightingstyles.FightingStyle) []string {
+	out := make([]string, 0, len(options))
+	for _, option := range options {
+		ref := core.Ref{Module: refs.Module, Type: refs.TypeFightingStyles, ID: core.ID(option)}
 		out = append(out, ref.String())
 	}
 	return out
