@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -151,17 +152,20 @@ func (s *ActivateStatusTestSuite) TestStepOfTheWindSpendsKiAndGivesDisengaging()
 	s.Equal(0, sheet.ActionEconomy.BonusActionsRemaining, "and the bonus action")
 }
 
-// bard is the hero as a bard with Bardic Inspiration and two uses of it.
+// bard is the hero as a bard with Bardic Inspiration and two uses of it. Her
+// Charisma is 14, so the rulebook's row sizes the pool at two (its modifier,
+// at least one) and the saved count is hers.
 func (s *ActivateStatusTestSuite) bard() *character.Data {
 	bard := s.fixtures.barbarian(0)
 	bard.ClassID = classes.Bard
+	bard.AbilityScores[abilities.CHA] = 14
 	inspiration, err := json.Marshal(features.BardicInspirationData{
 		Ref: refs.Features.BardicInspiration(), ID: heroID + "-inspiration", Name: "Bardic Inspiration",
 	})
 	s.Require().NoError(err)
 	bard.Features = []json.RawMessage{inspiration}
 	bard.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
-		resources.Inspiration: {Current: 2, Maximum: 2, ResetType: coreResources.ResetLongRest},
+		resources.Inspiration: {Current: 2, Maximum: 2},
 	}
 	return bard
 }

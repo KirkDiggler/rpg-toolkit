@@ -67,7 +67,7 @@ func TestCloneCharacterDataOwnsEveryMutableField(t *testing.T) {
 		EquipmentSlots: character.EquipmentSlots{character.SlotMainHand: "longsword"},
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
 			coreResources.ResourceKey("test-pool"): {
-				Current: 0, Maximum: 1, ResetType: coreResources.ResetLongRest,
+				Current: 0, Maximum: 1,
 			},
 		},
 		KnownCantrips: []string{"dnd5e:spell:vicious-mockery"},
