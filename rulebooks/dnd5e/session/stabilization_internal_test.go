@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"maps"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -89,6 +90,10 @@ func (s *StabilizationSessionSuite) TestCompiledProfilePersistsAndDeliversReplay
 			// Launch rests whoever it seats, so the dying sheet is written
 			// once they are on the board: it is the state under test.
 			characters.byID["bob"] = bob
+			// Launch adds the fighter's class pools. Pin every pre-cast pool,
+			// including the two unspent slots supplied by the fixture.
+			beforeCast := maps.Clone(characters.byID["alice"].Resources)
+			s.Require().Equal(alice.Resources[resources.SpellSlotLevel1], beforeCast[resources.SpellSlotLevel1])
 			scope, err := mgr.openForChange(ctx, "recheck", "sess")
 			s.Require().NoError(err)
 			roster, err := scope.enc.Members()
@@ -147,7 +152,7 @@ func (s *StabilizationSessionSuite) TestCompiledProfilePersistsAndDeliversReplay
 			s.Require().NoError(err)
 			s.Zero(dice.next)
 			s.Zero(characters.byID["alice"].ActionEconomy.ActionsRemaining)
-			s.Equal(alice.Resources, characters.byID["alice"].Resources)
+			s.Equal(beforeCast, characters.byID["alice"].Resources)
 			s.Zero(characters.byID["bob"].HitPoints)
 			s.Equal(&saves.DeathSaveState{Stabilized: true}, characters.byID["bob"].DeathSaveState)
 			live := stabilizedIn(stream.acts)

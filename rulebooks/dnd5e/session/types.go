@@ -1684,6 +1684,9 @@ type OutfitCustomization struct {
 // Customization is the Session-owned projection of a player's appearance.
 // Nil nested values preserve the absence of a selected customization slot.
 type Customization struct {
+	// BodyRef is a public cosmetic variant, not an asset path or a game rule.
+	BodyRef string `json:"body_ref,omitempty"`
+
 	// Hair contains the selected hair values, when present.
 	Hair *HairCustomization `json:"hair,omitempty"`
 
