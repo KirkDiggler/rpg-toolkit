@@ -282,7 +282,7 @@ built from [`words.go`](words.go)), and the test holds this page to it.
 | change | `body_does` | text | its body does {value} |
 | change | `drawn_on` | text | drawn on it: {value} |
 | change | `when` | entries | narrows the change it sits beside |
-| when | `ability` | one of: `strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma` | only when the ability is {value} |
+| when | `ability` | one of: `strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma`, `no ability` | only when the ability is {value} |
 | when | `attack` | one of: `melee` | only for {value} attacks |
 | maintenance rule | `ends_on` | one of: `run`, `rest`, `fight starts`, `fight ends`, `relocated`, `next turn`, `dropped to zero`, `damaged`, `doused` | ends when {value} |
 | maintenance rule | `ends_when_given` | text | ends when its holder is given {value} |

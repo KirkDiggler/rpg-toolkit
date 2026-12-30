@@ -10,14 +10,20 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 )
 
-// GrantedWords says the turn slots a price gives, as a person reads them:
-// "1 action", "2 actions", "1 bonus action", "1 reaction". Several are joined
-// with " and " in the order action, bonus action, reaction. A nil price, a
-// price that gives no slot, and a price that gives only capacity answer empty.
+// GrantedWords says what a price gives, as a person reads it: the turn slots
+// it gives ([SpendProfile.GrantSlots]) and then the capacity it banks
+// ([SpendProfile.Grants]), joined with " and ".
 //
-// It says nothing about [SpendProfile.Grants]. The words for banked capacity
-// are the character package's, per ability (describeGrantedCapacity); they are
-// neither moved nor repeated here.
+// Slots read "1 action", "2 actions", "1 bonus action", "1 reaction", in the
+// order action, bonus action, reaction. Capacity reads in the order of
+// [CapacityTypes], each counted: movement in feet ("1 foot of movement",
+// "30 feet of movement"), every other capacity by its count ("2 attacks",
+// "1 flurry strike"). Every capacity in the closed set has words. A nil price and a price that gives nothing answer
+// empty; capacity a price spends ([SpendProfile.Capacity]) is a charge and
+// is not said.
+//
+// The old combat abilities word their own banked capacity in the character
+// package (describeGrantedCapacity); that path is left as it is.
 func GrantedWords(p *SpendProfile) string {
 	if p == nil {
 		return ""
@@ -32,15 +38,42 @@ func GrantedWords(p *SpendProfile) string {
 		{coreCombat.ActionBonus, "bonus action", "bonus actions"},
 		{coreCombat.ActionReaction, "reaction", "reactions"},
 	} {
-		n := p.GrantSlots[entry.slot]
-		switch {
-		case n <= 0:
-		case n == 1:
-			parts = append(parts, fmt.Sprintf("%d %s", n, entry.singular))
-		default:
-			parts = append(parts, fmt.Sprintf("%d %s", n, entry.plural))
+		if said := counted(p.GrantSlots[entry.slot], entry.singular, entry.plural); said != "" {
+			parts = append(parts, said)
 		}
+	}
+	for _, key := range CapacityTypes() {
+		n := p.Grants[key]
+		if n <= 0 {
+			continue
+		}
+		words := capacityWords[key]
+		parts = append(parts, counted(n, words[0], words[1]))
 	}
 
 	return strings.Join(parts, " and ")
+}
+
+// capacityWords is each capacity's singular and plural, for [GrantedWords].
+// Movement is counted in feet.
+var capacityWords = map[CapacityType][2]string{
+	CapacityAttack:                 {"attack", "attacks"},
+	CapacityMovement:               {"foot of movement", "feet of movement"},
+	CapacityOffHandAttack:          {"off-hand attack", "off-hand attacks"},
+	CapacityMartialArtsBonusAttack: {"Martial Arts bonus attack", "Martial Arts bonus attacks"},
+	CapacityFlurryStrike:           {"flurry strike", "flurry strikes"},
+	CapacityDeathSave:              {"death save", "death saves"},
+	CapacityObjectInteraction:      {"object interaction", "object interactions"},
+}
+
+// counted is n of a thing, singular or plural, and empty for none.
+func counted(n int, singular, plural string) string {
+	switch {
+	case n <= 0:
+		return ""
+	case n == 1:
+		return fmt.Sprintf("%d %s", n, singular)
+	default:
+		return fmt.Sprintf("%d %s", n, plural)
+	}
 }

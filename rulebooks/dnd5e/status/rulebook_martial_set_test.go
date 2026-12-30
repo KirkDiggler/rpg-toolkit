@@ -77,9 +77,11 @@ func (s *MartialSetSuite) TestTheSetIsSound() {
 	s.Empty(martialGame(s.T()).Check())
 }
 
-// Each status is named by its old ref and shows its old display name; each
-// with an old detail shows it. Unarmored defense had none.
-func (s *MartialSetSuite) TestNamesAndTitlesAreTheOldOnes() {
+// Each ported status is named by its old ref and shows its old display
+// name; each with an old detail shows it (unarmored defense had none).
+// Danger Sense, written from the rulebook, has its own name, title and
+// detail. Every one ignores a second giving.
+func (s *MartialSetSuite) TestEachIsNamedTitledAndIgnoresASecondGiving() {
 	titles := map[string]string{}
 	for _, st := range rulebookFamily(s.T(), rulebookMartial) {
 		s.Require().NoError(st.Check(), st.Name)
@@ -93,6 +95,7 @@ func (s *MartialSetSuite) TestNamesAndTitlesAreTheOldOnes() {
 		martialRagingID:           "Raging",
 		martialBrutalCriticalID:   "Brutal Critical",
 		martialRecklessAttackID:   "Reckless Attack",
+		martialDangerSenseID:      "Danger Sense",
 		martialUnarmoredDefenseID: "Unarmored Defense",
 		martialImprovedCriticalID: "Improved Critical",
 		martialMartialArtsID:      "Martial Arts",

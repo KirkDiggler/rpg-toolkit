@@ -179,6 +179,42 @@ func (s *ReadmeSuite) TestTheWordTableIsTheReleasedOne() {
 	for _, w := range status.Words(&status.WordsInput{}).Words {
 		s.Contains(s.readme, w.Label, "the page says %s as the table does", w.Word)
 	}
+	s.Equal(valuesColumns(status.Words(&status.WordsInput{}).Words), s.readmeValuesColumns(), "the page lists each word's values as the table does")
+}
+
+// valuesColumns is each released word that takes values, keyed by place and
+// word, with its value words in order.
+func valuesColumns(words []status.Word) map[string][]string {
+	out := map[string][]string{}
+	for _, w := range words {
+		if len(w.Values) == 0 {
+			continue
+		}
+		key := fmt.Sprintf("%s %s", w.Place, w.Word)
+		for _, v := range w.Values {
+			out[key] = append(out[key], v.Word)
+		}
+	}
+	return out
+}
+
+// readmeValuesColumns is each table row's values column, keyed by place and
+// word: the backticked words in its third column ("one of: `a`, `b`").
+func (s *ReadmeSuite) readmeValuesColumns() map[string][]string {
+	row := regexp.MustCompile("^\\| ([a-z ]+) \\| `([a-z_]+)` \\| ([^|]*) \\|")
+	value := regexp.MustCompile("`([^`]+)`")
+	out := map[string][]string{}
+	for _, line := range strings.Split(s.readme, "\n") {
+		m := row.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		key := m[1] + " " + m[2]
+		for _, v := range value.FindAllStringSubmatch(m[3], -1) {
+			out[key] = append(out[key], v[1])
+		}
+	}
+	return out
 }
 
 func (s *ReadmeSuite) TestEveryLinkNamesAFileThatExists() {

@@ -508,6 +508,11 @@
      "Word": "charisma",
      "Label": "only when the ability is charisma",
      "When": null
+    },
+    {
+     "Word": "no ability",
+     "Label": "only when no ability is used",
+     "When": null
     }
    ],
    "Holds": "",

@@ -245,15 +245,52 @@ func TestADescriptionMayBeOnlyItsPrice(t *testing.T) {
 	})
 }
 
+func TestADescriptionThatOnlyBanksMovementIsOnlyItsPrice(t *testing.T) {
+	def := combatActions.Definition{
+		Ref:  core.Ref{Module: "dnd5e", Type: "features", ID: "step_of_the_wind"},
+		Name: "Step of the Wind: Dash",
+		Cost: &combat.SpendProfile{
+			Slots:  map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1},
+			Grants: map[combat.CapacityType]int{combat.CapacityMovement: 30},
+		},
+	}
+
+	require.NoError(t, def.Validate())
+	assert.True(t, def.OnlyItsPrice())
+}
+
+func TestADescriptionWithAProfileIsNotOnlyItsPriceWhateverItBanks(t *testing.T) {
+	def := validDefinition()
+	def.Attack = nil
+	def.Effect = &combatActions.EffectProfile{To: combatActions.EffectSelf, Status: &combatActions.StatusGiving{ID: "disengaging"}}
+	def.Cost = &combat.SpendProfile{
+		Slots:  map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1},
+		Grants: map[combat.CapacityType]int{combat.CapacityMovement: 30},
+	}
+
+	require.NoError(t, def.Validate())
+	assert.False(t, def.OnlyItsPrice(), "a profile runs it, whatever its cost banks")
+}
+
+func TestACostThatChargesAndGrantsNothingIsStillRefused(t *testing.T) {
+	def := onlyItsPrice()
+	def.Cost = &combat.SpendProfile{}
+
+	err := def.Validate()
+
+	require.EqualError(t, err, "action must populate exactly one profile, or give a turn slot or capacity as its price")
+	assert.False(t, def.OnlyItsPrice())
+}
+
 func TestADescriptionWithNothingGivenIsRefused(t *testing.T) {
-	const sentence = "action must populate exactly one profile, or give a turn slot as its price"
+	const sentence = "action must populate exactly one profile, or give a turn slot or capacity as its price"
 	costs := map[string]*combat.SpendProfile{
 		"no cost": nil,
 		"a cost that only charges": {
 			Pools: map[coreResources.ResourceKey]int{"ki": 1},
 		},
-		"a cost that gives only capacity": {
-			Grants: map[combat.CapacityType]int{combat.CapacityMovement: 5},
+		"a cost that only spends capacity": {
+			Capacity: map[combat.CapacityType]int{combat.CapacityMovement: 5},
 		},
 	}
 	for name, cost := range costs {

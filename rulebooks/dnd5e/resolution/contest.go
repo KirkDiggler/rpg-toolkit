@@ -1113,7 +1113,7 @@ func (m *contestMachine) resolve(ability abilities.Ability, dc int, save SaveOut
 		if !m.hasCondition {
 			return deliverRemoval()
 		}
-		return m.statusGive(func(given []ImposedEffect) (Step, error) {
+		return m.statusGive(ability, func(given []ImposedEffect) (Step, error) {
 			outcome.Imposed = append(outcome.Imposed, given...)
 			return deliverRemoval()
 		}), nil

@@ -433,16 +433,17 @@ func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_MonkTwoIsKiAndItsThreeFeatur
 	s.Empty(gained[0].Equipment)
 }
 
-func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_BarbarianTwoIsRecklessAttackAlone() {
+func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_BarbarianTwoIsRecklessAttackAndDangerSense() {
 	gained := GetGrantsGainedAtLevel(Barbarian, 2)
 
 	s.Require().Len(gained, 1, "exactly one grant belongs to level 2")
 	s.Equal(2, gained[0].Level)
 	s.Require().Len(gained[0].Features, 1)
 	s.Equal(refs.Features.RecklessAttack().String(), gained[0].Features[0].Ref,
-		"level 2 adds Reckless Attack and nothing else")
+		"level 2 adds the Reckless Attack feature")
 	s.Empty(gained[0].Features[0].Config, "Reckless Attack takes no config")
-	s.Empty(gained[0].Statuses, "the feature gives the reckless_attack status when used; the row never does")
+	s.Equal([]StatusRef{{ID: refs.Statuses.DangerSense().ID}}, gained[0].Statuses,
+		"and the Danger Sense status; the feature gives the reckless_attack status when used, the row never does")
 	s.Empty(gained[0].Pools)
 	s.Empty(gained[0].ArmorProficiencies, "and re-grants no proficiency it already has")
 	s.Empty(gained[0].WeaponProficiencies)

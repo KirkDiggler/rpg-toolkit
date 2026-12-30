@@ -6,12 +6,15 @@ package resolution
 import (
 	"context"
 	"fmt"
+	"math"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -286,15 +289,20 @@ type doorSave struct {
 }
 
 // saveTest is in as the d20 test its saver throws: the save event at the
-// saver, the saver's modifier named by the ability.
+// saver, with whether the saver sees the save's source ([courier.saverSees]), and
+// the saver's modifier named by the ability.
 //
-// Errors: the saver's sheet ([ErrNoSaver]); the event's.
-func (c *courier) saveTest(in *doorSave) (*doorTest, error) {
+// Errors: the saver's sheet ([ErrNoSaver]); [courier.saverSees]'s; the event's.
+func (c *courier) saveTest(ctx context.Context, in *doorSave) (*doorTest, error) {
 	modifier, err := savingThrowModifier(c.cast, in.Saver, in.Ability)
 	if err != nil {
 		return nil, err
 	}
-	e, err := statusSaveEvent(&statusSaveInput{SaverID: in.Saver, Ability: in.Ability, Cast: c.cast})
+	seen, err := c.saverSees(ctx, in.Saver, in.Source.SourceID)
+	if err != nil {
+		return nil, err
+	}
+	e, err := statusSaveEvent(&statusSaveInput{SaverID: in.Saver, Ability: in.Ability, Cast: c.cast, Seen: seen})
 	if err != nil {
 		return nil, err
 	}
@@ -303,6 +311,36 @@ func (c *courier) saveTest(in *doorSave) (*doorTest, error) {
 		Source: in.Source, Modifier: modifier, ModifierSource: abilitySource(in.Ability),
 		Parts: in.Parts, Dice: in.Dice, Chooser: in.Chooser,
 	}, nil
+}
+
+// saverSees is whether saver can see source, the creature a save came from
+// ([dnd5eEvents.RollSource.SourceID]), as the installed visibility says.
+//
+// No when source is the saver herself or a place ([courier.isPlace]): no
+// creature is behind the save, so there is none the saver sees. A
+// host-raised save and a bare save roll name the saver; a status that asks
+// a save names whoever gave it, or its holder when nobody did
+// ([courier.statusSaveInput]), so the saver's own ungiven status names her;
+// a place an author put in the room names itself ([courier.madeBy]).
+//
+// Otherwise the visibility answers. Unknown when it cannot say (a source
+// off the map, a call with no world), as an attack frame leaves its Sees
+// ([strikeMachine.attackRollFrame]) and [reactorSight] leaves its answer.
+//
+// Errors: no installed visibility for a save from another creature
+// ([ErrBadWorld]), as the attack frame and [reactorSight] refuse it.
+func (c *courier) saverSees(ctx context.Context, saver, source string) (contributions.Fact[bool], error) {
+	if source == saver || c.isPlace(source) {
+		return contributions.Known(false), nil
+	}
+	sight, ok := gamectx.Visibility(ctx)
+	if !ok {
+		return contributions.Fact[bool]{}, fmt.Errorf("%w: saving throw: no visibility installed", ErrBadWorld)
+	}
+	if visible, known := sight.SeesWithin(saver, source, math.MaxInt); known {
+		return contributions.Known(visible), nil
+	}
+	return contributions.Unknown[bool](), nil
 }
 
 // gateSave is the saving throw a gate asks of a creature, as the courier
@@ -322,11 +360,11 @@ type gateSave struct {
 // gateTest is in as the d20 test its saver throws ([courier.saveTest]).
 //
 // Errors: a gate of no ability ([ErrBadStep]); [courier.saveTest]'s.
-func (c *courier) gateTest(in *gateSave) (*doorTest, error) {
+func (c *courier) gateTest(ctx context.Context, in *gateSave) (*doorTest, error) {
 	if in.Gate == nil || len(in.Gate.Abilities) != 1 {
 		return nil, fmt.Errorf("%w: a gated save names exactly one ability", ErrBadStep)
 	}
-	return c.saveTest(&doorSave{
+	return c.saveTest(ctx, &doorSave{
 		Saver: in.Saver, Ability: in.Gate.Abilities[0], DC: in.Gate.DC.DC(in.DC),
 		Source: in.Source, Parts: in.Parts,
 	})
