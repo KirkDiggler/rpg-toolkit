@@ -723,6 +723,31 @@ func (s *AdvanceTestSuite) TestALoadedSheetWithNoBusCanStillAdvance() {
 
 // --- Design R4.5: a level that grants nothing is still a level ---
 
+func (s *AdvanceTestSuite) TestARogueSecondLevelHasNoRowAndIsStillALevel() {
+	s.Empty(classes.GetGrantsGainedAtLevel(classes.Rogue, 2), "the rogue has no level-2 grant row")
+	s.Empty(choices.GetClassChoiceIDsGainedAtLevel(classes.Rogue, 2), "and its level 2 asks for nothing")
+
+	char, err := newRogueDraft(s.T()).ToCharacter(s.ctx, "advancing-rogue", s.bus)
+	s.Require().NoError(err)
+	char.experience = ExperienceThresholdForLevel(2)
+	featuresBefore := len(char.GetFeatures())
+	statusesBefore := len(char.statuses)
+
+	out, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Rogue,
+		HitPointMethod: HitPointMethodAverage,
+	})
+
+	s.Require().NoError(err)
+	s.Equal(2, char.GetLevel(), "a level with nothing to grant is still a level")
+	s.Empty(out.Gained.Features)
+	s.Empty(out.Gained.Statuses)
+	s.Len(char.GetFeatures(), featuresBefore)
+	s.Len(char.statuses, statusesBefore)
+}
+
+// --- A level whose row brings a pool and no feature ---
+
 func (s *AdvanceTestSuite) TestAMonkSecondLevelGrantsNoFeatureAndIsStillValid() {
 	draft := newMonkDraft(s.T())
 	char, err := draft.ToCharacter(s.ctx, "advancing-monk", s.bus)
@@ -738,12 +763,12 @@ func (s *AdvanceTestSuite) TestAMonkSecondLevelGrantsNoFeatureAndIsStillValid() 
 	})
 
 	s.Require().NoError(err)
-	s.Empty(out.Gained.Features, "the monk has no level-2 grant row yet")
+	s.Empty(out.Gained.Features, "the monk's level-2 row brings a pool and no feature")
 	s.Len(char.GetFeatures(), before, "and gained no feature")
 	s.Equal(2, char.GetLevel(), "which does not make it an invalid level")
 
 	ki := char.GetResource(resources.Ki)
-	s.Require().NotNil(ki, "Ki arrives at monk level 2 from the class resource math")
+	s.Require().NotNil(ki, "Ki arrives at monk level 2 from the level-2 class row")
 	s.Equal(2, ki.Maximum())
 	s.Equal(2, ki.Current())
 }

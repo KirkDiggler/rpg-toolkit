@@ -1,7 +1,7 @@
 ---
 name: rulebooks/dnd5e/character module
 description: Character creation mechanics — two-phase draft/finalize, the three-identifier choice model, source clearing, equipment structure, compilation, validation, worked examples, and known gaps
-updated: 2026-09-25
+updated: 2026-12-29
 confidence: high — moved verbatim from rulebooks/dnd5e/character/CLAUDE.md (the injected file now carries only charter, laws, and pointers); code references re-verified against draft.go
 ---
 
@@ -103,6 +103,47 @@ quantities) → cantrips/spells → features → build the Character entity.
 Each compilation method (`compileAbilityScores`, `compileProficiencies`,
 `compileInventory`, `compileSpells`, `compileFeatures`) is stateless — a pure
 function of draft data.
+
+## A pool a class row brings
+
+A class row (`classes.Grant`) brings pools as it brings statuses:
+`Grant.Pools` holds a `classes.PoolRef` per pool, with its key, the rule for
+its size (`classes.PoolSize`: a fixed `Number`, or the `ClassLevel` it is
+asked at) and the one rest that fills it (`RestoreOn`). The monk's level 2
+row brings ki: sized by the monk level, filled by a short rest, and so by a
+long one. Its key is spelled `"ki"` on the row because `resources` imports
+`classes`; it is the same key as `resources.Ki`.
+
+The sheet holds such a pool with no class-specific code:
+
+- `buildClassResources` (`character/draft.go`) builds every pool the class's
+  rows bring up to the class level, full at the rule's size. A level 1 monk
+  has no ki, because no row at level 1 brings it.
+- `resizeClassResources` (`character/advance.go`) replaces a row's pool with
+  the freshly built one, full at its new size, and reports the move when its
+  maximum changed. A level is taken at a long rest, never inside an encounter,
+  so the pool meets its new size full. Pools no row brings (rage, Second Wind,
+  Action Surge, Bardic Inspiration, spell slots, hit dice) grow by the
+  difference and keep what was spent.
+- `Load` and `LoadFromData` (`character/load.go`, `sizeRowPools`) size a
+  row's pool from the row at the character's class level, never from the
+  saved maximum: the saved current is kept, lowered to the row's maximum when
+  above it, and a row's pool the save does not hold is added full. The saved
+  shape (`Data.Resources`) is unchanged.
+
+A rest refills the pool by its reset word (`Character.recoverOnRest`), and a
+feature spends it by key (`Character.UseResource`).
+
+| Claim | Test |
+|---|---|
+| The monk's level 2 row brings ki, sized by the class level, filled by a short rest | `classes.TestPoolRefSuite/TestMonkLevelTwoBringsKi` |
+| Every granted pool has a key, one size rule and one rest | `classes.TestPoolRefSuite/TestEveryGrantedPoolIsWellFormed` |
+| The row's key is `resources.Ki` | `character.TestRowPoolSuite/TestTheMonkRowKeyIsTheKiResource` |
+| A level meets a row's pool full | `character.TestRowPoolSuite/TestAdvanceFillsARowsPool` |
+| A load sizes a row's pool from the row, not the save | `character.TestRowPoolSuite/TestLoadSizesARowsPoolFromItsRow` |
+| `LoadFromData` sizes it the same way, and adds it full when it drops a malformed saved pool | `character.TestRowPoolSuite/TestLenientLoadSizesARowsPoolFromItsRow` |
+| A level reports a row's pool only when its maximum moved | `character.TestRowPoolSuite/TestAdvanceFillsARowsPool` |
+| An unseeded monk's ki from creation through spend, short rest, reload and status view | `character.TestRowPoolSuite/TestAMonksKiFromCreationToRest` |
 
 ## Validation
 
