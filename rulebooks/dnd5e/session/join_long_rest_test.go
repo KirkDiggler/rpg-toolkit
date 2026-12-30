@@ -29,8 +29,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-var joinRestPool = coreResources.ResourceKey("join-rest-pool")
-
 // copyingCharacters models the ownership boundary a repository actually has:
 // both reads and successful writes cross a serialization boundary. A fake that
 // returns or stores the caller's pointer could make an omitted SaveCharacter
@@ -549,12 +547,11 @@ func (s *JoinLongRestTestSuite) assertCompleteRest(got *character.Data) {
 	s.False(got.DeathSaveState.Stabilized)
 	s.False(got.DeathSaveState.Dead)
 
-	s.Equal(character.RecoverableResourceData{Current: 3, Maximum: 4, ResetType: coreResources.ResetLongRest},
+	s.Equal(character.RecoverableResourceData{Current: 3, Maximum: 4},
 		got.Resources[resources.HitDice], "half the maximum hit dice recover without exceeding maximum")
-	s.Equal(character.RecoverableResourceData{Current: 2, Maximum: 2, ResetType: coreResources.ResetShortRest},
-		got.Resources[joinRestPool], "character-owned rest resources refill")
-	s.Equal(character.RecoverableResourceData{Current: 1, Maximum: 1, ResetType: coreResources.ResetShortRest},
-		got.Resources[resources.SecondWind], "Second Wind's shared pool refills on the normal rest event")
+	s.Equal(character.RecoverableResourceData{Current: 1, Maximum: 1},
+		got.Resources[resources.SecondWind],
+		"Second Wind, a row pool that fills on a short rest, also fills on a long one")
 
 	holds := func(id string) bool {
 		return slices.ContainsFunc(got.Statuses, func(d status.Data) bool { return d.ID == id })
@@ -591,9 +588,8 @@ func spentJoinFighter(t *testing.T, id string) *character.Data {
 			Successes: 1, Failures: 2, Stabilized: true, Dead: true,
 		},
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
-			resources.HitDice:    {Current: 1, Maximum: 4, ResetType: coreResources.ResetLongRest},
-			joinRestPool:         {Current: 0, Maximum: 2, ResetType: coreResources.ResetShortRest},
-			resources.SecondWind: {Current: 0, Maximum: 1, ResetType: coreResources.ResetShortRest},
+			resources.HitDice:    {Current: 1, Maximum: 4},
+			resources.SecondWind: {Current: 0, Maximum: 1},
 		},
 		Features: []json.RawMessage{secondWind},
 		Statuses: held,

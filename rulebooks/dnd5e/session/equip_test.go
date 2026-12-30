@@ -52,7 +52,7 @@ func withHitDice(data *character.Data, n int) *character.Data {
 		data.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{}
 	}
 	data.Resources[resources.HitDice] = character.RecoverableResourceData{
-		Current: n, Maximum: n, ResetType: coreResources.ResetLongRest,
+		Current: n, Maximum: n,
 	}
 	return data
 }
