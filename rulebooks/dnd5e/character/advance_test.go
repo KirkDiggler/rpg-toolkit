@@ -795,27 +795,51 @@ func (s *AdvanceTestSuite) TestALoadedSheetWithNoBusCanStillAdvance() {
 
 // --- Design R4.5: a level that grants nothing is still a level ---
 
-func (s *AdvanceTestSuite) TestARogueSecondLevelHasNoRowAndIsStillALevel() {
-	s.Empty(classes.GetGrantsGainedAtLevel(classes.Rogue, 2), "the rogue has no level-2 grant row")
-	s.Empty(choices.GetClassChoiceIDsGainedAtLevel(classes.Rogue, 2), "and its level 2 asks for nothing")
+// The monk's level 3 has no row and asks for nothing today (Deflect
+// Missiles and the Monastic Tradition are not on its rows); the rogue's
+// level 2 was this test's level until Cunning Action (rpg-project#1987).
+func (s *AdvanceTestSuite) TestAMonkThirdLevelHasNoRowAndIsStillALevel() {
+	s.Empty(classes.GetGrantsGainedAtLevel(classes.Monk, 3), "the monk has no level-3 grant row")
+	s.Empty(choices.GetClassChoiceIDsGainedAtLevel(classes.Monk, 3), "and its level 3 asks for nothing")
 
-	char, err := newRogueDraft(s.T()).ToCharacter(s.ctx, "advancing-rogue", s.bus)
-	s.Require().NoError(err)
-	char.experience = ExperienceThresholdForLevel(2)
+	char, _ := s.monkAtTwo()
+	char.experience = ExperienceThresholdForLevel(3)
 	featuresBefore := len(char.GetFeatures())
 	statusesBefore := len(char.statuses)
 
 	out, err := char.Advance(s.ctx, &AdvanceInput{
-		ClassID:        classes.Rogue,
+		ClassID:        classes.Monk,
 		HitPointMethod: HitPointMethodAverage,
 	})
 
 	s.Require().NoError(err)
-	s.Equal(2, char.GetLevel(), "a level with nothing to grant is still a level")
+	s.Equal(3, char.GetLevel(), "a level with nothing to grant is still a level")
 	s.Empty(out.Gained.Features)
 	s.Empty(out.Gained.Statuses)
 	s.Len(char.GetFeatures(), featuresBefore)
 	s.Len(char.statuses, statusesBefore)
+}
+
+func (s *AdvanceTestSuite) TestAdvance_Rogue2GrantsCunningAction() {
+	char, err := newRogueDraft(s.T()).ToCharacter(s.ctx, "advancing-rogue", s.bus)
+	s.Require().NoError(err)
+	char.experience = ExperienceThresholdForLevel(2)
+
+	out, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
+
+	s.Require().NoError(err)
+	s.Equal(2, char.GetLevel())
+	s.Equal([]core.Ref{*refs.Features.CunningAction()}, out.Gained.Features)
+	s.NotNil(char.GetFeature(refs.Features.CunningAction().ID), "she holds cunning_action")
+	_, err = char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+	var keys []string
+	for _, row := range char.AvailableAbilities() {
+		if row.Ref != nil && *row.Ref == *refs.Features.CunningAction() {
+			keys = append(keys, row.Option)
+		}
+	}
+	s.Equal([]string{"dash", "disengage"}, keys, "and her sheet has the two rows")
 }
 
 // --- The monk's and the barbarian's level-2 rows ---

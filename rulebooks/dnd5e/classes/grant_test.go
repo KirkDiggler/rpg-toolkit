@@ -28,18 +28,32 @@ func (s *GrantTestSuite) TestGetGrants_Rogue_ReturnsGrants() {
 	grants := GetGrants(Rogue)
 
 	s.Require().NotNil(grants, "GetGrants(Rogue) should not return nil")
-	s.Require().Len(grants, 1, "Rogue should have 1 grant at level 1")
+	s.Require().Len(grants, 2, "Rogue has a level 1 row and a level 2 row")
 
 	level1 := grants[0]
 	s.Equal(1, level1.Level, "First grant should be at level 1")
+	s.Equal(2, grants[1].Level)
+}
+
+func (s *GrantTestSuite) TestGetGrants_Rogue_Level2GrantsCunningAction() {
+	gained := GetGrantsGainedAtLevel(Rogue, 2)
+
+	s.Require().Len(gained, 1, "exactly one grant belongs to level 2")
+	s.Equal(2, gained[0].Level)
+	s.Equal([]FeatureRef{{Ref: refs.Features.CunningAction().String()}}, gained[0].Features,
+		"level 2 adds Cunning Action and nothing else")
+	s.Empty(gained[0].Pools, "Cunning Action spends no pool: the bonus slot is its only limit")
+	s.Empty(gained[0].Statuses)
+	s.Empty(gained[0].ArmorProficiencies, "and re-grants no proficiency it already has")
+	s.Empty(gained[0].WeaponProficiencies)
+	s.Empty(gained[0].Equipment)
 }
 
 func (s *GrantTestSuite) TestGetGrants_Rogue_Level1Proficiencies() {
 	grants := GetGrants(Rogue)
 	s.Require().NotNil(grants)
-	s.Require().Len(grants, 1)
 
-	level1 := grants[0]
+	level1 := s.grantAtLevel(grants, 1)
 
 	// Armor: Light armor only
 	s.Contains(level1.ArmorProficiencies, proficiencies.ArmorLight,
@@ -67,9 +81,8 @@ func (s *GrantTestSuite) TestGetGrants_Rogue_Level1Proficiencies() {
 func (s *GrantTestSuite) TestGetGrants_Rogue_Level1SneakAttack() {
 	grants := GetGrants(Rogue)
 	s.Require().NotNil(grants)
-	s.Require().Len(grants, 1)
 
-	level1 := grants[0]
+	level1 := s.grantAtLevel(grants, 1)
 
 	// Sneak Attack status
 	s.Require().Len(level1.Statuses, 1, "Rogue should have 1 status at level 1")
@@ -82,9 +95,8 @@ func (s *GrantTestSuite) TestGetGrants_Rogue_Level1SneakAttack() {
 func (s *GrantTestSuite) TestGetGrants_Rogue_Level1ThievesCant() {
 	grants := GetGrants(Rogue)
 	s.Require().NotNil(grants)
-	s.Require().Len(grants, 1)
 
-	level1 := grants[0]
+	level1 := s.grantAtLevel(grants, 1)
 
 	// Thieves' Cant language
 	s.Require().Len(level1.Languages, 1, "Rogue should have 1 language at level 1")
@@ -95,9 +107,8 @@ func (s *GrantTestSuite) TestGetGrants_Rogue_Level1ThievesCant() {
 func (s *GrantTestSuite) TestGetGrants_Rogue_Level1Equipment() {
 	grants := GetGrants(Rogue)
 	s.Require().NotNil(grants)
-	s.Require().Len(grants, 1)
 
-	level1 := grants[0]
+	level1 := s.grantAtLevel(grants, 1)
 	s.Require().Len(level1.Equipment, 3, "Rogue should have 3 fixed starting equipment grants")
 
 	s.Contains(level1.Equipment, EquipmentItem{ID: armor.Leather, Quantity: 1},
@@ -111,9 +122,8 @@ func (s *GrantTestSuite) TestGetGrants_Rogue_Level1Equipment() {
 func (s *GrantTestSuite) TestGetGrants_Rogue_SneakAttackGrantCarriesNoLevel() {
 	grants := GetGrants(Rogue)
 	s.Require().NotNil(grants)
-	s.Require().Len(grants, 1)
 
-	level1 := grants[0]
+	level1 := s.grantAtLevel(grants, 1)
 	s.Require().Len(level1.Statuses, 1)
 
 	given := level1.Statuses[0]
