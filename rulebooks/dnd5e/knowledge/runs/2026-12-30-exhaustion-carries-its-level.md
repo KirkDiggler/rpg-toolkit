@@ -1,31 +1,49 @@
 # Run — 2026-12-30 — Classes to level 3 S17 exhaustion is a status that carries its level
 
-Slice [rpg-project#1991](https://github.com/KirkDiggler/rpg-project/issues/1991) of story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949). Base: `rpg-toolkit` `main` at [`6f535276e`](https://github.com/KirkDiggler/rpg-toolkit/commit/6f535276e).
+Slices [rpg-project#1991](https://github.com/KirkDiggler/rpg-project/issues/1991) and [rpg-project#1998](https://github.com/KirkDiggler/rpg-project/issues/1998) of story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949). First base: `rpg-toolkit` `main` at [`6f535276e`](https://github.com/KirkDiggler/rpg-toolkit/commit/6f535276e); reworked on `main` at [`559cda299`](https://github.com/KirkDiggler/rpg-toolkit/commit/559cda299), which carries `mechanics/effects/v0.10.2`'s `Deepen`.
 
 ## Shipped
 
-- `refs.Statuses.Exhaustion()` (id `exhaustion`) and the rulebook status `exhaustion` in `status/rulebook_exhaustion.go`, its own family in `Rulebook()` after the standard conditions: one status with a `level` resource (Max 6, starting 1), `Again: ignore`, `EndsWhenEmpty: [level]` — [rpg-project#1991](https://github.com/KirkDiggler/rpg-project/issues/1991).
-- Levels applied: 1 disadvantage on checks, 3 (`level: "3+"`) disadvantage on attacks and saves, 5 (`level: "5+"`) `Cannot CanMove`. A giving raises the held level by one up to 6, a long rest lowers it by one, a short rest leaves it — [rpg-project#1991](https://github.com/KirkDiggler/rpg-project/issues/1991).
-- Gaps filed for the levels not applied: speed halved [rpg-toolkit#3175](https://github.com/KirkDiggler/rpg-toolkit/issues/3175), hit point maximum halved [rpg-toolkit#3176](https://github.com/KirkDiggler/rpg-toolkit/issues/3176), death [rpg-toolkit#3177](https://github.com/KirkDiggler/rpg-toolkit/issues/3177); named in `docs/status.md` "Known rough edges → dnd5e rulebook" and in the status's doc comment.
+- `refs.Statuses.Exhaustion()` (id `exhaustion`) and the rulebook status `exhaustion` in `status/rulebook_exhaustion.go`, its own family in `Rulebook()` after the standard conditions. It is one status with a `level` resource (Max 6, starting 1), `Again: deepen`, `Deepens: {level, 1}` and `EndsWhenEmpty: [level]`, and it has no effect on `Given` — [rpg-project#1998](https://github.com/KirkDiggler/rpg-project/issues/1998).
+- Levels applied:
+  - level 1: disadvantage on checks;
+  - level 3 (`level: "3+"`): disadvantage on attacks and saves;
+  - level 5 (`level: "5+"`): `Cannot CanMove`.
+
+  A long rest lowers the level by one, and at 1 it ends exhaustion, `rested`. A short rest leaves it. Another status draining the level to 0 ends it `emptied` — [rpg-project#1991](https://github.com/KirkDiggler/rpg-project/issues/1991).
+- `mechanics/effects` is pinned at v0.10.2. The written form reads and writes `"deepens": {"resource", "by"}`, so `Encode`, `NewGame` and `CompileStatus` keep it. `heldOnce` counts a deepening status as held once. `RefusesGiving` and `AgainOf` document deepen — [rpg-project#1998](https://github.com/KirkDiggler/rpg-project/issues/1998).
+- Gaps, named in `docs/status.md` and in the status's doc comment:
+  - level 2's speed halved, [rpg-toolkit#3175](https://github.com/KirkDiggler/rpg-toolkit/issues/3175);
+  - level 4's hit point maximum halved, [rpg-toolkit#3176](https://github.com/KirkDiggler/rpg-toolkit/issues/3176);
+  - level 6's death, [rpg-toolkit#3177](https://github.com/KirkDiggler/rpg-toolkit/issues/3177);
+  - initiative is not asked as a check, [rpg-toolkit#3189](https://github.com/KirkDiggler/rpg-toolkit/issues/3189);
+  - each link's share of a deepened count, [rpg-project#1997](https://github.com/KirkDiggler/rpg-project/issues/1997).
 
 ## Decided
 
-- E0 needed no new word: `Again: ignore` plus an effect on `Given` (`FacetStatus: exhaustion`) that fills `level` by 1. The courier hears `Given` at the recipient before `take` applies the Again, so the held one hears an ignored giving — [courier_carry.go at base](https://github.com/KirkDiggler/rpg-toolkit/blob/6f535276e/rulebooks/dnd5e/resolution/courier_carry.go#L319-L333).
-- A long rest at level 1 ends it with the reason `rested`, through an ending `{On: long_rest, When: {level: "1"}}` beside the drain. The issue's test asks for the rested reason, and `EndsWhenEmpty` alone would give `emptied`. An ending is judged on the counts before the event's drain, and its reason wins over `emptied` — [held.go at base](https://github.com/KirkDiggler/rpg-toolkit/blob/6f535276e/mechanics/effects/held.go#L98-L107).
-- Exhaustion is its own family (`exhaustionStatuses`, `rulebookExhaustion` in the families test) rather than a ninth standard status, so its level rule and gaps sit in one file — [rpg-project#1991 Path](https://github.com/KirkDiggler/rpg-project/issues/1991).
-- The status tests drive a giving in the courier's order (ask Given for a Stop, hear Given, take), because `resolution` is its own module; the walk through resolution's movement refusal is the reviewer's step — [rpg-project#1991 Tests](https://github.com/KirkDiggler/rpg-project/issues/1991).
+- Every exhaustion test names its door, and every door it names is one of this module's: `Held.Take`, `Held.Hear`, `Held.Leave`, `Game.LoadHeld`, `ToData` with `Game.Load`, `Encode`/`Decode`/`NewGame`, and `Game.RefusesGiving`. The doors that give a status in play are resolution's (GiveStatus, casts, failed saves, activations, the courier's apply step) and session's. They are proved in [rpg-project#1999](https://github.com/KirkDiggler/rpg-project/issues/1999) and [#2000](https://github.com/KirkDiggler/rpg-project/issues/2000), not here.
+- A long rest at level 1 ends exhaustion `rested`, through an ending `{On: long_rest, When: {level: "1"}}` beside the drain. An ending is judged on the counts before the event's drain, and its reason wins over `emptied` — [held.go at base](https://github.com/KirkDiggler/rpg-toolkit/blob/6f535276e/mechanics/effects/held.go#L98-L107).
+- Exhaustion is its own family (`exhaustionStatuses`), so its level rule and its gaps sit in one file.
+- Release rule: once this merges, a rulebook tag exists in which exhaustion deepens at the leaf but resolution's doors do not handle the word. Resolution, session and the server pin this tag only together with rpg-project#1999. The pin rule of [rpg-project#1986](https://github.com/KirkDiggler/rpg-project/issues/1986) holds as well.
 
 ## Found
 
-- Every rests-on fact held at `6f535276e`, with two citation corrections (`pools.Change` is `pools.go:83`; `session/types.go`'s speed lines moved to `:1745-1751`), and `docs/status.md` has no status table — [rests-on comment](https://github.com/KirkDiggler/rpg-project/issues/1991#issuecomment-8235759835).
+- Measured on a throwaway re-pin of `resolution` to this branch (a local `replace`, restored, nothing committed), giving exhaustion to the hero through `GiveStatus`:
+  - The first giving holds it at level 1.
+  - A second giving under a new application id fails loudly. It does not silently record a giving: `resolution: a held status's asking and hearing disagree: hero takes exhaustion: exhaustion ended and nothing says why` (`ErrAskHearDisagree`). The courier's `attribute` does not find the given copy among what is held after the leaf deepens the held one. A third giving fails the same way.
+  - A second giving under the same application id answers `AlreadyHeld`, with nothing given.
+  - The courier's apply step shares `take`, so it shares the failure.
 - `status.Cancel` of no modes is `normal`, not empty, so "a save answers nothing" is asserted as no `Mode` among the answers.
-- The frenzy fixtures in `status/kinds_data_test.go` give a test-only `exhaustion` with `again: stack` in a site game with no rulebook statuses; unchanged — [kinds_data_test.go at base](https://github.com/KirkDiggler/rpg-toolkit/blob/6f535276e/rulebooks/dnd5e/status/kinds_data_test.go#L102-L110).
-- Mutants, each tried on the working tree and restored:
-  - Drop `deepens`: killed; `TestASecondExhaustionAddsALevel` expected 2, actual 1, and four more tests fail.
-  - `"3+"` to `"2+"`: killed (`TestExhaustionAtTwoDoesNotTouchAttacksOrSaves`, `TestALongRestLowersExhaustionByOne`).
-  - `"5+"` to `"4+"`: killed (`TestExhaustionAtFiveCannotMove`, "level 4 still moves").
-  - Drop the rested ending: killed (`TestALongRestAtLevelOneEndsExhaustion`).
+- The frenzy fixtures in `status/kinds_data_test.go` give a test-only `exhaustion` with `again: stack` in a site game; unchanged.
+- Mutants, each tried on the working tree and restored, all killed:
+  - Decode drops `deepens`, or Encode drops it: the decode round-trip tests, `TestCompileStatusCastleSuite`, and the exhaustion counts all fail.
+  - `heldOnce` skips Deepen: `TestHeldOnceRefusesTwoExhaustions` fails.
+  - The `Given` fill is kept beside the word: `TestExhaustionHasNoGivenEffect` fails.
+  - `EndsWhenEmpty` is dropped: `TestExhaustionEndsEmptiedWhenDrainedByAnotherStatus` fails.
+  - Back to `Ignore`: eight exhaustion tests fail.
+  - `"3+"` becomes `"2+"`, or `"5+"` becomes `"4+"`: killed.
 
 ## Mistaken
 
-- The first draft of the tests asserted "answers nothing" with `rollMode(...)` empty; `Cancel` of no modes is `normal`, so three tests failed on the test, not the status. They assert no `Mode` instead.
+- The first version (rpg-toolkit#3179 at `baed8a749`) claimed "E0 needed no new word": `Again: ignore` plus an effect on `Given` that fills the level. Its tests drove the courier's order by hand (they asked Given, heard Given, then took). That order skips `Game.RefusesGiving`, which every door a player chooses asks first. A held `ignore` status is refused there, so through every real door a second giving added no level. The review caught it. The cause was a test acting out another module's order. The fix is the leaf word `Deepen` (rpg-project#1997) and tests that only cross this module's own doors.
+- The first draft of the tests asserted "answers nothing" with `rollMode(...)` empty, but `Cancel` of no modes is `normal`.

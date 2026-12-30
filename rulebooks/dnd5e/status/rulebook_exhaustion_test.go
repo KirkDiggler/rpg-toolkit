@@ -4,18 +4,27 @@
 package status_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ExhaustionSuite holds the rulebook's exhaustion: one status that carries
-// its level in its own pool, raised by each giving and lowered by a long
-// rest (rpg-project#1991).
+// its level in its own pool, deepened by the leaf's word Deepen
+// (rpg-project#1998). Every count names its door. This module gives no
+// status itself: its doors are Held.Take (the leaf, on a status from the
+// rulebook game), the rest events (Held.Hear), the sheet read
+// (Game.LoadHeld), the save (ToData and Game.Load), the written form
+// (Encode, Decode, NewGame) and the refusal every choosing door asks
+// (Game.RefusesGiving). The doors that give a status in play (GiveStatus,
+// casts, failed saves, activations, the courier's apply step, the session)
+// are resolution's and session's, proved in rpg-project#1999 and #2000.
 type ExhaustionSuite struct {
 	suite.Suite
 	game *status.Game
@@ -29,32 +38,21 @@ func (s *ExhaustionSuite) SetupTest() {
 	s.game = status.RulebookGame()
 }
 
-// give is one giving of exhaustion to a creature holding held, in the
-// courier's order (resolution's courier.give): the recipient is asked Given
-// for a Stop, then hears Given, then takes the status. A held exhaustion
-// hears the giving even though its Again ignores the second copy, so the
-// giving raises its level.
-func (s *ExhaustionSuite) give(held status.Held) status.Held {
-	given := event(status.Given, facts{status.FacetStatus: effects.Value(exhaustionID), status.FacetGiver: "the road"})
-	s.Require().Empty(status.Of[status.Stop](asked(held, given)), "nothing stops exhaustion")
-	_, held, gone := held.Hear(given)
-	s.Require().Empty(gone)
-	_, held, gone = took(s.T(), held, given_(s.T(), s.game))
-	s.Require().Empty(gone)
-	return held
+// exhaustion is exhaustion as the rulebook game gives it, under link.
+func (s *ExhaustionSuite) exhaustion(link string) status.Status {
+	st := given(s.T(), s.game, exhaustionID, nil)
+	st.Link = link
+	return st
 }
 
-// given_ is exhaustion given from g with nothing.
-func given_(t *testing.T, g *status.Game) status.Status {
-	t.Helper()
-	return given(t, g, exhaustionID, nil)
-}
-
-// at is a creature holding exhaustion given n times.
-func (s *ExhaustionSuite) at(n int) status.Held {
+// taken is a creature given exhaustion n times through Held.Take, each
+// giving under its own link.
+func (s *ExhaustionSuite) taken(n int) status.Held {
 	var held status.Held
-	for range n {
-		held = s.give(held)
+	for i := range n {
+		_, after, gone := took(s.T(), held, s.exhaustion(string(rune('a'+i))))
+		s.Require().Empty(gone)
+		held = after
 	}
 	return held
 }
@@ -62,7 +60,7 @@ func (s *ExhaustionSuite) at(n int) status.Held {
 // level is the one held exhaustion's level.
 func (s *ExhaustionSuite) level(held status.Held) int {
 	s.Require().Equal([]string{exhaustionID}, heldNames(held), "exhaustion is held once")
-	return held[0].Resources["level"].Have
+	return held[0].Resources[status.ExhaustionLevel].Have
 }
 
 func (s *ExhaustionSuite) mode(held status.Held, subject effects.Subject) effects.Value {
@@ -85,75 +83,128 @@ func (s *ExhaustionSuite) cannotMove(held status.Held) bool {
 	return false
 }
 
-func (s *ExhaustionSuite) TestTheRulebookHasExhaustion() {
+// Door: NewGame, which writes each rulebook status out (Encode) and reads
+// it back (Decode). The deepening survives it.
+func (s *ExhaustionSuite) TestNewGameKeepsExhaustionDeepeningItsLevel() {
 	s.True(s.game.Has(exhaustionID))
+	st := s.exhaustion("a")
+	s.Equal(effects.Deepen, st.Again)
+	s.Equal(effects.Deepening{Resource: status.ExhaustionLevel, By: pools.Amount{N: 1}}, st.Deepens)
 }
 
-func (s *ExhaustionSuite) TestExhaustionGivenOnceIsLevelOneWithDisadvantageOnChecks() {
-	held := s.at(1)
+// Door: Encode then Decode. Losing the field fails it.
+func (s *ExhaustionSuite) TestExhaustionRoundTripsItsDeepen() {
+	st := s.exhaustion("a")
+	text, err := status.Encode(st)
+	s.Require().NoError(err)
+	again, err := status.Decode(exhaustionID, text)
+	s.Require().NoError(err)
+	s.Equal(st.Again, again.Again)
+	s.Equal(st.Deepens, again.Deepens)
+}
+
+// The leaf's word is the only fill: an effect on Given beside it would add
+// a second level on every giving that reaches the courier.
+func (s *ExhaustionSuite) TestExhaustionHasNoGivenEffect() {
+	for _, e := range s.exhaustion("a").Effects {
+		s.NotContains(e.On, status.Given, "effect %q", e.Name)
+	}
+}
+
+// Door: Held.Take, once.
+func (s *ExhaustionSuite) TestTakeGivesExhaustionAtLevelOneWithDisadvantageOnChecks() {
+	held := s.taken(1)
 	s.Equal(1, s.level(held))
 	s.Equal(status.ModeDisadvantage, s.mode(held, status.Check), "a check")
 	s.Empty(s.modes(held, status.Save), "a save")
 	s.Empty(s.modes(held, status.Attack), "an attack")
 }
 
-// E0: a second giving raises the held one's level with no new word, by
-// Again ignore and the held one hearing Given.
-func (s *ExhaustionSuite) TestASecondExhaustionAddsALevel() {
-	held := s.at(2)
-	s.Equal(2, s.level(held))
+// Door: Held.Take, seven givings under seven links: 1, 2, 3, 4, 5, 6, 6,
+// one copy held, and the seventh reported unchanged.
+func (s *ExhaustionSuite) TestTakeDeepensExhaustionByOnePerGiving() {
+	var held status.Held
+	for i, want := range []int{1, 2, 3, 4, 5, 6, 6} {
+		link := string(rune('a' + i))
+		report, deepens, err := held.Deepens(s.exhaustion(link))
+		s.Require().NoError(err)
+		s.Equal(i > 0, deepens, "giving %d", i+1)
+		if i == 6 {
+			s.True(report.Unchanged(), "the seventh giving finds it at 6")
+		}
+		_, held, _ = took(s.T(), held, s.exhaustion(link))
+		s.Equal(want, s.level(held), "giving %d", i+1)
+		s.Equal("a", held[0].Link, "the held copy keeps the first giving's link")
+	}
 }
 
-func (s *ExhaustionSuite) TestExhaustionAtThreeGivesDisadvantageOnAttacksAndSaves() {
-	held := s.at(3)
+// Door: Held.Take to 3.
+func (s *ExhaustionSuite) TestTakeToThreeGivesDisadvantageOnAttacksAndSaves() {
+	held := s.taken(3)
 	s.Equal(3, s.level(held))
 	s.Equal(status.ModeDisadvantage, s.mode(held, status.Attack), "an attack")
 	s.Equal(status.ModeDisadvantage, s.mode(held, status.Save), "a save")
 	s.Equal(status.ModeDisadvantage, s.mode(held, status.Check), "a check")
 }
 
-// The guard on the "3+" gate: level 2 adds nothing to attacks and saves.
-func (s *ExhaustionSuite) TestExhaustionAtTwoDoesNotTouchAttacksOrSaves() {
-	held := s.at(2)
+// Door: Held.Take to 2. The guard on the "3+" gate.
+func (s *ExhaustionSuite) TestTakeToTwoDoesNotTouchAttacksOrSaves() {
+	held := s.taken(2)
 	s.Empty(s.modes(held, status.Attack), "an attack")
 	s.Empty(s.modes(held, status.Save), "a save")
 }
 
-func (s *ExhaustionSuite) TestExhaustionAtFiveCannotMove() {
-	s.False(s.cannotMove(s.at(4)), "level 4 still moves")
-	held := s.at(5)
+// Door: Held.Take to 4, then to 5.
+func (s *ExhaustionSuite) TestTakeToFiveCannotMove() {
+	s.False(s.cannotMove(s.taken(4)), "level 4 still moves")
+	held := s.taken(5)
 	s.Equal(5, s.level(held))
 	s.True(s.cannotMove(held), "level 5 cannot move")
 }
 
-func (s *ExhaustionSuite) TestExhaustionStopsAtSix() {
-	held := s.at(7)
-	s.Equal(6, s.level(held))
-}
-
+// Door: Held.Hear of a long rest, at 3.
 func (s *ExhaustionSuite) TestALongRestLowersExhaustionByOne() {
-	held := s.at(3)
-	_, held, gone := held.Hear(event(status.LongRest, nil))
+	_, held, gone := s.taken(3).Hear(event(status.LongRest, nil))
 	s.Empty(gone)
 	s.Equal(2, s.level(held))
 	s.Empty(s.modes(held, status.Attack), "attacks lose disadvantage")
 	s.Equal(status.ModeDisadvantage, s.mode(held, status.Check), "checks keep it")
 }
 
+// Door: Held.Hear of a long rest, at 1.
 func (s *ExhaustionSuite) TestALongRestAtLevelOneEndsExhaustion() {
-	_, held, gone := s.at(1).Hear(event(status.LongRest, nil))
+	_, held, gone := s.taken(1).Hear(event(status.LongRest, nil))
 	s.Empty(held)
-	s.Equal([]effects.Gone{{Status: exhaustionID, Why: status.ReasonRested}}, gone)
+	s.Equal([]effects.Gone{{Status: exhaustionID, Link: "a", Why: status.ReasonRested}}, gone)
 }
 
+// Door: Held.Hear of a short rest, at 3.
 func (s *ExhaustionSuite) TestAShortRestLeavesExhaustion() {
-	_, held, gone := s.at(3).Hear(event(status.ShortRest, nil))
+	_, held, gone := s.taken(3).Hear(event(status.ShortRest, nil))
 	s.Empty(gone)
 	s.Equal(3, s.level(held))
 }
 
-func (s *ExhaustionSuite) TestSaveAndLoadKeepsTheLevel() {
-	held := s.at(4)
+// Door: Held.Hear of an event another held status drains exhaustion's
+// level on (the shape a "remove one level" takes, as Greater Restoration).
+// At 1 that drain ends exhaustion Emptied, not rested: EndsWhenEmpty, not
+// the rested ending, ends it.
+func (s *ExhaustionSuite) TestExhaustionEndsEmptiedWhenDrainedByAnotherStatus() {
+	game, err := s.game.WithShapes(map[string]json.RawMessage{
+		"restoring": json.RawMessage(`{"again": "ignore", "effects": [{"on": ["turn_end"], "from": "exhaustion", "drain": {"level": 1}}]}`),
+	})
+	s.Require().NoError(err)
+	held := append(s.taken(1), given(s.T(), game, "restoring", nil))
+
+	_, after, gone := held.Hear(event(status.TurnEnd, nil))
+	s.Equal([]effects.Gone{{Status: exhaustionID, Link: "a", Why: effects.Emptied}}, gone)
+	s.Equal([]string{"restoring"}, heldNames(after))
+}
+
+// Door: ToData, Game.Load, then Held.Take. Saved at 4, it is 5 after one
+// more giving.
+func (s *ExhaustionSuite) TestLoadKeepsTheLevelAndTakeDeepensItFromFourToFive() {
+	held := s.taken(4)
 	data, err := status.ToData(held[0])
 	s.Require().NoError(err)
 	loaded, err := s.game.Load(&status.LoadInput{Saved: data})
@@ -162,5 +213,68 @@ func (s *ExhaustionSuite) TestSaveAndLoadKeepsTheLevel() {
 	again := status.Held{loaded.Status}
 	s.Equal(4, s.level(again))
 	s.Equal(status.ModeDisadvantage, s.mode(again, status.Attack), "level 4 still has disadvantage on attacks")
-	s.True(s.cannotMove(s.give(again)), "and one more giving reaches level 5")
+
+	_, again, _ = took(s.T(), again, s.exhaustion("e"))
+	s.Equal(5, s.level(again))
+	s.True(s.cannotMove(again))
+}
+
+// Door: Game.LoadHeld, the sheet read. Two copies of a deepening status are
+// never made by play, so a sheet holding two fails closed.
+func (s *ExhaustionSuite) TestHeldOnceRefusesTwoExhaustions() {
+	var saved []status.Data
+	for _, link := range []string{"a", "b"} {
+		data, err := status.ToData(s.exhaustion(link))
+		s.Require().NoError(err)
+		saved = append(saved, data)
+	}
+	_, err := s.game.LoadHeld(saved)
+	s.EqualError(err, `status: "exhaustion" (Exhaustion) is held twice, and a second one is never kept`)
+}
+
+// Door: Game.RefusesGiving, asked by every door a player chooses. A holder
+// of exhaustion is not refused it: the second giving is a giving.
+func (s *ExhaustionSuite) TestRefusesGivingLetsADeepeningGivingThrough() {
+	data, err := status.ToData(s.taken(2)[0])
+	s.Require().NoError(err)
+	words, refused, err := s.game.RefusesGiving([]status.Data{data}, exhaustionID)
+	s.Require().NoError(err)
+	s.False(refused)
+	s.Empty(words)
+}
+
+// Door: Game.RefusesGiving. A held status that stops exhaustion being given
+// still refuses it, in its own words.
+func (s *ExhaustionSuite) TestAStopStillRefusesADeepeningGiving() {
+	game, err := s.game.WithShapes(map[string]json.RawMessage{
+		"tireless": json.RawMessage(`{"title": "Tireless", "again": "ignore", "effects": [{"on": ["given"], "when": [{"status": ["exhaustion"]}], "do": [{"kind": "cancel"}]}]}`),
+	})
+	s.Require().NoError(err)
+	var saved []status.Data
+	for _, st := range []status.Status{s.taken(2)[0], given(s.T(), game, "tireless", nil)} {
+		data, err := status.ToData(st)
+		s.Require().NoError(err)
+		saved = append(saved, data)
+	}
+	words, refused, err := game.RefusesGiving(saved, exhaustionID)
+	s.Require().NoError(err)
+	s.True(refused)
+	s.Equal("already holding Tireless", words)
+}
+
+// What ending by link does to held exhaustion today, at the leaf's door
+// Held.Leave: the copy keeps the first giving's link, so ending that link
+// ends every level, and ending a later giving's link takes none back. Each
+// link's share of a deepened count is a later opt-in (rpg-project#1997).
+func (s *ExhaustionSuite) TestEndingByLinkTakesBackNoShareOfTheLevel() {
+	byLink := func(link string) func(status.Status) bool {
+		return func(st status.Status) bool { return st.Link == link }
+	}
+	_, after, gone := s.taken(3).Leave(byLink("b"), effects.Ended)
+	s.Empty(gone, "nothing is held under a later giving's link")
+	s.Equal(3, s.level(after))
+
+	_, after, gone = s.taken(3).Leave(byLink("a"), effects.Ended)
+	s.Equal([]effects.Gone{{Status: exhaustionID, Link: "a", Why: effects.Ended}}, gone)
+	s.Empty(after)
 }

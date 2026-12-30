@@ -19,12 +19,23 @@ const ExhaustionMaxLevel = 6
 // rulebookExhaustion is exhaustion, the 2014 rule: one status that carries
 // its level in its own pool, never six statuses and never stacked copies.
 //
-// The first giving holds it at level 1. Its Again is Ignore, so a second
-// giving adds no copy; the held one hears the giving first ([Given], which
-// the courier fires at the recipient before it takes the status, whatever
-// the Again) and raises its level by one, up to 6. A long rest lowers it by
-// one, and a long rest at level 1 ends it, rested. A drain that empties the
-// level by any other way ends it too, Emptied. A short rest leaves it.
+// The first giving holds it at level 1. Its Again is [effects.Deepen] on
+// its level by 1: a second giving taken by the leaf ([Held.Take]) adds no
+// copy and raises the held level by one, up to 6, and [Game.RefusesGiving]
+// does not refuse it for being held. Those are this module's doors. The
+// doors that give a status in play (resolution's GiveStatus, casts, failed
+// saves, activations and its courier's apply step; the session) deepen it
+// only once they handle the word, which is rpg-project#1999 and #2000;
+// until then they do not raise the level. The held copy keeps the first
+// giving's link: ending by that link ends every level, and ending by a
+// later giving's link takes none back (each link's share of the count is a
+// later opt-in, rpg-project#1997, so Sickening Radiance's "levels caused by
+// this spell go away" is not yet sayable).
+//
+// A long rest lowers it by one, and a long rest at level 1 ends it,
+// rested. Another status's drain on its level (the shape Greater
+// Restoration takes) that empties it ends it Emptied. A short rest leaves
+// it.
 //
 // The levels it applies, each including those before it:
 //
@@ -36,8 +47,11 @@ const ExhaustionMaxLevel = 6
 // speed halved (nothing answers [Speed] and a turn seeds base speed;
 // rpg-toolkit#3175), level 4's hit point maximum halved ([MaxHitPoints]
 // takes only Bonus amounts; rpg-toolkit#3176), and level 6's death (no kind
-// kills its holder; rpg-toolkit#3177). The level still counts through them,
-// and its Detail says only what it applies.
+// kills its holder; rpg-toolkit#3177). Nor is level 1 applied to
+// initiative, which is a Dexterity check in 2014: the engine does not ask
+// initiative as a check, so no Check answer reaches it (rpg-toolkit#3189).
+// The level still counts through them, and its Detail says only what it
+// applies.
 //
 // 2024's "-2 per level to d20 tests" is not taken: that is an edition pick.
 var rulebookExhaustion = Status{
@@ -45,7 +59,8 @@ var rulebookExhaustion = Status{
 	Title: "Exhaustion",
 	Detail: "Disadvantage on ability checks. From the third level, disadvantage on attack rolls and saving throws. " +
 		"From the fifth, you cannot move. A long rest removes one level.",
-	Again:         effects.Ignore,
+	Again:         effects.Deepen,
+	Deepens:       effects.Deepening{Resource: ExhaustionLevel, By: pools.Amount{N: 1}},
 	Resources:     pools.Pool{ExhaustionLevel: {Max: ExhaustionMaxLevel, Have: 1}},
 	EndsWhenEmpty: []string{ExhaustionLevel},
 	Ends: []effects.Ending{
@@ -65,11 +80,6 @@ var rulebookExhaustion = Status{
 			Name: "spent", On: []effects.Subject{Can},
 			When: []effects.When{{FacetWhat: {CanMove}, ExhaustionLevel: {"5+"}}},
 			Do:   []Do{Cannot{What: []effects.Value{CanMove}}},
-		},
-		{
-			Name: "deepens", On: []effects.Subject{Given},
-			When:   []effects.When{{FacetStatus: {"exhaustion"}}},
-			Change: pools.Change{Fill: map[string]pools.Amount{ExhaustionLevel: {N: 1}}},
 		},
 		{
 			Name: "rests", On: []effects.Subject{LongRest},
