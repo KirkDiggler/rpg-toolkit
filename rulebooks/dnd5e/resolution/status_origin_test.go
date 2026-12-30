@@ -122,12 +122,11 @@ func TestTwoWeaponFightingNamesTheClassItCameFrom(t *testing.T) {
 // swapped for the feature.
 func (s *StrikeCourierTestSuite) TestWardingFlaresOfferNamesTheStatusAndTheFeature() {
 	feature := status.OriginOfRef(refs.Features.WardingFlare())
-	flare := status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1},
-		With: map[string]any{"uses": 1, status.FromHole: feature.String()}}
+	flare := status.Data{ID: "warding_flare", With: map[string]any{status.FromHole: feature.String()}}
 
 	in := s.strike()
 	in.Chooser = nil
-	out, err := s.run(NewStrike(in), s.member(heroID), s.reacting(allyID, flare), s.member(courierClericID))
+	out, err := s.run(NewStrike(in), s.member(heroID), pooled(s.reacting(allyID, flare), flareUses, 1), s.member(courierClericID))
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed)
 	s.Equal(*status.RefOf("warding_flare"), out.Posed.Ask.Offer.Ref)
@@ -135,7 +134,7 @@ func (s *StrikeCourierTestSuite) TestWardingFlaresOfferNamesTheStatusAndTheFeatu
 	s.Empty(out.Posed.Ask.Offer.Choices, "an offer alone is taken or declined")
 
 	s.roll(16, 4)
-	_, taken := s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, flare), s.member(courierClericID))
+	_, taken := s.strikeAt(s.strike(), s.member(heroID), pooled(s.reacting(allyID, flare), flareUses, 1), s.member(courierClericID))
 	acts := takenOffers(taken)
 	s.Require().Len(acts, 1)
 	s.Equal(status.RefOf("warding_flare").String(), acts[0].Taken.Ref)
@@ -167,9 +166,8 @@ func (s *CheckCourierTestSuite) TestGuidancesDieNamesTheSpellAfterItsStatusIsGon
 // feature. Catches: a status's own damage lines left without the origin.
 func (s *StrikeCourierTestSuite) TestTheStormsDamageNamesTheFeatureItCameFrom() {
 	feature := status.OriginOfRef(&core.Ref{Module: refs.Module, Type: refs.TypeFeatures, ID: "wrath_of_the_storm"})
-	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1},
-		With: map[string]any{"uses": 1, "save_dc": 13, status.FromHole: feature.String()}}
-	cast := []Participant{s.member(heroID), s.reacting(allyID, wrath), s.member(courierClericID)}
+	wrath := status.Data{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13, status.FromHole: feature.String()}}
+	cast := []Participant{s.member(heroID), pooled(s.reacting(allyID, wrath), stormUses, 1), s.member(courierClericID)}
 	in := s.strike()
 	in.Chooser = nil
 	s.roll(15, 3)
@@ -203,8 +201,7 @@ func (s *StrikeCourierTestSuite) TestTheStormsDamageNamesTheFeatureItCameFrom() 
 // door's source left without the origin.
 func (s *DamageCourierTestSuite) TestAStatusSaveNamesWhatItsAskerCameFrom() {
 	feature := status.OriginOfRef(&core.Ref{Module: refs.Module, Type: refs.TypeFeatures, ID: "wrath_of_the_storm"})
-	p := s.member(allyID, status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1},
-		With: map[string]any{"uses": 1, "save_dc": 13, status.FromHole: feature.String()}})
+	p := s.member(allyID, status.Data{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13, status.FromHole: feature.String()}})
 	ch, err := character.Load(s.ctx, p.Character)
 	s.Require().NoError(err)
 	cast := &Participants{characters: map[string]*character.Character{allyID: ch}, order: []string{allyID}}

@@ -20,9 +20,9 @@ import (
 // against 13. The storm lands once the blow has hurt, after the wolf's own damage.
 func TestARetaliationsSaveIsToldOnce(t *testing.T) {
 	hero := actionHero()
-	hero.Statuses = []status.Data{{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 2},
-		With: map[string]any{"uses": 2, "save_dc": 13}}}
+	hero.Statuses = []status.Data{{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13}}}
 	hero.ActionEconomy = &character.ActionEconomyData{ReactionsRemaining: 1}
+	withPool(hero, stormUses, 2)
 	out, err := wolfStrikesHero(t, hero, NewStrike(&StrikeInput{
 		AttackerID: wolfID, TargetID: heroID, Definition: validMeleeDefinition(),
 		Chooser: takesTheChoice{option: "wrath of the storm: lightning"},

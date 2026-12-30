@@ -296,12 +296,12 @@ func (s *CourierPauseTestSuite) TestAnOfferStatesItsDie() {
 }
 
 func (s *CourierPauseTestSuite) TestATurnCostIsPricedThroughTheEconomy() {
-	cost := turnCost(heroID, map[string]int{status.CostReaction: 1, status.CostMovement: 5})
+	cost := offerCost(heroID, map[string]int{status.CostReaction: 1, status.CostMovement: 5}, nil)
 	s.Require().NotNil(cost)
 	s.Equal(heroID, cost.PayerID)
 	s.Equal(1, cost.Profile.Slots[coreCombat.ActionReaction])
 	s.Equal(5, cost.Profile.Capacity[combat.CapacityMovement])
-	s.Nil(turnCost(heroID, nil), "nothing of the turn is no cost")
+	s.Nil(offerCost(heroID, nil, nil), "nothing of the turn and no pool is no cost")
 }
 
 func (s *CourierPauseTestSuite) TestATurnCostThatCannotBePaidAsksNobody() {

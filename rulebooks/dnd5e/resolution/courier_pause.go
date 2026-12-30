@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -235,13 +236,13 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 	if group = c.fillable(s, group, at); len(group) == 0 {
 		return nil, nil
 	}
-	turn, _ := status.SplitCost(offer.Costs)
+	turn, payer, _ := status.SplitCost(offer.Costs)
 	var out []sourced
 	for _, chooser := range whom {
-		cost := turnCost(chooser, turn)
+		cost := offerCost(chooser, turn, payer)
 		var payable []status.Offer
 		for _, o := range group {
-			_, pool := status.SplitCost(o.Costs)
+			_, _, pool := status.SplitCost(o.Costs)
 			ok, err := c.canPay(chooser, cost, pool)
 			if err != nil {
 				return nil, err
@@ -297,7 +298,7 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 			c.passed = append(c.passed, PassedOffer{Holder: s.Holder, Status: s.Status, Ask: ask, Why: PassedCannotPause})
 			continue
 		}
-		_, pool := status.SplitCost(offer.Costs)
+		_, _, pool := status.SplitCost(offer.Costs)
 		stated := withUses(cost, chooser, statusUses(chooser, pool))
 		return nil, &courierPaused{kind: pauseKindOf(at.Event), offers: payable, by: s.source(), chooser: chooser, ask: ask, cost: stated}
 	}
@@ -306,13 +307,15 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 
 // siblingOffers takes off the hearing being carried the offers the status
 // that made offer makes straight after it, to the same audience at the same
-// turn cost, and returns them: they are put with offer as one ask.
+// price paid from the payer's sheet (the turn part and the payer's pool
+// part, [status.SplitCost]), and returns them: they are put with offer as
+// one ask, whose one price [offerCost] states.
 func (c *courier) siblingOffers(s sourced, offer status.Offer) []status.Offer {
 	top := c.top()
 	if top == nil {
 		return nil
 	}
-	turn, _ := status.SplitCost(offer.Costs)
+	turn, payer, _ := status.SplitCost(offer.Costs)
 	var out []status.Offer
 	for len(top.Remaining) > 0 {
 		next := top.Remaining[0]
@@ -320,7 +323,7 @@ func (c *courier) siblingOffers(s sourced, offer status.Offer) []status.Offer {
 		if !ok || next.source() != s.source() || sibling.To != offer.To {
 			break
 		}
-		if t, _ := status.SplitCost(sibling.Costs); !maps.Equal(t, turn) {
+		if t, p, _ := status.SplitCost(sibling.Costs); !maps.Equal(t, turn) || !maps.Equal(p, payer) {
 			break
 		}
 		out = append(out, sibling)
@@ -586,10 +589,15 @@ func forsOf(offers []status.Offer) string {
 	return strings.Join(fors, " or ")
 }
 
-// turnCost is the turn part of an offer's cost as the sheet's economy
-// prices it, for chooser to pay; nil when it costs nothing of the turn.
-func turnCost(chooser string, turn map[string]int) *Cost {
-	if len(turn) == 0 {
+// offerCost is what an offer costs chooser at the door, priced on its
+// sheet: the turn part as the sheet's economy prices it (slots and
+// movement), and the payer's pool part ([status.PoolCost]) as
+// [combat.SpendProfile.Pools], each key a pool on chooser's own sheet.
+// Both are checked by [combat.CanPay] and paid by [combat.Pay] together,
+// all or none, so a pool is paid nowhere else. Nil when the offer costs
+// neither; the held-status part is not here ([courier.payPool]).
+func offerCost(chooser string, turn, payer map[string]int) *Cost {
+	if len(turn) == 0 && len(payer) == 0 {
 		return nil
 	}
 	profile := &combat.SpendProfile{}
@@ -607,6 +615,12 @@ func turnCost(chooser string, turn map[string]int) *Cost {
 			}
 			profile.Capacity[combat.CapacityMovement] += n
 		}
+	}
+	for key, n := range payer {
+		if profile.Pools == nil {
+			profile.Pools = map[coreResources.ResourceKey]int{}
+		}
+		profile.Pools[coreResources.ResourceKey(key)] += n
 	}
 	return &Cost{PayerID: chooser, Profile: profile}
 }
@@ -743,7 +757,7 @@ func (c *courier) answer(ctx context.Context, by heldSource, offer status.Offer,
 		return nil, err
 	}
 	if yes {
-		_, pool := status.SplitCost(offer.Costs)
+		_, _, pool := status.SplitCost(offer.Costs)
 		more, err := c.payPool(ctx, chooser, pool, at.Parts)
 		if err != nil {
 			return nil, err

@@ -208,11 +208,11 @@ func (s *ActivationTestSuite) TestAFreeGiftIsRefusedEvenWhenItsOwnCostIsSent() {
 	s.Equal(1, data.SlotsLeft(coreCombatType.ActionStandard), "nothing was given")
 }
 
-// TEST 5. Only a slot gift makes a description with no profile legal. The
-// rules refuse the others in their own validation, and NewAction wraps that
-// sentence in ErrBadAction.
-func (s *ActivationTestSuite) TestOnlyAGiftOfASlotMakesADescriptionWithNoProfileLegal() {
-	rules := "action must populate exactly one profile, or give a turn slot as its price"
+// TEST 5. Only a gift (a turn slot, or banked capacity) makes a description
+// with no profile legal. The rules refuse the others in their own
+// validation, and NewAction wraps that sentence in ErrBadAction.
+func (s *ActivationTestSuite) TestOnlyAGiftMakesADescriptionWithNoProfileLegal() {
+	rules := "action must populate exactly one profile, or give a turn slot or capacity as its price"
 	pool := monster.PoolKey(secondWindKey)
 	for _, tc := range []struct {
 		name string
@@ -220,9 +220,6 @@ func (s *ActivationTestSuite) TestOnlyAGiftOfASlotMakesADescriptionWithNoProfile
 	}{
 		{"no cost", nil},
 		{"a cost that only charges", &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{pool: 1}}},
-		{"a cost that gives only capacity", &combat.SpendProfile{
-			Grants: map[combat.CapacityType]int{combat.CapacityAttack: 1},
-		}},
 	} {
 		s.Run(tc.name, func() {
 			definition := surge(pool)
