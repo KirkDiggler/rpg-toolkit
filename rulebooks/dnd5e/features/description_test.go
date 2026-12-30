@@ -57,9 +57,9 @@ func TestEveryLoadableFeatureDescribesItself(t *testing.T) {
 	}
 }
 
-// Patient Defense (toolkit#1986) and Deflect Missiles (toolkit#1992) spend a
-// resource without delivering their benefit, so their cards show missing
-// information. This pins that ruling; remove an entry with its repair.
+// Deflect Missiles (toolkit#1992) spends a resource without delivering its
+// benefit, so its card shows missing information. This pins that ruling for
+// every entry in undescribedFeatures; remove an entry with its repair.
 func TestUndescribedFeaturesStayAbsent(t *testing.T) {
 	for id, issue := range undescribedFeatures {
 		out, err := CreateFromRef(&CreateFromRefInput{Ref: "dnd5e:features:" + id, Config: json.RawMessage(`{}`), CharacterID: "owner"})

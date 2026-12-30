@@ -71,9 +71,12 @@ type ResourceView struct {
 // level, hit points, base speed, features, and resources. It is
 // built from the live sheet and feature Status reports — never from
 // persistence JSON — and excludes legacy class resources by construction. Its
-// resource catalog is closed to the current six builds: Barbarian
-// (RageCharges/HitDice), Fighter (SecondWind/ActionSurge/HitDice), Monk (Ki/HitDice), Rogue (HitDice), Bard
-// (Inspiration/SpellSlotLevel1/HitDice), and Cleric (SpellSlotLevel1/HitDice).
+// resources are the pools the rulebook gives the character, read from the
+// place that builds them: for each class the character has levels in, the
+// pools that class's rows bring at its level (hit dice for every class) and
+// the spell slot pools its spell table gives. A held pool the rulebook does
+// not give the character refuses the whole view. There is no per-class list
+// of pool keys.
 type StatusView struct {
 	// Level is the character's level.
 	Level int
@@ -117,9 +120,10 @@ type StatusViewOutput struct {
 // points, base speed, features, and resources. It reads the live sheet and
 // each feature's non-mutating Status surface — never persistence JSON — and
 // never publishes. Its statuses are read elsewhere ([status.Rows]). Every
-// validation failure (malformed feature status, unknown/cross-class resource key, provider name
-// mismatch, conflicting duplicate resource, negative or over-maximum count)
-// returns an error with no partial output.
+// validation failure (malformed feature status, a held resource key the
+// rulebook does not give the character, provider name mismatch, conflicting
+// duplicate resource, negative or over-maximum count) returns an error with
+// no partial output.
 func (c *Character) StatusView(_ *StatusViewInput) (*StatusViewOutput, error) {
 	featureViews, featureReports, err := c.projectFeatures()
 	if err != nil {
@@ -135,8 +139,8 @@ func (c *Character) StatusView(_ *StatusViewInput) (*StatusViewOutput, error) {
 		return nil, err
 	}
 	// The counts of a worn item or a thing used from the pack join after the
-	// character's own and outside the class's catalog: that list is for the
-	// character's own pools.
+	// character's own and outside the check of what the rulebook gives: that
+	// check is for the character's own pools.
 	resourceViews = append(resourceViews, c.wornItemResources()...)
 
 	participation := c.ParticipationView()
@@ -221,18 +225,22 @@ func (c *Character) projectFeatures() ([]FeatureView, []resourceReport, error) {
 }
 
 // ownerResourceReports collects the character's owner-owned resource rows
-// (every entry in c.resources, including standalone Hit Dice and the typed
-// level-1 spell-slot pool) as reports ready for merging. Legacy class resources
-// are never read here, so they are excluded by construction.
+// (every entry in c.resources: hit dice, the class rows' pools and the spell
+// slot pools) as reports ready for merging. Each held key must be one the
+// rulebook gives this character ([Character.poolsTheRulebookGives]) and must
+// have a display name; any other key returns an error naming the key and the
+// character's class, with no rows. Legacy class resources are never read
+// here, so they are excluded by construction.
 func (c *Character) ownerResourceReports() ([]resourceReport, error) {
 	if c.resources == nil {
 		return nil, nil
 	}
+	given := c.poolsTheRulebookGives()
 	rows := make([]resourceReport, 0, len(c.resources))
 	for key, r := range c.resources {
-		if !ownerResourceAllowed(c.classID, key) {
+		if !given[key] {
 			return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
-				"resource %s is not in the %s status-view owner catalog", key, c.classID)
+				"resource %s is not a pool the rulebook gives this %s", key, c.classID)
 		}
 		name, ok := resources.DisplayName(key)
 		if !ok {
@@ -339,31 +347,25 @@ func validateReport(r resourceReport) error {
 	return nil
 }
 
-func ownerResourceAllowed(class classes.Class, key coreResources.ResourceKey) bool {
-	switch class {
-	case classes.Barbarian:
-		return key == resources.RageCharges || key == resources.HitDice
-	case classes.Fighter:
-		return key == resources.SecondWind || key == resources.ActionSurge || key == resources.HitDice
-	case classes.Rogue:
-		return key == resources.HitDice
-	case classes.Monk:
-		return key == resources.Ki || key == resources.HitDice
-	case classes.Bard:
-		return key == resources.Inspiration || key == resources.SpellSlotLevel1 || key == resources.HitDice
-	case classes.Cleric:
-		return key == resources.SpellSlotLevel1 || key == resources.HitDice
-	default:
-		// A CLASS WITH NO ARM PROJECTS NO STATUS AT ALL, which is why a
-		// missing one is not a cosmetic gap: the whole view is refused, and
-		// the player sees no resources, no equipment and no conditions. That
-		// is what a level-1 bard hit — the feature reported the pool it owns
-		// and this catalog had never heard of the class. Fail closed is right
-		// here; what is wrong is arriving without the arm, so a new class
-		// lands with a row in both of this file's catalogs or it does not
-		// land.
-		return false
+// poolsTheRulebookGives is every pool key the rulebook gives this character:
+// for each class in its level record, the keys buildClassResources builds for
+// that class at the character's level in it and the character's level. It is
+// asked of the place that builds the sheet's pools, so a class whose pools
+// come from its rows and its spell table needs nothing here. A pool whose
+// size answers zero is not built, so it is not given.
+func (c *Character) poolsTheRulebookGives() map[coreResources.ResourceKey]bool {
+	given := make(map[coreResources.ResourceKey]bool)
+	seen := make(map[classes.Class]bool)
+	for _, entry := range c.levels {
+		if seen[entry.ClassID] {
+			continue
+		}
+		seen[entry.ClassID] = true
+		for key := range buildClassResources(c, entry.ClassID, c.ClassLevel(entry.ClassID), c.GetLevel()) {
+			given[key] = true
+		}
 	}
+	return given
 }
 
 func validateFeatureResource(

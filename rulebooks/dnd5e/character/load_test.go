@@ -101,6 +101,7 @@ func fullSheet(s *suite.Suite) *Data {
 		EquipmentSlots: EquipmentSlots{SlotMainHand: string(weapons.Longsword)},
 		Resources: map[coreResources.ResourceKey]RecoverableResourceData{
 			resources.RageCharges: {Current: 2, Maximum: 3, ResetType: coreResources.ResetLongRest},
+			resources.HitDice:     {Current: 1, Maximum: 3, ResetType: coreResources.ResetLongRest},
 		},
 		Features: []json.RawMessage{rageBlob(s)},
 		ActionEconomy: &ActionEconomyData{
@@ -313,12 +314,21 @@ func (s *PureLoadTestSuite) TestLenientLoadDropsMalformedOwnerResourcesWithoutNo
 		loaded, err := LoadFromData(s.ctx, data, events.NewEventBus())
 		s.Require().NoError(err)
 
+		// The malformed hit dice are dropped, then every pool the fighter's
+		// level 1 rows bring is added full from its row: one hit die, one
+		// Second Wind. None of them carries a number from the malformed save.
 		out, err := loaded.StatusView(&StatusViewInput{})
 		s.Require().NoError(err)
 		s.Require().NotNil(out)
-		s.Empty(out.View.Resources,
+		s.ElementsMatch([]ResourceView{
+			{Key: resources.HitDice, Name: "Hit Dice", Current: 1, Maximum: 1},
+			{Key: resources.SecondWind, Name: "Second Wind", Current: 1, Maximum: 1},
+		}, out.View.Resources,
 			"malformed persisted counts are dropped, never clamped into a valid-looking row")
-		s.Empty(mustToData(s.T(), loaded).Resources)
+		s.Equal(map[coreResources.ResourceKey]RecoverableResourceData{
+			resources.HitDice:    {Current: 1, Maximum: 1, ResetType: coreResources.ResetLongRest},
+			resources.SecondWind: {Current: 1, Maximum: 1, ResetType: coreResources.ResetShortRest},
+		}, mustToData(s.T(), loaded).Resources)
 	}
 }
 

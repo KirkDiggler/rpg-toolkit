@@ -48,9 +48,14 @@ Before declaring the class supported:
 
 1. Finalize, serialize, reload, and call `StatusView` on the resulting character.
    Verify the actual resource keys, display names, capacities and current values.
-2. Inspect the owner-resource and feature-resource catalogs in `status_view.go`,
-   plus condition display/loader registration. Add only entries the class really
-   owns; preserve rejection of unknown/cross-class data with no partial output.
+2. The class's pools need nothing in `status_view.go`: the status view allows
+   a held pool when `buildClassResources` builds it for one of the character's
+   classes at that class's level, so the class's rows and spell table are the
+   whole answer. A feature that reports a pool still needs its row in
+   `featureResourceCatalog` (the feature, its class, its pool key), and every
+   pool key needs a `resources.DisplayName`. Inspect condition display/loader
+   registration too. Preserve rejection of unknown/cross-class data with no
+   partial output.
 3. Verify projected status after spending, effects, reload and rest. Source-qualified
    effects must preserve separate source identities; unqualified effects must not
    invent a source. Returned views must remain detached from later mutations.

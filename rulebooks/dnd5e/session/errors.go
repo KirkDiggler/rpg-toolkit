@@ -1125,11 +1125,11 @@ var (
 	// ErrBadLevelRequest is returned when the LEVEL-UP REQUEST is wrong: a hit
 	// point method this verb does not offer, a submission naming a choice the
 	// level never asked for, a selection that is not a canonical ref for a
-	// spell this build carries, a subclass choice that is not exactly one
-	// canonical subclass ref, or anything the rulebook's own Advance reports
-	// as an invalid argument — a count that does not match, an option that is
-	// not on the list (a subclass it does not offer), a spell the character
-	// already knows.
+	// spell this build carries, a subclass or fighting style choice that is
+	// not exactly one canonical ref of its kind, or anything the rulebook's
+	// own Advance reports as an invalid argument — a count that does not
+	// match, an option that is not on the list (a subclass or style it does
+	// not offer), a spell the character already knows.
 	//
 	// The caller-facing half of the split described on ErrLevelNotOffered, and
 	// the one a host maps to InvalidArgument. The rulebook's own words ride

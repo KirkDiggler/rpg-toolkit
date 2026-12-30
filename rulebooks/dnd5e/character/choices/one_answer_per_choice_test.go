@@ -169,6 +169,16 @@ func (s *OneAnswerPerChoiceSuite) TestASecondAnswerIsRefused() {
 	}
 }
 
+func (s *OneAnswerPerChoiceSuite) TestTheRefusalCountsEveryAnswer() {
+	for name, c := range s.cases() {
+		result := NewValidator().Validate(c.reqs, submit(c.answer(c.first), c.answer(c.first), c.answer(c.first)))
+
+		s.False(result.Valid, name)
+		s.Require().Len(result.Errors, 1, "%s: one refusal for the one choice: %v", name, result.Errors)
+		s.Contains(result.Errors[0].Message, "(3 answers)", name)
+	}
+}
+
 func (s *OneAnswerPerChoiceSuite) TestCreationRefusesASecondAnswerOnce() {
 	// Creation validates every source's requirements against one pool; the
 	// second answer is one refusal, not one per source.
@@ -188,9 +198,9 @@ func (s *OneAnswerPerChoiceSuite) TestCreationRefusesASecondAnswerOnce() {
 }
 
 func (s *OneAnswerPerChoiceSuite) TestAnswersWithNoChoiceIDAreNotOneChoice() {
-	// A race's recorded choices can carry no id (a high elf's cantrip beside
-	// its language); two of them are two answers to nothing, not two answers
-	// to one choice.
+	// A race's recorded choices can carry no id (a high elf's cantrip, a
+	// non-half-elf's skills); two of them are two answers to nothing, not two
+	// answers to one choice.
 	subs := submit(
 		Submission{Category: shared.ChoiceCantrips, Source: shared.SourceRace,
 			Values: []shared.SelectionID{spells.FireBolt}},

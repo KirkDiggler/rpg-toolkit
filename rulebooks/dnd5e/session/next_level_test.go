@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
@@ -147,6 +148,30 @@ func (s *NextLevelSuite) TestAFighterIsOfferedItsArchetypeAtLevelThree() {
 	s.Equal("dnd5e:subclasses:champion", choice.Options[0],
 		"spelled out, because the host parses this string")
 	s.Equal(3, out.ClassLevel)
+}
+
+// TestAPaladinIsOfferedItsFightingStyleAtLevelTwo is the fighting-style
+// question arriving at the seam: the rulebook's four options, as refs, in the
+// rulebook's order. The seam decides nothing about which styles are offered.
+func (s *NextLevelSuite) TestAPaladinIsOfferedItsFightingStyleAtLevelTwo() {
+	mgr, _ := advancementManager(s.T(), testDice{}, advancingPaladin("perrin"))
+
+	out, err := mgr.NextLevel(context.Background(), &session.NextLevelInput{Character: "perrin"})
+	s.Require().NoError(err)
+
+	s.Require().Len(out.Choices, 1, "level 2 asks a paladin exactly one question")
+	choice := out.Choices[0]
+	s.Equal(session.LevelChoiceFightingStyle, choice.Kind)
+	s.Equal(1, choice.Count, "one style is chosen")
+	s.Equal("paladin-fighting-style", choice.ID)
+	s.Equal([]string{
+		fightingStyleRef(fightingstyles.Defense),
+		fightingStyleRef(fightingstyles.Dueling),
+		fightingStyleRef(fightingstyles.GreatWeaponFighting),
+		fightingStyleRef(fightingstyles.Protection),
+	}, choice.Options, "the options are exactly what the rulebook offers")
+	s.Equal("dnd5e:fighting_styles:defense", choice.Options[0],
+		"spelled out, because the host parses this string")
 }
 
 // TestAWizardsSubclassIsRefusedRatherThanDropped is the charter's own

@@ -296,7 +296,9 @@ func (s *AdvanceTestSuite) TestTheRolledMethodRollsTheClassHitDie() {
 	s.Equal(9+conMod, out.Entry.HitPointGain)
 }
 
-func (s *AdvanceTestSuite) TestALevelGrantsAnUnspentHitDieWithoutRefillingTheRest() {
+// A level is taken at a long rest, never inside an encounter, so the hit
+// dice pool meets its new size full, the spent die included.
+func (s *AdvanceTestSuite) TestALevelMeetsItsHitDiceFull() {
 	char := s.fighter()
 	s.Require().NoError(char.GetResource(resources.HitDice).Use(1))
 	s.Require().Equal(0, char.GetResource(resources.HitDice).Current())
@@ -309,8 +311,7 @@ func (s *AdvanceTestSuite) TestALevelGrantsAnUnspentHitDieWithoutRefillingTheRes
 
 	hitDice := char.GetResource(resources.HitDice)
 	s.Equal(2, hitDice.Maximum(), "the maximum grew with the level")
-	s.Equal(1, hitDice.Current(),
-		"the new die arrives unspent and the spent one stays spent")
+	s.Equal(2, hitDice.Current(), "the pool meets its new size full")
 }
 
 func (s *AdvanceTestSuite) TestAdvancingMarksTheSheetForWriteBack() {
@@ -516,6 +517,44 @@ func (s *AdvanceTestSuite) TestAFighterIsRefusedASecondArchetype() {
 		s.Empty(char.Subclass(), name)
 		_, held := heldImprovedCritical(char)
 		s.False(held, name)
+	}
+}
+
+func (s *AdvanceTestSuite) TestAPaladinIsRefusedASecondFightingStyle() {
+	// rpg-toolkit#3147: one choice takes one answer, the paladin's style at 2
+	// as much as the fighter's archetype at 3. Every order is refused by the
+	// duplicate's words, an unoffered answer first or second included, and
+	// nothing is taken.
+	for name, answers := range map[string][]fightingstyles.FightingStyle{
+		"defense, then dueling":               {fightingstyles.Defense, fightingstyles.Dueling},
+		"dueling, then defense":               {fightingstyles.Dueling, fightingstyles.Defense},
+		"defense twice":                       {fightingstyles.Defense, fightingstyles.Defense},
+		"defense, then archery (not offered)": {fightingstyles.Defense, fightingstyles.Archery},
+		"archery (not offered), then defense": {fightingstyles.Archery, fightingstyles.Defense},
+	} {
+		char := s.paladin()
+		snapshot := func() *Data {
+			data := mustToData(s.T(), char)
+			data.UpdatedAt = time.Time{}
+			return data
+		}
+		before := snapshot()
+
+		out, err := char.Advance(s.ctx, &AdvanceInput{
+			ClassID:        classes.Paladin,
+			HitPointMethod: HitPointMethodAverage,
+			Choices:        []choices.ChoiceData{paladinStyle(answers[0]), paladinStyle(answers[1])},
+		})
+
+		s.Require().Error(err, name)
+		s.Nil(out, name)
+		s.ErrorContains(err, string(choices.PaladinFightingStyle), name)
+		s.ErrorContains(err, "more than once", name)
+		s.Equal(1, char.GetLevel(), "%s: the character is still level 1", name)
+		for _, held := range char.Statuses() {
+			s.NotContains(held.ID, "fighting_style_", "%s: no style is held", name)
+		}
+		s.Equal(before, snapshot(), "%s: nothing was saved", name)
 	}
 }
 
@@ -1047,10 +1086,7 @@ func (s *AdvanceTestSuite) oneFighterLevelAmongFive() *Character {
 		abilityScores: shared.AbilityScores{abilities.CON: 10},
 		resources:     make(map[coreResources.ResourceKey]*combat.RecoverableResource),
 	}
-	char.resources[resources.HitDice] = resources.NewHitDiceResource(resources.HitDiceResourceConfig{
-		CharacterID: char.id,
-		Level:       5,
-	})
+	char.resources[resources.HitDice] = hitDicePool(s.T(), char.id, 5)
 
 	s.Require().Equal(5, char.GetLevel())
 	s.Require().Equal(1, char.ClassLevel(classes.Fighter))
