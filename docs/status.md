@@ -82,6 +82,19 @@ at the level the class's rows ask for it. Level-up still refuses a level whose
 row asks for skills, expertise, equipment, languages or tool proficiencies, and
 a subclass level none of whose options has rows.
 
+**Every class created with its level 1 proficiencies and fixed kit (rpg-project#1990).**
+All twelve classes now have a level 1 row, so all twelve are created holding the
+armour, weapon and tool proficiencies `classes.Data` states and their fixed
+starting kit. Druid, paladin, ranger, sorcerer, warlock and wizard had no row, and
+creation reads only rows, so they were created with neither. A paladin now adds
+its proficiency bonus to a greatsword (`TestAPaladinIsCreatedProficientWithItsGreatsword`).
+`classes.Data` and the rows both still hold proficiencies;
+`TestEveryClassLevelOneRowGivesItsClassDataProficiencies` holds them equal until
+one is retired. The six rows have no features, statuses or pools. Not given: the
+ranger's quiver and the druid's Druidic language, neither of which is in the
+catalog. Level-up at 2 and 3 for these six refuses and accepts exactly what it did
+before.
+
 **Cleric creation (rpg-project#406, merged #1585, D&D v0.150.0, 2026-09-08).**
 Cleric base proficiencies and fixed shield compile; Life's heavy-armor grant
 and selected domain reach the finalized sheet. Draft validation uses subclass
