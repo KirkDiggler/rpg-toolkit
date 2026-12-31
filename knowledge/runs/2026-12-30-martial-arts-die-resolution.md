@@ -1,6 +1,6 @@
 # Run — 2026-12-30 — the Martial Arts die, resolution half
 
-Base: `main` at `e72302b06`.
+Base: `main` at `d88492b38`, with `e72302b06` (#3220, `rulebooks/dnd5e` only) merged in.
 
 Issue [rpg-project#2036](https://github.com/KirkDiggler/rpg-project/issues/2036) (and [rpg-project#2053](https://github.com/KirkDiggler/rpg-project/issues/2053)). The rulebook half is [#3219](https://github.com/KirkDiggler/rpg-toolkit/pull/3219) (`rulebooks/dnd5e` v0.337.22).
 
