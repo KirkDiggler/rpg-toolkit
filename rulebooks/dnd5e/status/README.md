@@ -374,7 +374,7 @@ such as `Mode`, `Bonus` or `Resistance`, or a step such as `Apply`,
 | [`host.go`](host.go) | what a host reads of what a creature holds: `Find`, `ReadSheet`, `ReadLimits`, `View` |
 | [`rows.go`](rows.go), [`say.go`](say.go), [`fact_words.go`](fact_words.go) | a status in a player's words: `Rows`, `SayDo`, `SayGiven`, `WhyInWords` |
 | [`places.go`](places.go) | a place's statuses and what they veil: `ReadVeils` |
-| [`refusal.go`](refusal.go), [`uses.go`](uses.go) | `AgainOf`, `RefusesGiving`, `UsesOf` |
+| [`refusal.go`](refusal.go) | `AgainOf`, `RefusesGiving` |
 | [`reach.go`](reach.go), [`address.go`](address.go), [`from.go`](from.go) | who a spell reached, a held copy's address, where a giving came from |
 
 ## Read the code in this order

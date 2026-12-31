@@ -2,7 +2,6 @@ package character
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"time"
@@ -1417,12 +1416,7 @@ func (d *Draft) compileFeatures(characterID string) ([]features.Feature, error) 
 	}
 
 	if d.class == classes.Cleric && d.subclass == classes.TempestDomain {
-		uses := d.baseAbilityScores.Modifier(abilities.WIS)
-		if uses < 1 {
-			uses = 1
-		}
-		cfg, _ := json.Marshal(map[string]int{"uses": uses})
-		output, err := features.CreateFromRef(&features.CreateFromRefInput{Ref: refs.Features.WrathOfTheStorm().String(), Config: cfg, CharacterID: characterID})
+		output, err := features.CreateFromRef(&features.CreateFromRefInput{Ref: refs.Features.WrathOfTheStorm().String(), CharacterID: characterID})
 		if err != nil {
 			return nil, rpgerr.Wrap(err, "failed to create Wrath of the Storm")
 		}
@@ -1931,14 +1925,17 @@ func (d *Draft) initializeClassResources(char *Character) {
 // (pools.Resource) with their size resolved and their refill lines copied.
 //
 // Every class pool but spell slots comes from a row:
-// [classes.GetPoolsForLevel] gives the pools the class's rows bring up to
+// [classes.GetPoolsForClassAndSubclass], asked with the sheet's subclass,
+// gives the pools the class's rows and the subclass's rows bring up to
 // classLevel and the pools every class brings (hit dice), one per key, the
-// later row's saying of a key being the pool. Each row's size is a number or
+// later row's saying of a key being the pool. A subclass's pool (a Light
+// cleric's warding_flare) needs nothing here. Each row's size is a number or
 // a named number, resolved from the character's named numbers at these
 // levels ([classes.Numbers], numbersAt): classLevel for this class's level
 // (monk_level for ki), characterLevel for character_level (hit dice, which
 // count every level whatever class took it), the character's ability
-// modifiers for a modifier number (Bardic Inspiration). A pool whose size
+// modifiers for a modifier number (Bardic Inspiration, a domain
+// reaction's uses). A pool whose size
 // answers zero is not built: the character holds no such pool (rage at
 // barbarian 20). Today R2.4 forces the two levels equal; they are passed
 // separately so the arithmetic stays true when it stops being.
@@ -1954,7 +1951,7 @@ func buildClassResources(
 	built := make(map[coreResources.ResourceKey]pools.Resource)
 
 	numbers := numbersAt(char, class, classLevel, characterLevel)
-	for _, pool := range classes.GetPoolsForLevel(class, classLevel) {
+	for _, pool := range classes.GetPoolsForClassAndSubclass(class, char.subclassID, classLevel) {
 		if resource, held := newRowPool(pool, numbers); held {
 			built[pool.Key] = resource
 		}

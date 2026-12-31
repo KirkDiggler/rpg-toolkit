@@ -82,20 +82,26 @@ func DecodeDos(data []byte) ([]Do, error) {
 	return out, nil
 }
 
-// SplitCost splits a cost into the turn's economy (the resources named
-// under [TurnCost], which the courier prices through the sheet) and the
-// rest, which Held.Pay takes from held statuses. Neither is nil; cost is
+// SplitCost splits a cost into three parts: the turn's economy (the
+// resources named under [TurnCost]), the payer's pools (each resource key
+// named under [PoolCost] and how many of it, taken from the payer's own
+// sheet), both of which the courier prices through the payer's sheet, and
+// the rest, which Held.Pay takes from held statuses. None is nil; cost is
 // left alone.
-func SplitCost(cost effects.Cost) (turn map[string]int, held effects.Cost) {
-	turn, held = map[string]int{}, effects.Cost{}
+func SplitCost(cost effects.Cost) (turn, payer map[string]int, held effects.Cost) {
+	turn, payer, held = map[string]int{}, map[string]int{}, effects.Cost{}
 	for name, amounts := range cost {
-		if name == TurnCost {
+		switch name {
+		case TurnCost:
 			maps.Copy(turn, amounts)
+			continue
+		case PoolCost:
+			maps.Copy(payer, amounts)
 			continue
 		}
 		held[name] = maps.Clone(amounts)
 	}
-	return turn, held
+	return turn, payer, held
 }
 
 // GivenNumbers is the numbers st was given with: each of its Given values

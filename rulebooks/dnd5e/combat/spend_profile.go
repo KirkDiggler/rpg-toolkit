@@ -34,17 +34,18 @@ import (
 // particular path across a particular room costs is the path's business, and
 // the profile is compiled before anyone has chosen one.
 //
-// # Expressible and unexercised
+// # Pools, and the unexercised Requires
 //
-// [SpendProfile.Pools] and [SpendProfile.Requires] are the monk's, and the monk
-// is not v1. Nothing this rulebook compiles today emits either one. They are
-// here because the gate that will charge a ki point, or refuse a bonus strike
-// from someone who did not take the Attack action, must not need a different
-// shape than the gate that charges an action — and because the alternative to
-// carrying them is discovering the shape after there are call sites. They are
-// checked and charged exactly like the currencies that do get compiled: a
-// field the gate did not read would be a profile that could lie about what it
-// costs.
+// [SpendProfile.Pools] is exercised: a spell's slot (spells.CastDefinition),
+// a feature's own pool (Second Wind, Action Surge, ki for Step of the Wind)
+// and coin ([CoinPool]) are compiled into it. [SpendProfile.Requires] is
+// expressible and unexercised: nothing this rulebook compiles today emits
+// it. It is here because the gate that will refuse a bonus strike from
+// someone who did not take the Attack action must not need a different
+// shape than the gate that charges an action — and because the alternative
+// to carrying it is discovering the shape after there are call sites. Both
+// are checked and charged exactly like the currencies: a field the gate did
+// not read would be a profile that could lie about what it costs.
 //
 // # What Requires is, and what it is not
 //
@@ -93,8 +94,9 @@ type SpendProfile struct {
 	// reset.
 	GrantSlots map[coreCombat.ActionType]int `json:"grant_slots,omitempty"`
 
-	// Pools is the cost in keyed resource points: ki, sorcery points, a
-	// feature's charges. Expressible and unexercised in v1 — see the type doc.
+	// Pools is the cost in keyed resource points, each a pool on the payer
+	// by its key: a spell slot, ki, a feature's own pool (second_wind,
+	// action_surge), coin. See the type doc.
 	Pools map[coreResources.ResourceKey]int `json:"pools,omitempty"`
 
 	// Requires is keyed capacity that must be PRESENT and is never spent — a

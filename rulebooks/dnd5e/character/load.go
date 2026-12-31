@@ -536,7 +536,8 @@ func loadFeatures(raw []json.RawMessage, characterID string, policy effectPolicy
 }
 
 // sizeRowPools sizes every pool the rulebook gives the character's classes
-// (buildClassResources: the pools of each class's rows, and its spell slot
+// (buildClassResources: the pools of each class's rows and of the sheet's
+// subclass's rows, and its spell slot
 // pools from its progression table), with its size resolved and its refill
 // lines from the rulebook: the saved current is kept, lowered to the size
 // when above it, and a row's pool the save does not hold is added full (a
@@ -556,7 +557,7 @@ func sizeRowPools(char *Character) {
 		classLevel := char.ClassLevel(entry.ClassID)
 		built := buildClassResources(char, entry.ClassID, classLevel, char.GetLevel())
 		fromRow := make(map[coreResources.ResourceKey]bool)
-		for _, pool := range classes.GetPoolsForLevel(entry.ClassID, classLevel) {
+		for _, pool := range classes.GetPoolsForClassAndSubclass(entry.ClassID, char.subclassID, classLevel) {
 			fromRow[pool.Key] = true
 			if _, held := built[pool.Key]; !held {
 				delete(char.resources, string(pool.Key))

@@ -23,6 +23,9 @@ type statusData struct {
 	Detail   string        `json:"detail,omitempty"`
 	Fleeting bool          `json:"fleeting,omitempty"`
 	Again    effects.Again `json:"again,omitempty"`
+	// Deepens is what a second giving fills on the held copy, written only
+	// beside "again": "deepen".
+	Deepens *deepenData `json:"deepens,omitempty"`
 	// Refused is the words a refused second giving is told in, read by
 	// [Game.RefusesGiving] from the text. A [Status] does not carry it:
 	// [Decode] reads past it.
@@ -61,6 +64,15 @@ type effectData struct {
 	Drain   map[string]amountData        `json:"drain,omitempty"`
 	Fill    map[string]amountData        `json:"fill,omitempty"`
 	Do      []map[string]json.RawMessage `json:"do,omitempty"`
+}
+
+// deepenData is a status's [effects.Deepening] as it is written: the
+// "resource" a second giving fills on the held copy and "by" how much, an
+// amount as a drain or fill writes it (the leaf's check takes only a
+// number of at least 1).
+type deepenData struct {
+	Resource string     `json:"resource,omitempty"`
+	By       amountData `json:"by"`
 }
 
 // amountData is a pool amount as it is written: a number, "all", or the
@@ -130,8 +142,9 @@ func (a amountData) MarshalJSON() ([]byte, error) {
 // Decode reads the status called name, written as data: its "title" and "detail" (what
 // players call it and what it says of itself), whether it is "fleeting"
 // (never held: it does what it does on "taken" and is gone), what happens
-// when it is given "again" ("replace", "stack", "overlap" or "ignore"; it
-// must be written), its "resources" (each with "max" and "start", or
+// when it is given "again" ("replace", "stack", "overlap", "ignore" or
+// "deepen"; it must be written), what a "deepen" giving "deepens" (the
+// "resource" it fills on the held copy and "by" how much), its "resources" (each with "max" and "start", or
 // "from", the name of the giving's number that is both, which [Game.Give]
 // resolves; a resource may start empty), the resources it "ends_when_empty", its
 // "ends" (each with "name", "on", "when", "unless", "grace" and "why", a
@@ -156,6 +169,9 @@ func Decode(name string, data []byte) (Status, error) {
 		return Status{}, fmt.Errorf("decode status: %w", err)
 	}
 	out := Status{Title: in.Title, Detail: in.Detail, Fleeting: in.Fleeting, EndsWhenEmpty: in.EndsWhenEmpty, Again: in.Again}
+	if in.Deepens != nil {
+		out.Deepens = effects.Deepening{Resource: in.Deepens.Resource, By: pools.Amount(in.Deepens.By)}
+	}
 	for i, ending := range in.Ends {
 		if err := checkValues(ending.When); err != nil {
 			return Status{}, fmt.Errorf("ending %d: %w", i, err)
@@ -259,7 +275,7 @@ func amounts(written map[string]amountData) map[string]pools.Amount {
 }
 
 // Encode writes st as data, the form [Decode] reads: its definition only
-// (title, detail, fleeting, again, resources, endings and effects), never its Name, Link, Given or
+// (title, detail, fleeting, again, what it deepens, resources, endings and effects), never its Name, Link, Given or
 // Marks, which belong to one giving. Decode of what Encode writes is st's
 // definition again. It is how a status written as a Go value joins a
 // [Game], and how an authored status is compiled ([CompileStatus]). It
@@ -273,6 +289,9 @@ func Encode(st Status) ([]byte, error) {
 func encode(st Status, refused string) ([]byte, error) {
 	out := statusData{Title: st.Title, Detail: st.Detail, Fleeting: st.Fleeting, Again: st.Again, EndsWhenEmpty: st.EndsWhenEmpty,
 		Refused: refused}
+	if st.Deepens != (effects.Deepening{}) {
+		out.Deepens = &deepenData{Resource: st.Deepens.Resource, By: amountData(st.Deepens.By)}
+	}
 	for name, r := range st.Resources {
 		if out.Resources == nil {
 			out.Resources = map[string]resourceData{}

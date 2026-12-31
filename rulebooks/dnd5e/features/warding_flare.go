@@ -12,7 +12,6 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // WardingFlare is the reaction before an attack against its owner is rolled. The
@@ -59,32 +58,29 @@ func (w *WardingFlare) Activate(ctx context.Context, owner core.Entity, input Fe
 	return w.CanActivate(ctx, owner, input)
 }
 
-// Status projects the uses left in the status the owner holds
-// ([status.Game.UsesOf]): the status's "uses" pool is the one count, spent
-// by the courier and refilled by the status's own long-rest fill. The row
-// keeps the key resources.WardingFlare, which the sheet joins on.
+// Status reports the owner's warding_flare pool, read by key
+// (resources.WardingFlare) through the reader it is handed: the pool the
+// cleric's domain row brings the sheet, the one count, which the courier
+// spends when an offer's cost names it and a long rest fills. The feature
+// and the status it gives hold no count of their own.
 //
-// Errors: a nil input or owner; an owner that cannot report its statuses,
-// or does not hold Warding Flare; a held copy that does not read.
+// Errors: a nil input or owner; an owner that does not carry the pool;
+// counts out of bounds.
 func (w *WardingFlare) Status(in *StatusInput) (*StatusOutput, error) {
 	if in == nil || in.Owner == nil {
 		return nil, fmt.Errorf("warding flare requires an owner")
 	}
-	holder, ok := in.Owner.(statusHolder)
+	left, most, ok := in.Owner.ResourceStatus(resources.WardingFlare)
 	if !ok {
-		return nil, fmt.Errorf("warding flare: owner does not expose its statuses")
+		return nil, fmt.Errorf("owner does not carry Warding Flare")
 	}
-	left, most, holds, err := status.RulebookGame().UsesOf(holder.Statuses(), w.Ref().ID)
-	if err != nil {
-		return nil, fmt.Errorf("warding flare: %w", err)
-	}
-	if !holds {
-		return nil, fmt.Errorf("owner does not hold Warding Flare")
+	if err := validateResourceBounds("warding flare", left, most); err != nil {
+		return nil, err
 	}
 	return &StatusOutput{Status: &Status{Ref: *w.Ref(), Name: w.name, Resource: &ResourceStatus{Key: resources.WardingFlare, Name: w.name, Current: left, Maximum: most}}}, nil
 }
 
-// ToJSON persists feature identity; the held status owns its uses.
+// ToJSON persists feature identity; the owner's sheet holds its uses.
 func (w *WardingFlare) ToJSON() (json.RawMessage, error) {
 	return json.Marshal(WardingFlareData{Ref: w.Ref(), ID: w.id, Name: w.name, CharacterID: w.characterID})
 }

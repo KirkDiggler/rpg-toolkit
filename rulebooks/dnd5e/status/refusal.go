@@ -63,8 +63,10 @@ func (g *Game) againOf(id string) (againRead, error) {
 
 // AgainOf is what a second giving of the status id does, as the status
 // says ([effects.Again]): ignore ("refused", [AgainRefused]), replace
-// ("starts over"), stack ("stacks") or overlap ("one applies"). A door
-// reads it to know whether a giving to a holder starts over. It fails on
+// ("starts over"), stack ("stacks"), overlap ("one applies") or deepen
+// (the held copy's count goes up; exhaustion's level). No author's word
+// writes deepen yet: only a rulebook status says it. A door reads it to
+// know whether a giving to a holder starts over or deepens. It fails on
 // an id the game does not have.
 func (g *Game) AgainOf(id string) (effects.Again, error) {
 	read, err := g.againOf(id)
@@ -104,8 +106,9 @@ func (g *Game) AgainOf(id string) (effects.Again, error) {
 // gives it nothing, silently, and a holder's Stop stops it where it is
 // given. A fleeting status is never held and is never refused for its own
 // again; nor is one whose again is anything else, since its second giving
-// is a giving. Either can still be stopped by a status the creature
-// holds.
+// is a giving: a deepening status (exhaustion) given to a holder deepens
+// the held copy and is never refused for being held. Each can still be
+// stopped by a status the creature holds.
 //
 // It fails on an id the game does not have, on a status whose written
 // form does not read, and on a held status that listens for Given and
