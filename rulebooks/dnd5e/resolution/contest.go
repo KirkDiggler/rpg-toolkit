@@ -1163,8 +1163,12 @@ func (m *contestMachine) resolve(ability abilities.Ability, dc int, save SaveOut
 // caller's mistake too: it is asked here, of the same [status.Game.EndedWords]
 // the ending will be told by, and refused as [ErrBadAction] before the save
 // is rolled — never left to fail as a broken step at the end of the call.
-// Everything the owner strips ends for the same reason, and a reason is worded
-// by the table every status shares, so asking for the owner answers for all.
+// It is asked as the ending will be told: an owner held inert is asked
+// inert ([status.InertOf] of its held copy), so its true ending is not
+// refused for naming a status the game no longer has. Everything the owner
+// strips ends for the same reason, and a reason is worded by the table every
+// status shares, so asking for the owner answers for all. A cast always
+// carries a courier here (every call is given the game).
 func validateRemoval(removal *StatusEnding, cast *Participants) error {
 	if removal.Owner.Holder == "" || removal.Owner.Status == "" {
 		return fmt.Errorf("%w: a contest removal must name the owner it ends", ErrBadAction)
@@ -1172,12 +1176,15 @@ func validateRemoval(removal *StatusEnding, cast *Participants) error {
 	if strings.TrimSpace(removal.Reason) == "" {
 		return fmt.Errorf("%w: a contest removal must say why", ErrBadAction)
 	}
-	if cast.courier != nil {
-		if _, err := cast.courier.game.EndedWords(&status.EndedWordsInput{
-			Status: removal.Owner.Status, Why: generic.Value(removal.Reason),
-		}); err != nil {
-			return fmt.Errorf("%w: a contest removal's reason cannot be told: %w", ErrBadAction, err)
+	in := &status.EndedWordsInput{Status: removal.Owner.Status, Why: generic.Value(removal.Reason)}
+	for _, held := range cast.courier.heldBy(removal.Owner.Holder) {
+		if held.Name == removal.Owner.Status && held.Link == removal.Owner.Link {
+			in.Inert, _ = status.InertOf(held)
+			break
 		}
+	}
+	if _, err := cast.courier.game.EndedWords(in); err != nil {
+		return fmt.Errorf("%w: a contest removal's reason cannot be told: %w", ErrBadAction, err)
 	}
 	return nil
 }

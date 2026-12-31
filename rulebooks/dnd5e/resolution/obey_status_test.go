@@ -50,6 +50,8 @@ func (s *GiveStatusStatusesTestSuite) TestAGrovelEndsAStatusThatEndsWhenProneIsG
 	s.Equal(heroID, string(brk.Caster))
 	s.Equal("Bowed", brk.Spell.Name)
 	s.Equal("given_prone", brk.Reason)
-	s.Require().Len(brk.Removed, 1)
+	s.Equal("Prone was given to its holder", brk.Description)
+	s.Require().Len(brk.Removed, 1, "Bowed's own row is kept (rpg-project#2071)")
 	s.Equal("Bowed", brk.Removed[0].Name)
+	s.False(endedHas(out.Resolved, heroID, status.RefOf("bowed").String()), "told under the break, not again on Ended")
 }

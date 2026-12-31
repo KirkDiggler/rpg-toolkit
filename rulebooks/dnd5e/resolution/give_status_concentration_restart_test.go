@@ -28,7 +28,8 @@ func (s *GiveStatusStatusesTestSuite) withVigil() {
 
 // TestAConcentrationKeptGivingThatStartsOverDoesNotBreakItself is gap
 // 11(b): the cleric concentrates on her song; her Vigil, kept by
-// concentrating, breaks the song ("recast") as it is given to the hero and
+// concentrating, breaks the song ("replaced": a new concentration took its
+// place, the rulebook's leaf reason) as it is given to the hero and
 // the ally. Given again to the hero alone, the Vigil starts over: no
 // concentration breaks — not its own — the cleric still concentrates under
 // its link, the hero keeps it, and the ally, outside the new set, is told
@@ -42,7 +43,8 @@ func (s *GiveStatusStatusesTestSuite) TestAConcentrationKeptGivingThatStartsOver
 	first, err := s.give(GiveStatusInput{Members: []string{heroID, allyID}, StatusID: "vigil", ApplicationID: "vigil-1"}, s.party(sung.Resolved)...)
 	s.Require().NoError(err)
 	s.Require().Len(first.Resolved.ConcentrationBreaks, 1, "the song breaks for the vigil")
-	s.Equal("recast", first.Resolved.ConcentrationBreaks[0].Reason)
+	s.Equal("replaced", first.Resolved.ConcentrationBreaks[0].Reason)
+	s.Equal("a new one took its place", first.Resolved.ConcentrationBreaks[0].Description)
 	s.Equal(status.RefOf("song").String(), first.Resolved.ConcentrationBreaks[0].Spell.Ref)
 	s.Equal("vigil-1", links(savedAfter(sung.Resolved, first.Resolved, courierClericID))[status.ConcentratingID])
 

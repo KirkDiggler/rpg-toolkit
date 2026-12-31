@@ -38,7 +38,11 @@ func (s *GiveStatusStatusesTestSuite) ownHoldGame() {
 // Bracing up by concentrating, and her Dodge gives dodging, which ends
 // Bracing. Her hold then ends members_empty, because Bracing was its only
 // member; the break is told with the reason Bracing ended, given_dodging,
-// and so is Bracing's removal under it. A kept giving the keeper's record
+// in its words, and so is Bracing's removal under it. The break names
+// Bracing as its spell and the row tells it again: told twice on an
+// ordinary break, a known wart, because the row is the only place
+// Bracing's ending reaches a member on a departure, an End and a rest
+// (rpg-project#2071: one break, one beat starts in encounter). A kept giving the keeper's record
 // ends (the cleric keeping Guarded on the hero, her record ended by a
 // giving of hush to her) ends its link: the cleric's hold is told
 // given_hush, as the record is, and the hero's Guarded under it let_go,
@@ -59,8 +63,11 @@ func (s *GiveStatusStatusesTestSuite) TestAStatusKeepingItselfUpTellsItsBreakWit
 	broke := out.ConcentrationBreaks[0]
 	s.Equal("Bracing", broke.Spell.Name)
 	s.Equal("given_dodging", broke.Reason, "the hold ended because Bracing did, and is told why Bracing did")
-	s.Require().Len(broke.Removed, 1)
+	s.Equal("Dodging was given to its holder", broke.Description)
+	s.Require().Len(broke.Removed, 1, "Bracing's own row is kept: it is what a departure, an End and a rest tell")
 	s.Equal("given_dodging", broke.Removed[0].Reason)
+	s.Equal("Dodging was given to its holder", broke.Removed[0].Description)
+	s.False(endedHas(out, heroID, status.RefOf("bracing").String()), "told under the break, not again on Ended")
 
 	guarded, err := s.give(GiveStatusInput{Member: heroID, StatusID: "guarded", ApplicationID: "g-1"}, s.party(nil)...)
 	s.Require().NoError(err)
@@ -113,4 +120,27 @@ func (s *GiveStatusStatusesTestSuite) TestAKeptGivingIsAppliedWithoutItsKeepersR
 	s.Contains(applied, [2]string{heroID, status.RefOf("guarded").String()}, "the hero's Guarded is given")
 	s.NotContains(applied, [2]string{courierClericID, status.RefOf("guarded" + status.KeptSuffix).String()},
 		"the keeper's record is not told as given")
+}
+
+// TestAStatusKeepingItselfUpIsToldAsRemovedWhenItsKeeperDeparts: the hero
+// keeps Bracing up by concentrating and leaves the run. The break names
+// Bracing as its spell, and Bracing's own row under it is kept, worded:
+// a departure's Ended is built from the break's Removed, and the break
+// carries no channel of its own there, so without the row no member would
+// be told Bracing ended (rpg-toolkit#3254's review, blocker).
+func (s *GiveStatusStatusesTestSuite) TestAStatusKeepingItselfUpIsToldAsRemovedWhenItsKeeperDeparts() {
+	s.ownHoldGame()
+	braced, err := s.give(GiveStatusInput{Member: heroID, SourceID: heroID, StatusID: "bracing", ApplicationID: "b-1"}, s.party(nil)...)
+	s.Require().NoError(err)
+	party := s.party(braced.Resolved)
+
+	out, err := Depart(s.ctx, &DepartInput{Character: party[0].Character, Others: party[1:], Game: s.scenes.game})
+	s.Require().NoError(err)
+	s.Require().Len(out.ConcentrationBreaks, 1)
+	broke := out.ConcentrationBreaks[0]
+	s.Equal("Bracing", broke.Spell.Name)
+	s.Require().Len(broke.Removed, 1, "Bracing's ending is told as a removal")
+	s.Equal("Bracing", broke.Removed[0].Name)
+	s.Equal(DepartedReason, broke.Removed[0].Reason)
+	s.Equal("the one holding or keeping it left the run", broke.Removed[0].Description)
 }
