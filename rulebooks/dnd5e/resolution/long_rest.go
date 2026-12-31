@@ -194,7 +194,7 @@ func longRestOn(
 		Ended:               append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
 		Refused:             cast.courier.refusedSteps(),
 
-		Given:               cast.courier.untoldGivings(),
+		Given: cast.courier.untoldGivings(),
 	}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {

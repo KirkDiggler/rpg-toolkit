@@ -73,7 +73,14 @@ func (m *giveStatusMachine) statusStart(cast *Participants) (Step, error) {
 	game := cast.courier.game
 	keeperID := in.StatusID + status.KeptSuffix
 	kept := game.Has(keeperID)
-	m.linked = kept || m.readsLink(game)
+	reads, err := m.readsLink(game)
+	if err != nil {
+		if !game.Has(in.StatusID) {
+			return nil, fmt.Errorf("%w: %w", ErrUnknownStatus, err)
+		}
+		return nil, fmt.Errorf("%w: %w", ErrBadAction, err)
+	}
+	m.linked = kept || reads
 	given, err := game.Give(&status.GiveInput{ID: in.StatusID, With: m.statusWith(m.linked)})
 	if err != nil {
 		if !game.Has(in.StatusID) {
@@ -178,17 +185,16 @@ func (c *courier) refusesGiving(holder, id string) (string, bool, error) {
 }
 
 // readsLink is whether the status given leaves a hole for the giving's
-// link: one kept by concentration (its concentrating is given under the
-// link) or one at a time, which a site writes on a status its holder
-// keeps up. The game refuses a key the status has no use for, so a giving
-// with the link that the game takes is one that reads it. A giving with no
-// link has none to fill, and the status's own refusal names the hole.
-func (m *giveStatusMachine) readsLink(game *status.Game) bool {
+// link, as the game reads its text ([status.Game.ReadsLink]): one at a
+// time, which a site writes on a status its holder keeps up, or one whose
+// steps name the link. A giving with no link has none to fill.
+//
+// Errors: the game's, for a status it does not have or cannot read.
+func (m *giveStatusMachine) readsLink(game *status.Game) (bool, error) {
 	if m.in.ApplicationID == "" {
-		return false
+		return false, nil
 	}
-	_, err := game.Give(&status.GiveInput{ID: m.in.StatusID, With: m.statusWith(true)})
-	return err == nil
+	return game.ReadsLink(m.in.StatusID)
 }
 
 // kept is the giving as one its giver keeps ([keptRecord]): the giver

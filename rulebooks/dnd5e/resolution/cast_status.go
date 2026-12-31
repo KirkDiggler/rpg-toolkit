@@ -835,15 +835,9 @@ func (m *castMachine) statusOpenPlace(ctx context.Context) error {
 	if with == nil {
 		with = map[string]any{}
 	}
-	// The link fills the status's hole only when it has one (a burning
-	// floor's marker given under it); the game refuses a key the status has
-	// no use for, and Fog Cloud's reads none.
-	linked := maps.Clone(with)
-	linked[status.LinkHole] = m.statusLink
-	linked[status.GiverHole] = m.casterID
-	if _, err := m.cast.courier.game.Give(&status.GiveInput{ID: place.Status.ID, With: linked}); err == nil {
-		with[status.LinkHole] = m.statusLink
-	}
+	// The giving carries the cast's link; the courier fills it into the
+	// status's hole only when the status reads one ([courier.fillLink]): a
+	// burning floor's marker given under it, never Fog Cloud's.
 	if err := m.statusGive(ctx, id, status.Apply{Status: place.Status.ID, To: id, With: with, Link: m.statusLink}); err != nil {
 		return err
 	}

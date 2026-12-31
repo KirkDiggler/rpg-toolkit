@@ -426,13 +426,12 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	if _, said := with[status.FromHole]; !said && !s.From.IsZero() {
 		with[status.FromHole] = s.From.String()
 	}
+	if err := c.fillLink(step, with); err != nil {
+		return nil, fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
+	}
 	given, err := c.game.Give(&status.GiveInput{ID: step.Status, With: with})
 	if err != nil {
-		var filled bool
-		given, filled = c.linkFilled(step, with)
-		if !filled {
-			return nil, fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
-		}
+		return nil, fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
 	}
 	st := given.Status
 	st.Link = step.Link
@@ -973,30 +972,27 @@ func (c *courier) grant(s sourced, d status.Grant, at courierEvent) error {
 	return nil
 }
 
-// linkFilled is the giving of step again, with its link filled into with
-// ([status.LinkHole]) under the key a status reads it by ($link), for a
-// giving the game refused without it: a status given under a link that
-// names that link (one that gives its partner under it, or ends when its
-// partner leaves; Frenzy's frenzied and its raging). It is tried only
-// where the giving was refused: a giving the game takes as it is keeps
-// exactly the With it saved before, so filling a link never adds a key to
-// a status that reads none ([withKeys] lets every giving carry one, so
-// the game would not refuse it). with gains the link only when the game
-// takes the giving with it. False, and with untouched, for a giving with
-// no link, one whose With already names it, or one the game still refuses.
-func (c *courier) linkFilled(step status.Apply, with map[string]any) (*status.GiveOutput, bool) {
+// fillLink fills step's link into with ([status.LinkHole]) when the status
+// given reads one ([status.Game.ReadsLink]): a status given under a link
+// that names that link (one that gives its partner under it, or ends when
+// its partner leaves; Frenzy's frenzied and its raging). A status that
+// reads none saves no link key. A giving with no link, or whose With
+// already names one, is left as it is.
+//
+// Errors: the game's, for a status it does not have or cannot read.
+func (c *courier) fillLink(step status.Apply, with map[string]any) error {
 	if step.Link == "" {
-		return nil, false
+		return nil
 	}
 	if _, said := with[status.LinkHole]; said {
-		return nil, false
+		return nil
 	}
-	linked := maps.Clone(with)
-	linked[status.LinkHole] = step.Link
-	given, err := c.game.Give(&status.GiveInput{ID: step.Status, With: linked})
+	reads, err := c.game.ReadsLink(step.Status)
 	if err != nil {
-		return nil, false
+		return err
 	}
-	with[status.LinkHole] = step.Link
-	return given, true
+	if reads {
+		with[status.LinkHole] = step.Link
+	}
+	return nil
 }
