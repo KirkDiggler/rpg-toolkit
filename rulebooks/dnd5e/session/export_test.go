@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -552,4 +553,19 @@ func (m *Manager) StatusGameForTest(ctx context.Context, sessionID string) (*sta
 		return nil, err
 	}
 	return m.statusesGame(ctx, data)
+}
+
+// WithRuleShapesForTest joins statuses in the rules' own shape to the
+// rulebook's half of every verb's game for t's span ([rulebookGame],
+// [status.Game.WithShapes]): a door driven black-box through a step no
+// rulebook status has yet (a grant a rest hears). Not for parallel tests.
+func WithRuleShapesForTest(t testing.TB, shapes map[string]json.RawMessage) {
+	t.Helper()
+	shaped, err := status.RulebookGame().WithShapes(shapes)
+	if err != nil {
+		t.Fatalf("rule shapes: %v", err)
+	}
+	was := rulebookGame
+	rulebookGame = func() *status.Game { return shaped }
+	t.Cleanup(func() { rulebookGame = was })
 }

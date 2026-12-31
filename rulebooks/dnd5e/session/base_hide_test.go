@@ -93,14 +93,28 @@ func TestBaseHideSpendsTheActionAndMakesTheCheck(t *testing.T) {
 	require.True(t, out.Check.Passed)
 
 	require.Equal(t, 1, checkedTold(t, scene, "alice"), "the check is told to her")
-	var folded *session.ActivationCheck
+	// THE FOLD, read off the act stream as a client reads it: one activation
+	// for her, the Hide row's, carrying the check (absorbed, never a second
+	// activation of its own), told exactly as the beat told it.
+	var activations []session.ActivateAct
 	for _, act := range scene.stream.acts {
-		if body, ok := act.Body.(session.ActivateAct); ok && act.Recipient == "alice" && body.Check != nil {
-			folded = body.Check
+		if body, ok := act.Body.(session.ActivateAct); ok && act.Recipient == "alice" {
+			activations = append(activations, body)
 		}
 	}
-	require.NotNil(t, folded, "and folds into her activation")
-	require.True(t, folded.Passed)
+	require.Len(t, activations, 1, "the check folds into her activation, not one of its own")
+	folded := activations[0]
+	require.Equal(t, refs.CombatAbilities.Hide().String(), folded.Ability.Ref, "the Hide row's activation")
+	require.NotNil(t, folded.Check, "and carries the check")
+	require.Equal(t, "alice", folded.Check.By.ID)
+	require.Equal(t, "stealth", folded.Check.Skill)
+	require.NotNil(t, folded.Check.Roll)
+	require.Equal(t, out.Check.Total, folded.Check.Roll.Total)
+	require.Len(t, folded.Check.Verdicts, 1, "the watcher she was told of")
+	require.Equal(t, "skeleton", folded.Check.Verdicts[0].Watcher.ID)
+	require.Equal(t, verdict.DC, folded.Check.Verdicts[0].DC)
+	require.True(t, folded.Check.Verdicts[0].Beaten)
+	require.True(t, folded.Check.Passed)
 }
 
 // TestBaseHideThatFailsGivesNothingAndSpendsTheAction: a 1 does not beat the

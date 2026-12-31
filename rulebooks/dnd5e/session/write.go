@@ -2007,7 +2007,8 @@ func (m *Manager) exitDissolvedCombatants(
 // THE ENCOUNTER'S OWN ANSWER IS THE EVIDENCE, read twice: who was on a turn
 // clock when the scope opened (or the last commit landed), and which of them
 // [encounter.Encounter.ClockOf] now puts on the world's. Nothing here reads a
-// beat or decides who leaves a fight; a member no longer on the roster left
+// beat or decides who leaves a fight (a settlement fact saying who left one
+// is rpg-project#2074); a member no longer on the roster left
 // the encounter, and its exit door is the one that settles them. Runs at
 // commit, before the save, so the cleared sheet rides the one persist; a
 // failure fails the verb, for exitDissolvedCombatants' reason.
