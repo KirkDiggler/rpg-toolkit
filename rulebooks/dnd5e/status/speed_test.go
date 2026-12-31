@@ -142,6 +142,24 @@ func (s *SpeedSuite) TestExhaustionHalvesSpeedFromTheSecondLevel() {
 	}
 }
 
+// Door: ReadSheet. From the fifth level exhaustion leaves speed 0 (2014:
+// "speed reduced to 0"), beside its "cannot move": an Unarmored Movement
+// monk too, so a Dash banks nothing for a creature that cannot move.
+func (s *SpeedSuite) TestExhaustionLeavesSpeedZeroFromTheFifthLevel() {
+	for _, level := range []int{5, 6} {
+		got, err := s.sheet([]status.Data{exhausted(level)}, status.SaysNo, status.SaysNo, nil)
+		s.Require().NoError(err)
+		s.Equal(status.SpeedRead{Feet: 0, Parts: []status.SpeedPart{
+			{Add: 30},
+			{Status: "exhaustion", Title: "Exhaustion", Num: 1, Den: 2},
+			{Status: "exhaustion", Title: "Exhaustion", Num: 0, Den: 1},
+		}}, got, "level %d", level)
+	}
+	monk, err := s.sheet([]status.Data{unarmoredMovement, exhausted(5)}, status.SaysNo, status.SaysNo, map[string]int{"monk_level": 18})
+	s.Require().NoError(err)
+	s.Zero(monk.Feet, "no addition outlasts speed 0")
+}
+
 // Door: ReadSheet. Unarmored Movement adds by the monk level, unarmored and
 // shieldless only.
 func (s *SpeedSuite) TestUnarmoredMovementAddsByMonkLevelUnarmoredOnly() {

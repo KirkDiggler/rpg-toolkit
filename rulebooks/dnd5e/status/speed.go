@@ -56,10 +56,11 @@ type SpeedRead struct {
 //  1. the sheet's own speed;
 //  2. plus every [Bonus] amount (Unarmored Movement's +10);
 //  3. times every [Scale] (exhaustion's 1/2), multiplied together, rounded
-//     down once at the end, never below 0.
+//     down to the foot once at the end, never below 0.
 //
-// So 30 + 10 halved is 20, and a Scale of 0 makes the speed 0 whatever is
-// added. A status whose answers come to nothing (a Bonus of 0, a Scale of
+// So 30 + 10 halved is 20, 35 halved is 17 (not 15: the rounding is to the
+// foot, not to a 5-foot square), and a Scale of 0 makes the speed 0
+// whatever is added. A status whose answers come to nothing (a Bonus of 0, a Scale of
 // 1/1) adds no line.
 //
 // Errors: a nil input; a [Bonus] with dice or a damage type, which a speed
