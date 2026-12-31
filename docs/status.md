@@ -176,7 +176,12 @@ feature work takes it off the list, and its words, press and row flip
 together. Subclasses with no rows are not offered; a level whose
 subclasses all lack them (druid 2, wizard 2) is taken without one and the
 sheet says the choice is not available yet; bard 3 would be too, but is
-refused first for its 2nd-level spell (this build has none).
+refused first for its 2nd-level spell (this build has none). An offered subclass
+says what it gives and which parts do not play, before the pick
+(`SubclassRequirement.Gives`, derived from the same rows the level gives;
+`Character.SubclassGives` reads it for the held subclass, rpg-project#2081);
+three cleric domains' code-given parts are not in it yet (rpg-project#2083),
+nor are 2014 features with no row (rpg-project#2084).
 
 **Flurry of Blows (rpg-project#2060), the rulebook half.** Behind the list, the
 press is 1 ki and the bonus action and banks two flurry strikes for the turn

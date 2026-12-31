@@ -65,6 +65,25 @@ func (s *ContestDamageTestSuite) TestARemovalWithAReasonNoOneCanWordIsRefused() 
 	s.Equal([]string{heroID + " Dodging: its holder took damage"}, endingWords(out.Ended))
 }
 
+// Door: Contest, a removal whose owner is held inert. A world status whose
+// entry left the list loads inert and keeps its link; a removal that ends
+// it for a reason the rulebook words is not refused up front for naming a
+// status the game no longer has: the up-front check asks as the ending
+// will be told, inert (rpg-toolkit#3240's review).
+func (s *ContestDamageTestSuite) TestARemovalOfAnInertOwnerIsAskedAsItWillBeTold() {
+	saver := s.saver(14)
+	saver.Statuses = []status.Data{{ID: "feasted", Link: "feast-1"}}
+	contest := NewContest(&ContestInput{
+		Gate: mockeryGate(), SaverID: heroID, Cause: mockedCause(), SourceName: mockeryName,
+		Roller:  facedRoller{d20: straightRoll, other: psychicFace},
+		Removal: &StatusEnding{Owner: status.Address{Holder: heroID, Status: "feasted", Link: "feast-1"}, Reason: string(status.ReasonDamaged)},
+	})
+
+	out, err := s.resolve(saver, contest, nil, nil)
+	s.Require().NoError(err, "an inert owner's true ending is worded, not refused")
+	s.Equal([]string{heroID + " feasted: its holder took damage"}, endingWords(out.Ended), "under the title the inert load gives it")
+}
+
 // Door: Depart, over a status held inert. A world status whose entry left
 // the list loads inert and keeps its link; her departure still ends it,
 // and it is told in the reason's words, under the title the inert load

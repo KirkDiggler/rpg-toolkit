@@ -49,7 +49,9 @@ type MemberFell struct {
 // MemberLeftFight is one member leaving a fight that goes on: dropped out
 // of it when down, stepped out of it when opposed to nobody any more, or
 // moved out of it by the host's [Encounter.Transfer]. A fight that ends is a
-// [FightEnded] and its members are named there, never here.
+// [FightEnded] and its members are named there, never here — including the
+// last member whose leaving would have emptied it: a fight with no members
+// has ended.
 //
 // Which fight: one fight runs at a time (rpg-toolkit#963), so the fight left
 // is the one running at Seq — between its [BeatFightStarted] and its
@@ -69,10 +71,13 @@ type MemberJoinedFight struct {
 	Seq uint64
 	// Member is who joined.
 	Member MemberID
-	// Round is the fight's round when the member joined.
+	// Round is the fight's round when the member joined. 0 means not
+	// recorded: a join told before the beat carried its round
+	// (rpg-toolkit#2509). A fight's round is never 0.
 	Round int
 	// FirstRound is the round of the member's first turn: Round, or the
-	// round after when its slot had already passed.
+	// round after when its slot had already passed or it was seated for the
+	// next round. 0 means not recorded, as for Round.
 	FirstRound int
 }
 

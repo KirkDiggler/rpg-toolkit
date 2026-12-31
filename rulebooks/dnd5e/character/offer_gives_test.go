@@ -1,0 +1,370 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package character
+
+import (
+	"context"
+	"slices"
+	"sort"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// OfferGivesSuite holds every subclass offer to what taking it gives
+// (rpg-project#2081): what the offer says before the pick is what the
+// level then puts on the sheet, so a subclass cannot be offered saying
+// less (or more) than it gives.
+type OfferGivesSuite struct {
+	suite.Suite
+	ctx context.Context
+}
+
+func TestOfferGivesSuite(t *testing.T) { suite.Run(t, new(OfferGivesSuite)) }
+
+func (s *OfferGivesSuite) SetupTest() { s.ctx = context.Background() }
+
+// givenByCode is what a subclass gives that its rows do not say: the parts
+// the creation path gives in code (bornHolding's cleric switch and the
+// draft's domain features). The offer cannot derive them, so this list is
+// what the sweep allows beyond the offer, and it may only shrink: the next
+// step moves each into its subclass's row (rpg-project#2081), and an entry
+// left here after its part moved fails the sweep.
+var givenByCode = map[classes.Subclass][]string{
+	classes.LightDomain:    {"status warding_flare", "feature " + refs.Features.WardingFlare().String()},
+	classes.TempestDomain:  {"status wrath_of_the_storm", "feature " + refs.Features.WrathOfTheStorm().String()},
+	classes.TrickeryDomain: {"feature " + refs.Features.BlessingOfTheTrickster().String()},
+}
+
+// Every subclass every class offers, taken: the statuses, features and
+// armour, weapon and tool proficiencies the level puts on the sheet are
+// exactly the offer's parts of those kinds, plus what givenByCode names;
+// each spell the offer names is held.
+func (s *OfferGivesSuite) TestEveryOfferSaysWhatTheLevelGives() {
+	swept := 0
+	for class, data := range classes.ClassData {
+		if data.SubclassLevel == 0 {
+			continue
+		}
+		req := choices.GetClassRequirementsGainedAtLevel(class, data.SubclassLevel).Subclass
+		for _, sub := range req.Options {
+			swept++
+			before, after := s.takeAsSubclass(class, sub, data.SubclassLevel)
+			got := gainedParts(before, after, data.SubclassLevel)
+			want := append(offeredParts(req.Gives[sub]), givenByCode[sub]...)
+			sort.Strings(want)
+			s.Equal(want, got, "%s %d %s: what the offer says is what the level gives", class, data.SubclassLevel, sub)
+			for _, g := range req.Gives[sub] {
+				if g.Kind == choices.GivenSpell {
+					s.True(holdsSpell(after, g.Ref), "%s %s: the offered spell %s is held", class, sub, g.Ref)
+				}
+			}
+		}
+	}
+	s.Equal(12, swept, "every offered subclass is swept")
+}
+
+// An Assassin's sheet says what its subclass gave, in the offer's words:
+// the same list the offer carried before the pick.
+func (s *OfferGivesSuite) TestTheSheetSaysWhatTheOfferSaid() {
+	_, after := s.takeAsSubclass(classes.Rogue, classes.Assassin, 3)
+
+	offer := choices.GetClassRequirementsGainedAtLevel(classes.Rogue, 3).Subclass.Gives[classes.Assassin]
+	s.Equal(offer, after.SubclassGives())
+	s.Nil(s.levelOne(classes.Fighter, "").SubclassGives(), "a sheet with no subclass says nothing")
+}
+
+// A War cleric at 3 says what each level gave, once: the domain's armour,
+// weapons and first spells at 1, and its spells for 3 when 3 was taken.
+func (s *OfferGivesSuite) TestTheSheetSaysEachLevelsPartsOnce() {
+	char := s.levelOne(classes.Cleric, classes.WarDomain)
+	char.experience = ExperienceThresholdForLevel(3)
+	for char.GetLevel() < 3 {
+		answers, ok := firstAnswers(char, char.NextLevelRequirements())
+		s.Require().True(ok)
+		_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Cleric, HitPointMethod: HitPointMethodAverage, Choices: answers})
+		s.Require().NoError(err)
+	}
+
+	var refs []string
+	for _, g := range char.SubclassGives() {
+		refs = append(refs, g.Ref)
+	}
+	s.Equal([]string{
+		"divine-favor", "shield-of-faith", "heavy", "martial",
+		"magic-weapon", "spiritual-weapon",
+	}, refs)
+}
+
+// takeAsSubclass is class made new and taken to level as sub: the sheet
+// before the level that chooses (nil when that level is the first) and
+// after it.
+func (s *OfferGivesSuite) takeAsSubclass(class classes.Class, sub classes.Subclass, level int) (*Character, *Character) {
+	if level == 1 {
+		return nil, s.levelOne(class, sub)
+	}
+	char := s.levelOne(class, "")
+	char.experience = ExperienceThresholdForLevel(level)
+	for char.GetLevel() < level-1 {
+		_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: class, HitPointMethod: HitPointMethodAverage})
+		s.Require().NoError(err)
+	}
+	before := s.reload(char)
+	_, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID: class, HitPointMethod: HitPointMethodAverage,
+		Choices: []choices.ChoiceData{subclassChoice(choices.ChoiceID(classes.ClassData[class].SubclassChoiceID), sub)},
+	})
+	s.Require().NoError(err, "%s takes %d as %s", class, level, sub)
+	return before, char
+}
+
+// levelOne is class finalized at level 1 with sub (none when empty), each
+// question the subclass adds answered with options the sheet does not
+// already hold.
+func (s *OfferGivesSuite) levelOne(class classes.Class, sub classes.Subclass) *Character {
+	t := s.T()
+	draft, err := NewDraft(&DraftConfig{ID: string(class) + "-draft", PlayerID: "player-1"})
+	s.Require().NoError(err)
+	s.Require().NoError(draft.SetName(&SetNameInput{Name: "Pat"}))
+	s.Require().NoError(draft.SetRace(&SetRaceInput{
+		RaceID:  races.Human,
+		Choices: RaceChoices{Languages: []languages.Language{languages.Dwarvish}},
+	}))
+	s.Require().NoError(draft.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.Hermit}))
+	input := levelOneClassInput(t, class, func([]classes.Subclass) classes.Subclass { return sub })
+	input.Choices.SubclassChoices = subclassAnswers(sub, append([]skills.Skill{skills.Medicine, skills.Religion}, input.Choices.Skills...))
+	s.Require().NoError(draft.SetClass(input), "%s as %q", class, sub)
+	s.Require().NoError(draft.SetAbilityScores(&SetAbilityScoresInput{
+		Scores: shared.AbilityScores{
+			abilities.STR: 14, abilities.DEX: 14, abilities.CON: 14,
+			abilities.INT: 14, abilities.WIS: 14, abilities.CHA: 14,
+		},
+		Method: "standard-array",
+	}))
+	char, err := draft.ToCharacter(s.ctx, string(class)+"-"+string(sub), events.NewEventBus())
+	s.Require().NoError(err, "%s as %q", class, sub)
+	return char
+}
+
+// subclassAnswers answers each question sub's creation modifications add:
+// cantrips by their first options, skills by options not in held, and
+// languages by ones the human hermit does not speak.
+func subclassAnswers(sub classes.Subclass, held []skills.Skill) []choices.Submission {
+	mods := choices.GetSubclassModifications(sub)
+	if mods == nil {
+		return nil
+	}
+	var out []choices.Submission
+	for _, req := range mods.AdditionalCantrips {
+		values := append([]shared.SelectionID(nil), req.Options[:req.Count]...)
+		out = append(out, choices.Submission{Category: shared.ChoiceCantrips, ChoiceID: req.ID, Values: values})
+	}
+	if req := mods.AdditionalSkills; req != nil {
+		var values []shared.SelectionID
+		for _, sk := range req.Options {
+			if len(values) < req.Count && !slices.Contains(held, sk) {
+				values = append(values, sk)
+			}
+		}
+		out = append(out, choices.Submission{Category: shared.ChoiceSkills, ChoiceID: req.ID, Values: values})
+	}
+	for _, req := range mods.AdditionalLanguages {
+		values := []shared.SelectionID{languages.Elvish, languages.Gnomish}[:req.Count]
+		out = append(out, choices.Submission{Category: shared.ChoiceLanguages, ChoiceID: req.ID, Values: values})
+	}
+	return out
+}
+
+// reload is char saved and loaded: a copy the next level cannot touch.
+func (s *OfferGivesSuite) reload(char *Character) *Character {
+	data, err := char.ToData()
+	s.Require().NoError(err)
+	back, err := LoadFromData(s.ctx, data, events.NewEventBus())
+	s.Require().NoError(err)
+	return back
+}
+
+// offeredParts are the offer's statuses, features and armour, weapon and
+// tool proficiencies, said as gainedParts says them.
+func offeredParts(gives []choices.Given) []string {
+	var out []string
+	for _, g := range gives {
+		switch g.Kind {
+		case choices.GivenStatus:
+			out = append(out, "status "+g.Ref)
+		case choices.GivenFeature:
+			out = append(out, "feature "+g.Ref)
+		case choices.GivenProficiency:
+			out = append(out, "proficiency "+g.Ref)
+		case choices.GivenSpell, choices.GivenChoice:
+		}
+	}
+	return out
+}
+
+// gainedParts is what after holds that the level gave, sorted. With a
+// sheet before (a subclass chosen past level 1), it is what after holds
+// and before does not. At level 1 it is what the subclass gave: statuses
+// recorded from anything but the class, the race or nothing; features the
+// class's level-1 rows do not give; and armour, weapon and tool
+// proficiencies neither the class's rows nor the draft's other sources
+// give, read by comparing with the same class made with no subclass.
+func gainedParts(before, after *Character, level int) []string {
+	var out []string
+	add := func(prefix string, held, had []string) {
+		for _, id := range held {
+			if !slices.Contains(had, id) {
+				out = append(out, prefix+id)
+			}
+		}
+	}
+	if before != nil {
+		classStatuses, classFeatures, classProfs := classRowParts(after.classID, level)
+		add("status ", statusIDs(after), append(statusIDs(before), classStatuses...))
+		add("feature ", featureRefs(after), append(featureRefs(before), classFeatures...))
+		add("proficiency ", proficiencyIDs(after), append(proficiencyIDs(before), classProfs...))
+	} else {
+		add("status ", subclassStatusIDs(after), nil)
+		add("feature ", featureRefs(after), classFeatureRefs(after.classID))
+		add("proficiency ", proficiencyIDs(after), classProficiencyIDs(after))
+	}
+	sort.Strings(out)
+	return out
+}
+
+// classRowParts are what class's own rows give at level, not its
+// subclass's: the monk's Deflect Missiles arrives at 3 beside the
+// tradition.
+func classRowParts(class classes.Class, level int) (statuses, features, profs []string) {
+	for _, grant := range classes.GetGrantsGainedAtLevel(class, level) {
+		for _, st := range grant.Statuses {
+			statuses = append(statuses, st.ID)
+		}
+		for _, f := range grant.Features {
+			features = append(features, f.Ref)
+		}
+		for _, a := range grant.ArmorProficiencies {
+			profs = append(profs, string(a))
+		}
+		for _, w := range grant.WeaponProficiencies {
+			profs = append(profs, string(w))
+		}
+		for _, t := range grant.ToolProficiencies {
+			profs = append(profs, string(t))
+		}
+	}
+	return statuses, features, profs
+}
+
+// statusIDs are the statuses c holds, by id.
+func statusIDs(c *Character) []string {
+	var out []string
+	for _, held := range c.Statuses() {
+		out = append(out, held.ID)
+	}
+	return out
+}
+
+// subclassStatusIDs are the statuses c holds that no class row, race or
+// free reaction gave: recorded from its subclass, or from a feature.
+func subclassStatusIDs(c *Character) []string {
+	class := status.OriginOfRef(classRef(c.classID)).String()
+	var out []string
+	for _, held := range c.Statuses() {
+		from, _ := held.With[status.FromHole].(string)
+		if from == "" || from == class || isRaceOrigin(from) {
+			continue
+		}
+		out = append(out, held.ID)
+	}
+	return out
+}
+
+// isRaceOrigin reports whether from records a race.
+func isRaceOrigin(from string) bool {
+	return len(from) > len("ref:dnd5e:races:") && from[:len("ref:dnd5e:races:")] == "ref:dnd5e:races:"
+}
+
+// featureRefs are the features c holds, by ref.
+func featureRefs(c *Character) []string {
+	var out []string
+	for _, f := range c.GetFeatures() {
+		out = append(out, f.Ref().String())
+	}
+	return out
+}
+
+// classFeatureRefs are the features class's level-1 rows give.
+func classFeatureRefs(class classes.Class) []string {
+	var out []string
+	for _, grant := range classes.GetGrantsForLevel(class, 1) {
+		for _, f := range grant.Features {
+			out = append(out, f.Ref)
+		}
+	}
+	return out
+}
+
+// proficiencyIDs are c's armour, weapon and tool proficiencies, by id.
+func proficiencyIDs(c *Character) []string {
+	var out []string
+	for _, a := range c.armorProficiencies {
+		out = append(out, string(a))
+	}
+	for _, w := range c.weaponProficiencies {
+		out = append(out, string(w))
+	}
+	for _, t := range c.toolProficiencies {
+		out = append(out, string(t))
+	}
+	return out
+}
+
+// classProficiencyIDs are the armour, weapon and tool proficiencies c's
+// class, background and other answers give without a subclass: what the
+// same draft holds at level 1 when its subclass's modifications are left
+// out, read from the class's rows and the sheet's other sources.
+func classProficiencyIDs(c *Character) []string {
+	var out []string
+	for _, grant := range classes.GetGrantsForLevel(c.classID, 1) {
+		for _, a := range grant.ArmorProficiencies {
+			out = append(out, string(a))
+		}
+		for _, w := range grant.WeaponProficiencies {
+			out = append(out, string(w))
+		}
+		for _, t := range grant.ToolProficiencies {
+			out = append(out, string(t))
+		}
+	}
+	// The draft's background (the hermit's herbalism kit).
+	out = append(out, "herbalism-kit")
+	return out
+}
+
+// holdsSpell reports whether c knows or has been given spell id.
+func holdsSpell(c *Character, id string) bool {
+	data, err := c.ToData()
+	if err != nil {
+		return false
+	}
+	for _, sp := range append(append([]string(nil), data.KnownCantrips...), data.KnownSpells...) {
+		if sp == id || len(sp) > len(id) && sp[len(sp)-len(id)-1:] == ":"+id {
+			return true
+		}
+	}
+	return false
+}

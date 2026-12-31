@@ -8,6 +8,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
@@ -272,11 +273,12 @@ func createMartialDomainModifications(domainName string, domainSpells []SpellGra
 
 	return &SubclassModifications{
 		GrantedProficiencies: GrantedProficiencies{
-			Weapons: []shared.EquipmentCategory{
-				weapons.CategoryMartialMelee,
-				weapons.CategoryMartialRanged,
-			},
-			Armor: []shared.EquipmentCategory{armor.CategoryHeavy},
+			// The proficiency the sheet holds is "martial", every martial
+			// weapon; "martial-melee" and "martial-ranged" are the
+			// picker's categories, not a proficiency (the offer says
+			// what the sheet holds, rpg-project#2081).
+			Weapons: []shared.EquipmentCategory{shared.EquipmentCategory(proficiencies.WeaponMartial)},
+			Armor:   []shared.EquipmentCategory{armor.CategoryHeavy},
 		},
 		AdditionalEquipmentOptions: map[ChoiceID][]EquipmentOption{
 			ClericWeapons: {

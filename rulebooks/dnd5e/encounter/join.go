@@ -125,7 +125,7 @@ func (e *Encounter) joinFight(members []MemberID) (uint64, map[MemberID]*IntelDe
 		roll := roll
 		out, terr := e.transfer(&TransferInput{
 			Member: roll.Member, To: ClockTurn, Pos: pos, Roll: &roll, NextRound: nextRound,
-		}, true)
+		}, true, ByDecision()) // a join never empties a fight
 		if terr != nil {
 			return 0, nil, fmt.Errorf("join fight %q: %w", roll.Member, terr)
 		}

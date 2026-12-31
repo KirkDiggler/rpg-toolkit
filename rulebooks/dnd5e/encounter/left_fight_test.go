@@ -120,6 +120,25 @@ func (s *LeftFightSuite) TestOutAndInTwiceIsListedInOrder() {
 	s.Positive(joined.Round)
 }
 
+// Door: the host's Transfer, a join seated for the next round. Its first
+// turn is in the round after the one it joined in, and the settlement says
+// so: FirstRound is read from the beat, not copied from Round.
+func (s *LeftFightSuite) TestAJoinSeatedForTheNextRoundHasItsFirstTurnThen() {
+	enc := s.trio(&downList{})
+	_, err := enc.Transfer(&encounter.TransferInput{Member: wolf, To: encounter.ClockWorld})
+	s.Require().NoError(err)
+	from := s.baseline(enc)
+
+	_, err = enc.Transfer(&encounter.TransferInput{Member: wolf, To: encounter.ClockTurn, NextRound: true})
+	s.Require().NoError(err)
+
+	out := s.settled(enc, from)
+	s.Require().Equal([]encounter.MemberID{wolf}, joinedMembers(out))
+	joined := out.JoinedFights[0]
+	s.Positive(joined.Round)
+	s.Equal(joined.Round+1, joined.FirstRound, "seated for the next round")
+}
+
 // Door: FromSeq bounds the read, the same as FightsEnded and Falls.
 func (s *LeftFightSuite) TestABoundPastTheMoveSettlesNothing() {
 	enc := s.trio(&downList{})

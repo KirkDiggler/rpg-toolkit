@@ -43,7 +43,7 @@ func (s *WieldRowsTestSuite) truthsSwing(held ...status.Data) (WieldedAttack, St
 	given := s.mainHandOf(record)
 	out, err := WieldAttacks(s.ctx, &WieldAttacksInput{Game: game, Character: record, Definitions: []combatActions.Definition{given}})
 	s.Require().NoError(err)
-	s.Require().NoError(out.Attacks[0].Refused)
+	s.Require().Empty(out.Attacks[0].Refused)
 	outcome, err := s.rowStrike(game, record, given)
 	s.Require().NoError(err)
 	return out.Attacks[0], outcome
