@@ -120,7 +120,7 @@ func (s *SaveSeenTestSuite) world() encounter.EncounterData {
 // resolveSeen resolves machine over cast in the placed room, the members
 // seeing as s.sight says, with roller.
 func (s *SaveSeenTestSuite) resolveSeen(machine Machine, roller *facesRoller, cast ...Participant) *Output {
-	out, err := s.addressed(cast)(Resolve(s.ctx, &Input{
+	out, err := s.addressed(cast)(resolvePaid(s.ctx, &Input{
 		World: s.world(), Participants: cast, Machine: machine, Game: s.game,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},

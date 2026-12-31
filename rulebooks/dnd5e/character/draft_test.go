@@ -910,7 +910,7 @@ func (s *DraftTestSuite) TestCompileInventory_InvalidEquipmentValidation() {
 		},
 	})
 	s.Require().Error(err, "SetClass should fail with invalid option ID")
-	s.Assert().Contains(err.Error(), "unknown equipment option")
+	s.Assert().Contains(err.Error(), `There is no option "invalid-option-id" in this choice`)
 
 	// Test 2: ValidateChoices should catch invalid equipment if it somehow gets stored
 	// Create a valid draft first
