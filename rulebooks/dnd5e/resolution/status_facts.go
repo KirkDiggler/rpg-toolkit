@@ -22,6 +22,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
@@ -672,6 +673,9 @@ func (in *statusDamageInput) check() error {
 //     [combat.AdjacentCells].
 //   - enemy_beside_target and ally_beside_target: [statusBesideTarget].
 //   - target_hurt: the target's sheet, current hit points below its maximum.
+//   - target_surprised and target_yet_to_act: whether the target holds
+//     surprised, yet_to_act ([statusTargetHolds]); No for a target in no
+//     fight, which holds neither. Left out with no courier.
 //   - the weapon's facts: [statusWeaponFacts].
 func statusAttackFacts(frame contributions.Frame, attack *combatActions.AttackProfile, cast *Participants) generic.Facts {
 	facts := generic.Facts{}
@@ -706,8 +710,27 @@ func statusAttackFacts(frame contributions.Frame, attack *combatActions.AttackPr
 		if hp, maximum, ok := sheetHitPoints(cast, target); ok {
 			facts[status.FacetTargetHurt] = pick(hp < maximum, status.Yes, status.No)
 		}
+		statusTargetHolds(facts, cast, target)
 	}
 	return facts
+}
+
+// statusTargetHolds sets the facets read off what the target holds
+// (rpg-project#2066, #2069): target_surprised when it holds surprised,
+// target_yet_to_act when it holds yet_to_act, each Yes or No. A fight's
+// start is their only giver and leaving the fight ends both, so a target in
+// no fight reads No. With no courier nothing is known of what anybody
+// holds, and both are left out ("depends").
+func statusTargetHolds(facts generic.Facts, cast *Participants, target string) {
+	if cast == nil || cast.courier == nil {
+		return
+	}
+	held := cast.courier.heldBy(target)
+	holds := func(id core.ID) generic.Value {
+		return pick(slices.ContainsFunc(held, func(st status.Status) bool { return st.Name == string(id) }), status.Yes, status.No)
+	}
+	facts[status.FacetTargetSurprised] = holds(refs.Statuses.Surprised().ID)
+	facts[status.FacetTargetYetToAct] = holds(refs.Statuses.YetToAct().ID)
 }
 
 // statusWeaponFacts sets the facts about the weapon an attack is made with,

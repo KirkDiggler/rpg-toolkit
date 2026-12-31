@@ -96,8 +96,12 @@ of the fight), and the attack facets `target_surprised` and
 `target_yet_to_act` (rpg-project#2066, #2069, rulebook half). The ending
 subject `left_fight` is the holder out of the fight however it came about
 (left a fight that goes on, or the fight ended); only these two end on it,
-and whether leaving ends Rage is rpg-project#2078's. Nothing gives them,
-raises `left_fight` or sets the facets yet; resolution does all three.
+and whether leaving ends Rage is rpg-project#2078's. Resolution gives them
+at each `combat_started` (`yet_to_act` to every subject, `surprised` when the
+start says so), raises `left_fight` after `fight_end` at a fight's end and at
+a `left_fight` crossing, and fills both facets on every attack
+(rpg-project#2066, resolution half). The encounter does not announce
+`left_fight` yet: its own PR is next.
 An area membership that ends is told with words (rpg-project#2071, encounter
 half). Walking out of an area ("its holder walked out of it") and an area
 removed for no stated reason ("its area went away") are encounter's own

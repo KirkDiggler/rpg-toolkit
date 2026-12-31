@@ -11,6 +11,7 @@ import (
 
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -21,8 +22,10 @@ import (
 //	TurnStarted   TurnStart at the subject, OtherTurnStart (whose) at every other,
 //	              then OccupantTurnStart at each place the subject stands in
 //	TurnEnded     TurnEnd at the subject, OtherTurnEnd (whose) at every other
-//	combatStarted FightStart at the subject
-//	CombatEnded   FightEnd at the subject
+//	combatStarted FightStart at the subject, then the start's givings at it:
+//	              yet_to_act, and surprised when the start says so
+//	CombatEnded   FightEnd at the subject, then LeftFight at it
+//	leftFight     LeftFight at the subject
 //	relocated     Relocated at the subject
 //	a Lapse       Lapsed (count) at the statuses of its link, held by its member
 //	a world round OccupantRound at each place, for each occupant outside a fight,
@@ -57,6 +60,13 @@ const (
 	// partLapse is Lapsed at each status of the lapse's link its member
 	// holds; its hearers are status names.
 	partLapse boundaryPart = "lapse"
+	// partGive is a fight's start giving its subject what a start gives
+	// ([startGivings]); its hearers are the ids of the statuses to give, so
+	// a giving paused part-way resumes with the rest.
+	partGive boundaryPart = "give"
+	// partLeft is [status.LeftFight] at the subject alone: out of the fight
+	// it was in, whether it left one that goes on or the fight ended.
+	partLeft boundaryPart = "left"
 )
 
 // boundaryAt is where a boundary's hearings stopped: the crossing (or
@@ -88,10 +98,58 @@ func partsOf(kind encounter.BoundaryKind) []boundaryPart {
 		return []boundaryPart{partTurn, partOccupant}
 	case encounter.TurnEnded:
 		return []boundaryPart{partTurn}
-	case combatStarted, encounter.CombatEnded, relocated:
+	case combatStarted:
+		return []boundaryPart{partPlain, partGive}
+	case encounter.CombatEnded:
+		return []boundaryPart{partPlain, partLeft}
+	case leftFight:
+		return []boundaryPart{partLeft}
+	case relocated:
 		return []boundaryPart{partPlain}
 	}
 	return nil
+}
+
+// startGivings is what a fight's start b gives its subject, by status id,
+// in order (rpg-project#2066, #2069): yet_to_act to every member a fight
+// starts for — formed with it, or joined under way, neither has taken a
+// turn in it — and surprised to each the encounter says the start
+// surprised ([encounter.Boundary.Surprised]; a joiner never is).
+func startGivings(b encounter.Boundary) []string {
+	ids := []string{string(refs.Statuses.YetToAct().ID)}
+	if b.Surprised {
+		ids = append(ids, string(refs.Statuses.Surprised().ID))
+	}
+	return ids
+}
+
+// giveAtStart gives the status id to the subject of the fight's start, as
+// a fight's start gives it: by the subject itself (nobody gives a fight's
+// start), from the status's own ref (no origin kind names a fight), under
+// no link (neither counts rounds nor reaches anyone). It lands through the
+// courier's one landing ([courier.giveOne]), so the rulebook may refuse it
+// ([status.Holdable]); a status already held is given again as its Again
+// says (both ignore a second giving).
+//
+// A subject the call was not handed is given nothing, as it hears nothing:
+// a host passes over a creature with no sheet (a monster with no stat
+// block, a world NPC), which has nowhere to hold a status, and time passing
+// is never refused for it.
+//
+// Errors: the giving's (a pause as [courierPaused]).
+func (m *boundaryMachine) giveAtStart(ctx context.Context, b encounter.Boundary, id string) error {
+	c := m.cast.courier
+	subject := string(b.Subject)
+	if !slices.Contains(c.cast.order, subject) {
+		return nil
+	}
+	ref := refs.Statuses.YetToAct()
+	if id == string(refs.Statuses.Surprised().ID) {
+		ref = refs.Statuses.Surprised()
+	}
+	from := sourced{Holder: subject, Status: id, From: status.OriginOfRef(ref)}
+	_, err := c.giveOne(ctx, from, status.Apply{Status: id, To: subject}, courierEvent{Holder: subject})
+	return err
 }
 
 // plainSubject is the one subject a crossing of kind raises at its
@@ -125,6 +183,9 @@ func (m *boundaryMachine) hearCrossing(ctx context.Context, i, from int, rest []
 		hearers := rest
 		if p != from || !resumed {
 			hearers = m.hearersOf(ctx, part, subject)
+			if part == partGive {
+				hearers = startGivings(b)
+			}
 		}
 		for k, who := range hearers {
 			err := m.hearOne(ctx, part, b, who)
@@ -168,6 +229,9 @@ func (m *boundaryMachine) hearersOf(ctx context.Context, part boundaryPart, subj
 // Errors: the hearing's (a pause as [courierPaused]).
 func (m *boundaryMachine) hearOne(ctx context.Context, part boundaryPart, b encounter.Boundary, who string) error {
 	c := m.cast.courier
+	if part == partGive {
+		return m.giveAtStart(ctx, b, who)
+	}
 	if len(c.heldBy(who)) == 0 {
 		return nil
 	}
@@ -198,7 +262,11 @@ func (m *boundaryMachine) hearOne(ctx context.Context, part boundaryPart, b enco
 		}
 		return err
 	}
-	_, err := c.hear(ctx, courierEvent{Holder: who, Event: generic.Event{Subject: plainSubject(b.Kind), Facts: generic.Facts{}}})
+	said := plainSubject(b.Kind)
+	if part == partLeft {
+		said = status.LeftFight
+	}
+	_, err := c.hear(ctx, courierEvent{Holder: who, Event: generic.Event{Subject: said, Facts: generic.Facts{}}})
 	return err
 }
 

@@ -313,12 +313,12 @@ func (s *BoundaryTestSuite) TestAFightsEndingCarriesItsSubjectAndNothingElse() {
 // trimmed.
 func (s *BoundaryTestSuite) TestTheTableCoversEveryKindThisBuildKnows() {
 	for _, kind := range []encounter.BoundaryKind{
-		encounter.TurnStarted, encounter.TurnEnded, encounter.CombatEnded, combatStarted, relocated,
+		encounter.TurnStarted, encounter.TurnEnded, encounter.CombatEnded, combatStarted, relocated, leftFight,
 	} {
 		_, ok := boundaryTopics[kind]
 		s.True(ok, "boundaryTopics has no entry for %q, so announcing one would be refused", kind)
 	}
-	s.Len(boundaryTopics, 5, "a sixth entry here needs a sixth kind above and a test with it")
+	s.Len(boundaryTopics, 6, "a seventh entry here needs a seventh kind above and a test with it")
 }
 
 func (s *BoundaryTestSuite) TestColdCombatantCanReactBeforeFirstTurnAndOnlyOwnerTurnRefreshes() {
