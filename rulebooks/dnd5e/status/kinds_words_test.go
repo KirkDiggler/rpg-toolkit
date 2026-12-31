@@ -256,6 +256,8 @@ func (s *WordsSuite) TestSayDoForTheNewKinds() {
 		{status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d6"}, "may use dex, damage die 1d6"},
 		{status.Use{Ability: []effects.Value{status.Wis}, Dice: "1d8", Magical: true}, "may use wis, damage die 1d8, magical"},
 		{status.Use{DiceBy: &status.Steps{Number: "monk_level"}}, "a different damage die"},
+		{status.Use{Ability: []effects.Value{status.Dex}, DiceAtLeast: "1d6"}, "may use dex, damage die 1d6 or the weapon's own, whichever is higher"},
+		{status.Use{DiceAtLeastBy: &status.Steps{Number: "monk_level"}}, "a damage die or the weapon's own, whichever is higher"},
 		{status.CritRange{From: 19}, "critical on 19-20"},
 		{status.LeaveAt{HP: 1}, "left at 1 hit points"},
 		{status.Heal{Amount: 4}, "heals 4"},

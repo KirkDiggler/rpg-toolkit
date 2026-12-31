@@ -6,6 +6,7 @@ package status
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -467,18 +468,72 @@ type Base struct {
 // DiceBy picks at the holder's number (the monk level), replaces the
 // weapon's own damage dice on its primary damage, the pool its ability
 // modifier is added to (martial arts' unarmed die, shillelagh's 1d8): it is
-// a replacement, as the old code's override was, not an "at least". Magical
-// makes that damage magical. When several Uses apply, the courier takes the
-// best ability of all of them and the Dice of the last one that sets any.
+// a replacement, as the old code's override was, not an "at least".
+// DiceAtLeast, or the dice DiceAtLeastBy picks, is the "at least": the
+// weapon rolls it or its own, whichever is higher (martial arts' die on an
+// unarmed strike or a monk weapon). Which dice a weapon rolls is decided
+// in one place, [Use.DamageDice]. Magical makes that damage magical. When
+// several Uses apply, [UseOf] folds them.
 type Use struct {
 	Ability []effects.Value `json:"ability,omitempty"`
 	Dice    string          `json:"dice,omitempty"`
 	DiceBy  *Steps          `json:"dice_by,omitempty"`
 	Magical bool            `json:"magical,omitempty"`
 
+	// DiceAtLeast is kept apart from Dice so a host that has not learned
+	// it changes nothing, rather than replacing a die that should stay.
+	DiceAtLeast   string `json:"dice_at_least,omitempty"`
+	DiceAtLeastBy *Steps `json:"dice_at_least_by,omitempty"`
+
 	// Label is the words a player is shown for this answer's source, when
 	// the status names its cases more finely than its title; see [LabelOf].
 	Label string `json:"label,omitempty"`
+}
+
+// DamageDice is the dice a weapon whose own primary damage is own rolls
+// under this Use (rpg-project#2036): Dice when set (a replacement, smaller
+// or not); else the higher of DiceAtLeast and own, by average, keeping own
+// on a tie; else own. It is the one place this is decided: the attack
+// assembly that swings and the sheet that shows the attack both ask it.
+// The higher die is the DEFAULT, not the whole rule: Martial Arts says the
+// monk "can" roll its die in place of the weapon's, so the choice is the
+// player's (rpg-project#2041's wield preference is where it would be said);
+// with no choice made, the higher is taken.
+//
+// Errors: own or DiceAtLeast is not dice this reads ("NdM").
+func (u Use) DamageDice(own string) (string, error) {
+	if u.Dice != "" {
+		return u.Dice, nil
+	}
+	if u.DiceAtLeast == "" {
+		return own, nil
+	}
+	floor, err := diceTwiceAverage(u.DiceAtLeast)
+	if err != nil {
+		return "", err
+	}
+	mine, err := diceTwiceAverage(own)
+	if err != nil {
+		return "", err
+	}
+	if floor > mine {
+		return u.DiceAtLeast, nil
+	}
+	return own, nil
+}
+
+// diceTwiceAverage is twice the average roll of dice "NdM" (N(M+1)), an
+// integer that orders dice as their averages do.
+//
+// Errors: dice is not "NdM" with N and M at least 1.
+func diceTwiceAverage(dice string) (int, error) {
+	count, sides, ok := strings.Cut(dice, "d")
+	n, errN := strconv.Atoi(count)
+	m, errM := strconv.Atoi(sides)
+	if !ok || errN != nil || errM != nil || n < 1 || m < 1 {
+		return 0, fmt.Errorf("status: %q is not dice (NdM)", dice)
+	}
+	return n * (m + 1), nil
 }
 
 // CritRange is an answer on [Attack]: a natural roll of From or more is a

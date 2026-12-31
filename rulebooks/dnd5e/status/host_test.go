@@ -37,6 +37,10 @@ var hostSite = map[string]status.Status{
 	"heavy-handed": {Title: "Heavy-handed", Again: effects.Ignore,
 		Effects: []status.Effect{{Name: "grip", On: []effects.Subject{status.Wield},
 			When: []effects.When{{status.FacetWeaponKind: {status.Melee}}}, Do: []status.Do{status.Use{Ability: []effects.Value{status.Str}}}}}},
+	"iron-fist": {Title: "Iron fist", Again: effects.Ignore,
+		Effects: []status.Effect{{Name: "fist", On: []effects.Subject{status.Wield},
+			When: []effects.When{{status.FacetUnarmed: {status.Yes}}},
+			Do:   []status.Do{status.Use{DiceAtLeastBy: &status.Steps{Number: status.NumberFeet, Dice: map[int]string{1: "1d6"}}}}}}},
 	"picky": {Title: "Picky", Again: effects.Ignore,
 		Effects: []status.Effect{{Name: "strong start", On: []effects.Subject{status.Initiative},
 			When: []effects.When{{status.FacetAbility: {status.Str}}}, Do: []status.Do{status.Bonus{Amount: 1}}}}},
@@ -192,10 +196,10 @@ func (s *HostSuite) TestReadWieldNamesEachStatusThatOffers() {
 		status.Data{ID: "shillelagh", With: map[string]any{"slot": "main_hand", "item": "club-1", "ability": "wis"}},
 	)
 	club := status.WieldFacts{Slot: "main_hand", Item: "club-1", MonkWeapon: true}
-	got, err := status.ReadWield(held, club, nil)
+	got, err := status.ReadWield(held, club, map[string]int{"monk_level": 1})
 	s.Require().NoError(err)
 	s.Equal([]status.SourcedUse{
-		{Status: "martial_arts", Title: "Martial Arts", Use: status.Use{Ability: []effects.Value{status.Dex}}},
+		{Status: "martial_arts", Title: "Martial Arts", Use: status.Use{Ability: []effects.Value{status.Dex}, DiceAtLeast: "1d4"}},
 		{Status: "shillelagh", Title: "Shillelagh", Use: status.Use{Ability: []effects.Value{status.Wis}, Dice: "1d8", Magical: true}},
 	}, got)
 
@@ -206,7 +210,7 @@ func (s *HostSuite) TestReadWieldNamesEachStatusThatOffers() {
 	got, err = status.ReadWield(held, status.WieldFacts{Slot: "main_hand", Unarmed: true}, map[string]int{"monk_level": 5})
 	s.Require().NoError(err)
 	s.Equal([]status.SourcedUse{
-		{Status: "martial_arts", Title: "Martial Arts", Use: status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d6"}},
+		{Status: "martial_arts", Title: "Martial Arts", Use: status.Use{Ability: []effects.Value{status.Dex}, DiceAtLeast: "1d6"}},
 	}, got, "an unarmed strike: no item, so shillelagh does not apply; the die from the numbers")
 
 	got, err = status.ReadWield(held, status.WieldFacts{Slot: "off_hand", Item: "dagger-1"}, nil)
@@ -237,6 +241,17 @@ func (s *HostSuite) TestGiveRefusesAKeyItHasNoUseFor() {
 	s.Require().NoError(err, "a number an effect reads")
 	_, err = s.game.Give(&status.GiveInput{ID: "inspired", With: map[string]any{status.GiverHole: "bard-1", "die": "1d6"}})
 	s.Require().NoError(err, "a hole")
+}
+
+// An at-least die stepped on a number reads that number as any step does:
+// a number only the giving supplies is a key the giving may carry, and a
+// giving without it is refused (rpg-project#2036).
+func (s *HostSuite) TestAnAtLeastDieReadsItsNumberLikeAnyStep() {
+	_, err := s.game.Give(&status.GiveInput{ID: "iron-fist", With: map[string]any{status.NumberFeet: 1}})
+	s.Require().NoError(err, "the number the die steps on")
+
+	_, err = s.game.Give(&status.GiveInput{ID: "iron-fist"})
+	s.ErrorContains(err, `reads "feet", which only its giving supplies`)
 }
 
 func (s *HostSuite) TestViewShowsEachHeldStatus() {

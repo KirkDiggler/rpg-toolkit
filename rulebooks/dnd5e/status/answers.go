@@ -134,16 +134,18 @@ func (u SourcedUse) name() string {
 }
 
 // UseOf is several sources' [Use] answers for one weapon as one: every
-// Ability offered, each once in the order first offered; the Dice that any
-// sets; and Magical if any is. One status's own answers always combine
-// their abilities. Two statuses fold only when they offer the same: the
-// same abilities (in any order) and the same Dice; one that offers no
-// ability, or no Dice, does not compete on it. DiceBy is left for [Fill]
-// to have read first: a Use whose DiceBy is still set is taken as setting
-// no Dice.
+// Ability offered, each once in the order first offered; the Dice or the
+// DiceAtLeast that any sets; and Magical if any is. One status's own
+// answers always combine their abilities. Two statuses fold only when they
+// offer the same: the same abilities (in any order) and the same dice (the
+// same Dice and the same DiceAtLeast); one that offers no ability, or no
+// dice, does not compete on it. DiceBy and DiceAtLeastBy are left for
+// [Fill] to have read first: a Use whose step is still set is taken as
+// setting no dice.
 //
-// Errors: two statuses offering different abilities or different Dice, or
-// one status's own answers setting different Dice — a [*UseConflict]
+// Errors: two statuses offering different abilities or different dice (a
+// replacement against an at-least die included), or one status's own
+// answers setting different dice — a [*UseConflict]
 // naming both ([ErrUseConflict]). Martial Arts' Dexterity and
 // Shillelagh's Wisdom on one club is such a conflict: which ability the
 // attack uses is the player's pick, never the rulebook's.
@@ -163,10 +165,10 @@ func UseOf(uses []SourcedUse) (Use, error) {
 				out.Ability = append(out.Ability, a)
 			}
 		}
-		if u.Use.Dice != "" {
+		if u.Use.Dice != "" || u.Use.DiceAtLeast != "" {
 			if dice == nil {
-				dice, out.Dice = &uses[i], u.Use.Dice
-			} else if dice.Use.Dice != u.Use.Dice {
+				dice, out.Dice, out.DiceAtLeast = &uses[i], u.Use.Dice, u.Use.DiceAtLeast
+			} else if dice.Use.Dice != u.Use.Dice || dice.Use.DiceAtLeast != u.Use.DiceAtLeast {
 				return Use{}, &UseConflict{First: *dice, Second: u}
 			}
 		}
