@@ -425,7 +425,11 @@ func (c *courier) fillSpoken(holder string, e generic.Event, spoke []spoken) (an
 		}
 		for _, d := range filled {
 			one := c.heldSourced(holder, sp.status, d)
-			if isStep(d) {
+			step, err := isStep(d)
+			if err != nil {
+				return nil, nil, fmt.Errorf("%s's %s on %q: %w", holder, sp.status.Name, e.Subject, err)
+			}
+			if step {
 				steps = append(steps, one)
 			} else {
 				answers = append(answers, one)
@@ -436,16 +440,18 @@ func (c *courier) fillSpoken(holder string, e generic.Event, spoke []spoken) (an
 }
 
 // isStep says whether d is a step the courier carries rather than an
-// answer the door reads.
-func isStep(d status.Do) bool {
-	switch d := d.(type) {
-	case status.Apply, status.End, status.AskSave, status.AskRoll, status.Offer, status.MakeAttack,
-		status.DealDamage, status.Move, status.Count, status.Heal, status.Pass, status.Relocate, status.Grant:
-		return true
-	case status.Show:
-		return d.Screen != "" || d.Words != ""
+// answer the door reads. The rulebook answers it ([status.RoleOf]):
+// resolution keeps no list of kinds of its own, so a kind the rulebook
+// adds is filed by the role it was made with.
+//
+// Errors: [ErrBadStep] for a do of no kind (nil), which is neither carried
+// nor read.
+func isStep(d status.Do) (bool, error) {
+	role, err := status.RoleOf(d)
+	if err != nil {
+		return false, fmt.Errorf("%w: %w", ErrBadStep, err)
 	}
-	return false
+	return role == status.RoleStep, nil
 }
 
 // markHeld is held with each status marked by its place, on copies of its

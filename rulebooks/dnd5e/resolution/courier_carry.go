@@ -222,13 +222,42 @@ func (c *courier) step(ctx context.Context, s sourced, at courierEvent) ([]sourc
 		return nil, c.count(s, d, at)
 	case status.Grant:
 		return nil, c.grant(s, d, at)
-	case status.Show, status.Pass, status.Relocate, status.Heal, status.Move:
+	case status.Show:
+		if err := c.shown(s, d, at); err != nil {
+			return nil, err
+		}
+		if err := c.spend(s, at); err != nil {
+			return nil, err
+		}
+		return nil, c.act(ctx, s)
+	case status.Pass, status.Relocate, status.Heal, status.Move:
 		if err := c.spend(s, at); err != nil {
 			return nil, err
 		}
 		return nil, c.act(ctx, s)
 	}
 	return nil, fmt.Errorf("%w: %s's %s did %s, which is no step", ErrBadStep, s.Holder, s.Status, status.SayDo(s.Do))
+}
+
+// shown refuses a show step this courier cannot pass on, before anything
+// is spent: one with only What (words for whoever draws the scene, which
+// nothing in resolution does), and one with nothing to show at all. A
+// screen act or Words is passed to the holder's client ([courier.act]).
+// It refuses rather than tell nothing so an author's What is never dropped
+// unseen; the first reader that draws a scene brings the act that carries
+// it.
+//
+// Errors: [ErrStepNotHere] for a What alone; [ErrBadStep] for a show of
+// nothing.
+func (c *courier) shown(s sourced, d status.Show, at courierEvent) error {
+	switch {
+	case d.Screen != "" || d.Words != "":
+		return nil
+	case d.What != "":
+		return fmt.Errorf("%w: %s's %s shows %q on %q, and nothing here draws the scene",
+			ErrStepNotHere, s.Holder, s.Status, d.What, at.Event.Subject)
+	}
+	return fmt.Errorf("%w: %s's %s shows nothing on %q", ErrBadStep, s.Holder, s.Status, at.Event.Subject)
 }
 
 // hooked carries a step a later door owns, once per one it names: refused
