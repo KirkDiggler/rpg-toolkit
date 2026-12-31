@@ -33,11 +33,19 @@ func (s *RaceProficienciesSuite) SetupTest() { s.ctx = context.Background() }
 
 // sheet is race and subrace made a Sage of class, answered from the offers.
 func (s *RaceProficienciesSuite) sheet(race races.Race, subrace races.Subrace, class classes.Class) *Character {
+	c, _ := s.sheetAnswered(race, subrace, class)
+	return c
+}
+
+// sheetAnswered is [RaceProficienciesSuite.sheet] and the race's answer
+// it was made with, as the race's offer asked it.
+func (s *RaceProficienciesSuite) sheetAnswered(race races.Race, subrace races.Subrace, class classes.Class) (*Character, RaceChoices) {
 	d, err := NewDraft(&DraftConfig{ID: "race-profs", PlayerID: "player-1"})
 	s.Require().NoError(err)
 	s.Require().NoError(d.SetName(&SetNameInput{Name: "Stone"}))
 	s.Require().NoError(d.SetRace(&SetRaceInput{RaceID: race, SubraceID: subrace}))
-	s.Require().NoError(d.SetRace(&SetRaceInput{RaceID: race, SubraceID: subrace, Choices: raceFromOffer(d, RaceChoices{})}))
+	answer := raceAnswered(answerFirst, d, RaceChoices{})
+	s.Require().NoError(d.SetRace(&SetRaceInput{RaceID: race, SubraceID: subrace, Choices: answer}))
 	s.Require().NoError(d.SetBackground(backgroundFromOffer(d, backgrounds.Sage)))
 	s.Require().NoError(d.SetClass(classFromOffer(d, class, "")))
 	s.Require().NoError(d.SetAbilityScores(&SetAbilityScoresInput{Scores: shared.AbilityScores{
@@ -46,7 +54,7 @@ func (s *RaceProficienciesSuite) sheet(race races.Race, subrace races.Subrace, c
 	s.Require().NoError(d.ValidateChoices(), "a race's training is a grant, not a pick: nothing is refused")
 	c, err := d.ToCharacter(s.ctx, "race-profs", events.NewEventBus())
 	s.Require().NoError(err)
-	return c
+	return c, answer
 }
 
 // A Dwarf wizard holds Dwarven Combat Training, and attacks with a

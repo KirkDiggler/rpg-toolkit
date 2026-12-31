@@ -480,7 +480,9 @@ func (m *castMachine) statusStrike(machine Machine, targets []statusCastTarget, 
 }
 
 // statusStruck records an attack cast's strike on targetID and, on a hit,
-// gives the attack's OnHitStatuses to the target under the link.
+// gives the attack's OnHitStatuses to the target under the link. Those
+// ride the hit: one the target cannot hold is not given and is told on
+// [Output.Refused] ([courier.riderNotHeld]).
 func (m *castMachine) statusStruck(ctx context.Context, targetID string, out Outcome) error {
 	struck, ok := out.(StrikeOutcome)
 	if !ok {
@@ -499,6 +501,13 @@ func (m *castMachine) statusStruck(ctx context.Context, targetID string, out Out
 		mark := len(m.cast.courier.given)
 		for _, g := range m.profile.Attack.OnHitStatuses {
 			apply := status.Apply{Status: g.ID, To: targetID, With: maps.Clone(g.With), Link: m.statusLink}
+			notHeld, err := m.cast.courier.riderNotHeld(m.statusFrom(), apply)
+			if err != nil {
+				return err
+			}
+			if notHeld {
+				continue
+			}
 			if err := m.statusGive(ctx, targetID, apply); err != nil {
 				return err
 			}
@@ -806,10 +815,15 @@ func (m *castMachine) statusSaveOf(t *pendingTest) *ContestOutcome {
 // statusGive gives one status from the cast: the caster is the giver
 // ([courier.give] fills it), the step carried under cast at the caster.
 func (m *castMachine) statusGive(ctx context.Context, targetID string, apply status.Apply) error {
-	from := sourced{Holder: m.casterID, Status: m.spell.ID, From: status.OriginOfRef(&m.spell)}
-	_, err := m.cast.courier.giveOne(ctx, from, apply, courierEvent{Holder: m.casterID, Parts: m.statusParts(targetID),
+	_, err := m.cast.courier.giveOne(ctx, m.statusFrom(), apply, courierEvent{Holder: m.casterID, Parts: m.statusParts(targetID),
 		Event: generic.Event{Subject: status.Cast}})
 	return err
+}
+
+// statusFrom is every cast giving's source: the caster, the spell as its
+// origin.
+func (m *castMachine) statusFrom() sourced {
+	return sourced{Holder: m.casterID, Status: m.spell.ID, From: status.OriginOfRef(&m.spell)}
 }
 
 // statusOpenPlace opens the cast's place, when the spell opens one

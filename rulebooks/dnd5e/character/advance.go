@@ -644,15 +644,27 @@ func offerHeld(reqs *choices.Requirements, held heldNow) {
 }
 
 // offerToolEquipment is equipment with each question whose pick is a tool
-// proficiency ([toolGivingEquipment]) saying which of its tools a later
-// step already picked, in its label ("Choose your musical instrument
-// (Bagpipes is your Bard pick)"). A question it changes is a copy, and so
-// is the list; nothing is left out, for what an equipment question offers
-// is not trimmed.
+// proficiency (choices.EquipmentRequirement.GivesToolProficiency) offered
+// as a tool question is
+// ([offerHeld]): a tool already held (granted, or picked by an earlier
+// step) is left out of its list, for the judge refuses it
+// ([Draft.duplicate]), and its label says why and which of its tools a
+// later step already picked ("Choose your artisan's tools (Smith's Tools
+// is already yours)", "Choose your musical instrument (Bagpipes is your
+// Bard pick)"). An option a held tool leaves with less to choose than it
+// asks is not offered, and a question left with fewer options than it
+// asks is not asked, as a tool question whose every tool is held is not.
+// What either removes is the ITEM as well as the proficiency: the pick is
+// both, so a held tool leaves the pack too. Whether 2014's "keep the item,
+// choose another proficiency" is wanted instead is Kirk's open question
+// (rpg-project#2077).
+// A question it changes is a copy, its options and their lists too, and
+// so is the list of questions.
 func offerToolEquipment(equipment []*choices.EquipmentRequirement, held heldNow) []*choices.EquipmentRequirement {
+	has := func(id shared.EquipmentID) bool { return held.tool(string(id)) }
 	var out []*choices.EquipmentRequirement
 	for i, eq := range equipment {
-		if !slices.Contains(toolGivingEquipment, eq.ID) {
+		if !eq.GivesToolProficiency {
 			continue
 		}
 		var ids []shared.EquipmentID
@@ -663,21 +675,41 @@ func offerToolEquipment(equipment []*choices.EquipmentRequirement, held heldNow)
 				}
 			}
 		}
-		later := laterPicks(shared.ChoiceToolProficiency, ids, held)
-		if len(later) == 0 {
+		left := slices.DeleteFunc(slices.Clone(ids), has)
+		heldNames := namesOf(shared.ChoiceToolProficiency, ids, has)
+		later := laterPicks(shared.ChoiceToolProficiency, left, held)
+		if len(heldNames) == 0 && len(later) == 0 {
 			continue
 		}
 		if out == nil {
 			out = slices.Clone(equipment)
 		}
-		noted := *eq
-		noted.Label = eq.Label + " (" + strings.Join(later, "; ") + ")"
-		out[i] = &noted
+		offered := *eq
+		offered.Options = slices.Clone(eq.Options)
+		for j := range offered.Options {
+			offered.Options[j].CategoryChoices = slices.Clone(offered.Options[j].CategoryChoices)
+			for k := range offered.Options[j].CategoryChoices {
+				category := &offered.Options[j].CategoryChoices[k]
+				category.Options = slices.DeleteFunc(slices.Clone(category.Options),
+					func(item choices.EquipmentItem) bool { return has(item.ID) })
+			}
+		}
+		offered.Options = slices.DeleteFunc(offered.Options, func(option choices.EquipmentOption) bool {
+			return slices.ContainsFunc(option.CategoryChoices, func(c choices.EquipmentCategoryChoice) bool {
+				return len(c.Options) < c.Choose
+			})
+		})
+		if len(offered.Options) < offered.Choose {
+			out[i] = nil
+			continue
+		}
+		_, offered.Label = offerAtMost(offered.Choose, eq.Label, len(left), "tool", heldNames, later)
+		out[i] = &offered
 	}
 	if out == nil {
 		return equipment
 	}
-	return out
+	return slices.DeleteFunc(out, func(eq *choices.EquipmentRequirement) bool { return eq == nil })
 }
 
 // offerSkills is req with what is held left out ([offerHeld]): a copy when

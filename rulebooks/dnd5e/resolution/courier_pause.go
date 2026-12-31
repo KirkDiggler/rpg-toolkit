@@ -1109,11 +1109,16 @@ func (f *frozenCourier) checkChooser() error {
 // RefusedStep is a held status's step its holder's sheet refused
 // ([Output.Refused]): who holds the status, the status and its link, the
 // step as the status package says it ([status.SayDo]), and the sheet's
-// refusal in its own words. A refusal is told once, on the output of the
+// refusal in its own words. A status that rode a hit or a failed save and
+// was not given because its receiver cannot hold it
+// ([courier.riderNotHeld]) is told the same way: its Holder is the
+// receiver whose sheet refused it, with no Step, and Why begins "cannot be
+// held: ". A refusal is told once, on the output of the
 // call that made it: a paused output carries the refusals made before its
 // pause, and the resume does not repeat them.
 type RefusedStep struct {
-	// Holder is who holds the status whose step was refused.
+	// Holder is who holds the status whose step was refused; for a rider
+	// not given, who would have held it.
 	Holder string
 	// Status is the status's name.
 	Status string

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
@@ -338,24 +339,44 @@ func (d *Draft) chosen() []granted {
 		case shared.ChoiceLanguages:
 			add(shared.ChoiceLanguages, strs(choice.LanguageSelection)...)
 		case shared.ChoiceEquipment:
-			if choice.Source == shared.SourceBackground {
-				if slices.Contains(toolGivingEquipment, choice.ChoiceID) {
-					add(shared.ChoiceToolProficiency, strs(choice.EquipmentSelection)...)
-				}
+			if choice.Source == shared.SourceBackground && givesToolProficiency(d.background, choice.ChoiceID) {
+				add(shared.ChoiceToolProficiency, strs(choice.EquipmentSelection)...)
 			}
 		}
 	}
 	return out
 }
 
-// toolGivingEquipment is each background equipment question whose pick is
-// also a tool proficiency (the Entertainer's instrument, the Folk Hero's
-// and the Guild Artisan's tools): a duplicate is judged on it as on a tool
-// question, and its offer names a later step's pick as one does
-// ([offerHeld]).
-var toolGivingEquipment = []choices.ChoiceID{
-	choices.EntertainerInstrument, choices.FolkHeroArtisanTools, choices.GuildArtisanTools,
+// givesToolProficiency reports whether background's equipment question id
+// gives the tool it picks as a proficiency
+// (choices.EquipmentRequirement.GivesToolProficiency): the judge and the
+// sheet read the question itself, as the offer does, so no list of ids
+// names them.
+func givesToolProficiency(background backgrounds.Background, id choices.ChoiceID) bool {
+	return toolGivingQuestions()[background][id]
 }
+
+// toolGivingQuestions is, for every background, its equipment questions
+// that give the tool they pick, read once from the rulebook's questions.
+var toolGivingQuestions = sync.OnceValue(func() map[backgrounds.Background]map[choices.ChoiceID]bool {
+	out := map[backgrounds.Background]map[choices.ChoiceID]bool{}
+	for bg := range backgrounds.BackgroundData {
+		reqs := choices.GetBackgroundRequirements(bg)
+		if reqs == nil {
+			continue
+		}
+		for _, eq := range reqs.Equipment {
+			if !eq.GivesToolProficiency {
+				continue
+			}
+			if out[bg] == nil {
+				out[bg] = map[choices.ChoiceID]bool{}
+			}
+			out[bg][eq.ID] = true
+		}
+	}
+	return out
+})
 
 // sourceOrder is the order a sheet takes its sources in, the order a
 // refusal naming two of them names them.

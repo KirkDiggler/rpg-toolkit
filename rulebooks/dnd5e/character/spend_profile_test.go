@@ -318,14 +318,14 @@ func (s *CostCompilerTestSuite) TestOffHandAttackPriceRevalidatesEquipment() {
 	s.Contains(err.Error(), "two light melee weapons")
 }
 
-func (s *CostCompilerTestSuite) TestQualifyingFirstSwingCarriesTheOffHandGrantThroughNetting() {
+func (s *CostCompilerTestSuite) TestQualifyingFirstSwingCarriesTheOffHandGrant() {
 	profile, err := CostOfSwing(s.offHandFighter())
 	s.Require().NoError(err)
 
 	s.Equal(1, profile.Slots[coreCombat.ActionStandard])
 	s.Equal(1, profile.Grants[combat.CapacityOffHandAttack])
-	s.NotContains(profile.Grants, combat.CapacityAttack)
-	s.NotContains(profile.Capacity, combat.CapacityAttack)
+	s.Equal(1, profile.Grants[combat.CapacityAttack], "the action's one attack")
+	s.Equal(1, profile.Capacity[combat.CapacityAttack], "which the swing spends")
 }
 
 // Every Attack action records that it was taken this turn (rpg-project#2060),
@@ -464,7 +464,10 @@ func (s *CostCompilerTestSuite) TestALevelOneFighterSwingsOnce() {
 	s.False(combat.CanPay(fighter, strike))
 }
 
-func (s *CostCompilerTestSuite) TestSwingNettingCarriesCapacityStillOwed() {
+// The merge sums what each part spends and banks, and nets nothing
+// (rpg-project#2060): a strike spending two attacks against an action
+// banking one says both, and the gate nets them when it pays.
+func (s *CostCompilerTestSuite) TestSwingMergeSaysWhatItSpendsAndWhatItBanks() {
 	action := &combat.SpendProfile{
 		Slots:  map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1},
 		Grants: map[combat.CapacityType]int{combat.CapacityAttack: 1},
@@ -476,25 +479,8 @@ func (s *CostCompilerTestSuite) TestSwingNettingCarriesCapacityStillOwed() {
 	merged := asOnePayment(action, strike)
 
 	s.Require().NoError(merged.Validate())
-	s.Equal(1, merged.Capacity[combat.CapacityAttack])
-	s.Empty(merged.Grants)
-	s.Equal(1, merged.Slots[coreCombat.ActionStandard])
-}
-
-func (s *CostCompilerTestSuite) TestSwingNettingLeavesNoZeroEntries() {
-	action := &combat.SpendProfile{
-		Slots:  map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1},
-		Grants: map[combat.CapacityType]int{combat.CapacityAttack: 1},
-	}
-	strike := &combat.SpendProfile{
-		Capacity: map[combat.CapacityType]int{combat.CapacityAttack: 1},
-	}
-
-	merged := asOnePayment(action, strike)
-
-	s.Require().NoError(merged.Validate())
-	s.NotContains(merged.Grants, combat.CapacityAttack)
-	s.NotContains(merged.Capacity, combat.CapacityAttack)
+	s.Equal(2, merged.Capacity[combat.CapacityAttack])
+	s.Equal(1, merged.Grants[combat.CapacityAttack])
 	s.Equal(1, merged.Slots[coreCombat.ActionStandard])
 }
 

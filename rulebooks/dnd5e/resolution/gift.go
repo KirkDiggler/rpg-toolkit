@@ -6,6 +6,9 @@ package resolution
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -36,7 +39,6 @@ type giftMachine struct {
 	// price is the description's own cost, cloned: what it charges and
 	// what it gives. The payment must be exactly it.
 	price *combat.SpendProfile
-	words string
 }
 
 // newGift builds the machine for a description that is only its price. The
@@ -59,12 +61,14 @@ func newGift(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		ref:     ref,
 		actorID: in.AttackerID,
 		price:   definition.Cost,
-		words:   combat.GrantedWords(definition.Cost),
 	}, nil
 }
 
 // Start is pure preflight: the actor must be in the run. It yields the one
-// step, which lands nothing and reports the gift.
+// step, which lands nothing and reports the gift: what the price the door
+// charged gave ([Participants.paid]), so a gift measured in its payer's
+// speed (a Dash) reports the feet the door banked, read once, by the door
+// ([measuredAtSpeed]).
 func (m *giftMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	_, isCharacter := cast.Character(m.actorID)
 	_, isMonster := cast.Monster(m.actorID)
@@ -75,15 +79,39 @@ func (m *giftMachine) Start(_ context.Context, cast *Participants) (Step, error)
 	return Gather{
 		name: fmt.Sprintf("give %s for %s", m.ref, m.actorID),
 		run: func(context.Context, events.EventBus) (Step, error) {
+			if cast.paid == nil {
+				return nil, fmt.Errorf("%w: %s gives its price, and the door charged none", ErrBadStep, m.ref)
+			}
+			words := combat.GrantedWords(cast.paid)
+			if words == "" {
+				words = m.measuredToNothing()
+			}
 			return Done{Outcome: ActivationOutcome{
 				Ability:         m.ref,
-				GrantedCapacity: m.words,
+				GrantedCapacity: words,
 				Effects: []ActivationEffect{{
-					Kind: EffectCapacityGranted, TargetID: m.actorID, Description: m.words,
+					Kind: EffectCapacityGranted, TargetID: m.actorID, Description: words,
 				}},
 			}}, nil
 		},
 	}, nil
+}
+
+// measuredToNothing is what a gift measured in its payer's speed says when
+// the speed was 0 and the door banked nothing ("0 feet of movement": an
+// exhausted monk's Dash at level 5 spends its ki and bonus action, and the
+// player reads what they got). Empty for a gift with no measure, which
+// always banks or gives something. PICK, Kirk's to change
+// (rpg-project#2072): the alternative tells no effect at all.
+func (m *giftMachine) measuredToNothing() string {
+	if m.price == nil || len(m.price.GrantsInSpeeds) == 0 {
+		return ""
+	}
+	said := make([]string, 0, len(m.price.GrantsInSpeeds))
+	for _, key := range slices.Sorted(maps.Keys(m.price.GrantsInSpeeds)) {
+		said = append(said, fmt.Sprintf("0 feet of %s", key))
+	}
+	return strings.Join(said, ", ")
 }
 
 // validateOnlyItsPrice refuses what a gift alone requires of its payment.

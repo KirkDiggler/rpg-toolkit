@@ -176,8 +176,19 @@ func (s *EveryPriceShortfallSuite) TestEveryPriceIsShortOfEachEntryInTurnAndPayR
 			if e.owed <= 0 {
 				continue
 			}
+			// A capacity the same price banks is paid from that grant first
+			// (rpg-project#2060), so the ledger holds only what is short
+			// beyond it; a price that banks all it spends of a key (the
+			// first swing's attack) cannot be short of it, and is not asked.
+			held := e.owed - 1
+			if e.kind == combat.ShortCapacity {
+				held -= p.Grants[combat.CapacityType(e.which)]
+			}
+			if held < 0 {
+				continue
+			}
 			l := plentyFor(p)
-			l.set(e, e.owed-1)
+			l.set(e, held)
 
 			short, isShort, err := combat.Shortfall(l, p)
 			s.Require().NoError(err, name)
