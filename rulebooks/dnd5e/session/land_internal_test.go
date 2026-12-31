@@ -20,6 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // landProbe hears the repositories a landing writes through, so a test can
@@ -157,6 +158,94 @@ func (s *LandSuite) TestCountWithoutAnApplicationRecordIsRefused() {
 	_, err := s.mgr.land(context.Background(), s.scope, out, &landing{Live: s.scope.enc})
 	s.Require().ErrorContains(err, `status round count for "fighter", application "lost:application": no site status record at that application address`)
 	s.Empty(s.scope.enc.ToData().Lapses)
+}
+
+// A nested result can end one count before its outer landing has armed it.
+// The nested clear must cancel precisely that count, not another start on the
+// same holder and not the replacement of a count cleared in the same output.
+func (s *LandSuite) TestNestedClearCancelsOnlyTheEarlierCountStart() {
+	ctx := context.Background()
+	const holder, lasting, other = "fighter", "cast:lasting", "cast:other"
+	staged, err := s.mgr.sheetsFor(s.scope).load(ctx, "test holder", holder)
+	s.Require().NoError(err)
+	staged.Statuses = append(staged.Statuses,
+		status.Data{ID: status.SpellLastingID, Link: lasting},
+		status.Data{ID: status.SpellLastingID, Link: other},
+	)
+	begin := func(link string) resolution.StatusRoundCountChange {
+		return resolution.StatusRoundCountChange{Member: holder, ApplicationID: link, CountName: "lasting", Rounds: 10}
+	}
+	clear := func(link string) resolution.StatusRoundCountChange {
+		return resolution.StatusRoundCountChange{Member: holder, ApplicationID: link, CountName: "lasting", Cleared: true}
+	}
+	out := &resolution.Output{
+		DirtyCharacters:         []*character.Data{staged},
+		StatusRoundCountChanges: []resolution.StatusRoundCountChange{begin(lasting), clear(other), begin(other)},
+	}
+	_, err = s.mgr.land(ctx, s.scope, out, &landing{
+		Live: s.scope.enc,
+		Record: func(enc *encounter.Encounter, _ concentration) error {
+			remaining, loadErr := s.mgr.sheetsFor(s.scope).load(ctx, "test holder", holder)
+			s.Require().NoError(loadErr)
+			remaining.Statuses = remaining.Statuses[:len(remaining.Statuses)-2]
+			remaining.Statuses = append(remaining.Statuses, status.Data{ID: status.SpellLastingID, Link: other})
+			_, nestedErr := s.mgr.land(ctx, s.scope, &resolution.Output{
+				DirtyCharacters:         []*character.Data{remaining},
+				StatusRoundCountChanges: []resolution.StatusRoundCountChange{clear(lasting)},
+			}, &landing{Live: enc})
+			return nestedErr
+		},
+	})
+	s.Require().NoError(err)
+	lapses := s.scope.enc.ToData().Lapses
+	s.Require().Len(lapses, 1)
+	s.Equal(other, lapses[0].Application)
+	s.Equal("lasting", lapses[0].Count)
+}
+
+func (s *LandSuite) TestNestedClearDoesNotExcuseAMissingApplicationAtCreation() {
+	ctx := context.Background()
+	const application = "never-created"
+	out := &resolution.Output{StatusRoundCountChanges: []resolution.StatusRoundCountChange{{
+		Member: "fighter", ApplicationID: application, CountName: "lasting", Rounds: 10,
+	}}}
+	_, err := s.mgr.land(ctx, s.scope, out, &landing{
+		Live: s.scope.enc,
+		Record: func(enc *encounter.Encounter, _ concentration) error {
+			_, nestedErr := s.mgr.land(ctx, s.scope, &resolution.Output{StatusRoundCountChanges: []resolution.StatusRoundCountChange{{
+				Member: "fighter", ApplicationID: application, CountName: "lasting", Cleared: true,
+			}}}, &landing{Live: enc})
+			return nestedErr
+		},
+	})
+	s.Require().ErrorContains(err, `status round count for "fighter", application "never-created": no site status record at that application address`)
+	s.Empty(s.scope.enc.ToData().Lapses)
+}
+
+func (s *LandSuite) TestNestedMismatchedClearDoesNotCancelStart() {
+	for _, tc := range []struct{ name, member, application, count string }{
+		{"member", "goblin", "cast:lasting", "lasting"},
+		{"application", "fighter", "cast:other", "lasting"},
+		{"count", "fighter", "cast:lasting", "other"},
+	} {
+		s.Run(tc.name, func() {
+			s.SetupTest()
+			ctx := context.Background()
+			staged, err := s.mgr.sheetsFor(s.scope).load(ctx, "test holder", "fighter")
+			s.Require().NoError(err)
+			staged.Statuses = append(staged.Statuses, status.Data{ID: status.SpellLastingID, Link: "cast:lasting"})
+			out := &resolution.Output{DirtyCharacters: []*character.Data{staged}, StatusRoundCountChanges: []resolution.StatusRoundCountChange{{Member: "fighter", ApplicationID: "cast:lasting", CountName: "lasting", Rounds: 10}}}
+			_, err = s.mgr.land(ctx, s.scope, out, &landing{Live: s.scope.enc, Record: func(enc *encounter.Encounter, _ concentration) error {
+				remaining, loadErr := s.mgr.sheetsFor(s.scope).load(ctx, "test holder", "fighter")
+				s.Require().NoError(loadErr)
+				remaining.Statuses = remaining.Statuses[:len(remaining.Statuses)-1]
+				_, nestedErr := s.mgr.land(ctx, s.scope, &resolution.Output{DirtyCharacters: []*character.Data{remaining}, StatusRoundCountChanges: []resolution.StatusRoundCountChange{{Member: tc.member, ApplicationID: tc.application, CountName: tc.count, Cleared: true}}}, &landing{Live: enc})
+				return nestedErr
+			}})
+			s.Require().ErrorContains(err, `status round count for "fighter", application "cast:lasting": no site status record at that application address`)
+			s.Empty(s.scope.enc.ToData().Lapses)
+		})
+	}
 }
 
 func (s *LandSuite) countScaleFixture() resolution.StatusRoundCountChange {
