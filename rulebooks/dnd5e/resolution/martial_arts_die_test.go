@@ -224,6 +224,13 @@ func (s *MartialArtsDieTestSuite) mainHand(out *ProjectCharacterOutput) combatAc
 // is asked for is scripted as dieDice with face. It is the strike's
 // outcome and every call the roller heard.
 func (s *MartialArtsDieTestSuite) strike(game *status.Game, record *character.Data, dieDice string, face int) (StrikeOutcome, []string) {
+	return s.strikeWith(game, record, s.assembled(record), dieDice, face)
+}
+
+// strikeWith is strike swinging definition, as a host hands it in.
+func (s *MartialArtsDieTestSuite) strikeWith(
+	game *status.Game, record *character.Data, definition combatActions.Definition, dieDice string, face int,
+) (StrikeOutcome, []string) {
 	var count, sides int
 	_, err := fmt.Sscanf(dieDice, "%dd%d", &count, &sides)
 	s.Require().NoError(err, dieDice)
@@ -238,7 +245,7 @@ func (s *MartialArtsDieTestSuite) strike(game *status.Game, record *character.Da
 	out, err := Resolve(s.ctx, &Input{Game: game,
 		World:        actionWorld(s.T(), 2),
 		Participants: []Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: record}},
-		Machine:      NewStrike(&StrikeInput{AttackerID: heroID, TargetID: wolfID, Definition: s.assembled(record), Roller: roller}),
+		Machine:      NewStrike(&StrikeInput{AttackerID: heroID, TargetID: wolfID, Definition: definition, Roller: roller}),
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
 			Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{}, Sheets: noSheetsAsked{},
@@ -444,13 +451,20 @@ func (s *MartialArtsDieTestSuite) TestMartialArtsWithNoMonkLevelCostsTheAttackNo
 		s.Require().ErrorAs(refused.Reason, &unread)
 		s.ErrorContains(unread.Err, `no number called "monk_level"`, "the number stays on the error, for logs")
 	}
-	s.Equal("unavailable: Martial Arts cannot be used by this creature · off-hand unavailable: Martial Arts cannot be used by this creature",
+	s.Equal("main hand unavailable: Martial Arts cannot be used by this creature · off-hand unavailable: Martial Arts cannot be used by this creature",
 		out.Equipment.MainHandDamage, "a refused hand rolls nothing, so the line says why in its place")
 
+	strikeErr := s.strikeRefused(game, record, s.assembled(record))
+	s.Equal(out.Unavailable[0].Reason.Error(), strikeErr.Error(), "the strike is refused in the same words")
+}
+
+// strikeRefused is the error a strike with definition is refused with,
+// before any die: it must be [status.ErrNoNumber].
+func (s *MartialArtsDieTestSuite) strikeRefused(game *status.Game, record *character.Data, definition combatActions.Definition) error {
 	_, strikeErr := Resolve(s.ctx, &Input{Game: game,
 		World:        actionWorld(s.T(), 2),
 		Participants: []Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: record}},
-		Machine: NewStrike(&StrikeInput{AttackerID: heroID, TargetID: wolfID, Definition: s.assembled(record),
+		Machine: NewStrike(&StrikeInput{AttackerID: heroID, TargetID: wolfID, Definition: definition,
 			Roller: &interactionRoller{}}),
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Participation: everyoneParticipates{}, Sight: everyoneSeesTheWholeMap{},
@@ -459,7 +473,7 @@ func (s *MartialArtsDieTestSuite) TestMartialArtsWithNoMonkLevelCostsTheAttackNo
 		},
 	})
 	s.Require().ErrorIs(strikeErr, status.ErrNoNumber)
-	s.Equal(out.Unavailable[0].Reason.Error(), strikeErr.Error(), "the strike is refused in the same words")
+	return strikeErr
 }
 
 // TestANonMonkWeaponBesideItStillProjects: the same fighter's longsword is
@@ -544,6 +558,19 @@ func (s *MartialArtsDieTestSuite) TestARefusedMainHandSaysWhyAndTheOffHandStays(
 	s.Equal(character.SlotMainHand, out.Unavailable[0].Slot)
 	s.Require().Len(out.Actions, 1)
 	s.Equal(weapons.Dagger, out.Actions[0].Ref.ID)
-	s.Equal("unavailable: "+out.Unavailable[0].Reason.Error()+" · off-hand 1d4 piercing damage", out.Equipment.MainHandDamage)
+	s.Equal("main hand unavailable: "+out.Unavailable[0].Reason.Error()+" · off-hand 1d4 piercing damage", out.Equipment.MainHandDamage)
 	s.Contains(out.Equipment.MainHandDamage, "the choice is yours", "precondition: the reason is the conflict's words")
+}
+
+// TestAnEmptyMainHandShowsNoLine: a monk with nothing in the main hand and
+// a dagger in the off hand has no weapon line, as on the sheet: the line is
+// the main hand's, and an off-hand part never stands alone.
+func (s *MartialArtsDieTestSuite) TestAnEmptyMainHandShowsNoLine() {
+	record := holding(s.monkAt(5), "", weapons.Dagger)
+	sheet, err := character.Load(s.ctx, record)
+	s.Require().NoError(err)
+	s.Require().Empty(sheet.EquipmentView().MainHandDamage, "precondition: the sheet shows none")
+	out := s.projected(s.game(), record)
+	s.Require().Len(out.Actions, 2, "precondition: both hands project")
+	s.Empty(out.Equipment.MainHandDamage)
 }

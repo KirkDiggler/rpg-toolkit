@@ -327,12 +327,17 @@ func (m *boundaryMachine) Start(_ context.Context, cast *Participants) (Step, er
 // seeded refuses a turn start the host did not seed (rpg-project#2039): a
 // TurnStarted whose subject is a character holding an action economy (in a
 // fight) with no round in CombatTurns. Run, its economy would not refresh
-// for the turn ([character.Character.RefreshForTurn] reads the round from
-// CombatTurns), a turn-start grant would bank on the last turn's economy,
+// for the turn (CombatTurns decides whether [character.Character.RefreshForTurn]
+// runs at all; the round it refreshes to is the crossing's own, b.Round),
+// a turn-start grant would bank on the last turn's economy,
 // and the next cost door would reseed that economy and lose the bank: the
 // player would be refused a turn later, in words about a spent capacity
 // that are not true. Refused here, at Start, before anything is published,
-// refreshed or granted. A character with no economy is not in a fight, and
+// refreshed or granted. ONE unseeded subject refuses the WHOLE boundary:
+// every other crossing in it, another subject's turn end and what would end
+// at it included, is not heard either (for a session, the clock advance's
+// announce fails). Running the rest would tell half an advance whose other
+// half cannot be told truly. A character with no economy is not in a fight, and
 // its turn start needs no round. A resumed boundary was checked when it
 // first started.
 //
