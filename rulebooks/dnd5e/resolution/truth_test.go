@@ -186,7 +186,7 @@ func TestOnlyTheDoorInstallsGameContext(t *testing.T) {
 // that stopped delegating would fail funcDecl or the count, loudly.
 var truthEntries = []struct{ file, fn string }{
 	{"resolve.go", "resolveOn"},
-	{"projection.go", "projectCharacterOn"},
+	{"projection.go", "projectionCast"},
 	{"participation.go", "participationOn"},
 	{"check.go", "makeCheckOn"},
 	{"skill_roll.go", "RollSkill"},

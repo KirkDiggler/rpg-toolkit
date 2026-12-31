@@ -280,7 +280,11 @@
 // interaction. [ProjectCharacter] folds one derived
 // number for a caller with no interaction to run — a character joining a
 // session, who is not standing anywhere yet and so gets a context whose room
-// is honestly ABSENT rather than invented. [Participation] asks for root
+// is honestly ABSENT rather than invented. [WieldAttacks] shares its cast
+// ([projectionCast], the list's one entry for both): it wields any attack
+// definition a host holds the way a strike will, the one decision
+// ([wieldOne] over [wieldedAttack]) the projection's actions, its weapon
+// line and the strike also read. [Participation] asks for root
 // life-state policy and progress. [MakeCheck] makes one character's ability check
 // with their statuses heard — the living-world rung (rpg-toolkit#1380),
 // and the check chain's first live production audience. [LongRest] publishes
