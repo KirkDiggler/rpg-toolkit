@@ -278,6 +278,26 @@ var martialUnarmoredDefense = Status{
 	}},
 }
 
+// martialUnarmoredMovement is the monk's Unarmored Movement (2014 monk 2):
+// while the holder wears no armor and holds no shield, its speed is 10 feet
+// more, rising with the monk level (15 at 6, 20 at 10, 25 at 14, 30 at
+// 18). It answers [Speed], so it is read wherever speed is asked
+// ([ReadSheet]), never stored. Not applied: moving along vertical surfaces
+// and across liquids at 9th level; no question asks it, and its Detail
+// does not claim it.
+var martialUnarmoredMovement = Status{
+	Name:   "unarmored_movement",
+	Title:  "Unarmored Movement",
+	Detail: "While you wear no armor and hold no shield, your speed increases by 10 feet, more as your monk level rises.",
+	Again:  effects.Ignore,
+	Effects: []Effect{{
+		Name: "unarmored", On: []effects.Subject{Speed},
+		When: []effects.When{{FacetArmored: {No}, FacetShield: {No}}},
+		Do: []Do{Bonus{By: &Steps{Number: "monk_level",
+			Amount: map[int]int{2: 10, 6: 15, 10: 20, 14: 25, 18: 30}}}},
+	}},
+}
+
 // martialImprovedCritical is improved critical as the old code has it
 // (conditions/improved_critical.go): its holder's attack rolls are critical
 // hits on a natural 19 or 20. [CritFrom] takes the lowest of every
@@ -404,6 +424,7 @@ func martialStatuses() []Status {
 		martialRecklessAttack,
 		martialDangerSense,
 		martialUnarmoredDefense,
+		martialUnarmoredMovement,
 		martialImprovedCritical,
 		martialMartialArts,
 		martialSneakAttack,

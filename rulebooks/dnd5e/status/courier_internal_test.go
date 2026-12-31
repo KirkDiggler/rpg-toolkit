@@ -41,6 +41,7 @@ var everyDo = []Do{
 	Show{What: "flames", Screen: ScreenWords, Words: "Hic.", Does: "dnd5e:activities:sway", Drawn: "dnd5e:visuals:flames"},
 	Cannot{What: []effects.Value{CanMove, CanUnequip}},
 	Base{Amount: 10, AmountFrom: []string{"dex_mod", "con_mod"}},
+	Scale{Num: 1, Den: 2},
 	Use{Ability: []effects.Value{Dex}, Dice: "1d8", DiceBy: &Steps{Number: "monk_level", Dice: map[int]string{1: "1d4"}}, Magical: true},
 	CritRange{From: 19, FromNumber: "crit_from"},
 	LeaveAt{HP: 1},
