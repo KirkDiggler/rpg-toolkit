@@ -303,6 +303,13 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		// key rode in the row's id, so it is the one the member was shown.
 		// One the sheet no longer describes is stale, never redirected to
 		// another option or to the feature's single description.
+		//
+		// Selection already refuses the reachable case: an option the sheet
+		// stopped listing has no offer, so its id matches nothing above
+		// (TestAStaleOptionIsRefusedNotRedirected is refused there). This arm
+		// is the backstop for a row the sheet lists but cannot compile, which
+		// no feature today does; without it such a row would fall through to
+		// AbilityDefinition, the redirect this verb never makes.
 		definition, described, err = ownDefinition(selected.sheet, *ability, option)
 		if err != nil {
 			return nil, fmt.Errorf("activate: %w: option %q of %s: %v",
