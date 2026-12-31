@@ -27,11 +27,11 @@ import (
 type BubbleInitiativeData struct {
 	// Totals maps a member of the bubble to its initiative total.
 	Totals map[MemberID]int `json:"totals,omitempty"`
-	// UnseenTurns is how many of the fight's turns have ended with no blow
-	// in them since any member last held a place for an opponent ([ByUnseen]): the
+	// QuietTurns is every member of the fight that has ended a turn, with no
+	// blow in it, since the hunt was last on ([ByUnseen]), sorted: the
 	// fight's own count, kept beside its totals because both are the running
-	// fight's and the clock holds neither. Never negative.
-	UnseenTurns int `json:"unseen_turns,omitempty"`
+	// fight's and the clock holds neither. Each is a member of the fight.
+	QuietTurns []MemberID `json:"quiet_turns,omitempty"`
 	// StruckThisTurn is a blow landed on or by a member during the turn now
 	// running, so that turn's end counts as contact, not as unseen. A turn
 	// can span many verbs, each a load and a save, so it is kept.
@@ -2698,7 +2698,7 @@ func (e *Encounter) snapshot(log record.LogData) EncounterData {
 		for _, b := range e.bubbles {
 			bubblesData = append(bubblesData, b.ToData())
 			count := e.unseen[b]
-			entry := BubbleInitiativeData{UnseenTurns: count.turns, StruckThisTurn: count.struck}
+			entry := BubbleInitiativeData{QuietTurns: count.quietIn(b), StruckThisTurn: count.struck}
 			if kept := e.initiativeTotals[b]; len(kept) > 0 {
 				entry.Totals = make(map[MemberID]int, len(kept))
 				for id, total := range kept {
@@ -3666,11 +3666,11 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 			kept[id] = total
 		}
 		loadedTotals[b] = kept
-		if data.Initiative[i].UnseenTurns < 0 {
-			return nil, fmt.Errorf("load encounter bubble %d: %d unseen turns: %w",
-				i, data.Initiative[i].UnseenTurns, ErrInvalidData)
+		count, cerr := loadUnseenCount(b, data.Initiative[i])
+		if cerr != nil {
+			return nil, fmt.Errorf("load encounter bubble %d: %w", i, cerr)
 		}
-		if count := (unseenCount{turns: data.Initiative[i].UnseenTurns, struck: data.Initiative[i].StruckThisTurn}); count != (unseenCount{}) {
+		if count.quiet != nil || count.struck {
 			loadedUnseen[b] = count
 		}
 	}

@@ -30,7 +30,7 @@ func (everyoneSeesTheWholeMap) Sight(members []MemberID) (map[MemberID]int, erro
 // forms its fight BY HAND ([Encounter.form]) with both sides in one room: in
 // the dark at setup, the room starts no fight of its own; once the fight is
 // formed, the members lit perceive what they face, as in a fight still being
-// fought — a fight nobody in it perceives ends a round on ([ByUnseen]). A
+// fought — a fight whose hunt is given up ends a round on ([ByUnseen]). A
 // member left unlit sees nobody, so a free roamer in the same room makes no
 // contact.
 type lightsUp struct{ seeing map[MemberID]bool }

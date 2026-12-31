@@ -287,8 +287,13 @@ func TestTombWatch(t *testing.T) {
 		// what this transcript caught when trigger detection moved inside
 		// refreshSight (see refreshSight's law).
 		"bubble-formed",
-		"exited", // beat 6: bella (alice and the goblin's watchers free-roam
-		"moved",  // beat 7: on — cormac's fight is localized to cormac)
+		"exited", // beat 6: bella (alice free-roams on — cormac's fight is
+		"moved",  // beat 7: localized to cormac until she looks again)
+		// beat 7: crossing the crypt she sees the goblin again, her ghost of
+		// it regained, and joins its fight: seeing an enemy again is contact,
+		// as first contact is (rpg-project#2066, Kirk: "seeing an enemy can
+		// start a fight").
+		"transferred",
 		// beat 7: the arrival fired the stairs ending, and the close is
 		// narrated — every close speaks now (closeWith, rpg-project#268).
 		"ended",

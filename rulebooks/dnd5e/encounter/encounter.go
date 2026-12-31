@@ -188,7 +188,7 @@ type Encounter struct {
 	// and is never outranked by a joiner (join.go, rpg-project#1068).
 	initiativeTotals map[*clock.Turn]map[MemberID]int
 	// unseen is, per running bubble, its count toward [ByUnseen]. Keyed and
-	// forgotten as initiativeTotals is; absent is a fight just seen.
+	// forgotten as initiativeTotals is; absent is a fight whose hunt is on.
 	unseen      map[*clock.Turn]unseenCount
 	intelLog    *perception.Perception
 	story       *record.Log

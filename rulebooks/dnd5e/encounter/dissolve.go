@@ -24,10 +24,10 @@ const (
 	// stance between their factions turned (rpg-project#375, R1).
 	DissolveByStance DissolveKind = "stance"
 
-	// DissolveByUnseen is a fight nobody in it sees or holds a place for:
-	// every member has ended a turn since any of them last held sight
-	// testimony placing an opponent (Known or Lost), and no blow landed on or
-	// by any of them (rpg-project#2066).
+	// DissolveByUnseen is a fight whose hunt is given up: every member has
+	// ended a turn since anyone in it last saw an opponent, or a driven
+	// member last held a place for one (Known or Lost), and no blow landed on
+	// or by any of them (rpg-project#2066).
 	DissolveByUnseen DissolveKind = "unseen"
 )
 
@@ -123,20 +123,17 @@ type byStance struct{}
 func (byStance) Kind() DissolveKind { return DissolveByStance }
 func (byStance) isDissolveCause()   {}
 
-// ByUnseen is a fight nobody in it sees or holds a place for any more
-// (rpg-project#2066, the lead's pick (ii) for Kirk to overturn): every member
-// has ended a turn since any of them last held its own sight testimony of an
-// opponent placing it — in sight now or remembered (Known), or searched for
-// (Lost), the pursuit rows' read (rpg-project#668 R3) — and no blow landed on
-// or by any of them.
+// ByUnseen is a fight whose hunt is given up (rpg-project#2066, Kirk:
+// "combat is over when they go back to their patrol"): every member has
+// ended a turn since anyone in it last saw an opponent, or a driven member
+// last held a place for one — remembered (Known) or searched for (Lost), the
+// pursuit rows' read (rpg-project#668 R3) — and no blow landed on or by any of
+// them. A player's memory is read only in a fight with no driven member.
+// unseen.go holds the rule.
 //
-// It does NOT end a fight against a hidden hero: a player's own memory is
-// never rewritten, so a player who saw an opponent keeps the fight.
-//
-// Unreachable from outside this package, for ByDefeat's reason: nobody
-// holding a place for an opponent is something the composition NOTICES at a
-// turn's boundary ([Encounter.noticeDown]), never something a caller
-// declares.
+// Unreachable from outside this package, for ByDefeat's reason: a hunt given
+// up is something the composition NOTICES at a turn's end
+// ([Encounter.huntAtTurnEnd]), never something a caller declares.
 func ByUnseen() DissolveCause { return byUnseen{} }
 
 type byUnseen struct{}

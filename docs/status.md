@@ -98,13 +98,18 @@ subject `left_fight` is the holder out of the fight however it came about
 (left a fight that goes on, or the fight ended); only these two end on it,
 and whether leaving ends Rage is rpg-project#2078's. Nothing gives them,
 raises `left_fight` or sets the facets yet; resolution does all three.
-A fight ends with the cause `unseen` (`encounter.DissolveByUnseen`) once every
-member has ended a turn with nobody in it holding a place for an opponent (own
-sight testimony Known or Lost) and no blow landed (rpg-project#2066, the
-lead's pick for Kirk to overturn). It does NOT end a fight a player saw: a
-player's sight memory is never rewritten, so a hidden hero's fight still never
-ends (a castle finding test pins it; Kirk's question is on #2066). Session's
-`DissolveCause` gains the case at its integration.
+A fight ends with the cause `unseen` (`encounter.DissolveByUnseen`) when its
+hunt is given up (rpg-project#2066, Kirk: "combat is over when they go back to
+their patrol"): every member has ended a turn since anyone in it last saw an
+opponent, or a driven member last held a place for one (Known or Lost), and no
+blow landed. A player's memory is read only in a fight with no driven member;
+the ending is checked at a turn's end, after one last look, and announces no
+turn start for the turn nobody takes. A ghost seen again (`Reacquired`) forms
+a fight as first contact does ("seeing an enemy can start a fight"). A table
+that chases with no `search` row never gives up, and nothing warns its author
+yet: dungeonspec has no warning channel. A blow at a creature in no fight
+forms nothing until rpg-toolkit#3269. Session's `DissolveCause` gains the case
+at its integration.
 An area membership that ends is told with words (rpg-project#2071, encounter
 half). Walking out of an area ("its holder walked out of it") and an area
 removed for no stated reason ("its area went away") are encounter's own
