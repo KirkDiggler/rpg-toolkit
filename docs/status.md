@@ -187,7 +187,7 @@ id of the requirement that asks for it and invents none. A level's own
 check of unasked choices stays in `Advance` (`checkNothingUnasked`), because
 it reads the raw choices that go into the append-only record. Not built:
 the High Elf's cantrip. Nothing asks for it, so it is refused like any
-unasked answer; the server never offers or sends one.
+unasked answer; the server never offers or sends one (rpg-project#2021).
 
 **Cleric creation (rpg-project#406, merged #1585, D&D v0.150.0, 2026-09-08).**
 Cleric base proficiencies and fixed shield compile; Life's heavy-armor grant
