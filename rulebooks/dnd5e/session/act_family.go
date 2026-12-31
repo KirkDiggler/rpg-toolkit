@@ -802,23 +802,33 @@ func restartActivation(prior ActBody) ActBody {
 // resultFields are an activation result's keys (activation-result `result`,
 // and the removals a rest, a departure or an ending carries).
 type resultFields struct {
-	Kind          string          `json:"kind"`
-	Target        string          `json:"target"`
-	Ref           string          `json:"ref"`
-	Name          string          `json:"name"`
-	Link          string          `json:"link"`
-	Giver         string          `json:"giver"`
-	Amount        int             `json:"amount"`
-	Requested     int             `json:"requested"`
-	Before        json.RawMessage `json:"before"`
-	After         json.RawMessage `json:"after"`
-	Calculation   json.RawMessage `json:"calculation"`
-	DamageType    string          `json:"damage_type"`
-	Detail        string          `json:"detail"`
-	Description   string          `json:"description"`
-	Reason        string          `json:"reason"`
-	Moved         int             `json:"moved"`
-	StoppedBy     string          `json:"stopped_by"`
+	Kind        string          `json:"kind"`
+	Target      string          `json:"target"`
+	Ref         string          `json:"ref"`
+	Name        string          `json:"name"`
+	Link        string          `json:"link"`
+	Giver       string          `json:"giver"`
+	Amount      int             `json:"amount"`
+	Requested   int             `json:"requested"`
+	Before      json.RawMessage `json:"before"`
+	After       json.RawMessage `json:"after"`
+	Calculation json.RawMessage `json:"calculation"`
+	DamageType  string          `json:"damage_type"`
+	Detail      string          `json:"detail"`
+	Description string          `json:"description"`
+	Reason      string          `json:"reason"`
+	Moved       int             `json:"moved"`
+	StoppedBy   string          `json:"stopped_by"`
+	Origin      *struct {
+		Kind string `json:"kind"`
+		ID   string `json:"id"`
+		Link string `json:"link"`
+	} `json:"origin"`
+	Deepened *struct {
+		Resource string `json:"resource"`
+		Before   int    `json:"before"`
+		After    int    `json:"after"`
+	} `json:"deepened"`
 	Stabilization *struct {
 		Before            string `json:"before"`
 		After             string `json:"after"`
@@ -836,7 +846,7 @@ type resultFields struct {
 func (r resultFields) removal() StateChange {
 	return StateChange{
 		Party: member(r.Target), Change: StateStatusEnded,
-		Status: &StatusEnded{Ref: r.Ref, Name: r.Name, Giver: r.Giver, Link: r.Link, Reason: r.Reason},
+		Status: &StatusEnded{Ref: r.Ref, Name: r.Name, Giver: r.Giver, Link: r.Link, Reason: r.Reason, Description: r.Description},
 	}
 }
 
@@ -869,6 +879,12 @@ func activationResultPiece(payload []byte) ([]piece, error) {
 			return nil, err
 		}
 		result.Roll = roll
+	}
+	if o := r.Origin; o != nil {
+		result.Origin = &ResultOrigin{Kind: o.Kind, ID: o.ID, Link: o.Link}
+	}
+	if d := r.Deepened; d != nil {
+		result.Deepened = &ResultDeepened{Resource: d.Resource, Before: d.Before, After: d.After}
 	}
 	if s := r.Stabilization; s != nil {
 		result.Stabilization = &Stabilization{

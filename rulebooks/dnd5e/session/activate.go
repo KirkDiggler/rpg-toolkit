@@ -611,6 +611,12 @@ func activationResults(effects []resolution.ActivationEffect) []encounter.Activa
 			// Who gave it and what with travel beside the address, as the
 			// rules report them; neither is read out of a link.
 			result.Giver, result.Given = effect.GiverID, effect.Given
+			if result.Kind == encounter.ResultStatusGiven {
+				// What gave it and how deep it runs, as the rules report them
+				// (rpg-project#2057).
+				result.Origin = resultOriginOf(effect.From, effect.FromLink)
+				result.Deepened = resultDeepenedOf(effect.Deepened)
+			}
 		default:
 			result.Target = encounter.MemberID(effect.TargetID)
 			result.Ref = effect.Ref

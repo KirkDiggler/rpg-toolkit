@@ -216,6 +216,28 @@ type ActivationResult struct {
 	StoppedBy string
 	// Stabilization is a stabilized result's detail (`result.stabilization`).
 	Stabilization *Stabilization
+	// Origin is what gave a status-given result's status (`result.origin`),
+	// nil when the record said none; Deepened is how deep the copy its
+	// recipient already held now runs (`result.deepened`), nil for a giving
+	// that put a copy on.
+	Origin   *ResultOrigin
+	Deepened *ResultDeepened
+}
+
+// ResultOrigin is what gave a status (`result.origin`): the rules' origin
+// kind and id ("ref", "dnd5e:features:frenzy"), verbatim, and Link, the
+// record of the held copy whose step gave it ("" for a door's giving), so a
+// giving an ending made pairs with that ending. Opaque: shown, never parsed.
+type ResultOrigin struct {
+	Kind, ID, Link string
+}
+
+// ResultDeepened is what a giving did to a copy its recipient already held
+// (`result.deepened`): the resource counted and the count before and after.
+// Before equal to After is a giving at the copy's ceiling.
+type ResultDeepened struct {
+	Resource      string
+	Before, After int
 }
 
 // ActivateAct is an activation: the activated beat and its results. An
@@ -675,6 +697,9 @@ type StatusEnded struct {
 	Link string
 	// Reason is why it ended (`reason`).
 	Reason string
+	// Description is why it ended in the rulebook's words beside Reason
+	// (`description`), empty when the record carries none.
+	Description string
 }
 
 // ConcentrationEnded is a concentration's end.

@@ -1039,3 +1039,34 @@ func (s *ActFoldSuite) TestFold_WakeCutWithNoCountIsUndecoded() {
 		s.NotEmpty(acts[0].Undecoded, name)
 	}
 }
+
+// TestAResultsCauseAndAnEndingsWordsReachTheReader: the record's newer keys
+// (rpg-project#2057, #2059; encounter v0.349.4) are read, never dropped: a
+// status-given result's origin and deepening, and a status-ended result's
+// description. A key the record did not write reads as nil and "".
+func (s *ActFoldSuite) TestAResultsCauseAndAnEndingsWordsReachTheReader() {
+	given, err := activationResultPiece([]byte(`{"beat":"activation-result","actor":"alice","result":{` +
+		`"kind":"status-given","target":"alice","ref":"dnd5e:statuses:exhaustion","name":"Exhaustion",` +
+		`"origin":{"kind":"ref","id":"dnd5e:statuses:frenzied","link":"rage:1"},` +
+		`"deepened":{"resource":"level","before":1,"after":2}}}`))
+	s.Require().NoError(err)
+	s.Require().Len(given, 1)
+	result := given[0].body.(ActivateAct).Results[0]
+	s.Equal(&ResultOrigin{Kind: "ref", ID: "dnd5e:statuses:frenzied", Link: "rage:1"}, result.Origin)
+	s.Equal(&ResultDeepened{Resource: "level", Before: 1, After: 2}, result.Deepened)
+
+	bare, err := activationResultPiece([]byte(`{"beat":"activation-result","actor":"alice","result":{` +
+		`"kind":"status-given","target":"alice","ref":"dnd5e:statuses:raging","name":"Raging"}}`))
+	s.Require().NoError(err)
+	s.Nil(bare[0].body.(ActivateAct).Results[0].Origin, "no origin written, none read")
+	s.Nil(bare[0].body.(ActivateAct).Results[0].Deepened)
+
+	ended, err := activationResultPiece([]byte(`{"beat":"activation-result","actor":"alice","result":{` +
+		`"kind":"status-ended","target":"alice","ref":"dnd5e:statuses:raging","name":"Raging",` +
+		`"reason":"turn_unspent","description":"Her rage fades: she neither struck nor was struck."}}`))
+	s.Require().NoError(err)
+	s.Require().Len(ended, 1)
+	change := ended[0].body.(StateChange)
+	s.Require().NotNil(change.Status)
+	s.Equal("Her rage fades: she neither struck nor was struck.", change.Status.Description)
+}

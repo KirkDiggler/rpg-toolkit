@@ -121,6 +121,7 @@ func tellGivings(enc *encounter.Encounter, given []resolution.ImposedEffect) err
 		told = append(told, encounter.ActivationResult{
 			Kind: encounter.ResultStatusGiven, Address: encounterAddressOf(g.Address),
 			Name: g.Description, Detail: g.Detail, Giver: g.GiverID, Given: g.Given,
+			Origin: resultOriginOf(g.From, g.FromLink), Deepened: resultDeepenedOf(g.Deepened),
 		})
 	}
 	told = withoutBookkeeping(told)
