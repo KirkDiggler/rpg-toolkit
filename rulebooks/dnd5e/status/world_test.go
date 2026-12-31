@@ -111,6 +111,7 @@ func (s *WorldSuite) TestARulebookNameTakenByARulebookStatusLoadsInertAsAClash()
 	s.Require().NoError(err, "the holder loads")
 	s.Equal([]status.InertStatus{{ID: "drunk", Why: status.InertClash}}, status.Inert(held))
 	s.Equal("the rulebook now has a status of this name", status.View(held)[1].Detail)
+	s.Equal("Drunk", held[1].Title, "the author's name it was given under, not the rulebook's")
 	again, err := status.ToData(held[1])
 	s.Require().NoError(err)
 	s.Equal(saved, again, "saved unchanged")
@@ -186,7 +187,7 @@ func (s *WorldSuite) TestAHeldStatusGoneFromTheListLoadsInert() {
 	why, inert := status.InertOf(held[1])
 	s.True(inert)
 	s.Equal(status.InertGone, why)
-	s.Equal("drunk", held[1].Title, "titled by its id")
+	s.Equal("Drunk", held[1].Title, "titled by the name it was given under, never its id")
 	s.Empty(held[1].Effects, "it answers nothing and hears nothing")
 	s.Empty(held[1].Ends)
 
@@ -308,6 +309,7 @@ func (s *WorldSuite) TestAnEntryThatDoesNotCompileLoadsInertAsBroken() {
 	rows := status.View(held)
 	s.Equal(status.InertBroken, rows[1].Inert)
 	s.Equal("its entry on the world's list does not compile", rows[1].Detail)
+	s.Equal("Drunk", held[1].Title, "the name it was given under: a broken entry's cannot be read")
 	again, err := status.ToData(held[1])
 	s.Require().NoError(err)
 	s.Equal(saved, again, "saved unchanged")
@@ -559,4 +561,46 @@ func (s *WorldSuite) TestAnAuthorWritesBlindness() {
 	said, err := status.Say(&status.SayInput{ID: "smoke", Status: json.RawMessage(smoke)})
 	s.Require().NoError(err)
 	s.Contains(said.Sentence, "cannot see")
+}
+
+// Door: ToData. A world status saves the name it was shown under, the one
+// word an inert load has no other source for; a rulebook status shown
+// under the rulebook's own title saves none (the rulebook is code: its
+// title goes only with its id).
+func (s *WorldSuite) TestAWorldStatusSavesItsTitleARulebookOneDoesNot() {
+	s.Equal("Drunk", s.drunkSaved().Title)
+	dodging, err := status.RulebookGame().Give(&status.GiveInput{ID: "dodging"})
+	s.Require().NoError(err)
+	saved, err := status.ToData(dodging.Status)
+	s.Require().NoError(err)
+	s.Empty(saved.Title, "the rulebook's own title is not saved")
+	raw, err := json.Marshal(saved)
+	s.Require().NoError(err)
+	s.NotContains(string(raw), `"title"`)
+}
+
+// Door: Load, changed. An entry on the list that compiles but no longer
+// fits is read live for its name: the author's name now, not the one saved.
+func (s *WorldSuite) TestAnInertChangedStatusIsTitledLive() {
+	saved := s.drunkSaved()
+	saved.Title = "Tipsy"
+	saved.With["dc"] = 13
+	held, err := s.worldOf(worldDrunk).LoadHeld([]status.Data{saved})
+	s.Require().NoError(err)
+	s.Equal([]status.InertStatus{{ID: "drunk", Why: status.InertChanged}}, status.Inert(held))
+	s.Equal("Drunk", held[0].Title, "read live, the entry is there to read")
+}
+
+// Door: Load, a save written before titles were kept. The id is all there
+// is, so the id is what it is titled by; nothing migrates.
+func (s *WorldSuite) TestAnOldSaveWithNoTitleIsTitledByItsID() {
+	saved := s.drunkSaved()
+	saved.Title = ""
+	held, err := status.RulebookGame().LoadHeld([]status.Data{saved})
+	s.Require().NoError(err)
+	s.Equal([]status.InertStatus{{ID: "drunk", Why: status.InertGone}}, status.Inert(held))
+	s.Equal("drunk", held[0].Title)
+	again, err := status.ToData(held[0])
+	s.Require().NoError(err)
+	s.Equal(saved, again, "saved unchanged: no title is invented")
 }

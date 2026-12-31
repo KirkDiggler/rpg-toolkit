@@ -5,6 +5,7 @@ package status
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -385,7 +386,8 @@ var inertDetails = map[InertReason]string{
 	InertClash:   "the rulebook now has a status of this name",
 }
 
-// inert is saved as an inert status, for why: titled by its id, its Detail
+// inert is saved as an inert status, for why: titled by the name it was
+// shown under ([Data.Title]; its id for a save that kept none), its Detail
 // why's words, with no effect and no ending, so it answers nothing, hears
 // nothing and never ends of itself; its link, what it was given with, its
 // marks and what each resource had left kept as they were saved, so
@@ -397,7 +399,7 @@ var inertDetails = map[InertReason]string{
 // as the entry's again says (a "refused" entry counts the inert copy as
 // held).
 func inert(saved Data, why InertReason) Status {
-	st := Status{Name: saved.ID, Title: saved.ID, Detail: inertDetails[why], Link: saved.Link, Given: saved.With, Again: effects.Ignore}
+	st := Status{Name: saved.ID, Title: cmp.Or(saved.Title, saved.ID), Detail: inertDetails[why], Link: saved.Link, Given: saved.With, Again: effects.Ignore}
 	for _, name := range slices.Sorted(maps.Keys(saved.Have)) {
 		if st.Resources == nil {
 			st.Resources = pools.Pool{}

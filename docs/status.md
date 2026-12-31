@@ -1242,6 +1242,12 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   caller says it is inert; a status neither in the game nor held inert, and
   a giver with no title, are refused. Nothing reads them yet: resolution copies them onto its endings
   next, and the record carries them since rpg-toolkit#3232.
+- **An inert status keeps the name it was shown under (rpg-project#2073).**
+  A saved status keeps one word, `Data.Title`, unless that is its id or the
+  rulebook's own title for it. A status that plays is still read live; only
+  the inert load reads it. A status gone, broken or clashed is titled by it;
+  a changed one, whose entry compiles, by the entry's name as it now is. A
+  save from before titles were kept is titled by its id; nothing migrates.
 - **The rulebook says who handles each status do, and whether a status
   reads its link; resolution asks it.** `status.RoleOf(d)` answers
   `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or
