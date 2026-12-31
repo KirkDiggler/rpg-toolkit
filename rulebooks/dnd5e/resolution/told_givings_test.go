@@ -244,8 +244,8 @@ func (s *ToldGivingsTestSuite) TestABoundaryDeepeningNamesTheEndingThatCausedIt(
 	causedBy(&s.Suite, givenOf(boundary.Given, heroID, "exhaustion"), "wearing", "w-1", boundary.Ended)
 }
 
-// Door: ShortRest. The same shape at a rest (a short one: a long rest
-// also drains exhaustion in the same hearing, rpg-project#2014 G4).
+// Door: ShortRest. The same shape at a rest (a short one; a long rest's
+// order, its finish taking a level back, is LongRestOrderTestSuite's).
 func (s *ToldGivingsTestSuite) TestARestDeepeningNamesTheEndingThatCausedIt() {
 	short, err := ShortRest(s.ctx, &ShortRestInput{
 		Character: s.scenes.member(heroID, status.Data{ID: "wearyrest", Link: "r-1"}, radiantExhaustion(1)).Character,

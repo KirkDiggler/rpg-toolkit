@@ -187,55 +187,11 @@ func projectCharacterOn(
 	if in == nil {
 		return nil, ErrNilInput
 	}
-	// The same validation every participant gets, from the same function, for
-	// the same reason: a sheet with no ID cannot be read back out of the cast
-	// it was just put into.
-	one := Participant{Character: in.Character}
-	if err := one.validate(); err != nil {
-		return nil, err
-	}
-
-	cast, err := attachAll(ctx, surf, &attachAllInput{
-		LocalProjection: true,
-		Participants:    []Participant{one},
-		Roller:          refusingRoller{},
-		// DropUnreadable stays at its zero value: this entry's answer is
-		// written back by its callers, so it refuses what it cannot attach.
-		Game: in.Game,
-	})
-	if err == nil && cast.courier == nil {
-		// The local attach does not load held statuses from the game (only
-		// the interaction attach does), so the projection loads them here:
-		// a sheet's statuses load wherever its game is handed in. Once the
-		// local attach loads them itself this is skipped.
-		err = loadCourier(cast, in.Game)
-	}
+	ctx, cast, ch, err := projectionCast(ctx, surf, in.Game, in.Character)
 	if err != nil {
-		// Tear down whatever did attach before giving up, exactly as the
-		// interaction path does: a half-attached bus is garbage either way, and
-		// leaving revocation to an error path's silence is how leaks become
-		// normal.
-		_ = surf.teardown(ctx)
-
 		return nil, err
 	}
-
-	// THE SAME DOOR, with a cast of one and no world. Not a second installer
-	// and not a lighter one — there is exactly one function that may do this,
-	// and this is a caller of it.
-	ctx = installTruth(ctx, nil, cast, nil)
-
-	ch, ok := cast.Character(one.ID())
-	if !ok {
-		// attachAll put it there one statement ago, under this exact ID, so
-		// this is unreachable rather than unlikely. It refuses anyway: the day
-		// that stops being true, a nil dereference is the worst available way
-		// to find out.
-		return nil, errors.Join(
-			fmt.Errorf("%w: %q attached but is not in the cast", ErrBadParticipant, one.ID()),
-			surf.teardown(ctx),
-		)
-	}
+	one := Participant{Character: in.Character}
 
 	breakdown, equipment, foldErr := projectArmorClass(cast, ch)
 
@@ -275,6 +231,73 @@ func projectCharacterOn(
 	return &ProjectCharacterOutput{
 		ArmorClass: breakdown, Sheet: facts, Actions: actions, Equipment: equipment, Unavailable: unavailable,
 	}, nil
+}
+
+// projectionCast is the cast of one a projection reads: record attached by
+// the same door every interaction uses ([attachAll], local, a roller that
+// refuses), its held statuses loaded from game, and the truth installed on
+// ctx ([installTruth]) with no world. Both read-only entries take it:
+// [ProjectCharacter] and [WieldAttacks], so a sheet is read the same way by
+// each. On an error whatever attached is torn down; on success the caller
+// tears down surf.
+//
+// Errors: the record's validation ([Participant.validate]); what
+// [attachAll] or loading the held statuses refuses; [ErrBadParticipant] if
+// the record is not in the cast it was put into.
+func projectionCast(
+	ctx context.Context, surf *surface, game *status.Game, record *character.Data,
+) (context.Context, *Participants, *character.Character, error) {
+	// The same validation every participant gets, from the same function, for
+	// the same reason: a sheet with no ID cannot be read back out of the cast
+	// it was just put into.
+	one := Participant{Character: record}
+	if err := one.validate(); err != nil {
+		return ctx, nil, nil, err
+	}
+
+	cast, err := attachAll(ctx, surf, &attachAllInput{
+		LocalProjection: true,
+		Participants:    []Participant{one},
+		Roller:          refusingRoller{},
+		// DropUnreadable stays at its zero value: this entry's answer is
+		// written back by its callers, so it refuses what it cannot attach.
+		Game: game,
+	})
+	if err == nil && cast.courier == nil {
+		// The local attach does not load held statuses from the game (only
+		// the interaction attach does), so the projection loads them here:
+		// a sheet's statuses load wherever its game is handed in. Once the
+		// local attach loads them itself this is skipped.
+		err = loadCourier(cast, game)
+	}
+	if err != nil {
+		// Tear down whatever did attach before giving up, exactly as the
+		// interaction path does: a half-attached bus is garbage either way, and
+		// leaving revocation to an error path's silence is how leaks become
+		// normal.
+		_ = surf.teardown(ctx)
+
+		return ctx, nil, nil, err
+	}
+
+	// THE SAME DOOR, with a cast of one and no world. Not a second installer
+	// and not a lighter one — there is exactly one function that may do this,
+	// and this is a caller of it.
+	ctx = installTruth(ctx, nil, cast, nil)
+
+	ch, ok := cast.Character(one.ID())
+	if !ok {
+		// attachAll put it there one statement ago, under this exact ID, so
+		// this is unreachable rather than unlikely. It refuses anyway: the day
+		// that stops being true, a nil dereference is the worst available way
+		// to find out.
+		return ctx, nil, nil, errors.Join(
+			fmt.Errorf("%w: %q attached but is not in the cast", ErrBadParticipant, one.ID()),
+			surf.teardown(ctx),
+		)
+	}
+
+	return ctx, cast, ch, nil
 }
 
 // projectArmorClass is ch's armor class and equipment view: the one
@@ -361,20 +384,15 @@ func wieldAll(
 	kept := make([]combatActions.Definition, 0, len(actions))
 	var refused []ActionRefusal
 	for i, action := range actions {
-		if action.Attack == nil {
-			kept = append(kept, action)
-			continue
-		}
-		attack, err := wieldedAttack(cast, wielder, action)
-		if errors.Is(err, status.ErrUseConflict) || errors.Is(err, status.ErrNoNumber) {
-			refused = append(refused, ActionRefusal{Slot: slots[i], Action: action.Ref, Reason: err})
-			continue
-		}
+		wielded, why, err := wieldOne(cast, wielder, action)
 		if err != nil {
 			return nil, nil, err
 		}
-		action.Attack = attack
-		kept = append(kept, action)
+		if why != nil {
+			refused = append(refused, ActionRefusal{Slot: slots[i], Action: action.Ref, Reason: why})
+			continue
+		}
+		kept = append(kept, wielded)
 	}
 	return kept, refused, nil
 }
@@ -388,8 +406,9 @@ func wieldAll(
 // seam; the words are the sheet's ("1d8 bludgeoning damage · off-hand 1d4
 // piercing damage"), and with no status changing a weapon the two lines
 // are equal. A hand whose attack is refused ([ActionRefusal]) rolls
-// nothing, so its part says why in the refusal's words ("unavailable:
-// Martial Arts cannot be used by this creature"), and the other hand's
+// nothing, so its part says why in the refusal's words, labelled with its
+// hand ("main hand unavailable: Martial Arts cannot be used by this
+// creature", "off-hand unavailable: …"), and the other hand's
 // part stays: a refused club never empties the line over a dagger that
 // rolls, and never shows the dagger's damage under the club's name.
 //
@@ -399,8 +418,8 @@ func wieldedDamageLine(actions []combatActions.Definition, slots []character.Inv
 	part := make(map[character.InventorySlot]string, len(slots))
 	next := 0
 	for _, slot := range slots {
-		if i := slices.IndexFunc(refused, func(r ActionRefusal) bool { return r.Slot == slot }); i >= 0 {
-			part[slot] = "unavailable: " + refused[i].Reason.Error()
+		if r, ok := refusedIn(refused, slot); ok {
+			part[slot] = "unavailable: " + r.Reason.Error()
 			continue
 		}
 		if next < len(actions) {
@@ -409,10 +428,23 @@ func wieldedDamageLine(actions []combatActions.Definition, slots []character.Inv
 		}
 	}
 	line := part[character.SlotMainHand]
+	if _, refusedMain := refusedIn(refused, character.SlotMainHand); refusedMain {
+		// The off hand's part carries its own label; so does this one, or
+		// a line starting "unavailable" reads as if all of it were.
+		line = "main hand " + line
+	}
 	if off, ok := part[character.SlotOffHand]; ok && line != "" {
 		line += " · off-hand " + off
 	}
 	return line
+}
+
+// refusedIn is the refusal of slot's attack in refused, if there is one.
+func refusedIn(refused []ActionRefusal, slot character.InventorySlot) (ActionRefusal, bool) {
+	if i := slices.IndexFunc(refused, func(r ActionRefusal) bool { return r.Slot == slot }); i >= 0 {
+		return refused[i], true
+	}
+	return ActionRefusal{}, false
 }
 
 // damagePoolLine is an attack's damage in the sheet's words: each pool as

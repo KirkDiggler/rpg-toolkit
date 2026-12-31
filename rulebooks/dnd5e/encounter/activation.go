@@ -135,7 +135,9 @@ type StabilizationDetail struct {
 // healing, status and movement fields. Every other kind refuses Stabilization.
 // Detail is optional on status-given and refused on every other kind.
 // Giver and Given are optional on status-given and status-ended
-// and refused on every other kind.
+// and refused on every other kind. Origin and Deepened are optional on
+// status-given and refused on every other kind. Description is optional on
+// status-ended (why it ended, in words).
 //
 // Numeric values are rulebook facts. Encounter validates the calculation's
 // internal arithmetic and its pairing with Requested, and never checks or
@@ -200,6 +202,21 @@ type ActivationResult struct {
 	// empty writes no key.
 	Given string
 
+	// Origin is what gave the status a [ResultStatusGiven] names, and
+	// Deepened is how deep the copy its recipient already held now runs.
+	// Optional on ResultStatusGiven, forbidden on every other kind. Each is
+	// a pointer so absent tells the truth: a nil Origin is an origin not
+	// said, never "nothing gave it", and a nil Deepened is a giving that
+	// put a copy on. Both are carried unread ([ResultOrigin],
+	// [ResultDeepened]).
+	Origin   *ResultOrigin
+	Deepened *ResultDeepened
+
+	// Description is the result's words. Required for
+	// ResultCapacityGranted. Optional on ResultStatusEnded, where it is
+	// why the status ended, in the words the rulebook wrote beside the
+	// Reason id; it is shown as given and never branched on, and empty
+	// writes no key. Forbidden on every other kind.
 	Description string
 	Reason      string
 
@@ -216,6 +233,35 @@ type ActivationResult struct {
 	// should find no answer rather than an empty one.
 	Moved     int
 	StoppedBy string
+}
+
+// ResultOrigin is what gave a status, as the rules tell it: Kind and ID are
+// the rules' own origin (a kind such as a ref, a prop or a member, and its id,
+// verbatim), and Link is the link of the held copy whose step gave it, so a
+// giving an ending made pairs with that ending's result (its address's
+// StatusRef and Link). Link is empty when a door gave it, or when the status
+// that gave it is held under no link.
+//
+// Encounter reads none of it (law C1): it requires Kind and ID, because a
+// half-said origin is a defect, and carries all three unread.
+type ResultOrigin struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
+	Link string `json:"link,omitempty"`
+}
+
+// ResultDeepened is what a giving did to a copy its recipient already held,
+// when the status deepens rather than stacking: the counted resource the
+// rules named and the count before and after the giving. Before equal to
+// After is a giving at the copy's ceiling, which changed nothing.
+//
+// Resource is required: a deepening that names nothing it counted is a
+// defect. Before and After are always written, so 0 is a stated 0 and never a
+// missing key. Encounter holds no rule about the numbers (law C1).
+type ResultDeepened struct {
+	Resource string `json:"resource"`
+	Before   int    `json:"before"`
+	After    int    `json:"after"`
 }
 
 // RecordActivationInput is one successful activation transaction: the actor
@@ -320,6 +366,11 @@ type statusGivenPayload struct {
 	Detail string               `json:"detail,omitempty"`
 	Giver  string               `json:"giver,omitempty"`
 	Given  string               `json:"given,omitempty"`
+
+	// Origin and Deepened are omitted when not said: a reader finds no
+	// key, never an empty origin or a zero count standing for one.
+	Origin   *ResultOrigin   `json:"origin,omitempty"`
+	Deepened *ResultDeepened `json:"deepened,omitempty"`
 }
 
 type statusEndedPayload struct {
@@ -331,6 +382,9 @@ type statusEndedPayload struct {
 	Reason string               `json:"reason"`
 	Giver  string               `json:"giver,omitempty"`
 	Given  string               `json:"given,omitempty"`
+
+	// Description is why it ended, in words; omitted when none were given.
+	Description string `json:"description,omitempty"`
 }
 
 type movedPayload struct {
@@ -646,6 +700,12 @@ func (e *Encounter) prepareActivationResult(
 	if result.Kind != ResultStatusGiven && result.Kind != ResultStatusEnded && result.Given != "" {
 		return nil, forbiddenActivationResultField(verb, index, result.Kind, "given")
 	}
+	if result.Kind != ResultStatusGiven && result.Origin != nil {
+		return nil, forbiddenActivationResultField(verb, index, result.Kind, "origin")
+	}
+	if result.Kind != ResultStatusGiven && result.Deepened != nil {
+		return nil, forbiddenActivationResultField(verb, index, result.Kind, "deepened")
+	}
 	// THE SAME GUARD POINTED THE OTHER WAY, and it is the half that is easy to
 	// forget. Every kind but Moved refuses the move facts, stated once here so
 	// a kind added later cannot quietly start accepting one — and so a damage
@@ -745,10 +805,14 @@ func (e *Encounter) prepareActivationResult(
 		if result.Reason != "" {
 			return nil, forbiddenActivationResultField(verb, index, result.Kind, "reason")
 		}
+		if err := validateResultCause(verb, index, result); err != nil {
+			return nil, err
+		}
 		return statusGivenPayload{
 			Kind: result.Kind, Target: result.Address.MemberID,
 			Ref: result.Address.StatusRef, Name: result.Name, Link: result.Address.Link,
 			Detail: result.Detail, Giver: result.Giver, Given: result.Given,
+			Origin: result.Origin, Deepened: result.Deepened,
 		}, nil
 
 	case ResultStatusEnded:
@@ -761,14 +825,16 @@ func (e *Encounter) prepareActivationResult(
 		if field := rollFactsActivationResultField(result); field != "" {
 			return nil, forbiddenActivationResultField(verb, index, result.Kind, field)
 		}
-		if result.Description != "" {
-			return nil, forbiddenActivationResultField(verb, index, result.Kind, "description")
-		}
+		// WORDS ALLOWED, NOT YET REQUIRED (rpg-project#2059). Every caller
+		// that tells an ending today, this module's own area membership
+		// among them, has no words to hand in; requiring them here would
+		// refuse every ending until the rulebook words every reason.
 		return statusEndedPayload{
 			Kind: result.Kind, Target: result.Address.MemberID,
 			Ref: result.Address.StatusRef, Name: result.Name,
 			Link: result.Address.Link, Reason: result.Reason,
 			Giver: result.Giver, Given: result.Given,
+			Description: result.Description,
 		}, nil
 
 	case ResultMoved:
@@ -840,6 +906,24 @@ func validateStatusResult(verb string, index int, result ActivationResult) error
 	}
 	if result.Name == "" {
 		return fmt.Errorf("%s: result %d %s name: %w", verb, index, result.Kind, ErrInvalidData)
+	}
+	return nil
+}
+
+// validateResultCause refuses a half-said cause on a giving: an origin with
+// no kind or no id, or a deepening that names no resource. Either absent is
+// allowed and means not said.
+func validateResultCause(verb string, index int, result ActivationResult) error {
+	if o := result.Origin; o != nil {
+		if o.Kind == "" {
+			return fmt.Errorf("%s: result %d %s origin kind: %w", verb, index, result.Kind, ErrInvalidData)
+		}
+		if o.ID == "" {
+			return fmt.Errorf("%s: result %d %s origin id: %w", verb, index, result.Kind, ErrInvalidData)
+		}
+	}
+	if d := result.Deepened; d != nil && d.Resource == "" {
+		return fmt.Errorf("%s: result %d %s deepened resource: %w", verb, index, result.Kind, ErrInvalidData)
 	}
 	return nil
 }

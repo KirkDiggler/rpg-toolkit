@@ -323,12 +323,15 @@ to a sheet.
   reseeds before its statuses hear it, so a grant on `turn_start` lasts the
   turn. The cost door's same-turn refresh keeps it. The next seed empties
   what was not spent.
-- The reseed reads the subject's round from `BoundaryInput.CombatTurns`. A
-  `TurnStarted` for a character holding an economy with no round there is
-  a host that did not seed the turn: refused `ErrBadBoundary` at the
-  boundary's Start, before anything is published or granted
-  (`TestATurnStartTheHostDidNotSeedIsRefused`). Run, the grant would bank
-  on the last turn's economy and the next cost door would lose it.
+- `BoundaryInput.CombatTurns` decides whether a `TurnStarted` reseeds its
+  subject's economy; the round it reseeds to is the crossing's own
+  (`Boundary.Round`). A `TurnStarted` for a character holding an economy
+  with no entry there is a host that did not seed the turn: refused
+  `ErrBadBoundary` at the boundary's Start, before anything is published or
+  granted (`TestATurnStartTheHostDidNotSeedIsRefused`). Run, the grant would
+  bank on the last turn's economy and the next cost door would lose it. One
+  unseeded subject refuses the whole boundary, other subjects' crossings and
+  what ends at them included (`TestOneUnseededTurnStartRefusesTheWholeBoundary`).
 - A sheet's refusal is told, never an error, on `Output.Refused` and on a
   rest's `Refused` (`RefusedStep`: the holder, the status, the step and the
   sheet's words). The turn, the giving or the hearing still happens. Sheets
