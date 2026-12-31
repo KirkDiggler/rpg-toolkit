@@ -2,7 +2,7 @@
 
 Base: `main` at `d4fc2485`.
 
-Issue [rpg-project#2016](https://github.com/KirkDiggler/rpg-project/issues/2016), part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949).
+Issue [rpg-project#2016](https://github.com/KirkDiggler/rpg-project/issues/2016), PR [#3225](https://github.com/KirkDiggler/rpg-toolkit/pull/3225), part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949).
 
 ## Shipped
 
