@@ -87,6 +87,22 @@ func (s *PureLoadTestSuite) TestRoundTripsByteIdenticalWithNoBus() {
 	s.Require().Equal(s.marshal(data), s.marshal(m.ToData()))
 }
 
+// A held status's saved title (a world status, rpg-project#2073) rides
+// the monster's load, its list and its save: no copy the sheet makes drops
+// it, so an inert load can still show the name it was saved under.
+func (s *PureLoadTestSuite) TestAHeldStatusKeepsItsTitleThroughTheSheet() {
+	data := s.sheet()
+	data.Statuses = append(data.Statuses, status.Data{ID: "feasted", Link: "feast-1", Title: "Feasted"})
+
+	m, err := Load(s.ctx, data)
+	s.Require().NoError(err)
+	s.Contains(m.Statuses(), status.Data{ID: "feasted", Link: "feast-1", Title: "Feasted"})
+	s.Require().Equal(s.marshal(data), s.marshal(m.ToData()))
+
+	m.SetStatuses(m.Statuses())
+	s.Require().Equal(s.marshal(data), s.marshal(m.ToData()), "set back, the title stays")
+}
+
 func (s *PureLoadTestSuite) TestActionsReturnsDeepClones() {
 	m, err := Load(s.ctx, s.sheet())
 	s.Require().NoError(err)
