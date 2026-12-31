@@ -14,6 +14,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
 )
 
 // statusData is a status as it is written, read by Decode and written by
@@ -385,8 +386,21 @@ var (
 		FacetMonkWeapon: yesNo, FacetShield: yesNo, FacetWithin5ft: yesNo, FacetWithin30ft: yesNo, FacetHalved: yesNo, FacetHolderSeen: yesNo,
 		FacetTargetAlly: yesNo, FacetBesideHolder: yesNo, FacetHarms: yesNo, FacetToZero: yesNo,
 		FacetRadiant: yesNo, FacetYourTurn: yesNo, FacetForced: yesNo,
+		FacetSpends: spentCapacities(),
 	}
 )
+
+// spentCapacities is [FacetSpends]' values: every action-banked capacity
+// and [NoCapacity].
+func spentCapacities() map[effects.Value]bool {
+	set := map[effects.Value]bool{NoCapacity: true}
+	for _, key := range capacity.Types() {
+		if capacity.IsActionBanked(key) {
+			set[effects.Value(key)] = true
+		}
+	}
+	return set
+}
 
 // Values is the closed set of values the fact can take, and false when
 // its values are open (a status name, an id, a "for").

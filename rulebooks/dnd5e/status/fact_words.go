@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
 )
 
 // FactWords is what a player is told about one fact when an effect turns on
@@ -89,6 +90,7 @@ var factWords = map[effects.Facet]FactWords{
 	FacetCritical:    yesNoWords("Depends on whether it is a critical hit", "It is a critical hit", "It is not a critical hit"),
 	FacetOpportunity: yesNoWords("Depends on whether it is an opportunity attack", "It is an opportunity attack", "It is not an opportunity attack"),
 	FacetOffHand:     yesNoWords("Depends on whether it is an off-hand attack", "It is an off-hand attack", "It is not an off-hand attack"),
+	FacetSpends:      spendsWords(),
 	FacetUnarmed:     yesNoWords("Depends on whether it is an unarmed strike", "It is an unarmed strike", "It is not an unarmed strike"),
 	FacetWeaponKind: {Unknown: "Depends on whether the weapon is a melee or ranged weapon", Is: map[effects.Value]string{
 		Melee: "It is a melee weapon", Ranged: "It is a ranged weapon"}},
@@ -288,4 +290,24 @@ func poolWords(pool effects.Facet) FactWords {
 			Met:     "{holder} has {got} " + name + " left",
 		},
 	}
+}
+
+// spendsWords is [FacetSpends]' words: one line per action-banked capacity,
+// from the capacity's own noun, and one for an attack that spends none.
+func spendsWords() FactWords {
+	is := map[effects.Value]string{NoCapacity: "It spends no banked attack"}
+	for _, key := range capacity.Types() {
+		if capacity.IsActionBanked(key) {
+			is[effects.Value(key)] = "It is made as " + article(capacity.Nouns(key)[0]) + " " + capacity.Nouns(key)[0]
+		}
+	}
+	return FactWords{Unknown: "Depends on which banked attack it is made from", Is: is}
+}
+
+// article is "a" or "an" for noun.
+func article(noun string) string {
+	if noun != "" && strings.ContainsRune("aeiouAEIOU", rune(noun[0])) {
+		return "an"
+	}
+	return "a"
 }

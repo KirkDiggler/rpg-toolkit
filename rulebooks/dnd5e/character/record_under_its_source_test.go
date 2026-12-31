@@ -140,7 +140,7 @@ func (s *SavedEquipmentRecordSuite) TestEveryKindIsAskedByItsOwnSource() {
 			"Your background does not ask you to choose a cantrip: Fire Bolt, Ray of Frost, Shocking Grasp"},
 		{"skills, class to no source", func() *Draft { return levelOneDraftOf(s.T(), classes.Fighter) },
 			byCategory(shared.SourceClass, shared.ChoiceSkills), "",
-			"Nothing here does not ask you to choose a skill: Acrobatics, Animal Handling"},
+			"Nothing asks you to choose a skill: Acrobatics, Animal Handling"},
 	} {
 		s.refusedAtBothDoors(s.resaved(tc.draft(), tc.match, tc.to, nil), tc.says, tc.name)
 	}
