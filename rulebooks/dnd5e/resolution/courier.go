@@ -164,6 +164,23 @@ type givenRecord struct {
 	// ([courier.endedResults]), they are told beside the giving, ahead of
 	// it, with the reason [generic.Replaced] ([appliedStatuses]).
 	Replaced []goneRecord
+	// Deepened is the leaf's report when this giving deepened the copy the
+	// holder already held ([courier.deepen]): no copy of the giving is
+	// held, so Link (the giving's) names nothing held, and the copy a
+	// telling names is the report's, by its link ([givenRecord.heldLink]).
+	// Given is that copy's, and Title is empty (no copy of this giving is
+	// held). Nil for every other giving.
+	Deepened *generic.Deepened
+}
+
+// heldLink is the link of the copy g's giving left its holder holding:
+// the giving's own, or, for a giving that deepened a held copy, that
+// copy's, which is the first giving's ([givenRecord.Deepened]).
+func (g givenRecord) heldLink() string {
+	if g.Deepened != nil {
+		return g.Deepened.Link
+	}
+	return g.Link
 }
 
 // instanceDetail is what the status g gave says of itself as given, the
@@ -173,7 +190,7 @@ type givenRecord struct {
 // a status that says nothing of itself, and for one no longer held.
 func (c *courier) instanceDetail(g givenRecord) string {
 	for _, st := range c.heldBy(g.Holder) {
-		if st.Name != g.Status || st.Link != g.Link {
+		if st.Name != g.Status || st.Link != g.heldLink() {
 			continue
 		}
 		if compelled, _, ok := status.CompelledBy(status.Held{st}.Ask(generic.Event{Subject: status.Sheet})); ok {
