@@ -186,29 +186,18 @@ func (s *ProficiencyTwiceSuite) TestASkillGrantedTwiceIsSaid() {
 }
 
 // A row taken at Advance that grants what the background gave is said too:
-// the Charlatan Assassin's disguise kit, through a test-only rogue-3 row.
+// the real Charlatan Assassin's disguise kit, from the Assassin's Bonus
+// Proficiencies row at rogue 3.
 func (s *ProficiencyTwiceSuite) TestARowGrantingWhatTheSheetHoldsIsSaid() {
-	real := s.real
-	levelRows.grants = func(class classes.Class, level int) []classes.Grant {
-		if class == classes.Rogue && level == 3 {
-			return append(real.grants(class, level), classes.Grant{Level: 3,
-				ToolProficiencies: []proficiencies.Tool{proficiencies.ToolDisguiseKit, proficiencies.ToolPoisoner}})
-		}
-		return real.grants(class, level)
-	}
 	char := s.finalized(rogueOf(s.T(), charlatan, freeFour))
 	s.Empty(char.GrantedTwice(), "at level 1, nothing yet")
-	char.experience = ExperienceThresholdForLevel(3)
-	for char.GetLevel() < 3 {
-		_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
-		s.Require().NoError(err)
-	}
+	s.toAssassin(char)
 
 	s.Equal(1, timesHeld(char.toolProficiencies, proficiencies.ToolDisguiseKit))
 	s.Equal([]GrantedTwice{{
 		Kind: shared.ChoiceToolProficiency, ID: string(proficiencies.ToolDisguiseKit), Name: "Disguise Kit",
-		Sources: []string{"Charlatan", "Rogue"},
-		Words:   "Disguise Kit: granted by Charlatan and by Rogue; another tool may be taken in its place, which is not offered yet",
+		Sources: []string{"Charlatan", "Assassin"},
+		Words:   "Disguise Kit: granted by Charlatan and by Assassin; another tool may be taken in its place, which is not offered yet",
 	}}, char.GrantedTwice())
 }
 
@@ -306,11 +295,18 @@ func (s *ProficiencyTwiceSuite) TestOneSourceAgainAndALanguageOweNothing() {
 		return real.grants(class, level)
 	}
 	char := s.finalized(rogueOf(s.T(), hermit, freeFour))
-	for char.GetLevel() < 3 {
-		_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
-		s.Require().NoError(err)
-	}
+	s.toAssassin(char)
 	s.Empty(char.GrantedTwice())
+}
+
+// toAssassin advances a level-1 rogue to 3, taking the Assassin at 3.
+func (s *ProficiencyTwiceSuite) toAssassin(char *Character) {
+	_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
+	s.Require().NoError(err)
+	_, err = char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage,
+		Choices: []choices.ChoiceData{subclassChoice("rogue-archetype", classes.Assassin)}})
+	s.Require().NoError(err)
+	s.Require().Equal(3, char.GetLevel())
 }
 
 // fighterTwoAsks is fighter 2 asking what reqs builds, fresh per call as

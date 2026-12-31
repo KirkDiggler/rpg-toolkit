@@ -32,6 +32,7 @@ Base: `main` at `024163c28`. Issue [rpg-project#2077](https://github.com/KirkDig
   - In resolution, `TestOfferPoolCostSuite` (`offer_pool_cost_test.go:62`) does the same and fails against this branch. The bump that takes this rulebook changes that fixture.
   - Resolution's other failures are the nine already failing against rulebook main.
   - Encounter is green. Session does not build against rulebook main, which predates this work.
+- **The real Charlatan Assassin.** rpg-toolkit#3241 merged while this was in CI, and rogue 3 now asks for an archetype. After the merge, the sheet says "Disguise Kit: granted by Charlatan and by Assassin". The test-only rogue-3 row is gone.
 - **What is left: the replacement choice itself.** It needs three things:
   - a question that can follow another answer in the same level, since the Assassin's kits come with the subclass chosen at rogue 3;
   - more than one tool or skill question from one source;
