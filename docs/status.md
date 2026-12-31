@@ -127,17 +127,35 @@ holds `improved_critical` with `crit_from` 19
 Hand (rpg-project#2056): a monk is asked for a Monastic Tradition at 3 and holds
 `open_hand_technique` (`TestAMonkTakesLevelThreeAsOpenHand`). That status is a
 mark, words with no effect, because what it does rides the hits of Flurry of
-Blows, and Flurry of Blows has no offer, no action, and no attack fact naming a
-flurry strike (rpg-project#2060). A ki save DC number and a "cannot take
-reactions" answer are missing too. Monk 3 also gives Deflect Missiles from the
-class row, words only until toolkit#1992. A status or feature that plays
-nothing says so in its words: "Not yet implemented." and then what it will do
-(Open Hand Technique, Flurry of Blows, Deflect Missiles, Blessing of the
-Trickster). `TestEveryMarkSaysWhetherItPlays` holds every effect-less status to
-that, unless a named reader plays it (`nimble_escape`), and
-`notInPlayFeatures` holds the features. Subclasses with no rows are not
-offered, so a level whose subclasses all lack them — rogue 3, wizard 2 — is
-refused.
+Blows, whose strikes cannot be made yet (rpg-project#2060). A ki save DC
+number and a "cannot take reactions" answer are missing too. Monk 3 also gives
+Deflect Missiles from the class row, words only until toolkit#1992. A status
+or feature that plays nothing says so in its words: "Not yet implemented." and
+then what it will do (Open Hand Technique, Flurry of Blows, Deflect Missiles,
+Blessing of the Trickster). `TestEveryMarkSaysWhetherItPlays` holds every
+effect-less status to that, unless a named reader plays it (`nimble_escape`,
+read by the monster's price and session's offer). A feature not in play is on
+one list (`features.NotInPlay`) and REFUSES ITS PRESS in player words ("Flurry
+of Blows is not yet implemented, so using it spends nothing"), spending no ki,
+slot or reaction; its menu row says it cannot be used. The commit that makes a
+feature work takes it off the list, and its words, press and row flip
+together. Subclasses with no rows are not offered, so a level whose
+subclasses all lack them — rogue 3, wizard 2 — is refused.
+
+**Flurry of Blows (rpg-project#2060), the rulebook half.** Behind the list, the
+press is 1 ki and the bonus action and banks two flurry strikes for the turn
+(the turn's end empties the bank). It is refused before the Attack action this
+turn ("Flurry of Blows comes right after you take the Attack action this
+turn"), read from the Martial Arts bonus attack `CostOfAttack` banks. That
+falls short of 2014 for a monk who attacks with a weapon that is not a monk
+weapon, or in armour or with a shield: no Martial Arts bonus attack is banked,
+so the flurry is refused though the rule allows it; the Attack action
+recording itself (the bank side as data) closes it. The strikes are the
+capacity table's flurry strike entry: one flurry strike and no slot
+(`CostOfFlurryStrike`), the unarmed strike (`AssembleFlurryStrike`), so the
+Martial Arts die applies as to any unarmed strike. Flurry stays on the list
+until resolution's half makes the strikes through its doors; then a small
+rulebook PR takes it off.
 
 **Frenzy and `frenzied` (rpg-project#2014).** Frenzy is its own button beside
 Rage (`features/frenzy.go`), priced as Rage is, and its press is the rage and
@@ -1254,13 +1272,21 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   and one banked (`CostOfBonusMeleeAttack`), assembled from the main hand
   (`AssembleBonusMeleeAttack`). Resolution's courier carries a grant step to
   `GrantFromStatus` and tells a sheet's refusal on `Refused`. The
-  three bonus-action attack capacities (off-hand, Martial Arts, bonus melee) are
-  three keys, each spent on its own assembly. They are the three entries of one
-  table (`attackCapacities`, rpg-project#2058): each entry is its capacity's
-  static check, price and assembly, and `Character.AttackCapacityRows` answers
-  every row the character can make now, in table order, so a host names no
-  capacity. A capacity is one entry. The flurry strike has no entry (Flurry of
-  Blows has no trio). A capacity with a choice inside it (Polearm Master's other
+  attack capacities (off-hand, Martial Arts, bonus melee, flurry strike) are
+  four keys, each spent on its own assembly. They are the four entries of one
+  table (`attackCapacities`, rpg-project#2058, #2060): each entry is its
+  capacity's static check, price and assembly, and
+  `Character.AttackCapacityRows` answers every banked row the sheet can make,
+  in table order, so a host names no capacity; whether a row's price can be
+  paid now (its bonus action may be spent) is the caller's `combat.CanPay`.
+  The table owns spending only: a capacity a status or a press banks is one
+  entry, but one the Attack action banks also needs its branch in
+  `CostOfAttack`. Which capacity an attack spends is read from its price
+  (`Definition.SpentCapacity`, the one action-banked key of `Cost.Capacity`),
+  not a field beside it; `status.FacetSpends` is that fact's vocabulary (each
+  action-banked capacity, or `none`), which resolution sets and a when reads.
+  A monk with two light weapons is not offered the two-weapon attack:
+  `CostOfAttack` picks Martial Arts (rpg-project#2063). A capacity with a choice inside it (Polearm Master's other
   end), and a reaction-timed one, are written down, not built. Session still
   names the capacities one `if` at a time until its next pin. The legacy v1alpha1
   `ActionEconomy` proto has no field for the new capacity (#2012 G2).

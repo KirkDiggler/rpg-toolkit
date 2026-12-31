@@ -6,7 +6,7 @@ package features
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
@@ -48,9 +48,13 @@ func (b *BlessingOfTheTrickster) Status(*StatusInput) (*StatusOutput, error) {
 	return &StatusOutput{Status: &Status{Ref: *b.Ref(), Name: b.Name(), Detail: "Not yet implemented. Will grant advantage on Stealth checks to yourself or a willing creature within touch range, until you finish a long rest or bless another target. Costs an action; no spell slot or concentration."}}, nil
 }
 
-// CanActivate keeps the placeholder unavailable without spending anything.
-func (*BlessingOfTheTrickster) CanActivate(context.Context, core.Entity, FeatureInput) error {
-	return fmt.Errorf("blessing of the trickster is not yet implemented")
+// CanActivate keeps the placeholder unavailable without spending anything:
+// it is not in play ([NotInPlay]).
+func (b *BlessingOfTheTrickster) CanActivate(context.Context, core.Entity, FeatureInput) error {
+	if err := refuseNotInPlay(b.Ref(), "Blessing of the Trickster"); err != nil {
+		return err
+	}
+	return rpgerr.New(rpgerr.CodeNotAllowed, "Blessing of the Trickster has no press to make")
 }
 
 // Activate refuses even direct calls; an NYI grant cannot silently succeed.

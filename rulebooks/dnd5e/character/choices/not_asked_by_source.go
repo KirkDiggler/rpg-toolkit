@@ -53,5 +53,5 @@ func NotAskedWords(choice ChoiceData) string {
 		sub.OptionID = ""
 		sub.Values = append([]shared.SelectionID(nil), choice.EquipmentSelection...)
 	}
-	return sourceWords(choice.Source) + " does not ask you to choose " + categoryWords(choice.Category) + answerWords(sub)
+	return doesNotAsk(choice.Source) + " to choose " + categoryWords(choice.Category) + answerWords(sub)
 }

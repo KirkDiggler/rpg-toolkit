@@ -98,6 +98,11 @@ func (s *AttackCapacityRowsSuite) trioRow(char *Character, key combat.CapacityTy
 		s.Require().NoError(err)
 		definition, err = AssembleBonusMeleeAttack(char, &AssembleBonusMeleeAttackInput{Cost: cost})
 		s.Require().NoError(err)
+	case combat.CapacityFlurryStrike:
+		cost, err := CostOfFlurryStrike(char)
+		s.Require().NoError(err)
+		definition, err = AssembleFlurryStrike(char, &AssembleFlurryStrikeInput{Cost: cost})
+		s.Require().NoError(err)
 	default:
 		s.FailNow("no trio for " + string(key))
 	}
@@ -163,20 +168,85 @@ func (s *AttackCapacityRowsSuite) TestABankedCapacityTheSheetCannotMakeHasNoRow(
 	s.Empty(s.rows(char))
 }
 
-// Every action-banked capacity is an entry, but two: the Attack action's
-// own swings, which Strike spends, and the flurry strike, which has no
-// trio yet. Adding its trio is adding its entry.
-func (s *AttackCapacityRowsSuite) TestEveryActionBankedCapacityIsAnEntryButTwo() {
+// Every action-banked capacity is an entry but one, the Attack action's own
+// swings, which Strike spends. It ranges the vocabulary, so a new
+// action-banked capacity with no entry fails here.
+func (s *AttackCapacityRowsSuite) TestEveryActionBankedCapacityIsAnEntryButAttack() {
 	entries := map[capacity.Type]bool{}
 	for _, entry := range attackCapacities {
 		s.False(entries[entry.capacity], "%s is one entry", entry.capacity)
+		s.True(capacity.IsActionBanked(entry.capacity), "%s is action-banked", entry.capacity)
 		entries[entry.capacity] = true
 	}
-	for _, key := range []capacity.Type{capacity.Attack, capacity.OffHandAttack, capacity.MartialArtsBonusAttack,
-		capacity.FlurryStrike, capacity.BonusMeleeAttack} {
-		s.Require().True(capacity.IsActionBanked(key), key)
-		want := key != capacity.Attack && key != capacity.FlurryStrike
+	for _, key := range capacity.Types() {
+		want := capacity.IsActionBanked(key) && key != capacity.Attack
 		s.Equal(want, entries[key], key)
 	}
-	s.Len(entries, 3)
+}
+
+// A monk holding banked flurry strikes has the flurry strike's row: its
+// price is one flurry strike and no slot (the bonus action was paid when
+// Flurry of Blows was pressed), its attack the unarmed strike.
+func (s *AttackCapacityRowsSuite) TestABankedFlurryStrikeIsItsTriosRow() {
+	char := s.onTurn(s.monk(), combat.CapacityFlurryStrike)
+
+	s.Equal([]AttackCapacityRow{s.trioRow(char, combat.CapacityFlurryStrike)}, s.rows(char))
+}
+
+// The flurry strike's price is one flurry strike, and nothing else.
+func (s *AttackCapacityRowsSuite) TestAFlurryStrikeCostsOneFlurryStrikeAndNoSlot() {
+	cost, err := CostOfFlurryStrike(s.onTurn(s.monk()))
+
+	s.Require().NoError(err)
+	s.Equal(&combat.SpendProfile{Capacity: map[combat.CapacityType]int{combat.CapacityFlurryStrike: 1}}, cost)
+}
+
+// The flurry strike is the unarmed strike, assembled as the Martial Arts
+// bonus attack's is, so the Martial Arts die applies as it does to any
+// unarmed strike; its Cost is the price it was given.
+func (s *AttackCapacityRowsSuite) TestAFlurryStrikeIsTheUnarmedStrike() {
+	char := s.onTurn(s.monk())
+	cost, err := CostOfFlurryStrike(char)
+	s.Require().NoError(err)
+
+	definition, err := AssembleFlurryStrike(char, &AssembleFlurryStrikeInput{Cost: cost})
+	s.Require().NoError(err)
+
+	unarmed := weapons.SpecialWeapons[weapons.UnarmedStrike]
+	want, err := assembleWeaponAttack(char, &unarmed, true, &AssembleAttackInput{Cost: cost})
+	s.Require().NoError(err)
+	s.Equal(want, definition)
+	s.Equal(cost, definition.Cost)
+	s.NoError(definition.Validate())
+	spent, ok := definition.SpentCapacity()
+	s.True(ok)
+	s.Equal(combat.CapacityFlurryStrike, spent)
+}
+
+// A nil character is refused by the flurry strike's doors; a nil input by
+// its assembly.
+func (s *AttackCapacityRowsSuite) TestTheFlurryStrikesDoorsRefuseNil() {
+	var none *Character
+	_, err := CostOfFlurryStrike(none)
+	s.Error(err)
+	_, err = AssembleFlurryStrike(none, &AssembleFlurryStrikeInput{})
+	s.Error(err)
+	_, err = AssembleFlurryStrike(s.monk(), nil)
+	s.Error(err)
+	s.False(CanMakeFlurryStrike(none))
+}
+
+// Every row says which capacity it spends, read from its own price: the
+// row's capacity, for every entry.
+func (s *AttackCapacityRowsSuite) TestEveryRowSaysWhichCapacityItSpends() {
+	dual := s.onTurn(s.dualWielder(weapons.Shortsword), combat.CapacityOffHandAttack, combat.CapacityBonusMeleeAttack)
+	monk := s.onTurn(s.monk(), combat.CapacityMartialArtsBonusAttack, combat.CapacityFlurryStrike)
+
+	rows := append(s.rows(dual), s.rows(monk)...)
+	s.Require().Len(rows, 4)
+	for _, row := range rows {
+		spent, ok := row.Definition.SpentCapacity()
+		s.True(ok, row.Capacity)
+		s.Equal(row.Capacity, spent)
+	}
 }

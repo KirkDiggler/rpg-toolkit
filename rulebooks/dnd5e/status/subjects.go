@@ -342,6 +342,15 @@ const (
 	// two-weapon fighting bonus attack). FacetOtherHand says only what the
 	// other hand holds.
 	FacetOffHand effects.Facet = "off_hand"
+	// FacetSpends is which banked capacity the attack spends, read from its
+	// price ([actions.Definition.SpentCapacity], rpg-project#2060): an
+	// action-banked capacity's name (capacity.FlurryStrike's
+	// "flurry_strike", the Martial Arts bonus attack, the bonus melee
+	// attack, the off-hand attack, or "attack" for the Attack action's own
+	// swing), or [NoCapacity] for an attack that spends none (an opportunity
+	// attack spends the reaction). One fact for every capacity attack, so a
+	// when answering "a flurry strike's hit" is data. Resolution sets it.
+	FacetSpends effects.Facet = "spends"
 	// FacetUnarmed is Yes when the attack is an unarmed strike.
 	FacetUnarmed effects.Facet = "unarmed"
 	// FacetWeaponKind is the weapon's category, Melee or Ranged, whatever
@@ -561,7 +570,7 @@ var (
 		FacetWeapon, FacetMode, FacetEnemyBesideTarget, FacetAllyBesideTarget, FacetArmored, FacetSeen,
 		FacetTargetMarked, FacetTargetHurt, FacetSpell, FacetSave, FacetRoll, FacetChoice, FacetFor,
 		FacetStatus, FacetGiver, FacetWhose, FacetLink, FacetLeft, effects.Reason,
-		FacetCritical, FacetOpportunity, FacetOffHand, FacetUnarmed, FacetWeaponKind, FacetMonkWeapon,
+		FacetCritical, FacetOpportunity, FacetOffHand, FacetSpends, FacetUnarmed, FacetWeaponKind, FacetMonkWeapon,
 		FacetItem, FacetSlot, FacetShield, FacetWithin5ft, FacetWithin30ft, FacetHalved, FacetTarget, FacetAttacker, FacetBy,
 		FacetHolderSeen, FacetTargetAlly, FacetBesideHolder, FacetHarms, FacetToZero,
 		FacetYourTurn, FacetWhat, FacetCount, FacetRollKind, FacetRadiant, FacetForced)
@@ -755,3 +764,6 @@ var reasons = map[effects.Value]bool{
 	ReasonBroken: true, ReasonGiven: true, ReasonSaved: true, ReasonSaveFailed: true,
 	ReasonConcentrationBroken: true, ReasonLetGo: true, ReasonDoused: true,
 }
+
+// NoCapacity is [FacetSpends] for an attack that spends no banked capacity.
+const NoCapacity effects.Value = "none"

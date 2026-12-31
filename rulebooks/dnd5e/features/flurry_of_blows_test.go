@@ -3,7 +3,6 @@ package features_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"testing"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -130,6 +129,8 @@ func (s *FlurryOfBlowsTestSuite) SetupTest() {
 
 	ki := newMockPool(3)
 	s.character.AddResource(resources.Ki, ki)
+	// The Attack action was taken: it banked the Martial Arts bonus attack.
+	s.character.BankCapacity(combat.CapacityMartialArtsBonusAttack, 1)
 
 	output, err := features.CreateFromRef(&features.CreateFromRefInput{
 		Ref:         refs.Features.FlurryOfBlows().String(),
@@ -140,44 +141,13 @@ func (s *FlurryOfBlowsTestSuite) SetupTest() {
 	s.feature = output.Feature
 }
 
-func (s *FlurryOfBlowsTestSuite) TestCanActivate_WithKi() {
-	s.Require().NoError(s.feature.CanActivate(s.ctx, s.character, features.FeatureInput{}))
-}
-
-func (s *FlurryOfBlowsTestSuite) TestCanActivate_WithoutKi() {
-	ki := s.character.GetResource(resources.Ki)
-	s.Require().NoError(ki.Use(3))
-
-	err := s.feature.CanActivate(s.ctx, s.character, features.FeatureInput{})
-
-	s.Require().Error(err)
-	var rpgErr *rpgerr.Error
-	s.True(errors.As(err, &rpgErr))
-	s.Equal(rpgerr.CodeResourceExhausted, rpgErr.Code)
-}
-
-func (s *FlurryOfBlowsTestSuite) TestActivateSpendsKiAndBanksTwoFlurryStrikes() {
-	before := s.character.GetResource(resources.Ki).Current()
-
-	err := s.feature.Activate(s.ctx, s.character, features.FeatureInput{})
-
-	s.Require().NoError(err)
-	s.Equal(before-1, s.character.GetResource(resources.Ki).Current())
-	s.Equal(2, s.character.CapacityLeft(combat.CapacityFlurryStrike))
-}
-
-func (s *FlurryOfBlowsTestSuite) TestActivateWithoutKiBanksNothing() {
-	ki := s.character.GetResource(resources.Ki)
-	s.Require().NoError(ki.Use(3))
-	before := s.character.CapacityLeft(combat.CapacityFlurryStrike)
-
-	err := s.feature.Activate(s.ctx, s.character, features.FeatureInput{})
-
-	s.Require().Error(err)
-	s.Equal(before, s.character.CapacityLeft(combat.CapacityFlurryStrike))
-	var rpgErr *rpgerr.Error
-	s.True(errors.As(err, &rpgErr))
-	s.Equal(rpgerr.CodeResourceExhausted, rpgErr.Code)
+// Flurry of Blows is not in play until its strikes can be made: its press
+// is refused and nothing is spent.
+func (s *FlurryOfBlowsTestSuite) TestThePressIsRefusedWhileNotInPlay() {
+	s.Require().Error(s.feature.CanActivate(s.ctx, s.character, features.FeatureInput{}))
+	s.Require().Error(s.feature.Activate(s.ctx, s.character, features.FeatureInput{}))
+	s.Equal(3, s.character.GetResource(resources.Ki).Current())
+	s.Zero(s.character.CapacityLeft(combat.CapacityFlurryStrike))
 }
 
 func (s *FlurryOfBlowsTestSuite) TestToJSON() {
