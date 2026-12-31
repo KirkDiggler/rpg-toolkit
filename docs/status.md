@@ -62,12 +62,17 @@ the caller states (the checker alone, or the table), telling a watcher's
 verdict only to a checker who holds it live (rpg-project#2028). A place the host says it has no say about (`encounter.PlaceVeil.Unsaid`, or a
 Sight with no `Veils`) still hides most from what an observer is shown, but
 `Encounter.SeesWithin` answers unknown where that place decides a rule
-(rpg-project#2050, encounter half; session's answer is the other half). Nothing sends one yet:
-resolution's outcome and session's mapping are rpg-project#2025 and #2029.
+(rpg-project#2050, encounter half). Session's half: `Veils` answers unsaid
+only for a place it cannot read (a legacy-opened area, or any place while
+statuses are not live), and Launch gives its places their statuses before the
+board is placed, so the one look, the formation pass and a launch fight's
+first turn start read them. The session folds a `checked` beat into the
+checker's activation (`ActivateAct.Check`), as told. Nothing sends one yet:
+resolution's outcome and session's Hide row are rpg-project#2025 and #2029.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
-option and paid at the door. It pins rulebooks/dnd5e v0.337.14 with resolution
-v0.117.8 (the integration branch, rpg-toolkit#3211). A level 2 monk's bonus slot shows
+option and paid at the door. The integration branch (rpg-toolkit#3211) pins
+rulebooks/dnd5e v0.337.19, resolution v0.117.10 and encounter v0.349.3. A level 2 monk's bonus slot shows
 "Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
 Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
 Dash" and "Cunning Action: Disengage", with no pool spent. A player does not
@@ -1138,7 +1143,9 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   bonus melee attack (`capacity.BonusMeleeAttack`) is priced at one bonus action
   and one banked (`CostOfBonusMeleeAttack`), assembled from the main hand
   (`AssembleBonusMeleeAttack`). Resolution's courier carries a grant step to
-  `GrantFromStatus` and tells a sheet's refusal on `Refused`. The
+  `GrantFromStatus` and tells a sheet's refusal on `Refused`; the session shows
+each refusal to its holder (rpg-toolkit#3211), though no status a host can
+hold grants yet, so none reaches a player before Frenzy. The
   three bonus-action attack capacities (off-hand, Martial Arts, bonus melee) are
   three keys, each spent on its own assembly; a table keyed by capacity (price,
   static check, assembly) is rpg-project#2017 G7, and Polearm Master's bonus
@@ -1199,8 +1206,8 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
     nothing says why") and writes nothing. Session and the server take
     dnd5e v0.337.5 or later only together with this resolution.
   - **Order.** Resolution first, then the one session PR that carries it with
-    dnd5e v0.337.14 and rpg-project#2000's reading (rpg-toolkit#3211; its
-    suite is green at those pins), then the server's pins.
+    rpg-project#2000's reading (rpg-toolkit#3211, green at dnd5e v0.337.19),
+    then the server's pins.
   - Nothing in the game gives exhaustion yet.
 - **A save from a trap or an authored place says `seen: no`.** A trap or a place an author put in the room names itself as its save's source, and a place is no creature, so a status reading "an effect you can see" off such a save does not apply. Danger Sense does not cover traps yet (rpg-project#1988 G1).
 - **A save whose sight cannot be answered leaves `seen` out.** That happens when there is a real other creature but the sight cannot say: a source off the map, or a call with no world. An attack frame does the same. A held status whose When reads `seen` then answers Depends, and the courier refuses the whole firing (`ErrStatusCannotAnswer`, law 9) instead of passing the save over. A save from another creature asked with no visibility installed is refused as `ErrBadWorld`, as the attack frame and the reactor's sight refuse it; every entry installs one.
