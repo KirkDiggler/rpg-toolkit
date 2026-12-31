@@ -254,8 +254,9 @@ func (s *writeScope) tellHeldTakes() error {
 // tellRefused tells each held status's step its holder's sheet refused in a
 // call ([resolution.RefusedStep]: a grant with no turn to bank into, or no
 // sheet in the call to hold it) to the holder alone, as words shown to them
-// ([encounter.Encounter.Show]): the status, the step in the status package's
-// words, and the sheet's refusal in its own, caused by the status. The call
+// ([encounter.Encounter.Show]): the held copy's name as a player is shown it
+// ([resolution.RefusedStep.Name], never its id), the step in the status
+// package's words, and the sheet's refusal in its own, caused by the status. The call
 // went on without the step; telling it is all that is left to do, so a
 // refused step is never silent. Why is shown and never read: nothing here
 // tells one refusal from another. A holder that is no member of the run (a
@@ -275,10 +276,13 @@ func tellRefused(enc *encounter.Encounter, refused []resolution.RefusedStep) err
 		return nil
 	}
 	for _, r := range refused {
+		if r.Name == "" {
+			return fmt.Errorf("%w: %s's %s step was refused and names nothing to show for it, and its id is never shown", ErrInvalidWorld, r.Holder, r.Status)
+		}
 		_, err := enc.Show(&encounter.ShowInput{
 			Member: encounter.MemberID(r.Holder),
 			Show:   encounter.ShowWords,
-			Words:  fmt.Sprintf("%s %s: %s", r.Status, r.Step, r.Why),
+			Words:  fmt.Sprintf("%s %s: %s", r.Name, r.Step, r.Why),
 			Cause:  statusSourceRef(r.Status),
 		})
 		if errors.Is(err, encounter.ErrNotMember) {

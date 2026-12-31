@@ -39,6 +39,20 @@ type departure struct {
 	// emptied is every place the leaving left holding nothing: its area
 	// ends once the exit is accepted ([departure.closePlaces]).
 	emptied []areaEnd
+	// told is every status a leaving's step gave (a frenzy's exhaustion as
+	// it ends with its leaver) and every step a sheet refused, told while
+	// the leavers are still members to be told ([departure.tell]).
+	told restTold
+}
+
+// tell tells what the departure's steps gave and refused ([restTold]). It
+// runs before the encounter takes the leavers off the board: once gone, a
+// leaver is no member to tell, so a giving is told just ahead of the leave
+// that carries the ending which gave it.
+//
+// Errors: [restTold.tell]'s.
+func (d *departure) tell(scope *writeScope) error {
+	return d.told.tell(scope.enc)
 }
 
 // closePlaces ends the sight areas the departure leaves standing, as
@@ -147,6 +161,7 @@ func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []strin
 			}
 		}
 
+		out.told.add(left.Given, left.Refused)
 		for _, removed := range left.Ended {
 			out.add(removed)
 		}
@@ -165,6 +180,11 @@ func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []strin
 // something came off them, or a hold they were concentrating on ended. A
 // leaver nothing held and holding nothing is not written.
 func leaverChanged(leaver string, left *resolution.DepartOutput) bool {
+	for _, given := range left.Given {
+		if given.RecipientID == leaver {
+			return true
+		}
+	}
 	for _, removed := range left.Ended {
 		if removed.Address != nil && string(removed.Address.MemberID) == leaver {
 			return true

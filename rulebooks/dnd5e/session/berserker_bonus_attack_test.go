@@ -22,6 +22,11 @@ import (
 // a later turn's start, as a row of the Attack verb (rpg-project#2017): the
 // capacity the sheet holds is the row, by the one way a granted attack
 // capacity is offered, never by anything named Frenzy.
+//
+// THE TURN'S SEED. A grant heard at a turn's start survives into that turn's
+// payment only when the host seeds the turn through the boundary's combat
+// turns (combatTurnsOf, BoundaryInput.CombatTurns): unseeded, the turn's
+// economy is rebuilt over the bank. These tests fail if the seed is dropped.
 
 // bonusAttackRows is alice's attack rows that spend the bonus melee attack a
 // held status banked, by the capacity's own price.

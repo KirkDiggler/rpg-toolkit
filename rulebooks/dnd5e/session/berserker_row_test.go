@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -349,4 +350,28 @@ func TestAJoiningFirstRestTellsTheExhaustionItsFrenzyGave(t *testing.T) {
 		}
 	}
 	require.Equal(t, 1, n, "the exhaustion the joining rest gave is told to her, once")
+}
+
+// TestADepartingFrenzyTellsItsExhaustion: she leaves the run frenzied; her
+// frenzy ends as she goes (rpg-project#2014 G5), and the exhaustion it
+// gives is told to her before she leaves ([resolution.DepartOutput.Given])
+// and is on the sheet she leaves with.
+func TestADepartingFrenzyTellsItsExhaustion(t *testing.T) {
+	scene := berserkerScene(t)
+	frenzy(t, scene)
+
+	_, err := scene.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice", At: time.Unix(1_800_000_000, 0)})
+	require.NoError(t, err)
+
+	stored := storedSheet(t, scene.characters, "alice")
+	_, exhausted := status.Find(stored.Statuses, string(refs.Statuses.Exhaustion().ID))
+	require.True(t, exhausted, "she leaves exhausted")
+	exhaustion := status.RefOf(string(refs.Statuses.Exhaustion().ID)).String()
+	n := 0
+	for _, r := range givenTold(t, scene, "alice") {
+		if r.Ref == exhaustion {
+			n++
+		}
+	}
+	require.Equal(t, 1, n, "the exhaustion is told to her, once, before she goes")
 }

@@ -778,6 +778,9 @@ func (m *Manager) Exit(ctx context.Context, in *ExitInput) (*ExitOutput, error) 
 		return nil, fmt.Errorf("exit: %w", err)
 	}
 
+	if err := departed.tell(scope); err != nil {
+		return nil, fmt.Errorf("exit: %w", translate(err))
+	}
 	left, err := scope.enc.Exit(&encounter.ExitInput{
 		Member: encounter.MemberID(in.Member), Ended: departed.all(departed.members()),
 	})
@@ -876,6 +879,9 @@ func (m *Manager) End(ctx context.Context, in *EndInput) (*EndOutput, error) {
 		return nil, fmt.Errorf("end: %w", err)
 	}
 
+	if err := departed.tell(scope); err != nil {
+		return nil, fmt.Errorf("end: %w", translate(err))
+	}
 	// The ending is accepted (or refused, writing nothing) before any
 	// departed sheet is saved.
 	ended, err := scope.enc.End(&encounter.EndInput{Ending: in.Ending, Ended: endedBy})
@@ -1823,8 +1829,9 @@ const (
 // [Manager.depart], once, and holds the changed sheets for the commit's save
 // (rpg-project#989). A run closed by End has already departed everyone, and a
 // run still open or closed before this verb departs nobody here. Resolved in
-// memory first: a refusal writes nothing. The removals are not told as beats:
-// the encounter has closed and no longer takes them.
+// memory first: a refusal writes nothing. The removals are not told as beats,
+// nor what the leaving's steps gave or refused: the encounter has closed and
+// no longer takes them.
 func (m *Manager) departClosedRun(ctx context.Context, scope *writeScope) error {
 	if scope.departedAtClose {
 		return nil

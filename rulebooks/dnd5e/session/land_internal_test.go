@@ -559,19 +559,32 @@ func (s *LandSuite) shownTo(who string) []string {
 
 // TestAStepASheetRefusedIsToldToItsHolder is rpg-toolkit#3205's session
 // half: a grant the fighter's sheet refused (no turn to bank into) is told
-// to the fighter alone, the status, the step and the sheet's words; a
+// to the fighter alone, the held copy's name (never its id), the step and
+// the sheet's words; a
 // refusal held by a place (no member, no screen) is told to nobody and
 // fails nothing. Why is shown as given. Mutants: land never telling
 // Refused; the place's refusal failing the landing.
 func (s *LandSuite) TestAStepASheetRefusedIsToldToItsHolder() {
 	out := &resolution.Output{Refused: []resolution.RefusedStep{
-		{Holder: "fighter", Status: "frenzied", Link: "rage:1", Step: "grants one bonus melee attack", Why: "no turn to hold it"},
-		{Holder: "cellar", Status: "restful", Step: "grants one bonus melee attack", Why: "cellar has no sheet in this call"},
+		{Holder: "fighter", Status: "frenzied", Name: "Frenzied", Link: "rage:1", Step: "grants one bonus melee attack", Why: "no turn to hold it"},
+		{Holder: "cellar", Status: "restful", Name: "Restful", Step: "grants one bonus melee attack", Why: "cellar has no sheet in this call"},
 	}}
 	_, err := s.mgr.land(context.Background(), s.scope, out, &landing{Live: s.scope.enc})
 	s.Require().NoError(err)
-	s.Equal([]string{"frenzied grants one bonus melee attack: no turn to hold it"}, s.shownTo("fighter"))
+	s.Equal([]string{"Frenzied grants one bonus melee attack: no turn to hold it"}, s.shownTo("fighter"))
 	s.Empty(s.shownTo("goblin"), "the holder alone is told")
+}
+
+// TestARefusedStepWithNoNameIsRefusedNotShownByItsID: the words a refused
+// step is shown in name the held copy as a player sees it
+// ([resolution.RefusedStep.Name]); a refusal naming nothing is a malformed
+// answer, refused, and its id is never shown in its place.
+func (s *LandSuite) TestARefusedStepWithNoNameIsRefusedNotShownByItsID() {
+	err := tellRefused(s.scope.enc, []resolution.RefusedStep{
+		{Holder: "fighter", Status: "frenzied", Step: "grants one bonus melee attack", Why: "no turn to hold it"},
+	})
+	s.Require().ErrorIs(err, ErrInvalidWorld)
+	s.Empty(s.shownTo("fighter"), "nothing is shown")
 }
 
 // TestAFirstRestCarriesWhatItsSheetsRefused: a first admission's long rest
