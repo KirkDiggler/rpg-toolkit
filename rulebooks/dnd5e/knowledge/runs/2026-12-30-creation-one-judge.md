@@ -9,6 +9,7 @@ Slice [rpg-project#2046](https://github.com/KirkDiggler/rpg-project/issues/2046)
 - Expertise in a skill the character lacks is refused at finalize in player words, the skill by its name; the comment says why it cannot be earlier. See [rpg-project#2046 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2046#issuecomment-8243976560).
 - An open skill pick (the half-elf's) is held to the skill catalogue, as the open language pick is, in the order chosen. See [rpg-project#2046 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2046#issuecomment-8243976560).
 - The unasked check reads every recorded answer, an empty one included (`choices.AnswersFrom`), before the nothing-chosen check. "1 was chosen". The equipment record with an option and no items and the "This option" fallback are pinned. See [rpg-project#2046 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2046#issuecomment-8243976560).
+- From the [review of rpg-toolkit#3213](https://github.com/KirkDiggler/rpg-toolkit/pull/3213), as its own commit: `SkillProficiency`'s comment cites the standing principle (rules stay in resolution; the sheet answers only questions about itself) instead of the deleted #457 R2; `CheckImposed` and `checks.Check` say the question can carry an ability-only case and leave the rule-or-fact call to the slice that builds it, and that the skill decides; a skill row's modifier is pinned for a trained and an expert skill. See [rpg-toolkit#3213](https://github.com/KirkDiggler/rpg-toolkit/pull/3213).
 - A named waiting test pins today's acceptance of an elf, dwarf, gnome or halfling with no subrace, for the integration sprint. See [rpg-project#2046](https://github.com/KirkDiggler/rpg-project/issues/2046).
 
 ## Decided
@@ -21,6 +22,8 @@ Slice [rpg-project#2046](https://github.com/KirkDiggler/rpg-project/issues/2046)
 - `session/next_level.go` loops over `reqs.EquipmentCategories`. Session pins dnd5e `v0.337.4`, so nothing breaks now. Its next dnd5e bump fails to compile until that loop is deleted. See [rpg-project#2046 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2046#issuecomment-8243976560).
 - The accept/refuse table at main and at head, 18,605 rows (every class × race × subrace or none × background, every bundle option, and the hole rows), changes 66 rows, all of them this issue's items. No base-grid verdict changed. See [rpg-project#2046](https://github.com/KirkDiggler/rpg-project/issues/2046).
 - The open skill pick's options check iterated a map, so with two picks not offered the one named could change from run to run. It now reads the picks in order. See [rpg-project#2046 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2046#issuecomment-8243976560).
+
+- `refs.Rules.Untrained` still documents the deleted untrained-disadvantage house rule as live, and nothing in this module, resolution, session or encounter uses it; `session/speak.go:152` cites #457 R2 too. Not changed here (outside the review's points; session is its own module). See [rpg-toolkit#3213](https://github.com/KirkDiggler/rpg-toolkit/pull/3213).
 
 ## Mistaken
 

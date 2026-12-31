@@ -32,10 +32,18 @@ func TestCheckImposedSuite(t *testing.T) {
 }
 
 // wearing is a loaded fighter wearing worn in the armor slot ("" for none)
-// and holding held in the off hand ("" for nothing).
+// and holding held in the off hand ("" for nothing), trained in no skill.
 func (s *CheckImposedSuite) wearing(worn, held armor.ArmorID) *Character {
+	return s.trainedWearing(nil, worn, held)
+}
+
+// trainedWearing is wearing with the skills the fighter is trained in.
+func (s *CheckImposedSuite) trainedWearing(
+	trained map[skills.Skill]shared.ProficiencyLevel, worn, held armor.ArmorID,
+) *Character {
 	data := &Data{
-		ID: "wearer", PlayerID: "player-1", Name: "Wearer", Level: 1,
+		Skills: trained,
+		ID:     "wearer", PlayerID: "player-1", Name: "Wearer", Level: 1,
 		ClassID: classes.Fighter, RaceID: races.Human,
 		AbilityScores: shared.AbilityScores{
 			abilities.STR: 16, abilities.DEX: 14, abilities.CON: 14,
@@ -92,6 +100,34 @@ func (s *CheckImposedSuite) TestNothingElseImposes() {
 	}
 	s.Empty(s.wearing(armor.Plate, "").CheckImposed(checks.Check{Ability: abilities.DEX}),
 		"a Dexterity check that is not Stealth")
+}
+
+// Door: Character.CheckImposed. The skill decides, not the ability: a
+// Stealth check made with another ability still imposes in plate.
+func (s *CheckImposedSuite) TestAStealthCheckWithAnotherAbilityStillImposes() {
+	imposed := s.wearing(armor.Plate, "").CheckImposed(checks.Check{Ability: abilities.INT, Skill: skills.Stealth})
+
+	s.Require().Len(imposed, 1)
+	s.Equal("Plate Armor", imposed[0].Name)
+}
+
+// Door: Character.SkillChecks. A row's modifier carries the training: Str
+// 16 (+3) trained in Athletics is +5, Dex 14 (+2) expert in Stealth is +6
+// (twice the +2 bonus), Int 10 untrained in Arcana is +0.
+func (s *CheckImposedSuite) TestASkillRowsModifierCarriesItsTraining() {
+	char := s.trainedWearing(map[skills.Skill]shared.ProficiencyLevel{
+		skills.Athletics: shared.Proficient,
+		skills.Stealth:   shared.Expert,
+	}, armor.Plate, "")
+
+	modifiers := map[skills.Skill]int{}
+	for _, row := range char.SkillChecks() {
+		modifiers[row.Skill] = row.Modifier
+	}
+
+	s.Equal(5, modifiers[skills.Athletics], "trained")
+	s.Equal(6, modifiers[skills.Stealth], "expert")
+	s.Equal(0, modifiers[skills.Arcana], "untrained")
 }
 
 // Door: Character.SkillChecks. The sheet's skill rows show each skill's
