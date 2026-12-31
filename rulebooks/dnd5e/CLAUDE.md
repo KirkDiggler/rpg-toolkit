@@ -75,6 +75,6 @@ Example: Taking the Attack ability (spends action) grants attacks (capacity). Ea
 
 Key fields in `ActionEconomy`:
 - Primary: `ActionsRemaining`, `BonusActionsRemaining`, `ReactionsRemaining`
-- Capacity: keyed `combat.CapacityType` values (aliases of package `capacity`, which `status` can also import) stored on characters in `ActionEconomyData.Granted`; the fielded combat ledger mirrors attacks, movement, off-hand attacks, Martial Arts bonus attacks, flurry strikes, death saves, the object interaction and bonus melee attacks
+- Capacity: keyed `combat.CapacityType` values (aliases of package `capacity`, which `status` can also import) stored on characters in `ActionEconomyData.Granted`; the fielded combat ledger mirrors attacks, movement, off-hand attacks, Martial Arts bonus attacks, flurry strikes, death saves, the object interaction, bonus melee attacks and the Attack action's record (`capacity.IsRecord`: banked and read, never a cost)
 - A held status banks capacity with its `grant` step (`status.Grant`), carried to the sheet by `Character.GrantFromStatus`; a monster's sheet refuses it in words
 - The object interaction is the one capacity a turn seeds rather than an action granting it; `Character.PriceEquipment` spends it on a draw (rpg-project#542 R1)

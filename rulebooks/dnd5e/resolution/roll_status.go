@@ -64,8 +64,12 @@ func rollOnStatuses(ctx context.Context, checker *checker, surf *surface, door *
 		if err != nil {
 			return nil, err
 		}
+		placesEnded, err := checker.cast.courier.placesEnded()
+		if err != nil {
+			return nil, err
+		}
 		return &rolled{t: t, dirty: dirty, monsters: dirtyMonsters(checker.cast), places: places,
-			placesEnded: checker.cast.courier.placesEnded(), reachDropped: checker.cast.courier.reachDrops()}, nil
+			placesEnded: placesEnded, reachDropped: checker.cast.courier.reachDrops()}, nil
 	}()
 	if tearErr := surf.teardown(ctx); tearErr != nil {
 		return nil, errors.Join(err, fmt.Errorf("resolution: teardown: %w", tearErr))

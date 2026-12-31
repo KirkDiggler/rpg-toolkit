@@ -28,7 +28,7 @@ type ActionEconomy struct {
 	FlurryStrikesRemaining           int `json:"flurry_strikes_remaining,omitempty"`             // Set by FlurryOfBlows feature (usually 2)
 	DeathSavesRemaining              int `json:"death_saves_remaining,omitempty"`                // Set once for a Dying character's turn
 	BonusMeleeAttacksRemaining       int `json:"bonus_melee_attacks_remaining,omitempty"`        // Granted by a held status's step (Frenzy)
-	AttackActionsTaken               int `json:"attack_actions_taken,omitempty"`                 // The record of the Attack action this turn; nothing spends it
+	AttackActionsTaken               int `json:"attack_actions_taken,omitempty"`                 // The record of the Attack action this turn: banked, read, never a cost
 
 	// ObjectInteractionsRemaining is the turn's one free object interaction.
 	// Seeded with the turn, like the three slots: a turn holds one whether or

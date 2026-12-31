@@ -543,6 +543,9 @@ func (c *Character) toToolkitActionEconomy() *combat.ActionEconomy {
 	if deathSaves, ok := c.actionEconomy.Granted[GrantedDeathSaves]; ok {
 		ae.DeathSavesRemaining = deathSaves
 	}
+	if taken, ok := c.actionEconomy.Granted[grantedKey(combat.CapacityAttackActionTaken)]; ok {
+		ae.AttackActionsTaken = taken
+	}
 
 	return ae
 }
@@ -571,6 +574,9 @@ func (c *Character) fromToolkitActionEconomy(ae *combat.ActionEconomy) {
 	}
 	if ae.FlurryStrikesRemaining > 0 {
 		c.actionEconomy.Granted[GrantedFlurryStrikes] = ae.FlurryStrikesRemaining
+	}
+	if ae.AttackActionsTaken > 0 {
+		c.actionEconomy.Granted[grantedKey(combat.CapacityAttackActionTaken)] = ae.AttackActionsTaken
 	}
 	if ae.DeathSavesRemaining > 0 {
 		c.actionEconomy.Granted[GrantedDeathSaves] = ae.DeathSavesRemaining

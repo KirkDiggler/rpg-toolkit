@@ -288,6 +288,22 @@ func tellings(v any) []string {
 
 // endings is every status ending v tells, as "holder status reason".
 func endings(v any) []string {
+	return endedRows(v, func(e encounter.ActivationResult) string {
+		return fmt.Sprintf("%s %s %s", e.Address.MemberID, e.Name, e.Reason)
+	})
+}
+
+// endingWords is every member's status ending told anywhere in v, as
+// "member Title: words", the words a player reads ([status.Game.EndedWords]).
+func endingWords(v any) []string {
+	return endedRows(v, func(e encounter.ActivationResult) string {
+		return fmt.Sprintf("%s %s: %s", e.Address.MemberID, e.Name, e.Description)
+	})
+}
+
+// endedRows is every member's status ending told anywhere in v, each as row
+// writes it.
+func endedRows(v any, row func(encounter.ActivationResult) string) []string {
 	var got []string
 	var walk func(reflect.Value)
 	walk = func(v reflect.Value) {
@@ -303,7 +319,7 @@ func endings(v any) []string {
 		case reflect.Struct:
 			if e, ok := v.Interface().(encounter.ActivationResult); ok {
 				if e.Kind == encounter.ResultStatusEnded && e.Address != nil {
-					got = append(got, fmt.Sprintf("%s %s %s", e.Address.MemberID, e.Name, e.Reason))
+					got = append(got, row(e))
 				}
 				return
 			}
@@ -458,6 +474,13 @@ func (s *BerserkerDoorsTestSuite) TestTheBonusAttackIsRefusedWhenItIsNotThere() 
 
 // --- Every ending ---
 
+// wordsFrenzied is frenzied ending with its raging, in the words a player
+// reads: raging's line for why, and frenzied's own line for its link
+// emptied ([status.Game.EndedWords]).
+func wordsFrenzied(words string) []string {
+	return []string{heroID + " Raging: " + words, heroID + " Frenzied: the rage it came with ended"}
+}
+
 // endedFrenzied is frenzied ending with its raging: raging for why, and
 // frenzied after it, for its link emptied.
 func endedFrenzied(why string) []string {
@@ -466,7 +489,8 @@ func endedFrenzied(why string) []string {
 
 // Door: each way a rage ends. Every one ends frenzied with the rage and
 // tells exactly one level of exhaustion, from frenzied, and her sheet holds
-// it.
+// it. Each ending is told in the rulebook's words for it
+// ([status.Game.EndedWords]), one row per door.
 func (s *BerserkerDoorsTestSuite) TestEveryEndingEndsFrenziedAndTellsOneExhaustion() {
 	type ended struct {
 		told  any
@@ -476,22 +500,24 @@ func (s *BerserkerDoorsTestSuite) TestEveryEndingEndsFrenziedAndTellsOneExhausti
 		name  string
 		end   func(hero *character.Data) ended
 		ended []string
+		words []string
 	}{
 		{"the rage lapses", func(hero *character.Data) ended {
 			out := s.cross(hero, &BoundaryInput{Lapses: []Lapse{{Member: heroID, ApplicationID: frenzyLink, CountName: "rage"}}})
 			return ended{out, after(out, hero)}
-		}, endedFrenzied(string(status.ReasonExpired))},
+		}, endedFrenzied(string(status.ReasonExpired)), wordsFrenzied("its time ran out")},
 		{"a turn ends with no combat activity", func(hero *character.Data) ended {
 			out := s.cross(hero, &BoundaryInput{Crossed: []encounter.Boundary{{Kind: encounter.TurnEnded, Subject: heroID, Round: 1}}})
 			s.Empty(endings(out), "the turn she pressed in is spared")
 			hero = after(out, hero)
 			out = s.cross(hero, &BoundaryInput{Crossed: []encounter.Boundary{{Kind: encounter.TurnEnded, Subject: heroID, Round: 2}}})
 			return ended{out, after(out, hero)}
-		}, endedFrenzied(string(status.ReasonNoCombatActivity))},
+		}, endedFrenzied(string(status.ReasonNoCombatActivity)),
+			wordsFrenzied("its holder neither attacked nor was hurt since their last turn")},
 		{"the fight ends", func(hero *character.Data) ended {
 			out := s.cross(hero, &BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.CombatEnded, heroID)}})
 			return ended{out, after(out, hero)}
-		}, endedFrenzied(string(status.ReasonFightEnded))},
+		}, endedFrenzied(string(status.ReasonFightEnded)), wordsFrenzied("the fight ended")},
 		{"a real strike drops her to 0", func(hero *character.Data) ended {
 			hero.HitPoints = 1
 			roller := &facesRoller{faces: []int{15, 3}}
@@ -501,21 +527,23 @@ func (s *BerserkerDoorsTestSuite) TestEveryEndingEndsFrenziedAndTellsOneExhausti
 			s.Require().NoError(err)
 			s.Require().Zero(dirty(out, heroID).HitPoints, "she drops")
 			return ended{out, after(out, hero)}
-		}, endedFrenzied(string(status.ReasonDroppedToZero))},
+		}, endedFrenzied(string(status.ReasonDroppedToZero)), wordsFrenzied("its holder dropped to 0 hit points")},
 		{"a short rest", func(hero *character.Data) ended {
 			out, err := ShortRest(s.ctx, &ShortRestInput{Character: hero, Game: s.scenes.game})
 			s.Require().NoError(err)
 			return ended{out, out.Character}
-		}, endedFrenzied(string(status.ReasonRested))},
+		}, endedFrenzied(string(status.ReasonRested)), wordsFrenzied("a rest ended it")},
 		{"departure", func(hero *character.Data) ended {
 			out, err := Depart(s.ctx, &DepartInput{Character: hero, Game: s.scenes.game})
 			s.Require().NoError(err)
 			return ended{out, out.Character}
-		}, []string{heroID + " Frenzied " + string(status.ReasonDeparted), heroID + " Raging " + string(status.ReasonDeparted)}},
+		}, []string{heroID + " Frenzied " + string(status.ReasonDeparted), heroID + " Raging " + string(status.ReasonDeparted)},
+			[]string{heroID + " Frenzied: the one holding or keeping it left the run", heroID + " Raging: the one holding or keeping it left the run"}},
 	} {
 		s.Run(c.name, func() {
 			got := c.end(s.frenzied())
 			s.ElementsMatch(c.ended, endings(got.told), "frenzied ends with the rage")
+			s.ElementsMatch(c.words, endingWords(got.told), "each ending told in its words")
 			s.Equal(exhaustionFromFrenzied, tellings(got.told), "one exhaustion is told, from frenzied")
 			s.Equal([]int{1}, exhaustionLevels(got.sheet.Statuses), "and she holds one level")
 		})
@@ -534,6 +562,8 @@ func (s *BerserkerDoorsTestSuite) TestALongRestWhileFrenziedEndsAtNoExhaustion()
 	s.ElementsMatch(append(endedFrenzied(string(status.ReasonRested)), heroID+" Exhaustion "+string(status.ReasonRested)),
 		endings(out), "the rage, frenzied, then the level the finish takes")
 	s.Equal(exhaustionFromFrenzied, tellings(out))
+	s.ElementsMatch(append(wordsFrenzied("a rest ended it"), heroID+" Exhaustion: a rest ended it"), endingWords(out),
+		"a long rest's endings told in their words")
 	s.Empty(exhaustionLevels(out.Character.Statuses), "0 → 0")
 }
 
@@ -572,11 +602,11 @@ func (s *BerserkerDoorsTestSuite) TestAPlainRageGivesNoExhaustion() {
 
 // --- The words ---
 
-// Door: Boundary. What frenzied's ending tells a reader: its name and the
-// reason's id, "members_empty", and no words. The toolkit gives an id
-// here; the line a player reads ("her rage ended") is the session's and
-// the client's to write, and none writes it today.
-func (s *BerserkerDoorsTestSuite) TestFrenziedsEndingIsToldAsAnID() {
+// Door: Boundary. What frenzied's ending tells a reader: its name, the
+// reason's id, "members_empty", and beside it the rulebook's words for it
+// ([status.Game.EndedWords]), frenzied's own line, so no reader writes
+// them from the id.
+func (s *BerserkerDoorsTestSuite) TestFrenziedsEndingIsToldInItsOwnWords() {
 	out := s.cross(s.frenzied(), &BoundaryInput{Lapses: []Lapse{{Member: heroID, ApplicationID: frenzyLink, CountName: "rage"}}})
 
 	var told *encounter.ActivationResult
@@ -587,7 +617,7 @@ func (s *BerserkerDoorsTestSuite) TestFrenziedsEndingIsToldAsAnID() {
 	}
 	s.Require().NotNil(told, "frenzied's ending is told")
 	s.Equal(string(status.ReasonMembersEmpty), told.Reason, "an id")
-	s.Empty(told.Description, "no words beside it")
+	s.Equal("the rage it came with ended", told.Description, "its own words beside it")
 	s.Empty(told.Detail)
 }
 

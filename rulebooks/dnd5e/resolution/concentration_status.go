@@ -298,7 +298,9 @@ func (c *courier) concentrationIn(act int, from, to recordMark) ([]encounter.Con
 				break
 			}
 		}
-		broke.Removed = removedUnder(gone, c.gone)
+		if broke.Removed, err = c.removedUnder(gone); err != nil {
+			return nil, nil, err
+		}
 		breaks = append(breaks, broke)
 	}
 	return checks, breaks, nil
@@ -332,22 +334,28 @@ func (c *courier) spellKeptBy(by heldSource) (encounter.SpellIdentity, error) {
 // the keeper's own (concentrating and spell_lasting), a place's (told as
 // [PlaceEnded], never as a member's removal) and what no one is told
 // ([goneRecord.untold]: a keeper's or a group's bookkeeping record
-// among them), as the record's removals ([goneRecord.removal]). Each keeps
+// among them), as the record's removals ([courier.removal]). Each keeps
 // the reason it ended by, as the status's own ending names it
 // ([status.End.Reason]: expired, next_turn, fight_ended, rested, let_go),
 // never the break's word: the break says why the hold ended, each row why
 // that status did. Each is told here and left out of the call's Ended
 // ([courier.underBreak]): one removal, told once.
-func removedUnder(gone goneRecord, all []goneRecord) []encounter.ActivationResult {
+//
+// Errors: [courier.removal]'s, an ending no one can word.
+func (c *courier) removedUnder(gone goneRecord) ([]encounter.ActivationResult, error) {
 	removed := make([]encounter.ActivationResult, 0)
-	for _, other := range all {
+	for _, other := range c.gone {
 		if other.Gone.Link != gone.Gone.Link || other.untold() || other.place ||
 			other.Gone.Status == status.ConcentratingID || other.Gone.Status == status.SpellLastingID {
 			continue
 		}
-		removed = append(removed, other.removal())
+		row, err := c.removal(other)
+		if err != nil {
+			return nil, err
+		}
+		removed = append(removed, row)
 	}
-	return removed
+	return removed, nil
 }
 
 // withStatusConcentration is moved with the statuses path's checks and
