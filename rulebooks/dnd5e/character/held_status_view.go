@@ -15,7 +15,7 @@ type HeldStatusViewInput struct{}
 // HeldStatusViewOutput is the character's held statuses read out of play.
 type HeldStatusViewOutput struct {
 	// Statuses is one row per held status, in the order held
-	// ([status.View]): its ref ([status.RefOf], "dnd5e:statuses:<id>"), its
+	// ([status.Game.View]): its ref ([status.RefOf], "dnd5e:statuses:<id>"), its
 	// title and detail, its giver ("" for one given with none, such as a
 	// class grant), what it has left, and what it does.
 	Statuses []status.StatusRow

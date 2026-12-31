@@ -263,7 +263,7 @@ func (s *HostSuite) TestViewShowsEachHeldStatus() {
 		status.Data{ID: "inspired", With: map[string]any{status.GiverHole: "bard-1", "die": "1d8"}},
 		status.Data{ID: "warmed-up"},
 	)
-	rows := status.View(held)
+	rows := status.RulebookGame().View(held)
 	s.Require().Len(rows, 2)
 	s.Equal(status.RefOf("inspired"), rows[0].Ref)
 	s.Equal("Bardic Inspiration", rows[0].Title)
@@ -272,7 +272,7 @@ func (s *HostSuite) TestViewShowsEachHeldStatus() {
 	s.Equal(map[string]int{"die": 1}, rows[0].Have)
 	s.NotEmpty(rows[0].Does)
 	s.Equal(status.StatusRow{Ref: status.RefOf("warmed-up"), Title: "Warmed up", Does: []string{"quick: " + status.SayDo(status.Bonus{Amount: 1})}}, rows[1])
-	s.Empty(status.View(nil))
+	s.Empty(status.RulebookGame().View(nil))
 }
 
 func (s *HostSuite) TestRulebookSheetReadsOutOfPlay() {

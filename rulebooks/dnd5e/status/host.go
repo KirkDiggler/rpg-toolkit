@@ -412,18 +412,7 @@ func sourced(held Held, subject effects.Subject, ask func(effects.Event) ([]Answ
 	return out, nil
 }
 
-// shown is held without its bookkeeping ([IsBookkeeping]): a keeper's
-// records say nothing of the creature that holds them, so no sheet
-// question, view or row reads them. held itself is returned when it holds
-// none.
-func shown(held Held) Held {
-	if !slices.ContainsFunc(held, func(st Status) bool { return IsBookkeeping(st.Name) }) {
-		return held
-	}
-	return slices.DeleteFunc(slices.Clone(held), func(st Status) bool { return IsBookkeeping(st.Name) })
-}
-
-// askSheet is held's answers to e, a keeper's records left out ([shown]), each one's steps filled from numbers
+// askSheet is held's answers to e, each one's steps filled from numbers
 // with the numbers its own status was given over them. Held.Ask says once for each effect on
 // e's subject, status by status in order, so each answer is matched to the
 // status that said it by walking held the same way; the leaf says an
@@ -431,7 +420,9 @@ func shown(held Held) Held {
 // question has no fact to give it, so such an ending fails the read as an
 // effect that depends does.
 func askSheet(held Held, e effects.Event, numbers map[string]int) ([]Answer, error) {
-	held = shown(held)
+	// A status no player is told of ([Game.Quiet]) answers nothing
+	// ([Decode] refuses an answer on it), so it says nothing here: no
+	// sheet question needs it left out.
 	answers := held.Ask(e)
 	at := 0
 	for _, st := range held {
@@ -575,11 +566,16 @@ type StatusRow struct {
 }
 
 // View is the rows a sheet shows for what held holds, one per status in
-// the order held, leaving out a keeper's records ([IsBookkeeping]), which
-// are no status the creature is under. It asks nothing and cannot fail.
-func View(held Held) []StatusRow {
+// the order held, leaving out every status no player is told of
+// ([Game.Quiet]): a keeper's records, which are no status the creature is
+// under, and a status that declares [ToldNever]. It asks nothing and
+// cannot fail.
+func (g *Game) View(held Held) []StatusRow {
 	rows := make([]StatusRow, 0, len(held))
-	for _, st := range shown(held) {
+	for _, st := range held {
+		if g.Quiet(st.Name) {
+			continue
+		}
 		title := st.Title
 		if title == "" {
 			title = st.Name
@@ -655,7 +651,7 @@ func (g *Game) ReadSheetOf(saved []Data, facts SheetFacts) (SheetRead, []StatusR
 	if err != nil {
 		return SheetRead{}, nil, err
 	}
-	return read, View(held), nil
+	return read, g.View(held), nil
 }
 
 // RulebookSheet is a sheet read out of play, where no game was handed:

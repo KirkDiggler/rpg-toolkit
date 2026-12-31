@@ -170,10 +170,11 @@ type RowsInput struct {
 //     carries, and has no row;
 //   - a row saying it ends when Gone names it, whatever ended it.
 //
-// A status kept for a keeper's record ([IsBookkeeping]) has no rows: it is
-// no status the creature is under. An answer or Gone that names no status
+// A status no player is told of ([Game.Quiet]) has no rows: a keeper's
+// record, which is no status the creature is under, and a status that
+// declares [ToldNever]. An answer or Gone that names no status
 // in Held is left out. A nil input has no rows.
-func Rows(in *RowsInput) []Row {
+func (g *Game) Rows(in *RowsInput) []Row {
 	if in == nil {
 		return nil
 	}
@@ -191,7 +192,7 @@ func Rows(in *RowsInput) []Row {
 	}
 	var rows []Row
 	for i, st := range in.Held {
-		if IsBookkeeping(st.Name) {
+		if g.Quiet(st.Name) {
 			continue
 		}
 		head := Row{Who: in.Who, Status: st.Name, Title: TitleOf(Held{st}, st.Name), Detail: st.Detail}

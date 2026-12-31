@@ -233,7 +233,7 @@ func (s *PlacesAuthoredSuite) TestDousedPutsItOut() {
 
 func (s *PlacesAuthoredSuite) TestTheMarkerIsBookkeepingAndRecordsThePlace() {
 	marker := floorID + status.TouchedSuffix
-	s.True(status.IsBookkeeping(marker))
+	s.True(s.game.Quiet(marker), "the marker declares told: never")
 	place, ok := status.TouchedStatusOf(marker)
 	s.True(ok)
 	s.Equal(floorID, place)

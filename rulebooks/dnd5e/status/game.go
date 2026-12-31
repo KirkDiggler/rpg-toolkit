@@ -99,7 +99,7 @@ func newGame(in *GameInput, shared map[string]*template) (*Game, error) {
 		if err := CheckID(st.Name); err != nil {
 			return nil, fmt.Errorf("status: rulebook %w", err)
 		}
-		text, err := encode(st, refusedWords[st.Name])
+		text, err := encode(st, beside{refused: refusedWords[st.Name], told: untoldStatuses[st.Name]})
 		if err != nil {
 			return nil, fmt.Errorf("status: rulebook status %q: %w", st.Name, err)
 		}
@@ -466,6 +466,8 @@ var hole = regexp.MustCompile(`"\$(\w+)"`)
 // written is a status as it sits in a game, holes and all: just enough of
 // it to check what it says about the other statuses.
 type written struct {
+	// Told is what the status declares of being told ([Game.Quiet]).
+	Told          Telling        `json:"told"`
 	Resources     map[string]any `json:"resources"`
 	EndsWhenEmpty []string       `json:"ends_when_empty"`
 	Ends          []struct {
@@ -526,6 +528,15 @@ func (g *Game) Check() []error {
 // check is [Game.Check] of the statuses called ids alone, read against
 // every status the game has.
 func (g *Game) check(ids []string) []error {
+	return g.checkAsking(ids, true)
+}
+
+// checkAsking is [Game.check], refusing a when that asks the target holds
+// a status g does not have ([TargetHolds]) only when holds is true: a
+// status is compiled against the rulebook alone ([CompileStatus]), and the
+// world status it may ask about is checked where the whole list is read
+// ([CheckWorld], [CheckAuthored], [Game.Check]).
+func (g *Game) checkAsking(ids []string, holds bool) []error {
 	all := map[string]written{}
 	var problems []error
 	// textOf is a status as the game has it written, a world entry
@@ -571,6 +582,13 @@ func (g *Game) check(ids []string) []error {
 		for _, problem := range onQuestions(w) {
 			bad("%s", problem)
 		}
+		if holds {
+			for _, asked := range asksOf(w) {
+				if _, ok := textOf(asked); !ok {
+					bad("asks whether the target holds %q, which the game does not have", asked)
+				}
+			}
+		}
 		for i, effect := range w.Effects {
 			if effect.From != "" {
 				textOf(effect.From)
@@ -584,7 +602,7 @@ func (g *Game) check(ids []string) []error {
 					for _, fact := range slices.Sorted(maps.Keys(when)) {
 						_, own := w.Resources[fact]
 						_, theirs := pool[fact]
-						if !facets[effects.Facet(fact)] && !own && !theirs {
+						if !knownFacet(effects.Facet(fact)) && !own && !theirs {
 							bad("effect %d: unknown fact %q", i, fact)
 						}
 					}
@@ -824,7 +842,7 @@ func onQuestions(w written) []string {
 					// A word that is no event's fact is a resource's (its
 					// own, or the status it works from), answered by the
 					// status itself.
-					if slices.Contains(given, effects.Facet(fact)) || !facets[effects.Facet(fact)] {
+					if slices.Contains(given, effects.Facet(fact)) || !knownFacet(effects.Facet(fact)) {
 						continue
 					}
 					problems = append(problems, fmt.Sprintf(
@@ -1145,4 +1163,26 @@ func withKeys(text []byte) (map[string]bool, error) {
 	}
 	delete(used, "")
 	return used, nil
+}
+
+// asksOf is every id w's whens ask the target holds ([HoldsAsked]), in
+// order, each once.
+func asksOf(w written) []string {
+	asks := map[string]bool{}
+	note := func(whens []map[string]any) {
+		for _, when := range whens {
+			for fact := range when {
+				if id, ok := HoldsAsked(effects.Facet(fact)); ok {
+					asks[id] = true
+				}
+			}
+		}
+	}
+	for _, e := range w.Effects {
+		note(e.When)
+	}
+	for _, e := range w.Ends {
+		note(e.When)
+	}
+	return slices.Sorted(maps.Keys(asks))
 }

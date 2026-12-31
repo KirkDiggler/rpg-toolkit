@@ -15,9 +15,9 @@ import (
 
 // SurpriseSuite holds the two statuses a fight's start gives
 // (rpg-project#2066): surprised, to each creature the fight surprised, and
-// yet_to_act, to every creature in it; and the two attack facets that read
-// them on a target (target_surprised, target_yet_to_act). The giving is
-// resolution's; these are what is given and what it says.
+// yet_to_act, to every creature in it, which declares it is never told;
+// an attacker asks either of a target by its id ([status.TargetHolds]).
+// The giving is resolution's; these are what is given and what it says.
 type SurpriseSuite struct {
 	suite.Suite
 	game *status.Game
@@ -185,51 +185,58 @@ func (s *SurpriseSuite) TestEachEndingSaysWhatHappened() {
 	}
 }
 
-// Catches a facet the rulebook does not know, or one with no words: an
-// attacker's effect may be narrowed by whether its target is surprised or has
-// yet to act, and a player is told which.
-func (s *SurpriseSuite) TestAnAttackMayReadEitherOfTheTargetsFacts() {
-	s.Equal(effects.Facet("target_surprised"), status.FacetTargetSurprised)
-	s.Equal(effects.Facet("target_yet_to_act"), status.FacetTargetYetToAct)
+// Catches a target's status asked by a word of its own again: an
+// attacker's effect asks whether its target holds surprised or yet_to_act
+// as it asks of any status, by its id ([status.TargetHolds]), and the two
+// facets that asked them by name are gone: a status naming one is refused
+// as it is read.
+func (s *SurpriseSuite) TestAnAttackAsksWhetherTheTargetHoldsEitherByItsID() {
 	reader := status.Status{
 		Name: "ambusher", Title: "Ambusher", Again: effects.Ignore,
 		Effects: []status.Effect{
 			{
 				Name: "first strike", On: []effects.Subject{status.Attack},
-				When: []effects.When{{status.FacetTargetYetToAct: {status.Yes}}},
+				When: []effects.When{{status.TargetHolds(yetToActID): {status.Yes}}},
 				Do:   []status.Do{status.Mode{Toward: status.ModeAdvantage}},
 			},
 			{
 				Name: "unaware", On: []effects.Subject{status.Attack},
-				When: []effects.When{{status.FacetTargetSurprised: {status.Yes}}},
+				When: []effects.When{{status.TargetHolds(surprisedID): {status.Yes}}},
 				Do:   []status.Do{status.Mode{Toward: status.ModeAdvantage}},
 			},
 		},
 	}
-	g, err := status.NewGame(&status.GameInput{Rulebook: []status.Status{reader}})
+	g, err := status.NewGame(&status.GameInput{Rulebook: append(rulebookFamily(s.T(), []string{surprisedID, yetToActID}), reader)})
 	s.Require().NoError(err)
 	s.Empty(g.Check())
+	s.Equal([]string{surprisedID, yetToActID}, g.AsksHolding())
 
 	held := status.Held{reader}
-	s.Equal(status.ModeAdvantage, rollMode(asked(held, event(status.Attack, facts{status.FacetTargetYetToAct: status.Yes}))))
-	s.Empty(asked(held, event(status.Attack, facts{status.FacetTargetYetToAct: status.No, status.FacetTargetSurprised: status.No})))
-	s.Equal(status.ModeAdvantage, rollMode(asked(held, event(status.Attack, facts{status.FacetTargetSurprised: status.Yes}))))
+	yetToAct := status.TargetHoldsFacts(g.AsksHolding(), s.holding(yetToActID))
+	s.Equal(status.ModeAdvantage, rollMode(asked(held, event(status.Attack, facts(yetToAct)))))
+	s.Empty(asked(held, event(status.Attack, facts(status.TargetHoldsFacts(g.AsksHolding(), nil)))), "a target holding neither is a real no")
+	surprised := status.TargetHoldsFacts(g.AsksHolding(), s.holding(surprisedID))
+	s.Equal(status.ModeAdvantage, rollMode(asked(held, event(status.Attack, facts(surprised)))))
+
+	for _, gone := range []string{"target_surprised", "target_yet_to_act", "target_marked"} {
+		_, err := status.Decode("ambusher", []byte(`{"effects":[{"on":["attack"],"when":[{"`+gone+`":["yes"]}],"do":[{"kind":"mode","toward":"advantage"}]}]}`))
+		s.Require().Error(err, gone)
+		s.Contains(err.Error(), `unknown fact "`+gone+`"`)
+	}
 }
 
-// THE NOISE, AS A FINDING (rpg-project#2066, probe a). yet_to_act is given to
-// every creature at every fight's start and gone by the end of round one.
-// The one quiet way to hold a status is bookkeeping ([status.IsBookkeeping]):
-// resolution tells no bookkeeping giving or ending, and a sheet lists none.
-// It is decided by the id's shape alone: a kept record, a group's record, a
-// place's marker. yet_to_act is none of them, so it is told and listed like
-// any other status: one given beat and one ended beat per creature per
-// fight, and a row on every sheet through round one. Making it quiet would
-// mean a fourth bookkeeping shape, which nothing here invents.
-func (s *SurpriseSuite) TestBothAreToldAndListedLikeAnyStatus() {
-	for _, id := range []string{surprisedID, yetToActID} {
-		s.False(status.IsBookkeeping(id), id)
-		rows := status.View(s.holding(id))
-		s.Require().Len(rows, 1, id)
-		s.Equal(id, rows[0].Ref.ID, id)
-	}
+// Catches yet_to_act told again, or surprised gone quiet with it. yet_to_act
+// is given to every creature at every fight's start and gone by the end of
+// round one; it is how the game knows a target has taken no turn, and
+// nothing a creature is under. It declares told: never ([status.ToldNever]),
+// so no sheet lists it and no row says it ([status.Game.Quiet]); surprised
+// is what a creature is under, and is listed like any status.
+func (s *SurpriseSuite) TestYetToActDeclaresItIsNeverToldAndSurprisedIsListed() {
+	s.True(s.game.Quiet(yetToActID))
+	s.True(status.RulebookGame().Quiet(yetToActID))
+	s.Empty(s.game.View(s.holding(yetToActID)))
+	s.False(s.game.Quiet(surprisedID))
+	rows := s.game.View(s.holding(surprisedID))
+	s.Require().Len(rows, 1)
+	s.Equal(surprisedID, rows[0].Ref.ID)
 }

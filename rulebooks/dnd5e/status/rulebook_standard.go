@@ -311,7 +311,10 @@ var standardSurprised = Status{
 
 // standardYetToAct is "has not taken a turn in the combat yet"
 // (rpg-project#2069, the Assassin's advantage): given by a fight's start to
-// every creature in it, read on a target by [FacetTargetYetToAct]. A turn is
+// every creature in it, asked of a target by its id ([TargetHolds]). It is
+// how the game knows a target has taken no turn, and nothing a creature is
+// under, so it declares no player is told of it ([untoldStatuses],
+// [ToldNever]): no sheet lists it and no giving or ending of it is told. A turn is
 // taken at its START, so it ends at its holder's first turn start
 // ([ReasonNextTurn], worded as that first turn) and when its holder is out
 // of the fight ([LeftFight]), so a target in no fight never reads as yet to

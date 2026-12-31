@@ -50,6 +50,12 @@ func documents(words []status.Word) map[string]string {
 			case status.PlaceAgain:
 				out[name] = base(change, rule, string(quoted))
 			case status.PlaceStatus:
+				if w.Word == "told" {
+					// A mark's word: a status no player is told of answers
+					// nothing, so it has no changes.
+					out[name] = `{"name":"Hunted","told":` + string(quoted) + `,"maintenance":[{"ends_on":"rest"}]}`
+					continue
+				}
 				if w.Word == "obscures" {
 					// A place's word: no changes beside it.
 					out[name] = `{"name":"Smoke","obscures":` + string(quoted) + `,"maintenance":[{"ends_on":"run"}]}`
@@ -70,6 +76,10 @@ func documents(words []status.Word) map[string]string {
 		if w.Place == status.PlaceStatus && w.Word == "occupants" {
 			out[string(w.Place)+" "+w.Word] = `{"name":"Burning floor","occupants":{"on":["entered","turn starts"],` +
 				`"damage":{"dice":"2d6","type":"fire"},"save":{"ability":"dexterity","dc":13,"success":"half"}},"maintenance":[{"ends_on":"doused"}]}`
+		}
+		if w.Place == status.PlaceWhen && w.Shape == status.ShapeText {
+			// target_holds: a status's id.
+			out[string(w.Place)+" "+w.Word] = base(`{"advantage":"attacks","when":{"`+w.Word+`":"poisoned"}}`, rule, again)
 		}
 		if w.Place == status.PlaceStatus && w.Word == "when_refused" {
 			out[string(w.Place)+" "+w.Word] = base(change, rule, again+`,"when_refused":"already feasted"`)
@@ -275,7 +285,11 @@ func (s *statusSuite) whenWords(words []status.Word, w status.Word) {
 			if when.Place != status.PlaceWhen {
 				continue
 			}
-			doc := s.withChange(fmt.Sprintf(`{%s,"when":{"%s":%q}}`, v.change, when.Word, when.Values[0].Word))
+			value := "poisoned" // A when word written as text takes a status's id.
+			if len(when.Values) > 0 {
+				value = when.Values[0].Word
+			}
+			doc := s.withChange(fmt.Sprintf(`{%s,"when":{"%s":%q}}`, v.change, when.Word, value))
 			_, err := status.CompileStatus(&status.CompileInput{AllowUnreleased: true, ID: "t", Status: json.RawMessage(doc)})
 			s.Equal(slices.Contains(v.allow, when.Word), err == nil, "%s: when %s", v.change, when.Word)
 		}

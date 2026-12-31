@@ -69,14 +69,8 @@ var factWords = map[effects.Facet]FactWords{
 		yesNoWords("Depends on whether {holder} wears armor", "{holder} wears armor", "{holder} wears no armor")),
 	FacetSeen: twoVoices(yesNoWords("Depends on whether you can see it", "You can see it", "You cannot see it"),
 		yesNoWords("Depends on whether {holder} can see it", "{holder} can see it", "{holder} cannot see it")),
-	FacetTargetMarked: twoVoices(yesNoWords("Depends on whether the target bears your mark", "The target bears your mark", "The target does not bear your mark"),
-		yesNoWords("Depends on whether the target bears {holder}'s mark", "The target bears {holder}'s mark", "The target does not bear {holder}'s mark")),
 	FacetTargetHurt: yesNoWords("Depends on whether the target is hurt",
 		"The target is below its hit point maximum", "The target is at its hit point maximum"),
-	FacetTargetSurprised: yesNoWords("Depends on whether the target is surprised",
-		"The target is surprised", "The target is not surprised"),
-	FacetTargetYetToAct: yesNoWords("Depends on whether the target has taken a turn in this fight",
-		"The target has not taken a turn in this fight yet", "The target has taken a turn in this fight"),
 	FacetSpell: {Unknown: "Depends on which spell is cast", Other: "It is not a spell this works on"},
 	FacetSave: {Unknown: "Depends on whether the save passed", Is: map[effects.Value]string{
 		Passed: "The save passed", Failed: "The save failed"}},
@@ -221,11 +215,7 @@ func WhyInWords(a Answer, holder string) string {
 		}
 		return voiced(words, holder).Other
 	}
-	words, known := factWords[a.Facet]
-	if !known {
-		words = poolWords(a.Facet)
-	}
-	words = voiced(words, holder)
+	words := voiced(factWordsOf(a.Facet), holder)
 	if a.State == effects.Depends {
 		return words.Unknown
 	}
@@ -243,11 +233,7 @@ func WhyInWords(a Answer, holder string) string {
 func metInWords(met effects.Facts, holder string) string {
 	var said []string
 	for _, f := range slices.Sorted(maps.Keys(met)) {
-		words, known := factWords[f]
-		if !known {
-			words = poolWords(f)
-		}
-		words = voiced(words, holder)
+		words := voiced(factWordsOf(f), holder)
 		got := met[f]
 		if is, ok := words.Is[got]; ok {
 			said = append(said, is)

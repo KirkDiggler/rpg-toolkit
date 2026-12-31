@@ -99,7 +99,7 @@ func (s *statusSuite) TestSayUsesOnlyTheTablesLabels() {
 			allowed[strings.ReplaceAll(w.Label, "{value}", v.Label)] = true
 			valueLabel[string(w.Place)+" "+w.Word+"="+v.Word] = v.Label
 		}
-		for _, n := range []string{"1", "2", "-1", textExamples["words"], "kathys-blessing", "drunken-sway", "flames", "already feasted"} {
+		for _, n := range []string{"1", "2", "-1", textExamples["words"], "kathys-blessing", "drunken-sway", "flames", "already feasted", "poisoned"} {
 			allowed[strings.ReplaceAll(w.Label, "{value}", n)] = true
 		}
 		// An object word fills one {word} per word it holds.
