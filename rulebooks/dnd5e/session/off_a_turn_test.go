@@ -47,27 +47,28 @@ func surgeRing(t *testing.T, id string) magicitems.Data {
 	return item
 }
 
-// rowFor is the member's one activate row for a ref.
-func rowFor(t *testing.T, s *surgeScene, ref string) session.Declaration {
+// rowFor is the member's own activate row for a ref and an option (empty
+// for a row that is not an option), found by what names it rather than by
+// how many rows there are.
+func rowFor(t *testing.T, s *surgeScene, ref, option string) session.Declaration {
 	t.Helper()
 	panel, err := s.mgr.Afford(context.Background(), &session.AffordInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
 	require.Equal(t, session.ClockWorld, panel.Clock, "precondition: off a turn")
-	var found []session.Declaration
 	for _, d := range panel.Declarations {
-		if d.Verb == session.VerbActivate && d.Ability != nil && d.Ability.Ref == ref {
-			found = append(found, d)
+		if d.Verb == session.VerbActivate && d.Ability != nil && d.Ability.Ref == ref && d.Ability.Option == option {
+			return d
 		}
 	}
-	require.Len(t, found, 1, "exactly one row for %s", ref)
-	return found[0]
+	t.Fatalf("no row for %s option %q", ref, option)
+	return session.Declaration{}
 }
 
 // requireOnlyInAFight is the shared assertion: the row is there, unavailable
 // for the one reason, and the door refuses it with nothing changed.
-func requireOnlyInAFight(t *testing.T, s *surgeScene, ref string) session.Declaration {
+func requireOnlyInAFight(t *testing.T, s *surgeScene, ref, option string) session.Declaration {
 	t.Helper()
-	row := rowFor(t, s, ref)
+	row := rowFor(t, s, ref, option)
 	require.False(t, row.Available, "off a turn the row is not offered")
 	require.NotNil(t, row.Why)
 	require.Equal(t, session.ShortfallUnavailable, row.Why.Reason)
@@ -91,7 +92,7 @@ func TestARingsRageOffATurnIsOnlyInAFight(t *testing.T) {
 	s := newSurgeScene(t, alice, false)
 	require.Equal(t, 2, itemLeft(s.stored(), "cloak-1"))
 
-	row := requireOnlyInAFight(t, s, refs.Features.Rage().String())
+	row := requireOnlyInAFight(t, s, refs.Features.Rage().String(), "")
 	require.Equal(t, rageCloakRowName, row.Ability.Name)
 	require.Equal(t, &session.AbilityGiver{ItemID: "cloak-1", ItemName: rageCloakName, Grant: "rage"}, row.Ability.Giver)
 	require.Equal(t, 2, itemLeft(s.stored(), "cloak-1"), "the charge is what it was")
@@ -100,14 +101,14 @@ func TestARingsRageOffATurnIsOnlyInAFight(t *testing.T) {
 // Test 2. A barbarian's own Rage, off a turn.
 func TestABarbariansRageOffATurnIsOnlyInAFight(t *testing.T) {
 	s := newSurgeScene(t, ragingBarbarian("alice", 2), false)
-	requireOnlyInAFight(t, s, refs.Features.Rage().String())
+	requireOnlyInAFight(t, s, refs.Features.Rage().String(), "")
 	require.Equal(t, 2, s.stored().Resources[resources.RageCharges].Current, "her rage uses are what they were")
 }
 
 // Test 3. The fighter's own Action Surge, off a turn.
 func TestTheFightersActionSurgeOffATurnIsOnlyInAFight(t *testing.T) {
 	s := newSurgeScene(t, levelTwoFighter(t), false)
-	requireOnlyInAFight(t, s, surgeRef)
+	requireOnlyInAFight(t, s, surgeRef, "")
 	require.Equal(t, 1, s.surgePool().Current, "her use is what it was")
 }
 
@@ -118,7 +119,7 @@ func TestAnItemsActionSurgeOffATurnIsOnlyInAFight(t *testing.T) {
 	})
 	s := newSurgeScene(t, alice, false)
 	require.Equal(t, 1, itemLeft(s.stored(), "cloak-2"))
-	row := requireOnlyInAFight(t, s, surgeRef)
+	row := requireOnlyInAFight(t, s, surgeRef, "")
 	require.NotNil(t, row.Ability.Giver)
 	require.Equal(t, 1, itemLeft(s.stored(), "cloak-2"), "the charge is what it was")
 }
@@ -133,7 +134,7 @@ func TestASpentRingsRageOffATurnStillSaysOnlyInAFight(t *testing.T) {
 	}
 	s := newSurgeScene(t, alice, false)
 	require.Zero(t, itemLeft(s.stored(), "cloak-1"), "precondition: the charge is spent")
-	row := requireOnlyInAFight(t, s, refs.Features.Rage().String())
+	row := requireOnlyInAFight(t, s, refs.Features.Rage().String(), "")
 	require.Equal(t, onlyInAFight, row.Why.Text)
 }
 

@@ -56,6 +56,10 @@ type BaseFacts struct {
 	Ranged *RangedDelivery
 	// Cast states a cast's facts. Nil unless Definition.Cast is set.
 	Cast *CastFacts
+	// Test is a copy of the effect's test: the d20 test the user must win
+	// before the effect lands. Nil when the description has none. Its
+	// player words are [EffectTest.Words].
+	Test *EffectTest
 }
 
 // CastFacts states a cast's own facts. A DC is stated as a number only when its
@@ -168,6 +172,10 @@ func Describe(in *DescribeInput) (*DescribeOutput, error) {
 		for _, pool := range cast.Damage {
 			out.Facts.Damage = append(out.Facts.Damage, plainDamageFact(pool))
 		}
+	}
+	if effect := in.Definition.Effect; effect != nil && effect.Test != nil {
+		test := effect.Test.Clone()
+		out.Facts.Test = &test
 	}
 	return out, nil
 }
