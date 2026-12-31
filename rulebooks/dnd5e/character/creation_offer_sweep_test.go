@@ -42,11 +42,13 @@ import (
 //
 // BY DEFAULT IT SAMPLES, DETERMINISTICALLY. Every combination is
 // enumerated in a fixed order, and one draft in [sweepStride] of each
-// class's is built and answered: the first, then every 61st. No seed and
-// no randomness, so a stranded draft is the same draft on every run, every
-// class runs, and the drafts it takes fall across its subclasses, races,
-// picks and backgrounds. The whole sweep is a flag away and is what a change to an
-// offer or a judge runs before it is pushed:
+// class's is built: the first, then every 151st, each answered one way,
+// the ways in turn ([answersFor]). No seed and no randomness, so a
+// stranded draft is the same draft on every run, every class runs, and the
+// drafts it takes fall across its subclasses, races, picks and
+// backgrounds. The whole sweep, every draft answered every way, is a flag
+// away and is what a change to an offer or a judge runs before it is
+// pushed:
 //
 //	go test ./character -run TestEveryOfferAnsweredFromItselfIsAccepted -sweep.full
 func TestEveryOfferAnsweredFromItselfIsAccepted(t *testing.T) {
@@ -70,12 +72,12 @@ func TestEveryOfferAnsweredFromItselfIsAccepted(t *testing.T) {
 		}
 	})
 	t.Logf("%d answers tried on %d drafts enumerated, %d stranded", swept, enumerated, len(stranded))
+	require.Equal(t, sweepEnumerated, enumerated, enumerationMoved(enumerated))
 	unknown, known := strandedByGap(stranded)
 	require.Empty(t, unknown[:min(len(unknown), 20)], "%d of %d answers leave a step no offer completes", len(unknown), swept)
 	for _, gap := range knownGaps {
 		require.NotZero(t, known[gap.why], "%s no longer strands a draft: take it off knownGaps", gap.why)
 	}
-	require.Equal(t, sweepEnumerated, enumerated, "the sweep enumerates every combination, sampled or not")
 }
 
 // knownGap is a stranding the sweep found that is not yet fixed: the
@@ -123,6 +125,18 @@ func strandedByGap(stranded []string) (unknown []string, known map[string]int) {
 // draft rather than its sample.
 var sweepFull = flag.Bool("sweep.full", false, "answer every creation draft from its offers, not a sample")
 
+// enumerationMoved is what the sweep says when it enumerated got drafts,
+// not [sweepEnumerated]: which way it moved, and what that means.
+func enumerationMoved(got int) string {
+	if got < sweepEnumerated {
+		return fmt.Sprintf("sweepEnumerated is %d and the sweep enumerated %d: it SHRANK, so an enumeration lost drafts "+
+			"as the sweep ran. Look for an offer that trims the rulebook's own question in place; the content did not change.",
+			sweepEnumerated, got)
+	}
+	return fmt.Sprintf("sweepEnumerated is %d and the sweep enumerated %d: it GREW, so content was added "+
+		"(a race, a background, a question's options). Set sweepEnumerated to %d.", sweepEnumerated, got, got)
+}
+
 // sweepEnumerated is how many drafts the sweep enumerates, the sample and
 // the full run alike. Counted, not estimated: an offer that changes the
 // rulebook's own questions shrinks the enumeration as the sweep runs, and
@@ -132,8 +146,11 @@ const sweepEnumerated = 25232
 
 // sweepStride is the sample: one draft in this many of each class's is
 // built. Prime, so it does not fall into step with the thirteen
-// backgrounds or a race's picks.
-const sweepStride = 61
+// backgrounds or a race's picks; sized so the sample stays under the
+// five-second test budget under race in CI, and still finds the
+// background's artisan's tools offered to a Dwarf who picked them (199
+// does not).
+const sweepStride = 151
 
 // answering is how a sweep answers a question from what its offer lists.
 type answering string
@@ -195,24 +212,37 @@ func heldRank(holds map[[2]string]bool, kind shared.ChoiceCategory, id string) i
 	return 1
 }
 
+// answersFor is the ways the built-th draft of a class's is answered: all
+// of [sweepAnswers] when every draft is built, else one, in turn, so the
+// sample spends one answer a draft and still answers every way.
+func answersFor(built, stride int) []answering {
+	if stride == 1 {
+		return sweepAnswers
+	}
+	return sweepAnswers[(built-1)%len(sweepAnswers) : (built-1)%len(sweepAnswers)+1]
+}
+
 // sweepClass is the sweep for one class, one draft in stride: the answers
 // it tried (each draft built once a way, [sweepAnswers]), the drafts it
 // enumerated, and each one stranded, named.
 func sweepClass(class classes.Class, stride int) (swept, seen int, stranded []string) {
 	ctx := context.Background()
+	built := 0
 	for _, subclass := range levelOneSubclasses(class) {
+		reqs := choices.GetClassRequirementsWithSubclass(class, 1, subclass)
 		for _, race := range sortedRaces() {
 			parent, subrace := race, races.Race("")
 			if race.IsSubrace() {
 				parent, subrace = race.ParentRace(), race
 			}
 			for _, background := range sortedBackgrounds() {
-				for _, picks := range racePicks(parent, subrace, relevantTo(class, subclass, parent, subrace, background)) {
+				for _, picks := range racePicks(parent, subrace, relevantTo(class, subclass, reqs, parent, subrace, background)) {
 					seen++
 					if (seen-1)%stride != 0 {
 						continue
 					}
-					for _, a := range sweepAnswers {
+					built++
+					for _, a := range answersFor(built, stride) {
 						swept++
 						if why := answeredFromOffers(ctx, a, parent, subrace, picks, background, class, subclass); why != "" {
 							stranded = append(stranded, fmt.Sprintf("%s %s/%s %s/%s %v %s: %s", a, class, subclass, parent, subrace, picks, background, why))
@@ -291,13 +321,12 @@ type relevant struct {
 	languages map[languages.Language]bool
 }
 
-// relevantTo is what a race pick can meet beside class, subclass and
-// background ([relevant]).
-func relevantTo(class classes.Class, subclass classes.Subclass, race races.Race, subrace races.Subrace,
-	background backgrounds.Background,
+// relevantTo is what a race pick can meet beside class, subclass (whose
+// level-1 questions are reqs) and background ([relevant]).
+func relevantTo(class classes.Class, subclass classes.Subclass, reqs *choices.Requirements, race races.Race,
+	subrace races.Subrace, background backgrounds.Background,
 ) relevant {
 	out := relevant{skills: map[skills.Skill]bool{}, languages: map[languages.Language]bool{}}
-	reqs := choices.GetClassRequirementsWithSubclass(class, 1, subclass)
 	for _, req := range append([]*choices.SkillRequirement{reqs.Skills}, reqs.AdditionalSkills...) {
 		if req != nil {
 			for _, sk := range skillOptions(req) {

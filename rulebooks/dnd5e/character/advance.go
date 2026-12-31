@@ -644,7 +644,8 @@ func offerHeld(reqs *choices.Requirements, held heldNow) {
 }
 
 // offerToolEquipment is equipment with each question whose pick is a tool
-// proficiency ([toolGivingEquipment]) offered as a tool question is
+// proficiency (choices.EquipmentRequirement.GivesToolProficiency) offered
+// as a tool question is
 // ([offerHeld]): a tool already held (granted, or picked by an earlier
 // step) is left out of its list, for the judge refuses it
 // ([Draft.duplicate]), and its label says why and which of its tools a
@@ -656,7 +657,7 @@ func offerToolEquipment(equipment []*choices.EquipmentRequirement, held heldNow)
 	has := func(id shared.EquipmentID) bool { return held.tool(string(id)) }
 	var out []*choices.EquipmentRequirement
 	for i, eq := range equipment {
-		if !slices.Contains(toolGivingEquipment, eq.ID) {
+		if !eq.GivesToolProficiency {
 			continue
 		}
 		var ids []shared.EquipmentID

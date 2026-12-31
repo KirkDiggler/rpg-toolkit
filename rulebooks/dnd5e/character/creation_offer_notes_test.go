@@ -137,6 +137,7 @@ func (s *CreationOfferNotesSuite) TestTheTrimChangesNoQuestionItWasHanded() {
 	tool := &choices.ToolRequirement{ID: "t", Count: 1, Options: []string{"bagpipes", "drum"}, Label: "Choose a tool"}
 	lang := &choices.LanguageRequirement{ID: "l", Count: 1, Options: []languages.Language{languages.Elvish, languages.Dwarvish}, Label: "Choose a language"}
 	instrument := &choices.EquipmentRequirement{ID: choices.EntertainerInstrument, Choose: 1, Label: "Choose your musical instrument",
+		GivesToolProficiency: true,
 		Options: []choices.EquipmentOption{{ID: "instrument", CategoryChoices: []choices.EquipmentCategoryChoice{{
 			Choose: 1, Options: []choices.EquipmentItem{{ID: "bagpipes"}, {ID: "drum"}, {ID: "lute"}},
 		}}}}}

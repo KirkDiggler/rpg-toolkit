@@ -1210,20 +1210,20 @@ func (d *Draft) compileProficiencies(
 	// character (rpg-toolkit#1555).
 	toolProfs = append(toolProfs, gainOf(nil, d.choices).tools...)
 
-	// Entertainer/Folk Hero/Guild Artisan's tool proficiency is derived
-	// from their equipment choice rather than asked as a second choice
-	// (see choices.GetBackgroundRequirements' doc comment for why) — the
-	// selected instrument/tool ID and its matching proficiency constant
-	// are the identical string.
+	// A background equipment question whose pick is also a tool
+	// proficiency (the Entertainer's instrument, the Folk Hero's and the
+	// Guild Artisan's tools; choices.EquipmentRequirement.GivesToolProficiency)
+	// gives it here rather than asking a second question (see
+	// choices.GetBackgroundRequirements' doc comment for why) — the selected
+	// instrument/tool ID and its matching proficiency constant are the
+	// identical string.
 	for _, choice := range d.choices {
-		if choice.Category != shared.ChoiceEquipment || choice.Source != shared.SourceBackground {
+		if choice.Category != shared.ChoiceEquipment || choice.Source != shared.SourceBackground ||
+			!givesToolProficiency(d.background, choice.ChoiceID) {
 			continue
 		}
-		switch choice.ChoiceID {
-		case choices.EntertainerInstrument, choices.FolkHeroArtisanTools, choices.GuildArtisanTools:
-			for _, id := range choice.EquipmentSelection {
-				toolProfs = append(toolProfs, proficiencies.Tool(id))
-			}
+		for _, id := range choice.EquipmentSelection {
+			toolProfs = append(toolProfs, proficiencies.Tool(id))
 		}
 	}
 
