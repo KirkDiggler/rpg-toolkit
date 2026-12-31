@@ -308,10 +308,16 @@ out, err := char.Advance(ctx, &character.AdvanceInput{
 ```
 
 What a subclass brings comes only from its rows, `classes.GetSubclassGrants`.
-`NextLevelRequirements` and `Advance` offer only the subclasses that have rows
-(`classes.SubclassHasGrants`); a subclass without rows is refused as not an
-option, and a level none of whose subclasses has rows is refused as a choice
-advancement cannot apply (a wizard's Arcane Tradition at 2). The chosen
+The subclass choice offers only the subclasses that play
+(`choices.SubclassPlays`, rpg-project#2062): a row at the level that asks, or,
+for a choice made at creation, the subclass's creation modifications. Every
+reader of a class's requirements (creation, `NextLevelRequirements`,
+`Advance`) gets the same narrowed choice. A held-back subclass is refused as
+"… is not available yet". A class none of whose subclasses plays (bard, druid,
+rogue, wizard today) is not asked: its level is taken, and the requirement
+(`SubclassRequirement.NotAvailable`) and the sheet
+(`Character.SubclassNotAvailable`) say "Choosing your Arcane Tradition is not
+available yet." Nothing is owed later. The chosen
 subclass is saved as `Data.SubclassID`, and each status its rows give records
 the subclass as what it came from: a Champion's `improved_critical` is saved
 with `"from": "ref:dnd5e:subclasses:champion"`. `StatusesAtLevel` gives the
