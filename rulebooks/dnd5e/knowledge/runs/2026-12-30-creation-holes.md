@@ -1,6 +1,6 @@
-# Run — 2026-12-30 — classes to level 3 s54: a subrace of another race, an answer of nothing
+# Run — 2026-12-30 — classes to level 3 s54: a subrace of another race, an answer of nothing, the class-step refusals
 
-Slice [rpg-project#2038](https://github.com/KirkDiggler/rpg-project/issues/2038) of story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949). Base: `rpg-toolkit` `main` at [`c5050326f`](https://github.com/KirkDiggler/rpg-toolkit/commit/c5050326f).
+Slices [rpg-project#2038](https://github.com/KirkDiggler/rpg-project/issues/2038) and [rpg-project#2042](https://github.com/KirkDiggler/rpg-project/issues/2042) (the class-step refusals, folded in as a second commit) of story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949). Base: `rpg-toolkit` `main` at [`c5050326f`](https://github.com/KirkDiggler/rpg-toolkit/commit/c5050326f).
 
 ## Shipped
 
