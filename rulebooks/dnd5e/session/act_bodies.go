@@ -234,6 +234,42 @@ type ActivateAct struct {
 	Results []ActivationResult
 	// Saves are the saves the activation forced (saved).
 	Saves []SaveResult
+	// Check is the check the activation made (checked), nil when it made
+	// none or its recipient was not told it. Who is told a check is the
+	// encounter's ruling ([encounter.CheckAudience]); the fold derives none.
+	Check *ActivationCheck
+}
+
+// ActivationCheck is a check an activation made, as its recipient was told it
+// (checked, rpg-project#2028): the roll and the rulebook's rulings, recorded as
+// given and never recomputed.
+type ActivationCheck struct {
+	// By is who rolled (checked `checker`).
+	By Party
+	// Skill is the rulebook's word for what was checked (checked `skill`).
+	Skill string
+	// Roll is the check (checked `roll`, `total`, `calculation`). Against
+	// and Beaten are the DC and the pass when the check stood against one
+	// DC (checked `dc`, `passed`); nil against watchers, whose numbers are
+	// each verdict's own.
+	Roll *Roll
+	// Verdicts are the check against each watcher the recipient was told
+	// of (checked `verdicts`), in the rulebook's order. A watcher the
+	// checker cannot see is not told, so is not here.
+	Verdicts []CheckVerdict
+	// Passed is the rulebook's ruling on the check as a whole (checked
+	// `passed`).
+	Passed bool
+}
+
+// CheckVerdict is a check against one watcher (a checked `verdicts` entry).
+type CheckVerdict struct {
+	// Watcher is the watcher the check was against (`watcher`).
+	Watcher Party
+	// DC is the number the watcher set (`dc`).
+	DC int
+	// Beaten is the rulebook's ruling that the checker beat it (`beaten`).
+	Beaten bool
 }
 
 // DeathSaveAct is one death save (death_save `death_save`).

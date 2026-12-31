@@ -87,7 +87,7 @@ var recordOnly = map[string]bool{
 func familyOf(beat string) (Family, bool) {
 	switch beat {
 	case encounter.BeatMoved, encounter.BeatCast, encounter.BeatCastMissed, encounter.BeatCastWarded,
-		encounter.BeatSaved, encounter.BeatActivated, encounter.BeatActivationResult,
+		encounter.BeatSaved, encounter.BeatActivated, encounter.BeatChecked, encounter.BeatActivationResult,
 		string(encounter.OutcomeDeathSave), encounter.BeatLooted,
 		encounter.BeatHeld, encounter.BeatDropped, encounter.BeatDoor, encounter.BeatEquipmentChanged,
 		encounter.BeatStayed, encounter.BeatSnuck, encounter.BeatRested, encounter.BeatBarred,
@@ -162,6 +162,8 @@ func decodePieces(recipient, tag, beat string, payload []byte) ([]piece, error) 
 		return savedPiece(payload)
 	case encounter.BeatActivated:
 		return activatedPiece(payload)
+	case encounter.BeatChecked:
+		return checkedPiece(payload)
 	case encounter.BeatActivationResult:
 		return activationResultPiece(payload)
 	case encounter.BeatSpeech:
@@ -721,6 +723,56 @@ func activatedPiece(payload []byte) ([]piece, error) {
 	return one(piece{family: FamilyAct, body: act, opens: true, continues: func(prior ActBody) ActBody {
 		return restartSameActivation(prior, act)
 	}})
+}
+
+// checkedPiece is a check an activation made (rpg-project#2028), folded into
+// the checker's open activation, or the checker's activation of its own when
+// none is open. It is told exactly as the encounter told it: the audience the
+// beat stated (the checker alone, or the table) decided who holds this entry,
+// and the verdicts are the ones the checker was allowed to read. Nothing here
+// derives an audience, a verdict or a pass.
+func checkedPiece(payload []byte) ([]piece, error) {
+	var p struct {
+		Checker     string          `json:"checker"`
+		Skill       string          `json:"skill"`
+		Roll        int             `json:"roll"`
+		Total       int             `json:"total"`
+		Calculation json.RawMessage `json:"calculation"`
+		DC          int             `json:"dc"`
+		Verdicts    []struct {
+			Watcher string `json:"watcher"`
+			DC      int    `json:"dc"`
+			Beaten  bool   `json:"beaten"`
+		} `json:"verdicts"`
+		Passed bool `json:"passed"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	var against *int
+	if p.DC != 0 {
+		against = intp(p.DC)
+	}
+	roll, err := rollOf(p.Calculation, facesOf(p.Roll), p.Total, against, boolp(p.Passed))
+	if err != nil {
+		return nil, err
+	}
+	check := &ActivationCheck{By: member(p.Checker), Skill: p.Skill, Roll: roll, Passed: p.Passed}
+	for _, v := range p.Verdicts {
+		check.Verdicts = append(check.Verdicts, CheckVerdict{Watcher: member(v.Watcher), DC: v.DC, Beaten: v.Beaten})
+	}
+	alone := ActivateAct{By: check.By, Check: check}
+	return one(piece{
+		family: FamilyAct, body: alone, opens: true,
+		absorb: func(open ActBody) (ActBody, bool) {
+			a, ok := open.(ActivateAct)
+			if !ok || a.By != check.By {
+				return nil, false
+			}
+			a.Check = check
+			return a, true
+		},
+	})
 }
 
 // restartSameActivation carries the previous activation's header into a
