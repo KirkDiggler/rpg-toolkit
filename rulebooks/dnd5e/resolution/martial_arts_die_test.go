@@ -488,7 +488,7 @@ func (s *MartialArtsDieTestSuite) TestMartialArtsWithNoMonkLevelCostsTheAttackNo
 
 // martialArtsStep is Martial Arts' answer to a weapon, in words
 // ([status.SayDo]): what a refused row names it doing.
-const martialArtsStep = "may use dex, a damage die or the weapon's own, whichever is higher"
+const martialArtsStep = "may use Dexterity, a damage die or the weapon's own, whichever is higher"
 
 // strikeRefused is the error a strike with definition is refused with,
 // before any die: it must be [status.ErrNoNumber].
