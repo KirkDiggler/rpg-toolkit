@@ -194,6 +194,19 @@ func (s *RolesSuite) TestEveryRulebookStatusAnswersFromItsHoles() {
 	s.NotZero(reading, "some rulebook status reads its link")
 }
 
+// Door: Game.ReadsLink. A status whose text cannot be read is refused, not
+// answered false: a game holds such text (Check names it), and a reader that
+// took false would give it with no link.
+func (s *RolesSuite) TestReadsLinkOfTextThatCannotBeReadIsRefused() {
+	g, err := NewGame(&GameInput{})
+	s.Require().NoError(err)
+	g, err = g.WithShapes(map[string]json.RawMessage{"broken": json.RawMessage(`{"again": `)})
+	s.Require().NoError(err, "a game holds text it cannot read; Check names it")
+	_, err = g.ReadsLink("broken")
+	s.Require().Error(err)
+	s.Contains(err.Error(), "broken: decode status")
+}
+
 // Door: Game.ReadsLink. A status the game does not have is refused as a
 // giving of it is.
 func (s *RolesSuite) TestReadsLinkOfAStatusTheGameLacksIsRefused() {
