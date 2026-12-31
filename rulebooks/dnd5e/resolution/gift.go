@@ -6,7 +6,6 @@ package resolution
 import (
 	"context"
 	"fmt"
-	"maps"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -87,22 +86,13 @@ func (m *giftMachine) Start(_ context.Context, cast *Participants) (Step, error)
 	}, nil
 }
 
-// validateOnlyItsPrice refuses a payment that is not exactly the price the
-// description states. The gift IS the cost, so a call that carried no cost, a
-// cost that charges nothing, another payer's, a different gift (other slots
-// given, or other capacity banked) or a different charge (another slot, no
-// pool, more of one) would report a gift that was never given, or given at a
-// price the rules did not set, since the words are the description's. It
+// validateOnlyItsPrice refuses what a gift alone requires of its payment.
+// The gift IS the cost, so a call that carried no cost, a malformed one, a
+// cost that charges nothing, or another payer's would report a gift that was
+// never given. Whether the payment is the description's price is asked after
+// it, for every described machine alike ([Input.validateDescribedPrice]). It
 // runs in Validate, before the world is loaded and before anything is
 // charged, because Start never sees the cost.
-//
-// The door below has no description: [combat.Pay] charges whatever profile
-// it is handed, and [combat.SpendProfile.Validate] says only whether a
-// profile is well formed. So the cost's own check ([Cost.validate]) is asked
-// first, and a malformed payment (an entry at 0) is refused in its words;
-// the comparison with the description is this machine's, the one place that
-// holds the description, and its refusal names the part that differs
-// ([priceDiffers]).
 func (in *Input) validateOnlyItsPrice() error {
 	m, ok := in.Machine.(*giftMachine)
 	if !ok {
@@ -121,43 +111,10 @@ func (in *Input) validateOnlyItsPrice() error {
 		return fmt.Errorf("%w: %s is paid by the one who uses it: %q uses it, %q was named to pay",
 			ErrBadAction, m.ref, m.actorID, in.Cost.PayerID)
 	}
-	paid := in.Cost.Profile
-	if !maps.Equal(paid.GrantSlots, m.price.GrantSlots) || !maps.Equal(paid.Grants, m.price.Grants) {
-		return fmt.Errorf("%w: %s gives %s and its payment gives %s", ErrBadAction, m.ref,
-			givenOrNothing(m.words), givenOrNothing(combat.GrantedWords(paid)))
-	}
-	if differs := priceDiffers(m.price, paid); differs != "" {
-		return fmt.Errorf("%w: %s %s", ErrBadAction, m.ref, differs)
-	}
 	return nil
 }
 
-// priceDiffers says how paid charges other than price: the first of its
-// slots, capacity, pools and requirements that differ, as "charges <part>
-// <price's> and its payment charges <part> <paid's>". Empty when they all
-// agree. With the gifts, compared before it ([Input.validateOnlyItsPrice]),
-// these are every part a [combat.SpendProfile] has.
-func priceDiffers(price, paid *combat.SpendProfile) string {
-	say := func(part string, want, got any) string {
-		return fmt.Sprintf("charges %s %v and its payment charges %s %v", part, want, part, got)
-	}
-	switch {
-	case !maps.Equal(price.Slots, paid.Slots):
-		return say("slots", price.Slots, paid.Slots)
-	case !maps.Equal(price.Capacity, paid.Capacity):
-		return say("capacity", price.Capacity, paid.Capacity)
-	case !maps.Equal(price.Pools, paid.Pools):
-		return say("pools", price.Pools, paid.Pools)
-	case !maps.Equal(price.Requires, paid.Requires):
-		return say("requirements", price.Requires, paid.Requires)
-	}
-	return ""
-}
-
-// givenOrNothing words an empty gift as "nothing" so a refusal reads.
-func givenOrNothing(words string) string {
-	if words == "" {
-		return "nothing"
-	}
-	return words
+// describedPrice is the price a gift is held to: its description's cost.
+func (m *giftMachine) describedPrice() (string, *combat.SpendProfile, bool) {
+	return m.ref, m.price, true
 }

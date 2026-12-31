@@ -221,6 +221,9 @@ func (in *Input) Validate() error {
 	if err := in.validateOnlyItsPrice(); err != nil {
 		return err
 	}
+	if err := in.validateDescribedPrice(); err != nil {
+		return err
+	}
 
 	// CAPABILITIES ARE SUPPLIED, NEVER DEFAULTED. The encounter owns the one
 	// presence check and its sentinels; the sentinel is wrapped with %w so

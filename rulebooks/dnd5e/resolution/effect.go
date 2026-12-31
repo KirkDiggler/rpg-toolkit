@@ -9,6 +9,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -72,6 +73,10 @@ type effectMachine struct {
 	// statusLink is [ActionInput.StatusApplicationID], the link the
 	// statuses path gives the effect's status under (effect_give_status.go).
 	statusLink string
+	// priced is true when this machine was built from its description by
+	// NewAction, so its payment is held to the description's price
+	// ([Input.validateDescribedPrice]).
+	priced bool
 	// chooser is [ActionInput.Chooser], the courier's for the effect.
 	chooser StatusChooser
 	// roller is [ActionInput.Roller], the courier's dice for the effect.
@@ -137,7 +142,7 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		return nil, err
 	}
 
-	return &effectMachine{delivery: delivery, definition: &definition, actorID: actorID, due: due,
+	return &effectMachine{delivery: delivery, definition: &definition, actorID: actorID, due: due, priced: true,
 		statusLink: in.StatusApplicationID, chooser: in.Chooser, roller: in.Roller, from: effectFrom(in.From, definition.Ref)}, nil
 }
 
@@ -171,4 +176,10 @@ func effectFrom(from *core.Ref, own core.Ref) status.Origin {
 		return status.OriginOfRef(from)
 	}
 	return status.OriginOfRef(&own)
+}
+
+// describedPrice is the price an ability with an effect is held to: its
+// description's cost, when NewAction built it.
+func (m *effectMachine) describedPrice() (string, *combat.SpendProfile, bool) {
+	return m.definition.Ref.String(), m.definition.Cost, m.priced
 }
