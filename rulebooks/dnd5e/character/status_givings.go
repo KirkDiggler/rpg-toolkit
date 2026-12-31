@@ -9,7 +9,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
@@ -111,17 +110,10 @@ func withoutHeld(held, more []status.Data) []status.Data {
 	return out
 }
 
-// clericUses is how many uses a cleric's Warding Flare or Wrath of the Storm
-// holds: the Wisdom modifier, at least one — the number the sheet's own pool
-// is sized by today.
-func clericUses(scores shared.AbilityScores) int {
-	return max(1, scores.Modifier(abilities.WIS))
-}
-
 // StatusesAtLevelInput names a character by what decides the statuses it
 // holds: its class, its level in that class, its subclass (a cleric's domain
 // gives its reaction), its fighting style if it chose one, and its final
-// ability scores (a domain reaction's uses are sized by Wisdom).
+// ability scores.
 type StatusesAtLevelInput struct {
 	// Class is the character's class. Required.
 	Class classes.Class
@@ -136,7 +128,9 @@ type StatusesAtLevelInput struct {
 	// class level whose requirement row asks for a style: a fighter's 1, a
 	// paladin's 2.
 	FightingStyle *fightingstyles.FightingStyle
-	// Scores are its final ability scores.
+	// Scores are its final ability scores. No status given here reads them:
+	// a domain reaction's uses, which they sized, are a pool the domain's
+	// row brings the sheet (classes.GetPoolsForClassAndSubclass).
 	Scores shared.AbilityScores
 	// Race and Subrace are its race and subrace, or empty: the senses
 	// their traits list ([races.Trait.Feet]) are statuses it is born
@@ -156,7 +150,7 @@ type StatusesAtLevelOutput struct {
 // scores holds at in.Level, made the way the rules make it: what creation
 // gives at level 1 (its class's level-1 grant statuses, the chosen fighting
 // style's status when the class asks for its style at level 1, a Light or
-// Tempest cleric's reaction with its uses, and what every combatant holds,
+// Tempest cleric's reaction, and what every combatant holds,
 // [status.FreeReactions]), then what each level from 2 up gives
 // ([Character.Advance]'s statuses: its class's grants, then the chosen
 // fighting style's status at the level the class's requirements ask for it,
@@ -223,7 +217,8 @@ func StatusesAtLevel(in *StatusesAtLevelInput) (*StatusesAtLevelOutput, error) {
 // bornHolding is what a new character holds at level 1: its class's level-1
 // grant statuses, the status of its chosen fighting style when its class asks
 // for the style at level 1 ([fightingStyleGiving]), its domain's
-// reaction with its uses, the senses its race lists, and what every
+// reaction (given with nothing: its uses are the sheet's pool, which the
+// domain's row brings), the senses its race lists, and what every
 // combatant holds. Each records what
 // it came from ([status.FromHole]): a grant's and a fighting style's, the
 // class (a style has no ref of its own; the class is what offers it); a
@@ -250,12 +245,12 @@ func bornHolding(in *StatusesAtLevelInput) ([]status.Data, error) {
 		switch in.Subclass {
 		case classes.LightDomain:
 			givings = append(givings, givenFrom(classes.StatusRef{
-				ID: refs.Features.WardingFlare().ID, With: map[string]any{status.NumberUses: clericUses(in.Scores)},
+				ID: refs.Features.WardingFlare().ID,
 			}, refs.Features.WardingFlare()))
 		case classes.TempestDomain:
 			// No save DC: Wrath reads its holder's own from the event.
 			givings = append(givings, givenFrom(classes.StatusRef{
-				ID: refs.Features.WrathOfTheStorm().ID, With: map[string]any{status.NumberUses: clericUses(in.Scores)},
+				ID: refs.Features.WrathOfTheStorm().ID,
 			}, refs.Features.WrathOfTheStorm()))
 		}
 	}

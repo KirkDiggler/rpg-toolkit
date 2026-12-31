@@ -5,35 +5,17 @@ package status
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
-	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 )
 
-// clericUses is a cleric feature's uses, sized by the number "uses" given
-// with the status ([NumberUses]; [Game.Give] fills max and start from it)
-// and refilled by a long rest.
-//
-// This pool is the uses' one home. The old sheet kept them as its own
-// resources (character/draft.go, resources WardingFlare and
-// WrathOfTheStorm with ResetLongRest, sized by the Wisdom modifier, at
-// least 1). The character is given the status with that size at creation
-// and no sheet resource; the feature's sheet row reads this pool
-// ([Game.UsesOf]).
-func clericUses() pools.Pool { return pools.Pool{"uses": {From: NumberUses}} }
-
-// clericRefill is the effect that refills a feature's uses on a long rest.
-func clericRefill() Effect {
-	return Effect{
-		Name: "refilled", On: []effects.Subject{LongRest},
-		Change: pools.Change{Fill: map[string]pools.Amount{"uses": {All: true}}},
-	}
-}
-
 // clericCost is what each offer of these features costs on a yes: the
-// turn's reaction and one of the feature's own uses. The uses never end the
-// feature (they are not EndsWhenEmpty), so the offer may cost them; a
-// holder with no reaction or no use left cannot pay and is not asked.
-func clericCost(id string) effects.Cost {
-	return effects.Cost{TurnCost: {CostReaction: 1}, id: {"uses": 1}}
+// turn's reaction and one use of the pool called key on the payer's sheet
+// ([PoolCost]). The uses are that pool, which the cleric's domain row
+// brings (classes.GetPoolsForClassAndSubclass), sized by the Wisdom
+// modifier, at least 1, and filled by a long rest; the status holds no
+// count. A holder with no reaction or no use left cannot pay and is not
+// asked.
+func clericCost(key string) effects.Cost {
+	return effects.Cost{TurnCost: {CostReaction: 1}, PoolCost: {key: 1}}
 }
 
 // clericLands is wrath of the storm's 2d8 of kind to the saver on the
@@ -49,7 +31,7 @@ func clericLands(name string, forWhat effects.Value, kind effects.Value, save ef
 
 // clericWardingFlare is the Light Domain's Warding Flare on the cleric:
 // when a creature the cleric can see attacks it, before the roll, the
-// cleric is offered its reaction and a use to give that attack
+// cleric is offered its reaction and a use of its warding_flare pool to give that attack
 // disadvantage (features/warding_flare.go onAttack). The offer hears
 // [AttackProceeds], before the d20 and after any ward's save on [Attacked],
 // so the cleric is never asked to spend a reaction on an attack a ward has
@@ -57,7 +39,7 @@ func clericLands(name string, forWhat effects.Value, kind effects.Value, save ef
 // attacker's pending roll; offering applies nothing and spends nothing.
 //
 // Again is Ignore: the old feature refused to attach twice (Apply: "already
-// attached"), and giving it again must not refill the uses.
+// attached"). The status holds no count: its uses are the sheet's pool.
 //
 // "A creature within 30 feet" is FacetWithin30ft, which the courier
 // supplies on AttackProceeds; a missing one answers Depends and offers nothing.
@@ -69,11 +51,10 @@ func clericLands(name string, forWhat effects.Value, kind effects.Value, save ef
 //   - a known sight: a missing FacetSeen answers Depends and offers
 //     nothing, as the old unknown sight did.
 var clericWardingFlare = Status{
-	Name:      "warding_flare",
-	Title:     "Warding Flare",
-	Detail:    "As a reaction, spend a use to impose disadvantage on an attack roll against you from a creature you can see within 30 feet.",
-	Again:     effects.Ignore,
-	Resources: clericUses(),
+	Name:   "warding_flare",
+	Title:  "Warding Flare",
+	Detail: "As a reaction, spend a use to impose disadvantage on an attack roll against you from a creature you can see within 30 feet.",
+	Again:  effects.Ignore,
 	Effects: []Effect{
 		{
 			Name: "flare", On: []effects.Subject{AttackProceeds},
@@ -87,13 +68,12 @@ var clericWardingFlare = Status{
 			When: []effects.When{{FacetFor: {"warding flare"}, FacetChoice: {Yes}}},
 			Do:   []Do{Mode{Toward: ModeDisadvantage}},
 		},
-		clericRefill(),
 	},
 }
 
 // clericWrathOfTheStorm is the Tempest Domain's Wrath of the Storm on the
 // cleric: when a creature the cleric can see within 5 feet hits it, the
-// cleric is offered its reaction and a use to strike back with lightning or
+// cleric is offered its reaction and a use of its wrath_of_the_storm pool to strike back with lightning or
 // thunder; the attacker makes a Dexterity save against the cleric's DC
 // (features/wrath_of_the_storm.go onHit). It hears [Hurt] from a blow
 // delivered by an attack roll (FacetBy ByAttackRoll): after the blow has
@@ -120,11 +100,10 @@ var clericWardingFlare = Status{
 // As for Warding Flare, the holder not down, able to react and not
 // incapacitated is the courier's pricing of the reaction.
 var clericWrathOfTheStorm = Status{
-	Name:      "wrath_of_the_storm",
-	Title:     "Wrath of the Storm",
-	Detail:    "As a reaction when a creature you can see within 5 feet hits you, spend a use to deal 2d8 lightning or thunder damage to it. It makes a Dexterity saving throw and takes half damage on a success.",
-	Again:     effects.Ignore,
-	Resources: clericUses(),
+	Name:   "wrath_of_the_storm",
+	Title:  "Wrath of the Storm",
+	Detail: "As a reaction when a creature you can see within 5 feet hits you, spend a use to deal 2d8 lightning or thunder damage to it. It makes a Dexterity saving throw and takes half damage on a success.",
+	Again:  effects.Ignore,
 	Effects: []Effect{
 		{
 			Name: "storm", On: []effects.Subject{Hurt},
@@ -152,7 +131,6 @@ var clericWrathOfTheStorm = Status{
 		clericLands("lightning halved", "wrath of the storm: lightning", Lightning, Passed),
 		clericLands("thunder lands", "wrath of the storm: thunder", Thunder, Failed),
 		clericLands("thunder halved", "wrath of the storm: thunder", Thunder, Passed),
-		clericRefill(),
 	},
 }
 
@@ -160,8 +138,9 @@ var clericWrathOfTheStorm = Status{
 // Warding Flare and Wrath of the Storm, each named by the bare id of its
 // old feature's ref. They were features on the strike's chains; they are
 // statuses so one roll is never two systems (courier plan, decision Q1).
-// The feature keeps granting them (giving the status with "uses"); the
-// uses live only in the status, and Wrath's DC comes from the event.
+// The character is given them at creation with nothing but what it came
+// from; the uses are a pool on the sheet each offer's cost names
+// ([PoolCost]), and Wrath's DC comes from the event.
 func clericStatuses() []Status {
 	return []Status{clericWardingFlare, clericWrathOfTheStorm}
 }

@@ -11,10 +11,11 @@ import (
 // These are read with Character.ResourceStatus and spent with
 // Character.UseResource.
 const (
-	// WardingFlare and WrathOfTheStorm key the sheet rows of a cleric
-	// domain's reaction uses. No sheet resource carries them: the uses are
-	// the held status's own pool (status.Game.UsesOf), and the feature
-	// reports its row from there.
+	// WardingFlare and WrathOfTheStorm key a cleric domain's reaction
+	// uses: a sheet pool the Light or Tempest domain's row brings, sized by
+	// the Wisdom modifier (at least 1) and filled by a long rest. The
+	// status's offer costs one of it (status.PoolCost), and the feature
+	// reports its row from the sheet's pool.
 	WardingFlare    coreResources.ResourceKey = "warding_flare"
 	WrathOfTheStorm coreResources.ResourceKey = "wrath_of_the_storm"
 

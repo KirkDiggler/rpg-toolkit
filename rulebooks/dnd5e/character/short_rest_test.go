@@ -237,9 +237,9 @@ func secondWindUses(t *testing.T, char *Character) int {
 }
 
 // Two hit dice for a level-2 fighter with CON +2 heal both rolls plus 4 and
-// spend exactly two; the short-rest resource refills and the long-rest one
-// does not.
-func TestShortRestSpendsHitDiceAndRefillsByResetKind(t *testing.T) {
+// spend exactly two; the pool with a short-rest line fills and the pool
+// whose only line is on the long rest does not.
+func TestShortRestSpendsHitDiceAndFillsOnlyPoolsWithAShortRestLine(t *testing.T) {
 	ctx := context.Background()
 	char := restFighter(t)
 	roller := &mockHitDiceRoller{rolls: []int{3, 8}}
@@ -253,8 +253,8 @@ func TestShortRestSpendsHitDiceAndRefillsByResetKind(t *testing.T) {
 	require.Equal(t, 15, out.Healed, "all of it lands")
 	require.Equal(t, 18, char.GetHitPoints(), "3 + 15")
 	require.Equal(t, 0, heldPool(char, resources.HitDice).Have, "exactly two dice spent")
-	require.Equal(t, 1, secondWindUses(t, char), "Second Wind resets on a short rest")
-	require.Equal(t, 0, heldPool(char, resources.RageCharges).Have, "Rage resets on a long rest only")
+	require.Equal(t, 1, secondWindUses(t, char), "Second Wind has a short-rest line: the short rest fills it")
+	require.Equal(t, 0, heldPool(char, resources.RageCharges).Have, "Rage's only line is on the long rest: the short rest leaves it")
 	require.True(t, char.IsDirty())
 }
 

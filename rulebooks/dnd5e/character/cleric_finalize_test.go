@@ -82,25 +82,19 @@ func (s *ClericFinalizeSuite) TestTempestWrathUsesFinalWisdomAndPersists() {
 }
 
 // assertOneCount is a cleric domain reaction's uses kept in one place: the
-// status it holds, sized by final Wisdom (3), with no sheet resource beside
-// it. A use spent from the status's pool (as the courier spends it) is what
-// the sheet's row shows, and it persists through a save and a load. The
-// status's own long-rest fill refills it (rulebook_cleric_port_test.go);
-// the sheet's long rest does not touch it.
+// pool the domain's row brings the sheet, sized by final Wisdom (3), with
+// no count in the status it holds. A use spent from the sheet's pool (as
+// the courier pays a pool cost) is what the sheet's row shows, and it
+// persists through a save and a load.
 func (s *ClericFinalizeSuite) assertOneCount(char *Character, id string, key coreResources.ResourceKey, name string) {
-	_, onSheet := char.resources[string(key)]
-	s.False(onSheet, "no sheet resource duplicates the status's uses")
 	held := char.Statuses()
 	at := slices.IndexFunc(held, func(d status.Data) bool { return d.ID == id })
 	s.Require().GreaterOrEqual(at, 0, "the cleric holds %s", id)
-	left, most, holds, err := status.RulebookGame().UsesOf(held, id)
-	s.Require().NoError(err)
-	s.Require().True(holds)
-	s.Equal(3, most, "uses final Wisdom including ancestry")
-	s.Equal(3, left)
+	s.Empty(held[at].Have, "the status holds no count beside the sheet's pool")
+	s.Equal(3, heldPool(char, key).Max, "uses final Wisdom including ancestry")
+	s.Equal(3, heldPool(char, key).Have)
 
-	held[at].Have = map[string]int{status.NumberUses: 2}
-	char.SetStatuses(held)
+	s.Require().NoError(char.UseResource(key, 1))
 	data := mustToData(s.T(), char)
 	encoded, err := json.Marshal(data)
 	s.Require().NoError(err)
@@ -118,7 +112,7 @@ func (s *ClericFinalizeSuite) assertOneCount(char *Character, id string, key cor
 	}
 	s.Require().NotNil(row)
 	s.Equal(name, row.Name)
-	s.Equal(2, row.Current, "the row is the status's pool after a use")
+	s.Equal(2, row.Current, "the row is the sheet's pool after a use")
 	s.Equal(3, row.Maximum)
 }
 

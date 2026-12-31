@@ -55,7 +55,7 @@ func (s *RulebookSuite) TestEveryResourceNamedIsDeclared() {
 				for payer, price := range offer.Costs {
 					for name, n := range price {
 						s.GreaterOrEqual(n, 0, "%s's offer: a price is never negative", st.Name)
-						if payer != status.TurnCost {
+						if payer != status.TurnCost && payer != status.PoolCost {
 							s.True(declared(payer, name), "%s's offer: %s declares %q", st.Name, payer, name)
 						}
 					}

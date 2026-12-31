@@ -3,21 +3,45 @@
 
 package classes
 
-import "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+import (
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+)
 
 // GetSubclassGrants returns every grant a subclass gives, each at the class
 // level it arrives at, in the same [Grant] shape a class's rows use. A
 // subclass with no rows returns nil: what a subclass brings comes only from
 // its rows, and one with none brings nothing advancement can apply.
 //
-// Only the Champion has rows today: Improved Critical at fighter level 3,
-// given as the improved_critical status with crit_from 19.
+// Three subclasses have rows today: the Champion's Improved Critical at
+// fighter level 3, given as the improved_critical status with crit_from 19,
+// and the Light and Tempest domains' level 1 rows, each bringing the pool
+// its domain reaction spends ([GetPoolsForClassAndSubclass]). The domain
+// reactions' statuses are given at creation, not by these rows.
 func GetSubclassGrants(sub Subclass) []Grant {
 	switch sub {
 	case Champion:
 		return getChampionGrants()
+	case LightDomain:
+		return []Grant{{Level: 1, Pools: []PoolRef{domainReactionUses("warding_flare")}}}
+	case TempestDomain:
+		return []Grant{{Level: 1, Pools: []PoolRef{domainReactionUses("wrath_of_the_storm")}}}
 	default:
 		return nil
+	}
+}
+
+// domainReactionUses is the pool of a cleric domain's reaction, called key
+// (the Light domain's Warding Flare, the Tempest domain's Wrath of the
+// Storm): as many uses as the Wisdom modifier, at least 1, and a long rest
+// fills all of them. A short rest has no line.
+func domainReactionUses(key coreResources.ResourceKey) PoolRef {
+	return PoolRef{
+		Key:     key,
+		Size:    pools.Amount{From: NumberWisdomModifierAtLeast1},
+		Refills: []pools.Refill{{On: onLongRest, Fill: pools.Amount{All: true}}},
 	}
 }
 

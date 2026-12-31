@@ -18,7 +18,7 @@ import (
 )
 
 // checkWorldID refuses an id no entry on a world's list may have: one
-// [CheckID] refuses, [TurnCost], a kept record's ([KeptSuffix]), a place's
+// [CheckID] refuses, [TurnCost], [PoolCost], a kept record's ([KeptSuffix]), a place's
 // marker's ([TouchedSuffix]) or a group's ([GroupPrefix]), which the
 // compiler writes beside an entry (law 16). A world id is otherwise any id: a game's statuses are the
 // rulebook's and the world's, and an id the rulebook does not have is the
@@ -30,8 +30,8 @@ func checkWorldID(id string) error {
 	_, kept := KeptStatusOf(id)
 	_, touched := TouchedStatusOf(id)
 	_, group := GroupOf(id)
-	if id == TurnCost || kept || touched || group {
-		return fmt.Errorf("status: world status %q has a name the rules reserve: %q, a %q or %q ending or a %q start", id, TurnCost, KeptSuffix, TouchedSuffix, GroupPrefix)
+	if id == TurnCost || id == PoolCost || kept || touched || group {
+		return fmt.Errorf("status: world status %q has a name the rules reserve: %q, %q, a %q or %q ending or a %q start", id, TurnCost, PoolCost, KeptSuffix, TouchedSuffix, GroupPrefix)
 	}
 	return nil
 }

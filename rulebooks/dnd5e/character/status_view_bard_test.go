@@ -140,39 +140,45 @@ func TestTheBardsEquipmentProjectsToo(t *testing.T) {
 	require.NotEmpty(t, view.Items, "a bard finalizes carrying what they chose")
 }
 
-// TestEveryFeatureWithAPoolNamesAPoolItsClassesRowsBring is the pin that
-// would have caught this before the walk did.
+// TestEveryFeatureWithAPoolNamesAPoolItsClassesRowsBring is the pin
+// that would have caught this before the walk did.
 //
 // featureResourceCatalog answers "which class does this feature's pool belong
 // to". The status view allows a held pool when the rulebook gives it to the
 // character ([Character.poolsTheRulebookGives], read from the rows through
 // buildClassResources). No feature owns a resource inside the feature object:
-// Rage, Second Wind, Action Surge, Ki and Inspiration all live on the
-// Character. So each pool a feature reports must be one its class's rows
-// bring, or the feature would report a pool the sheet is never given.
+// Rage, Second Wind, Action Surge, Ki, Inspiration and the cleric's Warding
+// Flare and Wrath of the Storm uses all live on the Character. So each pool a
+// feature reports must be one its class's rows, or its subclass's, bring, or
+// the feature would report a pool the sheet is never given.
 func TestEveryFeatureWithAPoolNamesAPoolItsClassesRowsBring(t *testing.T) {
-	for _, feature := range []*core.Ref{
-		refs.Features.Rage(),
-		refs.Features.SecondWind(),
-		refs.Features.FlurryOfBlows(),
-		refs.Features.PatientDefense(),
-		refs.Features.StepOfTheWind(),
-		refs.Features.BardicInspiration(),
-		refs.Features.ActionSurge(),
+	for _, feature := range []struct {
+		ref *core.Ref
+		sub classes.Subclass
+	}{
+		{refs.Features.Rage(), ""},
+		{refs.Features.SecondWind(), ""},
+		{refs.Features.FlurryOfBlows(), ""},
+		{refs.Features.PatientDefense(), ""},
+		{refs.Features.StepOfTheWind(), ""},
+		{refs.Features.BardicInspiration(), ""},
+		{refs.Features.ActionSurge(), ""},
+		{refs.Features.WardingFlare(), classes.LightDomain},
+		{refs.Features.WrathOfTheStorm(), classes.TempestDomain},
 	} {
-		class, key, known := featureResourceCatalog(*feature)
-		require.True(t, known, "%s has no class/pool row", feature)
+		class, key, known := featureResourceCatalog(*feature.ref)
+		require.True(t, known, "%s has no class/pool row", feature.ref)
 
 		name, named := resources.DisplayName(key)
 		require.True(t, named, "%s has no display name", key)
 		require.NotEmpty(t, name)
 
 		brought := false
-		for _, pool := range classes.GetPoolsForLevel(class, 2) {
+		for _, pool := range classes.GetPoolsForClassAndSubclass(class, feature.sub, 2) {
 			if pool.Key == key {
 				brought = true
 			}
 		}
-		require.True(t, brought, "%s spends %s, which a level 2 %s's rows bring", feature, key, class)
+		require.True(t, brought, "%s spends %s, which a level 2 %s %s's rows bring", feature.ref, key, feature.sub, class)
 	}
 }
