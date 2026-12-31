@@ -139,18 +139,19 @@ func (s *EndedWordsSuite) TestANextTurnReadsTrueInAndOutOfAFight() {
 	s.NotContains(words, "turn")
 }
 
-// TestAGiverWithNoTitleIsRefused: a giving's words name the given status by
-// its title; one with none is refused rather than named by its id.
-func (s *EndedWordsSuite) TestAGiverWithNoTitleIsRefused() {
+// TestAGiverWithNoTitleIsNamedInWords: a giving's words name the given
+// status by its title; one with none is named by its id in words
+// ([status.NameOf]), as every other place a player is shown it, never by
+// the id itself.
+func (s *EndedWordsSuite) TestAGiverWithNoTitleIsNamedInWords() {
 	world, err := status.NewGame(&status.GameInput{Rulebook: append(status.Rulebook(), status.Status{
-		Name: "untitled", Again: effects.Ignore,
+		Name: "untitled_thing", Again: effects.Ignore,
 		Ends: []effects.Ending{{On: []effects.Subject{status.ShortRest}, Why: status.ReasonRested}},
 	})})
 	s.Require().NoError(err)
-	out, err := world.EndedWords(&status.EndedWordsInput{Status: "dodging", Why: status.ReasonGiven, GivenBy: "untitled"})
-	s.Require().Error(err)
-	s.ErrorContains(err, "title")
-	s.Nil(out)
+	out, err := world.EndedWords(&status.EndedWordsInput{Status: "dodging", Why: status.ReasonGiven, GivenBy: "untitled_thing"})
+	s.Require().NoError(err)
+	s.Equal("Untitled Thing was given to its holder", out.Words)
 }
 
 // TestAHostsEndingIsWorded: a place the host closes, and a giving the host

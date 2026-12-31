@@ -289,3 +289,14 @@ func (s *ExhaustionSuite) TestEndingByLinkTakesBackNoShareOfTheLevel() {
 	s.Equal([]effects.Gone{{Status: exhaustionID, Link: "a", Why: effects.Ended}}, gone)
 	s.Empty(after)
 }
+
+// Door: Game.Give. Exhaustion's title and detail are what a player reads
+// of it, read aloud: every level it applies, and nothing it does not (no
+// hit point halving, no death).
+func (s *ExhaustionSuite) TestExhaustionSaysWhatItIs() {
+	st := s.exhaustion("")
+	s.Equal("Exhaustion", st.Title)
+	s.Equal("Disadvantage on ability checks. From the second level, your speed is halved. "+
+		"From the third level, disadvantage on attack rolls and saving throws. "+
+		"From the fifth, your speed is 0 and you cannot move. A long rest removes one level.", st.Detail)
+}

@@ -4,7 +4,6 @@
 package status
 
 import (
-	"encoding/json"
 	"fmt"
 
 	effects "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -168,31 +167,13 @@ func (g *Game) EndedWords(in *EndedWordsInput) (*EndedWordsOutput, error) {
 	return &EndedWordsOutput{Words: words}, nil
 }
 
-// titleOf is the status id's title as g says it ([Game.SayGiven]'s Name: a
-// world status's author name, a rulebook status's Title), refusing one with
-// no title, where SayGiven would name it by its id.
+// titleOf is the status id's title as g says it to one who gives it
+// ([Game.SayGiven]'s Name: a world status's author name, a rulebook
+// status's Title, an untitled shape's id in words).
 func (g *Game) titleOf(id string) (string, error) {
 	said, err := g.SayGiven(id)
 	if err != nil {
 		return "", err
 	}
-	if g.world != nil {
-		if _, ok := g.world.words[id]; ok {
-			return said.Name, nil
-		}
-	}
-	t, _, err := g.lookup(id)
-	if err != nil {
-		return "", err
-	}
-	var read struct {
-		Title string `json:"title"`
-	}
-	if err := json.Unmarshal(t.text, &read); err != nil {
-		return "", fmt.Errorf("status %q: %w", id, err)
-	}
-	if read.Title == "" {
-		return "", fmt.Errorf("status %q has no title to name it by", id)
-	}
-	return read.Title, nil
+	return said.Name, nil
 }
