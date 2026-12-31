@@ -87,8 +87,11 @@ fields, each its own PR.
 A fight's start says who it surprised (`encounter.Boundary.Surprised`, on a
 `combat_started` at formation; a joiner never is; kept through a boundary
 pause), for the surprised / yet-to-act statuses (rpg-project#2066, encounter
-half). A swing from the drop starts no fight at all, hostile or neutral
-target: the opening ambush is not yet an initiation (finding tests pin it).
+half). A blow from the drop starts the fight (rpg-project#2066, under
+rpg-project#785 R3): a landed hostile attack, hit or miss, engages its target
+whether the target saw it coming or not, after the blow, in the one formation,
+and the start says the struck target was caught; a blow that kills outright
+starts nothing.
 An area membership that ends is told with words (rpg-project#2071, encounter
 half). Walking out of an area ("its holder walked out of it") and an area
 removed for no stated reason ("its area went away") are encounter's own
@@ -153,7 +156,18 @@ mark (`TestARogueTakesLevelThreeAsAnAssassin`). A kit already held is held
 once and the level is not refused: a Charlatan Assassin, whose background
 gave the disguise kit, gains only the poisoner's kit, and 2014's "choose
 another tool" is not offered (rpg-project#2077,
-`TestACharlatanAssassinHoldsTheDisguiseKitOnce`). Assassinate waits on a
+`TestACharlatanAssassinHoldsTheDisguiseKitOnce`). A skill, tool or language
+CHOSEN when a grant gives it, or chosen in two places, is refused at every
+creation door by one judge in the same words ("Stealth is already yours from
+Criminal; choose another"), and each creation offer leaves out what the draft
+already has (`TestEveryCreationDoorAgreesOnADuplicateInEveryOrder`). That
+offer is what every door judges by, so a draft answered from its offers
+is accepted, which is swept exhaustively in
+`TestEveryOfferAnsweredFromItselfIsAccepted`. This
+departs from 2014 on purpose: 2014 keeps a chosen duplicate and lets ANY skill
+replace it; this build asks for another from the same question's options, so
+the reach beyond a class's list is what a player loses. Which way a world
+rules is an edition or world-owner pick, not yet a setting. Assassinate waits on a
 "has not taken a turn in this fight" fact (rpg-project#2069) and surprise
 kept through a creature's first turn (rpg-project#2066), with the critical
 itself a crit range from 2 under that condition (`crit_range` crits a hit

@@ -513,7 +513,7 @@ func newPaladinDraft(t *testing.T) *Draft {
 	require.NoError(t, draft.SetClass(&SetClassInput{
 		ClassID: classes.Paladin,
 		Choices: ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Religion},
+			Skills: []skills.Skill{skills.Athletics, skills.Insight},
 			Equipment: []EquipmentChoiceSelection{
 				{
 					ChoiceID:           choices.PaladinWeaponsPrimary,

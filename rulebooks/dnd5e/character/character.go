@@ -312,10 +312,19 @@ func proficiencyBonusForLevel(level int) int {
 // the speed before any status. The speed the character has now (Unarmored
 // Movement added, exhaustion's halving) is a question its statuses answer:
 // [status.SheetRead].Speed, read with [Character.SheetFacts].
+//
+// A sheet made by Load or Finalize always has a race the catalogue holds.
+// One built in place (a test's &Character{}, a nil sheet) has none, and
+// knows no speed: it answers 0, never a nil dereference.
 func (c *Character) GetSpeed() int {
-	// No default: a sheet is made by Load or Finalize, and both refuse a race
-	// the catalogue does not hold, so this lookup always resolves.
-	return races.GetData(c.raceID).Speed
+	if c == nil {
+		return 0
+	}
+	data := races.GetData(c.raceID)
+	if data == nil {
+		return 0
+	}
+	return data.Speed
 }
 
 // GetExtraAttacksCount returns the number of extra attacks granted by class features.
