@@ -55,6 +55,10 @@ func (s *ConcentrationTestSuite) noSheetHoldsTheFog(out *Output) {
 func (s *ConcentrationTestSuite) TestAFogCloudReportsOneOpenedAreaAndWritesNoSheet() {
 	definition := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.FogCloud, SpellSaveDC: spellSaveDC})
 	s.Require().NotNil(definition)
+	// Priced as castCost pays, one action and no slot: a payment is held to
+	// its description's price (rpg-project#2011), and this test is about
+	// the area, not the slot.
+	definition.Cost = oneAction()
 	center := spatial.Position{X: 1, Y: 1}
 	application := testApplicationID(s.T())
 	machine, err := NewAction(&ActionInput{ApplicationID: application,
