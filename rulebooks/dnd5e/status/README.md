@@ -262,6 +262,23 @@ A status that writes `occupants` or `obscures` is a place's
 sight away from whoever looks through it. The hearth hurts whoever enters
 it or starts a turn in it, once a turn, and a Dexterity save takes half.
 
+### A mark no player is told of
+
+A status that writes `told: never` is a mark: it changes nothing, and other
+statuses ask of it (`when: {target_holds: <id>}`). No sheet lists it and no
+words name it. A status whose words name another by its id (`target_holds`,
+`ends_when_given`, the halvings, `ends_after_given`'s `status`) is said
+with the game's list (`Game.SayGiven`, or `Say` given a `Game`). The
+words name a status players are told of by its name, and a quiet one as
+"something about the target you are not shown" or "something you are not
+shown". `Say` with no game says them with the rulebook's game, which has
+no world status, so it names none ("a status this names").
+
+Quiet hides a mark from sheets and words, not from what it does. A status
+that asks a quiet mark makes the mark knowable to anyone who sees that
+status act and knows its rule. Hunting's +2 shows on the blow, and a
+missing +2 says the mark is absent.
+
 ## Every word
 
 This table is the released one ([`testdata/released_words.json`](testdata/released_words.json),

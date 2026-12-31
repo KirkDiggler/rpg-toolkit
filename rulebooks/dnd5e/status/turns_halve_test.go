@@ -13,13 +13,13 @@ import (
 
 const (
 	// drunkHalvesDoc is Drunk: disadvantage on saving throws; it ends at a rest,
-	// and its turns halve when its holder is given coffee.
+	// and its turns halve when its holder is given a status this names.
 	drunkHalvesDoc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"turns_halve_when_given":"coffee"}],"again":"refused"}`
 )
 
 func (s *statusSuite) TestTurnsHalveSaysItself() {
 	out, err := s.say("drunk", drunkHalvesDoc)
 	s.Require().NoError(err)
-	s.Equal("Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is refused while it is held.", out.Sentence)
-	s.Equal(status.SaidPart{Path: "maintenance[1]", Text: "each time its holder is given coffee, the turns it has left are halved, an odd number rounding down, and with one left it ends"}, out.Parts[2])
+	s.Equal("Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given a status this names, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is refused while it is held.", out.Sentence)
+	s.Equal(status.SaidPart{Path: "maintenance[1]", Text: "each time its holder is given a status this names, the turns it has left are halved, an odd number rounding down, and with one left it ends"}, out.Parts[2])
 }

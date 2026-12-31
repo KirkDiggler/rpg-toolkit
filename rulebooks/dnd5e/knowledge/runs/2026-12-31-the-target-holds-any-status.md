@@ -71,7 +71,7 @@ A probe dumped `listed` and `told` for every rulebook status and for everything 
     Session's pinned resolution also fails, at `courier.go:193` and `:772` (`IsBookkeeping`) and at `inform_statuses.go:630` (`Rows`).
   - Unrelated to this change: with resolution `main` replaced into session, session also stops on `SpeedFeet`, `EquipmentCategories` and `ActionRefusal.Reason`. That is session's pin lagging `main`.
 
-- **Integration: ask the world's game.** That probe patch was wrong for play (review m3). An authored mark is quiet only on the game that has the world's list: `RulebookGame().Quiet("hunted")` is false, so a consumer asking the rulebook's game would tell every authored mark as gone. Resolution's and session's doors must ask `Quiet`, `View`, `Rows` and `WhyInWords` of the game built with the world's list. `TestOnlyTheWorldGameKnowsAnAuthoredMarkIsQuiet` shows the difference.
+- **Integration: ask the world's game.** That probe patch was wrong for play (review m3). An authored mark is quiet only on the game that has the world's list: `RulebookGame().Quiet("hunted")` is false, so a consumer asking the rulebook's game would tell every authored mark as gone. Resolution's and session's doors must ask `Quiet`, `View`, `Rows` and `WhyInWords` of the game built with the world's list. `TestOnlyTheWorldGameKnowsAnAuthoredMarkIsQuiet` shows the difference. A sighting has an id and no copy, so a copy whose world entry is gone is told there. Session's `HeldStatuses` must leave out every copy for which `QuietHeld(copy)` is true (review 6579653265, m1).
 
 ## Review round (b6971add5)
 
@@ -94,6 +94,7 @@ A probe dumped `listed` and `told` for every rulebook status and for everything 
   | a strike rider's Refused | resolution's, worded through Holdable: none, as above |
 
   ([rpg-project#2066](https://github.com/KirkDiggler/rpg-project/issues/2066))
+- **Corrected after merge: the table missed a door.** The words of a status that is told named the statuses it asks or waits for by their ids, a quiet one included. `Game.SayGiven("hunting")` said "only against a target under hunted". The doors were `target_holds`, `ends_when_given`, the halvings and `ends_after_given`'s `status`. Review 6579653265 on rpg-toolkit#3294 found it. The follow-up run [2026-12-31-the-words-name-no-quiet-status](2026-12-31-the-words-name-no-quiet-status.md) closes it.
 - **Mutants for the round:** 13 tried, 13 killed.
 - **For Kirk:** `target_marked` meant the target bears the HOLDER's OWN mark. `target_holds` asks whether it holds the id from anyone, so Hunter's Mark, Hex and every "your mark" bonus cannot be said with it yet. They need a narrowing by giver later (`target_holds` of a status given by the holder). Nothing used the facet, and no mark exists yet. ([rpg-project#2066](https://github.com/KirkDiggler/rpg-project/issues/2066))
 

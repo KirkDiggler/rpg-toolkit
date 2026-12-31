@@ -19,7 +19,7 @@ import (
 func (s *statusSuite) TestSayingAHeldBackWordFollowsTheSameLine() {
 	below, err := status.Say(&status.SayInput{ID: "drunk", Status: json.RawMessage(drunkHalvesDoc), AllowUnreleased: true})
 	s.Require().NoError(err)
-	s.Equal("Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is refused while it is held.", below.Sentence)
+	s.Equal("Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given a status this names, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is refused while it is held.", below.Sentence)
 
 	_, err = status.Say(&status.SayInput{ID: "drunk", Status: json.RawMessage(drunkHalvesDoc)})
 	s.Require().ErrorIs(err, status.ErrBadStatus)

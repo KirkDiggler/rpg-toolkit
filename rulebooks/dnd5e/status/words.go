@@ -300,6 +300,10 @@ type entry struct {
 	// requiredWith is the word that, when written, makes this one required, and
 	// that, when not written, refuses this one.
 	requiredWith string
+	// names is whether the word's value is a status's id, which words say
+	// as the game saying them has it ([Game.statusInWords]), never as
+	// written: a status no player is told of is named nowhere.
+	names bool
 }
 
 // writtenIn is the place whose object the word is written in.
@@ -387,7 +391,7 @@ var table = []entry{
 	// target_holds' value is a status's id: the rulebook's or the world's.
 	// The id is checked where the whole list is read (CheckWorld,
 	// CheckAuthored), so a status may ask about another world status.
-	{place: PlaceWhen, word: wordTargetHolds, shape: ShapeText, label: "only against a target under {value}"},
+	{place: PlaceWhen, word: wordTargetHolds, shape: ShapeText, label: "only against a target under {value}", names: true},
 
 	{place: PlaceMaintenance, word: wordEndsOn, shape: ShapeOneOf, label: "ends when {value}", values: []value{
 		{word: "run", label: "ends when the run ends", to: "run_end", reason: "run_ended"},
@@ -404,11 +408,11 @@ var table = []entry{
 	// ends_when_given's value is the id an author writes in `status: <id>`. This
 	// package knows no other statuses: it takes any non-empty text, so the one
 	// who lifts a status may be in another encounter.
-	{place: PlaceMaintenance, word: wordEndsWhenGiven, shape: ShapeText, label: "ends when its holder is given {value}"},
+	{place: PlaceMaintenance, word: wordEndsWhenGiven, shape: ShapeText, label: "ends when its holder is given {value}", names: true},
 
 	// turns_halve_when_given takes any non-empty text for the same reason.
-	{place: PlaceMaintenance, word: wordTurnsHalve, shape: ShapeText, label: "each time its holder is given {value}, the turns it has left are halved, an odd number rounding down, and with one left it ends"},
-	{place: PlaceMaintenance, word: wordRoundsHalve, shape: ShapeText, label: "each time its holder is given {value}, the rounds it has left are halved, an odd number rounding down, and with one left it ends"},
+	{place: PlaceMaintenance, word: wordTurnsHalve, shape: ShapeText, label: "each time its holder is given {value}, the turns it has left are halved, an odd number rounding down, and with one left it ends", names: true},
+	{place: PlaceMaintenance, word: wordRoundsHalve, shape: ShapeText, label: "each time its holder is given {value}, the rounds it has left are halved, an odd number rounding down, and with one left it ends", names: true},
 
 	// ends_after_given is an object of two words. Like ends_when_given its
 	// status takes any non-empty text: the one it waits for may be in another
@@ -437,7 +441,7 @@ var table = []entry{
 		{word: "success", label: "a success", to: "success"},
 		{word: "failure", label: "a failure", to: "failure"},
 	}},
-	{place: PlaceEndsAfterGiven, word: wordStatus, shape: ShapeText, label: "the id of the status it waits for"},
+	{place: PlaceEndsAfterGiven, word: wordStatus, shape: ShapeText, label: "the id of the status it waits for", names: true},
 	{place: PlaceEndsAfterGiven, word: wordTurns, shape: ShapePositiveWholeNumber, label: "how many of its holder's turns it counts once it is given"},
 	{place: PlaceEndsAfterGiven, word: wordRounds, shape: ShapePositiveWholeNumber, label: "how many rounds of the world pass once it is given"},
 
