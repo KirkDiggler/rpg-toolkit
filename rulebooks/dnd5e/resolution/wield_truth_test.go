@@ -67,7 +67,7 @@ func (s *WieldRowsTestSuite) TestACopyReplacedBeforeTheBlowRollsItsNewAmount() {
 	row, outcome := s.truthsSwing(status.Data{ID: "stoke"}, status.Data{ID: "ember", With: map[string]any{"amount": 1}})
 
 	s.Equal(map[string]int{"ember": 1}, rowDamage(row), "the row is the promise before the roll")
-	s.Equal(map[string]int{"ember": 5}, statusDamage(outcome), "the blow rolls the copy held at the blow")
+	s.Equal(map[string]int{"Ember": 5}, statusDamage(outcome), "the blow rolls the copy held at the blow")
 }
 
 // A status that ends before the roll is not rolled: one_shot is on the
@@ -86,7 +86,7 @@ func (s *WieldRowsTestSuite) TestABonusOnANumberOnlyTheRollHasIsLeftToTheStrike(
 	row, outcome := s.truthsSwing(status.Data{ID: "echo"})
 
 	s.Empty(row.Bonuses)
-	s.Positive(statusDamage(outcome)["echo"], "the blow fills echo from the damage rolled")
+	s.Positive(statusDamage(outcome)["Echo"], "the blow fills echo from the damage rolled, naming it as it has no title")
 }
 
 // Dice are never counted in a row's flat totals: a blessed archer's row

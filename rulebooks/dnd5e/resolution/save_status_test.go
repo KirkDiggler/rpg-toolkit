@@ -295,14 +295,15 @@ func (s *SaveCourierTestSuite) TestBardicInspirationIsNotOfferedOnASave() {
 }
 
 func (s *SaveCourierTestSuite) TestParalyzedAndStunnedFailStrengthAndDexteritySaves() {
-	for _, held := range []string{"paralyzed", "stunned"} {
+	// Each is named on the result by its title.
+	for held, title := range map[string]string{"paralyzed": "Paralyzed", "stunned": "Stunned"} {
 		for _, ability := range []abilities.Ability{abilities.STR, abilities.DEX} {
 			s.Run(held+" "+string(ability), func() {
 				_, result := s.throw(ability, &d20Script{d20s: []int{20}}, status.Data{ID: held})
 				s.False(result.Success, "a 20 fails all the same")
 				s.Equal(20, result.Roll, "the die is still thrown and recorded")
 				s.Require().Len(result.AutoFailed, 1)
-				s.Equal(held, result.AutoFailed[0].Name)
+				s.Equal(title, result.AutoFailed[0].Name)
 				s.Equal(heroID, result.AutoFailed[0].SourceID)
 				s.Equal(status.RefOf(held), result.AutoFailed[0].Ref)
 			})
