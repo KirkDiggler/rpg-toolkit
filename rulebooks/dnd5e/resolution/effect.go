@@ -202,9 +202,9 @@ func effectFrom(from *core.Ref, own core.Ref) status.Origin {
 	return status.OriginOfRef(&own)
 }
 
-// describedUser is the effect's ref and its user, who pays for it
-// ([Input.validateDescribedPayer]).
-func (m *effectMachine) describedUser() (string, string) {
+// actor is the effect's ref and its user, who pays for it
+// ([Input.validatePayer]).
+func (m *effectMachine) actor() (string, string) {
 	return m.definition.Ref.String(), m.actorID
 }
 

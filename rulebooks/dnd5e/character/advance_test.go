@@ -875,7 +875,7 @@ func (s *AdvanceTestSuite) TestAdvance_Rogue2GrantsCunningAction() {
 			keys = append(keys, row.Option)
 		}
 	}
-	s.Equal([]string{"dash", "disengage"}, keys, "and her sheet has the two rows")
+	s.Equal([]string{"dash", "disengage", "hide"}, keys, "and her sheet has the three rows")
 }
 
 // --- The monk's and the barbarian's level-2 rows ---

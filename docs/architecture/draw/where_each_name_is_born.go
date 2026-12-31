@@ -36,7 +36,7 @@ func whereEachNameIsBorn() figure {
 		row{name: "monster_traits", value: "refs.MonsterTraits · PackTactics()"},
 		row{name: "npcs", value: "refs.NPCs · Vendor()"},
 		row{name: "races", value: "refs.Races · Human()"},
-		row{name: "rules", value: "refs.Rules · Untrained()"},
+		row{name: "rules", value: "refs.Rules · Initiative()"},
 		row{name: "skills", value: "refs.Skills · Athletics()"},
 		row{name: "spells", value: "refs.Spells · FireBolt()"},
 		row{name: "tools", value: "refs.Tools · ThievesTools()"},

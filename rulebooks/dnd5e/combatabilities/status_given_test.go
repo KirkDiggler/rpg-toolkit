@@ -10,6 +10,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -50,4 +51,35 @@ func (s *AbilitiesGiveStatusesSuite) TestHelpGivesTheAllyHelped() {
 
 func (s *AbilitiesGiveStatusesSuite) TestHideGivesHidden() {
 	s.Equal("hidden", s.give(combatabilities.NewHide("hide-1"), actions.EffectSelf))
+}
+
+// Door: Hide.StatusGiven. The Hide action gives hidden only through Hide's
+// check (rpg-project#2027): Stealth against the passive Perception of the
+// watchers. The giving is HideGiving, the one definition every Hide shares.
+func (s *AbilitiesGiveStatusesSuite) TestHideGivesHiddenOnlyThroughItsCheck() {
+	effect := combatabilities.NewHide("hide-1").StatusGiven()
+
+	s.Equal(combatabilities.HideGiving(), effect)
+	s.Require().NotNil(effect.Test)
+	s.Require().NotNil(effect.Test.Check)
+	s.Equal(actions.CheckGate{
+		Skill: skills.Stealth,
+		Against: actions.CheckAgainst{Passive: &actions.PassiveScore{
+			Skill: skills.Perception, Of: actions.CheckOfWatchers,
+		}},
+	}, *effect.Test.Check)
+	s.Equal(combatabilities.HideCheck(), *effect.Test.Check)
+}
+
+// Door: HideGiving. Each call is the caller's own: changing one giving's
+// check changes no other Hide's.
+func (s *AbilitiesGiveStatusesSuite) TestEveryHideGivingIsItsOwn() {
+	first := combatabilities.HideGiving()
+	first.Test.Check.Against.Passive.Of = "somebody"
+	first.Status.ID = "seen"
+
+	again := combatabilities.HideGiving()
+	s.Equal(actions.CheckOfWatchers, again.Test.Check.Against.Passive.Of)
+	s.Equal("hidden", again.Status.ID)
+	s.Equal(actions.CheckOfWatchers, combatabilities.HideCheck().Against.Passive.Of)
 }

@@ -40,7 +40,7 @@ The last column names accessors of each namespace.
 | `monsters` | `refs.Monsters` | `Skeleton()`, `Zombie()`, `SkeletonArcher()` |
 | `npcs` | `refs.NPCs` | `Vendor()`, `Merchant()` |
 | `races` | `refs.Races` | `Human()`, `Elf()`, `Dwarf()` |
-| `rules` | `refs.Rules` | `Untrained()`, `HitDieFloor()`, `Initiative()` |
+| `rules` | `refs.Rules` | `HitDieFloor()`, `Initiative()`, `WatchingAndCheating()` |
 | `skills` | `refs.Skills` | `Acrobatics()`, `AnimalHandling()`, `Arcana()` |
 | `spells` | `refs.Spells` | `FireBolt()`, `RayOfFrost()`, `ShockingGrasp()` |
 | `tools` | `refs.Tools` | `AlchemistSupplies()`, `BrewerSupplies()`, `CalligrapherSupplies()` |

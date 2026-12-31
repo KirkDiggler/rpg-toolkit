@@ -110,9 +110,9 @@ func (in *Input) validateOnlyItsPrice() error {
 	return nil
 }
 
-// describedUser is the gift's ref and its user, who pays for it
-// ([Input.validateDescribedPayer]).
-func (m *giftMachine) describedUser() (string, string) { return m.ref, m.actorID }
+// actor is the gift's ref and its user, who pays for it
+// ([Input.validatePayer]).
+func (m *giftMachine) actor() (string, string) { return m.ref, m.actorID }
 
 // describedPrice is the price a gift is held to: its description's cost.
 func (m *giftMachine) describedPrice() (string, *combat.SpendProfile, bool) {

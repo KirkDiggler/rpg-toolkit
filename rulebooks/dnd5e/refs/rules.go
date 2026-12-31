@@ -5,10 +5,6 @@ package refs
 
 import "github.com/KirkDiggler/rpg-toolkit/core"
 
-// ruleUntrained is the house rule that a character without proficiency in the
-// skill a verb uses rolls that check at disadvantage (rpg-project#457 R2).
-var ruleUntrained = &core.Ref{Module: Module, Type: TypeRules, ID: "untrained"}
-
 // ruleHitDieFloor is the letter that a hit die never heals less than zero.
 var ruleHitDieFloor = &core.Ref{Module: Module, Type: TypeRules, ID: "hit_die_floor"}
 
@@ -30,24 +26,8 @@ type rulesNS struct{}
 // Rules is the namespace for rule refs. Type refs.Rules.<tab> to discover them.
 //
 // Methods return singleton pointers enabling identity comparison
-// (ref == refs.Rules.Untrained()).
+// (ref == refs.Rules.HitDieFloor()).
 var Rules = rulesNS{}
-
-// Untrained is the untrained-skill rule: a character with no proficiency in
-// the skill a verb rolls takes disadvantage on that check.
-//
-// A HOUSE RULE, AND A DIVERGENCE FROM THE 2014 LETTER, ruled by Kirk on
-// rpg-project#457 and scoped to SKILL VERBS (Intimidate, Persuade, later
-// Deceive). RAW puts no penalty on an untrained check. The divergence exists
-// so that taking Intimidation at character creation changes something at the
-// table.
-//
-// IT IS NAMED SO THE LOG CAN NAME IT. A check that silently rolls two dice
-// tells a player their luck was bad; a disadvantage source called "Untrained"
-// tells them what to take next level. The rule itself lives in ONE function
-// in rulebooks/dnd5e/resolution, and returning to the letter is deleting that
-// function — this ref is the handle it hangs its source on, nothing more.
-func (n rulesNS) Untrained() *core.Ref { return ruleUntrained }
 
 // HitDieFloor is the rule that a spent hit die heals at least zero: each die's
 // roll plus the Constitution modifier is floored on its own (PHB p.186), so a

@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -232,4 +233,30 @@ func (s *CheckPoseTestSuite) TestASituationSurvivesAPause() {
 	s.Equal(dnd5eEvents.KeepDisadvantage, d20.Keep.Rule)
 	s.Require().Len(d20.Keep.Imposed, 1)
 	s.Equal("Watching and cheating at once", d20.Keep.Imposed[0].Name)
+}
+
+// Door: MakeCheck that pauses, then ResumeCheck. Wearying gives the
+// checker exhaustion as she rolls, before Guidance (no chooser) pauses the
+// check: the paused output tells that giving on CheckOutput.Given, and the
+// resume does not tell it again.
+func (s *CheckPoseTestSuite) TestAPausedCheckTellsWhatItGaveBeforeThePause() {
+	game, err := rulebookGame().WithShapes(map[string]json.RawMessage{"wearying": json.RawMessage(wearyingShape)})
+	s.Require().NoError(err)
+	held := []status.Data{{ID: "wearying"}, s.guided()}
+
+	posed, err := MakeCheck(s.ctx, &CheckInput{Game: game,
+		Character: s.checker(held...), Approaches: []encounter.CheckApproach{route(skills.Perception, 10)}, Roller: s.roller,
+	})
+	s.Require().NoError(err)
+	s.Require().NotNil(posed.Posed, "Guidance pauses the check")
+	s.Require().Len(posed.Given, 1, "the pause tells the exhaustion given before it")
+	s.Equal(guidedCheckerID, posed.Given[0].RecipientID)
+	s.Equal(exhaustionID, posed.Given[0].Address.Status)
+
+	out, err := ResumeCheck(s.ctx, &CheckResumeInput{Game: game,
+		Pause: *posed.Posed, Answer: Decline(), Character: posed.DirtyCharacter, Roller: s.roller,
+	})
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Result)
+	s.Empty(out.Given, "the resume does not tell it again")
 }

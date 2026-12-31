@@ -18,6 +18,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 )
 
+// sampleRule is a rule ref this file's rolls carry as an imposed source: a
+// rule of no rulebook, so the tests read only that a rule's ref and name
+// travel with the roll.
+var sampleRule = &core.Ref{Module: refs.Module, Type: refs.TypeRules, ID: "sample_rule"}
+
 type AbilityCheckTestSuite struct {
 	suite.Suite
 	ctrl       *gomock.Controller
@@ -200,7 +205,7 @@ func (s *AbilityCheckTestSuite) TestAdvantage() {
 // all — it returned one settled face and the second was thrown away.
 func (s *AbilityCheckTestSuite) TestDisadvantage() {
 	s.mockRoller.EXPECT().RollN(s.ctx, 2, 20).Return([]int{18, 5}, nil)
-	s.subscribeModifier(false, "Untrained", refs.Rules.Untrained(), "hero")
+	s.subscribeModifier(false, "A sample rule", sampleRule, "hero")
 
 	result, err := MakeAbilityCheck(s.ctx, s.stealthInput(15, 4))
 	s.Require().NoError(err)
@@ -217,8 +222,8 @@ func (s *AbilityCheckTestSuite) TestDisadvantage() {
 	s.Require().NotNil(trace.Keep)
 	s.Equal(dnd5eEvents.KeepDisadvantage, trace.Keep.Rule)
 	s.Require().Len(trace.Keep.Imposed, 1)
-	s.Equal("Untrained", trace.Keep.Imposed[0].Name)
-	s.Equal(refs.Rules.Untrained().String(), trace.Keep.Imposed[0].Ref.String())
+	s.Equal("A sample rule", trace.Keep.Imposed[0].Name)
+	s.Equal(sampleRule.String(), trace.Keep.Imposed[0].Ref.String())
 	s.Empty(trace.Keep.Granted)
 }
 
@@ -228,7 +233,7 @@ func (s *AbilityCheckTestSuite) TestDisadvantage() {
 func (s *AbilityCheckTestSuite) TestAdvantageAndDisadvantageCancelOut() {
 	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(11, nil)
 	s.subscribeModifier(true, "Helped", refs.Statuses.Helped(), "ally")
-	s.subscribeModifier(false, "Untrained", refs.Rules.Untrained(), "hero")
+	s.subscribeModifier(false, "A sample rule", sampleRule, "hero")
 
 	result, err := MakeAbilityCheck(s.ctx, s.stealthInput(15, 2))
 	s.Require().NoError(err)
@@ -246,7 +251,7 @@ func (s *AbilityCheckTestSuite) TestAdvantageAndDisadvantageCancelOut() {
 	s.Require().Len(trace.Keep.Granted, 1)
 	s.Equal("ally", trace.Keep.Granted[0].SourceID, "the help was somebody else's")
 	s.Require().Len(trace.Keep.Imposed, 1)
-	s.Equal("Untrained", trace.Keep.Imposed[0].Name)
+	s.Equal("A sample rule", trace.Keep.Imposed[0].Name)
 }
 
 func (s *AbilityCheckTestSuite) TestNatural1AndNatural20() {
@@ -333,16 +338,16 @@ func (s *AbilityCheckTestSuite) TestRefusesAdvantageSourceWithoutAnEntity() {
 // the log prints comes down from the server; the web never invents it.
 func (s *AbilityCheckTestSuite) TestChainSourceMapsOntoRollSource() {
 	source := dnd5eEvents.CheckModifierSource{
-		Name:       "Untrained",
+		Name:       "A sample rule",
 		SourceType: "rule",
-		SourceRef:  refs.Rules.Untrained(),
+		SourceRef:  sampleRule,
 		EntityID:   "hero",
 	}
 
 	mapped := source.RollSource()
 
-	s.Equal(refs.Rules.Untrained().String(), mapped.Ref.String())
-	s.Equal("Untrained", mapped.Name)
+	s.Equal(sampleRule.String(), mapped.Ref.String())
+	s.Equal("A sample rule", mapped.Name)
 	s.Equal("rule", mapped.Label)
 	s.Equal("hero", mapped.SourceID)
 	s.NotSame(source.SourceRef, mapped.Ref, "the mapped source owns its ref")
@@ -463,7 +468,7 @@ func (s *AbilityCheckTestSuite) TestASituationAndAConditionCancel() {
 
 func (s *AbilityCheckTestSuite) TestTheSituationComesFirstInTheRecord() {
 	s.mockRoller.EXPECT().RollN(s.ctx, 2, 20).Return([]int{18, 5}, nil)
-	s.subscribeModifier(false, "Untrained", refs.Rules.Untrained(), "hero")
+	s.subscribeModifier(false, "A sample rule", sampleRule, "hero")
 	in := s.stealthInput(15, 4)
 	in.Imposed = []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once")}
 	ref := in.Imposed[0].SourceRef
@@ -477,7 +482,7 @@ func (s *AbilityCheckTestSuite) TestTheSituationComesFirstInTheRecord() {
 	for _, imposed := range trace.Keep.Imposed {
 		names = append(names, imposed.Name)
 	}
-	s.Equal([]string{"Watching and cheating at once", "Untrained"}, names)
+	s.Equal([]string{"Watching and cheating at once", "A sample rule"}, names)
 	s.Len(in.Imposed, 1, "the caller's slice is not grown by the chain")
 	s.Same(ref, in.Imposed[0].SourceRef)
 }
