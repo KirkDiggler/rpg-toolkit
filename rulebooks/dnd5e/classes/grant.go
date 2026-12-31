@@ -450,6 +450,9 @@ func getMonkGrants() []Grant {
 				{Ref: refs.Features.PatientDefense().String()},
 				{Ref: refs.Features.StepOfTheWind().String()},
 			},
+			// Unarmored Movement: speed while unarmored and shieldless, read
+			// from the monk level each time speed is asked.
+			Statuses: []StatusRef{{ID: refs.Statuses.UnarmoredMovement().ID}},
 			Pools: []PoolRef{{
 				Key:  "ki",
 				Size: pools.Amount{From: NumberMonkLevel},
