@@ -112,7 +112,7 @@ func (s *LevelUpSuite) cleric() *Character {
 			},
 			Equipment: []EquipmentChoiceSelection{
 				{ChoiceID: choices.ClericWeapons, OptionID: choices.ClericWeaponMace},
-				{ChoiceID: choices.ClericArmor, OptionID: choices.ClericArmorChainMail},
+				{ChoiceID: choices.ClericArmor, OptionID: choices.ClericArmorScale},
 				{ChoiceID: choices.ClericSecondaryWeapon, OptionID: choices.ClericSecondaryShortbow},
 				{ChoiceID: choices.ClericPack, OptionID: choices.ClericPackExplorer},
 				{ChoiceID: choices.ClericHolySymbol, OptionID: choices.ClericHolyAmulet},
@@ -894,7 +894,7 @@ func (s *LevelUpSuite) TestALevelWithNoContentToAnswerItIsRefused() {
 
 	s.Require().Error(err)
 	s.Nil(out)
-	s.ErrorContains(err, "this build has none")
+	s.EqualError(err, "ranger level 2 requires choosing from the 1st-level spells ranger knows, and this build has none")
 	s.Equal(1, char.GetLevel())
 }
 

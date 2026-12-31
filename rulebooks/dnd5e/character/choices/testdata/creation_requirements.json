@@ -1826,8 +1826,9 @@
                 }
               }
             ],
-            "label": "Warhammer (if proficient)",
-            "category_choices": null
+            "label": "Warhammer",
+            "category_choices": null,
+            "if_proficient": true
           }
         ],
         "label": "Choose your weapon"
@@ -1905,8 +1906,9 @@
                 }
               }
             ],
-            "label": "Chain mail (if proficient)",
-            "category_choices": null
+            "label": "Chain mail",
+            "category_choices": null,
+            "if_proficient": true
           }
         ],
         "label": "Choose your armor"
@@ -2472,7 +2474,7 @@
           {
             "kind": "choice",
             "ref": "cleric-knowledge-skills",
-            "title": "Choose 2 Knowledge Domain skills",
+            "title": "Choose 2 Knowledge Domain skills (your proficiency bonus is doubled for them)",
             "plays": true
           },
           {
@@ -2483,6 +2485,12 @@
           }
         ],
         "life-domain": [
+          {
+            "kind": "status",
+            "ref": "disciple_of_life",
+            "title": "Disciple of Life",
+            "plays": true
+          },
           {
             "kind": "proficiency",
             "ref": "heavy",
@@ -2506,12 +2514,6 @@
           {
             "kind": "feature",
             "ref": "dnd5e:features:warding_flare",
-            "title": "Warding Flare",
-            "plays": true
-          },
-          {
-            "kind": "status",
-            "ref": "warding_flare",
             "title": "Warding Flare",
             "plays": true
           },
@@ -2574,12 +2576,6 @@
             "plays": true
           },
           {
-            "kind": "status",
-            "ref": "wrath_of_the_storm",
-            "title": "Wrath of the Storm",
-            "plays": true
-          },
-          {
             "kind": "proficiency",
             "ref": "heavy",
             "title": "Heavy Armor",
@@ -2625,6 +2621,12 @@
           }
         ],
         "war-domain": [
+          {
+            "kind": "status",
+            "ref": "war_priest",
+            "title": "War Priest",
+            "plays": false
+          },
           {
             "kind": "proficiency",
             "ref": "heavy",
@@ -8626,6 +8628,12 @@
             "ref": "draconic_resilience",
             "title": "Draconic Resilience",
             "plays": true
+          },
+          {
+            "kind": "status",
+            "ref": "dragon_ancestor",
+            "title": "Dragon Ancestor",
+            "plays": false
           }
         ]
       }

@@ -10,10 +10,11 @@ import (
 // For intrinsic racial properties (speed, size, ability scores), see Data.
 type Grant struct {
 	// Proficiencies
-	SkillProficiencies  []skills.Skill
-	WeaponProficiencies []proficiencies.Weapon // e.g., Dwarf combat training
-	ArmorProficiencies  []proficiencies.Armor  // e.g., Mountain Dwarf
-	ToolProficiencies   []proficiencies.Tool   // e.g., Dwarf artisan tools
+	SkillProficiencies []skills.Skill
+	ToolProficiencies  []proficiencies.Tool
+	// Weapon and armour training is the race's and subrace's Data
+	// (Data.Weapons, SubraceData.Weapons and SubraceData.Armor), read by
+	// [Training]; a Grant does not hold it.
 
 	// Languages
 	Languages []languages.Language

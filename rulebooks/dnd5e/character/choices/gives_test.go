@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 )
 
@@ -50,16 +51,62 @@ func (s *GivesSuite) TestTheTrickeryDomainsSpellsDoNotPlay() {
 	}, SubclassGives(classes.TrickeryDomain, 1))
 }
 
-// The War Domain's armour and weapons, then its domain spells: all play.
+// The War Domain's War Priest, a mark that does not play yet
+// (rpg-project#2084), then its armour and weapons and its domain spells,
+// which all play.
 func (s *GivesSuite) TestTheWarDomainsProficienciesAndSpellsPlay() {
 	gives := SubclassGives(classes.WarDomain, 1)
 
 	s.Equal([]Given{
+		{Kind: GivenStatus, Ref: "war_priest", Title: "War Priest", Plays: false},
 		{Kind: GivenProficiency, Ref: "heavy", Title: "Heavy Armor", Plays: true},
 		{Kind: GivenProficiency, Ref: "martial", Title: "Martial Weapons", Plays: true},
 		{Kind: GivenSpell, Ref: "divine-favor", Title: "Divine Favor", Plays: true},
 		{Kind: GivenSpell, Ref: "shield-of-faith", Title: "Shield of Faith", Plays: true},
 	}, gives)
+}
+
+// A status that belongs to a feature the level lists (classes.StatusRef.From)
+// is that feature's, so it is not said again: the Light and Tempest
+// domains say their reaction once, as the feature (rpg-project#2083).
+func (s *GivesSuite) TestAFeaturesOwnStatusIsNotSaidAgain() {
+	for sub, feature := range map[classes.Subclass]string{
+		classes.LightDomain:   refs.Features.WardingFlare().String(),
+		classes.TempestDomain: refs.Features.WrathOfTheStorm().String(),
+	} {
+		var said []Given
+		for _, g := range SubclassGives(sub, 1) {
+			if g.Kind == GivenFeature || g.Kind == GivenStatus {
+				said = append(said, g)
+			}
+		}
+		s.Require().Len(said, 1, sub)
+		s.Equal(GivenFeature, said[0].Kind, sub)
+		s.Equal(feature, said[0].Ref, sub)
+	}
+}
+
+// The rule is any row's, not the two domains': a status From a feature
+// the level does not list is said, and a status From nothing is said.
+func (s *GivesSuite) TestOnlyAListedFeaturesStatusIsLeftUnsaid() {
+	flare := refs.Features.WardingFlare()
+	gives := Gives(&GivesInput{Grants: []classes.Grant{{
+		Statuses: []classes.StatusRef{{ID: flare.ID, From: flare}, {ID: "rage"}},
+	}}})
+	s.Len(gives, 2, "Warding Flare's feature is not listed, so its status is said")
+	gives = Gives(&GivesInput{Grants: []classes.Grant{
+		{Features: []classes.FeatureRef{{Ref: flare.String()}}},
+		{Statuses: []classes.StatusRef{{ID: flare.ID, From: flare}}},
+	}})
+	s.Equal([]GivenKind{GivenFeature}, kindsOf(gives), "a feature another row of the level lists owns it too")
+}
+
+func kindsOf(gives []Given) []GivenKind {
+	out := make([]GivenKind, len(gives))
+	for i, g := range gives {
+		out[i] = g.Kind
+	}
+	return out
 }
 
 // A choice the subclass adds is a part that plays, said by its label: the
@@ -78,6 +125,24 @@ func (s *GivesSuite) TestAChoiceTheSubclassAddsIsSaidByItsLabel() {
 		s.True(c.Plays, c.Title)
 		s.NotEmpty(c.Title)
 	}
+}
+
+// Each level 1 subclass feature the 2014 text gives is said by its offer
+// (rpg-project#2084): the Life Domain's Disciple of Life plays, which a
+// cast reads; the Draconic Bloodline's Dragon Ancestor does not play yet;
+// the Knowledge Domain's skill choice says its bonus is doubled, as the
+// choice gives expertise.
+func (s *GivesSuite) TestEachLevelOneSubclassFeatureIsSaid() {
+	s.Contains(SubclassGives(classes.LifeDomain, 1),
+		Given{Kind: GivenStatus, Ref: "disciple_of_life", Title: "Disciple of Life", Plays: true})
+	s.Equal([]Given{
+		{Kind: GivenStatus, Ref: "draconic_resilience", Title: "Draconic Resilience", Plays: true},
+		{Kind: GivenStatus, Ref: "dragon_ancestor", Title: "Dragon Ancestor", Plays: false},
+	}, SubclassGives(classes.DraconicBloodline, 1))
+	s.Contains(SubclassGives(classes.KnowledgeDomain, 1), Given{Kind: GivenChoice, Ref: "cleric-knowledge-skills",
+		Title: "Choose 2 Knowledge Domain skills (your proficiency bonus is doubled for them)", Plays: true})
+	s.Equal(shared.Expert, GetSubclassModifications(classes.KnowledgeDomain).AdditionalSkills.Proficiency,
+		"the words say what the choice gives")
 }
 
 // A feature on the not-in-play list does not play, and a status the

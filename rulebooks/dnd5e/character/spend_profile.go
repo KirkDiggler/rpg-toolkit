@@ -204,7 +204,8 @@ func CostOfPersuade(c *Character) (*combat.SpendProfile, error) {
 
 // CostOfSwing composes the Attack action and one Strike into the single atomic
 // price charged for a swing. An already-banked attack costs only its capacity;
-// otherwise the first swing is netted from the Attack action's grant.
+// otherwise the first swing is the Attack action and the strike in one price:
+// the action, the attack the strike spends, and everything the action banks.
 func CostOfSwing(c *Character) (*combat.SpendProfile, error) {
 	strike, err := CostOfStrike(c)
 	if err != nil {
@@ -221,29 +222,23 @@ func CostOfSwing(c *Character) (*combat.SpendProfile, error) {
 	return asOnePayment(action, strike), nil
 }
 
+// asOnePayment is two prices paid as one: every part of both, summed. The
+// strike's attack is spent from the attacks the same payment banks, which
+// the gate allows and nets when it pays ([combat.Pay]), so the price says
+// what the swing spends (rpg-project#2060: the first swing spends an attack,
+// [combatActions.Definition.SpentCapacity]) and the bank ends as it would
+// have: the action's grant less the one attack.
 func asOnePayment(action, strike *combat.SpendProfile) *combat.SpendProfile {
-	wants := sum(action.Capacity, strike.Capacity)
-	banks := sum(action.Grants, strike.Grants)
-	merged := &combat.SpendProfile{
+	return &combat.SpendProfile{
 		Slots:    sum(action.Slots, strike.Slots),
+		Capacity: sum(action.Capacity, strike.Capacity),
 		Pools:    sum(action.Pools, strike.Pools),
 		Requires: larger(action.Requires, strike.Requires),
+		Grants:   sum(action.Grants, strike.Grants),
 		// What either gives, the one payment gives: a merge that dropped it
 		// would be a price that charged and never gave.
 		GrantSlots: sum(action.GrantSlots, strike.GrantSlots),
 	}
-
-	for key, want := range wants {
-		if owed := want - banks[key]; owed > 0 {
-			merged.Capacity = put(merged.Capacity, key, owed)
-		}
-	}
-	for key, banked := range banks {
-		if left := banked - wants[key]; left > 0 {
-			merged.Grants = put(merged.Grants, key, left)
-		}
-	}
-	return merged
 }
 
 func sum[K ~string](a, b map[K]int) map[K]int {

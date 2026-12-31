@@ -114,7 +114,9 @@ func (m *contestMachine) statusAtStake() ImposedEffect {
 // statusGive gives a failed save's Statuses to the saver, in order, under
 // the save rolled with ability ([contestMachine.statusAt]), and hands next
 // what landed ([appliedStatuses]). A saver whose status
-// refuses a second giving is skipped: it keeps what it holds.
+// refuses a second giving is skipped: it keeps what it holds. A status the
+// saver cannot hold rides the failed save, so it is skipped too and told
+// on [Output.Refused] ([courier.riderNotHeld]).
 func (m *contestMachine) statusGive(ability abilities.Ability, next func([]ImposedEffect) (Step, error)) Gather {
 	return Gather{name: "give what the save failed against", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
 		c := m.cast.courier
@@ -128,6 +130,13 @@ func (m *contestMachine) statusGive(ability abilities.Ability, next func([]Impos
 				continue
 			}
 			apply := status.Apply{Status: g.ID, To: m.in.SaverID, With: maps.Clone(g.With)}
+			notHeld, err := c.riderNotHeld(m.statusSource(), apply)
+			if err != nil {
+				return nil, err
+			}
+			if notHeld {
+				continue
+			}
 			if _, err := c.giveOne(ctx, m.statusSource(), apply, m.statusAt(ability)); err != nil {
 				return nil, err
 			}

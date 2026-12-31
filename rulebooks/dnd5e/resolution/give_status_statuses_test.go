@@ -237,3 +237,33 @@ func (s *GiveStatusStatusesTestSuite) TestEachReceiverDepartingReleasesTheKeeper
 	}
 	s.Equal(map[string]string{"marker": ""}, links(cleric.Statuses), "the last receiver gone, the record lets go")
 }
+
+// Door: GiveStatus, the courier's one landing (courier.takeStatus), for a
+// MONSTER (rpg-project#2072). A stat block does not say whether its
+// creature wears armor, so the Defense style, which reads only that, is
+// refused when given to the wolf, naming it and the style, and the wolf is
+// left as it was. A status every creature can answer (dodging) is given.
+func (s *GiveStatusStatusesTestSuite) TestAMonsterIsRefusedAStatusItCannotAnswer() {
+	fixtures := &ContestDamageTestSuite{}
+	fixtures.SetT(s.T())
+
+	out, err := s.give(GiveStatusInput{Member: wolfID, StatusID: "fighting_style_defense", ApplicationID: "style"},
+		append(s.party(nil), Participant{Monster: fixtures.wolfData()})...)
+	s.Require().ErrorIs(err, ErrGivingRefused)
+	s.Require().ErrorIs(err, status.ErrCannotHold)
+	s.ErrorContains(err, "cannot hold Defense")
+	s.ErrorContains(err, `reads whether its holder is armored, which its sheet does not say`)
+	s.Nil(out)
+
+	out, err = s.give(GiveStatusInput{Member: wolfID, StatusID: "dodging", ApplicationID: "dodge"},
+		append(s.party(nil), Participant{Monster: fixtures.wolfData()})...)
+	s.Require().NoError(err)
+	var wolf []status.Data
+	for _, m := range out.Resolved.DirtyMonsters {
+		if m.ID == wolfID {
+			wolf = m.Statuses
+		}
+	}
+	_, held := status.Find(wolf, "dodging")
+	s.True(held, "the wolf holds it")
+}

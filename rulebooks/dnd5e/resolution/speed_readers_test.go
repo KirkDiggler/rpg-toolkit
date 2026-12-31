@@ -200,7 +200,7 @@ func (s *CastStatusTestSuite) TestAStatusItsHolderCannotAnswerIsRefusedWhenGiven
 	out, err := s.giveTo(s.scenes.scenes.barbarian(), "unarmored_movement")
 	s.Require().ErrorIs(err, ErrGivingRefused)
 	s.Require().ErrorIs(err, status.ErrCannotHold)
-	s.ErrorContains(err, `cannot hold it: status: its holder cannot answer it: unarmored_movement's "unarmored" on "speed"`)
+	s.ErrorContains(err, `Grog cannot hold Unarmored Movement: status: its holder cannot answer it: unarmored_movement's "unarmored" on "speed"`)
 	s.ErrorContains(err, "monk_level")
 	s.Nil(out)
 

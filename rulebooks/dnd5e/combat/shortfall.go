@@ -99,8 +99,11 @@ func Shortfall(l Ledger, p *SpendProfile) (Short, bool, error) {
 			return slotShort(slot, p.Slots[slot], l.SlotsLeft(slot)), true, nil
 		}
 	}
+	// A price may spend what the same price banks (rpg-project#2060): the
+	// Attack action's first swing spends an attack its own action banks, so
+	// what it banks of a key counts beside what is left of it.
 	for _, key := range sortedKeys(p.Capacity) {
-		if owed, left := p.Capacity[key], l.CapacityLeft(key); left < owed {
+		if owed, left := p.Capacity[key], l.CapacityLeft(key)+p.Grants[key]; left < owed {
 			return capacityShort(key, owed, left), true, nil
 		}
 	}

@@ -126,17 +126,6 @@ func cloneEquipmentOptions(options []EquipmentOption) []EquipmentOption {
 var subclassModifications = map[classes.Subclass]*SubclassModifications{
 	// Cleric Domains
 	classes.LifeDomain: {
-		AdditionalEquipmentOptions: map[ChoiceID][]EquipmentOption{
-			ClericArmor: {
-				{
-					ID:    "cleric-armor-life",
-					Label: "chain mail (Life Domain)",
-					Items: []EquipmentItem{
-						{ID: armor.ChainMail, Quantity: 1},
-					},
-				},
-			},
-		},
 		GrantedSpells: []SpellGrant{
 			{Level: 1, Spells: []spells.Spell{spells.Bless, spells.CureWounds}},
 			{Level: 3, Spells: []spells.Spell{spells.LesserRestoration, spells.SpiritualWeapon}},
@@ -215,7 +204,7 @@ var subclassModifications = map[classes.Subclass]*SubclassModifications{
 				skills.Nature,
 				skills.Religion,
 			},
-			Label: "Choose 2 Knowledge Domain skills",
+			Label: "Choose 2 Knowledge Domain skills (your proficiency bonus is doubled for them)",
 		},
 		AdditionalLanguages: []*LanguageRequirement{
 			{
