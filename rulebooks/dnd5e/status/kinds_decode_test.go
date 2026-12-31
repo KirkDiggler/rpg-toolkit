@@ -23,6 +23,9 @@ func TestDecodeSuite(t *testing.T) { suite.Run(t, new(DecodeSuite)) }
 func (s *DecodeSuite) TestBadData() {
 	for _, bad := range []struct{ data, err string }{
 		{`{"again": "replace", "effects": [{"on": ["attack"], "do": [{"kind": "frightened"}]}]}`, `effect 0, do 0: unknown kind "frightened"`},
+		// become had no reader (rpg-project#2045): written on the one
+		// question it answered, it is an unknown kind like any other.
+		{`{"again": "replace", "effects": [{"on": ["sheet"], "do": [{"kind": "become", "armor_class": 12}]}]}`, `effect 0, do 0: unknown kind "become"`},
 		{`{"again": "replace", "effects": [{"on": ["speed"], "do": [{"kind": "bonus", "feet": -10}]}]}`, `effect 0, do 0 (bonus): json: unknown field "feet"`},
 		{`{"again": "replace", "effects": [{"on": ["attack"], "do": [{"amount": 2}]}]}`, `effect 0, do 0: no kind`},
 		{`{"again": "replace", "effects": [{"on": ["attack"], "then": []}]}`, `decode status: json: unknown field "then"`},

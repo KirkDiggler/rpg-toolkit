@@ -18,7 +18,7 @@ import (
 // Bonus with both is the stepped amount plus the named number), its
 // AtLeast floors its amount, and its DieFrom with its Count becomes its Dice ("2d12"; no dice
 // when the count is 0; an error when it already has Dice); a [Use]'s DiceBy
-// picks its Dice; an [AskSave]'s DCFrom works out its DC; a [CritRange]'s
+// picks its Dice and its DiceAtLeastBy its DiceAtLeast; an [AskSave]'s DCFrom works out its DC; a [CritRange]'s
 // FromNumber replaces its From; a [SeesThrough]'s FeetFrom replaces its
 // Feet; a [Count]'s RoundsFrom replaces its Rounds;
 // a [DealDamage]'s or a [Heal]'s AmountFrom
@@ -32,7 +32,7 @@ func Fill(dos []Do, numbers map[string]int) ([]Do, error) {
 	number := func(name string) (int, bool, error) {
 		n, ok := numbers[name]
 		if !ok {
-			return 0, false, fmt.Errorf("no number called %q", name)
+			return 0, false, fmt.Errorf("%w called %q", ErrNoNumber, name)
 		}
 		return n, true, nil
 	}
@@ -105,6 +105,16 @@ func Fill(dos []Do, numbers map[string]int) ([]Do, error) {
 					do.Dice = stepped(do.DiceBy.Dice, n, do.Dice)
 				}
 				do.DiceBy = nil
+			}
+			if do.DiceAtLeastBy != nil {
+				n, ok, err := steps(do.DiceAtLeastBy)
+				if err != nil {
+					return nil, err
+				}
+				if ok {
+					do.DiceAtLeast = stepped(do.DiceAtLeastBy.Dice, n, do.DiceAtLeast)
+				}
+				do.DiceAtLeastBy = nil
 			}
 			out[i] = do
 		case CritRange:

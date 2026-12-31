@@ -69,14 +69,26 @@ func (m *activationMachine) statusStart(cast *Participants) (Step, error) {
 		}
 	}
 	if giving, gives := abilityStatus(actor, m.ability); gives {
-		if err := m.linkFor(cast, giving); err != nil {
-			return nil, err
-		}
-		if err := m.refusedToOther(cast, giving); err != nil {
+		if err := m.givingFirst(cast, giving); err != nil {
 			return nil, err
 		}
 	}
 	return m.statusStep(actor), nil
+}
+
+// givingFirst is every check a giving needs before the ability's price:
+// its parts read ([activationReadsParts]), its link ([activationMachine.linkFor])
+// and a second giving to another refused ([activationMachine.refusedToOther]).
+//
+// Errors: theirs.
+func (m *activationMachine) givingFirst(cast *Participants, giving combatActions.EffectProfile) error {
+	if err := activationReadsParts(m.ability, giving); err != nil {
+		return err
+	}
+	if err := m.linkFor(cast, giving); err != nil {
+		return err
+	}
+	return m.refusedToOther(cast, giving)
 }
 
 // refusedToOther refuses, before the ability's price, an activation that
@@ -208,6 +220,23 @@ func (m *activationMachine) statusStep(actor *character.Character) Step {
 	}
 }
 
+// activationReadsParts refuses, by name, a part of profile this path does
+// not read ([combatActions.EffectProfile.Parts]): it gives a status and
+// nothing else. A test is the effect runner's ([readsEffectParts]), never
+// run here, so an ability whose giving waits on a check is refused rather
+// than given unchecked; no ability carries one on this path today.
+//
+// Errors: [ErrBadActivation], naming the ability and the part.
+func activationReadsParts(ability *core.Ref, profile combatActions.EffectProfile) error {
+	for _, part := range profile.Parts() {
+		if part != combatActions.EffectPartStatus {
+			return fmt.Errorf("%w: %s gives an effect carrying the part %q, which the activation path does not read",
+				ErrBadActivation, ability.String(), part)
+		}
+	}
+	return nil
+}
+
 // abilityStatus is the status the actor's ability ref says it gives
 // ([combatActions.GivesStatus]), found among its combat abilities and its
 // features. It is read before the price, for the checks a giving needs
@@ -237,6 +266,9 @@ func abilityStatus(actor *character.Character, ref *core.Ref) (combatActions.Eff
 // creature named, and reports what landed, whether it started over and
 // what it did when given ([courier.activationGiven]).
 func (m *activationMachine) statusGive(ctx context.Context, profile combatActions.EffectProfile) (activationGiven, error) {
+	if err := activationReadsParts(m.ability, profile); err != nil {
+		return activationGiven{}, err
+	}
 	if profile.Status == nil {
 		return activationGiven{}, fmt.Errorf("%w: %s gives no status", ErrBadActivation, m.ability.String())
 	}

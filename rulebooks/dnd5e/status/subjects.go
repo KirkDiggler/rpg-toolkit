@@ -75,7 +75,7 @@ const (
 	Speed effects.Subject = "speed"
 	// ArmorClass is the holder's armor class being worked out.
 	ArmorClass effects.Subject = "armor_class"
-	// Sheet is the holder's sheet being read: what [Become] answers.
+	// Sheet is the holder's sheet being read: what [Compelled] answers.
 	Sheet effects.Subject = "sheet"
 
 	// TurnStart is the holder's turn starting.

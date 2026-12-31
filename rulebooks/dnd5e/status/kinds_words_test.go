@@ -256,6 +256,8 @@ func (s *WordsSuite) TestSayDoForTheNewKinds() {
 		{status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d6"}, "may use dex, damage die 1d6"},
 		{status.Use{Ability: []effects.Value{status.Wis}, Dice: "1d8", Magical: true}, "may use wis, damage die 1d8, magical"},
 		{status.Use{DiceBy: &status.Steps{Number: "monk_level"}}, "a different damage die"},
+		{status.Use{Ability: []effects.Value{status.Dex}, DiceAtLeast: "1d6"}, "may use dex, damage die 1d6 or the weapon's own, whichever is higher"},
+		{status.Use{DiceAtLeastBy: &status.Steps{Number: "monk_level"}}, "a damage die or the weapon's own, whichever is higher"},
 		{status.CritRange{From: 19}, "critical on 19-20"},
 		{status.LeaveAt{HP: 1}, "left at 1 hit points"},
 		{status.Heal{Amount: 4}, "heals 4"},
@@ -294,7 +296,7 @@ func (s *WordsSuite) TestKindsOnTheWrongEvent() {
 	g := siteGame(s.T(), `{
 	  "misplaced": {"again": "replace", "effects": [
 	    {"on": ["attack"], "do": [{"kind": "base", "amount": 10}, {"kind": "cannot", "what": ["move"]}, {"kind": "use", "ability": ["dex"]},
-	      {"kind": "leave_at", "hp": 1}, {"kind": "become", "armor_class": 12}, {"kind": "resistance"}, {"kind": "reroll", "below": 2}, {"kind": "compelled", "word": "flee"}]},
+	      {"kind": "leave_at", "hp": 1}, {"kind": "resistance"}, {"kind": "reroll", "below": 2}, {"kind": "compelled", "word": "flee"}]},
 	    {"on": ["damage"], "do": [{"kind": "crit_range", "from": 19}, {"kind": "show", "does": "dnd5e:activities:sleeping"}]}
 	  ]},
 	  "steps-on-questions": {"again": "replace", "effects": [
@@ -312,7 +314,6 @@ func (s *WordsSuite) TestKindsOnTheWrongEvent() {
 		`misplaced: effect 0: a cannot answers only "can", not "attack"`,
 		`misplaced: effect 0: a use answers only "weapon", not "attack"`,
 		`misplaced: effect 0: a leave_at answers only "damaged" or "dropped_to_zero" or "save_result" or "roll_result" or "choice", not "attack"`,
-		`misplaced: effect 0: a become answers only "sheet", not "attack"`,
 		`misplaced: effect 0: a resistance answers only "damaged", not "attack"`,
 		`misplaced: effect 0: a reroll answers only "damage", not "attack"`,
 		`misplaced: effect 0: a compelled answers only "sheet", not "attack"`,

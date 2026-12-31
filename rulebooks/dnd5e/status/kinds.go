@@ -6,6 +6,7 @@ package status
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -146,15 +147,6 @@ type AutoFail struct {
 	// Label is the words a player is shown for this answer's source, when
 	// the status names its cases more finely than its title; see [LabelOf].
 	Label string `json:"label,omitempty"`
-}
-
-// Become is an answer to [Sheet]: while the status is held, the holder's
-// armor class, weapon and damage are these, not its own. Its kind is
-// "become".
-type Become struct {
-	ArmorClass int           `json:"armor_class,omitempty"`
-	Weapon     effects.Facts `json:"weapon,omitempty"`
-	Damage     int           `json:"damage,omitempty"`
 }
 
 // Reroll is an answer to [Damage]: a damage die that shows Below or less is
@@ -466,19 +458,86 @@ type Base struct {
 // (martial arts' dex, shillelagh's spellcasting ability). Dice, or the dice
 // DiceBy picks at the holder's number (the monk level), replaces the
 // weapon's own damage dice on its primary damage, the pool its ability
-// modifier is added to (martial arts' unarmed die, shillelagh's 1d8): it is
-// a replacement, as the old code's override was, not an "at least". Magical
-// makes that damage magical. When several Uses apply, the courier takes the
-// best ability of all of them and the Dice of the last one that sets any.
+// modifier is added to (shillelagh's 1d8): it is a replacement, the
+// weapon's normal damage from then on. DiceAtLeast, or the dice
+// DiceAtLeastBy picks, is the "at least": the weapon rolls it or its
+// normal damage (its own, or the replacement), whichever is higher
+// (martial arts' die on an unarmed strike or a monk weapon). The two are
+// stages of one attack, not rivals: a monk's Shillelagh club is held to
+// the Martial Arts die. Which dice a weapon rolls is decided in one place,
+// [Use.DamageDice]. Magical makes that damage magical. When several Uses
+// apply, [UseOf] folds them.
 type Use struct {
 	Ability []effects.Value `json:"ability,omitempty"`
 	Dice    string          `json:"dice,omitempty"`
 	DiceBy  *Steps          `json:"dice_by,omitempty"`
 	Magical bool            `json:"magical,omitempty"`
 
+	// DiceAtLeast is kept apart from Dice so a host that has not learned
+	// it changes nothing, rather than replacing a die that should stay.
+	DiceAtLeast   string `json:"dice_at_least,omitempty"`
+	DiceAtLeastBy *Steps `json:"dice_at_least_by,omitempty"`
+
 	// Label is the words a player is shown for this answer's source, when
 	// the status names its cases more finely than its title; see [LabelOf].
 	Label string `json:"label,omitempty"`
+}
+
+// DamageDice is the dice a weapon whose own primary damage is own rolls
+// under this Use (rpg-project#2036), in two stages: Dice, when set,
+// replaces own as the weapon's normal damage (smaller or not); then
+// DiceAtLeast, when set, is rolled instead if it is higher than that
+// normal damage by average, the normal damage kept on a tie. A level-17
+// monk's Shillelagh club is Shillelagh's 1d8 held to Martial Arts' 1d10,
+// and rolls 1d10. It is the one place this is decided: the attack assembly
+// that swings and the sheet that shows the attack both ask it. The higher
+// die is the DEFAULT, not the whole rule: Martial Arts says the monk "can"
+// roll its die in place of the weapon's, so the choice is the player's
+// (rpg-project#2041's wield preference is where it would be said); with
+// no choice made, the higher is taken.
+//
+// Errors: the normal damage or DiceAtLeast is not dice this reads ("NdM").
+func (u Use) DamageDice(own string) (string, error) {
+	if u.Dice != "" {
+		own = u.Dice
+	}
+	if u.DiceAtLeast == "" {
+		return own, nil
+	}
+	return higherDice(own, u.DiceAtLeast)
+}
+
+// higherDice is the higher of kept and other by average, kept on a tie
+// (2d4 against 1d9 keeps 2d4).
+//
+// Errors: kept or other is not "NdM".
+func higherDice(kept, other string) (string, error) {
+	theirs, err := diceTwiceAverage(other)
+	if err != nil {
+		return "", err
+	}
+	mine, err := diceTwiceAverage(kept)
+	if err != nil {
+		return "", err
+	}
+	if theirs > mine {
+		return other, nil
+	}
+	return kept, nil
+}
+
+// diceTwiceAverage is twice the average roll of dice "NdM" (N(M+1)), an
+// integer that orders dice as their averages do.
+//
+// Errors: dice is not "NdM" with N and M at least 1.
+func diceTwiceAverage(dice string) (int, error) {
+	count, sides, ok := strings.Cut(dice, "d")
+	n, errN := strconv.Atoi(count)
+	m, errM := strconv.Atoi(sides)
+	if !ok || errN != nil || errM != nil || n < 1 || m < 1 {
+		return 0, fmt.Errorf("status: %q is not dice (NdM)", dice)
+	}
+	return n * (m + 1), nil
 }
 
 // CritRange is an answer on [Attack]: a natural roll of From or more is a
@@ -740,7 +799,6 @@ func (Resistance) do()    {}
 func (Immunity) do()      {}
 func (Vulnerability) do() {}
 func (AutoFail) do()      {}
-func (Become) do()        {}
 func (Reroll) do()        {}
 func (Apply) do()         {}
 func (End) do()           {}
@@ -804,7 +862,6 @@ var kinds = []kind{
 	kindOf[Immunity]("immunity", RoleAnswer),
 	kindOf[Vulnerability]("vulnerability", RoleAnswer),
 	kindOf[AutoFail]("auto_fail", RoleAnswer),
-	kindOf[Become]("become", RoleAnswer),
 	kindOf[Reroll]("reroll", RoleAnswer),
 	kindOf[Apply]("apply", RoleStep),
 	kindOf[End]("end", RoleStep),

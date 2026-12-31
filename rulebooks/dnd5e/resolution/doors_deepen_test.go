@@ -85,7 +85,7 @@ func (s *GiveStatusStatusesTestSuite) exhaust(app string, held ...status.Data) *
 
 // heroHolding is the party with the hero holding held.
 func (s *GiveStatusStatusesTestSuite) heroHolding(held ...status.Data) []Participant {
-	return []Participant{s.scenes.member(heroID, held...), s.scenes.member(allyID), s.scenes.member(courierClericID, status.Data{ID: "marker"})}
+	return []Participant{s.scenes.member(heroID, held...), s.scenes.member(allyID), caster(s.scenes.member(courierClericID, status.Data{ID: "marker"}))}
 }
 
 // Door: GiveStatus. Seven givings under seven applications read 1 to 6,
@@ -305,7 +305,7 @@ func (s *CastStatusTestSuite) exhaustingBless() *combatActions.Definition {
 
 // castAtHero casts d at the hero under app, the hero holding held.
 func (s *CastStatusTestSuite) castAtHero(d *combatActions.Definition, app string, held []status.Data, cleric ...status.Data) *Output {
-	cast := []Participant{s.scenes.member(heroID, held...), s.scenes.member(allyID), s.scenes.member(courierClericID, append([]status.Data{{ID: "marker"}}, cleric...)...)}
+	cast := []Participant{s.scenes.member(heroID, held...), s.scenes.member(allyID), caster(s.scenes.member(courierClericID, append([]status.Data{{ID: "marker"}}, cleric...)...))}
 	out, err := s.castDefined(d, app, []string{heroID}, "", dice.NewRoller(), cast...)
 	s.Require().NoError(err)
 	return out
@@ -379,7 +379,7 @@ func (s *CastStatusTestSuite) TestEndingByLinkTakesBackNoShareOfADeepenedCount()
 // road is GiveStatus of exhaustion to the hero holding held, from the
 // ally, under "road": the road's giving.
 func (s *CastStatusTestSuite) road(held []status.Data) []status.Data {
-	cast := []Participant{s.scenes.member(heroID, held...), s.scenes.member(allyID), s.scenes.member(courierClericID, status.Data{ID: "marker"})}
+	cast := []Participant{s.scenes.member(heroID, held...), s.scenes.member(allyID), caster(s.scenes.member(courierClericID, status.Data{ID: "marker"}))}
 	out, err := GiveStatus(s.ctx, &GiveStatusInput{
 		Member: heroID, StatusID: exhaustionID, ApplicationID: "road", SourceID: allyID, Source: cookRef(),
 		Interaction: &Input{
@@ -525,6 +525,10 @@ func (s *CheckCourierTestSuite) TestAStatusApplyStepDeepensExhaustionOncePerGivi
 			held = out.DirtyCharacter.Statuses
 		}
 		s.Equal([]int{want}, exhaustionLevels(held), "check %d", i+1)
+		if want > i { // a giving that deepened, not one past the ceiling
+			s.Require().Len(out.Given, 1, "check %d: the check tells its giving", i+1)
+			s.Equal(heroID, out.Given[0].RecipientID, "check %d", i+1)
+		}
 	}
 }
 
@@ -556,7 +560,7 @@ func (s *CastStatusTestSuite) TestACastPausedAfterADeepeningResumes() {
 		if out != nil {
 			hero, ally, cleric = heldAfter(out, heroID, hero), heldAfter(out, allyID, ally), heldAfter(out, courierClericID, cleric)
 		}
-		return []Participant{s.scenes.member(heroID, hero...), s.scenes.member(allyID, ally...), s.scenes.member(courierClericID, cleric...)}
+		return []Participant{s.scenes.member(heroID, hero...), s.scenes.member(allyID, ally...), caster(s.scenes.member(courierClericID, cleric...))}
 	}
 	out, err := s.castDefined(s.exhaustingBless(), "bless-1", []string{allyID, heroID}, "", dice.NewRoller(), cast(nil)...)
 	s.Require().NoError(err)

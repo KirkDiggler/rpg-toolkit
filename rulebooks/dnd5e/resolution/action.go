@@ -549,6 +549,10 @@ func newAttackCast(
 		Roller:     roller, Chooser: chooser})
 }
 
+// describedUser is the cast's spell and its caster, who pays for it
+// ([Input.validateDescribedPayer]).
+func (m *castMachine) describedUser() (string, string) { return m.spell.String(), m.casterID }
+
 // describedPrice is the price a cast is held to: its spell description's
 // cost, when NewAction built it.
 func (m *castMachine) describedPrice() (string, *combat.SpendProfile, bool) {

@@ -302,9 +302,6 @@ func payForMachine(
 	if budget != nil {
 		return fmt.Errorf("%w: a spell's cost cannot be paid from a second budget", ErrBadCost)
 	}
-	if cost.PayerID != spell.casterID {
-		return fmt.Errorf("%w: spell payer must be its caster", ErrBadCost)
-	}
 	if spell.profile.Casting == nil {
 		return fmt.Errorf("%w: spell casting classification is required", ErrBadCost)
 	}
