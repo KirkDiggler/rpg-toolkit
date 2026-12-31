@@ -148,7 +148,11 @@ on the stored sheet, as a member of a fight that ended keeps none
 (`LeftFights`, `JoinedFights`), each member by its last move
 (rpg-project#2074). A level whose subclass is not available yet (a wizard's
 Arcane Tradition) is taken without it, and NextLevel says so
-(`NextLevelOutput.NotAvailable`). A level 2 monk's bonus slot shows
+(`NextLevelOutput.NotAvailable`). The flurry strike is a row of the
+capacity table, offered by the same loop when strikes are banked; Flurry of
+Blows is not in play, so nothing banks them, and its press is refused in the
+rulebook's words with nothing spent (a feature not in play refuses, it is
+never stale). A level 2 monk's bonus slot shows
 "Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
 Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
 Dash" and "Cunning Action: Disengage", with no pool spent (the session's
