@@ -183,8 +183,9 @@ func (s *GameCheckSuite) TestRulebookAndShapesAreOneSet() {
 	s.Equal(status.ModeAdvantage, rollMode(asked(status.Held{given}, event(status.Attacked, facts{status.FacetReach: status.Melee}))))
 }
 
-// A strict sheet question — speed, armor class — is asked with armored and
-// shield and nothing else. An effect on one that narrows by any other fact
+// A sheet number is asked with only the facts its question carries: speed
+// and armor class with armored and shield, initiative (and maximum hit
+// points, appearance, what compels a turn) with none. An effect on one that narrows by any other fact
 // cannot be answered when it is asked, and the creature's read refuses:
 // for speed, every turn crossing of its holder's fight (rpg-project#2072).
 // So it is refused where it is written, naming the fact. Narrowing by
@@ -195,6 +196,8 @@ func (s *GameCheckSuite) TestAStrictQuestionNarrowedByAFactItIsNotAskedWithIsRef
 	    {"on": ["speed"], "when": [{"reach": ["melee"]}], "do": [{"kind": "bonus", "amount": -10}]}]},
 	  "braced": {"again": "replace", "effects": [
 	    {"on": ["armor_class"], "when": [{"ability": ["str"]}], "do": [{"kind": "bonus", "amount": 1}]}]},
+	  "eager": {"again": "replace", "effects": [
+	    {"on": ["initiative"], "when": [{"reach": ["melee"]}], "do": [{"kind": "bonus", "amount": 2}]}]},
 	  "nimble": {"again": "replace", "resources": {"steps": {"max": 3}}, "effects": [
 	    {"on": ["speed"], "when": [{"armored": ["no"], "shield": ["no"]}], "do": [{"kind": "bonus", "amount": 10}]},
 	    {"on": ["speed"], "when": [{"steps": ["some"]}], "do": [{"kind": "bonus", "amount": 5}]},
@@ -202,6 +205,7 @@ func (s *GameCheckSuite) TestAStrictQuestionNarrowedByAFactItIsNotAskedWithIsRef
 	}`)
 	s.Equal([]string{
 		`braced: effect 0 narrows "armor_class" by "ability", which it is never asked with; it is asked with armored and shield`,
+		`eager: effect 0 narrows "initiative" by "reach", which it is never asked with; it is asked with no facts`,
 		`hobbled: effect 0 narrows "speed" by "reach", which it is never asked with; it is asked with armored and shield`,
 	}, messages(g.Check()))
 }
@@ -209,4 +213,15 @@ func (s *GameCheckSuite) TestAStrictQuestionNarrowedByAFactItIsNotAskedWithIsRef
 // Every rulebook status's answer to a strict question is answerable.
 func (s *GameCheckSuite) TestTheRulebookNarrowsNoStrictQuestionByAFactItIsNotAskedWith() {
 	s.Empty(messages(status.RulebookGame().Check()))
+}
+
+// A world's list is compiled through the same check, and its own words
+// already refuse a when on a sheet number its change cannot take: the
+// world vocabulary has no speed or armor class change today, and an
+// initiative change takes no when.
+func (s *GameCheckSuite) TestAWorldSheetNumberTakesNoFactItIsNotAskedWith() {
+	problems := status.CheckWorld(map[string]json.RawMessage{"keen": json.RawMessage(
+		`{"name":"Keen","changes":[{"initiative":2,"when":{"attack":"melee"}}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`)}, "keen")
+	s.Require().Len(problems, 1)
+	s.Contains(problems[0].Error(), "initiative cannot be narrowed by attack")
 }

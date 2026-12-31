@@ -794,17 +794,37 @@ var homes = map[string][]effects.Subject{
 // on one is never carried out.
 var questions = wordSet(ArmorClass, Sheet, Speed, AbilityScore, MaxHitPoints, Initiative, Can, Appearance, Wield, Damaged, Sight)
 
-// askedWith is every fact a strict sheet question is asked with: armor
-// class and speed are asked with armored and shield ([ReadSheet],
-// resolution's armor class and speed), and folded into one number now, so
-// an answer that waits on any other fact cannot be given and refuses the
-// whole read. A speed that refuses stops every turn crossing of its
-// holder's fight, so such an effect is refused where it is written
-// ([onQuestions]). A resource — the status's own, or one of the status it
-// works from — is the status's own to answer.
-var askedWith = map[effects.Subject]map[effects.Facet]bool{
-	ArmorClass: {FacetArmored: true, FacetShield: true},
-	Speed:      {FacetArmored: true, FacetShield: true},
+// askedWith is every fact a sheet question is asked with ([ReadSheet],
+// and resolution's armor class and speed): armor class and speed with
+// armored and shield; how the creature is seen, what compels its turn, its
+// initiative bonus and its hit point maximum with nothing. [Can] is not
+// here: it is asked by many doors with more than what (a hand's slot when
+// a weapon is let go), so its facts are each door's. A sheet number
+// is folded strictly, now, so an answer that waits on any other fact
+// cannot be given and refuses the whole read — a speed that refuses stops
+// every turn crossing of its holder's fight — and such an effect is refused
+// where it is written ([onQuestions]). A resource (the status's own, or
+// one of the status it works from) is the status's own to answer.
+var askedWith = map[effects.Subject][]effects.Facet{
+	ArmorClass:   {FacetArmored, FacetShield},
+	Speed:        {FacetArmored, FacetShield},
+	Appearance:   nil,
+	Sheet:        nil,
+	Initiative:   nil,
+	MaxHitPoints: nil,
+}
+
+// askedWithWords is the facts subject is asked with, as a refusal says them.
+func askedWithWords(subject effects.Subject) string {
+	given := askedWith[subject]
+	if len(given) == 0 {
+		return "it is asked with no facts"
+	}
+	words := make([]string, 0, len(given))
+	for _, f := range given {
+		words = append(words, string(f))
+	}
+	return "it is asked with " + strings.Join(words, " and ")
 }
 
 // onQuestions is what is wrong with an effect or ending of w that is meant
@@ -832,11 +852,11 @@ func onQuestions(w written) []string {
 					// A word that is no event's fact is a resource's (its
 					// own, or the status it works from), answered by the
 					// status itself.
-					if given[effects.Facet(fact)] || !facets[effects.Facet(fact)] {
+					if slices.Contains(given, effects.Facet(fact)) || !facets[effects.Facet(fact)] {
 						continue
 					}
 					problems = append(problems, fmt.Sprintf(
-						"effect %d narrows %q by %q, which it is never asked with; it is asked with armored and shield", i, subject, fact))
+						"effect %d narrows %q by %q, which it is never asked with; %s", i, subject, fact, askedWithWords(subject)))
 				}
 			}
 		}
