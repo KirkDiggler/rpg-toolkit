@@ -34,10 +34,13 @@ type Data struct {
 // SubraceData contains additional modifications for a subrace
 type SubraceData struct {
 	AbilityIncreases map[abilities.Ability]int
-	Traits           []Trait
-	Skills           []skills.Skill
-	Weapons          []proficiencies.Weapon
-	Armor            []proficiencies.Armor
+	// Speed is the subrace's walking speed in feet when it changes its
+	// race's (the Wood Elf's 35); 0 keeps the race's. Read through [Speed].
+	Speed   int
+	Traits  []Trait
+	Skills  []skills.Skill
+	Weapons []proficiencies.Weapon
+	Armor   []proficiencies.Armor
 }
 
 // Trait represents a racial trait or feature
@@ -205,6 +208,7 @@ var RaceData = map[Race]*Data{
 				AbilityIncreases: map[abilities.Ability]int{
 					abilities.WIS: 1,
 				},
+				Speed: 35,
 				Weapons: []proficiencies.Weapon{
 					proficiencies.WeaponLongsword,
 					proficiencies.WeaponShortsword,

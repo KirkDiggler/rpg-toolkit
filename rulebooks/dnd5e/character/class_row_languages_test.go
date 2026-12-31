@@ -135,10 +135,11 @@ func (s *LevelOneRowsSuite) TestAHighElfIsRaceCompleteOnlyWithOneValidPick() {
 }
 
 // TestTheSubracesThatAskNothingAreUnchanged: a subrace with no choices of
-// its own is race-complete exactly when its parent race is.
+// its own is race-complete exactly when its parent race is. The Dark Elf
+// is not offered (TestEveryOfferedRaceIsSurveyed).
 func (s *LevelOneRowsSuite) TestTheSubracesThatAskNothingAreUnchanged() {
 	for _, sub := range []races.Race{
-		races.WoodElf, races.DarkElf, races.MountainDwarf, races.HillDwarf,
+		races.WoodElf, races.MountainDwarf, races.HillDwarf,
 		races.LightfootHalfling, races.StoutHalfling, races.ForestGnome, races.RockGnome,
 	} {
 		s.Run(string(sub), func() {

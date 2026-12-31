@@ -167,8 +167,10 @@ func enumerationMoved(got int) string {
 // the full run alike. Counted, not estimated: an offer that changes the
 // rulebook's own questions shrinks the enumeration as the sweep runs, and
 // only an exact count sees it in the sample. A change to the content (a
-// race, a background, a question's options) states its new count here.
-const sweepEnumerated = 25232
+// race, a background, a question's options) states its new count here:
+// 25,232 until the Dark Elf, a subrace with no row, stopped being offered
+// (306 drafts, rpg-project#2089).
+const sweepEnumerated = 24926
 
 // sweepStride is the sample: one draft in this many of each class's is
 // built. Prime, so it does not fall into step with the thirteen
@@ -722,8 +724,10 @@ func sortedKeys[K ~string, V any](m map[K]V) []K {
 	return out
 }
 
+// sortedRaces is every race and subrace a draft may take ([races.Offered]),
+// in order.
 func sortedRaces() []races.Race {
-	out := slices.Collect(maps.Values(races.AllIncludingSubraces))
+	out := slices.DeleteFunc(slices.Collect(maps.Values(races.AllIncludingSubraces)), func(r races.Race) bool { return !races.Offered(r) })
 	slices.Sort(out)
 	return slices.Compact(out)
 }
