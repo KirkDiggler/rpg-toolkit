@@ -36,7 +36,6 @@ type giftMachine struct {
 	// price is the description's own cost, cloned: what it charges and
 	// what it gives. The payment must be exactly it.
 	price *combat.SpendProfile
-	words string
 }
 
 // newGift builds the machine for a description that is only its price. The
@@ -59,36 +58,28 @@ func newGift(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		ref:     ref,
 		actorID: in.AttackerID,
 		price:   definition.Cost,
-		words:   combat.GrantedWords(definition.Cost),
 	}, nil
 }
 
 // Start is pure preflight: the actor must be in the run. It yields the one
-// step, which lands nothing and reports the gift. A gift measured in its
-// payer's speed (a Dash) reports the feet the door banked: the character's
-// speed now, the read the door filled the price from ([measuredAtSpeed]).
+// step, which lands nothing and reports the gift: what the price the door
+// charged gave ([Participants.paid]), so a gift measured in its payer's
+// speed (a Dash) reports the feet the door banked, read once, by the door
+// ([measuredAtSpeed]).
 func (m *giftMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	_, isCharacter := cast.Character(m.actorID)
 	_, isMonster := cast.Monster(m.actorID)
 	if !isCharacter && !isMonster {
 		return nil, fmt.Errorf("%w: %s was used by %q, who is not in the run", ErrBadAction, m.ref, m.actorID)
 	}
-	words := m.words
-	if isCharacter && m.price != nil && len(m.price.GrantsInSpeeds) > 0 {
-		speed, err := cast.speed(m.actorID)
-		if err != nil {
-			return nil, err
-		}
-		measured, err := m.price.AtSpeed(speed.Feet)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s: %w", ErrBadAction, m.ref, err)
-		}
-		words = combat.GrantedWords(measured)
-	}
 
 	return Gather{
 		name: fmt.Sprintf("give %s for %s", m.ref, m.actorID),
 		run: func(context.Context, events.EventBus) (Step, error) {
+			if cast.paid == nil {
+				return nil, fmt.Errorf("%w: %s gives its price, and the door charged none", ErrBadStep, m.ref)
+			}
+			words := combat.GrantedWords(cast.paid)
 			return Done{Outcome: ActivationOutcome{
 				Ability:         m.ref,
 				GrantedCapacity: words,

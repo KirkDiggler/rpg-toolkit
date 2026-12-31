@@ -268,6 +268,7 @@ func payAtTheDoorFrom(ctx context.Context, cost *Cost, budget combat.PoolSource,
 		if payErr := combat.Pay(combat.WithPools(mon, budget), cost.Profile); payErr != nil {
 			return fmt.Errorf("%w: %q: %w", ErrCannotPay, cost.PayerID, payErr)
 		}
+		cast.paid = cost.Profile
 
 		return nil
 	}
@@ -292,6 +293,7 @@ func payAtTheDoorFrom(ctx context.Context, cost *Cost, budget combat.PoolSource,
 	if err := combat.Pay(combat.WithPools(ch, budget), profile); err != nil {
 		return fmt.Errorf("%w: %q: %w", ErrCannotPay, cost.PayerID, err)
 	}
+	cast.paid = profile
 
 	return nil
 }

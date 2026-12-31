@@ -184,3 +184,38 @@ func (s *ActivateStatusTestSuite) TestADashBanksTheSpeedHerStatusesGive() {
 		})
 	}
 }
+
+// Door: the door's payment of a Dash whose description and price were
+// both CLONED on their way there (Definition.Clone and
+// combatActions.CloneSpendProfile, as session clones the description's
+// cost into the Cost it sends: session/activate.go). The clones keep the
+// measure, so the door fills it: a level-2 monk with Unarmored Movement
+// banks 40. A payment that lost the measure alone is refused as other than
+// its price; a clone that dropped it from both would be a price Pay takes
+// whole, the ki and the bonus action spent and nothing banked, with no
+// error. This test is resolution's side of that guard.
+func (s *ActivateStatusTestSuite) TestADashPriceClonedOnItsWayStillBanksHerSpeed() {
+	monk := s.fixtures.monk(2)
+	monk.Level = 2
+	monk.Levels = []character.LevelEntry{
+		{Level: 1, ClassID: classes.Monk, HitPointGain: 8, HitPointMethod: character.HitPointMethodMax},
+		{Level: 2, ClassID: classes.Monk, HitPointGain: 8, HitPointMethod: character.HitPointMethodMax},
+	}
+	described := s.dashOption(monk)
+	definition := described.Clone()
+	sent := combatActions.CloneSpendProfile(definition.Cost)
+	s.Require().Equal(described.Cost.GrantsInSpeeds, sent.GrantsInSpeeds, "the clones carry the measure")
+
+	machine, err := NewAction(&ActionInput{Definition: definition, AttackerID: heroID})
+	s.Require().NoError(err)
+	cost := &Cost{PayerID: heroID, Profile: sent, Turn: &Turn{Number: 1, Speed: 30}}
+	out, err := s.resolve(machine, dice.NewRoller(), cost, s.scene(monk, status.Data{ID: "unarmored_movement"})...)
+	s.Require().NoError(err)
+
+	paid := dirty(out, heroID)
+	s.Equal(1, paid.Resources[resources.Ki].Current, "the ki point is spent")
+	s.Equal(30+40, movementOf(out), "her turn's 30 and the Dash's 40")
+	outcome, ok := out.Outcome.(ActivationOutcome)
+	s.Require().True(ok)
+	s.Equal("40 feet of movement", outcome.GrantedCapacity)
+}
