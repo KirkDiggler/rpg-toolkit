@@ -52,6 +52,10 @@ func CostOfAttack(c *Character) (*combat.SpendProfile, error) {
 
 	grants := map[combat.CapacityType]int{
 		combat.CapacityAttack: 1 + c.GetExtraAttacksCount(),
+		// The record that the Attack action was taken this turn
+		// (rpg-project#2060): nothing spends it, and the turn's end empties
+		// it. A rule keyed on "when you take the Attack action" reads it.
+		combat.CapacityAttackActionTaken: 1,
 	}
 	if CanMakeMartialArtsBonusAttack(c) {
 		grants[combat.CapacityMartialArtsBonusAttack] = 1

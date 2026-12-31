@@ -71,6 +71,11 @@ const (
 	// attack made as a bonus action, which a held status's step grants
 	// (Frenzy; Great Weapon Master's attack after a critical hit or a kill).
 	CapacityBonusMeleeAttack = capacity.BonusMeleeAttack
+
+	// CapacityAttackActionTaken is the record that the Attack action was
+	// taken this turn ([capacity.AttackActionTaken]): banked by the Attack
+	// action's price, spent by nothing, read by Flurry of Blows.
+	CapacityAttackActionTaken = capacity.AttackActionTaken
 )
 
 // CapacityTypes returns every capacity a profile may name and every capacity a

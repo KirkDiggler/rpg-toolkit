@@ -270,7 +270,7 @@ func (s *MonkEncounterSuite) TestFlurryOfBlows_IsRefusedWhileNotInPlay() {
 
 		err = flurry.Activate(s.ctx, s.monk, features.FeatureInput{})
 
-		s.Require().Error(err)
+		s.Require().EqualError(err, "Flurry of Blows is not yet implemented, so using it spends nothing")
 		s.Equal(2, ki.Current())
 		s.Zero(s.monk.CapacityLeft(combat.CapacityFlurryStrike))
 	})
