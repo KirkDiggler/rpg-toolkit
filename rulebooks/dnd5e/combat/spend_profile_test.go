@@ -10,6 +10,7 @@ import (
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 )
 
@@ -79,15 +80,17 @@ func (s *SpendProfileTestSuite) TestOnlyTheThreeTurnSlotsAreSlots() {
 	}
 }
 
-// Every declared capacity is a legal key for a cost, a grant and a
-// requirement. A vocabulary member the profile cannot name is a spend that has
-// nowhere to be written down.
+// Every declared capacity is a legal key for a grant and a requirement, and
+// every one but a record is a legal key for a cost. A vocabulary member the
+// profile cannot name is a spend that has nowhere to be written down.
 func (s *SpendProfileTestSuite) TestEveryDeclaredCapacityIsALegalKey() {
 	for _, key := range combat.CapacityTypes() {
-		s.Require().NoErrorf(
-			(&combat.SpendProfile{Capacity: map[combat.CapacityType]int{key: 1}}).Validate(),
-			"cost keyed %q", key,
-		)
+		if !capacity.IsRecord(key) {
+			s.Require().NoErrorf(
+				(&combat.SpendProfile{Capacity: map[combat.CapacityType]int{key: 1}}).Validate(),
+				"cost keyed %q", key,
+			)
+		}
 		s.Require().NoErrorf(
 			(&combat.SpendProfile{Grants: map[combat.CapacityType]int{key: 1}}).Validate(),
 			"grant keyed %q", key,
@@ -103,4 +106,20 @@ func (s *SpendProfileTestSuite) TestEveryDeclaredCapacityIsALegalKey() {
 // is not a currency, so it cannot be a key.
 func (s *SpendProfileTestSuite) TestCapacityNoneIsNotACurrency() {
 	s.NotContains(combat.CapacityTypes(), combat.CapacityNone)
+}
+
+// A record is never a cost: the Attack action's record says the action was
+// taken this turn, and a price that spent it would erase that fact. A profile
+// costing it does not validate, so the gate refuses it before anything is
+// paid and Pay drains nothing.
+func (s *SpendProfileTestSuite) TestARecordIsNeverACost() {
+	profile := &combat.SpendProfile{Capacity: map[combat.CapacityType]int{combat.CapacityAttackActionTaken: 1}}
+
+	s.Require().EqualError(profile.Validate(),
+		`capacity cost keyed to "attack_action_taken", a record: a record is banked and read, never spent`)
+
+	economy := combat.NewActionEconomy()
+	economy.BankCapacity(combat.CapacityAttackActionTaken, 1)
+	s.Require().Error(combat.Pay(economy, profile))
+	s.Equal(1, economy.CapacityLeft(combat.CapacityAttackActionTaken), "the record is still there")
 }
