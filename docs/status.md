@@ -1097,7 +1097,8 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   with a refusing default (rpg-project#2049). A passive score is a DC: meeting
   it beats it. Resolution's effect machine asks the parts and refuses a part it
   does not read, and runs the check (rpg-project#2025, from the resolution
-  pin of rulebooks/dnd5e v0.337.14): one throw on the courier's test road,
+  pin of rulebooks/dnd5e v0.337.19): it switches on the gate's arm and its
+  `Of` word, each refusing by name what it does not read; one throw on the courier's test road,
   against a DC or against the passive Perception of everyone not on the
   user's side who sees it (a neutral guard included; rpg-project#2051), worked
   out from the lent world. A fail lands nothing and the price
@@ -1109,9 +1110,10 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   What the user's worn gear imposes (`CheckImposed`: plate on Stealth) joins
   the disadvantage at the check door and on the gate's road, and the check
   door's route pick ranks a route the gear hinders below an equal one.
-  Waiting: resolution's switch on the gate's arm and its `Of` words
-  (rpg-project#2049); seen plainly, no roll gets past a watcher
-  (rpg-project#2051 item 2, on rpg-project#2050).
+  Waiting: seen plainly, no roll gets past a watcher (rpg-project#2051
+  item 2, on rpg-project#2050); `EffectTest` names no arm until its second
+  kind, and `CheckGate` and `PassiveScore` have no field guard
+  (rpg-project#2026).
   **The old Hide still rolls against DC 0 from the session.** The old
   activation path reads `ActivationInput.ObserverPassivePerceptions`, which
   no session code sets, so its DC is 0. The old path is untouched here; it

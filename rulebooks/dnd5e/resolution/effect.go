@@ -98,6 +98,9 @@ type effectMachine struct {
 	// preflight for a check against watchers.
 	gate     *combatActions.CheckGate
 	watching []gateWatcher
+	// arm is which arm the gate's check is against ([combatActions.CheckArm]),
+	// read with watching in preflight.
+	arm combatActions.CheckArm
 }
 
 // newEffect builds the machine for a definition whose body is an effect on its

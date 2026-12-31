@@ -1,6 +1,6 @@
 # Run — 2026-12-31 — A gated effect makes its check
 
-[rpg-project#2025](https://github.com/KirkDiggler/rpg-project/issues/2025), part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949). Module `rulebooks/dnd5e/resolution`. The pin moves to `rulebooks/dnd5e` v0.337.17 (the worn-gear answer, rpg-toolkit#3213); v0.337.14 carries the check gate (rpg-toolkit#3204).
+[rpg-project#2025](https://github.com/KirkDiggler/rpg-project/issues/2025), part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949). Module `rulebooks/dnd5e/resolution`. The pin moves to `rulebooks/dnd5e` v0.337.19 (the worn-gear answer, rpg-toolkit#3213, and the gate's arm and `Of` words, rpg-toolkit#3217); v0.337.14 carries the check gate (rpg-toolkit#3204).
 
 ## Shipped
 
@@ -58,6 +58,15 @@ Taken in this round, all but the Important's arm switch, which waits on the rule
 - **Minor 5.** The veil gap is rpg-project#2050 (encounter and session).
 
 Mutants killed: the gear dropped at the gate and at the plain door; the tie rule dropped; a monster watcher's passive zeroed; the monster hider's sheet skipped; allies counted; auto fail ignored on the watchers arm and on the DC arm; watchers skipped for a heal; the highest DC dropped from the test.
+
+### The arm switch (rulebooks/dnd5e v0.337.19)
+
+- **The arm.** Preflight reads `CheckAgainst.Arm()` and switches on it: DC, passive scores, and a default that refuses by name before the charge. An arm that cannot be read (against nothing, or both) is refused in the rulebook's words. The check's verdicts switch on the same arm.
+- **The word.** `watchersOf` takes the `Of` word and switches on it: watchers, and a default that refuses by name.
+- **Pins.** The rulebook's validation refuses every gate built in Go that holds nothing valid, before the runner sees it (`TestAGateTheRulebookRefusesIsRefusedBeforeTheCharge`: nothing charged). The runner's own switches are therefore pinned directly, without a rulebook edit (`TestTheRunnerSwitchesOnTheArmAndTheWordAndRefusesTheRest`).
+- **Mutants killed:** a nil passive read as a DC; any `Of` read as watchers; the verdict switch dropped.
+- **Open by the review:** `EffectTest` names no arm until its second kind, and `CheckGate` and `PassiveScore` have no field guard; both are recorded on rpg-project#2026.
+- **Trap:** a test file named `*_arm_test.go` is silently excluded from the build, because Go reads `_arm` as a GOARCH suffix.
 
 ## Mistaken
 

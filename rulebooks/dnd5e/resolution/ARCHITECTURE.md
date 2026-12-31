@@ -522,9 +522,18 @@ from the world the call is lent. One resolver (`watchersOf`) turns the word
 into ids. Who watches is a rule, so it lives here; the encounter answers
 stance and sight and nothing more. A pair whose side or sight cannot be told
 refuses the use before the charge (`ErrBadAction`). Watchers are worked out
-in preflight, in the cast's sorted order. Which arm a gate carries, and the
-`Of` words beyond watchers, wait on the rulebook naming them
-(rpg-project#2049). A place the host says nothing about is answered as
+in preflight, in the cast's sorted order.
+
+**The arm and the word are switched on, never guessed.** Preflight reads
+the gate's arm from the rulebook (`CheckAgainst.Arm`, rpg-project#2049) and
+switches on it: a DC, or passive scores. Any other arm, or a gate against
+nothing or both, is refused by name before the charge; a gate with no
+passive score is not, by that alone, a DC. Inside the passive arm,
+`watchersOf` is the one resolver from the `Of` word (the rulebook's closed
+list, `CheckOfs`) to ids, and it refuses a word it does not read by name.
+The rulebook's own validation refuses an unknown arm or word at the door
+first; these switches are what keep a runner that predates a new word from
+reading it as another. A place the host says nothing about is answered as
 veiling every observer, which a Hide reads as unseen (rpg-project#2050).
 
 Each watcher's DC is its sheet's passive Perception, which the sheet reads as

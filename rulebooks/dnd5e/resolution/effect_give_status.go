@@ -46,13 +46,13 @@ func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (St
 	m.due = nil
 	cast.courier.chooser = m.chooser
 	cast.courier.useRoller(m.roller)
-	m.watching = nil
+	m.watching, m.arm = nil, ""
 	if m.gate != nil {
-		watching, err := m.watchers(ctx, cast)
+		arm, watching, err := m.watchers(ctx, cast)
 		if err != nil {
 			return nil, err
 		}
-		m.watching = watching
+		m.arm, m.watching = arm, watching
 	}
 	profile := m.definition.Effect
 	if profile.Status == nil {

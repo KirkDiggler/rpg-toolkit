@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"encoding/json"
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -614,4 +615,53 @@ func (s *CheckGateTestSuite) TestAMonsterHidesWithItsStatBlocksStealth() {
 	m := s.made(out)
 	s.Equal(heroID, m.Checker)
 	s.Equal(10+stealth, m.Total)
+}
+
+// TestAGateTheRulebookRefusesIsRefusedBeforeTheCharge: gates built in Go
+// that hold nothing valid (against nothing, against both arms, against the
+// passive scores of an unknown Of word) never reach the check: the
+// definition is refused at the door, the bonus action kept. Catches: a
+// gate the rulebook would refuse being run.
+func (s *CheckGateTestSuite) TestAGateTheRulebookRefusesIsRefusedBeforeTheCharge() {
+	for name, against := range unreadableGates() {
+		cast := s.watched()
+		out, err := s.use(hideAgainst(against), allyID, []int{20}, nil, cast...)
+		s.Require().ErrorIs(err, ErrBadAction, name)
+		s.Nil(out, name)
+		s.Equal(1, cast[0].Character.ActionEconomy.BonusActionsRemaining, "%s: nothing is charged", name)
+	}
+}
+
+// unreadableGates are gates built in Go that hold nothing valid, by name.
+func unreadableGates() map[string]combatActions.CheckAgainst {
+	both := againstWatchers()
+	both.DC = 10
+	return map[string]combatActions.CheckAgainst{
+		"nothing": {},
+		"both":    both,
+		"target":  {Passive: &combatActions.PassiveScore{Skill: skills.Perception, Of: "target"}},
+	}
+}
+
+// TestTheRunnerSwitchesOnTheArmAndTheWordAndRefusesTheRest: the runner's
+// own reads, behind the rulebook's validation, refuse what they do not read
+// by name (review Important I on rpg-toolkit#3214): the arm through
+// [combatActions.CheckAgainst.Arm] (a gate with no passive score is not, by
+// that alone, a DC), and the Of word in the one resolver [watchersOf]
+// (any word but watchers is never read as watchers). Both refuse in
+// preflight, before the door charges. Catches: a nil passive read as a DC;
+// any Of read as watchers.
+func TestTheRunnerSwitchesOnTheArmAndTheWordAndRefusesTheRest(t *testing.T) {
+	gates := unreadableGates()
+	for name, says := range map[string]string{"nothing": "against nothing", "both": "both a DC and a passive score"} {
+		m := &effectMachine{definition: hideAgainst(gates[name]), gate: &combatActions.CheckGate{Skill: skills.Stealth, Against: gates[name]}}
+		_, _, err := m.watchers(context.Background(), nil)
+		if !errors.Is(err, ErrBadAction) || !strings.Contains(err.Error(), says) {
+			t.Fatalf("%s: the arm is refused by name: %v", name, err)
+		}
+	}
+	_, err := watchersOf(nil, nil, "target", allyID, "example:features:hide")
+	if !errors.Is(err, ErrBadAction) || !strings.Contains(err.Error(), `"target", which this runner does not read`) {
+		t.Fatalf("an Of word the runner does not read is refused by name: %v", err)
+	}
 }

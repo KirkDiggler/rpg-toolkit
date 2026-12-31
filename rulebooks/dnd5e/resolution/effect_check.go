@@ -113,55 +113,73 @@ type gateWatcher struct {
 	dimmed *CheckDimmed
 }
 
-// watchers is who watches the user, each with the DC it sets, for a check
-// against the watchers' passive Perception: nil for a check against a DC.
+// watchers reads which arm the gate's check is against
+// ([combatActions.CheckAgainst.Arm]) and, against passive scores, who
+// watches the user, each with the DC it sets; against a DC, nobody.
 // Preflight, before the door charges. Who watches is [watchersOf].
 //
-// Errors, all [ErrBadAction] or the reads' own: a passive score other than
-// Perception (not read yet); no world lent; [watchersOf]'s; a watcher whose
-// sheet, position, statuses or places cannot be read.
-func (m *effectMachine) watchers(ctx context.Context, cast *Participants) ([]gateWatcher, error) {
-	passive := m.gate.Against.Passive
-	if passive == nil {
-		return nil, nil
-	}
+// Errors, all [ErrBadAction] or the reads' own: an arm that cannot be read
+// (against nothing, or more than one) or that this runner does not read,
+// by name; a passive score other than Perception (not read yet); no world
+// lent; [watchersOf]'s; a watcher whose sheet, position, statuses or places
+// cannot be read.
+func (m *effectMachine) watchers(ctx context.Context, cast *Participants) (combatActions.CheckArm, []gateWatcher, error) {
 	ref := m.definition.Ref.String()
+	arm, err := m.gate.Against.Arm()
+	if err != nil {
+		return "", nil, fmt.Errorf("%w: %s waits on a check that cannot be read: %v", ErrBadAction, ref, err)
+	}
+	switch arm {
+	case combatActions.CheckArmDC:
+		return arm, nil, nil
+	case combatActions.CheckArmPassive:
+	default:
+		return "", nil, fmt.Errorf("%w: %s waits on a check against %q, which this runner does not read", ErrBadAction, ref, arm)
+	}
+	passive := m.gate.Against.Passive
 	if passive.Skill != skills.Perception {
-		return nil, fmt.Errorf("%w: %s is against a passive %s, which is not read yet", ErrBadAction, ref, skills.Display(passive.Skill))
+		return "", nil, fmt.Errorf("%w: %s is against a passive %s, which is not read yet", ErrBadAction, ref, skills.Display(passive.Skill))
 	}
 	live := liveOf(ctx)
 	if live == nil {
-		return nil, fmt.Errorf("%w: %s is a check against watchers, which needs the world", ErrBadAction, ref)
+		return "", nil, fmt.Errorf("%w: %s is a check against passive scores, which needs the world", ErrBadAction, ref)
 	}
 	room, err := gamectx.RequireRoom(ctx)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
-	ids, err := watchersOf(cast, live, m.actorID, ref)
+	ids, err := watchersOf(cast, live, passive.Of, m.actorID, ref)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	out := make([]gateWatcher, 0, len(ids))
 	for _, id := range ids {
 		w, err := m.watcher(cast, room, live, id)
 		if err != nil {
-			return nil, err
+			return "", nil, err
 		}
 		out = append(out, w)
 	}
-	return out, nil
+	return arm, out, nil
 }
 
-// watchersOf is the one resolver from the watchers of user to their ids
-// (the rulebook's [combatActions.CheckOfWatchers]; the operator's ruling,
+// watchersOf is the one resolver from a passive score's Of word
+// ([combatActions.CheckOf], the rulebook's closed list
+// [combatActions.CheckOfs]) to the ids it names for user. It reads one
+// word, [combatActions.CheckOfWatchers] (the operator's ruling,
 // rpg-project#2051 item 1): every other participant not on user's side
 // ([LiveWorld.IsAllied]: a neutral guard watches, an ally does not) that
 // sees user ([LiveWorld.SeesWithin]), in the cast's sorted order (R4).
 // Places are never watchers.
 //
-// Errors: [ErrBadAction], naming ref, for a participant whose side or
-// whose sight of user cannot be told.
-func watchersOf(cast *Participants, live LiveWorld, user, ref string) ([]string, error) {
+// Errors: [ErrBadAction], naming ref: a word this runner does not read, by
+// name; a participant whose side or whose sight of user cannot be told.
+func watchersOf(cast *Participants, live LiveWorld, word combatActions.CheckOf, user, ref string) ([]string, error) {
+	switch word {
+	case combatActions.CheckOfWatchers:
+	default:
+		return nil, fmt.Errorf("%w: %s is against the passive scores of %q, which this runner does not read", ErrBadAction, ref, word)
+	}
 	c, of := cast.courier, encounter.MemberID(user)
 	var out []string
 	for _, id := range cast.order {
@@ -270,10 +288,14 @@ func (m *effectMachine) makeCheck(ctx context.Context, cast *Participants) (*Che
 	}
 	made := &CheckMade{Checker: m.actorID, Skill: gate.Skill, Roll: t.Die.Face, Total: t.Die.Total, Calculation: t.Die.Calc}
 	failed := len(t.AutoFail) > 0
-	if gate.Against.Passive == nil {
+	switch m.arm {
+	case combatActions.CheckArmDC:
 		made.DC = gate.Against.DC
 		made.Passed = t.passed()
 		return made, nil
+	case combatActions.CheckArmPassive:
+	default:
+		return nil, fmt.Errorf("%w: %s waits on a check against %q, which this runner does not read", ErrBadAction, m.definition.Ref.String(), m.arm)
 	}
 	made.Passed = !failed
 	for _, w := range m.watching {
