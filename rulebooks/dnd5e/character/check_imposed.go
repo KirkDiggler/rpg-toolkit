@@ -21,10 +21,13 @@ import (
 // list of armour names is read, and nothing else imposes today.
 //
 // The check door appends these to its imposed sources beside the
-// situation's, and applies them; the sheet rolls nothing. The whole check
-// (ability and skill) is asked so armour worn without proficiency, which
-// imposes on every Strength and Dexterity check, can answer here when it
-// is built. Each call returns a new slice, nil when nothing imposes.
+// situation's, and applies them; the sheet rolls nothing. The skill
+// decides, not the ability: a Stealth check made with another ability
+// still imposes. The whole check (ability and skill) is asked so the
+// question can carry an ability-only case (armour worn without
+// proficiency); whether that is the gear's fact or a rule is the call of
+// the slice that builds it. Each call returns a new slice, nil when
+// nothing imposes.
 func (c *Character) CheckImposed(check checks.Check) []dnd5eEvents.RollSource {
 	worn := c.GetEquippedSlot(SlotArmor).AsArmor()
 	if worn == nil || !worn.StealthDisadvantage || check.Skill != skills.Stealth {

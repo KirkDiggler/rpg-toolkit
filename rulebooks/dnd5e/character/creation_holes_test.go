@@ -40,22 +40,6 @@ func (s *LevelOneRowsSuite) TestCreationRefusesASavedSubraceOfAnotherRace() {
 	s.Contains(err.Error(), "Wood Elf is not a subrace of Dragonborn")
 }
 
-// Door: ToCharacter. An answer with nothing selected is refused, under any
-// choice id (the empty one, an invented one, one that is asked), and so is
-// never written into the level record.
-func (s *LevelOneRowsSuite) TestCreationRefusesAnAnswerWithNothingChosen() {
-	for _, id := range []choices.ChoiceID{"", "invented", choices.FighterFightingStyle} {
-		draft := levelOneDraftOf(s.T(), classes.Fighter)
-		draft.choices = append(draft.choices, choices.ChoiceData{
-			Category: shared.ChoiceLanguages, Source: shared.SourceRace, ChoiceID: id,
-		})
-
-		_, err := draft.ToCharacter(s.ctx, "empty-answer", s.bus)
-		s.Require().Error(err, "choice id %q", id)
-		s.Contains(err.Error(), "Your race's choice of a language has nothing chosen", "choice id %q", id)
-	}
-}
-
 // Door: Advance. A level's asked choice answered a second time with nothing
 // selected is refused, and the level is not taken.
 func (s *LevelUpSuite) TestAdvanceRefusesAnAnswerWithNothingChosen() {

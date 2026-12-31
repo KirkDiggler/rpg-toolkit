@@ -860,6 +860,18 @@ func (d *Draft) ValidateChoices() error {
 	if err := subraceOf(d.race, d.subrace); err != nil {
 		return err
 	}
+	// An answer no requirement asks for is refused before any requirement
+	// is read: each Validate sees only its own source's requirements, so
+	// only all of them together can tell that an answer matches none
+	// (rpg-project#2008). Every answer is read, an empty one included, so
+	// an empty answer nothing asks reads as unasked rather than as if the
+	// choice existed (rpg-project#2046).
+	if unasked := choices.Unasked(choices.AnswersFrom(d.choices), sources...); unasked != nil {
+		return rpgerr.New(rpgerr.CodeInvalidArgument, unasked.Message,
+			rpgerr.WithMeta("category", string(unasked.Category)),
+			rpgerr.WithMeta("source", string(unasked.Source)),
+			rpgerr.WithMeta("choice_id", string(unasked.ChoiceID)))
+	}
 	// An answer that selects nothing is never kept (rpg-project#2038):
 	// the submissions leave it out, so no requirement would see it.
 	if empty := choices.NothingChosen(d.choices); empty != nil {
@@ -867,16 +879,6 @@ func (d *Draft) ValidateChoices() error {
 			rpgerr.WithMeta("category", string(empty.Category)),
 			rpgerr.WithMeta("source", string(empty.Source)),
 			rpgerr.WithMeta("choice_id", string(empty.ChoiceID)))
-	}
-	// An answer no requirement asks for is refused before any requirement
-	// is read: each Validate sees only its own source's requirements, so
-	// only all of them together can tell that an answer matches none
-	// (rpg-project#2008).
-	if unasked := choices.Unasked(submissions, sources...); unasked != nil {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, unasked.Message,
-			rpgerr.WithMeta("category", string(unasked.Category)),
-			rpgerr.WithMeta("source", string(unasked.Source)),
-			rpgerr.WithMeta("choice_id", string(unasked.ChoiceID)))
 	}
 	for _, req := range sources {
 		if req == nil {
@@ -932,7 +934,8 @@ func (d *Draft) ValidateChoices() error {
 
 // validatePersistedCategoryEquipmentChoice verifies the nested selections in a
 // serialized bundle choice before that choice is reduced to its option ID for
-// the general requirements validator.
+// the general requirements validator: judged by [choices.BundlePicksRefusal],
+// as the bundle was when it was set.
 func (d *Draft) validatePersistedCategoryEquipmentChoice(
 	choice choices.ChoiceData,
 	requirements *choices.Requirements,
@@ -951,43 +954,20 @@ func (d *Draft) validatePersistedCategoryEquipmentChoice(
 		return nil
 	}
 
-	categorySelectionCount := 0
-	for _, categoryChoice := range option.CategoryChoices {
-		categorySelectionCount += categoryChoice.Choose
+	// A saved bundle is the option's own items, then its category picks.
+	var picks []shared.EquipmentID
+	if len(choice.EquipmentSelection) > len(option.Items) {
+		picks = choice.EquipmentSelection[len(option.Items):]
 	}
-
-	expectedSelectionCount := len(option.Items) + categorySelectionCount
-	if len(choice.EquipmentSelection) != expectedSelectionCount {
+	refusal, err := choices.BundlePicksRefusal(option, picks)
+	if err != nil {
 		return rpgerr.Newf(rpgerr.CodeInvalidArgument,
-			"invalid persisted equipment selection for choice '%s' option '%s': expected %d items, got %d",
-			choice.ChoiceID, choice.OptionID, expectedSelectionCount, len(choice.EquipmentSelection))
+			"failed to resolve persisted equipment categories for choice '%s' option '%s': %v",
+			choice.ChoiceID, choice.OptionID, err)
 	}
-
-	selectionOffset := len(option.Items)
-	for _, categoryChoice := range option.CategoryChoices {
-		eligibleEquipment, err := choices.EligibleEquipment(categoryChoice.Type, categoryChoice.Categories)
-		if err != nil {
-			return rpgerr.Newf(rpgerr.CodeInvalidArgument,
-				"failed to resolve persisted equipment categories for choice '%s' option '%s': %v",
-				choice.ChoiceID, choice.OptionID, err)
-		}
-
-		eligibleIDs := make(map[shared.SelectionID]struct{}, len(eligibleEquipment))
-		for _, eligible := range eligibleEquipment {
-			eligibleIDs[eligible.EquipmentID()] = struct{}{}
-		}
-
-		selected := choice.EquipmentSelection[selectionOffset : selectionOffset+categoryChoice.Choose]
-		for _, equipmentID := range selected {
-			if _, eligible := eligibleIDs[equipmentID]; !eligible {
-				return rpgerr.Newf(rpgerr.CodeInvalidArgument,
-					"invalid persisted category equipment selection for choice '%s' option '%s': '%s' is not eligible",
-					choice.ChoiceID, choice.OptionID, equipmentID)
-			}
-		}
-		selectionOffset += categoryChoice.Choose
+	if refusal != "" {
+		return rpgerr.New(rpgerr.CodeInvalidArgument, refusal)
 	}
-
 	return nil
 }
 
@@ -1093,7 +1073,10 @@ func (d *Draft) compileSkills(raceData *races.Data, bgGrant *backgrounds.Grant) 
 // background), rather than at selection time against whatever state
 // existed when the expertise choice was submitted — order of selection no
 // longer matters, and a background/race set or changed afterward is
-// still checked correctly.
+// still checked correctly. It cannot be refused earlier, at SetClass or
+// ValidateChoices: a background chosen after the class may grant the very
+// skill, so only the finished sheet knows. The refusal names the skill as
+// a player reads it (rpg-project#2046).
 func validateExpertiseSelections(
 	recorded []choices.ChoiceData,
 	skillProfs map[skills.Skill]shared.ProficiencyLevel,
@@ -1104,8 +1087,7 @@ func validateExpertiseSelections(
 		}
 		for _, skill := range choice.ExpertiseSelection {
 			if _, proficient := skillProfs[skill]; !proficient {
-				return rpgerr.Newf(rpgerr.CodeInvalidArgument,
-					"expertise skill %s must be from a proficient skill (class, race, or background)", skill)
+				return rpgerr.New(rpgerr.CodeInvalidArgument, choices.ExpertiseNotProficient(skill))
 			}
 		}
 	}
@@ -1747,11 +1729,6 @@ func (d *Draft) recordEquipmentChoice(
 		return d.recordBundleEquipment(selection, req, source)
 	}
 
-	// Try to find as a category requirement
-	if catReq := d.findCategoryRequirement(selection.ChoiceID, requirements); catReq != nil {
-		return d.recordCategoryEquipment(selection, catReq, source)
-	}
-
 	return rpgerr.New(rpgerr.CodeNotFound, choices.NoEquipmentChoice(selection.ChoiceID))
 }
 
@@ -1763,19 +1740,6 @@ func (d *Draft) findEquipmentRequirement(
 	for _, req := range requirements.Equipment {
 		if req.ID == choiceID {
 			return req
-		}
-	}
-	return nil
-}
-
-// findCategoryRequirement finds a category requirement by ID
-func (d *Draft) findCategoryRequirement(
-	choiceID choices.ChoiceID,
-	requirements *choices.Requirements,
-) *choices.EquipmentCategoryRequirement {
-	for _, catReq := range requirements.EquipmentCategories {
-		if catReq.ID == choiceID {
-			return catReq
 		}
 	}
 	return nil
@@ -1856,55 +1820,16 @@ func (d *Draft) validateCategorySelections(
 	selection EquipmentChoiceSelection,
 	option *choices.EquipmentOption,
 ) ([]shared.SelectionID, error) {
-	totalRequired := 0
-	for _, catChoice := range option.CategoryChoices {
-		totalRequired += catChoice.Choose
+	refusal, err := choices.BundlePicksRefusal(option, selection.CategorySelections)
+	if err != nil {
+		return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
+			"failed to resolve equipment categories for option '%s': %v", selection.OptionID, err)
 	}
-	if len(selection.CategorySelections) != totalRequired {
-		return nil, rpgerr.New(rpgerr.CodeInvalidArgument,
-			choices.WrongPickCount(option.Label, totalRequired, len(selection.CategorySelections)))
-	}
-
-	selectionOffset := 0
-	for _, categoryChoice := range option.CategoryChoices {
-		selected := selection.CategorySelections[selectionOffset : selectionOffset+categoryChoice.Choose]
-		refusal, err := choices.CategoryPickRefusal(categoryChoice.Type, categoryChoice.Categories, selected)
-		if err != nil {
-			return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
-				"failed to resolve equipment categories for option '%s': %v", selection.OptionID, err)
-		}
-		if refusal != "" {
-			return nil, rpgerr.New(rpgerr.CodeInvalidArgument, refusal)
-		}
-		selectionOffset += categoryChoice.Choose
+	if refusal != "" {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, refusal)
 	}
 
 	return selection.CategorySelections, nil
-}
-
-// recordCategoryEquipment processes a top-level category equipment choice
-func (d *Draft) recordCategoryEquipment(
-	selection EquipmentChoiceSelection, req *choices.EquipmentCategoryRequirement, source shared.ChoiceSource,
-) error {
-	if len(selection.CategorySelections) == 0 {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, choices.WrongPickCount(req.Label, req.Choose, 0))
-	}
-
-	// Validate equipment IDs
-	for _, equipID := range selection.CategorySelections {
-		if _, err := equipment.GetByID(equipID); err != nil {
-			return rpgerr.New(rpgerr.CodeNotFound, choices.EquipmentNotOffered(equipID))
-		}
-	}
-
-	d.recordChoice(choices.ChoiceData{
-		Category:           shared.ChoiceEquipment,
-		Source:             source,
-		ChoiceID:           selection.ChoiceID,
-		EquipmentSelection: selection.CategorySelections,
-	})
-
-	return nil
 }
 
 // initializeClassResources adds class-specific resources to the character.

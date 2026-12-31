@@ -5,6 +5,8 @@ package actions
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 )
@@ -100,9 +102,63 @@ type CheckAgainst struct {
 	// means no number, the value an undeclared one would have.
 	DC int `json:"dc,omitempty"`
 	// Passive is other creatures' passive score: a pass meets every one of
-	// them. A passive score is one side of a contest that takes 10, so it is
-	// named by whose score it is and never handed in as a number.
+	// them. Each passive score is a DC, 10 plus the creature's own bonuses,
+	// and a total that meets it beats it, as any DC is met (rpg-project#2025):
+	// it is not one side of a contest, where a tie would go to the watcher. It is named by
+	// whose score it is and never handed in as a number.
 	Passive *PassiveScore `json:"passive,omitempty"`
+}
+
+// CheckArm names which arm a [CheckAgainst] holds, by the field's JSON key.
+// The list is closed and lives with the type: a field added to CheckAgainst
+// without an arm fails this package's own test.
+type CheckArm string
+
+const (
+	// CheckArmDC is [CheckAgainst.DC]: a number to meet.
+	CheckArmDC CheckArm = "dc"
+	// CheckArmPassive is [CheckAgainst.Passive]: the passive scores of
+	// whoever [PassiveScore.Of] names.
+	CheckArmPassive CheckArm = "passive"
+)
+
+// checkArmWords is how each arm reads in a refusal, in the type's field order.
+var checkArmWords = map[CheckArm]string{
+	CheckArmDC:      "a DC",
+	CheckArmPassive: "a passive score",
+}
+
+// Arm names the one arm this CheckAgainst holds. Whoever runs a check gate
+// switches on it and refuses an arm it does not read, so an arm the rulebook
+// adds later is refused by a runner that predates it rather than read as
+// another (a gate with no passive score is not, by that alone, a DC).
+//
+// Errors: against nothing ("it is against nothing; name a DC or a passive
+// score"), or against more than one arm ("it is against both a DC and a
+// passive score; name one"). A negative DC is the DC arm; [CheckGate]'s
+// validation refuses it.
+func (a CheckAgainst) Arm() (CheckArm, error) {
+	var arms []CheckArm
+	if a.DC != 0 {
+		arms = append(arms, CheckArmDC)
+	}
+	if a.Passive != nil {
+		arms = append(arms, CheckArmPassive)
+	}
+	switch len(arms) {
+	case 1:
+		return arms[0], nil
+	case 0:
+		return "", fmt.Errorf("it is against nothing; name a DC or a passive score")
+	case 2:
+		return "", fmt.Errorf("it is against both %s and %s; name one", checkArmWords[arms[0]], checkArmWords[arms[1]])
+	default:
+		words := make([]string, 0, len(arms))
+		for _, arm := range arms {
+			words = append(words, checkArmWords[arm])
+		}
+		return "", fmt.Errorf("it is against %s; name one", strings.Join(words, ", "))
+	}
 }
 
 // PassiveScore is the passive score in Skill of every creature Of names. One
@@ -130,10 +186,25 @@ type CheckOf string
 // that is.
 const CheckOfWatchers CheckOf = "watchers"
 
-// checkOfWords is the player's words for each CheckOf this rulebook knows.
-// An Of absent here is unknown and is refused by [CheckGate.validate].
+// checkOfWords is the player's words for each CheckOf this rulebook knows:
+// the closed list [CheckOfs] reports. An Of absent here is unknown and is
+// refused by [CheckGate.validate].
 var checkOfWords = map[CheckOf]string{
 	CheckOfWatchers: "everyone watching",
+}
+
+// CheckOfs is the closed list of words a [PassiveScore.Of] may hold, sorted.
+// A gate whose Of is not one of them does not validate. Whoever runs a check
+// gate switches on its Of and refuses a word it does not read, so a word the
+// rulebook adds later is refused by name by a runner that predates it, never
+// read as "watchers". The returned slice is the caller's.
+func CheckOfs() []CheckOf {
+	words := make([]CheckOf, 0, len(checkOfWords))
+	for of := range checkOfWords {
+		words = append(words, of)
+	}
+	slices.Sort(words)
+	return words
 }
 
 // validate reports whether the gate is a check someone could make: a skill
@@ -146,18 +217,21 @@ func (g CheckGate) validate() error {
 	if _, err := skills.GetByID(g.Skill); err != nil {
 		return fmt.Errorf("%q is not one of the rulebook's skills", g.Skill)
 	}
-	against := g.Against
-	switch {
-	case against.DC != 0 && against.Passive != nil:
-		return fmt.Errorf("it is against both a DC and a passive score; name one")
-	case against.DC == 0 && against.Passive == nil:
-		return fmt.Errorf("it is against nothing; name a DC or a passive score")
-	case against.DC < 0:
-		return fmt.Errorf("its DC is %d; a check with nothing to beat is not a check", against.DC)
-	case against.Passive != nil:
-		return against.Passive.validate()
+	arm, err := g.Against.Arm()
+	if err != nil {
+		return err
 	}
-	return nil
+	switch arm {
+	case CheckArmDC:
+		if g.Against.DC < 0 {
+			return fmt.Errorf("its DC is %d; a check with nothing to beat is not a check", g.Against.DC)
+		}
+		return nil
+	case CheckArmPassive:
+		return g.Against.Passive.validate()
+	default:
+		return fmt.Errorf("it is against %q, which this rulebook cannot judge", arm)
+	}
 }
 
 // validate judges one passive score: see [CheckGate.validate].
