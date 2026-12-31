@@ -980,6 +980,32 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
 
 ### dnd5e rulebook
 
+- **Exhaustion applies levels 1, 3 and 5 only** (`status/rulebook_exhaustion.go`,
+  the 2014 rule). One status carries its level (1–6) in its own pool, with
+  `Again: deepen`: a second giving through the leaf (`Held.Take`) raises the
+  held level by one up to 6, and `RefusesGiving` does not refuse it. A long rest
+  takes one off and ends it at level 1. Level 1 gives disadvantage on ability
+  checks, level 3 disadvantage on attack rolls and saving throws, and level 5
+  "cannot move". Not applied, because nothing in the vocabulary can say them
+  yet: level 2's speed halved (no status answers `Speed`, and a turn seeds base
+  speed; #3175), level 4's hit point maximum halved (`MaxHitPoints` takes only
+  `Bonus` amounts; #3176), level 6's death (no kind kills its holder; #3177),
+  and level 1 on initiative (the engine does not ask initiative as a check;
+  #3189). Each link's share of a deepened count is not kept: ending the first
+  giving's link ends every level, and ending a later one's takes none back
+  (rpg-project#1999). Nor does level 5 keep its holder prone: at speed 0 a
+  creature cannot stand up, but standing up asks no movement question yet, so a
+  level 5 creature can still stand (#3175). The status's Detail names only what
+  it applies.
+- **Release rule: exhaustion deepens at the leaf, but resolution does not yet.**
+  A rulebook tag carrying `Again: deepen` on exhaustion exists before
+  resolution's doors handle the word. At today's resolution, a second
+  exhaustion through `GiveStatus` under a new application id fails with
+  `ErrAskHearDisagree` ("exhaustion ended and nothing says why"), and under the
+  same id it answers `AlreadyHeld`. Resolution, session and the server pin a
+  rulebook tag with deepening exhaustion only together with rpg-project#1999.
+  The rule names a second giving that fails and writes nothing; nothing in the
+  game gives exhaustion yet.
 - **A save from a trap or an authored place says `seen: no`.** A trap or a place an author put in the room names itself as its save's source, and a place is no creature, so a status reading "an effect you can see" off such a save does not apply. Danger Sense does not cover traps yet (rpg-project#1988 G1).
 - **A save whose sight cannot be answered leaves `seen` out.** That happens when there is a real other creature but the sight cannot say: a source off the map, or a call with no world. An attack frame does the same. A held status whose When reads `seen` then answers Depends, and the courier refuses the whole firing (`ErrStatusCannotAnswer`, law 9) instead of passing the save over. A save from another creature asked with no visibility installed is refused as `ErrBadWorld`, as the attack frame and the reactor's sight refuse it; every entry installs one.
 

@@ -379,6 +379,7 @@ func TestStandardConditionStatuses(t *testing.T) {
 	}{
 		{"Blinded", refs.Statuses.Blinded, "blinded"},
 		{"Poisoned", refs.Statuses.Poisoned, "poisoned"},
+		{"Exhaustion", refs.Statuses.Exhaustion, "exhaustion"},
 		{"Prone", refs.Statuses.Prone, "prone"},
 	}
 

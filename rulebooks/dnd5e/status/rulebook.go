@@ -13,7 +13,7 @@ import "slices"
 // definition it names is read from here, so a fix reaches every game (law
 // 18).
 //
-// The order is stable: the standard conditions and actions, the monster
+// The order is stable: the standard conditions and actions, exhaustion, the monster
 // traits, the barbarian, monk, rogue and champion features, the fighting
 // styles, the spells on a creature, and the spells with clocks and
 // markers, the cleric's reactions, concentration, a spell's lasting, and
@@ -21,6 +21,7 @@ import "slices"
 func Rulebook() []Status {
 	return slices.Concat(
 		standardStatuses(),
+		exhaustionStatuses(),
 		traitsStatuses(),
 		martialStatuses(),
 		stylesStatuses(),
