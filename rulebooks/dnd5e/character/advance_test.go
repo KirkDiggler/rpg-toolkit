@@ -469,7 +469,7 @@ func (s *AdvanceTestSuite) TestAFighterIsRefusedAnArchetypeThatBringsNothing() {
 
 	s.Require().Error(err)
 	s.Nil(out)
-	s.ErrorContains(err, "Invalid subclass choice 'battle-master'")
+	s.ErrorContains(err, "Battle Master is not offered")
 	s.Equal(2, char.GetLevel(), "the character is still level 2")
 	s.Empty(char.Subclass())
 }
@@ -1304,7 +1304,7 @@ func (s *AdvanceTestSuite) TestAPaladinIsRefusedAStyleItIsNotOffered() {
 
 	s.Require().Error(err)
 	s.Nil(out)
-	s.ErrorContains(err, "archery")
+	s.ErrorContains(err, "Archery is not offered")
 	s.Equal(1, char.GetLevel(), "the character is still level 1")
 	_, held := status.Find(char.Statuses(), "fighting_style_archery")
 	s.False(held)

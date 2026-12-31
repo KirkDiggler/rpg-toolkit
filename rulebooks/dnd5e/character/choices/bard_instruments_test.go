@@ -125,5 +125,5 @@ func (s *BardInstrumentsSuite) TestDuplicatesAreRefused() {
 // TestSomethingThatIsNotAnInstrumentIsRefused — the option list is a rule, not
 // a suggestion.
 func (s *BardInstrumentsSuite) TestSomethingThatIsNotAnInstrumentIsRefused() {
-	s.Contains(s.instrumentError(s.chose("lute", "flute", "thieves-tools")), "not in the allowed options")
+	s.Contains(s.instrumentError(s.chose("lute", "flute", "thieves-tools")), "Thieves' Tools is not offered")
 }
