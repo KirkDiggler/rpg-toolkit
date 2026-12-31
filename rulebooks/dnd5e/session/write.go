@@ -1173,6 +1173,13 @@ type writeScope struct {
 	encounter string
 	data      *SessionData
 
+	// reopenedBy is the window whose answer reopened this verb's act, empty
+	// for an act the verb minted; occurrences counts the deepening givings
+	// this verb asked, by their per-giver id. Both name a giving's
+	// occurrence ([writeScope.givingApplicationID]).
+	reopenedBy  string
+	occurrences map[string]int
+
 	enc      *encounter.Encounter
 	baseline uint64
 

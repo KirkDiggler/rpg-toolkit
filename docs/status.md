@@ -59,8 +59,8 @@ Cunning Action option, is not built: a description cannot carry a check
 yet (the described check, rpg-project#2001).
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
-option and paid at the door. It pins rulebooks/dnd5e v0.337.4 with resolution
-v0.117.4, which carries rpg-project#1986. A level 2 monk's bonus slot shows
+option and paid at the door. It pins rulebooks/dnd5e v0.337.14 with resolution
+v0.117.8 (the integration branch, rpg-toolkit#3211). A level 2 monk's bonus slot shows
 "Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
 Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
 Dash" and "Cunning Action: Disengage", with no pool spent. A player does not
@@ -1134,30 +1134,42 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   creature cannot stand up, but standing up asks no movement question yet, so a
   level 5 creature can still stand (#3175). The status's Detail names only what
   it applies.
-- **Resolution deepens exhaustion through every door; the session does not
-  yet.** From rpg-project#1999, every resolution door that gives a status
+- **Resolution deepens exhaustion through every door, and the session writes
+  it.** From rpg-project#1999, every resolution door that gives a status
   (`GiveStatus`, a cast, a failed save, a strike's hit, an activation, a
   status's own apply step) deepens held exhaustion and tells it as `Deepened`
   (the leaf's report: before, after, Max) at the held copy's address. A second
   giving under the held copy's application id is still the same giving,
   answered `AlreadyHeld`. Any other id deepens it, including one that already
   deepened it once: nothing remembers a giving.
-  - **Session (rpg-project#2000).** On its current reading, the session counts a
-    deepened answer as given, since `AlreadyHeld` is false. It lands the sheet
-    and tells the giving at the held copy's address, but tells no count. Its
-    application id is per giver, so a second dose from one giver is the same
-    giving.
+  - **Session (rpg-project#2000, rpg-toolkit#3211).** The session counts a
+    deepened answer as given, writes the sheet at the new level, and tells the
+    giving at the held copy's address. A deepened giving arms no rounds of its
+    own. A giving of a status whose Again is Deepen is asked under its own
+    occurrence (`status:…:<giver>|occurrence:<act>[/<window>]/<n>`), so a
+    second dose from the same giver deepens too. Other Agains keep the
+    per-giver id.
+  - **The table is not told the count.** Encounter's status-given result
+    forbids Amount, Before and After, so the beat carries no level (G5). The
+    sheet row's `have` shows it.
+  - **A retry is a repeat.** No id formed inside the session tells a client's
+    retry from a second dose. A request sent twice deepens twice, unless the
+    verb's freshness token refuses the second: an Attack or Activate
+    declaration whose economy or charges the first spent. A plain giving line
+    keeps its Speak revision, so a resent line is a second dose. An
+    idempotency key on every mutating command closes this (rpg-project#2047).
+  - **A thing's deepening rides its activation beat.** The thing's giving is
+    told by its own application's link, and a deepening is told at the held
+    copy's, so it is recorded on the activation beat to that beat's audience
+    rather than told to whoever sees its holder.
   - **Release rule.** No build may carry `rulebooks/dnd5e` v0.337.5 or later
     beside a resolution older than this change's tag. In such a build a second
     exhaustion fails loudly with `ErrAskHearDisagree` ("exhaustion ended and
     nothing says why") and writes nothing. Session and the server take
     dnd5e v0.337.5 or later only together with this resolution.
-  - **Order.** This resolution first. Then one session PR that carries this
-    resolution, dnd5e v0.337.5 or later, the pool lane's session half and
-    rpg-project#2000's reading together. Then the server's pins. Session
-    re-pinned onto this resolution alone builds, but 89 subtests fail loudly,
-    all from the pool lane's change (Wrath of the Storm, Warding Flare) and none
-    from exhaustion.
+  - **Order.** Resolution first, then the one session PR that carries it with
+    dnd5e v0.337.14 and rpg-project#2000's reading (rpg-toolkit#3211; its
+    suite is green at those pins), then the server's pins.
   - Nothing in the game gives exhaustion yet.
 - **A save from a trap or an authored place says `seen: no`.** A trap or a place an author put in the room names itself as its save's source, and a place is no creature, so a status reading "an effect you can see" off such a save does not apply. Danger Sense does not cover traps yet (rpg-project#1988 G1).
 - **A save whose sight cannot be answered leaves `seen` out.** That happens when there is a real other creature but the sight cannot say: a source off the map, or a call with no world. An attack frame does the same. A held status whose When reads `seen` then answers Depends, and the courier refuses the whole firing (`ErrStatusCannotAnswer`, law 9) instead of passing the save over. A save from another creature asked with no visibility installed is refused as `ErrBadWorld`, as the attack frame and the reactor's sight refuse it; every entry installs one.

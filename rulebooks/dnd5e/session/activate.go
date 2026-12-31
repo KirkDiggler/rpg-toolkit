@@ -359,7 +359,14 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 				}
 				return nil, fmt.Errorf("activate: %w", err)
 			}
-			statusApplication = statusApplicationID(scope.session, giving.ID, encounter.MemberID(in.Member), in.Member)
+			game, err := scope.game()
+			if err != nil {
+				return nil, fmt.Errorf("activate: %w", err)
+			}
+			statusApplication, err = scope.givingApplicationID(game, giving.ID, encounter.MemberID(in.Member), in.Member)
+			if err != nil {
+				return nil, fmt.Errorf("activate: %w", err)
+			}
 			givingID = giving.ID
 		}
 		machine, err = m.newAction(scope, &resolution.ActionInput{
