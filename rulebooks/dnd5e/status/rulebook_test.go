@@ -124,12 +124,12 @@ var (
 	rulebookSpellscreature = []string{"blessed", "baned", "shield_of_faith", "faerie_fire", "divine_favor",
 		"guided", "resistance", "inspired"}
 	rulebookStandard = []string{"prone", "poisoned", "blinded", "dodging", "disengaging", "hidden", "helped",
-		"opportunity_attack"}
+		"opportunity_attack", "surprised", "yet_to_act"}
 	rulebookStyles = []string{"fighting_style_archery", "fighting_style_defense", "fighting_style_dueling",
 		"fighting_style_great_weapon_fighting", "fighting_style_protection", "fighting_style_two_weapon_fighting"}
 	rulebookTraits        = []string{"immunity", "vulnerability", "pack_tactics", "undead_fortitude", "nimble_escape"}
-	rulebookCleric        = []string{"warding_flare", "wrath_of_the_storm"}
-	rulebookSorcerer      = []string{"draconic_resilience"}
+	rulebookCleric        = []string{"warding_flare", "wrath_of_the_storm", "war_priest", "disciple_of_life"}
+	rulebookSorcerer      = []string{"draconic_resilience", "dragon_ancestor"}
 	rulebookExhaustion    = []string{"exhaustion"}
 	rulebookConcentration = []string{status.ConcentratingID}
 	rulebookLasting       = []string{status.SpellLastingID}

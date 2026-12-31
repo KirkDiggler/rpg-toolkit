@@ -100,6 +100,15 @@ A fight's start says who it surprised (`encounter.Boundary.Surprised`, on a
 pause), for the surprised / yet-to-act statuses (rpg-project#2066, encounter
 half). A swing from the drop starts no fight at all, hostile or neutral
 target: the opening ambush is not yet an initiation (finding tests pin it).
+The rulebook has `surprised` (cannot move or act until its holder's first
+turn ends; ends at that turn end and when its holder is out of the fight) and
+`yet_to_act` (ends at its holder's first turn start and when its holder is out
+of the fight), and the attack facets `target_surprised` and
+`target_yet_to_act` (rpg-project#2066, #2069, rulebook half). The ending
+subject `left_fight` is the holder out of the fight however it came about
+(left a fight that goes on, or the fight ended); only these two end on it,
+and whether leaving ends Rage is rpg-project#2078's. Nothing gives them,
+raises `left_fight` or sets the facets yet; resolution does all three.
 An area membership that ends is told with words (rpg-project#2071, encounter
 half). Walking out of an area ("its holder walked out of it") and an area
 removed for no stated reason ("its area went away") are encounter's own
@@ -226,8 +235,10 @@ creation door by one judge in the same words ("Stealth is already yours from
 Criminal; choose another"), and each creation offer leaves out what the draft
 already has (`TestEveryCreationDoorAgreesOnADuplicateInEveryOrder`). That
 offer is what every door judges by, so a draft answered from its offers
-is accepted, which is swept exhaustively in
-`TestEveryOfferAnsweredFromItselfIsAccepted`. This
+is accepted. `TestEveryOfferAnsweredFromItselfIsAccepted` sweeps that:
+a sample by default, and every draft with `-sweep.full`. An option a
+later step already picked stays offered and is named ("Choose a musical
+instrument proficiency (Bagpipes is your Bard pick)"). This
 departs from 2014 on purpose: 2014 keeps a chosen duplicate and lets ANY skill
 replace it; this build asks for another from the same question's options, so
 the reach beyond a class's list is what a player loses. Which way a world
@@ -251,9 +262,11 @@ sheet says the choice is not available yet; bard 3 would be too, but is
 refused first for its 2nd-level spell (this build has none). An offered subclass
 says what it gives and which parts do not play, before the pick
 (`SubclassRequirement.Gives`, derived from the same rows the level gives;
-`Character.SubclassGives` reads it for the held subclass, rpg-project#2081);
-three cleric domains' code-given parts are not in it yet (rpg-project#2083),
-nor are 2014 features with no row (rpg-project#2084).
+`Character.SubclassGives` reads it for the held subclass, rpg-project#2081).
+A cleric domain's reaction, Blessing of the Trickster, heavy armour and
+martial weapons are its level-1 row's, the one source the offer, the sheet
+and the judge read (rpg-project#2083); 2014 features with no row are not in
+it yet (rpg-project#2084).
 
 **The gate says why a price cannot be paid, without paying (rpg-project#2082).**
 `combat.Shortfall` is the gate's one check: the first entry a price cannot pay,

@@ -339,14 +339,22 @@ func (d *Draft) chosen() []granted {
 			add(shared.ChoiceLanguages, strs(choice.LanguageSelection)...)
 		case shared.ChoiceEquipment:
 			if choice.Source == shared.SourceBackground {
-				switch choice.ChoiceID {
-				case choices.EntertainerInstrument, choices.FolkHeroArtisanTools, choices.GuildArtisanTools:
+				if slices.Contains(toolGivingEquipment, choice.ChoiceID) {
 					add(shared.ChoiceToolProficiency, strs(choice.EquipmentSelection)...)
 				}
 			}
 		}
 	}
 	return out
+}
+
+// toolGivingEquipment is each background equipment question whose pick is
+// also a tool proficiency (the Entertainer's instrument, the Folk Hero's
+// and the Guild Artisan's tools): a duplicate is judged on it as on a tool
+// question, and its offer names a later step's pick as one does
+// ([offerHeld]).
+var toolGivingEquipment = []choices.ChoiceID{
+	choices.EntertainerInstrument, choices.FolkHeroArtisanTools, choices.GuildArtisanTools,
 }
 
 // sourceOrder is the order a sheet takes its sources in, the order a
@@ -447,24 +455,33 @@ func (d *Draft) BackgroundRequirements() *choices.Requirements {
 // ([sourceOrder]). A duplicate is the later source's to change
 // ([Draft.duplicate]), so this is exactly what own's offer must leave out:
 // a pick a later source also chose is still offered, and the later source
-// is the one judged incomplete.
+// is the one judged incomplete. Which later source chose it is said
+// ([heldNow.later]), so the offer can name it.
 func (d *Draft) heldBefore(own ...shared.ChoiceSource) heldNow {
-	first := len(sourceOrder)
+	first, last := len(sourceOrder), -1
 	for _, o := range own {
 		first = min(first, slices.Index(sourceOrder, o))
+		last = max(last, slices.Index(sourceOrder, o))
 	}
 	has := map[[2]string]bool{}
 	for _, g := range d.granted() {
 		has[[2]string{string(g.kind), g.id}] = true
 	}
+	later := map[[2]string]string{}
 	for _, c := range d.chosen() {
-		if slices.Index(sourceOrder, c.from) < first {
-			has[[2]string{string(c.kind), c.id}] = true
+		at := slices.Index(sourceOrder, c.from)
+		key := [2]string{string(c.kind), c.id}
+		switch {
+		case at < first:
+			has[key] = true
+		case at > last:
+			later[key] = c.source
 		}
 	}
 	return heldNow{
 		skill:    func(s skills.Skill) bool { return has[[2]string{string(shared.ChoiceSkills), string(s)}] },
 		tool:     func(t string) bool { return has[[2]string{string(shared.ChoiceToolProficiency), t}] },
 		language: func(l languages.Language) bool { return has[[2]string{string(shared.ChoiceLanguages), string(l)}] },
+		later:    func(kind shared.ChoiceCategory, id string) string { return later[[2]string{string(kind), id}] },
 	}
 }

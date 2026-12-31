@@ -630,13 +630,13 @@ func (s *PreviewTestSuite) TestASightingCarryingWhatWasGivenGivesItAgain() {
 // TestASightingOfAStatusTheGameNoLongerHasIsShownAsNoLongerKnown: the
 // goblin is seen holding a status the game has no entry for (a world
 // status since taken off the list). The preview is not refused: the row
-// depends, titled by its id, and says the status is no longer known.
+// depends, titled by its name, and says the status is no longer known.
 func (s *PreviewTestSuite) TestASightingOfAStatusTheGameNoLongerHasIsShownAsNoLongerKnown() {
 	out := s.inform(s.scene(everyoneSeesTheWholeMap{}, false,
 		previewSeen{informGoblin1: {previewSeenStatus("never_authored", "")}}), s.armed(), informGoblin1)
 	row := s.rowOf(out.StatusRowsHeldByTarget[informGoblin1], "never_authored")
 	s.Equal(generic.Depends, row.State)
-	s.Equal(status.WhyNoLongerKnown("never_authored", informGoblin1), row.Why)
+	s.Equal("Never Authored on goblin-1 is no longer known", row.Why)
 }
 
 // TestEachUnreadSightingIsItsOwnRow: what cannot be read is the root's

@@ -2472,7 +2472,7 @@
           {
             "kind": "choice",
             "ref": "cleric-knowledge-skills",
-            "title": "Choose 2 Knowledge Domain skills",
+            "title": "Choose 2 Knowledge Domain skills (your proficiency bonus is doubled for them)",
             "plays": true
           },
           {
@@ -2484,6 +2484,18 @@
         ],
         "life-domain": [
           {
+            "kind": "status",
+            "ref": "disciple_of_life",
+            "title": "Disciple of Life",
+            "plays": true
+          },
+          {
+            "kind": "proficiency",
+            "ref": "heavy",
+            "title": "Heavy Armor",
+            "plays": true
+          },
+          {
             "kind": "spell",
             "ref": "bless",
             "title": "Bless",
@@ -2494,15 +2506,21 @@
             "ref": "cure-wounds",
             "title": "Cure Wounds",
             "plays": true
-          },
-          {
-            "kind": "proficiency",
-            "ref": "heavy",
-            "title": "Heavy Armor",
-            "plays": true
           }
         ],
         "light-domain": [
+          {
+            "kind": "feature",
+            "ref": "dnd5e:features:warding_flare",
+            "title": "Warding Flare",
+            "plays": true
+          },
+          {
+            "kind": "status",
+            "ref": "warding_flare",
+            "title": "Warding Flare",
+            "plays": true
+          },
           {
             "kind": "spell",
             "ref": "burning-hands",
@@ -2524,6 +2542,12 @@
         ],
         "nature-domain": [
           {
+            "kind": "proficiency",
+            "ref": "heavy",
+            "title": "Heavy Armor",
+            "plays": true
+          },
+          {
             "kind": "spell",
             "ref": "animal-friendship",
             "title": "Animal Friendship",
@@ -2534,12 +2558,6 @@
             "ref": "speak-with-animals",
             "title": "Speak with Animals",
             "plays": false
-          },
-          {
-            "kind": "proficiency",
-            "ref": "heavy",
-            "title": "Heavy Armor",
-            "plays": true
           },
           {
             "kind": "choice",
@@ -2556,15 +2574,15 @@
         ],
         "tempest-domain": [
           {
-            "kind": "spell",
-            "ref": "fog-cloud",
-            "title": "Fog Cloud",
+            "kind": "feature",
+            "ref": "dnd5e:features:wrath_of_the_storm",
+            "title": "Wrath of the Storm",
             "plays": true
           },
           {
-            "kind": "spell",
-            "ref": "thunderwave",
-            "title": "Thunderwave",
+            "kind": "status",
+            "ref": "wrath_of_the_storm",
+            "title": "Wrath of the Storm",
             "plays": true
           },
           {
@@ -2578,9 +2596,27 @@
             "ref": "martial",
             "title": "Martial Weapons",
             "plays": true
+          },
+          {
+            "kind": "spell",
+            "ref": "fog-cloud",
+            "title": "Fog Cloud",
+            "plays": true
+          },
+          {
+            "kind": "spell",
+            "ref": "thunderwave",
+            "title": "Thunderwave",
+            "plays": true
           }
         ],
         "trickery-domain": [
+          {
+            "kind": "feature",
+            "ref": "dnd5e:features:blessing_of_the_trickster",
+            "title": "Blessing of the Trickster (Not yet implemented)",
+            "plays": false
+          },
           {
             "kind": "spell",
             "ref": "charm-person",
@@ -2596,16 +2632,10 @@
         ],
         "war-domain": [
           {
-            "kind": "spell",
-            "ref": "divine-favor",
-            "title": "Divine Favor",
-            "plays": true
-          },
-          {
-            "kind": "spell",
-            "ref": "shield-of-faith",
-            "title": "Shield of Faith",
-            "plays": true
+            "kind": "status",
+            "ref": "war_priest",
+            "title": "War Priest",
+            "plays": false
           },
           {
             "kind": "proficiency",
@@ -2617,6 +2647,18 @@
             "kind": "proficiency",
             "ref": "martial",
             "title": "Martial Weapons",
+            "plays": true
+          },
+          {
+            "kind": "spell",
+            "ref": "divine-favor",
+            "title": "Divine Favor",
+            "plays": true
+          },
+          {
+            "kind": "spell",
+            "ref": "shield-of-faith",
+            "title": "Shield of Faith",
             "plays": true
           }
         ]
@@ -8596,6 +8638,12 @@
             "ref": "draconic_resilience",
             "title": "Draconic Resilience",
             "plays": true
+          },
+          {
+            "kind": "status",
+            "ref": "dragon_ancestor",
+            "title": "Dragon Ancestor",
+            "plays": false
           }
         ]
       }

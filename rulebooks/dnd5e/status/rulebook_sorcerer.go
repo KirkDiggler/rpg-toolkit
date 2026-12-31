@@ -46,8 +46,23 @@ var sorcererDraconicResilience = Status{
 	},
 }
 
+// sorcererDragonAncestor is the Draconic Bloodline's Dragon Ancestor (2014,
+// sorcerer 1), given by its row (rpg-project#2084). It is a mark: its pick
+// is a dragon type, a kind of choice that does not exist, and what it
+// gives at levels 1 to 3 (Draconic, and a doubled proficiency bonus on a
+// Charisma check with a dragon) follows the pick. Until then its detail
+// says it is not in play.
+var sorcererDragonAncestor = Status{
+	Name:  "dragon_ancestor",
+	Title: "Dragon Ancestor",
+	Detail: NotInPlayWords + " Will let you choose a type of dragon as your ancestor. You speak, read and write Draconic, " +
+		"and your proficiency bonus is doubled for a Charisma check made to interact with dragons.",
+	Again: effects.Ignore,
+}
+
 // sorcererStatuses is the sorcerer's features as the rulebook's statuses:
-// Draconic Resilience, which the Draconic Bloodline's level 1 row gives.
+// Draconic Resilience and Dragon Ancestor, which the Draconic Bloodline's
+// level 1 row gives.
 func sorcererStatuses() []Status {
-	return []Status{sorcererDraconicResilience}
+	return []Status{sorcererDraconicResilience, sorcererDragonAncestor}
 }

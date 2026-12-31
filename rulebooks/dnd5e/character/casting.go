@@ -27,7 +27,7 @@ func (c *Character) CastDefinition(id spells.Spell) *actions.Definition {
 			Ref:  &core.Ref{Module: refs.Module, Type: refs.TypeAbilities, ID: string(ability)},
 			Name: ability.Display(), Label: "Spellcasting modifier", SourceID: c.id,
 		}, Amount: c.GetAbilityModifier(ability)}}
-		if data := spells.GetData(id); data != nil && c.classID == classes.Cleric && c.subclassID == classes.LifeDomain && c.GetLevel() >= 1 {
+		if data := spells.GetData(id); data != nil && c.holdsStatus(refs.Statuses.DiscipleOfLife().ID) {
 			input.HealingModifiers = append(input.HealingModifiers, features.DiscipleOfLife(healing.Context{Spell: true, SpellLevel: data.Level}, c.id)...)
 		}
 	}
@@ -43,4 +43,16 @@ func (c *Character) CastDefinition(id spells.Spell) *actions.Definition {
 		input.HeldWeapons = append(input.HeldWeapons, spells.HeldWeapon{Slot: string(slot), ItemID: c.equipmentSlots.Get(slot), WeaponID: weapon.ID, Name: weapon.Name})
 	}
 	return spells.CastDefinition(input)
+}
+
+// holdsStatus is whether the sheet holds the status called id. Disciple of
+// Life is a mark the Life Domain's row gives and a cast reads by its id:
+// whoever holds it heals the more, and nothing else names the domain.
+func (c *Character) holdsStatus(id string) bool {
+	for _, held := range c.statuses {
+		if held.ID == id {
+			return true
+		}
+	}
+	return false
 }

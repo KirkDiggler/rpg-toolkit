@@ -252,7 +252,7 @@ func (s *WordsSuite) TestSayDoForTheNewKinds() {
 		do   status.Do
 		says string
 	}{
-		{status.Cannot{What: []effects.Value{status.CanMove, status.CanAct}}, "cannot move, act"},
+		{status.Cannot{What: []effects.Value{status.CanMove, status.CanAct}}, "cannot move or act"},
 		{status.Base{Amount: 10, AmountFrom: []string{"dex_mod", "con_mod"}}, "armor class 10 + dex_mod + con_mod"},
 		{status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d6"}, "may use Dexterity, damage die 1d6"},
 		{status.Use{Ability: []effects.Value{status.Wis}, Dice: "1d8", Magical: true}, "may use Wisdom, damage die 1d8, magical"},

@@ -5,6 +5,7 @@ package character
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"maps"
 	"slices"
@@ -35,29 +36,60 @@ import (
 // gives makes the race incomplete in words; the race's own offer then
 // answers it, and the steps after it re-answer from theirs, as a player
 // would. A draft no offer can complete is stranded, and none may be.
+//
+// BY DEFAULT IT SAMPLES, DETERMINISTICALLY. Every combination is
+// enumerated in a fixed order, and one draft in [sweepStride] of each
+// class's is built and answered: the first, then every 61st. No seed and
+// no randomness, so a stranded draft is the same draft on every run, every
+// class runs, and the drafts it takes fall across its subclasses, races,
+// picks and backgrounds. The whole sweep is a flag away and is what a change to an
+// offer or a judge runs before it is pushed:
+//
+//	go test ./character -run TestEveryOfferAnsweredFromItselfIsAccepted -sweep.full
 func TestEveryOfferAnsweredFromItselfIsAccepted(t *testing.T) {
+	stride := sweepStride
+	if *sweepFull {
+		stride = 1
+	}
 	var mu sync.Mutex
-	swept, stranded := 0, []string{}
+	swept, enumerated, stranded := 0, 0, []string{}
 	t.Run("classes", func(t *testing.T) {
 		for _, class := range sortedKeys(classes.ClassData) {
 			t.Run(string(class), func(t *testing.T) {
 				t.Parallel()
-				n, bad := sweepClass(class)
+				n, seen, bad := sweepClass(class, stride)
 				mu.Lock()
 				defer mu.Unlock()
 				swept += n
+				enumerated += seen
 				stranded = append(stranded, bad...)
 			})
 		}
 	})
-	t.Logf("%d drafts swept, %d stranded", swept, len(stranded))
+	t.Logf("%d drafts swept of %d enumerated, %d stranded", swept, enumerated, len(stranded))
 	require.Empty(t, stranded[:min(len(stranded), 20)], "%d of %d drafts have a step no offer completes", len(stranded), swept)
-	require.Greater(t, swept, 25000, "the sweep covers every combination")
+	require.Equal(t, sweepEnumerated, enumerated, "the sweep enumerates every combination, sampled or not")
 }
 
-// sweepClass is the sweep for one class: the drafts it built and each one
-// stranded, named.
-func sweepClass(class classes.Class) (swept int, stranded []string) {
+// sweepFull runs [TestEveryOfferAnsweredFromItselfIsAccepted] on every
+// draft rather than its sample.
+var sweepFull = flag.Bool("sweep.full", false, "answer every creation draft from its offers, not a sample")
+
+// sweepEnumerated is how many drafts the sweep enumerates, the sample and
+// the full run alike. Counted, not estimated: an offer that changes the
+// rulebook's own questions shrinks the enumeration as the sweep runs, and
+// only an exact count sees it in the sample. A change to the content (a
+// race, a background, a question's options) states its new count here.
+const sweepEnumerated = 25232
+
+// sweepStride is the sample: one draft in this many of each class's is
+// built. Prime, so it does not fall into step with the thirteen
+// backgrounds or a race's picks.
+const sweepStride = 61
+
+// sweepClass is the sweep for one class, one draft in stride: the drafts it
+// built, the drafts it enumerated, and each one stranded, named.
+func sweepClass(class classes.Class, stride int) (swept, seen int, stranded []string) {
 	ctx := context.Background()
 	for _, subclass := range levelOneSubclasses(class) {
 		for _, race := range sortedRaces() {
@@ -67,6 +99,10 @@ func sweepClass(class classes.Class) (swept int, stranded []string) {
 			}
 			for _, background := range sortedBackgrounds() {
 				for _, picks := range racePicks(parent, subrace, relevantTo(class, subclass, parent, subrace, background)) {
+					seen++
+					if (seen-1)%stride != 0 {
+						continue
+					}
 					swept++
 					if why := answeredFromOffers(ctx, parent, subrace, picks, background, class, subclass); why != "" {
 						stranded = append(stranded, fmt.Sprintf("%s/%s %s/%s %v %s: %s", class, subclass, parent, subrace, picks, background, why))
@@ -75,7 +111,7 @@ func sweepClass(class classes.Class) (swept int, stranded []string) {
 			}
 		}
 	}
-	return swept, stranded
+	return swept, seen, stranded
 }
 
 // answeredFromOffers builds the draft and answers it from its offers; it

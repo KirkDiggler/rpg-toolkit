@@ -134,13 +134,45 @@ var clericWrathOfTheStorm = Status{
 	},
 }
 
+// clericWarPriest is the War Domain's War Priest (2014, cleric 1), given by
+// its subclass row (rpg-project#2084). It is a mark: a title and a detail,
+// no effect and no ending. Its working shape is an offer answering its
+// holder's Attack action that pays a use of a pool (the Wisdom modifier,
+// at least 1, back on a long rest) and the bonus action for one more
+// weapon attack: a strike banked for an action to make, which nothing
+// makes yet (rpg-project#2060, the gap Flurry of Blows waits on). No pool
+// is given while nothing spends it. Until then its detail says it is not
+// in play.
+var clericWarPriest = Status{
+	Name:  "war_priest",
+	Title: "War Priest",
+	Detail: NotInPlayWords + " Will let you make one weapon attack as a bonus action when you take the Attack action, " +
+		"as many times as your Wisdom modifier (at least once), all of them back when you finish a long rest.",
+	Again: effects.Ignore,
+}
+
+// clericDiscipleOfLife is the Life Domain's Disciple of Life (2014, cleric
+// 1), given by its subclass row (rpg-project#2084). It is a mark that
+// plays: a cast reads it by its id ([character.Character.CastDefinition]
+// adds 2 + the spell's level to a healing spell of 1st level or higher
+// cast by its holder). A status that changes a cast is casting's own story
+// (rpg-project#1951); until it lands the cast reads the mark.
+var clericDiscipleOfLife = Status{
+	Name:   "disciple_of_life",
+	Title:  "Disciple of Life",
+	Detail: "When a spell of 1st level or higher that you cast restores hit points, it restores 2 + the spell's level more.",
+	Again:  effects.Ignore,
+}
+
 // clericStatuses is the cleric's reactions as the rulebook's statuses:
 // Warding Flare and Wrath of the Storm, each named by the bare id of its
 // old feature's ref. They were features on the strike's chains; they are
 // statuses so one roll is never two systems (courier plan, decision Q1).
 // The character is given them at creation with nothing but what it came
 // from; the uses are a pool on the sheet each offer's cost names
-// ([PoolCost]), and Wrath's DC comes from the event.
+// ([PoolCost]), and Wrath's DC comes from the event. Then the domains'
+// level 1 marks: the War Domain's War Priest, not in play, and the Life
+// Domain's Disciple of Life, which a cast reads.
 func clericStatuses() []Status {
-	return []Status{clericWardingFlare, clericWrathOfTheStorm}
+	return []Status{clericWardingFlare, clericWrathOfTheStorm, clericWarPriest, clericDiscipleOfLife}
 }

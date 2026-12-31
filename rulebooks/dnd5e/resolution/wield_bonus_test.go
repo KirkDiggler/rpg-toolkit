@@ -214,9 +214,12 @@ func (s *WieldRowsTestSuite) TestAWorldsBonusesFollowTheSameLine() {
 	for _, c := range []struct {
 		weapon weapons.WeaponID
 		damage map[string]int
+		// blow is damage as the blow names it: these world statuses
+		// carry no title, so by their names (status.NameOf).
+		blow map[string]int
 	}{
-		{weapons.Longsword, map[string]int{"honed_edge": 1, "searing": 2}},
-		{weapons.Club, map[string]int{"searing": 2}},
+		{weapons.Longsword, map[string]int{"honed_edge": 1, "searing": 2}, map[string]int{"Honed Edge": 1, "Searing": 2}},
+		{weapons.Club, map[string]int{"searing": 2}, map[string]int{"Searing": 2}},
 	} {
 		record := s.sheetOf(classes.Fighter, rowHands{main: string(c.weapon)})
 		record.Statuses = append(record.Statuses, world...)
@@ -243,7 +246,7 @@ func (s *WieldRowsTestSuite) TestAWorldsBonusesFollowTheSameLine() {
 		outcome, err := s.rowSwing(game, record, given, false)
 		s.Require().NoError(err)
 		s.Equal(row.AttackBonus(), outcome.Total-outcome.Roll, "%s: the strike rolls the row's to-hit", c.weapon)
-		s.Equal(c.damage, statusDamage(outcome), "%s: the blow adds the row's damage", c.weapon)
+		s.Equal(c.blow, statusDamage(outcome), "%s: the blow adds the row's damage", c.weapon)
 
 		opportunity, err := s.rowSwing(game, record, given, true)
 		s.Require().NoError(err)

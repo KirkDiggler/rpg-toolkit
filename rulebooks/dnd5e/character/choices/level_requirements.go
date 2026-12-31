@@ -148,8 +148,7 @@ func GetClassChoiceIDsGainedAtLevel(classID classes.Class, classLevel int) []Cho
 // level (rpg-project#2062): whether the rulebook holds something sub gives
 // then. That is a row at that level ([classes.GetSubclassGrantsGainedAtLevel]),
 // or, for a choice made at creation (level 1), what creation gives it
-// ([GetSubclassModifications]: a cleric domain's spells, proficiencies and
-// bonus picks). A subclass with neither would be recorded and change
+// ([GetSubclassModifications]: a cleric domain's spells and bonus picks). A subclass with neither would be recorded and change
 // nothing on the sheet, so it is not offered.
 //
 // It is the one definition the subclass choice is narrowed by, read from
@@ -157,8 +156,8 @@ func GetClassChoiceIDsGainedAtLevel(classID classes.Class, classLevel int) []Cho
 // What it reads is the data, not whether what that data names is built: a
 // row giving a mark with no effect (Open Hand Technique) plays, as does a
 // domain whose signature feature says "Not yet implemented."; substance
-// written in code outside the rows and the modifications (the draft's
-// cleric switches, Disciple of Life) is not seen, and no subclass has only
+// written in code outside the rows and the modifications (Disciple of
+// Life) is not seen, and no subclass has only
 // that today.
 func SubclassPlays(sub classes.Subclass, level int) bool {
 	if len(classes.GetSubclassGrantsGainedAtLevel(sub, level)) > 0 {

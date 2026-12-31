@@ -42,7 +42,7 @@ func (s *PreviewTestSuite) TestASanctuaryHeldByTheTargetIsARow() {
 		state generic.State
 		does  string
 	}{
-		"seen with what it was given with": {seen: known, state: generic.Applies, does: "attacker saves with wis against 13"},
+		"seen with what it was given with": {seen: known, state: generic.Applies, does: "attacker saves with Wisdom against 13"},
 		"seen bare":                        {seen: previewSeenStatus("sanctuary", ""), state: generic.Depends},
 	} {
 		s.Run(name, func() {
