@@ -201,6 +201,21 @@ func placeHolds(out *Output, place string) map[string]string {
 	return nil
 }
 
+// placeStatus is the status id the place holds in out, by its saved data.
+func placeStatus(out *Output, place, id string) status.Data {
+	for _, p := range out.DirtyPlaces {
+		if p.ID != place {
+			continue
+		}
+		for _, st := range p.Statuses {
+			if st.ID == id {
+				return st
+			}
+		}
+	}
+	return status.Data{}
+}
+
 // TestAFogCloudOpensAPlaceUnderItsLink: the cleric's Fog Cloud on the
 // statuses path opens one place, whose id is the cast's link, holding
 // fog_cloud under that link with the spell as its origin; the area the
@@ -218,6 +233,7 @@ func (s *PlacesTestSuite) TestAFogCloudOpensAPlaceUnderItsLink() {
 	s.Equal(status.FogCloudID, place.Statuses[0].ID)
 	s.Equal("fog-1", place.Statuses[0].Link)
 	s.Equal(status.OriginOfRef(refs.Spells.FogCloud()).String(), place.Statuses[0].With[status.FromHole], "the spell is its origin")
+	s.NotContains(place.Statuses[0].With, status.LinkHole, "fog_cloud reads no link, so none is saved (rpg-project#2040)")
 
 	s.Require().Len(out.OpenedAreas, 1)
 	opened := out.OpenedAreas[0]

@@ -835,15 +835,9 @@ func (m *castMachine) statusOpenPlace(ctx context.Context) error {
 	if with == nil {
 		with = map[string]any{}
 	}
-	// The link fills the status's hole only when it has one (a burning
-	// floor's marker given under it); the game refuses a key the status has
-	// no use for, and Fog Cloud's reads none.
-	linked := maps.Clone(with)
-	linked[status.LinkHole] = m.statusLink
-	linked[status.GiverHole] = m.casterID
-	if _, err := m.cast.courier.game.Give(&status.GiveInput{ID: place.Status.ID, With: linked}); err == nil {
-		with[status.LinkHole] = m.statusLink
-	}
+	// The giving carries the cast's link; the courier fills it into the
+	// status's hole only when the status reads one ([courier.fillLink]): a
+	// burning floor's marker given under it, never Fog Cloud's.
 	if err := m.statusGive(ctx, id, status.Apply{Status: place.Status.ID, To: id, With: with, Link: m.statusLink}); err != nil {
 		return err
 	}
@@ -1004,17 +998,24 @@ func (m startedStatusMachine) Start(context.Context, *Participants) (Step, error
 	return m.first, nil
 }
 
-// tellingWitness, when set, is shown each call's courier and its output as
-// the call returns ([witness]). It is nil in every build: only this
-// package's tests set it (TestMain), to hold the law that every giving is
-// told once over the whole suite ([courier.untoldGivings]). Nothing in
-// the package reads what it sees.
-var tellingWitness func(c *courier, out any)
+// tellingWitness, when set, is shown each call's courier, the machine it
+// ran (nil for a rest) and its output as the call returns ([witness]). It
+// is nil in every build: only this package's tests set it (TestMain), to
+// hold the law that every giving is told once over the whole suite
+// ([courier.untoldGivings]), across a pause and its resume
+// ([resumeWitness]). Nothing in the package reads what it sees.
+var tellingWitness func(c *courier, ran Machine, out any)
 
-// witness shows c and out to [tellingWitness] when a test has set it; in
-// every other build the call does nothing but read that it is unset.
-func witness(c *courier, out any) {
+// resumeWitness, when set, is shown each pause [Resume] takes up and the
+// machine it returns, so [tellingWitness] can hold a resumed call to what
+// the paused call left untold. Nil in every build but this package's
+// tests.
+var resumeWitness func(frozen []byte, m Machine)
+
+// witness shows c, ran and out to [tellingWitness] when a test has set it;
+// in every other build the call does nothing but read that it is unset.
+func witness(c *courier, ran Machine, out any) {
 	if tellingWitness != nil {
-		tellingWitness(c, out)
+		tellingWitness(c, ran, out)
 	}
 }

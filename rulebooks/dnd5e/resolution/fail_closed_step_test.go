@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -77,4 +78,35 @@ func (s *FailClosedStepTestSuite) TestAnAttackAskedAtADoorWithoutTheHookIsRefuse
 		courierEvent{Holder: armorID})
 
 	s.Require().ErrorIs(err, ErrStepNotHere)
+}
+
+// TestAMalformedGrantIsRefusedLoudly: a grant of none of a capacity is no
+// grant. The courier refuses it [ErrBadStep] before any sheet hears it, so
+// it is never mistaken for a sheet's told refusal. Catches: the courier
+// skipping the grant's Check, when the armor's sheet would refuse it in its
+// own words and the call would go on.
+func (s *FailClosedStepTestSuite) TestAMalformedGrantIsRefusedLoudly() {
+	_, err := s.courier.step(s.ctx, sourced{Holder: armorID, Status: "immunity",
+		Do: status.Grant{Capacity: map[capacity.Type]int{capacity.BonusMeleeAttack: 0}}}, courierEvent{Holder: armorID})
+
+	s.Require().ErrorIs(err, ErrBadStep)
+	s.Empty(s.courier.refused, "a malformed grant is not a sheet's refusal")
+}
+
+// TestAGrantWithNoSheetToHoldItIsToldWithItsLink: a grant on a holder with
+// no sheet in the call (a place, or a holder the host did not load) is
+// refused and told, naming the holder, the status, the link it was given
+// under and why. The call goes on. Catches: the no-sheet refusal kept
+// silent, and a refusal that drops its link.
+func (s *FailClosedStepTestSuite) TestAGrantWithNoSheetToHoldItIsToldWithItsLink() {
+	_, err := s.courier.step(s.ctx, sourced{Holder: "nobody", Status: "striking", Link: "frenzy-1",
+		Do: status.Grant{Capacity: map[capacity.Type]int{capacity.BonusMeleeAttack: 1}}}, courierEvent{Holder: "nobody"})
+
+	s.Require().NoError(err, "a refused grant does not fail the call")
+	s.Require().Len(s.courier.refused, 1)
+	refused := s.courier.refused[0]
+	s.Equal("nobody", refused.Holder)
+	s.Equal("striking", refused.Status)
+	s.Equal("frenzy-1", refused.Link)
+	s.Contains(refused.Why, "has no sheet in this call")
 }

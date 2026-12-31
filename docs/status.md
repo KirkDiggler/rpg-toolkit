@@ -56,7 +56,11 @@ not re-pin to this rulebook without rpg-project#1986 in the same PR.
 Cunning Action's Dash shares the same base-speed gap: a rogue banks her
 base speed, not her speed after modifiers. Hide, the rule's third
 Cunning Action option, is not built: a description cannot carry a check
-yet (the described check, rpg-project#2001).
+yet (the described check, rpg-project#2001). Encounter can already record
+one: `RecordActivationInput.Check` tells a `checked` beat to the audience
+the caller states (the checker alone, or the table), telling a watcher's
+verdict only to a checker who holds it live (rpg-project#2028). Nothing sends one yet:
+resolution's outcome and session's mapping are rpg-project#2025 and #2029.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. It pins rulebooks/dnd5e v0.337.4 with resolution
@@ -1109,7 +1113,7 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   no session code sets, so its DC is 0. The old path is untouched here; it
   retires when Hide becomes a description (rpg-project#2001).
 - **The rulebook says who handles each status do, and whether a status
-  reads its link; resolution does not ask yet.** `status.RoleOf(d)` answers
+  reads its link; resolution asks it.** `status.RoleOf(d)` answers
   `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or
   heard the event reads it). It fails on a do of no kind. `status.Kinds()`
   lists every kind with its roles, and a kind cannot be added to the table
@@ -1119,13 +1123,13 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   `what`, `screen` or `words`; one with both is refused at decode
   (`Show.Check`). `become` has no reader anywhere and no status writes it
   (its deletion is rpg-project#2045). `Game.ReadsLink(id)` answers from
-  the text's holes whether a status reads `$link`. Resolution's `isStep` is
-  still its own hand list, which files `grant` and a `what`-only `show` as
-  answers. Its link fills are still trials that always answer yes, because a
-  giving may carry `link` whether or not the text reads it. rpg-toolkit#3205
-  moves both onto these answers.
+  the text's holes whether a status reads `$link`. Resolution's courier files
+  dos by `RoleOf` and keeps no list of kinds. It refuses a `what`-only `show`
+  (`ErrStepNotHere`), because nothing in resolution draws a scene yet. Its
+  link fills ask `ReadsLink`, so a status that reads no link saves no `link`
+  key.
 
-- **A held status grants turn capacity, but nothing carries the grant yet.**
+- **A held status grants turn capacity, carried to its holder's sheet.**
   The `grant` step (`status.Grant`, kind `"grant"`) names capacities from
   package `capacity` and a count; Decode refuses an unknown capacity, a count
   below one, and a grant of the turn's own capacities (movement, the object
@@ -1139,8 +1143,8 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   unspent. The
   bonus melee attack (`capacity.BonusMeleeAttack`) is priced at one bonus action
   and one banked (`CostOfBonusMeleeAttack`), assembled from the main hand
-  (`AssembleBonusMeleeAttack`). Until rpg-project#2013, resolution's courier
-  does not carry a grant step: a status that grants does nothing in play. The
+  (`AssembleBonusMeleeAttack`). Resolution's courier carries a grant step to
+  `GrantFromStatus` and tells a sheet's refusal on `Refused`. The
   three bonus-action attack capacities (off-hand, Martial Arts, bonus melee) are
   three keys, each spent on its own assembly; a table keyed by capacity (price,
   static check, assembly) is rpg-project#2017 G7, and Polearm Master's bonus
