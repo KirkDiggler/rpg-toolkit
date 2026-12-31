@@ -2454,7 +2454,173 @@
         "war-domain",
         "knowledge-domain"
       ],
-      "label": "Divine Domain"
+      "label": "Divine Domain",
+      "gives": {
+        "knowledge-domain": [
+          {
+            "kind": "spell",
+            "ref": "command",
+            "title": "Command",
+            "plays": true
+          },
+          {
+            "kind": "spell",
+            "ref": "identify",
+            "title": "Identify",
+            "plays": false
+          },
+          {
+            "kind": "choice",
+            "ref": "cleric-knowledge-skills",
+            "title": "Choose 2 Knowledge Domain skills",
+            "plays": true
+          },
+          {
+            "kind": "choice",
+            "ref": "cleric-knowledge-languages",
+            "title": "Choose 2 languages (Knowledge Domain)",
+            "plays": true
+          }
+        ],
+        "life-domain": [
+          {
+            "kind": "spell",
+            "ref": "bless",
+            "title": "Bless",
+            "plays": true
+          },
+          {
+            "kind": "spell",
+            "ref": "cure-wounds",
+            "title": "Cure Wounds",
+            "plays": true
+          },
+          {
+            "kind": "proficiency",
+            "ref": "heavy",
+            "title": "heavy armor",
+            "plays": true
+          }
+        ],
+        "light-domain": [
+          {
+            "kind": "spell",
+            "ref": "burning-hands",
+            "title": "Burning Hands",
+            "plays": true
+          },
+          {
+            "kind": "spell",
+            "ref": "faerie-fire",
+            "title": "Faerie Fire",
+            "plays": true
+          },
+          {
+            "kind": "spell",
+            "ref": "light",
+            "title": "Light",
+            "plays": false
+          }
+        ],
+        "nature-domain": [
+          {
+            "kind": "spell",
+            "ref": "animal-friendship",
+            "title": "Animal Friendship",
+            "plays": false
+          },
+          {
+            "kind": "spell",
+            "ref": "speak-with-animals",
+            "title": "Speak with Animals",
+            "plays": false
+          },
+          {
+            "kind": "proficiency",
+            "ref": "heavy",
+            "title": "heavy armor",
+            "plays": true
+          },
+          {
+            "kind": "choice",
+            "ref": "cleric-nature-cantrip",
+            "title": "Choose 1 druid cantrip (Nature Domain)",
+            "plays": true
+          },
+          {
+            "kind": "choice",
+            "ref": "cleric-nature-skill",
+            "title": "Choose 1 Nature Domain skill",
+            "plays": true
+          }
+        ],
+        "tempest-domain": [
+          {
+            "kind": "spell",
+            "ref": "fog-cloud",
+            "title": "Fog Cloud",
+            "plays": true
+          },
+          {
+            "kind": "spell",
+            "ref": "thunderwave",
+            "title": "Thunderwave",
+            "plays": true
+          },
+          {
+            "kind": "proficiency",
+            "ref": "heavy",
+            "title": "heavy armor",
+            "plays": true
+          },
+          {
+            "kind": "proficiency",
+            "ref": "martial",
+            "title": "martial weapons",
+            "plays": true
+          }
+        ],
+        "trickery-domain": [
+          {
+            "kind": "spell",
+            "ref": "charm-person",
+            "title": "Charm Person",
+            "plays": false
+          },
+          {
+            "kind": "spell",
+            "ref": "disguise-self",
+            "title": "Disguise Self",
+            "plays": false
+          }
+        ],
+        "war-domain": [
+          {
+            "kind": "spell",
+            "ref": "divine-favor",
+            "title": "Divine Favor",
+            "plays": true
+          },
+          {
+            "kind": "spell",
+            "ref": "shield-of-faith",
+            "title": "Shield of Faith",
+            "plays": true
+          },
+          {
+            "kind": "proficiency",
+            "ref": "heavy",
+            "title": "heavy armor",
+            "plays": true
+          },
+          {
+            "kind": "proficiency",
+            "ref": "martial",
+            "title": "martial weapons",
+            "plays": true
+          }
+        ]
+      }
     },
     "cantrips": {
       "id": "cleric-cantrips-1",
@@ -8422,7 +8588,17 @@
       "options": [
         "draconic-bloodline"
       ],
-      "label": "Sorcerous Origin"
+      "label": "Sorcerous Origin",
+      "gives": {
+        "draconic-bloodline": [
+          {
+            "kind": "status",
+            "ref": "draconic_resilience",
+            "title": "Draconic Resilience",
+            "plays": true
+          }
+        ]
+      }
     },
     "cantrips": {
       "id": "sorcerer-cantrips-1",

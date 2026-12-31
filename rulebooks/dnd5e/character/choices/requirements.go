@@ -170,6 +170,11 @@ type SubclassRequirement struct {
 	// leaves it out) and this says so ([SubclassNotAvailable]). Empty when
 	// any subclass is offered.
 	NotAvailable string `json:"not_available,omitempty"`
+	// Gives is, for each offered subclass and no other, what it gives at
+	// this level and which of those parts do not play yet ([SubclassGives]),
+	// so the choice can be read before it is made: "Assassin: Assassinate
+	// (not yet implemented), Disguise Kit, Poisoner's Kit".
+	Gives map[classes.Subclass][]Given `json:"gives,omitempty"`
 }
 
 // CantripRequirement defines cantrip choice requirements
