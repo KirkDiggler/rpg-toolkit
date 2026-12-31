@@ -3,6 +3,8 @@
 
 package combat
 
+import "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
+
 // CapacityType identifies what capacity an action consumes.
 //
 // This is the toolkit's cost vocabulary. A shared action definition may carry
@@ -13,42 +15,45 @@ package combat
 // replace them with a map when the bridge between the two turned out to carry
 // three of the five keys that existed.
 //
-// It lived in turn_manager.go until #1091 — beside a TurnManager that nothing
-// outside its own tests referenced — which made a live vocabulary look like
-// part of a dead type. The move changed no identifier and no value, and it is
-// why this survived rpg-project#319 Phase 6 deleting that type outright.
+// It is an alias of [capacity.Type], and the Capacity constants below are
+// aliases of that package's: the vocabulary lives there, beneath both this
+// package and status, so a held status's step ([status.Grant]) names the very
+// capacities a price's Grants does. Status cannot import combat (combat
+// reaches status through events), and a second spelling of the set in status
+// would be two vocabularies for one thing.
 //
 // The set is closed on purpose: [SpendProfile.Validate] refuses a key that is
 // not in it, because a capacity no ledger has agreed to store is a grant that
 // vanishes and a cost that is free, and neither reports anything. Growing it is
-// a constant here plus whatever each ledger needs to hold it — and the
-// round-trip tests fail until every ledger does.
-type CapacityType string
+// a constant in package capacity plus whatever each ledger needs to hold it —
+// and the round-trip tests fail until every ledger does.
+type CapacityType = capacity.Type
 
-// CapacityType constants for different action capacity requirements.
+// CapacityType constants, aliases of package capacity's (see there for what
+// each is).
 const (
 	// CapacityNone means the action has no capacity requirement.
-	CapacityNone CapacityType = ""
+	CapacityNone = capacity.None
 
 	// CapacityAttack means the action consumes one attack from AttacksRemaining.
-	CapacityAttack CapacityType = "attack"
+	CapacityAttack = capacity.Attack
 
 	// CapacityMovement means the action consumes movement from MovementRemaining.
-	CapacityMovement CapacityType = "movement"
+	CapacityMovement = capacity.Movement
 
 	// CapacityOffHandAttack means the action consumes one off-hand attack.
-	CapacityOffHandAttack CapacityType = "off_hand_attack"
+	CapacityOffHandAttack = capacity.OffHandAttack
 
 	// CapacityMartialArtsBonusAttack means the action consumes the unarmed
 	// bonus attack granted by a qualifying Martial Arts Attack action.
-	CapacityMartialArtsBonusAttack CapacityType = "martial_arts_bonus_attack"
+	CapacityMartialArtsBonusAttack = capacity.MartialArtsBonusAttack
 
 	// CapacityFlurryStrike means the action consumes one flurry strike.
-	CapacityFlurryStrike CapacityType = "flurry_strike"
+	CapacityFlurryStrike = capacity.FlurryStrike
 
 	// CapacityDeathSave means the action consumes the one death save granted
 	// to a Dying character for its current turn.
-	CapacityDeathSave CapacityType = "death_save"
+	CapacityDeathSave = capacity.DeathSave
 
 	// CapacityObjectInteraction is the one free object interaction a turn
 	// holds: drawing a weapon into an empty hand, in this rulebook's equip
@@ -60,57 +65,37 @@ const (
 	// second interaction is not a second unit of this but the Use an Object
 	// action, which is the action slot. The equip price says so by charging the
 	// action once this is spent (see character.Character.PriceEquipment).
-	CapacityObjectInteraction CapacityType = "object_interaction"
+	CapacityObjectInteraction = capacity.ObjectInteraction
+
+	// CapacityBonusMeleeAttack means the action consumes one melee weapon
+	// attack made as a bonus action, which a held status's step grants
+	// (Frenzy; Great Weapon Master's attack after a critical hit or a kill).
+	CapacityBonusMeleeAttack = capacity.BonusMeleeAttack
 )
 
-// capacities is the closed set, as a set. CapacityNone is not in it: "no
-// capacity" is the answer an action gives about itself, not a currency
-// anything can hold.
-var capacities = map[CapacityType]struct{}{
-	CapacityAttack:                 {},
-	CapacityMovement:               {},
-	CapacityOffHandAttack:          {},
-	CapacityMartialArtsBonusAttack: {},
-	CapacityFlurryStrike:           {},
-	CapacityDeathSave:              {},
-	CapacityObjectInteraction:      {},
-}
-
 // CapacityTypes returns every capacity a profile may name and every capacity a
-// ledger must be able to hold. Callers get a fresh slice, so the vocabulary
-// cannot be edited by reading it.
+// ledger must be able to hold ([capacity.Types]). Callers get a fresh slice, so
+// the vocabulary cannot be edited by reading it.
 //
 // It exists so a ledger implementation can be pinned TOTAL rather than trusted
 // to be: a test walks this list rather than the keys the rulebook happens to
 // compile today, and a new member breaks every ledger that cannot store it.
 func CapacityTypes() []CapacityType {
-	return []CapacityType{
-		CapacityAttack,
-		CapacityMovement,
-		CapacityOffHandAttack,
-		CapacityMartialArtsBonusAttack,
-		CapacityFlurryStrike,
-		CapacityDeathSave,
-		CapacityObjectInteraction,
-	}
+	return capacity.Types()
 }
 
-// IsActionBankedCapacity reports whether only an action or a bonus action
-// banks this capacity: spending it is that action still being taken. Movement
-// (even after Dash), the free object interaction and death saves are separate.
+// IsActionBankedCapacity reports whether only an action, a bonus action or a
+// held status's step banks this capacity: spending it is that action still
+// being taken ([capacity.IsActionBanked]). Movement (even after Dash), the
+// free object interaction and death saves are separate.
 func IsActionBankedCapacity(key CapacityType) bool {
-	switch key {
-	case CapacityAttack, CapacityOffHandAttack, CapacityMartialArtsBonusAttack, CapacityFlurryStrike:
-		return true
-	default:
-		return false
-	}
+	return capacity.IsActionBanked(key)
 }
 
-// IsCapacity reports whether a key names a capacity that can be held.
+// IsCapacity reports whether a key names a capacity that can be held
+// ([capacity.Is]).
 func IsCapacity(key CapacityType) bool {
-	_, ok := capacities[key]
-	return ok
+	return capacity.Is(key)
 }
 
 // AdjacentCells is "within 5 feet" expressed in the units a grid answers in:

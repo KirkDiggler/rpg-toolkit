@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
 )
 
 // GrantedWords says what a price gives, as a person reads it: the turn slots
@@ -43,27 +44,12 @@ func GrantedWords(p *SpendProfile) string {
 		}
 	}
 	for _, key := range CapacityTypes() {
-		n := p.Grants[key]
-		if n <= 0 {
-			continue
+		if said := capacity.Words(key, p.Grants[key]); said != "" {
+			parts = append(parts, said)
 		}
-		words := capacityWords[key]
-		parts = append(parts, counted(n, words[0], words[1]))
 	}
 
 	return strings.Join(parts, " and ")
-}
-
-// capacityWords is each capacity's singular and plural, for [GrantedWords].
-// Movement is counted in feet.
-var capacityWords = map[CapacityType][2]string{
-	CapacityAttack:                 {"attack", "attacks"},
-	CapacityMovement:               {"foot of movement", "feet of movement"},
-	CapacityOffHandAttack:          {"off-hand attack", "off-hand attacks"},
-	CapacityMartialArtsBonusAttack: {"Martial Arts bonus attack", "Martial Arts bonus attacks"},
-	CapacityFlurryStrike:           {"flurry strike", "flurry strikes"},
-	CapacityDeathSave:              {"death save", "death saves"},
-	CapacityObjectInteraction:      {"object interaction", "object interactions"},
 }
 
 // counted is n of a thing, singular or plural, and empty for none.
