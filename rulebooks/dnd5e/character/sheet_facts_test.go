@@ -14,6 +14,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -59,11 +60,16 @@ func (s *SheetFactsTestSuite) advance(char *Character, class classes.Class, coun
 	}
 }
 
-// levelThreeRogue is a rogue finalized at level 1 and advanced to 3. No
-// Roguish Archetype plays yet, so level 3 asks none (rpg-project#2062).
+// levelThreeRogue is a rogue finalized at level 1 and advanced to 3, taking
+// level 3 as an Assassin (rpg-project#2065).
 func (s *SheetFactsTestSuite) levelThreeRogue() *Character {
 	char := s.finalize(newRogueDraft(s.T()), "advancing-rogue")
-	s.advance(char, classes.Rogue, 2)
+	s.advance(char, classes.Rogue, 1)
+	_, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage,
+		Choices: []choices.ChoiceData{subclassChoice("rogue-archetype", classes.Assassin)},
+	})
+	s.Require().NoError(err)
 	s.Require().Equal(3, char.ClassLevel(classes.Rogue))
 	return char
 }

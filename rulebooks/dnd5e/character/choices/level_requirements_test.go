@@ -114,9 +114,10 @@ func (s *LevelRequirementsTestSuite) TestARogueGainsItsArchetypeAtThreeAndNothin
 	reqs := GetClassRequirementsGainedAtLevel(classes.Rogue, 3)
 
 	s.Require().NotNil(reqs.Subclass, "a rogue's Roguish Archetype is level 3's")
-	s.Empty(reqs.ChoiceIDs(),
-		"level 3 asks nothing level 1 already asked, and no archetype plays yet (rpg-project#2062)")
-	s.Equal("Choosing your Roguish Archetype is not available yet.", reqs.Subclass.NotAvailable)
+	s.Equal([]ChoiceID{"rogue-archetype"}, reqs.ChoiceIDs(),
+		"level 3 asks only the archetype; the Assassin plays (rpg-project#2065)")
+	s.Equal([]classes.Subclass{classes.Assassin}, reqs.Subclass.Options)
+	s.Empty(reqs.Subclass.NotAvailable)
 	s.Nil(reqs.Skills, "the skills were chosen at level 1 and are not asked again")
 	s.Empty(reqs.Equipment, "nor is the starting equipment")
 }

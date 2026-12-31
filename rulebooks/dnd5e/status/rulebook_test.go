@@ -117,7 +117,8 @@ func (s *RulebookSuite) TestEveryEffectSaysWhatItDoes() {
 // files, and must still type-check it.
 var (
 	rulebookMartial = []string{"raging", "frenzied", "brutal_critical", "reckless_attack", "danger_sense", "unarmored_defense",
-		"unarmored_movement", "improved_critical", "martial_arts", "sneak_attack", "open_hand_technique"}
+		"unarmored_movement", "improved_critical", "martial_arts", "sneak_attack", "open_hand_technique",
+		"assassinate"}
 	rulebookSpellsclocks = []string{"blade_ward", "true_strike", "vicious_mockery", "guiding_bolt", "shillelagh",
 		"sanctuary", "sanctuary_immune", "commanded"}
 	rulebookSpellscreature = []string{"blessed", "baned", "shield_of_faith", "faerie_fire", "divine_favor",

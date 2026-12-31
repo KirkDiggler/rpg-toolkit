@@ -314,7 +314,7 @@ for a choice made at creation, the subclass's creation modifications. Every
 reader of a class's requirements (creation, `NextLevelRequirements`,
 `Advance`) gets the same narrowed choice. A held-back subclass is refused as
 "… is not available yet". A class none of whose subclasses plays (bard, druid,
-rogue, wizard today) is not asked: its level is taken, and the requirement
+wizard today) is not asked: its level is taken, and the requirement
 (`SubclassRequirement.NotAvailable`) and the sheet
 (`Character.SubclassNotAvailable`) say "Choosing your Arcane Tradition is not
 available yet." Nothing is owed later. The chosen
