@@ -218,16 +218,14 @@ func slotShortfall(slot coreCombat.ActionType, owed, left int) string {
 
 // shortfallWords is the shortfall sentence from a singular and a plural:
 // "no <one> left" when one is owed and none is held, else "<n> <many>
-// needed, <left> left".
+// needed, <left> left". It is said only of a shortfall (left below owed),
+// so one owed is always "no <one> left" and the count form is always
+// plural.
 func shortfallWords(words [2]string, owed, left int) string {
 	if owed == 1 && left <= 0 {
 		return "no " + words[0] + " left"
 	}
-	noun := words[1]
-	if owed == 1 {
-		noun = words[0]
-	}
-	return fmt.Sprintf("%d %s needed, %d left", owed, noun, left)
+	return fmt.Sprintf("%d %s needed, %d left", owed, words[1], left)
 }
 
 // capacityShortfall is a capacity running short, in a player's words from

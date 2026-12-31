@@ -258,6 +258,25 @@ func (s *SheetLedgerTestSuite) TestEveryDeclaredCapacityRoundTripsThroughTheShee
 	}
 }
 
+// Every capacity the sheet keeps in Granted is filed under its own name,
+// so a caller keying the saved economy by GrantedActionKey(capacity) reads
+// what the ledger banked. The session's flurry proof found the two apart
+// ("flurry_strike" against the ledger's "flurry_strikes"): a caller keying
+// by the capacity read nothing. One key, over every capacity, so the next
+// one cannot drift. Movement is kept in its own field.
+func (s *SheetLedgerTestSuite) TestEveryCapacityIsFiledUnderItsOwnName() {
+	for _, key := range combat.CapacityTypes() {
+		if key == combat.CapacityMovement {
+			continue
+		}
+		char := s.loaded()
+		char.actionEconomy.Granted = map[GrantedActionKey]int{}
+		char.BankCapacity(key, 3)
+		s.Equalf(map[GrantedActionKey]int{GrantedActionKey(key): 3}, char.GetActionEconomy().Granted,
+			"%q is filed under its own name", key)
+	}
+}
+
 // A capacity the sheet has no name for is stored under its OWN key rather than
 // dropped. This is the rule that keeps the bridge total as the vocabulary
 // grows, and reading back what you banked is not enough to show it: two keys
@@ -348,29 +367,6 @@ func (s *SheetLedgerTestSuite) TestTheKeyedViewIsTheStoredEconomy() {
 
 	char.BankCapacity(combat.CapacityAttack, 1)
 	s.Equal(3, char.GetActionEconomy().Granted[GrantedAttacks], "and a feature reads what the gate banked")
-}
-
-func (s *SheetLedgerTestSuite) TestMartialArtsCapacityUsesTheExistingPersistedKey() {
-	char := s.loaded()
-
-	char.BankCapacity(combat.CapacityMartialArtsBonusAttack, 1)
-
-	s.Equal(1, char.GetActionEconomy().Granted[GrantedMartialArtsBonus],
-		"the current gate and the previously shipped persisted vocabulary are one state")
-	s.NotContains(char.GetActionEconomy().Granted,
-		GrantedActionKey(combat.CapacityMartialArtsBonusAttack),
-		"a second spelling would strand previously persisted grants")
-}
-
-func (s *SheetLedgerTestSuite) TestDeathSaveCapacityUsesThePersistedDeathSaveKey() {
-	char := s.loaded()
-
-	char.BankCapacity(combat.CapacityDeathSave, 1)
-
-	s.Equal(1, char.GetActionEconomy().Granted[GrantedDeathSaves])
-	s.NotContains(char.GetActionEconomy().Granted,
-		GrantedActionKey(combat.CapacityDeathSave),
-		"the capacity and persisted storage vocabularies have one explicit bridge")
 }
 
 // Movement is keyed capacity to the gate and a field on the sheet, and they

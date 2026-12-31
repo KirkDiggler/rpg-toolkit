@@ -22,37 +22,13 @@ import (
 // then dropped by the write-back.
 var _ combat.Ledger = (*Character)(nil)
 
-// grantedKeyFor is the one place the gate's cost vocabulary meets the sheet's
-// storage vocabulary.
-//
-// They are two vocabularies for a reason that is historical rather than good:
-// [combat.CapacityType] is what an action declares it consumes, and
-// [GrantedActionKey] is what the persisted economy files it under, and the two
-// were named independently — "attack" against "attacks", "flurry_strike"
-// against "flurry_strikes". The strings are in saved characters, so unifying
-// them is a migration rather than a rename.
-//
-// What matters is that the translation is TOTAL. The census's finding about
-// the older bridge (toToolkitActionEconomy) was that it carried three of five
-// keys, and the two it dropped went nowhere and reported nothing. A key with
-// no entry here is therefore not dropped: it is stored under its own name, so
-// the worst a missing alias can do is file a spend in a differently-spelled
-// drawer rather than lose it.
-var grantedKeyFor = map[combat.CapacityType]GrantedActionKey{
-	combat.CapacityAttack:                 GrantedAttacks,
-	combat.CapacityOffHandAttack:          GrantedOffHandStrikes,
-	combat.CapacityMartialArtsBonusAttack: GrantedMartialArtsBonus,
-	combat.CapacityFlurryStrike:           GrantedFlurryStrikes,
-	combat.CapacityDeathSave:              GrantedDeathSaves,
-	combat.CapacityObjectInteraction:      GrantedObjectInteractions,
-}
-
-// grantedKey translates a capacity into the key the sheet files it under.
+// grantedKey is the key the sheet files a capacity under: its own name.
+// There was a translation table here ("attack" filed as "attacks",
+// "flurry_strike" as "flurry_strikes"), and a caller keying the saved
+// economy by the capacity read nothing (the session's flurry proof). A
+// capacity the rulebook does not declare yet is filed the same way, so the
+// worst a new one can do is nothing.
 func grantedKey(key combat.CapacityType) GrantedActionKey {
-	if stored, ok := grantedKeyFor[key]; ok {
-		return stored
-	}
-
 	return GrantedActionKey(key)
 }
 
