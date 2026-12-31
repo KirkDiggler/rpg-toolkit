@@ -29,10 +29,10 @@ func (s *MoveStatusTestSuite) flaredStep(roller *facesRoller, chooser StatusChoo
 // the swing rolls at disadvantage and her reaction is spent; declined, it
 // rolls as it stands. Either way the step lands once, on the resume.
 func (s *MoveStatusTestSuite) TestASeatedPlayersOfferInsideAnOpportunityAttackPauses() {
-	flare := status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}}
+	flare := status.Data{ID: "warding_flare"}
 	s.game = status.RulebookGame()
 	cast := func() []Participant {
-		return []Participant{s.fighting(heroID, 1, flare), s.fighting(allyID, 1), s.fighting(courierClericID, 1)}
+		return []Participant{pooled(s.fighting(heroID, 1, flare), flareUses, 1), s.fighting(allyID, 1), s.fighting(courierClericID, 1)}
 	}
 	out, err := s.run(s.flaredStep(&facesRoller{}, silentChooser{}), cast()...)
 	s.Require().NoError(err)
@@ -74,10 +74,10 @@ func (s *MoveStatusTestSuite) TestASeatedPlayersOfferInsideAnOpportunityAttackPa
 // her: the step pauses inside the swing (finding 9; a creature nobody
 // plays would take it).
 func (s *MoveStatusTestSuite) TestWithNoChooserAHerosSwingOfferIsAsked() {
-	flare := status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}}
+	flare := status.Data{ID: "warding_flare"}
 	s.game = status.RulebookGame()
 	out, err := s.run(s.flaredStep(&facesRoller{faces: []int{16, 4, 1, 1, 1}}, nil),
-		s.fighting(heroID, 1, flare), s.fighting(allyID, 1), s.fighting(courierClericID, 1))
+		pooled(s.fighting(heroID, 1, flare), flareUses, 1), s.fighting(allyID, 1), s.fighting(courierClericID, 1))
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed, "the hero is asked")
 	s.Equal(heroID, out.Posed.Ask.Audience)
@@ -93,10 +93,10 @@ func (s *MoveStatusTestSuite) TestWithNoChooserAHerosSwingOfferIsAsked() {
 // that choice's type back at the ally, her reaction is spent once, and the
 // step lands once.
 func (s *MoveStatusTestSuite) TestAStormOfferWithChoicesInsideAnOpportunityAttackPauses() {
-	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}}
+	wrath := status.Data{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13}}
 	s.game = status.RulebookGame()
 	cast := func() []Participant {
-		return []Participant{s.fighting(heroID, 1, wrath), s.fighting(allyID, 1), s.fighting(courierClericID, 1)}
+		return []Participant{pooled(s.fighting(heroID, 1, wrath), stormUses, 1), s.fighting(allyID, 1), s.fighting(courierClericID, 1)}
 	}
 	out, err := s.run(s.flaredStep(&facesRoller{faces: []int{19, 3}}, silentChooser{}), cast()...)
 	s.Require().NoError(err)
@@ -145,10 +145,10 @@ func (s *MoveStatusTestSuite) TestAStormOfferWithChoicesInsideAnOpportunityAttac
 // inside that swing by the door's chooser, imposes disadvantage and is
 // told as taken.
 func (s *MoveStatusTestSuite) TestAnOpportunityAttackTakenTellsTheSwingAndNoTaking() {
-	flare := status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}}
+	flare := status.Data{ID: "warding_flare"}
 	s.game = status.RulebookGame()
 	out, err := s.run(s.flaredStep(&facesRoller{faces: []int{16, 4, 1, 1, 1}}, takeEveryOffer{}),
-		s.fighting(heroID, 1, flare), s.fighting(allyID, 1), s.fighting(courierClericID, 1))
+		pooled(s.fighting(heroID, 1, flare), flareUses, 1), s.fighting(allyID, 1), s.fighting(courierClericID, 1))
 	s.Require().NoError(err)
 	s.Require().Len(s.moved(out).Reactions, 1, "the ally's swing is told as its own")
 	s.Equal([]StatusAct{taken(heroID, "warding_flare", "Warding Flare", "warding flare", "Warding Flare")}, takenOffers(out),

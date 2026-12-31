@@ -299,19 +299,19 @@ func (s *StrikeCourierTestSuite) TestProtectionImposesDisadvantageFromBeside() {
 }
 
 func (s *StrikeCourierTestSuite) TestWardingFlareNeedsThirtyFeet() {
-	flare := status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}}
+	flare := status.Data{ID: "warding_flare"}
 	in := s.strike()
 	in.Definition = javelin()
 
 	s.at[heroID] = spatial.Position{X: 6, Y: 2}
 	s.roll(16, 4, 1)
-	o, out := s.strikeAt(in, s.member(heroID), s.reacting(allyID, flare), s.member(courierClericID))
+	o, out := s.strikeAt(in, s.member(heroID), pooled(s.reacting(allyID, flare), flareUses, 1), s.member(courierClericID))
 	s.Equal(4, o.Roll, "five cells off: the flare imposes the lower die")
 	s.Equal(0, reactionsOf(out, allyID))
 
 	s.at[heroID] = spatial.Position{X: 8, Y: 2}
 	s.roll(16, 1)
-	o, out = s.strikeAt(in, s.member(heroID), s.reacting(allyID, flare), s.member(courierClericID))
+	o, out = s.strikeAt(in, s.member(heroID), pooled(s.reacting(allyID, flare), flareUses, 1), s.member(courierClericID))
 	s.Equal(16, o.Roll, "seven cells off: not offered")
 	s.NotEqual(0, reactionsOf(out, allyID), "nor its reaction spent")
 }
@@ -345,10 +345,10 @@ func hitPointsOf(out *Output, id string) int {
 }
 
 func (s *StrikeCourierTestSuite) TestWrathOfTheStormAsksOnlyOneOffer() {
-	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}}
+	wrath := status.Data{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13}}
 
 	s.roll(15, 3, 5, 4, 6)
-	o, out := s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, wrath), s.member(courierClericID))
+	o, out := s.strikeAt(s.strike(), s.member(heroID), pooled(s.reacting(allyID, wrath), stormUses, 1), s.member(courierClericID))
 	s.True(o.Hit)
 	s.Empty(s.roller.faces, "one save and one 2d8: the second offer was not asked")
 	s.Equal(0, reactionsOf(out, allyID), "the first yes spent the reaction")
@@ -369,7 +369,7 @@ func (s *StrikeCourierTestSuite) TestWrathOfTheStormAsksOnlyOneOffer() {
 	s.NotEmpty(storm.DamageComponents)
 
 	s.roll(15, 3, 18, 4, 6)
-	o, out = s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, wrath), s.member(courierClericID))
+	o, out = s.strikeAt(s.strike(), s.member(heroID), pooled(s.reacting(allyID, wrath), stormUses, 1), s.member(courierClericID))
 	s.Equal(9, hitPointsOf(out, heroID), "a made save takes half of 10")
 	s.Require().Len(o.StatusDamage, 1)
 	s.Equal(5, o.StatusDamage[0].Damage, "the halving is on the strike's record too")
@@ -405,11 +405,11 @@ func (s *StrikeCourierTestSuite) TestPackTacticsNeedsAnAllyBeside() {
 // the resume, the flare's disadvantage reaches the attacker's roll and the
 // reaction is paid; declined, the roll stands alone and nothing is paid.
 func (s *StrikeCourierTestSuite) TestAnOfferWithNoChooserPausesTheStrikeAndTheAnswerResumesIt() {
-	flare := status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}}
+	flare := status.Data{ID: "warding_flare"}
 	in := s.strike()
 	in.Chooser = nil
 	cast := func() []Participant {
-		return []Participant{s.member(heroID), s.reacting(allyID, flare), s.member(courierClericID)}
+		return []Participant{s.member(heroID), pooled(s.reacting(allyID, flare), flareUses, 1), s.member(courierClericID)}
 	}
 	out, err := s.run(NewStrike(in), cast()...)
 	s.Require().NoError(err)

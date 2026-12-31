@@ -24,7 +24,7 @@ func takenOffers(out *Output) []StatusAct {
 func taken(reactor, id, name, choice, label string, target ...string) StatusAct {
 	act := StatusAct{Holder: reactor, Status: id, Taken: &TakenOffer{
 		By: reactor, Ref: status.RefOf(id).String(), Name: name, For: choice, Label: label,
-		Spent: generic.Cost{status.TurnCost: {status.CostReaction: 1}, id: {"uses": 1}},
+		Spent: generic.Cost{status.TurnCost: {status.CostReaction: 1}, status.PoolCost: {id: 1}},
 	}}
 	if len(target) > 0 {
 		act.Taken.Target = target[0]
@@ -71,9 +71,9 @@ func (s *StrikeCourierTestSuite) TestAWrathTakenAtOnceIsToldOnce() {
 // before the hero's d20 by the chooser, is told as the ally's act: the
 // table sees who imposed the disadvantage.
 func (s *StrikeCourierTestSuite) TestAWardingFlareTakenBeforeTheRollIsTold() {
-	flare := status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}}
+	flare := status.Data{ID: "warding_flare"}
 	s.roll(16, 4)
-	o, out := s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, flare), s.member(courierClericID))
+	o, out := s.strikeAt(s.strike(), s.member(heroID), pooled(s.reacting(allyID, flare), flareUses, 1), s.member(courierClericID))
 	s.Require().Equal(4, o.Roll, "the flare imposed the lower die")
 
 	s.Equal([]StatusAct{taken(allyID, "warding_flare", "Warding Flare", "warding flare", "Warding Flare")}, takenOffers(out))
@@ -109,10 +109,10 @@ func (s *StrikeCourierTestSuite) TestEachStormChoiceIsAskedInItsOwnWords() {
 // TestALoneOfferIsAskedInItsOwnWords: warding flare's one offer is asked by
 // the offer's label and sentence, with no choices.
 func (s *StrikeCourierTestSuite) TestALoneOfferIsAskedInItsOwnWords() {
-	flare := status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}}
+	flare := status.Data{ID: "warding_flare"}
 	in := s.strike()
 	in.Chooser = nil
-	out, err := s.run(NewStrike(in), s.member(heroID), s.reacting(allyID, flare), s.member(courierClericID))
+	out, err := s.run(NewStrike(in), s.member(heroID), pooled(s.reacting(allyID, flare), flareUses, 1), s.member(courierClericID))
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed)
 	s.Equal("Warding Flare", out.Posed.Ask.Offer.Name)

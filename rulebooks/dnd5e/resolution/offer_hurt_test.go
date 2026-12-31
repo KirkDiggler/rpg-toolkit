@@ -47,7 +47,7 @@ func (s *OfferHurtTestSuite) TestABlowThatDropsTheHolderToZeroGivesNoOffer() {
 	s.True(struck.Hit)
 	s.False(struck.Continued)
 	s.Empty(struck.StatusDamage, "the storm did not answer")
-	s.Equal(2, heroUses(out, "wrath_of_the_storm"), "no Wrath point spent")
+	s.Equal(2, poolLeft(out, heroID, stormUses), "no Wrath point spent")
 	for _, sheet := range out.DirtyCharacters {
 		if sheet.ID == heroID {
 			s.Equal(0, sheet.HitPoints, "the blow landed")

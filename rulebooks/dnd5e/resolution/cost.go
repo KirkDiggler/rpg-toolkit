@@ -80,12 +80,14 @@ type Cost struct {
 	Turn *Turn `json:"-"`
 
 	// Uses is what a status's offer spends from the statuses its payer
-	// holds, stated so a host can show the whole price: Wrath of the
-	// Storm's one use beside the reaction. It is stated only. The pause
-	// fills it from the offer's pool half and the resume compares it with
-	// the frozen price ([samePrice]), so a use edited on the pause is
+	// holds (a status that keeps its own count), stated so a host can show
+	// the whole price beside the reaction. It is stated only. The pause
+	// fills it from the offer's held-status part and the resume compares it
+	// with the frozen price ([samePrice]), so a use edited on the pause is
 	// refused; the use itself is paid by the status's own taking, never by
-	// [payAtTheDoor].
+	// [payAtTheDoor]. A use of a pool on the payer's own sheet (the cleric's
+	// warding_flare, [status.PoolCost]) is not here: it is in
+	// Profile.Pools, checked and paid at the door with the reaction.
 	Uses []StatusUse `json:"uses,omitempty"`
 }
 
@@ -131,10 +133,10 @@ func withUses(cost *Cost, payer string, uses []StatusUse) *Cost {
 }
 
 // reactionCost is the one reaction price table: one reaction. What an
-// offer spends of its own count is the offering status's pool, stated
-// beside the price ([Cost.Uses]), never a resource pool. Every price a
-// pause states, and every reaction a machine takes without asking, comes
-// from here — the price stays resolution's rule.
+// offer spends of a status's own count is stated beside the price
+// ([Cost.Uses]); what it spends of a pool on the payer's sheet is in the
+// price's Profile.Pools ([offerCost]). Every reaction a machine takes
+// without asking comes from here — the price stays resolution's rule.
 func reactionCost(payer string) *Cost {
 	return &Cost{PayerID: payer, Profile: &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{coreCombat.ActionReaction: 1}}}
 }

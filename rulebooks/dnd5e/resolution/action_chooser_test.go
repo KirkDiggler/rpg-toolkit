@@ -4,6 +4,8 @@
 package resolution
 
 import (
+	"encoding/json"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -11,25 +13,43 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
+// glareShape is a status that keeps its own count: one use, and on an
+// attack within 30 feet it offers its holder its reaction and that use to
+// give the attack disadvantage. It stands where the rulebook's warding
+// flare stood: that one's uses are a pool on a character's sheet
+// (rpg-project#1964), which a monster never holds, so a monster holding it
+// is not asked (OfferPoolCostSuite).
+const glareShape = `{"glare": {"title": "Glare", "again": "replace", "resources": {"uses": {"max": 1, "start": 1}}, "effects": [
+  {"on": ["attack_proceeds"], "when": [{"within_30ft": ["yes"]}], "do": [
+    {"kind": "offer", "to": "holder", "for": "glare", "costs": {"turn": {"reaction": 1}, "glare": {"uses": 1}}}]},
+  {"on": ["choice"], "when": [{"for": ["glare"], "choice": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]}]}}`
+
+// glareGame is the rulebook with glareShape beside it.
+func (s *WalkTestSuite) glareGame() *status.Game {
+	shapes := map[string]json.RawMessage{}
+	s.Require().NoError(json.Unmarshal([]byte(glareShape), &shapes))
+	game, err := shapesGame(shapes, nil)
+	s.Require().NoError(err)
+	return game
+}
+
 // flaringSkeleton is the catalog skeleton, holding its statuses, and
-// warding flare with one use: an offer the skeleton answers when it is
-// attacked.
+// glare with one use: an offer the skeleton answers when it is attacked.
 func flaringSkeleton() *monster.Data {
 	skeleton := monsters.NewSkeleton(walkSkeletonID).ToData()
-	skeleton.Statuses = append(skeleton.Statuses,
-		status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}})
+	skeleton.Statuses = append(skeleton.Statuses, status.Data{ID: "glare", Have: map[string]int{"uses": 1}})
 	return skeleton
 }
 
-// flareUses is what out wrote back of the skeleton's warding flare uses,
-// or -1 when it wrote nothing of the skeleton.
-func flareUses(out *Output) int {
+// glareUses is what out wrote back of the skeleton's glare uses, or -1
+// when it wrote nothing of the skeleton.
+func glareUses(out *Output) int {
 	for _, m := range out.DirtyMonsters {
 		if m.ID != walkSkeletonID {
 			continue
 		}
 		for _, d := range m.Statuses {
-			if d.ID == "warding_flare" {
+			if d.ID == "glare" {
 				return d.Have["uses"]
 			}
 		}
@@ -67,21 +87,22 @@ func (s *WalkTestSuite) swingThroughTheDoor(chooser StatusChooser) (*Output, err
 
 // TestTheActionDoorCarriesItsChooser: the host's door, [NewAction], hands
 // its chooser to the strike, so a monster's offer is answered in the call.
-//   - A chooser that takes: no pause, the flare's disadvantage keeps the
+//   - A chooser that takes: no pause, the glare's disadvantage keeps the
 //     lower d20, and its use is spent.
 //   - A chooser that declines: no pause, the first d20 stands, nothing is
 //     spent.
 //   - No chooser: the skeleton is a creature nobody plays, so it takes its
-//     offer itself and is never posed (finding 15): the flare is spent.
+//     offer itself and is never posed (finding 15): the glare is spent.
 func (s *WalkTestSuite) TestTheActionDoorCarriesItsChooser() {
+	s.game = s.glareGame()
 	s.roller.faces = []int{18, 3, 5}
 	out, err := s.swingThroughTheDoor(takeEveryOffer{})
 	s.Require().NoError(err)
 	s.Nil(out.Posed, "the chooser answered the offer")
 	struck, ok := out.Outcome.(StrikeOutcome)
 	s.Require().True(ok)
-	s.Equal(3, struck.Roll, "the flare's disadvantage keeps the lower die")
-	s.Equal(0, flareUses(out), "the flare is spent")
+	s.Equal(3, struck.Roll, "the glare's disadvantage keeps the lower die")
+	s.Equal(0, glareUses(out), "the glare is spent")
 
 	s.roller.faces = []int{18, 5}
 	out, err = s.swingThroughTheDoor(decliningChooser{})
@@ -90,7 +111,7 @@ func (s *WalkTestSuite) TestTheActionDoorCarriesItsChooser() {
 	struck, ok = out.Outcome.(StrikeOutcome)
 	s.Require().True(ok)
 	s.Equal(18, struck.Roll)
-	s.NotEqual(0, flareUses(out), "nothing is spent")
+	s.NotEqual(0, glareUses(out), "nothing is spent")
 
 	s.roller.faces = []int{18, 3, 5}
 	out, err = s.swingThroughTheDoor(nil)
@@ -98,6 +119,6 @@ func (s *WalkTestSuite) TestTheActionDoorCarriesItsChooser() {
 	s.Nil(out.Posed, "a monster is never posed: it takes its own offer")
 	struck, ok = out.Outcome.(StrikeOutcome)
 	s.Require().True(ok)
-	s.Equal(3, struck.Roll, "the flare taken keeps the lower die")
-	s.Equal(0, flareUses(out), "the flare is spent")
+	s.Equal(3, struck.Roll, "the glare taken keeps the lower die")
+	s.Equal(0, glareUses(out), "the glare is spent")
 }

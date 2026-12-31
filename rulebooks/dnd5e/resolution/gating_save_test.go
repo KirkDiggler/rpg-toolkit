@@ -40,9 +40,9 @@ func (s *StrikeCourierTestSuite) TestASanctuarySaveGatesTheSwing() {
 // Wrath of the Storm, asked after the dagger hit, followed its act and
 // does not gate it.
 func (s *StrikeCourierTestSuite) TestASaveAfterTheHitGatesNothing() {
-	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}}
+	wrath := status.Data{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13}}
 	s.roll(15, 3, 5, 4, 6)
-	_, out := s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, wrath), s.member(courierClericID))
+	_, out := s.strikeAt(s.strike(), s.member(heroID), pooled(s.reacting(allyID, wrath), stormUses, 1), s.member(courierClericID))
 	s.Require().Len(out.Saved, 1)
 	s.False(out.Saved[0].Gates)
 }
