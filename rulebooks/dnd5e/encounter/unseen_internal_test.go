@@ -766,3 +766,99 @@ func TestADrivenMemberOutOfContactHuntsNobody(t *testing.T) {
 	require.Equal(t, ClockTurn, clockOf(t, enc, "alice"))
 	require.Empty(t, endedCauses(t, enc))
 }
+
+// Catches a saved count that still names a member who left: alice and carol
+// end their turns, carol leaves the fight, and the encounter is saved and
+// loaded. The count keeps only members still in the fight, so the world
+// loads (a saved quiet turn of a stranger is refused).
+func TestASaveAfterALeaverLoads(t *testing.T) {
+	enc := newUnseenEnc(t, unseenScene{})
+	formUnseen(t, enc, "alice", "carol", "bob", "goblin")
+	endTurnOf(t, enc, "alice")
+	endTurnOf(t, enc, "carol")
+	_, err := enc.Transfer(&TransferInput{Member: "carol", To: ClockWorld})
+	require.NoError(t, err)
+
+	loaded := roundTrip(t, enc, unseenScene{})
+
+	endTurnOf(t, loaded, "bob")
+	require.Equal(t, ClockWorld, clockOf(t, loaded, "alice"), "the count survived: over after the goblin's turn")
+}
+
+// lastTurnEnded is the story's last turn-ended beat.
+func lastTurnEnded(t *testing.T, enc *Encounter) map[string]any {
+	t.Helper()
+	ended := beatsTagged(t, enc, BeatTurnEnded)
+	require.NotEmpty(t, ended)
+	return ended[len(ended)-1]
+}
+
+// Catches a turn end the fight ends on telling a next turn and a wrapped
+// round that never start: whether the ending turn is the caller's own, a
+// driven one or one that passes by itself, its turn-ended beat names no next
+// member and the caller is told no round wrapped.
+func TestTheEndingTurnTellsNoNextTurnAndNoWrap(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		order []MemberID
+		sc    unseenScene
+	}{
+		{"the caller's own", []MemberID{"goblin", "alice"}, unseenScene{}},
+		{"a driven turn", []MemberID{"alice", "goblin"}, unseenScene{}},
+		{"a turn that passes", []MemberID{"alice", "goblin"}, unseenScene{participation: &shifting{autoPass: map[MemberID]bool{"goblin": true}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			enc := newUnseenEnc(t, tc.sc)
+			formUnseen(t, enc, tc.order...)
+
+			out, err := enc.EndTurn(&EndTurnInput{Member: "alice"})
+			require.NoError(t, err)
+
+			require.Equal(t, ClockWorld, clockOf(t, enc, "alice"), "precondition: it ended")
+			last := lastTurnEnded(t, enc)
+			require.Equal(t, string(tc.order[len(tc.order)-1]), last["member"], "precondition: the round's last turn")
+			require.NotContains(t, last, "next", "no next turn starts")
+			require.False(t, out.RoundWrapped, "no next round starts")
+		})
+	}
+}
+
+// Catches the last look's news lost before it reaches the caller: the
+// goblin's eyes come back with nobody moving, and the look before the end
+// sees alice. Whether the boundary it is taken at is the caller's own turn,
+// a driven turn or one that passes by itself, what it saw reaches the
+// caller's IntelDeltas.
+func TestTheLastLooksDeltasReachTheCaller(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		order []MemberID
+		sc    unseenScene
+	}{
+		{"the caller's own", []MemberID{"goblin", "bob", "alice"}, unseenScene{}},
+		{"a driven turn", []MemberID{"bob", "alice", "goblin"}, unseenScene{}},
+		{"a turn that passes", []MemberID{"bob", "alice", "goblin"}, unseenScene{participation: &shifting{autoPass: map[MemberID]bool{"goblin": true}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			enc := newUnseenEnc(t, tc.sc)
+			formUnseen(t, enc, tc.order...)
+			if active, err := enc.bubbles[0].Active(); err == nil && active == "bob" {
+				endTurnOf(t, enc, "bob")
+			}
+			sight, ok := enc.sight.(*lightsUp)
+			require.True(t, ok)
+			sight.seeing = map[MemberID]bool{"goblin": true}
+
+			out, err := enc.EndTurn(&EndTurnInput{Member: "alice"})
+			require.NoError(t, err)
+
+			require.Equal(t, ClockTurn, clockOf(t, enc, "alice"), "precondition: the look found the hunt")
+			delta := out.IntelDeltas["goblin"]
+			require.NotNil(t, delta, "the goblin's look reaches the caller")
+			var seen []MemberID
+			for _, p := range delta.FirstContact {
+				seen = append(seen, MemberID(p.ID))
+			}
+			require.Contains(t, seen, MemberID("alice"))
+		})
+	}
+}

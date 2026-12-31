@@ -103,8 +103,9 @@ hunt is given up (rpg-project#2066, Kirk: "combat is over when they go back to
 their patrol"): every member has ended a turn since anyone in it last saw an
 opponent, or a driven member last held a place for one (Known or Lost), and no
 blow landed. A player's memory is read only in a fight with no driven member;
-the ending is checked at a turn's end, after one last look, and announces no
-turn start for the turn nobody takes. A ghost seen again (`Reacquired`) forms
+the ending is checked at a turn's end, after one last look, and tells no next
+turn: no turn start announced, no `next` on its turn-ended beat (session
+renders the beat as `TurnPassed` with an empty `Next`), no wrap reported. A ghost seen again (`Reacquired`) forms
 a fight as first contact does ("seeing an enemy can start a fight"). A table
 that chases with no `search` row never gives up, and nothing warns its author
 yet: dungeonspec has no warning channel. A blow at a creature in no fight
