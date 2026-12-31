@@ -47,8 +47,10 @@ const ExhaustionMaxLevel = 6
 //   - 2: speed halved ([Scale] on [Speed]; [SpeedOf] halves after every
 //     addition).
 //   - 3: disadvantage on attack rolls and saving throws.
-//   - 5: speed 0 (a [Scale] of 0 on [Speed], so no addition outlasts it
-//     and a Dash banks nothing), and the holder cannot move ([CanMove]).
+//   - 5: speed 0 (a [Scale] of 0 on [Speed], so no addition outlasts it),
+//     and the holder cannot move ([CanMove]). A Dash still banks the
+//     race's speed (it banks GetSpeed, the speed before any status, 30
+//     before and after); what stops the holder is that it cannot move.
 //
 // Not applied, because the vocabulary has no word for them yet: level 4's
 // hit point maximum halved ([MaxHitPoints]

@@ -134,7 +134,7 @@ func (s *FactWordsSuite) TestAGivingGiveCannotReadIsToldApart() {
 }
 
 // A held status the game no longer knows has its own sentence, in both
-// voices, titled by its id as an inert status is.
+// voices, under the title it is given.
 func (s *FactWordsSuite) TestAStatusNoLongerKnownSaysSo() {
 	s.Equal("coffee on you is no longer known", status.WhyNoLongerKnown("coffee", ""))
 	s.Equal("coffee on Grik is no longer known", status.WhyNoLongerKnown("coffee", "Grik"))

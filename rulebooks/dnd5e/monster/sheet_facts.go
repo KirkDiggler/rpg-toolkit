@@ -15,6 +15,8 @@ import "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 // a status gated on unarmored (unarmored defense) add on top of armor
 // already counted. Left unsaid, such a status depends and the read is
 // refused naming it; a status that sets a base (mage armor) still reads.
+// A status narrowed by armored is not given to a monster at all
+// ([status.Holdable]).
 // Shield is said from [Monster.HasShieldEquipped], which the monster does
 // know; Speed is the stat block's walking speed only: a fly, swim, climb or
 // burrow speed is not asked of the statuses and is not changed by them

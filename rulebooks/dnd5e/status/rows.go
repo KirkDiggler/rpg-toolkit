@@ -9,8 +9,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 )
 
 // Row is one line a player can be shown about one effect of one held
@@ -214,7 +217,7 @@ func Rows(in *RowsInput) []Row {
 			if at >= 0 {
 				e := st.Effects[at]
 				row.ID = copyID + effectKey(at, e)
-				row.To = subjectsWords(slices.DeleteFunc(slices.Clone(e.On), func(on effects.Subject) bool { return !slices.Contains(in.Asked, on) }))
+				row.To = rowTo(e.Do, slices.DeleteFunc(slices.Clone(e.On), func(on effects.Subject) bool { return !slices.Contains(in.Asked, on) }))
 			}
 			rows = append(rows, row)
 		}
@@ -223,7 +226,7 @@ func Rows(in *RowsInput) []Row {
 				continue
 			}
 			row := head
-			row.ID, row.State, row.Does, row.To, row.Takes = copyID+effectKey(j, e), NotBearing, sayDos(fillEach(st, e.Do, in.Numbers)), subjectsWords(e.On), takes(e.Do)
+			row.ID, row.State, row.Does, row.To, row.Takes = copyID+effectKey(j, e), NotBearing, sayDos(fillEach(st, e.Do, in.Numbers)), rowTo(e.Do, e.On), takes(e.Do)
 			rows = append(rows, row)
 		}
 		if ending[i] {
@@ -366,6 +369,17 @@ func kindName(d Do) string {
 	return ""
 }
 
+// rowTo is a row's To: what its effect answers, in words
+// ([subjectsWords]), or nothing when every do is a [Scale], whose own
+// words already name what it scales ([sayScale]: "speed halved"), so the
+// row never reads "speed halved to its speed".
+func rowTo(dos []Do, on []effects.Subject) string {
+	if len(dos) > 0 && !slices.ContainsFunc(dos, func(d Do) bool { _, scale := d.(Scale); return !scale }) {
+		return ""
+	}
+	return subjectsWords(on)
+}
+
 // isAnswer reports whether d answers a question ([answersQuestions]; a
 // [Show] when it has Does or Drawn) rather than asks the courier to do
 // something or is read only where an event is heard.
@@ -410,14 +424,47 @@ func takes(dos []Do) Takes {
 }
 
 // TitleOf is what a player is shown for the status called name in held:
-// its Title, or name itself when it has none or is not held.
+// the held copy's Title; else, when it is not held or its copy has no
+// title, the rulebook's own title for name; else name in words
+// ([NameOf]). A copy titled by its own id (an inert copy that saved no
+// title is) counts as untitled, so an id is never what a player is shown.
 func TitleOf(held Held, name string) string {
 	for _, st := range held {
-		if st.Name == name && st.Title != "" {
+		if st.Name == name && st.Title != "" && st.Title != st.Name {
 			return st.Title
 		}
 	}
-	return name
+	if title := rulebookTitles()[name]; title != "" {
+		return title
+	}
+	return NameOf(name)
+}
+
+// NameOf is a status's id said as a player reads it, for a status that
+// gave itself no title (a world status may not): each word of the id,
+// split at "_" and "-", its first letter capitalized as a title
+// ("giant_grip" is "Giant Grip", "élan_vital" is "Élan Vital"). It is
+// the one fallback every place that shows a player a status's name reads
+// (a row's title, a conflict's words, a refusal's), so an id is never what
+// a player is shown.
+func NameOf(id string) string {
+	words := strings.FieldsFunc(id, func(r rune) bool { return r == '_' || r == '-' })
+	for i, w := range words {
+		first, size := utf8.DecodeRuneInString(w)
+		words[i] = string(unicode.ToTitle(first)) + w[size:]
+	}
+	return strings.Join(words, " ")
+}
+
+// abilityWords is an ability a Do names as a player reads it: the
+// rulebook's own name for it ([abilities.Ability.Display]: "Wisdom"), or,
+// for a hole not yet filled, what it stands for ("the ability it was
+// given"), never the hole's name.
+func abilityWords(a effects.Value) string {
+	if strings.HasPrefix(string(a), "$") {
+		return "the ability it was given"
+	}
+	return abilities.Ability(a).Display()
 }
 
 // answerTitle is what a player is shown for the status that gave a: the
@@ -522,9 +569,9 @@ func SayDo(do Do) string {
 		return fmt.Sprintf("ends %s%s on %s", do.Status, do.Link, do.To)
 	case AskSave:
 		if do.DCFrom != "" {
-			return fmt.Sprintf("%s saves with %s", do.To, do.Ability)
+			return fmt.Sprintf("%s saves with %s", do.To, abilityWords(do.Ability))
 		}
-		return fmt.Sprintf("%s saves with %s against %d", do.To, do.Ability, do.DC)
+		return fmt.Sprintf("%s saves with %s against %d", do.To, abilityWords(do.Ability), do.DC)
 	case AskRoll:
 		return fmt.Sprintf("%s rolls against %d", do.To, do.Against)
 	case Offer:
@@ -574,7 +621,7 @@ func SayDo(do Do) string {
 		for i, w := range do.What {
 			words[i] = string(w)
 		}
-		return "cannot " + strings.Join(words, ", ")
+		return "cannot " + strings.Join(words, " or ")
 	case Scale:
 		return sayScale(do)
 	case Base:
@@ -584,7 +631,7 @@ func SayDo(do Do) string {
 		if len(do.Ability) > 0 {
 			words := make([]string, len(do.Ability))
 			for i, a := range do.Ability {
-				words[i] = string(a)
+				words[i] = abilityWords(a)
 			}
 			parts = append(parts, "may use "+strings.Join(words, " or "))
 		}

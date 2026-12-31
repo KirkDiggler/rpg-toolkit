@@ -73,6 +73,10 @@ var factWords = map[effects.Facet]FactWords{
 		yesNoWords("Depends on whether the target bears {holder}'s mark", "The target bears {holder}'s mark", "The target does not bear {holder}'s mark")),
 	FacetTargetHurt: yesNoWords("Depends on whether the target is hurt",
 		"The target is below its hit point maximum", "The target is at its hit point maximum"),
+	FacetTargetSurprised: yesNoWords("Depends on whether the target is surprised",
+		"The target is surprised", "The target is not surprised"),
+	FacetTargetYetToAct: yesNoWords("Depends on whether the target has taken a turn in this fight",
+		"The target has not taken a turn in this fight yet", "The target has taken a turn in this fight"),
 	FacetSpell: {Unknown: "Depends on which spell is cast", Other: "It is not a spell this works on"},
 	FacetSave: {Unknown: "Depends on whether the save passed", Is: map[effects.Value]string{
 		Passed: "The save passed", Failed: "The save failed"}},
@@ -175,7 +179,7 @@ var noLongerKnownWords = FactWords{Unknown: "{title} on you is no longer known",
 	Theirs: &FactWords{Unknown: "{title} on {holder} is no longer known"}}
 
 // WhyCannotRead is the row's sentence for a status [Game.Give] refuses
-// with [ErrCannotRead], titled title (its id when it has none): spoken to
+// with [ErrCannotRead], titled title (as [TitleOf] says it): spoken to
 // the holder when holder is empty, naming it otherwise, as [WhyNotGiven].
 // The refusal's own words stay on the error, for a host.
 func WhyCannotRead(title, holder string) string {
@@ -183,8 +187,8 @@ func WhyCannotRead(title, holder string) string {
 }
 
 // WhyNoLongerKnown is the row's sentence for a held status the game no
-// longer knows ([InertGone]), titled title (its id when it has none, as an
-// inert status is titled): spoken to the holder when holder is empty,
+// longer knows ([InertGone]), titled title (as [TitleOf] says it): spoken
+// to the holder when holder is empty,
 // naming it otherwise, as [WhyNotGiven].
 func WhyNoLongerKnown(title, holder string) string {
 	return strings.ReplaceAll(voiced(noLongerKnownWords, holder).Unknown, "{title}", title)

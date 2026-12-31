@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 
@@ -114,6 +115,11 @@ type StatusRef struct {
 	// With is what the giving is given with, e.g. {"mod": "con_mod",
 	// "with_shield": "yes"}. Nil gives it with nothing.
 	With map[string]any `json:"with,omitempty"`
+	// From is what the held status records it came from when that is not
+	// the row's own class or subclass: a feature the same row gives, whose
+	// status it is (the Light domain's warding_flare, from Warding Flare).
+	// Nil records the row's class or subclass.
+	From *core.Ref `json:"from,omitempty"`
 }
 
 // FeatureRef references a feature with optional configuration.

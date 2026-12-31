@@ -2,6 +2,8 @@
 package classes
 
 import (
+	"slices"
+
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
@@ -429,6 +431,19 @@ func Description(c Class) string {
 	default:
 		return ""
 	}
+}
+
+// Subclasses is every subclass of c, sorted: empty for a class with none
+// written. Each call returns a new slice.
+func Subclasses(c Class) []Subclass {
+	var out []Subclass
+	for sub, parent := range subclassParents {
+		if parent == c {
+			out = append(out, sub)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // SubclassParent returns the base class for a subclass

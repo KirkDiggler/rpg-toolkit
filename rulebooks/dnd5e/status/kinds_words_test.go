@@ -149,7 +149,8 @@ func (s *WordsSuite) TestUseOfRefusesTwoDifferentDice() {
 		{Status: "giant_grip", Use: status.Use{Dice: "1d10"}},
 	})
 	s.Require().ErrorIs(err, status.ErrUseConflict)
-	s.EqualError(err, "Martial Arts and giant_grip both change how this weapon attacks; the choice is yours and none was made")
+	s.EqualError(err, "Martial Arts and Giant Grip both change how this weapon attacks; the choice is yours and none was made",
+		"an untitled copy is named in words, never by its id")
 	var conflict *status.UseConflict
 	s.Require().ErrorAs(err, &conflict)
 	s.Equal("martial_arts", conflict.First.Status)
@@ -251,12 +252,14 @@ func (s *WordsSuite) TestSayDoForTheNewKinds() {
 		do   status.Do
 		says string
 	}{
-		{status.Cannot{What: []effects.Value{status.CanMove, status.CanAct}}, "cannot move, act"},
+		{status.Cannot{What: []effects.Value{status.CanMove, status.CanAct}}, "cannot move or act"},
 		{status.Base{Amount: 10, AmountFrom: []string{"dex_mod", "con_mod"}}, "armor class 10 + dex_mod + con_mod"},
-		{status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d6"}, "may use dex, damage die 1d6"},
-		{status.Use{Ability: []effects.Value{status.Wis}, Dice: "1d8", Magical: true}, "may use wis, damage die 1d8, magical"},
+		{status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d6"}, "may use Dexterity, damage die 1d6"},
+		{status.Use{Ability: []effects.Value{status.Wis}, Dice: "1d8", Magical: true}, "may use Wisdom, damage die 1d8, magical"},
+		{status.Use{Ability: []effects.Value{status.Str, status.Dex}}, "may use Strength or Dexterity"},
+		{status.Use{Ability: []effects.Value{"$ability"}, Dice: "1d8"}, "may use the ability it was given, damage die 1d8"},
 		{status.Use{DiceBy: &status.Steps{Number: "monk_level"}}, "a different damage die"},
-		{status.Use{Ability: []effects.Value{status.Dex}, DiceAtLeast: "1d6"}, "may use dex, damage die 1d6 or the weapon's own, whichever is higher"},
+		{status.Use{Ability: []effects.Value{status.Dex}, DiceAtLeast: "1d6"}, "may use Dexterity, damage die 1d6 or the weapon's own, whichever is higher"},
 		{status.Use{DiceAtLeastBy: &status.Steps{Number: "monk_level"}}, "a damage die or the weapon's own, whichever is higher"},
 		{status.CritRange{From: 19}, "critical on 19-20"},
 		{status.LeaveAt{HP: 1}, "left at 1 hit points"},
@@ -279,7 +282,8 @@ func (s *WordsSuite) TestSayDoForTheNewKinds() {
 		{status.Bonus{AmountFrom: "damage_bonus", Type: status.Radiant}, "a radiant bonus"},
 		{status.Bonus{Amount: 1, AmountFrom: "wis_mod"}, "+1 and more"},
 		{status.SeesThrough{Veil: status.VeilDarkness, FeetFrom: "feet"}, "sees through darkness"},
-		{status.AskSave{To: "holder", Ability: status.Con, DCFrom: "damage"}, "holder saves with con"},
+		{status.AskSave{To: "holder", Ability: status.Con, DCFrom: "damage"}, "holder saves with Constitution"},
+		{status.AskSave{To: "holder", Ability: "$ability", DCFrom: "damage"}, "holder saves with the ability it was given"},
 		{status.CritRange{FromNumber: "crit_from"}, "a wider critical range"},
 		{status.Count{Name: "rage", RoundsFrom: "turn_ends"}, "counts rounds as rage"},
 		{status.DealDamage{AmountFrom: "damage", Type: status.Fire, To: "attacker"}, "fire damage to attacker"},

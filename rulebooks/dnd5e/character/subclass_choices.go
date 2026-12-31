@@ -4,7 +4,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
 
@@ -50,34 +49,6 @@ func compileSubclassChoices(subclass classes.Subclass, submitted []choices.Submi
 		result = append(result, record)
 	}
 	return result, nil
-}
-
-// Domain language choices must add languages, not spend a pick on a language
-// learned from ancestry/background. Validate against the final draft so order
-// of selection cannot change the result.
-func (d *Draft) validateSubclassLanguages(racial []languages.Language) error {
-	known := map[languages.Language]bool{}
-	for _, language := range racial {
-		known[language] = true
-	}
-	for _, choice := range d.choices {
-		if choice.Source != shared.SourceSubclass {
-			for _, language := range choice.LanguageSelection {
-				known[language] = true
-			}
-		}
-	}
-	for _, choice := range d.choices {
-		if choice.Source == shared.SourceSubclass {
-			for _, language := range choice.LanguageSelection {
-				if known[language] {
-					return rpgerr.Newf(rpgerr.CodeInvalidArgument, "subclass language %s is already known", language)
-				}
-				known[language] = true
-			}
-		}
-	}
-	return nil
 }
 
 // validateSubclassCantrips requires a bonus pick to add a spell. It compares

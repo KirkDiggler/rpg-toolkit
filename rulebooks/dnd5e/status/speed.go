@@ -30,8 +30,13 @@ type SpeedInput struct {
 	Said []SpeedSaid
 }
 
+// SheetSpeedTitle is what a player is shown for the first line of every
+// speed's breakdown, the sheet's own walking speed before any status (a
+// race's, a stat block's).
+const SheetSpeedTitle = "Walking speed"
+
 // SpeedPart is one line of a speed's breakdown: the sheet's own speed
-// (Status ""), a status's addition (Add, negative for a subtracting
+// (Status "", Title [SheetSpeedTitle]), a status's addition (Add, negative for a subtracting
 // [Bonus]), or a status's [Scale] (Num/Den, Den at least 1).
 type SpeedPart struct {
 	Status, Title string
@@ -69,7 +74,7 @@ func SpeedOf(in *SpeedInput) (*SpeedRead, error) {
 	if in == nil {
 		return nil, errors.New("status: a speed needs an input")
 	}
-	parts := []SpeedPart{{Add: in.Base}}
+	parts := []SpeedPart{{Title: SheetSpeedTitle, Add: in.Base}}
 	var scales []SpeedPart
 	for _, s := range in.Said {
 		switch do := s.Do.(type) {

@@ -4,4 +4,4 @@
 # near budget, or the issue that sizes it. Times: local -race on 32 cores,
 # then CI, 2026-11-09.
 
-github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/TestOnlyTheDoorWidensACastMember  # type-checks every package of the rulebook; the whole tree is the case (- local, 41.21s CI)
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/TestNothingWidensACastMember  # type-checks every package of the rulebook; the whole tree is the case (- local, 41.21s CI)

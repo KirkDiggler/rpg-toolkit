@@ -9,6 +9,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -27,6 +28,9 @@ const (
 	GivenSpell GivenKind = "spell"
 	// GivenProficiency is an armour, weapon, tool or skill proficiency.
 	GivenProficiency GivenKind = "proficiency"
+	// GivenLanguage is a language given outright (the rogue's Thieves'
+	// Cant): it plays, because it is known.
+	GivenLanguage GivenKind = "language"
 	// GivenChoice is a choice the giving adds to the level (the Knowledge
 	// Domain's two skills): it plays, because it is asked.
 	GivenChoice GivenKind = "choice"
@@ -68,8 +72,8 @@ type GivesInput struct {
 
 // Gives is what in is said to give, part by part, in the order a player
 // reads it: each row's features, statuses, spells and proficiencies, then
-// what the modifications give at the level (spells and cantrips, armour,
-// weapons, tools, skills) and the choices they add. A pool is not a part:
+// what the modifications give at the level (spells and cantrips) and the
+// choices they add. A pool is not a part:
 // it is what a feature or status spends, and it has no title yet
 // (rpg-project#2079).
 //
@@ -104,6 +108,9 @@ func Gives(in *GivesInput) []Given {
 		for _, skill := range grant.SkillProficiencies {
 			out = append(out, Given{Kind: GivenProficiency, Ref: string(skill), Title: skillTitle(skill), Plays: true})
 		}
+		for _, language := range grant.Languages {
+			out = append(out, Given{Kind: GivenLanguage, Ref: string(language), Title: languages.Display(language), Plays: true})
+		}
 	}
 	return append(out, modificationGives(in.Modifications, in.Level)...)
 }
@@ -122,7 +129,7 @@ func SubclassGives(sub classes.Subclass, classLevel int) []Given {
 }
 
 // modificationGives is what mods give at level: the domain spells granted
-// at that level and, at creation (level 1), the rest of what they give
+// at that level and, at creation (level 1), the cantrips they give
 // outright, then the choices they add, each said by its label.
 func modificationGives(mods *SubclassModifications, level int) []Given {
 	if mods == nil {
@@ -142,18 +149,6 @@ func modificationGives(mods *SubclassModifications, level int) []Given {
 	}
 	for _, cantrip := range mods.GrantedCantrips {
 		out = append(out, givenSpell(cantrip))
-	}
-	for _, armor := range mods.GrantedProficiencies.Armor {
-		out = append(out, givenArmor(string(armor)))
-	}
-	for _, weapon := range mods.GrantedProficiencies.Weapons {
-		out = append(out, givenWeapon(string(weapon)))
-	}
-	for _, tool := range mods.GrantedProficiencies.Tools {
-		out = append(out, givenTool(string(tool)))
-	}
-	for _, skill := range mods.GrantedProficiencies.Skills {
-		out = append(out, Given{Kind: GivenProficiency, Ref: string(skill), Title: skillTitle(skill), Plays: true})
 	}
 	for _, req := range mods.AdditionalCantrips {
 		out = append(out, givenChoice(string(req.ID), req.Label))
@@ -219,24 +214,35 @@ func spellIDOf(ref string) string {
 	return ref
 }
 
-// givenArmor is an armour proficiency: "heavy armor", or "shields".
+// givenArmor is an armour proficiency, in Title Case like the parts
+// beside it: "Heavy Armor", or "Shields".
 func givenArmor(id string) Given {
 	title := id + " armor"
 	if id == "shields" {
 		title = id
 	}
-	return Given{Kind: GivenProficiency, Ref: id, Title: title, Plays: true}
+	return Given{Kind: GivenProficiency, Ref: id, Title: titleCase(title), Plays: true}
 }
 
-// givenWeapon is a weapon proficiency: a category ("martial melee
-// weapons") or a kind of weapon, said as its id reads ("longswords").
+// givenWeapon is a weapon proficiency, in Title Case: a category
+// ("Martial Weapons") or a kind of weapon, as its id reads ("Hand
+// Crossbows").
 func givenWeapon(id string) Given {
 	title := strings.ReplaceAll(id, "-", " ")
 	switch id {
 	case "simple", "martial", "simple-melee", "simple-ranged", "martial-melee", "martial-ranged":
 		title += " weapons"
 	}
-	return Given{Kind: GivenProficiency, Ref: id, Title: title, Plays: true}
+	return Given{Kind: GivenProficiency, Ref: id, Title: titleCase(title), Plays: true}
+}
+
+// titleCase is words with each one's first letter upper case.
+func titleCase(words string) string {
+	fields := strings.Fields(words)
+	for i, word := range fields {
+		fields[i] = strings.ToUpper(word[:1]) + word[1:]
+	}
+	return strings.Join(fields, " ")
 }
 
 // givenTool is a tool proficiency, by the tool's name. A tool the

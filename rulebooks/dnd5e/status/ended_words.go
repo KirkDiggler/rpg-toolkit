@@ -4,7 +4,6 @@
 package status
 
 import (
-	"encoding/json"
 	"fmt"
 
 	effects "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -63,6 +62,7 @@ var endedWords = map[effects.Value]string{
 	ReasonRested:              "a rest ended it",
 	ReasonFightStarted:        "a fight began",
 	ReasonFightEnded:          "the fight ended",
+	ReasonLeftFight:           "its holder was out of the fight",
 	ReasonRelocated:           "its holder was moved elsewhere",
 	ReasonNextTurn:            "a round passed",
 	ReasonDroppedToZero:       "its holder dropped to 0 hit points",
@@ -101,7 +101,10 @@ var endedWords = map[effects.Value]string{
 //     concentration save, so damage alone did not end it;
 //   - hidden and helped are used up by their holder's attack (Help's
 //     attack form: helped is given only by it today, and Help's ability
-//     check form would need its own line).
+//     check form would need its own line);
+//   - surprised's turn end is its holder's first turn ending, not a time
+//     running out, and yet_to_act's turn start is that first turn, not a
+//     round passing.
 //
 // Each key is a rulebook status and each reason one [endedWords] has; the
 // tests hold both.
@@ -109,6 +112,8 @@ var endedWordsOf = map[string]map[effects.Value]string{
 	"frenzied":      {ReasonMembersEmpty: "the rage it came with ended"},
 	"concentrating": {ReasonDamaged: "its holder failed to keep concentrating"},
 	"hidden":        {ReasonConsumed: "its holder attacked"},
+	"surprised":     {ReasonExpired: "its holder's first turn ended"},
+	"yet_to_act":    {ReasonNextTurn: "its holder took its first turn"},
 	"helped":        {ReasonConsumed: "its holder attacked"},
 }
 
@@ -168,31 +173,13 @@ func (g *Game) EndedWords(in *EndedWordsInput) (*EndedWordsOutput, error) {
 	return &EndedWordsOutput{Words: words}, nil
 }
 
-// titleOf is the status id's title as g says it ([Game.SayGiven]'s Name: a
-// world status's author name, a rulebook status's Title), refusing one with
-// no title, where SayGiven would name it by its id.
+// titleOf is the status id's title as g says it to one who gives it
+// ([Game.SayGiven]'s Name: a world status's author name, a rulebook
+// status's Title, an untitled shape's id in words).
 func (g *Game) titleOf(id string) (string, error) {
 	said, err := g.SayGiven(id)
 	if err != nil {
 		return "", err
 	}
-	if g.world != nil {
-		if _, ok := g.world.words[id]; ok {
-			return said.Name, nil
-		}
-	}
-	t, _, err := g.lookup(id)
-	if err != nil {
-		return "", err
-	}
-	var read struct {
-		Title string `json:"title"`
-	}
-	if err := json.Unmarshal(t.text, &read); err != nil {
-		return "", fmt.Errorf("status %q: %w", id, err)
-	}
-	if read.Title == "" {
-		return "", fmt.Errorf("status %q has no title to name it by", id)
-	}
-	return read.Title, nil
+	return said.Name, nil
 }

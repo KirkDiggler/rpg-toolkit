@@ -474,7 +474,8 @@ func lastSegment(id string) string {
 // SayGiven says the status id as g has it, for one who gives it by id and
 // tells its user what it does: a world status is said from its author's
 // words ([Say]), parts and all; a rulebook status, whose words are the
-// engine's and no author's, is its title (its id when it has none) as
+// engine's and no author's, is its title (its id in words, [NameOf],
+// when it has none, as a world shape may) as
 // Name and its Detail as Sentence, with no parts. It fails on an id g does
 // not have and on a world status that does not compile, in the compiler's
 // words.
@@ -498,5 +499,5 @@ func (g *Game) SayGiven(id string) (*SayOutput, error) {
 	if err := json.Unmarshal(t.text, &read); err != nil {
 		return nil, fmt.Errorf("status %q: %w", id, err)
 	}
-	return &SayOutput{Name: cmp.Or(read.Title, id), Sentence: read.Detail}, nil
+	return &SayOutput{Name: cmp.Or(read.Title, NameOf(id)), Sentence: read.Detail}, nil
 }

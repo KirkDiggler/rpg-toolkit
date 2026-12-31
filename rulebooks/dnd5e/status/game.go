@@ -323,7 +323,8 @@ type Data struct {
 	// is the live one, whatever is saved here. Empty for a rulebook status
 	// shown under the title the rulebook gives its copy (typed or not: the
 	// rulebook is code, so its title goes with its id and what it was given
-	// with), for one titled by its id (the id is the fallback anyway), and in
+	// with), for one titled by its id (a player is shown that id in words
+	// anyway, [TitleOf]), and in
 	// a save written before titles were kept. Every copy of a saved status is
 	// made by [Data.Clone], so no sheet drops it.
 	Title string `json:"title,omitempty"`
@@ -796,7 +797,9 @@ var questions = wordSet(ArmorClass, Sheet, Speed, AbilityScore, MaxHitPoints, In
 
 // onQuestions is what is wrong with an effect or ending of w that is meant
 // to happen on a question, which is asked and never heard: a drain or fill
-// there never happens, and an ending on it or unless it never comes up.
+// there never happens, an ending on it or unless it never comes up, and a
+// strict question narrowed by a fact it is never asked with ([askedWith])
+// can never be answered.
 func onQuestions(w written) []string {
 	var problems []string
 	instead := func(subject effects.Subject) string {
@@ -804,6 +807,46 @@ func onQuestions(w written) []string {
 			return fmt.Sprintf("; use %q", Hurt)
 		}
 		return ""
+	}
+	for i, effect := range w.Effects {
+		for _, word := range effect.On {
+			subject := effects.Subject(word)
+			row, strict := askedWith[subject]
+			if !strict {
+				continue
+			}
+			given := row.facets
+			for _, when := range effect.When {
+				if !sheetAsked(subject, when) {
+					continue
+				}
+				for _, fact := range slices.Sorted(maps.Keys(when)) {
+					// A word that is no event's fact is a resource's (its
+					// own, or the status it works from), answered by the
+					// status itself.
+					if slices.Contains(given, effects.Facet(fact)) || !facets[effects.Facet(fact)] {
+						continue
+					}
+					problems = append(problems, fmt.Sprintf(
+						"effect %d narrows %q by %q, which it is never asked with; %s", i, subject, fact, askedWithWords(subject)))
+				}
+			}
+		}
+	}
+	for i, effect := range w.Effects {
+		if !slices.Contains(effect.On, string(Speed)) {
+			continue
+		}
+		for _, do := range effect.Do {
+			if do["kind"] != "bonus" {
+				continue
+			}
+			for _, word := range []string{"dice", "die_from", "type"} {
+				if _, ok := do[word]; ok {
+					problems = append(problems, fmt.Sprintf("effect %d answers %q with a bonus's %q, and a speed is feet, never dice or a damage type", i, Speed, word))
+				}
+			}
+		}
 	}
 	for i, effect := range w.Effects {
 		if len(effect.Drain) == 0 && len(effect.Fill) == 0 {
