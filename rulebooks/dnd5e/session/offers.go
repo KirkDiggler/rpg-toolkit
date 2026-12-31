@@ -52,6 +52,11 @@ type compiledOffer struct {
 	// and execution reads attack, which the strike wields itself.
 	wielded      *combatActions.Definition
 	wieldRefused error
+	// wieldedAs is resolution's whole answer for a wielded Attack: the
+	// bonuses its statuses add at the roll, totalled by resolution
+	// ([resolution.WieldedAttack.AttackBonus], DamageBonus). Nil when
+	// not wielded.
+	wieldedAs *resolution.WieldedAttack
 	// spell is the complete validated, priced action definition for VerbCast
 	// — the cast profile with this caster's own save DC already written into
 	// its gate. Non-nil for a compiled Cast and nil for every other verb.

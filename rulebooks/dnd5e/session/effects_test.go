@@ -769,3 +769,46 @@ func (s *EffectRowsSuite) TestRagingAgainIsRefusedAndThePanelSurvives() {
 		s.Equal(session.EffectApplies, s.ragingRow(s.mainAttack(panel)).State)
 	}
 }
+
+// detailOf is the value of the detail labelled label on a declaration's
+// information, and whether it has one.
+func detailOf(declaration session.Declaration, label string) (string, bool) {
+	if declaration.Information == nil {
+		return "", false
+	}
+	for _, d := range declaration.Information.Details {
+		if d.Label == label {
+			return d.Value, true
+		}
+	}
+	return "", false
+}
+
+// TestARagingBarbariansRowNamesItsBonus: the Attack row states its bonus as
+// the strike will add it (resolution's WieldedAttack, rpg-project#2061 item
+// 1): the to-hit the definition carries (STR +3, proficiency +2) and Rage's
+// +2 to the damage, totalled by resolution. A held status's dice are LISTED
+// beside the flat total, never counted into it: Bless's 1d4 on the attack
+// roll.
+func (s *EffectRowsSuite) TestARagingBarbariansRowNamesItsBonus() {
+	plain := s.barbarian()
+	plain.Statuses = nil
+	s.cave(plain)
+	attack, ok := detailOf(s.mainAttack(s.afford("alice")), "Attack bonus")
+	s.Require().True(ok, "the row states its to-hit")
+	s.Equal("+5", attack, "STR +3 and proficiency +2")
+	_, ok = detailOf(s.mainAttack(s.afford("alice")), "Damage bonus")
+	s.False(ok, "nothing adds to the blow: no damage bonus row")
+
+	raging := s.barbarian()
+	raging.Statuses = append(raging.Statuses, blessConcentration()...)
+	raging.Statuses = append(raging.Statuses, s.blessedBy("alice"))
+	s.cave(raging)
+	row := s.mainAttack(s.afford("alice"))
+	attack, ok = detailOf(row, "Attack bonus")
+	s.Require().True(ok)
+	s.Equal("+5 plus 1d4 (Blessed)", attack, "Bless's die listed beside the total, not counted")
+	damage, ok := detailOf(row, "Damage bonus")
+	s.Require().True(ok, "Rage adds to the blow")
+	s.Equal("+2", damage, "Rage's +2, as the strike adds it")
+}

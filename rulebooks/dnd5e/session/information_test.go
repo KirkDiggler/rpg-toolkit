@@ -130,7 +130,9 @@ func TestAffordWarhammerFactsAboveUnchangedEffects(t *testing.T) {
 			detail("Base damage", "1d10 + STR modifier (+3) · Bludgeoning"),
 			detail("Grip", "Two-handed"),
 			detail("Reach", "5 ft"),
-		}, attack.Information.Details)
+			detail("Attack bonus", "+5"),
+			detail("Damage bonus", "+2"),
+		}, attack.Information.Details, "the bonus as the strike adds it: Rage's +2 to the blow")
 
 		damage := s.ragingRow(attack)
 		require.Equal(t, "+2", damage.Does)
@@ -153,6 +155,7 @@ func TestAffordWarhammerFactsAboveUnchangedEffects(t *testing.T) {
 			detail("Base damage", "1d6 + STR modifier (+3) · Piercing"),
 			detail("Grip", "One-handed"),
 			detail("Reach", "5 ft"),
+			detail("Attack bonus", "+5"),
 		}, main.Information.Details)
 
 		_, err := mgr.Attack(context.Background(), &session.AttackInput{
@@ -165,6 +168,7 @@ func TestAffordWarhammerFactsAboveUnchangedEffects(t *testing.T) {
 			detail("Base damage", "1d6 · Slashing"),
 			detail("Grip", "Off-hand"),
 			detail("Reach", "5 ft"),
+			detail("Attack bonus", "+5"),
 		}, bonus.Information.Details,
 			"an off-hand swing without the style adds no positive modifier, so none is rendered")
 	})

@@ -57,6 +57,7 @@ func wieldAttackOffers(ctx context.Context, actor actorSheet, game *status.Game,
 		}
 		wielded := answer.Definition
 		offers[i].wielded = &wielded
+		offers[i].wieldedAs = &answer
 	}
 	return nil
 }
