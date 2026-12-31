@@ -222,6 +222,12 @@ type strikeMachine struct {
 // re-folding would be a second fold with side effects — a subscriber that
 // records an attempt would record two — and re-rolling would throw away the
 // number the player was asked about.
+// actor is the attack and its attacker, who pays for it (an opportunity
+// attack's attacker is the one who reacts) ([Input.validatePayer]).
+func (m *strikeMachine) actor() (string, string) {
+	return m.in.Definition.Ref.String(), m.in.AttackerID
+}
+
 func (m *strikeMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
 	return m.statusStart(ctx, cast)
 }
