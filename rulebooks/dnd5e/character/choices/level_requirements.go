@@ -67,7 +67,9 @@ func (r *Requirements) ChoiceIDs() []ChoiceID {
 	if r.Expertise != nil {
 		ids = append(ids, r.Expertise.ID)
 	}
-	if r.Subclass != nil {
+	// A subclass choice none of whose subclasses plays is not asked: it
+	// stays on the row only to say so (SubclassRequirement.NotAvailable).
+	if r.Subclass != nil && len(r.Subclass.Options) > 0 {
 		ids = append(ids, r.Subclass.ID)
 	}
 	if r.Cantrips != nil {
@@ -123,11 +125,7 @@ func GetClassRequirementsGainedAtLevel(classID classes.Class, classLevel int) *R
 	// one fact with three answers and no branching (design §2).
 	classData := classes.ClassData[classID]
 	if classData != nil && classData.SubclassLevel == classLevel {
-		reqs.Subclass = &SubclassRequirement{
-			ID:      ChoiceID(classData.SubclassChoiceID),
-			Options: classData.Subclasses,
-			Label:   classData.SubclassLabel,
-		}
+		reqs.Subclass = subclassRequirement(classID, classData, classLevel)
 	}
 
 	return reqs
@@ -144,4 +142,66 @@ func GetClassChoiceIDsGainedAtLevel(classID classes.Class, classLevel int) []Cho
 		return nil
 	}
 	return GetClassRequirementsGainedAtLevel(classID, classLevel).ChoiceIDs()
+}
+
+// SubclassPlays reports whether sub plays when its class chooses it, at
+// level (rpg-project#2062): whether the rulebook holds something sub gives
+// then. That is a row at that level ([classes.GetSubclassGrantsGainedAtLevel]),
+// or, for a choice made at creation (level 1), what creation gives it
+// ([GetSubclassModifications]: a cleric domain's spells, proficiencies and
+// bonus picks). A subclass with neither would be recorded and change
+// nothing on the sheet, so it is not offered.
+//
+// It is the one definition the subclass choice is narrowed by, read from
+// the data: a subclass is offered by giving it a row, never by a list.
+// What it reads is the data, not whether what that data names is built: a
+// row giving a mark with no effect (Open Hand Technique) plays, as does a
+// domain whose signature feature says "Not yet implemented."; substance
+// written in code outside the rows and the modifications (the draft's
+// cleric switches, Disciple of Life) is not seen, and no subclass has only
+// that today.
+func SubclassPlays(sub classes.Subclass, level int) bool {
+	if len(classes.GetSubclassGrantsGainedAtLevel(sub, level)) > 0 {
+		return true
+	}
+	return level == 1 && GetSubclassModifications(sub) != nil
+}
+
+// SubclassNotAvailable is the one line a class's subclass choice says when
+// none of the class's subclasses plays ([SubclassPlays]): "Choosing your
+// Bard College is not available yet." Empty for a class that offers one,
+// or chooses none. The level that asks is taken without the choice, and
+// nothing is owed later: a character is created new to get one.
+func SubclassNotAvailable(class classes.Class) string {
+	data := classes.ClassData[class]
+	if data == nil || data.SubclassLevel == 0 {
+		return ""
+	}
+	for _, sub := range data.Subclasses {
+		if SubclassPlays(sub, data.SubclassLevel) {
+			return ""
+		}
+	}
+	return "Choosing your " + data.SubclassLabel + " is not available yet."
+}
+
+// subclassRequirement is class's subclass choice at level, the level the
+// class chooses at: its subclasses that play offered, the rest held back,
+// and the line [SubclassNotAvailable] when none plays. The class's own list
+// is copied, never edited.
+func subclassRequirement(class classes.Class, data *classes.Data, level int) *SubclassRequirement {
+	req := &SubclassRequirement{
+		ID:           ChoiceID(data.SubclassChoiceID),
+		Options:      []classes.Subclass{},
+		Label:        data.SubclassLabel,
+		NotAvailable: SubclassNotAvailable(class),
+	}
+	for _, sub := range data.Subclasses {
+		if SubclassPlays(sub, level) {
+			req.Options = append(req.Options, sub)
+		} else {
+			req.HeldBack = append(req.HeldBack, sub)
+		}
+	}
+	return req
 }

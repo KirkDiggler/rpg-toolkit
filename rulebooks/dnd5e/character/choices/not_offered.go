@@ -47,6 +47,17 @@ func notOffered(kind optionKind, id shared.SelectionID) string {
 	return fmt.Sprintf("There is no %s called %q", kind, id)
 }
 
+// notAvailableYet is the refusal for an answer naming a thing the choice
+// holds back because it does not play yet (rpg-project#2062): "Way of
+// Shadow is not available yet". Only a known thing is held back, so it
+// always has a name; one with none is quoted as [notOffered] quotes it.
+func notAvailableYet(kind optionKind, id shared.SelectionID) string {
+	if name, ok := displayName(kind, id); ok {
+		return name + " is not available yet"
+	}
+	return notOffered(kind, id)
+}
+
 // chosenTwice is the one refusal for an answer given more than once
 // (rpg-project#2022): twice in one choice, or a bonus pick that repeats
 // what another choice took. A known thing is named as a player reads it

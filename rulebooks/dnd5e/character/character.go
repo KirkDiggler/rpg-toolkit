@@ -21,6 +21,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
@@ -1925,4 +1926,19 @@ func spellRefStrings(refList []*core.Ref) []string {
 		out = append(out, ref.String())
 	}
 	return out
+}
+
+// SubclassNotAvailable is the line the sheet says in place of a subclass
+// the character has reached the level for and could not choose, because
+// none of its class's subclasses plays yet ([choices.SubclassNotAvailable],
+// rpg-project#2062): "Choosing your Arcane Tradition is not available
+// yet." Empty when the character holds a subclass, has not reached the
+// level that asks, or its class offers one. Derived each time and never
+// stored: nothing is owed later (a character is created new to get one).
+func (c *Character) SubclassNotAvailable() string {
+	data := classes.ClassData[c.classID]
+	if c.subclassID != "" || data == nil || data.SubclassLevel == 0 || c.ClassLevel(c.classID) < data.SubclassLevel {
+		return ""
+	}
+	return choices.SubclassNotAvailable(c.classID)
 }

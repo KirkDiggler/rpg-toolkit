@@ -784,9 +784,23 @@ func (s *LevelUpSuite) TestAWizardAddsTwoSpellsToItsSpellbookAtLevelTwo() {
 	s.Equal(choices.ChoiceID("wizard-spells-2"), reqs.Spellbook.ID)
 	s.Equal(2, reqs.Spellbook.Count, "the spellbook column goes six to eight")
 
-	// A wizard also picks its Arcane Tradition at 2, and no wizard tradition
-	// has rows (classes.SubclassHasGrants), so the level is refused rather
-	// than half-taken.
+	// Level 2 is also where a wizard picks its Arcane Tradition, and no
+	// tradition plays yet (rpg-project#2062): the level is taken with no
+	// tradition asked, and the sheet says so. An answer naming one is
+	// refused in its words.
+	refused, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Wizard,
+		HitPointMethod: HitPointMethodAverage,
+		Choices: []choices.ChoiceData{
+			spellChoice("wizard-spells-2", spells.DetectMagic, spells.Identify),
+			subclassChoice("wizard-tradition", classes.Evocation),
+		},
+	})
+	s.Require().Error(err)
+	s.Nil(refused)
+	s.ErrorContains(err, "School of Evocation is not available yet")
+	s.Equal(1, char.GetLevel())
+
 	out, err := char.Advance(s.ctx, &AdvanceInput{
 		ClassID:        classes.Wizard,
 		HitPointMethod: HitPointMethodAverage,
@@ -794,9 +808,11 @@ func (s *LevelUpSuite) TestAWizardAddsTwoSpellsToItsSpellbookAtLevelTwo() {
 			spellChoice("wizard-spells-2", spells.DetectMagic, spells.Identify),
 		},
 	})
-	s.Require().Error(err)
-	s.Nil(out)
-	s.ErrorContains(err, "subclass")
+	s.Require().NoError(err)
+	s.Require().NotNil(out)
+	s.Equal(2, char.GetLevel())
+	s.Empty(char.Subclass())
+	s.Equal("Choosing your Arcane Tradition is not available yet.", char.SubclassNotAvailable())
 }
 
 // TestSlotsFollowTheClassLevelNotTheCharacterLevel is the mutation this file

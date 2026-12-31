@@ -161,6 +161,15 @@ type SubclassRequirement struct {
 	ID      ChoiceID           `json:"id"`      // Unique identifier
 	Options []classes.Subclass `json:"options"` // Available subclasses
 	Label   string             `json:"label"`   // e.g., "Choose your Martial Archetype"
+	// HeldBack is each of the class's subclasses that is not offered
+	// because it does not play yet ([SubclassPlays]). An answer naming one
+	// is refused as "<name> is not available yet".
+	HeldBack []classes.Subclass `json:"held_back,omitempty"`
+	// NotAvailable is the one line a level says when none of the class's
+	// subclasses plays: the choice is not asked ([Requirements.ChoiceIDs]
+	// leaves it out) and this says so ([SubclassNotAvailable]). Empty when
+	// any subclass is offered.
+	NotAvailable string `json:"not_available,omitempty"`
 }
 
 // CantripRequirement defines cantrip choice requirements
@@ -393,9 +402,9 @@ func bardLevelRequirements() []LevelRequirements {
 
 			// Expertise is bard level 3 in 2014 and 2 in 2024; we take 2014
 			// (design R2.2), which makes it a row of its own alongside the
-			// Bard College. Advancement takes a subclass only when one of its
-			// options has rows (classes.SubclassHasGrants); no Bard College
-			// has any, so bard 3 is refused.
+			// Bard College. The choice offers only a college that plays
+			// (SubclassPlays); no Bard College does yet, so bard 3 asks none
+			// and says so.
 		},
 	}}
 }
