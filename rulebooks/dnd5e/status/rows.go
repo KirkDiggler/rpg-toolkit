@@ -621,7 +621,7 @@ func SayDo(do Do) string {
 		for i, w := range do.What {
 			words[i] = string(w)
 		}
-		return "cannot " + strings.Join(words, ", ")
+		return "cannot " + strings.Join(words, " or ")
 	case Scale:
 		return sayScale(do)
 	case Base:
