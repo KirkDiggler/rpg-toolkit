@@ -16,14 +16,16 @@ import (
 // subclass with no rows returns nil: what a subclass brings comes only from
 // its rows, and one with none brings nothing advancement can apply.
 //
-// Seven subclasses have rows today: the Champion's Improved Critical at
-// fighter level 3, given as the improved_critical status with crit_from 19;
-// the Berserker's Frenzy at barbarian level 3, a feature whose description
-// gives the frenzied status (rpg-project#2014);
-// the Light and Tempest domains' level 1 rows, each bringing the pool its
-// domain reaction spends ([GetPoolsForClassAndSubclass]), the domain
-// reactions' statuses being given at creation, not by these rows; and the
-// Draconic Bloodline's level 1 row, giving draconic_resilience, which
+// Rows today: the Champion's Improved Critical at fighter level 3, given as
+// the improved_critical status with crit_from 19; the Berserker's Frenzy at
+// barbarian level 3, a feature whose description gives the frenzied status
+// (rpg-project#2014); the cleric domains' level 1 rows: the Light and
+// Tempest domains' reaction (its feature, its status recorded from that
+// feature, and the pool it spends, [GetPoolsForClassAndSubclass]), the
+// Trickery domain's Blessing of the Trickster, and the heavy armour and
+// martial weapons of the Life, Nature, Tempest and War domains (and the
+// Death domain's martial weapons, a domain not offered) (rpg-project#2083);
+// the Draconic Bloodline's level 1 row, giving draconic_resilience, which
 // creation gives from the row; and the Way of the Open Hand's
 // open_hand_technique at monk level 3, a mark until an attack can say it
 // came from Flurry of Blows (rpg-project#2056); and the Assassin's row at
@@ -38,10 +40,34 @@ func GetSubclassGrants(sub Subclass) []Grant {
 		// Frenzy takes no config: its charges are the rage charges and its
 		// bonus is read from the barbarian's level, as Rage's are.
 		return []Grant{{Level: 3, Features: []FeatureRef{{Ref: refs.Features.Frenzy().String()}}}}
+	case LifeDomain, NatureDomain:
+		return []Grant{{Level: 1, ArmorProficiencies: []proficiencies.Armor{proficiencies.ArmorHeavy}}}
+	case WarDomain:
+		return []Grant{{Level: 1, ArmorProficiencies: []proficiencies.Armor{proficiencies.ArmorHeavy},
+			WeaponProficiencies: []proficiencies.Weapon{proficiencies.WeaponMartial}}}
+	case DeathDomain:
+		return []Grant{{Level: 1, WeaponProficiencies: []proficiencies.Weapon{proficiencies.WeaponMartial}}}
 	case LightDomain:
-		return []Grant{{Level: 1, Pools: []PoolRef{domainReactionUses("warding_flare")}}}
+		return []Grant{{
+			Level:    1,
+			Features: []FeatureRef{{Ref: refs.Features.WardingFlare().String()}},
+			Statuses: []StatusRef{{ID: refs.Features.WardingFlare().ID, From: refs.Features.WardingFlare()}},
+			Pools:    []PoolRef{domainReactionUses("warding_flare")},
+		}}
 	case TempestDomain:
-		return []Grant{{Level: 1, Pools: []PoolRef{domainReactionUses("wrath_of_the_storm")}}}
+		// No save DC on the status: Wrath reads its holder's own from the
+		// event.
+		return []Grant{{
+			Level:               1,
+			ArmorProficiencies:  []proficiencies.Armor{proficiencies.ArmorHeavy},
+			WeaponProficiencies: []proficiencies.Weapon{proficiencies.WeaponMartial},
+			Features:            []FeatureRef{{Ref: refs.Features.WrathOfTheStorm().String()}},
+			Statuses:            []StatusRef{{ID: refs.Features.WrathOfTheStorm().ID, From: refs.Features.WrathOfTheStorm()}},
+			Pools:               []PoolRef{domainReactionUses("wrath_of_the_storm")},
+		}}
+	case TrickeryDomain:
+		// Blessing of the Trickster, said and not yet in play.
+		return []Grant{{Level: 1, Features: []FeatureRef{{Ref: refs.Features.BlessingOfTheTrickster().String()}}}}
 	case DraconicBloodline:
 		// Draconic Resilience. Dragon Ancestor, the origin's other level 1
 		// feature, is not built: it asks for a dragon type.

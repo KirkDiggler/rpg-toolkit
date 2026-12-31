@@ -136,13 +136,23 @@ func (s *CreationOfferNotesSuite) TestTheTrimChangesNoQuestionItWasHanded() {
 	extra := &choices.SkillRequirement{ID: "e", Count: 1, Options: []skills.Skill{skills.Stealth, skills.Arcana}, Label: "Choose another"}
 	tool := &choices.ToolRequirement{ID: "t", Count: 1, Options: []string{"bagpipes", "drum"}, Label: "Choose a tool"}
 	lang := &choices.LanguageRequirement{ID: "l", Count: 1, Options: []languages.Language{languages.Elvish, languages.Dwarvish}, Label: "Choose a language"}
-	keep := func() []any { return []any{*sk, *extra, *tool, *lang, sk.Options[0], tool.Options[0], lang.Options[0]} }
+	instrument := &choices.EquipmentRequirement{ID: choices.EntertainerInstrument, Choose: 1, Label: "Choose your musical instrument",
+		Options: []choices.EquipmentOption{{ID: "instrument", CategoryChoices: []choices.EquipmentCategoryChoice{{
+			Choose: 1, Options: []choices.EquipmentItem{{ID: "drum"}, {ID: "lute"}},
+		}}}}}
+	keep := func() []any {
+		return []any{*sk, *extra, *tool, *lang, *instrument, sk.Options[0], tool.Options[0], lang.Options[0]}
+	}
 	before := keep()
 	reqs := &choices.Requirements{
 		Skills: sk, AdditionalSkills: []*choices.SkillRequirement{extra},
 		Tools: tool, Languages: []*choices.LanguageRequirement{lang},
+		Equipment: []*choices.EquipmentRequirement{instrument},
 	}
-	later := map[string]string{"arcana": "Wizard", "drum": "Bard", "dwarvish": "Bard"}
+	// The bagpipes are held and a later step picked them too: held, so not
+	// offered, so not named as the later step's.
+	later := map[string]string{"arcana": "Wizard", "drum": "Bard", "dwarvish": "Bard", "bagpipes": "Bard"}
+	handed := reqs.Equipment
 	offerHeld(reqs, heldNow{
 		skill:    func(x skills.Skill) bool { return x == skills.Stealth },
 		tool:     func(x string) bool { return x == "bagpipes" },
@@ -154,6 +164,9 @@ func (s *CreationOfferNotesSuite) TestTheTrimChangesNoQuestionItWasHanded() {
 	s.NotSame(extra, reqs.AdditionalSkills[0])
 	s.NotSame(tool, reqs.Tools)
 	s.NotSame(lang, reqs.Languages[0])
+	s.NotSame(instrument, reqs.Equipment[0])
+	s.Same(instrument, handed[0], "the handed list still holds the handed question")
+	s.Equal("Choose your musical instrument (Drum is your Bard pick)", reqs.Equipment[0].Label)
 	s.Equal("Choose a tool (Bagpipes is already yours; Drum is your Bard pick)", reqs.Tools.Label)
 }
 
@@ -207,6 +220,96 @@ func (s *CreationOfferNotesSuite) TestABackgroundQuestionAGrantAnswersWholeIsNot
 	s.Nil(s.draft.BackgroundRequirements().Tools, "every instrument is the Fighter's: it is not asked")
 	s.True(s.draft.IsBackgroundComplete())
 	s.NoError(s.draft.ValidateChoices())
+}
+
+// TestALanguageQuestionSaysALaterStepsPick: a Human's extra language,
+// asked beside a Knowledge cleric who already chose Dwarvish and Elvish,
+// still offers them and says whose picks they are, with nothing held.
+func (s *CreationOfferNotesSuite) TestALanguageQuestionSaysALaterStepsPick() {
+	s.Require().NoError(s.draft.SetRace(&SetRaceInput{RaceID: races.Human}))
+	in := classFromOffer(s.draft, classes.Cleric, classes.KnowledgeDomain)
+	for i, sub := range in.Choices.SubclassChoices {
+		if sub.Category == shared.ChoiceLanguages {
+			in.Choices.SubclassChoices[i].Values = []shared.SelectionID{"dwarvish", "elvish"}
+		}
+	}
+	s.Require().NoError(s.draft.SetClass(in))
+
+	var lang *choices.LanguageRequirement
+	for _, r := range s.draft.RaceRequirements() {
+		for _, l := range r.Languages {
+			lang = l
+		}
+	}
+	s.Require().NotNil(lang)
+	s.Contains(languageOptions(lang), languages.Dwarvish, "still offered: the domain is the step to change")
+	s.Equal("Choose 1 language (Dwarvish and Elvish are your Knowledge Domain picks)", lang.Label)
+}
+
+// TestASkillQuestionSaysALaterStepsPickWithNothingHeld: a Half-Elf with no
+// background yet beside a Rogue's picks: nothing is left out, and the
+// race's skills still name the Rogue's.
+func (s *CreationOfferNotesSuite) TestASkillQuestionSaysALaterStepsPickWithNothingHeld() {
+	s.Require().NoError(s.draft.SetRace(&SetRaceInput{RaceID: races.HalfElf}))
+	s.rogue(skills.Stealth, skills.Acrobatics, skills.Athletics, skills.Deception)
+
+	for _, r := range s.draft.RaceRequirements() {
+		if r.Skills != nil {
+			s.Nil(r.Skills.Options, "nothing held: any skill, as the rulebook writes it")
+			s.Equal("Choose 2 skills (Acrobatics, Athletics, Deception and Stealth are your Rogue picks)", r.Skills.Label)
+			return
+		}
+	}
+	s.Fail("the Half-Elf asks for skills")
+}
+
+// TestALaterPickAlreadyHeldIsNotNamedAsOffered: an Acolyte gives Insight,
+// and a Rogue chose it too. Insight is not offered to the Half-Elf (held),
+// so the note names only the Rogue's picks the offer still offers.
+func (s *CreationOfferNotesSuite) TestALaterPickAlreadyHeldIsNotNamedAsOffered() {
+	s.Require().NoError(s.draft.SetRace(&SetRaceInput{RaceID: races.HalfElf}))
+	s.Require().NoError(s.draft.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.Acolyte}))
+	s.rogue(skills.Insight, skills.Acrobatics, skills.Athletics, skills.Deception)
+
+	for _, r := range s.draft.RaceRequirements() {
+		if r.Skills != nil {
+			s.Equal("Choose 2 skills (Insight and Religion are already yours; "+
+				"Acrobatics, Athletics and Deception are your Rogue picks)", r.Skills.Label)
+			return
+		}
+	}
+	s.Fail("the Half-Elf asks for skills")
+}
+
+// TestABackgroundsInstrumentEquipmentSaysTheBardsPicks: the Entertainer's
+// instrument is an equipment question whose pick is a tool proficiency,
+// the one requirement the background's offer and its judge read; it says
+// the Bard's picks as the Outlander's tool question does.
+func (s *CreationOfferNotesSuite) TestABackgroundsInstrumentEquipmentSaysTheBardsPicks() {
+	picked := s.bard()
+	s.Require().NoError(s.draft.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.Entertainer}))
+
+	var label string
+	for _, eq := range s.draft.BackgroundRequirements().Equipment {
+		if eq.ID == choices.EntertainerInstrument {
+			label = eq.Label
+		}
+	}
+	s.Equal("Choose your musical instrument ("+
+		joinAnd(namesOf(shared.ChoiceToolProficiency, toolIDs(picked), func(string) bool { return true }))+
+		" are your Bard picks)", label)
+	s.Equal("Choose your musical instrument",
+		choices.GetBackgroundRequirements(backgrounds.Entertainer).Equipment[0].Label, "the rulebook's question is untouched")
+}
+
+// rogue sets the Rogue with picked as its skills, the first two its
+// expertise.
+func (s *CreationOfferNotesSuite) rogue(picked ...skills.Skill) {
+	in := &SetClassInput{ClassID: classes.Rogue}
+	in.Choices.Skills = picked
+	in.Choices.Expertise = picked[:2]
+	in.Choices.Equipment = firstEquipment(s.draft.classRequirementsFor(classes.Rogue, "").Equipment)
+	s.Require().NoError(s.draft.SetClass(in))
 }
 
 func toolIDs(ids []shared.SelectionID) []string {

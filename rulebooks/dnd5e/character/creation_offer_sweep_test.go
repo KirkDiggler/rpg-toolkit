@@ -52,27 +52,35 @@ func TestEveryOfferAnsweredFromItselfIsAccepted(t *testing.T) {
 		stride = 1
 	}
 	var mu sync.Mutex
-	swept, stranded := 0, []string{}
+	swept, enumerated, stranded := 0, 0, []string{}
 	t.Run("classes", func(t *testing.T) {
 		for _, class := range sortedKeys(classes.ClassData) {
 			t.Run(string(class), func(t *testing.T) {
 				t.Parallel()
-				n, bad := sweepClass(class, stride)
+				n, seen, bad := sweepClass(class, stride)
 				mu.Lock()
 				defer mu.Unlock()
 				swept += n
+				enumerated += seen
 				stranded = append(stranded, bad...)
 			})
 		}
 	})
-	t.Logf("%d drafts swept, %d stranded", swept, len(stranded))
+	t.Logf("%d drafts swept of %d enumerated, %d stranded", swept, enumerated, len(stranded))
 	require.Empty(t, stranded[:min(len(stranded), 20)], "%d of %d drafts have a step no offer completes", len(stranded), swept)
-	require.Greater(t, swept*stride, 25000, "the sweep enumerates every combination")
+	require.Equal(t, sweepEnumerated, enumerated, "the sweep enumerates every combination, sampled or not")
 }
 
 // sweepFull runs [TestEveryOfferAnsweredFromItselfIsAccepted] on every
 // draft rather than its sample.
 var sweepFull = flag.Bool("sweep.full", false, "answer every creation draft from its offers, not a sample")
+
+// sweepEnumerated is how many drafts the sweep enumerates, the sample and
+// the full run alike. Counted, not estimated: an offer that changes the
+// rulebook's own questions shrinks the enumeration as the sweep runs, and
+// only an exact count sees it in the sample. A change to the content (a
+// race, a background, a question's options) states its new count here.
+const sweepEnumerated = 25232
 
 // sweepStride is the sample: one draft in this many of each class's is
 // built. Prime, so it does not fall into step with the thirteen
@@ -80,10 +88,9 @@ var sweepFull = flag.Bool("sweep.full", false, "answer every creation draft from
 const sweepStride = 61
 
 // sweepClass is the sweep for one class, one draft in stride: the drafts it
-// built and each one stranded, named.
-func sweepClass(class classes.Class, stride int) (swept int, stranded []string) {
+// built, the drafts it enumerated, and each one stranded, named.
+func sweepClass(class classes.Class, stride int) (swept, seen int, stranded []string) {
 	ctx := context.Background()
-	seen := 0
 	for _, subclass := range levelOneSubclasses(class) {
 		for _, race := range sortedRaces() {
 			parent, subrace := race, races.Race("")
@@ -104,7 +111,7 @@ func sweepClass(class classes.Class, stride int) (swept int, stranded []string) 
 			}
 		}
 	}
-	return swept, stranded
+	return swept, seen, stranded
 }
 
 // answeredFromOffers builds the draft and answers it from its offers; it

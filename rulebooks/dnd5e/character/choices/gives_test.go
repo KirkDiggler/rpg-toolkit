@@ -38,10 +38,13 @@ func (s *GivesSuite) TestTheBerserkersFrenzyPlays() {
 	}, SubclassGives(classes.Berserker, 3))
 }
 
-// A subclass chosen at creation says what its modifications give at that
-// level: the Trickery Domain's two domain spells, neither in play yet.
+// A subclass chosen at creation says what its row and its modifications
+// give at that level: the Trickery Domain's Blessing of the Trickster (its
+// row, rpg-project#2083) and its two domain spells, none in play yet.
 func (s *GivesSuite) TestTheTrickeryDomainsSpellsDoNotPlay() {
 	s.Equal([]Given{
+		{Kind: GivenFeature, Ref: refs.Features.BlessingOfTheTrickster().String(),
+			Title: "Blessing of the Trickster (Not yet implemented)", Plays: false},
 		{Kind: GivenSpell, Ref: "charm-person", Title: "Charm Person", Plays: false},
 		{Kind: GivenSpell, Ref: "disguise-self", Title: "Disguise Self", Plays: false},
 	}, SubclassGives(classes.TrickeryDomain, 1))
@@ -52,10 +55,10 @@ func (s *GivesSuite) TestTheWarDomainsProficienciesAndSpellsPlay() {
 	gives := SubclassGives(classes.WarDomain, 1)
 
 	s.Equal([]Given{
-		{Kind: GivenSpell, Ref: "divine-favor", Title: "Divine Favor", Plays: true},
-		{Kind: GivenSpell, Ref: "shield-of-faith", Title: "Shield of Faith", Plays: true},
 		{Kind: GivenProficiency, Ref: "heavy", Title: "Heavy Armor", Plays: true},
 		{Kind: GivenProficiency, Ref: "martial", Title: "Martial Weapons", Plays: true},
+		{Kind: GivenSpell, Ref: "divine-favor", Title: "Divine Favor", Plays: true},
+		{Kind: GivenSpell, Ref: "shield-of-faith", Title: "Shield of Faith", Plays: true},
 	}, gives)
 }
 
@@ -142,15 +145,6 @@ func (s *GivesSuite) TestARowsSkillsAndLanguagesAreSaid() {
 		{Kind: GivenLanguage, Ref: string(languages.ThievesCant), Title: languages.Display(languages.ThievesCant), Plays: true},
 	}, gives)
 	s.NotEqual(string(languages.ThievesCant), gives[1].Title, "said by its name")
-}
-
-// A subclass's modifications' granted skills are said, by name.
-func (s *GivesSuite) TestModificationSkillsAreSaid() {
-	gives := Gives(&GivesInput{Level: 1, Modifications: &SubclassModifications{
-		GrantedProficiencies: GrantedProficiencies{Skills: []skills.Skill{skills.Perception}},
-	}})
-
-	s.Equal([]Given{{Kind: GivenProficiency, Ref: "perception", Title: "Perception", Plays: true}}, gives)
 }
 
 // A weapon proficiency by kind reads in Title Case, like a status's title.
