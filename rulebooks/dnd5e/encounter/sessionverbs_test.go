@@ -50,27 +50,33 @@ func (s *SessionVerbsSuite) scene(members ...encounter.MemberInput) *encounter.E
 			Regions: []encounter.RegionInput{rectRegion(outcomeRoom, 0, 0, 12, 12), rectRegion("den", 20, 0, 4, 3)},
 			Props:   wallRow(6, 4, 8),
 		},
-		Members:   members,
-		Endings:   []encounter.EndingInput{{Key: "withdrawn", Trigger: encounter.TriggerExternal{}}},
-		Retention: encounter.RetentionUnbounded,
-		Capabilities: encounter.Capabilities{
-			Sight:         everyoneSeesTheWholeMap{},
-			Equipment:     encounter.UnobservedEquipment{},
-			HeldStatuses:  encounter.UnobservedEquipment{},
-			Sheets:        sheets,
-			Participation: everyoneStanding{},
-			Initiative:    orderAsGiven{},
-			Driver:        tableDriver(),
-			Roller:        rollsLowest{},
-			Actors: encounter.Actors{
-				Striker:   passStriker{},
-				Mover:     quietMover{},
-				Announcer: quietAnnouncer{},
-			},
-		},
+		Members:      members,
+		Endings:      []encounter.EndingInput{{Key: "withdrawn", Trigger: encounter.TriggerExternal{}}},
+		Retention:    encounter.RetentionUnbounded,
+		Capabilities: sessionVerbsCapabilities(sheets),
 	})
 	s.Require().NoError(err)
 	return enc
+}
+
+// sessionVerbsCapabilities is the scene's host, which a reload of its saved
+// data is handed again.
+func sessionVerbsCapabilities(sheets sheetFacts) encounter.Capabilities {
+	return encounter.Capabilities{
+		Sight:         everyoneSeesTheWholeMap{},
+		Equipment:     encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
+		Sheets:        sheets,
+		Participation: everyoneStanding{},
+		Initiative:    orderAsGiven{},
+		Driver:        tableDriver(),
+		Roller:        rollsLowest{},
+		Actors: encounter.Actors{
+			Striker:   passStriker{},
+			Mover:     quietMover{},
+			Announcer: quietAnnouncer{},
+		},
+	}
 }
 
 // freeRoam is alice and bob in sight of each other above the wall and billy
