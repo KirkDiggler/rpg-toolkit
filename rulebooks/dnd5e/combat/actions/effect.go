@@ -27,8 +27,12 @@ const (
 // EffectProfile is the body of an action that does something to its user
 // without a weapon and without a spell: what a description of an ability that
 // is neither an attack nor a cast says it does. It does exactly one thing: a
-// heal (Healing) or a status the game has, by its id (Status). Nothing here
-// runs either.
+// heal (Healing) or a status the game has, by its id (Status), and it may
+// wait on a check its user makes (Check). Nothing here runs any of them.
+//
+// Each field after To is a part ([EffectProfile.Parts]). Whoever runs an
+// effect must ask for its parts and refuse one it does not read: nothing may
+// silently ignore a part of a description.
 type EffectProfile struct {
 	// To is whom it lands on: EffectSelf, the one who uses it, or, for a
 	// status only, EffectOther, a creature other than the user named at use.
@@ -41,6 +45,43 @@ type EffectProfile struct {
 	// status on the game's list. It describes the giving and does not make
 	// it: the one who runs the effect gives it from the game's statuses.
 	Status *StatusGiving `json:"status,omitempty"`
+	// Check is a check the user makes before the effect lands: the heal or
+	// the status lands on a pass and nothing lands on a fail ([CheckGate]).
+	// Nil when the effect lands without one. Its status is still the one
+	// the user would hold ([Definition.StatusOnUser]).
+	Check *CheckGate `json:"check,omitempty"`
+}
+
+// EffectPart names one part an effect carries, by the field's JSON key.
+type EffectPart string
+
+const (
+	// EffectPartHealing is [EffectProfile.Healing].
+	EffectPartHealing EffectPart = "healing"
+	// EffectPartStatus is [EffectProfile.Status].
+	EffectPartStatus EffectPart = "status"
+	// EffectPartCheck is [EffectProfile.Check].
+	EffectPartCheck EffectPart = "check"
+)
+
+// Parts lists the parts this effect carries, in the type's field order: its
+// body (healing or a status), then its check gate. Whoever runs an effect
+// asks here and refuses a part it does not read, so a part the rulebook adds
+// later is refused by a runner that predates it rather than ignored. The list of
+// parts lives with the type, and a field added without a part fails this
+// package's own test.
+func (p EffectProfile) Parts() []EffectPart {
+	var parts []EffectPart
+	if p.Healing != nil {
+		parts = append(parts, EffectPartHealing)
+	}
+	if p.Status != nil {
+		parts = append(parts, EffectPartStatus)
+	}
+	if p.Check != nil {
+		parts = append(parts, EffectPartCheck)
+	}
+	return parts
 }
 
 // StatusGiving is the other thing an effect can do: give a status, for a
@@ -171,7 +212,8 @@ func cloneWithValue(v any) any {
 // Validate reports whether the effect lands on someone this version knows and
 // does exactly one valid thing: a heal on its user, or a status on its user
 // or on another. A status names an id, its rounds are left out or at least
-// 1, and its With names no empty hole. Whether the game has the id and can
+// 1, and its With names no empty hole. A check gate, when it has one, is a
+// valid [CheckGate] on either body. Whether the game has the id and can
 // fill it is asked when the status is given, not here.
 func (p EffectProfile) Validate() error {
 	if p.To != EffectSelf && p.To != EffectOther {
@@ -183,13 +225,27 @@ func (p EffectProfile) Validate() error {
 	case p.Healing != nil && p.Status != nil:
 		return fmt.Errorf("effect must do exactly one thing: a heal or a status, and it has both")
 	case p.Status != nil:
-		return p.Status.validate()
+		if err := p.Status.validate(); err != nil {
+			return err
+		}
+		return p.validateCheck()
 	}
 	if p.To != EffectSelf {
 		return fmt.Errorf("effect target %q is for a status only; a heal lands on %q", p.To, EffectSelf)
 	}
 	if err := p.Healing.Validate(); err != nil {
 		return fmt.Errorf("effect healing is invalid: %w", err)
+	}
+	return p.validateCheck()
+}
+
+// validateCheck judges the effect's check gate, when it has one.
+func (p EffectProfile) validateCheck() error {
+	if p.Check == nil {
+		return nil
+	}
+	if err := p.Check.validate(); err != nil {
+		return fmt.Errorf("effect check is invalid: %w", err)
 	}
 	return nil
 }
@@ -210,8 +266,8 @@ func (g StatusGiving) validate() error {
 	return nil
 }
 
-// Clone returns a deep copy whose healing declaration and status do not alias
-// the original's.
+// Clone returns a deep copy whose healing declaration, status and check gate
+// do not alias the original's.
 func (p EffectProfile) Clone() EffectProfile {
 	clone := p
 	if p.Healing != nil {
@@ -221,6 +277,10 @@ func (p EffectProfile) Clone() EffectProfile {
 	if p.Status != nil {
 		status := p.Status.Clone()
 		clone.Status = &status
+	}
+	if p.Check != nil {
+		check := p.Check.Clone()
+		clone.Check = &check
 	}
 	return clone
 }

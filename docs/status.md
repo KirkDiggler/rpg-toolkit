@@ -1050,6 +1050,22 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
 
 ### dnd5e rulebook
 
+- **A description's effect can wait on a check, but nothing runs the gate
+  yet.** `actions.EffectProfile.Check` (`CheckGate`) is a check the user makes
+  before a heal or a status lands: a skill, against a DC of at least 1 or the
+  passive score of the creatures a `CheckOf` names (only `watchers` is built;
+  resolution decides who they are). `Definition.Validate` refuses a gate with
+  no skill or an unknown one, against both or neither, a DC below 1, or an
+  unknown `Of`. `Describe` states it as a fact (`BaseFacts.Check`), and
+  `CheckGate.Words` reads it as a player does. `EffectProfile.Parts` lists an
+  effect's parts so a runner refuses one it does not read, but resolution's
+  effect machine and the activation path's giving do not ask yet: a gated
+  effect handed to either today would land unchecked. Until resolution reads
+  the gate (rpg-project#2025, #2026), no description the rulebook hands out may
+  carry one. Not built: an opposed check, the effect's save (it would be
+  `saves.SaveGate`), the facts `skill` and `proficient` on a check event, and
+  a status step that asks a check.
+
 - **A held status grants turn capacity, but nothing carries the grant yet.**
   The `grant` step (`status.Grant`, kind `"grant"`) names capacities from
   package `capacity` and a count; Decode refuses an unknown capacity, a count
