@@ -162,20 +162,31 @@ func (s *ExhaustionSuite) TestTakeToFiveCannotMove() {
 	s.True(s.cannotMove(held), "level 5 cannot move")
 }
 
-// Door: Held.Hear of a long rest, at 3.
-func (s *ExhaustionSuite) TestALongRestLowersExhaustionByOne() {
-	_, held, gone := s.taken(3).Hear(event(status.LongRest, nil))
+// Door: Held.Hear of a long rest's finish, at 3.
+func (s *ExhaustionSuite) TestFinishingALongRestLowersExhaustionByOne() {
+	_, held, gone := s.taken(3).Hear(event(status.LongRestFinished, nil))
 	s.Empty(gone)
 	s.Equal(2, s.level(held))
 	s.Empty(s.modes(held, status.Attack), "attacks lose disadvantage")
 	s.Equal(status.ModeDisadvantage, s.mode(held, status.Check), "checks keep it")
 }
 
-// Door: Held.Hear of a long rest, at 1.
-func (s *ExhaustionSuite) TestALongRestAtLevelOneEndsExhaustion() {
-	_, held, gone := s.taken(1).Hear(event(status.LongRest, nil))
+// Door: Held.Hear of a long rest's finish, at 1.
+func (s *ExhaustionSuite) TestFinishingALongRestAtLevelOneEndsExhaustion() {
+	_, held, gone := s.taken(1).Hear(event(status.LongRestFinished, nil))
 	s.Empty(held)
 	s.Equal([]effects.Gone{{Status: exhaustionID, Link: "a", Why: status.ReasonRested}}, gone)
+}
+
+// Door: Held.Hear of a long rest passing, at 1 and at 3. The long rest
+// passing ends what lasts less than it; it gives back no level, so what
+// that ending causes comes before the finish takes one (rpg-project#2048).
+func (s *ExhaustionSuite) TestALongRestPassingLeavesExhaustion() {
+	for _, level := range []int{1, 3} {
+		_, held, gone := s.taken(level).Hear(event(status.LongRest, nil))
+		s.Empty(gone, "level %d", level)
+		s.Equal(level, s.level(held), "level %d", level)
+	}
 }
 
 // Door: Held.Hear of a short rest, at 3.
