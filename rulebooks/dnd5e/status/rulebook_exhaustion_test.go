@@ -265,7 +265,7 @@ func (s *ExhaustionSuite) TestAStopStillRefusesADeepeningGiving() {
 // What ending by link does to held exhaustion today, at the leaf's door
 // Held.Leave: the copy keeps the first giving's link, so ending that link
 // ends every level, and ending a later giving's link takes none back. Each
-// link's share of a deepened count is a later opt-in (rpg-project#1997).
+// link's share of a deepened count is a later opt-in (rpg-project#1999).
 func (s *ExhaustionSuite) TestEndingByLinkTakesBackNoShareOfTheLevel() {
 	byLink := func(link string) func(status.Status) bool {
 		return func(st status.Status) bool { return st.Link == link }

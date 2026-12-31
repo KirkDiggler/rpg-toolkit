@@ -25,12 +25,15 @@ const ExhaustionMaxLevel = 6
 // does not refuse it for being held. Those are this module's doors. The
 // doors that give a status in play (resolution's GiveStatus, casts, failed
 // saves, activations and its courier's apply step; the session) deepen it
-// only once they handle the word, which is rpg-project#1999 and #2000;
-// until then they do not raise the level. The held copy keeps the first
-// giving's link: ending by that link ends every level, and ending by a
-// later giving's link takes none back (each link's share of the count is a
-// later opt-in, rpg-project#1997, so Sickening Radiance's "levels caused by
-// this spell go away" is not yet sayable).
+// only once they handle the word, which is rpg-project#1999 and #2000.
+// Until then a second giving through them makes the whole call fail
+// (resolution's ErrAskHearDisagree: "exhaustion ended and nothing says
+// why") and writes nothing; under the same application id it is already
+// held and gives nothing. The held copy keeps the first giving's link:
+// ending by that link ends every level, and ending by a later giving's link
+// takes none back (each link's share of the count is a later opt-in,
+// rpg-project#1999, so Sickening Radiance's "levels caused by this spell go
+// away" is not yet sayable).
 //
 // A long rest lowers it by one, and a long rest at level 1 ends it,
 // rested. Another status's drain on its level (the shape Greater
@@ -50,6 +53,9 @@ const ExhaustionMaxLevel = 6
 // kills its holder; rpg-toolkit#3177). Nor is level 1 applied to
 // initiative, which is a Dexterity check in 2014: the engine does not ask
 // initiative as a check, so no Check answer reaches it (rpg-toolkit#3189).
+// Nor does level 5 keep its holder prone: at speed 0 a creature cannot
+// stand up, but standing up asks no movement question yet, so a level 5
+// creature can still stand (rpg-toolkit#3175).
 // The level still counts through them, and its Detail says only what it
 // applies.
 //
