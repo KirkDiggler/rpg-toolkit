@@ -563,7 +563,11 @@ func (s *RecordActivationSuite) TestRecordActivationValidationBeforeAppend() {
 				{Source: encounter.RollSource{Ref: "dnd5e:conditions:raging", Name: "Raging"}, Modifier: intPtr(0)},
 			}, Total: 0}
 		}},
-		{"description", func(r *encounter.ActivationResult) { r.Description = "unexpected" }},
+		// Description is no longer here: an ending may carry words for why
+		// it ended (rpg-project#2059, result_cause_test.go).
+		{"origin", func(r *encounter.ActivationResult) {
+			r.Origin = &encounter.ResultOrigin{Kind: "ref", ID: "dnd5e:spells:bless"}
+		}},
 	} {
 		forbidden := forbidden
 		add("condition removed forbids "+forbidden.name, func(in *encounter.RecordActivationInput) {
@@ -681,9 +685,13 @@ func (s *RecordActivationSuite) TestRecordActivationClosedShapes() {
 	s.Equal([]string{
 		"Kind", "Target", "Address", "Ref", "Name", "Stabilization",
 		"Amount", "Requested", "Before", "After", "Calculation",
-		"DamageType", "Detail", "Giver", "Given", "Description", "Reason",
+		"DamageType", "Detail", "Giver", "Given", "Origin", "Deepened", "Description", "Reason",
 		"Moved", "StoppedBy",
 	}, structFieldNames(encounter.ActivationResult{}))
+	// A giving's cause is primitives too: the rules' origin as two opaque
+	// strings and a link, and a counted resource with two numbers.
+	s.Equal([]string{"Kind", "ID", "Link"}, structFieldNames(encounter.ResultOrigin{}))
+	s.Equal([]string{"Resource", "Before", "After"}, structFieldNames(encounter.ResultDeepened{}))
 	s.Equal([]string{
 		"Before", "After", "HitPoints", "Successes", "Failures", "SuccessesNeeded",
 		"FailuresRemaining", "Stabilized", "Dead",
