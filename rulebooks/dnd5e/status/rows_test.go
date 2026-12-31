@@ -294,3 +294,16 @@ func (s *RowsSuite) TestAnEndingThatDependsSaysItMayEnd() {
 	s.Equal([]string{"goblin:frozen#0:stiff not bearing: cannot move to what it can do"}, rowStates(rows),
 		"a fact that decides it leaves no ending row")
 }
+
+// TestAnUntitledStatusIsNamedInWords: a held status with no title is shown
+// in words made from its id ("giant_grip" is "Giant Grip", "well-fed" is
+// "Well Fed"); a title is shown as written; one not held is named the same
+// way.
+func (s *RowsSuite) TestAnUntitledStatusIsNamedInWords() {
+	held := status.Held{{Name: "giant_grip"}, {Name: "well-fed"}, {Name: "raging", Title: "Raging"}}
+	s.Equal("Giant Grip", status.TitleOf(held, "giant_grip"))
+	s.Equal("Well Fed", status.TitleOf(held, "well-fed"))
+	s.Equal("Raging", status.TitleOf(held, "raging"))
+	s.Equal("Not Held", status.TitleOf(held, "not_held"))
+	s.Equal("Giant Grip", status.NameOf("giant_grip"))
+}

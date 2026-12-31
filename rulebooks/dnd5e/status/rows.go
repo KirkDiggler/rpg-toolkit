@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 )
 
 // Row is one line a player can be shown about one effect of one held
@@ -410,14 +411,39 @@ func takes(dos []Do) Takes {
 }
 
 // TitleOf is what a player is shown for the status called name in held:
-// its Title, or name itself when it has none or is not held.
+// its Title, or name in words ([NameOf]) when it has none or is not held.
 func TitleOf(held Held, name string) string {
 	for _, st := range held {
 		if st.Name == name && st.Title != "" {
 			return st.Title
 		}
 	}
-	return name
+	return NameOf(name)
+}
+
+// NameOf is a status's id said as a player reads it, for a status that
+// gave itself no title (a world status may not): each word of the id,
+// split at "_" and "-", capitalized ("giant_grip" is "Giant Grip"). It is
+// the one fallback every place that shows a player a status's name reads
+// (a row's title, a conflict's words, a refusal's), so an id is never what
+// a player is shown.
+func NameOf(id string) string {
+	words := strings.FieldsFunc(id, func(r rune) bool { return r == '_' || r == '-' })
+	for i, w := range words {
+		words[i] = strings.ToUpper(w[:1]) + w[1:]
+	}
+	return strings.Join(words, " ")
+}
+
+// abilityWords is an ability a Do names as a player reads it: the
+// rulebook's own name for it ([abilities.Ability.Display]: "Wisdom"), or,
+// for a hole not yet filled, what it stands for ("the ability it was
+// given"), never the hole's name.
+func abilityWords(a effects.Value) string {
+	if strings.HasPrefix(string(a), "$") {
+		return "the ability it was given"
+	}
+	return abilities.Ability(a).Display()
 }
 
 // answerTitle is what a player is shown for the status that gave a: the
@@ -522,9 +548,9 @@ func SayDo(do Do) string {
 		return fmt.Sprintf("ends %s%s on %s", do.Status, do.Link, do.To)
 	case AskSave:
 		if do.DCFrom != "" {
-			return fmt.Sprintf("%s saves with %s", do.To, do.Ability)
+			return fmt.Sprintf("%s saves with %s", do.To, abilityWords(do.Ability))
 		}
-		return fmt.Sprintf("%s saves with %s against %d", do.To, do.Ability, do.DC)
+		return fmt.Sprintf("%s saves with %s against %d", do.To, abilityWords(do.Ability), do.DC)
 	case AskRoll:
 		return fmt.Sprintf("%s rolls against %d", do.To, do.Against)
 	case Offer:
@@ -584,7 +610,7 @@ func SayDo(do Do) string {
 		if len(do.Ability) > 0 {
 			words := make([]string, len(do.Ability))
 			for i, a := range do.Ability {
-				words[i] = string(a)
+				words[i] = abilityWords(a)
 			}
 			parts = append(parts, "may use "+strings.Join(words, " or "))
 		}
