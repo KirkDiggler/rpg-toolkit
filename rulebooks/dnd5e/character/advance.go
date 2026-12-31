@@ -256,6 +256,21 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 		Choices:        cloneChoices(input.Choices),
 	}
 
+	// How much the hit point maximum grows with this level, read from the
+	// sheet as it is and as the level will make it. A maximum that cannot be
+	// read refuses the level here, before anything is committed.
+	grew, err := c.maximumGrowth(
+		maximumSheet{base: c.maxHitPoints, levels: c.levels, held: c.statuses},
+		maximumSheet{
+			base:   c.maxHitPoints + hitPointGain,
+			levels: append(slices.Clone(c.levels), entry),
+			held:   slices.Concat(c.statuses, newStatuses),
+		},
+	)
+	if err != nil {
+		return nil, rpgerr.Wrapf(err, "%s level %d", input.ClassID, classLevel)
+	}
+
 	resourceChanges := c.commitLevel(commitLevelInput{
 		entry:          entry,
 		newFeatures:    newFeatures,
@@ -265,6 +280,7 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 		knownSpells:    chosenSpells,
 		classLevel:     classLevel,
 		characterLevel: characterLevel,
+		maximumGrowth:  grew,
 	})
 
 	// The record the caller is handed is a copy: the entry on the sheet is
@@ -798,6 +814,10 @@ type commitLevelInput struct {
 	// classLevel sizes what the class grants; characterLevel sizes hit dice.
 	classLevel     int
 	characterLevel int
+
+	// maximumGrowth is how much the effective hit point maximum grows with
+	// this level ([Character.maximumGrowth]), read before the commit.
+	maximumGrowth int
 }
 
 // commitLevel performs every mutation this level makes. Nothing here can fail,
@@ -807,8 +827,6 @@ type commitLevelInput struct {
 // It returns the pools whose maximum moved, because that is knowable only here
 // — the sizing happens against the pools as they were a statement earlier.
 func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
-	maximumBefore := c.GetMaxHitPoints()
-
 	c.levels = append(c.levels, input.entry)
 
 	c.features = append(c.features, input.newFeatures...)
@@ -831,9 +849,9 @@ func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
 
 	// A level raises the pool, and raises what is in it by as much as the
 	// effective maximum grew: the level's gain, plus any raise that grew with
-	// the level (a Draconic sorcerer's one more). It never lifts a character
-	// off zero.
-	c.hitPointsFollowTheMaximum(maximumBefore)
+	// the level (a Draconic sorcerer's one more), read before the commit. It
+	// never lifts a character off zero.
+	c.hitPointsFollowTheMaximum(input.maximumGrowth)
 
 	// The pools and the hit points both moved, and a sheet that did not report
 	// itself dirty would have the whole level discarded by the next write-back

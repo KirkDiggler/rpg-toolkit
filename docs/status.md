@@ -164,7 +164,16 @@ formula (Unarmored Defense) where 5e uses one; no character can hold both
 today, since multiclassing cannot be built. rpg-api maps no Draconic
 Bloodline subclass either way: the server's pin of this rulebook version and
 both Draconic converter cases must land in the same change, or every sorcerer
-creation fails, from the web and from the sandbox seed (rpg-project#2009).
+creation fails, from the web and from the sandbox seed (rpg-project#2009). A
+sorcerer made before this version has no origin and is never asked for one:
+it loads and levels without Draconic Resilience. Re-create it; nothing
+migrates it. A level, and creation, refuse when the hit point maximum cannot
+be read before or after (a world's status held and the character not given
+its game) rather than grow current hit points from a guess. Session's
+`LevelUp` loads and advances without giving the character its game: once
+session re-pins this version, a level-up is refused loudly for anyone
+holding a world status, until `LevelUp` gives it its game first
+(rpg-project#2020).
 
 **Cleric creation (rpg-project#406, merged #1585, D&D v0.150.0, 2026-09-08).**
 Cleric base proficiencies and fixed shield compile; Life's heavy-armor grant

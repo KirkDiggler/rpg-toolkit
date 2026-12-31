@@ -235,8 +235,14 @@ func (c *Character) Subclass() classes.Subclass {
 // monster's sheet answers the same type, known and empty. It is asked each
 // time a frame is built and never stored.
 func (c *Character) ClassLevels() contributions.ClassLevels {
+	return classLevelsOf(c.levels)
+}
+
+// classLevelsOf is the class-levels fact of a level record
+// ([Character.ClassLevels]).
+func classLevelsOf(levels []LevelEntry) contributions.ClassLevels {
 	var held []contributions.ClassLevel
-	for _, entry := range c.levels {
+	for _, entry := range levels {
 		i := slices.IndexFunc(held, func(level contributions.ClassLevel) bool { return level.Class == entry.ClassID })
 		if i < 0 {
 			held = append(held, contributions.ClassLevel{Class: entry.ClassID, Levels: 1})
@@ -1036,7 +1042,9 @@ func (c *Character) GetHitPoints() int {
 //
 // A held status the reading game does not have falls back to the base; the
 // readers that can return an error (healing, long rest, the status view) do,
-// through [Character.effectiveMaxHitPoints].
+// through [Character.effectiveMaxHitPoints]. A level and creation never grow
+// current hit points from this fallback: they refuse a maximum they cannot
+// read ([Character.maximumGrowth]).
 func (c *Character) GetMaxHitPoints() int {
 	maximum, err := c.effectiveMaxHitPoints()
 	if err != nil {
@@ -1051,25 +1059,68 @@ func (c *Character) GetMaxHitPoints() int {
 // Every READ of the maximum goes through here; every WRITE (creation,
 // levelling, load, save) touches only the base field.
 func (c *Character) effectiveMaxHitPoints() (int, error) {
-	maximum := c.maxHitPoints
-	limits, err := c.StatusLimits()
+	return c.maximumOf(maximumSheet{base: c.maxHitPoints, levels: c.levels, held: c.statuses})
+}
+
+// maximumSheet is what the effective hit point maximum is read from: the
+// stored base, the level record (which names the numbers a raise reads,
+// "sorcerer_level") and the held statuses. A level is read as the sheet it
+// will make before anything is committed.
+type maximumSheet struct {
+	base   int
+	levels []LevelEntry
+	held   []status.Data
+}
+
+// maximumOf is the effective hit point maximum of sheet: its base plus every
+// held status's raise, read over the game the host gave the character, or
+// the rulebook's when it gave none ([Character.StatusLimits]).
+//
+// Errors: a held status the reading game cannot read, a world's status with
+// no game given first among them; the raise it would add is unknown, so no
+// maximum is answered.
+func (c *Character) maximumOf(sheet maximumSheet) (int, error) {
+	limits, err := c.limitsOf(sheet.held, c.numbersAt(sheet.levels))
 	if err != nil {
 		return 0, err
 	}
+	maximum := sheet.base
 	for _, raise := range limits.MaxHitPoints {
 		maximum += raise.Amount
 	}
 	return maximum, nil
 }
 
+// maximumGrowth is how much the effective hit point maximum grows from
+// before to after, each read with [Character.maximumOf]: the one measure
+// [Character.hitPointsFollowTheMaximum] applies.
+//
+// Errors: either maximum cannot be read (a world's status held and the
+// character not given its game, [Character.ReadStatusesIn]). Growth is then
+// unknown, and a caller refuses rather than move current hit points by a
+// guess: the base-only fallback of [Character.GetMaxHitPoints] would drop
+// a raise's growth for good.
+func (c *Character) maximumGrowth(before, after maximumSheet) (int, error) {
+	from, err := c.maximumOf(before)
+	if err != nil {
+		return 0, fmt.Errorf("the hit point maximum cannot be read, so its growth is unknown: %w", err)
+	}
+	to, err := c.maximumOf(after)
+	if err != nil {
+		return 0, fmt.Errorf("the hit point maximum cannot be read, so its growth is unknown: %w", err)
+	}
+	return to - from, nil
+}
+
 // hitPointsFollowTheMaximum is the one rule for current hit points when the
-// sheet's own growth raises the maximum: current rises by as much as the
-// effective maximum ([Character.GetMaxHitPoints]) grew from before. Creation
-// calls it once its statuses are held, from the base maximum it set current
-// to, so a raise held from the start is full (a Draconic sorcerer's 9 of 9);
-// each level calls it from the maximum before the level, so the level's gain
-// and any raise that grew with it (one more for a sorcerer level) both reach
-// current.
+// sheet's own growth raises the maximum: current rises by grew, as much as
+// the effective maximum grew ([Character.maximumGrowth], which refuses a
+// maximum it cannot read). Creation applies it once from the base maximum
+// it set current to, so a raise held from the start is full (a Draconic
+// sorcerer's 9 of 9); each level applies it from the maximum before the
+// level, so the level's gain and any raise that grew with it (one more for
+// a sorcerer level) both reach current. A damaged character rises by the
+// growth, not to full.
 //
 // It never lifts a character off zero: one at zero hit points is dying, and
 // standing them up while their death saves stay on the sheet would be
@@ -1077,8 +1128,7 @@ func (c *Character) effectiveMaxHitPoints() (int, error) {
 // nothing. A raise gained any other way (a status given in play) does not
 // come through here and does not move current; a raise that ends lowers it
 // ([Character.capHitPointsAtMaximum]).
-func (c *Character) hitPointsFollowTheMaximum(before int) {
-	grew := c.GetMaxHitPoints() - before
+func (c *Character) hitPointsFollowTheMaximum(grew int) {
 	if grew <= 0 || c.hitPoints <= 0 {
 		return
 	}

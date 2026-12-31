@@ -4,6 +4,7 @@
 package character
 
 import (
+	"encoding/json"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -101,25 +102,83 @@ func (s *LevelOneRowsSuite) TestADraconicSorcerersArmorClass() {
 	s.Equal(15, s.armorClass(s.wearing(char, armor.Leather, armor.Shield)), "leather and a shield: 13 + 2")
 }
 
-func (s *LevelOneRowsSuite) TestADraconicSorcererGainsOneMoreHitPointEachLevel() {
-	char := s.draconic()
+// toLevelTwo advances a level 1 sorcerer to 2 with average hit points,
+// answering the one spell the level asks for.
+func (s *LevelOneRowsSuite) toLevelTwo(char *Character) (*AdvanceOutput, error) {
 	char.experience = ExperienceThresholdForLevel(2)
-
 	spellbook := char.NextLevelRequirements().Spellbook
 	s.Require().NotNil(spellbook, "sorcerer level 2 asks for one spell")
-
-	out, err := char.Advance(s.ctx, &AdvanceInput{
+	return char.Advance(s.ctx, &AdvanceInput{
 		ClassID: classes.Sorcerer, HitPointMethod: HitPointMethodAverage,
 		Choices: []choices.ChoiceData{{
 			Category: shared.ChoiceSpells, Source: shared.SourceClass, ChoiceID: spellbook.ID,
 			SpellSelection: spellbook.Options[:spellbook.Count],
 		}},
 	})
+}
+
+// feasted is a world's status raising the maximum by 2 (the castle
+// kitchen's Feasted), the game that has it, and the status as given.
+func (s *LevelOneRowsSuite) feasted() (*status.Game, status.Data) {
+	doc := `{"name":"Feasted","changes":[{"max_hit_points":2}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
+	game, err := status.RulebookGame().WithWorld(map[string]json.RawMessage{"feasted": json.RawMessage(doc)})
+	s.Require().NoError(err)
+	given, err := game.Give(&status.GiveInput{ID: "feasted", With: map[string]any{status.GiverHole: "the kitchen"}})
+	s.Require().NoError(err)
+	data, err := status.ToData(given.Status)
+	s.Require().NoError(err)
+	return game, data
+}
+
+func (s *LevelOneRowsSuite) TestADraconicSorcererGainsOneMoreHitPointEachLevel() {
+	char := s.draconic()
+
+	out, err := s.toLevelTwo(char)
 
 	s.Require().NoError(err)
 	s.Equal(4+2, out.Gained.HitPointGain, "the level's own gain: average d6 4, Con 2")
 	s.Equal(9+4+2+1, char.GetMaxHitPoints(), "and the scales grow by a level")
 	s.Equal(9+4+2+1, char.GetHitPoints(), "current follows the maximum's growth")
+}
+
+func (s *LevelOneRowsSuite) TestADamagedSorcererRisesByTheGrowthNotToFull() {
+	char := s.draconic()
+	char.hitPoints = 3
+
+	_, err := s.toLevelTwo(char)
+
+	s.Require().NoError(err)
+	s.Equal(16, char.GetMaxHitPoints())
+	s.Equal(3+7, char.GetHitPoints(), "3 plus the maximum's growth of 7; a level is not a rest")
+}
+
+func (s *LevelOneRowsSuite) TestALevelIsRefusedWhenTheMaximumCannotBeRead() {
+	char := s.draconic()
+	_, feasted := s.feasted()
+	char.SetStatuses(append(char.Statuses(), feasted))
+
+	_, err := s.toLevelTwo(char)
+
+	s.Require().Error(err, "a world's status with no game: the maximum cannot be read")
+	s.Contains(err.Error(), "hit point maximum")
+	s.Contains(err.Error(), "feasted")
+	s.Equal(1, char.GetLevel(), "nothing is committed")
+	s.Equal(9, char.GetHitPoints(), "current is not moved by a growth nobody could read")
+}
+
+func (s *LevelOneRowsSuite) TestWithItsGameSetALevelCountsEveryRaise() {
+	char := s.draconic()
+	game, feasted := s.feasted()
+	char.ReadStatusesIn(game)
+	char.SetStatuses(append(char.Statuses(), feasted))
+	s.Require().Equal(11, char.GetMaxHitPoints(), "8 base, 1 scales, 2 feasted")
+	s.Require().Equal(9, char.GetHitPoints(), "a raise given in play does not move current")
+
+	_, err := s.toLevelTwo(char)
+
+	s.Require().NoError(err)
+	s.Equal(18, char.GetMaxHitPoints())
+	s.Equal(16, char.GetHitPoints(), "9 plus the growth of 7, the scales' point counted")
 }
 
 func (s *LevelOneRowsSuite) TestADraconicSorcererSurvivesSaveAndLoad() {
@@ -145,4 +204,20 @@ func (s *LevelOneRowsSuite) TestStatusesAtLevelGivesADraconicSorcererItsResilien
 	s.Require().NoError(err)
 	_, ok = status.Find(fighter.Statuses, refs.Statuses.DraconicResilience().ID)
 	s.False(ok)
+}
+
+func (s *LevelOneRowsSuite) TestTheDraconicResilienceRowSaysWhatItDoes() {
+	out, err := s.draconic().HeldStatusView(&HeldStatusViewInput{})
+	s.Require().NoError(err)
+
+	found := false
+	for _, row := range out.Statuses {
+		if row.Ref.ID == refs.Statuses.DraconicResilience().ID {
+			found = true
+			s.Equal("Draconic Resilience", row.Title)
+			s.Equal("While you wear no armor, your armor class is 13 + your Dexterity modifier. "+
+				"Your hit point maximum rises by 1 for each sorcerer level.", row.Detail)
+		}
+	}
+	s.True(found, "Draconic Resilience is a row on the sheet")
 }

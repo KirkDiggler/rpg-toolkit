@@ -30,6 +30,8 @@ import (
 var sorcererDraconicResilience = Status{
 	Name:  "draconic_resilience",
 	Title: "Draconic Resilience",
+	Detail: "While you wear no armor, your armor class is 13 + your Dexterity modifier. " +
+		"Your hit point maximum rises by 1 for each sorcerer level.",
 	Again: effects.Ignore,
 	Effects: []Effect{
 		{
