@@ -148,9 +148,10 @@ type SpeakOutput struct {
 //
 // # Everybody may try, and the roll is what differs
 //
-// A character with no proficiency in the skill the applied route rolls takes
-// disadvantage (rpg-project#457 R2), named in the result's own sources. That
-// rule lives in resolution, attached to the skill.
+// A character with no proficiency in the skill the applied route rolls still
+// rolls it, with no proficiency bonus and no disadvantage: untrained is no
+// plus, nothing more. The check's arithmetic is resolution's, never this
+// seam's.
 //
 // # The check is the action
 //
