@@ -245,6 +245,9 @@ type castStatusResumed struct {
 // is checked: a cast that gives statuses needs one ([castMachine.statusCarried]),
 // and every status the cast has already landed names it. An emptied or
 // changed link would give the rest of the cast under a link nothing keeps.
+// A giving that deepened a copy already held ([ImposedEffect.Deepened]) is
+// told at that copy, under the first giving's link, which the cast's link
+// never names; it is not checked against it.
 //
 // Errors: [ErrBadFrozen], naming what disagrees.
 func frozenCastLink(m *castMachine, f frozenCastStatus) error {
@@ -253,7 +256,7 @@ func frozenCastLink(m *castMachine, f frozenCastStatus) error {
 	}
 	for _, t := range f.Outcome.Targets {
 		for _, a := range t.Applied {
-			if a.Kind == ImposedStatusGiven && a.Address.Link != f.Link {
+			if a.Kind == ImposedStatusGiven && a.Deepened == nil && a.Address.Link != f.Link {
 				return fmt.Errorf("%w: the cast landed %s under link %q and was frozen under %q",
 					ErrBadFrozen, a.Address.Status, a.Address.Link, f.Link)
 			}

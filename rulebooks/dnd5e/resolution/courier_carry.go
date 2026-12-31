@@ -371,10 +371,18 @@ func givenBy(s sourced, step status.Apply) string {
 	return s.Holder
 }
 
-// take is one landing of give: to takes the status step names.
+// take is one landing of give: to takes the status step names. A status
+// to holds whose again is ignore records a giving and takes nothing. A
+// status whose again is deepen, given to a holder of it, is
+// [courier.deepen]: the leaf's report ([generic.Held.Deepens]) is asked
+// first and the taking recorded by it, with no copy added and no Taken
+// heard. Everything else adds the given status as the newest copy, which
+// hears Taken.
 //
 // Errors: [ErrStatusCannotAnswer] when what it does on taken Depends on a
-// fact taken leaves out ([answerable]); nothing is taken.
+// fact taken leaves out ([answerable]); nothing is taken. [ErrBadStep]
+// when the leaf refuses a deepening; [ErrAskHearDisagree] from
+// [courier.deepen].
 func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to string, parts map[string][]string) ([]sourced, error) {
 	with := maps.Clone(step.With)
 	if with == nil {
@@ -401,6 +409,15 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	if st.Again == generic.Ignore && slices.ContainsFunc(before, func(h status.Status) bool { return h.Name == st.Name }) {
 		c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link})
 		return nil, nil
+	}
+	if st.Again == generic.Deepen {
+		report, deepens, err := before.Deepens(st)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %s cannot be taken: %w", ErrBadStep, st.Name, err)
+		}
+		if deepens {
+			return nil, c.deepen(to, step, giver, st, report)
+		}
 	}
 	// Mark what is held by its place among what stays (a replaced status
 	// leaves before the given one is heard) and the given one last, so the
@@ -462,6 +479,56 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 		return nil, err
 	}
 	return c.run(ctx, &courierFrame{Event: courierEvent{Holder: to, Event: taken, Parts: parts}, Remaining: steps})
+}
+
+// deepen is a landing of give that deepens the copy of st to already
+// holds (Again [generic.Deepen]): the leaf takes st ([takeStatus]), which
+// adds no copy, fills the held copy's count up to its Max and fires
+// nothing, so there is no Taken to ask or hear, nothing that ended and no
+// reach to land. The giving is recorded with report, the leaf's own
+// reading of what the taking does ([generic.Held.Deepens]), never derived
+// again here: the held copy by name and link, the count before and after,
+// and its Max. The record keeps the giving's own link and giver
+// ([givenRecord.Link]) beside it, so a door still tells whose giving it
+// was, under which link; its given key is the held copy's, the copy a
+// telling names, and it carries no title of its own, so it is told by the
+// held copy's ([courier.givenTitle]).
+//
+// Errors: [ErrBadStep] when the leaf refuses the taking;
+// [ErrAskHearDisagree] when the taking did what report says it does not (a
+// do, an ending, or a count other than report's).
+func (c *courier) deepen(to string, step status.Apply, giver string, st status.Status, report generic.Deepened) error {
+	before := c.heldBy(to)
+	dos, after, gone, err := takeStatus(before, st)
+	if err != nil {
+		return fmt.Errorf("%s takes %s: %w", to, step.Status, err)
+	}
+	var copyHeld *status.Status
+	for i := range after {
+		if after[i].Name == report.Status && after[i].Link == report.Link {
+			copyHeld = &after[i]
+			break
+		}
+	}
+	switch {
+	case len(dos) > 0 || len(gone) > 0:
+		return fmt.Errorf("%w: %s takes %s: a deepening did something as it was taken", ErrAskHearDisagree, to, step.Status)
+	case len(after) != len(before) || copyHeld == nil:
+		return fmt.Errorf("%w: %s takes %s: a deepening added or lost a copy", ErrAskHearDisagree, to, step.Status)
+	case copyHeld.Resources[report.Resource].Have != report.After:
+		return fmt.Errorf("%w: %s takes %s: its %s is %d, and the deepening said %d",
+			ErrAskHearDisagree, to, step.Status, report.Resource, copyHeld.Resources[report.Resource].Have, report.After)
+	}
+	key, err := givenKeyOf(*copyHeld)
+	if err != nil {
+		return fmt.Errorf("%s takes %s: %w", to, step.Status, err)
+	}
+	c.held[to] = after
+	c.given = append(c.given, givenRecord{
+		Holder: to, Status: step.Status, Giver: giver, Link: step.Link,
+		Given: key, Deepened: &report,
+	})
+	return nil
 }
 
 // end ends what step names (a status, a link, or both) on each it names,

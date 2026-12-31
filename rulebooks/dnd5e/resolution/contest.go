@@ -11,6 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -215,6 +216,18 @@ type ImposedEffect struct {
 	// carries, which tells two copies one holder holds at one address apart.
 	// Empty when nothing was given, and on the legacy condition path.
 	Given string
+
+	// Deepened is what an [ImposedStatusGiven] did when its status deepens
+	// (Again [generic.Deepen]) and its recipient already held it: the
+	// leaf's own report ([generic.Held.Deepens]), the held copy by name and
+	// link, its resource and the count before and after, and its Max.
+	// Read [generic.Deepened.Unchanged] for a giving at Max, which changed
+	// nothing, and [generic.Deepened.Reached] for one that brought it to
+	// Max. Address then names the held copy, whose link is the first
+	// giving's, and Given is the held copy's key (the sighting row the
+	// address names); GiverID is this giving's. Nil for every giving
+	// that put a copy on its recipient, and for every other kind.
+	Deepened *generic.Deepened
 
 	// Name is the display name of the condition that came off, and Reason is
 	// the raw reason the removal carried, for an [ImposedStatusEnded]. They
