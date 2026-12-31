@@ -87,10 +87,11 @@ func (f *frozenCheckStatus) door(cast *Participants, roller dice.Roller, chooser
 // chooser answers, pauses it ([CheckOutput.Posed], [PauseStatusOffer]).
 func statusCheck(ctx context.Context, in *CheckInput, checker *checker) (*CheckOutput, error) {
 	cast, id := checker.cast, checker.one.ID()
-	applied, modifier, skill, err := bestApproach(checker.sheet, in.Approaches)
+	applied, modifier, check, err := bestApproach(checker.sheet, in.Approaches)
 	if err != nil {
 		return nil, err
 	}
+	skill := check.Skill
 	var dimmed *CheckDimmed
 	read, isDimmed, err := noticeDimmed(cast.courier, id, in, skill)
 	if err != nil {
@@ -115,6 +116,7 @@ func statusCheck(ctx context.Context, in *CheckInput, checker *checker) (*CheckO
 	if dimmed != nil && dimmed.Disadvantage {
 		door.Imposed = append(door.Imposed, dimmed.Source)
 	}
+	door.Imposed = append(door.Imposed, checker.sheet.CheckImposed(check)...)
 	f.Open = newOpenTest(door)
 	c := cast.courier
 	if err := c.carryTest(ctx, door, f.Open, nil); err != nil {

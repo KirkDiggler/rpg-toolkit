@@ -23,6 +23,8 @@ type veiledSight struct {
 	feet   map[encounter.MemberID]int
 	asked  *[][]string
 	skip   map[string]bool
+	// unsaid are the places the host has no say about.
+	unsaid map[string]bool
 	err    error
 }
 
@@ -43,6 +45,10 @@ func (v veiledSight) Veils(members []encounter.MemberID, places []string) (map[s
 			if f, ok := v.feet[m]; ok {
 				feet[m] = f
 			}
+		}
+		if v.unsaid[p] {
+			out[p] = encounter.PlaceVeil{Unsaid: true}
+			continue
 		}
 		out[p] = encounter.PlaceVeil{Veiled: v.veiled[p], Feet: feet}
 	}
@@ -206,4 +212,93 @@ func (s *VeilsSuite) TestTheToldAudienceFollowsEachObserversAnswer() {
 	s.Equal(both, told("goblin"))
 	s.Equal(both, told("keen"), "keen sees it in the fog, so hears it enter and leave")
 	s.Empty(told("dull"), "dull sees nothing through the fog")
+}
+
+// --- rpg-project#2050: a place the host says nothing about ---
+
+// seesKnown is SeesWithin from observer to the goblin: whether it sees,
+// and whether that is known.
+func seesKnown(enc *encounter.Encounter, observer encounter.MemberID) (bool, bool) {
+	return enc.SeesWithin(observer, "goblin", 1000)
+}
+
+// TestAHiderInAPlaceTheHostSaysNothingAboutIsUnknownToEveryRule: the goblin
+// hides in the fog, and the host says it has no say about the fog. Whether
+// any watcher sees it, for a rule (a Hide's watchers, an attack's
+// advantage), is unknown, not "does not see": a guess that would let a Hide
+// pass on any roll.
+func (s *VeilsSuite) TestAHiderInAPlaceTheHostSaysNothingAboutIsUnknownToEveryRule() {
+	enc := s.load(veiledSight{unsaid: map[string]bool{"fog": true}}, spatial.Position{X: 5, Y: 1})
+	for _, observer := range []encounter.MemberID{"keen", "dull", "far"} {
+		seen, known := seesKnown(enc, observer)
+		s.False(known, "%s: the host has no say, so a rule cannot be answered", observer)
+		s.False(seen, observer)
+	}
+}
+
+// TestAHostWithNoSayIsUnknownToEveryRuleItsPlacesDecide: a Sight that
+// answers no Veils at all has no say about any place: the same unknown.
+func (s *VeilsSuite) TestAHostWithNoSayIsUnknownToEveryRuleItsPlacesDecide() {
+	enc := s.load(everyoneSeesTheWholeMap{}, spatial.Position{X: 5, Y: 1})
+	for _, observer := range []encounter.MemberID{"keen", "dull", "far"} {
+		_, known := seesKnown(enc, observer)
+		s.False(known, string(observer))
+	}
+}
+
+// TestAnUnsaidPlaceOffTheLaneDecidesNothing: the goblin stands outside the
+// fog, on a lane that does not cross it: seen, and known, whatever the host
+// says of the fog. An unsaid place elsewhere does not make every question
+// unknown.
+func (s *VeilsSuite) TestAnUnsaidPlaceOffTheLaneDecidesNothing() {
+	for name, sight := range map[string]encounter.Sight{
+		"unsaid": veiledSight{unsaid: map[string]bool{"fog": true}}, "no say": everyoneSeesTheWholeMap{},
+	} {
+		enc := s.load(sight, spatial.Position{X: 2, Y: 3})
+		seen, known := enc.SeesWithin("keen", "goblin", 1000)
+		s.True(known, name)
+		s.True(seen, name)
+	}
+}
+
+// TestWhatAnObserverIsShownStillHidesMost: an unsaid fog shows every
+// observer exactly what a fog veiling everyone entirely shows: nobody is
+// shown more because the host said nothing.
+func (s *VeilsSuite) TestWhatAnObserverIsShownStillHidesMost() {
+	goblin := spatial.Position{X: 5, Y: 1}
+	unsaid := s.load(veiledSight{unsaid: map[string]bool{"fog": true}}, goblin)
+	veiled := s.load(veiledSight{veiled: map[string]bool{"fog": true}}, goblin)
+	for _, observer := range []encounter.MemberID{"keen", "dull", "far"} {
+		shown, err := unsaid.View(&encounter.ViewInput{Member: observer})
+		s.Require().NoError(err)
+		closed, err := veiled.View(&encounter.ViewInput{Member: observer})
+		s.Require().NoError(err)
+		s.Equal(closed, shown, "%s holds what a fully veiled fog leaves", observer)
+		cells, err := unsaid.VisibleCellsFor(&encounter.VisibleCellsInput{Member: observer})
+		s.Require().NoError(err)
+		closedCells, err := veiled.VisibleCellsFor(&encounter.VisibleCellsInput{Member: observer})
+		s.Require().NoError(err)
+		s.Equal(closedCells, cells, "%s is shown the cells a fully veiled fog shows", observer)
+	}
+}
+
+// TestAnUnsaidPlaceThatNamesFeetIsRefused: a host cannot say both that it
+// has no say about a place and how far an observer sees through it.
+func (s *VeilsSuite) TestAnUnsaidPlaceThatNamesFeetIsRefused() {
+	enc := s.load(contradictorySight{}, spatial.Position{X: 7, Y: 1})
+	_, err := enc.VisibleCellsFor(&encounter.VisibleCellsInput{Member: "keen"})
+	s.Require().Error(err)
+	s.True(errors.Is(err, encounter.ErrInvalidData), "%v", err)
+	s.ErrorContains(err, "no say")
+}
+
+// contradictorySight answers every place unsaid and still names feet.
+type contradictorySight struct{ everyoneSeesTheWholeMap }
+
+func (contradictorySight) Veils(members []encounter.MemberID, places []string) (map[string]encounter.PlaceVeil, error) {
+	out := map[string]encounter.PlaceVeil{}
+	for _, p := range places {
+		out[p] = encounter.PlaceVeil{Unsaid: true, Feet: map[encounter.MemberID]int{members[0]: 10}}
+	}
+	return out, nil
 }
