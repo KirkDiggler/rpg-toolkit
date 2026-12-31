@@ -1122,17 +1122,9 @@ func (d *Draft) compileSkills(raceData *races.Data, bgGrant *backgrounds.Grant) 
 		}
 	}
 
-	// Apply expertise - upgrade proficient skills to expert
-	for _, choice := range d.choices {
-		if choice.Category == shared.ChoiceExpertise {
-			for _, skill := range choice.ExpertiseSelection {
-				// Only upgrade if already proficient (validation should catch this earlier)
-				if _, hasProficiency := skillMap[skill]; hasProficiency {
-					skillMap[skill] = shared.Expert
-				}
-			}
-		}
-	}
+	// Apply expertise: a proficient skill chosen becomes expert, by the rule
+	// a level's expertise is applied with ([expertOnto]).
+	expertOnto(skillMap, gainOf(nil, d.choices).expertise)
 
 	return skillMap
 }

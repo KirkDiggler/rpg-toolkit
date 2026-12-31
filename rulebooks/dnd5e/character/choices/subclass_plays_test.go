@@ -64,8 +64,9 @@ func (s *SubclassPlaysTestSuite) TestTheChoiceOffersExactlyTheSubclassesThatPlay
 // TestTodaysOfferedSubclasses is the table the data gives today, so a
 // change to what is offered is seen as one: the baseline of one 2014
 // subclass per class, every cleric domain (each gives at creation), the
-// one sorcerous origin, the rogue's Assassin (rpg-project#2065), and none
-// for the bard, druid and wizard.
+// one sorcerous origin, the rogue's Assassin (rpg-project#2065), the
+// bard's College of Lore (rpg-project#1949), and none for the druid and
+// wizard.
 func (s *SubclassPlaysTestSuite) TestTodaysOfferedSubclasses() {
 	want := map[classes.Class][]classes.Subclass{
 		classes.Fighter:   {classes.Champion},
@@ -76,7 +77,7 @@ func (s *SubclassPlaysTestSuite) TestTodaysOfferedSubclasses() {
 			classes.LifeDomain, classes.LightDomain, classes.NatureDomain, classes.TempestDomain,
 			classes.TrickeryDomain, classes.WarDomain, classes.KnowledgeDomain,
 		},
-		classes.Bard:   nil,
+		classes.Bard:   {classes.Lore},
 		classes.Druid:  nil,
 		classes.Rogue:  {classes.Assassin},
 		classes.Wizard: nil,
@@ -88,12 +89,11 @@ func (s *SubclassPlaysTestSuite) TestTodaysOfferedSubclasses() {
 	s.Len(everyClassThatChooses(), len(want), "every class that chooses is in the table")
 }
 
-// TestAClassWithNothingOfferedIsNotAsked: the bard, druid and wizard have
+// TestAClassWithNothingOfferedIsNotAsked: the druid and wizard have
 // no subclass that plays. The level is not asked a subclass
 // (its choice ids leave it out) and the requirement says so in one line.
 func (s *SubclassPlaysTestSuite) TestAClassWithNothingOfferedIsNotAsked() {
 	for class, words := range map[classes.Class]string{
-		classes.Bard:   "Choosing your Bard College is not available yet.",
 		classes.Druid:  "Choosing your Druid Circle is not available yet.",
 		classes.Wizard: "Choosing your Arcane Tradition is not available yet.",
 	} {
@@ -105,7 +105,7 @@ func (s *SubclassPlaysTestSuite) TestAClassWithNothingOfferedIsNotAsked() {
 		s.Equal(words, reqs.Subclass.NotAvailable, "%s", class)
 		s.Equal(words, SubclassNotAvailable(class), "%s: one function says it", class)
 	}
-	for _, class := range []classes.Class{classes.Fighter, classes.Cleric, classes.Monk, classes.Rogue} {
+	for _, class := range []classes.Class{classes.Fighter, classes.Cleric, classes.Monk, classes.Rogue, classes.Bard} {
 		reqs := GetClassRequirementsGainedAtLevel(class, classes.ClassData[class].SubclassLevel)
 		s.Contains(reqs.ChoiceIDs(), ChoiceID(classes.ClassData[class].SubclassChoiceID), "%s: asked", class)
 		s.Empty(reqs.Subclass.NotAvailable, "%s", class)

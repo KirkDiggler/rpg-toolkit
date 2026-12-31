@@ -250,12 +250,12 @@ func (s *LevelProficienciesSuite) TestASkillNobodyAskedForIsRefused() {
 	s.NotContains(char.skills, skills.Arcana)
 }
 
-// What advancement still cannot apply is refused, as before: expertise and
-// a ranked skill asked at a level, and a row's equipment.
+// What advancement still cannot apply is refused, as before: a ranked skill
+// asked at a level, and a row's equipment. Expertise is applied
+// (rpg-project#1949, BardLevelsSuite).
 func (s *LevelProficienciesSuite) TestWhatIsNotAppliedIsStillRefused() {
 	real := s.real
 	for name, reqs := range map[string]*choices.Requirements{
-		"expertise": {Expertise: &choices.ExpertiseRequirement{ID: "test-expertise", Count: 2}},
 		"skills at a rank": {AdditionalSkills: []*choices.SkillRequirement{
 			{ID: "test-ranked", Count: 1, Proficiency: shared.Expert}}},
 	} {
