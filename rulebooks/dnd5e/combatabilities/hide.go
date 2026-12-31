@@ -56,6 +56,11 @@ type HideData struct {
 	ID  string    `json:"id"`
 }
 
+// hideWords is the Hide action's prose: what follows a pass. Whom the check
+// is against is the check's own words ([HideCheck], read from the
+// description's facts), never repeated here where it could disagree.
+const hideWords = "Make a Stealth check: if it succeeds, you are hidden."
+
 // NewHide creates a new Hide combat ability that uses a standard action.
 // This is the default Hide action available to all characters.
 func NewHide(id string) *Hide {
@@ -63,7 +68,7 @@ func NewHide(id string) *Hide {
 		BaseCombatAbility: NewBaseCombatAbility(BaseCombatAbilityConfig{
 			ID:          id,
 			Name:        "Hide",
-			Description: "Make a Stealth check to become hidden from creatures that can't see you.",
+			Description: hideWords,
 			ActionType:  coreCombat.ActionStandard,
 			Ref:         refs.CombatAbilities.Hide(),
 		}),
@@ -176,7 +181,7 @@ func (h *Hide) loadJSON(data json.RawMessage) error {
 	h.BaseCombatAbility = NewBaseCombatAbility(BaseCombatAbilityConfig{
 		ID:          hideData.ID,
 		Name:        "Hide",
-		Description: "Make a Stealth check to become hidden from creatures that can't see you.",
+		Description: hideWords,
 		ActionType:  coreCombat.ActionStandard,
 		Ref:         refs.CombatAbilities.Hide(),
 	})

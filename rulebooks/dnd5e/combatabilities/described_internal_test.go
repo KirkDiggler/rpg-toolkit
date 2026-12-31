@@ -28,10 +28,24 @@ func (s *DescribedAsSuite) TestHideIsOneActionGivingHiddenThroughItsCheck() {
 	s.Equal(&actions.Definition{
 		Ref:         *refs.CombatAbilities.Hide(),
 		Name:        "Hide",
-		Description: "Make a Stealth check to become hidden from creatures that can't see you.",
+		Description: "Make a Stealth check: if it succeeds, you are hidden.",
 		Cost:        &dnd5eCombat.SpendProfile{Slots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1}},
 		Effect:      func() *actions.EffectProfile { e := HideGiving(); return &e }(),
 	}, definition)
+}
+
+// Door: LoadJSON, then Hide.Definition. A loaded Hide says the same words as
+// a new one, and neither says whom she hides from: the check's own words do
+// (Facts.Test, "everyone not on your side who can see you"), so the prose
+// cannot contradict it (rpg-project#2051).
+func (s *DescribedAsSuite) TestALoadedHideSaysTheSameWordsAndNotWhoWatches() {
+	raw, err := NewHide("hide-1").ToJSON()
+	s.Require().NoError(err)
+	loaded, err := LoadJSON(raw)
+	s.Require().NoError(err)
+
+	s.Equal("Make a Stealth check: if it succeeds, you are hidden.", loaded.Description())
+	s.NotContains(loaded.Description(), "see you")
 }
 
 // Door: describedAs. The builder reads everything from the action it is

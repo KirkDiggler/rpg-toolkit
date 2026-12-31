@@ -13,7 +13,15 @@ Slice [rpg-project#2033](https://github.com/KirkDiggler/rpg-project/issues/2033)
   - a saved name names the description;
   - the entry's values and check are reached through `ValidateParameters` and `DescribeFromRef`, not only validate-by-ref.
 
+- After rpg-toolkit#3224's review:
+  - the base Hide's prose no longer says "hidden from creatures that can't see you", the opposite of its check. It says only what follows a pass, and whom it is against is the check's words.
+  - the sweep reads every combat ability the loader builds (by reflection over `refs.CombatAbilities`) and every `Definition` one hands out, not a hand list read only for `StatusGiven`. A carrier through Dodge's `Definition` is killed.
+  - Cunning Action's `Options` drops a `Validate` that could never fire.
+- After rpg-toolkit#3220's review: `long_rest` reads "during a long rest", apart from the finish's "when it finishes a long rest". Its doc names Sneak Attack's once-per, which resets on it, where it said "gives nothing back".
+
 ## Decided
+
+- **Kept bigger than the reviewer's ~25-line sketch, on purpose.** The sketch uses an anonymous interface in `AbilityDefinition` and builds Hide's description inline. This change names the question once, as `actions.Described` (the issue's Path step 1: one name for one question, which `features.Described` embeds), and builds through `describedAs`. That builder is what makes Dodge and Disengage one line each, and a test already builds Dodge's description through it.
 
 - **The interface moves to `combat/actions`.** `features` imports `combatabilities`, so `combatabilities` cannot name `features.Described`. The issue's fallback is one name for one question.
 - **"The same body" is `HideGiving()`, not a shared builder.** #3224 built the body as `HideGiving()` and Cunning Action's price as `features.hideAsABonusAction`. The two descriptions share the effect and its check, and only the price differs (`SpendProfile.Differs`: "spends 1 action where the other spends 1 bonus action").
