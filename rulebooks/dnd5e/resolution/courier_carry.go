@@ -945,26 +945,38 @@ func (c *courier) built(s sourced, step status.Apply, to string) (status.Status,
 // Errors: the building's ([courier.built]); a sheet question that fails
 // for another reason than holding.
 func (c *courier) riderNotHeld(s sourced, step status.Apply) (bool, error) {
-	facts, creature := sheetFactsOf(c.cast, step.To)
-	if !creature {
-		return false, nil
-	}
-	st, _, err := c.built(s, step, step.To)
-	if err != nil {
+	st, refused, err := c.riderRefusal(s, step)
+	if err != nil || refused == nil {
 		return false, err
-	}
-	refused := status.Holdable(st, facts)
-	if refused == nil {
-		return false, nil
-	}
-	if !errors.Is(refused, status.ErrCannotHold) {
-		return false, fmt.Errorf("%w: %s cannot be asked whether it holds %s: %w", ErrBadStep, c.cast.nameOf(step.To), step.Status, refused)
 	}
 	c.refused = append(c.refused, RefusedStep{
 		Holder: step.To, Status: step.Status, Name: copyTitle(st), Link: step.Link,
 		Why: "cannot be held: " + refused.Error(),
 	})
 	return true, nil
+}
+
+// riderRefusal is [courier.riderNotHeld]'s question, told nowhere: the
+// status step gives as built, and why its receiver cannot hold it (nil when
+// it can, or when the receiver is a place or has no sheet in the cast). A
+// door asks it alone to know, before a die, whether any rider could land.
+//
+// Errors: the building's ([courier.built]); a sheet question that fails
+// for another reason than holding ([ErrBadStep]).
+func (c *courier) riderRefusal(s sourced, step status.Apply) (st status.Status, refusal error, err error) {
+	facts, creature := sheetFactsOf(c.cast, step.To)
+	if !creature {
+		return status.Status{}, nil, nil
+	}
+	st, _, err = c.built(s, step, step.To)
+	if err != nil {
+		return status.Status{}, nil, err
+	}
+	refusal = status.Holdable(st, facts)
+	if refusal != nil && !errors.Is(refusal, status.ErrCannotHold) {
+		return status.Status{}, nil, fmt.Errorf("%w: %s cannot be asked whether it holds %s: %w", ErrBadStep, c.cast.nameOf(step.To), step.Status, refusal)
+	}
+	return st, refusal, nil
 }
 
 // heldLink is one holder's application: who holds it and its link.

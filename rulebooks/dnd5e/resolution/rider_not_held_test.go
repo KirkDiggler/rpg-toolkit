@@ -98,3 +98,34 @@ func (s *CastStatusTestSuite) TestAnAttackCastsHitStatusItsTargetCannotHoldIsTol
 	s.Equal("bolt-1", out.Refused[0].Link, "under the cast's link")
 	s.Contains(out.Refused[0].Why, "cannot be held: ")
 }
+
+// Door: a gated hit's save (strikeMachine.statusOnHit). A hit whose only
+// rider its target cannot hold throws no save: the attack's and damage's
+// dice are the only ones thrown, no contest is told, and the rider is told
+// not held. A gated rider she can hold beside it is saved against as ever.
+func (s *StrikeCourierTestSuite) TestAGatedHitWhoseRidersCannotBeHeldAsksNoSave() {
+	in := s.strike()
+	in.Definition = knockdown()
+	in.Definition.Attack.OnHitStatuses = []combatActions.StatusGiving{{ID: unholdable}}
+	s.roll(15, 3)
+
+	o, out := s.strikeAt(in, s.three(nil, nil, nil)...)
+
+	s.True(o.Hit)
+	s.Require().Len(o.Statuses, 1)
+	s.False(o.Statuses[0].Given)
+	s.Nil(o.Statuses[0].Contest, "no save was asked")
+	s.Empty(s.roller.faces, "only the attack's and the damage's dice")
+	s.Require().Len(out.Refused, 1)
+	s.Equal(unholdable, out.Refused[0].Status)
+
+	in.Definition.Attack.OnHitStatuses = append(in.Definition.Attack.OnHitStatuses, combatActions.StatusGiving{ID: "prone"})
+	s.roll(15, 3, 2)
+	o, out = s.strikeAt(in, s.three(nil, nil, nil)...)
+	s.Require().Len(o.Statuses, 2)
+	s.Require().NotNil(o.Statuses[0].Contest, "the save is asked for the rider she can hold")
+	s.False(o.Statuses[0].Given)
+	s.True(o.Statuses[1].Given, "the failed save gives prone")
+	s.Contains(heldIDs(out, allyID), "prone")
+	s.Require().Len(out.Refused, 1, "the refusal is told once")
+}

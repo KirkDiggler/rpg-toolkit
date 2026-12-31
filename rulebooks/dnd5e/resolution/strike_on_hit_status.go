@@ -70,6 +70,14 @@ func (m *strikeMachine) statusOnHit(ctx context.Context) (Step, error) {
 	if m.attack.OnHitSave == nil {
 		return m.statusGiveOnHit(ctx, nil)
 	}
+	anyHeld, err := m.anyRiderHeld()
+	if err != nil {
+		return nil, err
+	}
+	if !anyHeld {
+		// No die for what could never land: each rider is told not held.
+		return m.statusGiveOnHit(ctx, nil)
+	}
 	door, err := m.statusOnHitSaveDoor(ctx)
 	if err != nil {
 		return nil, err
@@ -80,6 +88,27 @@ func (m *strikeMachine) statusOnHit(ctx context.Context) (Step, error) {
 		return m.statusPaused(err)
 	}
 	return m.statusGiveOnHit(ctx, st.save.Test)
+}
+
+// anyRiderHeld is whether the target can hold any of the hit's statuses
+// ([courier.riderRefusal], told nowhere). A gated hit whose every rider
+// its target cannot hold asks no save: a player is not paused at a d20,
+// nor spends anything on it, for a giving that could never land.
+//
+// Errors: [courier.riderRefusal]'s.
+func (m *strikeMachine) anyRiderHeld() (bool, error) {
+	from := sourced{Holder: m.in.AttackerID, Status: m.in.Definition.Ref.ID, From: status.OriginOfRef(m.sourceRef)}
+	for _, g := range m.attack.OnHitStatuses {
+		apply := status.Apply{Status: g.ID, To: m.in.TargetID, With: maps.Clone(g.With)}
+		_, refusal, err := m.cast.courier.riderRefusal(from, apply)
+		if err != nil {
+			return false, err
+		}
+		if refusal == nil {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // statusResumeOnHit carries the on-hit save frozen at an offer on with
