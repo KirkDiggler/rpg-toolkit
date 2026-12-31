@@ -335,7 +335,7 @@ func (s *ProficiencyTwiceSuite) TestAShortOfferAsksOnlyWhatItOffers() {
 	asked := char.NextLevelRequirements().Skills
 	s.Equal([]skills.Skill{skills.Arcana}, asked.Options)
 	s.Equal(1, asked.Count)
-	s.Equal("Choose 2 skills (History is already yours)", asked.Label)
+	s.Equal("Choose 1 skill (History is already yours)", asked.Label)
 
 	_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Fighter, HitPointMethod: HitPointMethodAverage,
 		Choices: []choices.ChoiceData{{Category: shared.ChoiceSkills, Source: shared.SourceClass, ChoiceID: "test-two",

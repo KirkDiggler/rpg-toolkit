@@ -148,7 +148,15 @@ mark (`TestARogueTakesLevelThreeAsAnAssassin`). A kit already held is held
 once and the level is not refused: a Charlatan Assassin, whose background
 gave the disguise kit, gains only the poisoner's kit, and 2014's "choose
 another tool" is not offered (rpg-project#2077,
-`TestACharlatanAssassinHoldsTheDisguiseKitOnce`). Assassinate waits on a
+`TestACharlatanAssassinHoldsTheDisguiseKitOnce`). A skill, tool or language
+CHOSEN when a grant gives it, or chosen in two places, is refused at every
+creation door by one judge in the same words ("Stealth is already yours from
+Criminal; choose another"), and each creation offer leaves out what the draft
+already has (`TestEveryCreationDoorAgreesOnADuplicateInEveryOrder`). This
+departs from 2014 on purpose: 2014 keeps a chosen duplicate and lets ANY skill
+replace it; this build asks for another from the same question's options, so
+the reach beyond a class's list is what a player loses. Which way a world
+rules is an edition or world-owner pick, not yet a setting. Assassinate waits on a
 "has not taken a turn in this fight" fact (rpg-project#2069) and surprise
 kept through a creature's first turn (rpg-project#2066), with the critical
 itself a crit range from 2 under that condition (`crit_range` crits a hit

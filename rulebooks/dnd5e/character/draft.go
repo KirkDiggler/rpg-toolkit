@@ -284,10 +284,9 @@ func (d *Draft) SetRace(input *SetRaceInput) error {
 
 	d.updatedAt = time.Now()
 
-	// Update progress if race choices are complete
-	if d.IsRaceComplete() {
-		d.progress.Set(ProgressRace)
-	}
+	// A duplicate this set makes leaves the step it belongs to incomplete,
+	// in words ([Draft.duplicate]); the set itself is never refused for it.
+	d.refreshProgress()
 
 	return nil
 }
@@ -501,10 +500,9 @@ func (d *Draft) SetClass(input *SetClassInput) error {
 
 	d.updatedAt = time.Now()
 
-	// Update progress if class choices are complete
-	if d.IsClassComplete() {
-		d.progress.Set(ProgressClass)
-	}
+	// A duplicate this set makes leaves the step it belongs to incomplete,
+	// in words ([Draft.duplicate]); the set itself is never refused for it.
+	d.refreshProgress()
 
 	return nil
 }
@@ -569,10 +567,9 @@ func (d *Draft) SetBackground(input *SetBackgroundInput) error {
 
 	d.updatedAt = time.Now()
 
-	// Update progress if background choices are complete
-	if d.IsBackgroundComplete() {
-		d.progress.Set(ProgressBackground)
-	}
+	// A duplicate this set makes leaves the step it belongs to incomplete,
+	// in words ([Draft.duplicate]); the set itself is never refused for it.
+	d.refreshProgress()
 
 	return nil
 }
@@ -686,10 +683,9 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 		return nil, err
 	}
 
-	// Build proficiencies
-	if err := d.validateSubclassLanguages(raceData.Languages); err != nil {
-		return nil, err
-	}
+	// Build proficiencies. A language, skill or tool chosen twice, or
+	// chosen beside a grant that gives it, has one judge
+	// ([Draft.checkNothingChosenTwice]): a domain's language picks included.
 	if err := d.checkNothingChosenTwice(); err != nil {
 		return nil, err
 	}
@@ -921,6 +917,9 @@ func (d *Draft) ValidateChoices() error {
 	if err := d.validateLifeEquipment(); err != nil {
 		return err
 	}
+	if err := d.checkNothingChosenTwice(); err != nil {
+		return err
+	}
 
 	// If validation passed, update progress flags
 	if result.Valid {
@@ -928,15 +927,7 @@ func (d *Draft) ValidateChoices() error {
 		if d.name != "" {
 			d.progress.Set(ProgressName)
 		}
-		if d.IsRaceComplete() {
-			d.progress.Set(ProgressRace)
-		}
-		if d.IsClassComplete() {
-			d.progress.Set(ProgressClass)
-		}
-		if d.IsBackgroundComplete() {
-			d.progress.Set(ProgressBackground)
-		}
+		d.refreshProgress()
 		// Check if all ability scores are set (non-zero)
 		if d.baseAbilityScores[abilities.STR] > 0 &&
 			d.baseAbilityScores[abilities.DEX] > 0 &&
@@ -1519,6 +1510,25 @@ func (d *Draft) compileFeatures(characterID string) ([]features.Feature, error) 
 	return featureList, nil
 }
 
+// refreshProgress is the race, class and background steps of the draft's
+// progress as they stand: set when complete, cleared when not. A later set
+// can undo an earlier step: a Criminal background set after the class's
+// Stealth leaves the class incomplete ([Draft.duplicate]), so progress is
+// recomputed, never only added to.
+func (d *Draft) refreshProgress() {
+	for step, complete := range map[Progress]bool{
+		ProgressRace:       d.IsRaceComplete(),
+		ProgressClass:      d.IsClassComplete(),
+		ProgressBackground: d.IsBackgroundComplete(),
+	} {
+		if complete {
+			d.progress.Set(step)
+		} else {
+			d.progress.Clear(step)
+		}
+	}
+}
+
 // Progress validation methods
 
 // IsRaceComplete checks if race selection and all race choices are complete:
@@ -1542,7 +1552,7 @@ func (d *Draft) IsRaceComplete() bool {
 			return false
 		}
 	}
-	return true
+	return d.duplicateOwnedBy(shared.SourceRace, shared.SourceSubrace) == nil
 }
 
 // IsClassComplete checks if class selection and all class choices are complete
@@ -1569,7 +1579,8 @@ func (d *Draft) IsClassComplete() bool {
 	validator := choices.NewValidator()
 	result := validator.Validate(reqs, subs)
 
-	return result.Valid && d.validateLifeEquipment() == nil && d.validateSubclassCantrips() == nil
+	return result.Valid && d.validateLifeEquipment() == nil && d.validateSubclassCantrips() == nil &&
+		d.duplicateOwnedBy(shared.SourceClass, shared.SourceSubclass) == nil
 }
 
 // IsBackgroundComplete checks if background selection and choices are complete
@@ -1591,7 +1602,7 @@ func (d *Draft) IsBackgroundComplete() bool {
 	validator := choices.NewValidator()
 	result := validator.Validate(reqs, subs)
 
-	return result.Valid
+	return result.Valid && d.duplicateOwnedBy(shared.SourceBackground) == nil
 }
 
 // Helper to check if class needs subclass at level 1

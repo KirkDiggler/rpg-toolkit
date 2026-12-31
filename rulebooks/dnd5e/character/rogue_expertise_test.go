@@ -170,7 +170,7 @@ func (s *RogueExpertiseSuite) TestRogueExpertiseCanUseRacialSkill() {
 				skills.Acrobatics,
 			},
 			Expertise: []skills.Skill{
-				skills.Stealth,    // From class
+				skills.Stealth,    // From the Criminal background: expertise on a background skill is taken
 				skills.Perception, // From race (Elf) - should be valid!
 			},
 			Equipment: []EquipmentChoiceSelection{

@@ -24,9 +24,23 @@ import (
 // two sources would give the same skill or tool proficiency, the character
 // may take a different one of the same kind instead.
 //
-//   - Chosen when a grant already gives it, or chosen in two places: refused
-//     at creation ([Draft.checkNothingChosenTwice]) as [Character.Advance]
-//     refuses a choice the sheet already holds. A choice names something new.
+//   - Chosen when a grant already gives it, or chosen in two places: one
+//     judge ([Draft.duplicate]) every creation door asks and says in the
+//     same words, as [Character.Advance]'s doors ask one. The step whose
+//     answer must change (the later source in the sheet's order) is the
+//     incomplete one, whatever order the steps were set in, and no setter
+//     refuses for it. Each creation offer ([Draft.ClassRequirements],
+//     [Draft.RaceRequirements], [Draft.BackgroundRequirements]) leaves out
+//     what the draft already has, by the trim a level's offer uses
+//     ([offerHeld]).
+//   - This departs from 2014, deliberately: 2014 keeps a chosen duplicate
+//     and lets ANY skill (or tool) replace it; this build asks the player
+//     for another from the same question's own options. What a player
+//     loses against the rule is the reach beyond those options (a cleric
+//     beside an Acolyte picks from the cleric's list, not any skill).
+//     Grants alone never leave a class's list short of its count. Which
+//     way a world rules
+//     is an edition or world-owner pick, not yet a setting.
 //   - Granted by two sources: held once, and said on the sheet
 //     ([Character.GrantedTwice]). The replacement choice is not offered: it
 //     needs a question that can follow another answer in the same level (the
@@ -65,11 +79,14 @@ type GrantedTwice struct {
 	Words string
 }
 
-// granted is one proficiency one source gives outright.
+// granted is one proficiency one source gives outright, or one a draft's
+// answer chooses ([Draft.chosen]); from is the choosing answer's source,
+// empty for a grant.
 type granted struct {
 	kind   shared.ChoiceCategory
 	id     string
 	source string
+	from   shared.ChoiceSource
 }
 
 // grantsOf is what race, background and rows grant outright, skills and
@@ -108,11 +125,11 @@ type namedGrants struct {
 	grants []classes.Grant
 }
 
-// GrantedTwice is each skill and tool proficiency the sheet holds that two
+// GrantedTwice is each skill and tool proficiency the sheet heldNow that two
 // of its sources grant: its race, its background, and the rows of every
 // class and subclass level taken. It is read from what the sheet is, never
 // stored, so a save and a load say the same and a corrected row corrects
-// it. Nil when nothing is granted twice. The sheet holds each once
+// it. Nil when nothing is granted twice. The sheet heldNow each once
 // ([proficiencyGain.onto]); the replacement 2014 gives is not offered yet,
 // and Words says so.
 func (c *Character) GrantedTwice() []GrantedTwice {
@@ -195,27 +212,48 @@ func strs[T ~string](xs []T) []string {
 	return out
 }
 
-// checkNothingChosenTwice refuses a draft whose answers choose a skill, tool
-// or language that a grant already gives (its race, its background, or the
-// class's and subclass's level-1 rows), or that two answers both choose,
-// naming it and where it comes from. It reads the finished set, so the order
-// the race, class and background were set in does not matter. A skill
-// chosen at a rank (the Knowledge domain's two, doubled) is not judged: it
-// asks for the rank, which the sheet's own proficiency does not give.
+// checkNothingChosenTwice is the one creation judge of a proficiency chosen
+// twice ([Draft.duplicate]): every creation door asks it and says its words
+// ([Draft.ValidateChoices], the Is*Complete checks and so [Draft.Progress],
+// the setter of the source that owns it, [Draft.ToCharacter]), as
+// [Character.Advance]'s doors ask one judge.
 //
 // Errors: [rpgerr.CodeInvalidArgument], in a player's words: "Stealth is
-// already yours from Criminal; choose another", "Dwarvish is chosen twice
-// (Human and Knowledge Domain); choose another".
+// already yours from Criminal; choose another", "Perception is chosen twice
+// (Half-Elf and Rogue); choose another".
 func (d *Draft) checkNothingChosenTwice() error {
-	var rows []namedGrants
-	if d.class != "" {
-		rows = append(rows, namedGrants{name: classes.Name(d.class), grants: levelRows.grants(d.class, 1)})
+	if dup := d.duplicate(); dup != nil {
+		return dup.err
 	}
-	if d.subclass != "" {
-		rows = append(rows, namedGrants{name: classes.SubClassName(d.subclass), grants: levelRows.subclassGrants(d.subclass, 1)})
-	}
+	return nil
+}
+
+// duplicateChoice is the first answer that chooses what the draft already
+// has: owner is the source of the answer that must change, err the words.
+type duplicateChoice struct {
+	owner shared.ChoiceSource
+	err   error
+}
+
+// duplicate is the first answer, in the order the sheet takes its sources
+// ([sourceOrder]), that chooses a skill, tool or language a grant already
+// gives (the race, the background, or the class's and subclass's level-1
+// rows), or that an earlier answer chose; nil when there is none. It reads
+// the draft as it stands, so the source that owns a duplicate is the same
+// whatever order the race, class and background were set in: the class's
+// Stealth beside a Criminal background is the class's to change, whether
+// the background came first or last. A skill chosen at a rank (the
+// Knowledge domain's two, doubled) is not judged: it asks for the rank,
+// which the sheet's own proficiency does not give.
+//
+// 2014 departs here: its rule keeps a chosen duplicate and lets any other
+// skill (or tool) be taken in its place. This build asks for another from
+// the same question's own options instead, so a player loses only the
+// reach beyond those options; which way a world rules is an edition or
+// world-owner pick, not yet a setting.
+func (d *Draft) duplicate() *duplicateChoice {
 	from := map[[2]string]string{}
-	for _, g := range grantsOf(d.race, d.background, rows) {
+	for _, g := range d.granted() {
 		k := [2]string{string(g.kind), g.id}
 		if _, had := from[k]; !had {
 			from[k] = g.source
@@ -226,14 +264,38 @@ func (d *Draft) checkNothingChosenTwice() error {
 		k := [2]string{string(c.kind), c.id}
 		name := proficiencyName(c.kind, c.id)
 		if source, had := from[k]; had {
-			return rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is already yours from %s; choose another", name, source)
+			return &duplicateChoice{owner: c.from,
+				err: rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is already yours from %s; choose another", name, source)}
 		}
 		if first, had := chosenBy[k]; had {
-			return rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is chosen twice (%s and %s); choose another", name, first, c.source)
+			return &duplicateChoice{owner: c.from,
+				err: rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is chosen twice (%s and %s); choose another", name, first, c.source)}
 		}
 		chosenBy[k] = c.source
 	}
 	return nil
+}
+
+// duplicateOwnedBy is the draft's duplicate when one of sources owns it
+// ([Draft.duplicate]), or nil.
+func (d *Draft) duplicateOwnedBy(sources ...shared.ChoiceSource) error {
+	if dup := d.duplicate(); dup != nil && slices.Contains(sources, dup.owner) {
+		return dup.err
+	}
+	return nil
+}
+
+// granted is what the draft's race, background and level-1 class and
+// subclass rows grant outright ([grantsOf]).
+func (d *Draft) granted() []granted {
+	var rows []namedGrants
+	if d.class != "" {
+		rows = append(rows, namedGrants{name: classes.Name(d.class), grants: levelRows.grants(d.class, 1)})
+	}
+	if d.subclass != "" {
+		rows = append(rows, namedGrants{name: classes.SubClassName(d.subclass), grants: levelRows.subclassGrants(d.subclass, 1)})
+	}
+	return grantsOf(d.race, d.background, rows)
 }
 
 // chosen is every skill, tool and language the draft's answers choose, each
@@ -261,7 +323,7 @@ func (d *Draft) chosen() []granted {
 		source := d.sourceName(choice.Source)
 		add := func(kind shared.ChoiceCategory, ids ...string) {
 			for _, id := range ids {
-				out = append(out, granted{kind: kind, id: id, source: source})
+				out = append(out, granted{kind: kind, id: id, source: source, from: choice.Source})
 			}
 		}
 		switch choice.Category {
@@ -306,4 +368,73 @@ func (d *Draft) sourceName(source shared.ChoiceSource) string {
 		return d.background.Name()
 	}
 	return string(source)
+}
+
+// ClassRequirements is what the draft's class asks at creation, as this
+// draft offers it ([offerHeld]): a skill, tool or language its race or
+// background already gives, or another of its answers already chose, is
+// left out, and the label says so ("Choose 4 skills (Stealth is already
+// yours)"). Asked before the background exists, it offers the class's
+// whole list; a background set later that gives a skill already picked
+// leaves the class incomplete in words ([Draft.duplicate]), never dropped
+// in silence. Nil when no class is set.
+func (d *Draft) ClassRequirements() *choices.Requirements {
+	if d.class == "" {
+		return nil
+	}
+	reqs := choices.GetClassRequirementsWithSubclass(d.class, 1, d.subclass)
+	if reqs != nil {
+		offerHeld(reqs, d.holdsBeside(shared.SourceClass, shared.SourceSubclass))
+	}
+	return reqs
+}
+
+// RaceRequirements is what the draft's race and subrace ask, as this draft
+// offers them: what its background or class already gives or chose is
+// left out ([Draft.ClassRequirements]). Nil when no race is set.
+func (d *Draft) RaceRequirements() []*choices.Requirements {
+	if d.race == "" {
+		return nil
+	}
+	out := choices.RaceRequirementsFor(d.race, d.subrace)
+	held := d.holdsBeside(shared.SourceRace, shared.SourceSubrace)
+	for _, reqs := range out {
+		if reqs != nil {
+			offerHeld(reqs, held)
+		}
+	}
+	return out
+}
+
+// BackgroundRequirements is what the draft's background asks, as this
+// draft offers it: what its race or class already gives or chose is left
+// out ([Draft.ClassRequirements]). Nil when no background is set.
+func (d *Draft) BackgroundRequirements() *choices.Requirements {
+	if d.background == "" {
+		return nil
+	}
+	reqs := choices.GetBackgroundRequirements(d.background)
+	if reqs != nil {
+		offerHeld(reqs, d.holdsBeside(shared.SourceBackground))
+	}
+	return reqs
+}
+
+// holdsBeside is what the draft has other than the answers of own: every
+// grant, and every other source's choices ([Draft.chosen]).
+func (d *Draft) holdsBeside(own ...shared.ChoiceSource) heldNow {
+	has := map[[2]string]bool{}
+	for _, g := range d.granted() {
+		has[[2]string{string(g.kind), g.id}] = true
+	}
+	for _, c := range d.chosen() {
+		if !slices.Contains(own, c.from) {
+			has[[2]string{string(c.kind), c.id}] = true
+		}
+	}
+	return heldNow{
+		skill:    func(s skills.Skill) bool { return has[[2]string{string(shared.ChoiceSkills), string(s)}] },
+		tool:     func(t string) bool { return has[[2]string{string(shared.ChoiceToolProficiency), t}] },
+		language: func(l languages.Language) bool { return has[[2]string{string(shared.ChoiceLanguages), string(l)}] },
+	}
 }
