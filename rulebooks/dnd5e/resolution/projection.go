@@ -121,8 +121,10 @@ type CharacterFacts struct {
 	MaxHitPoints     int
 	ProficiencyBonus int
 
-	// SpeedFeet is the walking speed the sheet derives from race.
-	SpeedFeet int
+	// Speed is the walking speed the sheet has now, with its breakdown: the
+	// race's speed, then what its statuses answer to the speed question
+	// ([Participants.speed]).
+	Speed status.SpeedRead
 }
 
 // ProjectCharacter folds one character's armour class outside any interaction:
@@ -213,6 +215,12 @@ func projectCharacterOn(
 	var unavailable []ActionRefusal
 	if foldErr == nil && factsErr == nil {
 		actions, unavailable, factsErr = wieldAll(cast, ch.GetID(), actions, slots)
+	}
+	if foldErr == nil && factsErr == nil {
+		var speed *status.SpeedRead
+		if speed, factsErr = cast.speed(ch.GetID()); factsErr == nil {
+			facts.Speed = *speed
+		}
 	}
 	if factsErr == nil && equipment != nil && equipment.MainHandDamage != "" {
 		equipment.MainHandDamage = wieldedDamageLine(actions, slots, unavailable)
@@ -357,7 +365,6 @@ func factsOf(ch *character.Character) (CharacterFacts, []combatActions.Definitio
 		HitPoints:        ch.GetHitPoints(),
 		MaxHitPoints:     ch.GetMaxHitPoints(),
 		ProficiencyBonus: ch.ProficiencyBonus(),
-		SpeedFeet:        ch.GetSpeed(),
 	}
 
 	slots := []character.InventorySlot{character.SlotMainHand}
