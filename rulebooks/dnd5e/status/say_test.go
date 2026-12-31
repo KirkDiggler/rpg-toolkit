@@ -99,11 +99,11 @@ func (s *statusSuite) TestSayUsesOnlyTheTablesLabels() {
 			allowed[strings.ReplaceAll(w.Label, "{value}", v.Label)] = true
 			valueLabel[string(w.Place)+" "+w.Word+"="+v.Word] = v.Label
 		}
-		for _, n := range []string{"1", "2", "-1", textExamples["words"], "kathys-blessing", "drunken-sway", "flames", "already feasted", "poisoned"} {
+		for _, n := range []string{"1", "2", "-1", textExamples["words"], "kathys-blessing", "drunken-sway", "flames", "already feasted", "poisoned", "Poisoned", "a status this names", "a status this asks about"} {
 			allowed[strings.ReplaceAll(w.Label, "{value}", n)] = true
 		}
 		// An object word fills one {word} per word it holds.
-		allowed[strings.NewReplacer("{status}", "coffee", "{turns}", "4").Replace(w.Label)] = true
+		allowed[strings.NewReplacer("{status}", "a status this names", "{turns}", "4").Replace(w.Label)] = true
 		allowed[strings.NewReplacer("{ability}", "charisma", "{dc}", "10 or half the damage, the higher", "{on}", "its holder takes damage", "{ends_on}", "a failure").Replace(w.Label)] = true
 	}
 	// occupants is said whole from its words' labels: when, then the
@@ -132,7 +132,7 @@ func (s *statusSuite) TestSayUsesOnlyTheTablesLabels() {
 				}
 				if name == "maintenance rule ends_after_given (rounds)" && part.Path == "maintenance[0]" {
 					// The alternate label stays private while this word is held back.
-					s.Equal("ends 4 rounds after its holder is given coffee", part.Text)
+					s.Equal("ends 4 rounds after its holder is given a status this names", part.Text)
 				} else {
 					for _, piece := range pieces {
 						s.True(allowed[piece], "%s: %q is not a label from Words", part.Path, piece)

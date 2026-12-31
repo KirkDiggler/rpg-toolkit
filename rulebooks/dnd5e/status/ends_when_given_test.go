@@ -21,6 +21,6 @@ const (
 func (s *statusSuite) TestEndsWhenGivenSaysItself() {
 	out, err := s.say("cursed", cursedDoc)
 	s.Require().NoError(err)
-	s.Equal("Cursed: cannot move by its own will. It ends when its holder is given kathys-blessing. A second giving is refused while it is held.", out.Sentence)
-	s.Equal(status.SaidPart{Path: "maintenance[0]", Text: "ends when its holder is given kathys-blessing"}, out.Parts[1])
+	s.Equal("Cursed: cannot move by its own will. It ends when its holder is given a status this names. A second giving is refused while it is held.", out.Sentence)
+	s.Equal(status.SaidPart{Path: "maintenance[0]", Text: "ends when its holder is given a status this names"}, out.Parts[1])
 }

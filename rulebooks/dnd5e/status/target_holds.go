@@ -130,6 +130,32 @@ func (g *Game) holdsWords(id string) FactWords {
 		"The target is under "+title, "The target is not under "+title)
 }
 
+// statusInWords is e's label with id, the status e's value names, said as g
+// has it, under [Game.holdsWords]' leak guard: a status g has that a
+// player is told of by its title as g has it (a world status's author's
+// name included); a quiet one ([Game.Quiet]) as something not shown; and
+// one g does not have (a world status, said with the rulebook's game
+// alone) by no name. A when asking [TargetHolds] says the quiet status as
+// "something about the target you are not shown", as its fact's words do.
+func (g *Game) statusInWords(e entry, id string) string {
+	asks := e.word == wordTargetHolds
+	switch {
+	case g.Quiet(id) && asks:
+		return "only when something about the target you are not shown is so"
+	case g.Quiet(id):
+		return strings.ReplaceAll(e.label, "{value}", "something you are not shown")
+	case !g.Has(id) && asks:
+		return strings.ReplaceAll(e.label, "{value}", "a status this asks about")
+	case !g.Has(id):
+		return strings.ReplaceAll(e.label, "{value}", "a status this names")
+	}
+	title, err := g.titleOf(id)
+	if err != nil || title == "" {
+		title = TitleOf(nil, id)
+	}
+	return strings.ReplaceAll(e.label, "{value}", title)
+}
+
 // factWordsOf is facet's words said with g: its entry in [factWords],
 // [Game.holdsWords] for one of [TargetHolds]'s, and otherwise one of the
 // status's own resources ([poolWords]).

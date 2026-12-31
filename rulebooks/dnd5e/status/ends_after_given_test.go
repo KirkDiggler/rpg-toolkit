@@ -15,7 +15,7 @@ import (
 
 const (
 	// drunkAfterCoffeeDoc is Drunk: disadvantage on saving throws; it ends at a
-	// rest, or 4 of its holder's turns after its holder is given coffee.
+	// rest, or 4 of its holder's turns after its holder is given a status this names.
 	drunkAfterCoffeeDoc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_after_given":{"status":"coffee","turns":4}}],"again":"refused"}`
 )
 
@@ -34,6 +34,6 @@ func (s *statusSuite) TestTheSelfNamingSentenceIsTheSameForBothWords() {
 func (s *statusSuite) TestEndsAfterGivenSaysItself() {
 	out, err := s.say("drunk", drunkAfterCoffeeDoc)
 	s.Require().NoError(err)
-	s.Equal("Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 of its holder's turns after its holder is given coffee. A second giving is refused while it is held.", out.Sentence)
-	s.Equal(status.SaidPart{Path: "maintenance[1]", Text: "ends 4 of its holder's turns after its holder is given coffee"}, out.Parts[2])
+	s.Equal("Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 of its holder's turns after its holder is given a status this names. A second giving is refused while it is held.", out.Sentence)
+	s.Equal(status.SaidPart{Path: "maintenance[1]", Text: "ends 4 of its holder's turns after its holder is given a status this names"}, out.Parts[2])
 }
