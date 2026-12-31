@@ -58,13 +58,11 @@ import (
 //     harms another creature without a rule for what "harms" means.
 
 // The named numbers the maker writes, beside the per-ability "<ability>_mod"
-// and per-class "<class>_level" numbers ([statusHolderNumbers]).
+// sheet numbers ([statusHolderNumbers]).
 const (
 	// statusNumberAbilityMod is the attack's own ability modifier as
 	// assembled.
 	statusNumberAbilityMod = "ability_mod"
-	// statusNumberLevel is a character's total level.
-	statusNumberLevel = "level"
 	// statusNumberDamage is [status.NumberDamage]: the blow's primary
 	// component on damage, one component on damaged, the blow's total on
 	// hurt and dropped_to_zero.
@@ -941,39 +939,30 @@ func statusArmored(facts generic.Facts, cast *Participants, holder string) {
 	facts[status.FacetArmored] = pick(worn != nil && worn.Category != armor.CategoryShield, status.Yes, status.No)
 }
 
-// statusHolderNumbers are holder's own numbers a status may read by name:
-// "<ability>_mod" for each of the six abilities ("con_mod"), from its sheet's
-// own modifier; for a character, "<class>_level" for each class it has levels
-// in ("barbarian_level") and "level", its total level. A monster has no class
-// levels and no level, and those numbers are left out: a status that reads
-// one fails to fill rather than reading zero. A holder with no sheet in the
-// cast has no numbers. A character whose class casts also has "save_dc",
-// its spell save DC now ([character.Character.SpellSaveDC]): Wrath of the
-// Storm reads it, so a real cleric needs nothing given. The map is the
-// caller's.
+// statusHolderNumbers are holder's own numbers a status may read by name,
+// as its own sheet says them ([status.SheetFacts].Numbers, the list
+// [status.Holdable] and [status.ReadSheet] read too: one list): its six
+// "<ability>_mod", "proficiency", and for a character "<class>_level" for
+// each class it has levels in and "level". A monster has no levels, and a
+// status that reads one fails to fill rather than reading zero. A holder
+// with no sheet in the cast has no numbers. A character whose class casts
+// also has "save_dc", its spell save DC now
+// ([character.Character.SpellSaveDC]), which no sheet question reads:
+// Wrath of the Storm, a reaction, reads it, so a real cleric needs nothing
+// given. The map is the caller's.
 func statusHolderNumbers(cast *Participants, holder string) map[string]int {
-	numbers := map[string]int{}
-	var sheet interface {
-		GetAbilityModifier(ability abilities.Ability) int
+	facts, creature := sheetFactsOf(cast, holder)
+	if !creature {
+		return map[string]int{}
 	}
-	var levels contributions.ClassLevels
+	numbers := maps.Clone(facts.Numbers)
+	if numbers == nil {
+		numbers = map[string]int{}
+	}
 	if c, ok := cast.Character(holder); ok {
-		sheet, levels = c, c.ClassLevels()
-		numbers[statusNumberLevel] = c.GetLevel()
 		if dc := c.SpellSaveDC(); dc > 0 {
 			numbers[statusNumberSaveDC] = dc
 		}
-	} else if m, ok := cast.Monster(holder); ok {
-		sheet = m
-	} else {
-		return numbers
-	}
-	for _, ability := range abilities.AllAbilities() {
-		numbers[string(ability)+"_mod"] = sheet.GetAbilityModifier(ability)
-	}
-	held, _ := levels.Get()
-	for _, level := range held {
-		numbers[string(level.Class)+"_level"] = level.Levels
 	}
 	return numbers
 }
