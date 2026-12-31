@@ -318,9 +318,9 @@ func readLimits(held Held, numbers map[string]int) (Limits, error) {
 
 // ReadSheet asks held the sheet's questions: [Can] for move, act, notice
 // and speak, [Appearance], [Sheet], [Initiative], [MaxHitPoints] and
-// [ArmorClass] and [Speed], each with no facts but FacetWhat on Can and
-// FacetArmored and FacetShield on ArmorClass and Speed, each left out when
-// [Unsaid]. Each answer's steps are filled from the
+// [ArmorClass] and [Speed], each with the facts [QuestionFacts] builds
+// from facts: FacetWhat alone on Can, FacetArmored and FacetShield on
+// ArmorClass and Speed, each left out when [Unsaid], and none on the rest. Each answer's steps are filled from the
 // facts' Numbers with the numbers its own status was given over them
 // ([FillFor]). It fails
 // on an answer that Depends (law 9: a sheet question has no facts to give,
@@ -347,13 +347,7 @@ func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
 	if c, by, ok := CompelledBy(answers); ok {
 		out.Compelled, out.CompelledBy = &c, by
 	}
-	acFacts := effects.Facts{}
-	for facet, said := range map[effects.Facet]Said{FacetArmored: facts.Armored, FacetShield: facts.Shield} {
-		if said != Unsaid {
-			acFacts[facet] = yesOrNo(said == SaysYes)
-		}
-	}
-	if answers, err = ask(effects.Event{Subject: ArmorClass, Facts: acFacts}); err != nil {
+	if answers, err = ask(effects.Event{Subject: ArmorClass, Facts: QuestionFacts(ArmorClass, facts)}); err != nil {
 		return SheetRead{}, err
 	}
 	var said []Do
@@ -365,7 +359,7 @@ func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
 	if out.ArmorClass, err = ArmorClassOf(facts.Sheet, said, facts.Numbers); err != nil {
 		return SheetRead{}, fmt.Errorf("status: armor class: %w", err)
 	}
-	if answers, err = ask(effects.Event{Subject: Speed, Facts: acFacts}); err != nil {
+	if answers, err = ask(effects.Event{Subject: Speed, Facts: QuestionFacts(Speed, facts)}); err != nil {
 		return SheetRead{}, err
 	}
 	var speedSaid []SpeedSaid

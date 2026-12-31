@@ -33,3 +33,17 @@ func (s *GiveStatusBrokenSuite) TestABrokenWorldStatusIsRefusedAsBroken() {
 		`world status "broken": status: not a status this engine can run: a status that changes nothing needs an end: write maintenance, what ends it`,
 		err.Error())
 }
+
+// Door: GiveStatus, a thing's giving. A thing gives to whoever uses it, so
+// a status whose speed reads a monk level and whether its holder wears
+// armor is refused where the thing is written, naming what it reads; one
+// every creature can hold is given.
+func (s *GiveStatusBrokenSuite) TestAThingGivesNoStatusOnlySomeCreaturesCanHold() {
+	_, err := GiveStatus(&GiveStatusInput{ID: "unarmored_movement", Statuses: status.RulebookGame()})
+	s.Require().ErrorIs(err, status.ErrCannotHold)
+	s.Contains(err.Error(), "`give.status` is \"unarmored_movement\", which not every creature can hold")
+	s.Contains(err.Error(), "armored")
+
+	_, err = GiveStatus(&GiveStatusInput{ID: "dodging", Statuses: status.RulebookGame()})
+	s.Require().NoError(err)
+}
