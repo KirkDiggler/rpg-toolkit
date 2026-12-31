@@ -33,8 +33,11 @@ const ExhaustionMaxLevel = 6
 // TestEndingByLinkTakesBackNoShareOfADeepenedCount, so Sickening
 // Radiance's "levels caused by this spell go away" is not yet sayable).
 //
-// A long rest lowers it by one, and a long rest at level 1 ends it,
-// rested. Another status's drain on its level (the shape Greater
+// Finishing a long rest ([LongRestFinished]) lowers it by one, and at
+// level 1 ends it, rested. The long rest passing ([LongRest]) leaves it:
+// a level that an ending on the rest gives (frenzied's, when its rage
+// ends) arrives first, and the finish takes one back (rpg-project#2048).
+// Another status's drain on its level (the shape Greater
 // Restoration takes) that empties it ends it Emptied. A short rest leaves
 // it.
 //
@@ -69,7 +72,7 @@ var rulebookExhaustion = Status{
 	EndsWhenEmpty: []string{ExhaustionLevel},
 	Ends: []effects.Ending{
 		{
-			Name: "rested", On: []effects.Subject{LongRest},
+			Name: "rested", On: []effects.Subject{LongRestFinished},
 			When: []effects.When{{ExhaustionLevel: {"1"}}}, Why: ReasonRested,
 		},
 	},
@@ -86,7 +89,7 @@ var rulebookExhaustion = Status{
 			Do:   []Do{Cannot{What: []effects.Value{CanMove}}},
 		},
 		{
-			Name: "rests", On: []effects.Subject{LongRest},
+			Name: "rests", On: []effects.Subject{LongRestFinished},
 			Change: pools.Change{Drain: map[string]pools.Amount{ExhaustionLevel: {N: 1}}},
 		},
 	},

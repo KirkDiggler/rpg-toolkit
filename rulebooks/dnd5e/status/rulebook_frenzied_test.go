@@ -171,26 +171,31 @@ func (s *FrenziedSuite) TestASecondFrenzysExhaustionDeepens() {
 	s.Equal(2, held[0].Resources[status.ExhaustionLevel].Have)
 }
 
-// Door: Held.Hear. What the rulebook owns of a long rest while frenzied:
-// the rest's own hearing drains exhaustion and ends raging, and frenzied is
-// still held after it; it ends only with its rage, when its link empties.
-// That the drain therefore comes before frenzied's new level is today's
-// order, which the rules do not give: waiting on rpg-project#2048 (the rest
-// begins, the rest is finished). The number through the real rest door is
-// resolution's (rpg-project#2016).
-func (s *FrenziedSuite) TestTheRestDrainsExhaustionInItsOwnHearingAndFrenziedWaitsForItsRage() {
-	held := append(s.held(), given(s.T(), s.game, "exhaustion", nil))
+// Door: Held.Hear, twice. What the rulebook owns of a long rest while
+// frenzied, at no exhaustion: the long rest passing ends raging and leaves
+// exhaustion alone, and frenzied is still held after it, ending only with
+// its rage when its link empties. Its level arrives then, and only the
+// finish takes one back. The order in which resolution hears the two and
+// carries the link's ending between them is resolution's (rpg-project#2048);
+// this test does not act it out, it shows each hearing's own part.
+func (s *FrenziedSuite) TestTheRestPassingEndsTheRageAndOnlyItsFinishTakesExhaustion() {
+	dos, after, gone := s.held().Hear(event(status.LongRest, nil))
 
-	dos, after, gone := held.Hear(event(status.LongRest, nil))
-
-	names := make([]string, 0, len(gone))
-	for _, g := range gone {
-		names = append(names, g.Status)
-	}
-	s.ElementsMatch([]string{"raging", "exhaustion"}, names, "the rest ends the rage and the last level")
+	s.Require().Len(gone, 1)
+	s.Equal("raging", gone[0].Status, "the long rest passing ends the rage")
 	s.Require().Len(after, 1)
 	s.Equal("frenzied", after[0].Name, "frenzied does not hear the rest: it waits for its link")
 	s.Empty(status.Of[status.Apply](dos), "no exhaustion is given in the rest's own hearing")
+
+	tired := status.Held{given(s.T(), s.game, "exhaustion", nil)}
+	_, passed, gone := tired.Hear(event(status.LongRest, nil))
+	s.Empty(gone, "the long rest passing takes no level")
+	s.Require().Len(passed, 1)
+
+	_, finished, gone := passed.Hear(event(status.LongRestFinished, nil))
+	s.Empty(finished)
+	s.Require().Len(gone, 1)
+	s.Equal(status.ReasonRested, gone[0].Why, "the finish takes the level frenzied gave")
 }
 
 // Door: Game.Give. frenzied's title and detail are exactly what

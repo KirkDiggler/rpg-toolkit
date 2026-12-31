@@ -129,10 +129,19 @@ any of raging's reasons); and however it ends it gives one level of
 exhaustion, unlinked, so a second deepens. Proven here at the rulebook's own
 doors; the chain through resolution's doors (the link fill, the grant carried,
 the exhaustion told, rage damage and Reckless on the bonus attack) is
-rpg-project#2016's. A long rest taken frenzied with no exhaustion ends at 1,
-not the rules' 0: the rest's own hearing drains exhaustion before frenzied's
-level arrives (rpg-project#2048, pinned by
-`TestTheRestDrainsExhaustionInItsOwnHearingAndFrenziedWaitsForItsRage`).
+rpg-project#2016's.
+
+**A long rest has two moments (rpg-project#2048).** `long_rest` is the rest
+passing: every rest ending is on it, and it gives nothing back.
+`long_rest_finished` is finishing it: exhaustion's drain and its `rested`
+ending are on it. So a level that a rest ending causes (frenzied's, when its
+rage ends) arrives before the finish takes one, and a long rest taken frenzied
+with no exhaustion ends at 0
+(`TestTheRestPassingEndsTheRageAndOnlyItsFinishTakesExhaustion`). Hearing the
+two in that order, with what the first caused carried between them, is
+resolution's `LongRest`. Until resolution hears the finish, a build that pins
+this rulebook drains no exhaustion on a long rest. A short rest is one moment,
+unchanged.
 
 **A fighting style chosen at a level (rpg-project#1966).** A level whose
 requirement row asks for a fighting style is answered with a
@@ -1206,8 +1215,8 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
 - **Exhaustion applies levels 1, 3 and 5 only** (`status/rulebook_exhaustion.go`,
   the 2014 rule). One status carries its level (1–6) in its own pool, with
   `Again: deepen`: a second giving through the leaf (`Held.Take`) raises the
-  held level by one up to 6, and `RefusesGiving` does not refuse it. A long rest
-  takes one off and ends it at level 1. Level 1 gives disadvantage on ability
+  held level by one up to 6, and `RefusesGiving` does not refuse it. Finishing a
+  long rest (`long_rest_finished`) takes one off and ends it at level 1. Level 1 gives disadvantage on ability
   checks, level 3 disadvantage on attack rolls and saving throws, and level 5
   "cannot move". Not applied, because nothing in the vocabulary can say them
   yet: level 2's speed halved (no status answers `Speed`, and a turn seeds base
