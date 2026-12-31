@@ -33,6 +33,7 @@ Slice [rpg-project#2012](https://github.com/KirkDiggler/rpg-project/issues/2012)
 - The seed and the refresh, settled by tests: the next turn's `StartTurn` empties an unspent grant, and a `RefreshForTurn` with the same turn number keeps it.
 - Taking a granting status grants nothing (`Held.Take` fires no Grant). The first grant comes at the holder's next `TurnStart`. That a turn start's hearing runs after its seed is resolution's boundary (#2013 R1), not proved here.
 - The old-path bridge (`toToolkitActionEconomy`) does not copy the new key, and the reverse writes only what is above zero and never deletes it. So an old-path ability neither sees nor drops a grant. Nothing on that path spends one, so it is left alone.
+- rpg-toolkit#3198 (`SpendProfile.Differs`) landed on main while this was in review, reading the capacity words map this branch moved. On merging it, `Differs` reads `capacity.Nouns`, the same pair `capacity.Words` counts with. `TestEveryCapacityReadsInItsWordsInADiffer` pins that the bonus melee attack and every capacity read in words in a price's Grants, never as a quoted key. Dropping the new capacity's words fails it.
 - A throwaway re-pin of `resolution` to this branch vets clean. `session`'s vet fails inside its own pinned `resolution` v0.116.1 (`status.SplitCost` returns three values on main since before this branch). That is not this change.
 - Mutants, each tried and restored, all killed:
   - drop `BonusMeleeAttack` from `IsActionBanked`;

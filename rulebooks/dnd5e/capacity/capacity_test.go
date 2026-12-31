@@ -57,3 +57,10 @@ func (s *CapacitySuite) TestEveryCapacityHasWords() {
 		s.NotEmpty(capacity.Words(key, 1), key)
 	}
 }
+
+// Nouns is the pair Words counts with, and nothing for no capacity.
+func (s *CapacitySuite) TestNouns() {
+	s.Equal([2]string{"bonus melee attack", "bonus melee attacks"}, capacity.Nouns(capacity.BonusMeleeAttack))
+	s.Equal([2]string{"foot of movement", "feet of movement"}, capacity.Nouns(capacity.Movement))
+	s.Equal([2]string{}, capacity.Nouns("superiority_die"))
+}

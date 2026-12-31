@@ -120,6 +120,14 @@ func IsActionBanked(t Type) bool {
 	}
 }
 
+// Nouns is t's singular and plural ("attack", "attacks"; movement in feet,
+// "foot of movement"), for a caller that says its own count, zero included
+// ([combat.SpendProfile.Differs]). Both are empty for a t that is not a
+// capacity.
+func Nouns(t Type) [2]string {
+	return words[t]
+}
+
 // Words is n of t as a person reads it: "1 attack", "2 off-hand attacks",
 // "30 feet of movement". It is empty for n of zero or less, and for a t
 // that is not a capacity.

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
 )
 
 // Differs says how other differs from p as a price, in words a person reads,
@@ -143,7 +144,7 @@ func slotRank(key string) int {
 
 // capacityEntry is n of a capacity: "1 attack", "30 feet of movement".
 func capacityEntry(key string, n int) string {
-	return countedEntry(key, n, capacityWords[CapacityType(key)])
+	return countedEntry(key, n, capacity.Nouns(CapacityType(key)))
 }
 
 // capacityRank is a capacity's place in [CapacityTypes]; another key reads
