@@ -24,6 +24,9 @@ Slice [rpg-project#2060](https://github.com/KirkDiggler/rpg-project/issues/2060)
 
 ## Found
 
+- **The review's blocker, fixed at its cause in the rulebook.** The first swing of every Attack action said `spends: none`, because the merged price netted the strike's attack away. rpg-toolkit#3285 fixed that in the rulebook (rulebook v0.339.32), and this branch is re-pinned to it.
+  - Through the real doors, the monk's first swing (priced by `CostOfSwing`, paid at the cost door) now deals 2 + 3 + 10 from `swing_edge`. On v0.339.29 the same test dealt 6, `spendless`'s 2 + 3 + 1.
+  - The resolution reader did not change ([flurry_strike_test.go](../../flurry_strike_test.go)).
 - **The attack preview (`InformAttack`) carries no definition, only a profile.** So `spends` is unknown there, and a status that asks it shows as "depends". Saying it would need the definition on the input. That is not built ([inform.go](../../inform.go)).
 - **A sheet loaded without the game drops its turn's bank when it holds a world status.** `character.Load` reads a world status it does not know, and the sheet's `CapacityLeft` then reads 0. My first test held the world status on the sheet it priced rows from, and the row list was empty. The tests now hold world statuses only on the sheet handed to Resolve. Not chased further; it is the character module's ([flurry_strike_test.go](../../flurry_strike_test.go)).
 - **Mutants: 14/14 killed.**

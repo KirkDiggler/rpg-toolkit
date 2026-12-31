@@ -31,12 +31,14 @@ import (
 // flurrySites are a world's statuses that answer the spends fact:
 // flurry_edge adds 1 to the damage of a flurry strike, and only of one, so
 // the damage says whether the strike said it was one; spendless adds 1 to
-// the damage of an attack that spends no banked capacity; flurry_aim adds 1
+// the damage of an attack that spends no banked capacity; swing_edge adds
+// 10 to the damage of the Attack action's own swing; flurry_aim adds 1
 // to a flurry strike's attack roll; bonus_ward makes its holder immune to
 // the damage of a Martial Arts bonus attack, and asks again when hurt.
 const flurrySites = `{
   "flurry_edge": {"again": "replace", "effects": [{"on": ["damage"], "when": [{"spends": ["flurry_strike"]}], "do": [{"kind": "bonus", "amount": 1}]}]},
   "spendless": {"again": "replace", "effects": [{"on": ["damage"], "when": [{"spends": ["none"]}], "do": [{"kind": "bonus", "amount": 1}]}]},
+  "swing_edge": {"again": "replace", "effects": [{"on": ["damage"], "when": [{"spends": ["attack"]}], "do": [{"kind": "bonus", "amount": 10}]}]},
   "flurry_aim": {"again": "replace", "effects": [{"on": ["attack"], "when": [{"spends": ["flurry_strike"]}], "do": [{"kind": "bonus", "amount": 1}]}]},
   "bonus_ward": {"again": "replace", "effects": [
     {"on": ["damaged"], "when": [{"spends": ["martial_arts_bonus_attack"]}], "do": [{"kind": "immunity"}]},
@@ -329,4 +331,29 @@ func (s *MartialArtsDieTestSuite) TestEveryEventOfTheStrikeSaysWhatItSpends() {
 		s.Require().True(outcome.Hit, "%s", c.capacity)
 		s.Equal(c.damage, outcome.Damage, "%s", c.capacity)
 	}
+}
+
+// Catches the Attack action's first swing saying it spends nothing
+// (rpg-toolkit#3280's review; fixed in the rulebook, rpg-toolkit#3285): the
+// monk's first swing of the turn, priced as session prices it (the Attack
+// action and the strike as one, [character.CostOfSwing]) and paid at the
+// cost door, says it spends an attack, so swing_edge answers it and
+// spendless does not; the turn then holds the Martial Arts bonus attack and
+// no attack left, as the action banked.
+func (s *MartialArtsDieTestSuite) TestTheFirstSwingOfTheAttackActionSaysItSpendsAnAttack() {
+	game := s.flurryGame()
+	record := s.onTurn(s.monkAt(2), nil)
+	sheet, err := character.Load(s.ctx, record)
+	s.Require().NoError(err)
+	price, err := character.CostOfSwing(sheet)
+	s.Require().NoError(err)
+	swing, err := character.AssembleAttack(sheet, &character.AssembleAttackInput{Slot: character.SlotMainHand, Cost: price})
+	s.Require().NoError(err)
+	s.Require().Equal(1, price.Slots["action"], "precondition: the first swing takes the Attack action")
+
+	damage, after := s.paidStrike(game, record, swing, status.Data{ID: "swing_edge"}, status.Data{ID: "spendless"})
+	s.Equal(2+3+10, damage, "the first swing spends an attack, not none")
+	s.Equal(0, bankedOf(after, capacity.Attack), "its one attack spent")
+	s.Equal(1, bankedOf(after, capacity.MartialArtsBonusAttack), "the Martial Arts bonus attack banked")
+	s.Equal(1, bankedOf(after, capacity.AttackActionTaken), "and the Attack action recorded")
 }
