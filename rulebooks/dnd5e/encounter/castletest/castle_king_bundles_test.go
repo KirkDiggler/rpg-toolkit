@@ -51,6 +51,13 @@ type verdict struct {
 
 // TestMadKingGateGuardsTreeIsInTheRecord: the pursuit route's three phases,
 // read back from the record as the Debug panel reads them.
+//
+// MOVED BY RULING (rpg-project#2066, Kirk: "author would choose how long
+// until the machine gives up but yeah combat is over when they go back to
+// their patrol"): the third phase was "home, through the base and the
+// patrol" of his `time` table, walked on fight turns. The give-up now ends the
+// fight, and home is his `post` table on the world clock: its `enemy: none`
+// row, toward the crossing.
 func TestMadKingGateGuardsTreeIsInTheRecord(t *testing.T) {
 	t.Parallel()
 	s := openThePursuit(t, pursuitStart)
@@ -64,8 +71,11 @@ func TestMadKingGateGuardsTreeIsInTheRecord(t *testing.T) {
 	s.runLeg(route.Path[:run])
 	s.endTurn() // to the corner: the pursuer's first row
 	s.runLeg(route.Path[run:])
-	s.endTurn() // six on: the pursuer's search
-	s.endTurn() // home: the patrol
+	s.endTurn() // six on: the pursuer's search, and the give-up
+	s.endTurn() // the round after: the fight is over
+	require.Equal(t, encounter.ClockWorld, clockKind(t, s.enc, kingGate1), "precondition: the hunt given up ended the fight")
+	_, err = s.enc.Wait(&encounter.WaitInput{Member: hero}) // home: the post
+	require.NoError(t, err)
 
 	// The table is told to nobody (rpg-project#933): the record holds it, as
 	// the Debug panel reads it.
@@ -135,7 +145,29 @@ func TestMadKingGateGuardsTreeIsInTheRecord(t *testing.T) {
 	// cells, walked by the row that asks what a move buys.
 	require.Contains(t, paths, []int{2, 0, 1}, "to the corner, through the base and the dasher's walk")
 	require.Contains(t, paths, []int{2, 1, 1}, "the search, through the base and the pursuer")
-	require.Contains(t, paths, []int{2, 3, 0}, "home, through the base and the patrol")
+	require.NotContains(t, paths, []int{2, 3, 0}, "no patrol on fight turns: the fight ended first")
+
+	var postTables, postAnswers []pathBeat
+	for _, entry := range story {
+		var b pathBeat
+		require.NoError(t, json.Unmarshal(entry.Payload, &b))
+		if b.Creature != string(kingGate1) || b.Key != "behavior/6:policy/post" {
+			continue
+		}
+		switch b.Beat {
+		case encounter.BeatTable:
+			postTables = append(postTables, b)
+		case encounter.BeatAnswered:
+			postAnswers = append(postAnswers, b)
+		}
+	}
+	require.Len(t, postTables, 1, "his post table is described once")
+	var postRows []treeRow
+	require.NoError(t, json.Unmarshal(postTables[0].Rows, &postRows))
+	require.NotEmpty(t, postAnswers, "home: the world clock asks his post table")
+	home := postAnswers[0].Path
+	require.Len(t, home, 1, "a word row, not a group")
+	require.Equal(t, "toward", postRows[home[0]].Word, "home, toward the crossing: the post's `enemy: none` row")
 
 	for _, a := range answers {
 		if len(a.Path) < 2 {

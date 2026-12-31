@@ -23,6 +23,12 @@ const (
 	// DissolveByStance is a fight whose sides stopped being sides: the
 	// stance between their factions turned (rpg-project#375, R1).
 	DissolveByStance DissolveKind = "stance"
+
+	// DissolveByUnseen is a fight whose hunt is given up: every member has
+	// ended a turn since anyone in it last saw an opponent, or a driven
+	// member last held a place for one (Known or Lost), and no blow landed on
+	// or by any of them (rpg-project#2066).
+	DissolveByUnseen DissolveKind = "unseen"
 )
 
 // DissolveCause is why a fight ended: a closed set, sealed the way
@@ -116,6 +122,24 @@ type byStance struct{}
 
 func (byStance) Kind() DissolveKind { return DissolveByStance }
 func (byStance) isDissolveCause()   {}
+
+// ByUnseen is a fight whose hunt is given up (rpg-project#2066, Kirk:
+// "combat is over when they go back to their patrol"): every member has
+// ended a turn since anyone in it last saw an opponent, or a driven member
+// last held a place for one — remembered (Known) or searched for (Lost), the
+// pursuit rows' read (rpg-project#668 R3) — and no blow landed on or by any of
+// them. A player's memory is read only in a fight with no driven member.
+// unseen.go holds the rule.
+//
+// Unreachable from outside this package, for ByDefeat's reason: a hunt given
+// up is something the composition NOTICES at a turn's end
+// ([Encounter.huntAtTurnEnd]), never something a caller declares.
+func ByUnseen() DissolveCause { return byUnseen{} }
+
+type byUnseen struct{}
+
+func (byUnseen) Kind() DissolveKind { return DissolveByUnseen }
+func (byUnseen) isDissolveCause()   {}
 
 // DissolveInput names a member of the fight being ended. The bubble is
 // reached through a member — never addressed by name — which R6 makes a

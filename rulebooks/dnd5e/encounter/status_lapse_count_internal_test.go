@@ -146,9 +146,10 @@ func TestScaleStatusLapseAnnouncesImmediatelyWhenNoneRemain(t *testing.T) {
 }
 
 func TestScaleStatusLapseTwiceDuringAFight(t *testing.T) {
-	enc, rec := lapseScene(t)
+	enc, rec := lapseSceneInTheDark(t)
 	_, err := enc.form(&FormInput{Order: []MemberID{"alice", "bob", "goblin"}})
 	require.NoError(t, err)
+	lightUp(t, enc, "alice", "bob", "goblin")
 	arm(t, enc, "bob", countedApplication, 8)
 	before := enc.WorldView()
 	for _, want := range []uint64{4, 2} {

@@ -335,9 +335,10 @@ func (s *CombatEndTestSuite) TestEveryPathThatEndsAFightAnnouncesIt() {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	s.Equal([]string{"Dissolve", "leaveAnyClock", "noticeDown", "settleStances", "transfer"}, names,
-		"a sixth way to end a fight needs a sixth test; these five are covered by "+
+	s.Equal([]string{"Dissolve", "closeTurnBoundary", "leaveAnyClock", "noticeDown", "settleStances", "transfer"}, names,
+		"a seventh way to end a fight needs a seventh test; these six are covered by "+
 			"TestADecidedEndingReachesEveryMemberOfTheFight, TestAnEndingNobodyAskedForIsAnnouncedToo, "+
+			"TestTheEndingAnnouncesNoTurnNobodyTakes (unseen_internal_test.go: the hunt given up), "+
 			"HoldOutSuite.TestTheLetterCarriedToTheChiefMidFightTurnsTheCamp (holdout_test.go), and "+
 			"DrainedFightSuite.TestAnExitThatEmptiesAFightEndsIt and TestATransferThatEmptiesAFightEndsIt "+
 			"(drained_fight_test.go): a fight with no members has ended")

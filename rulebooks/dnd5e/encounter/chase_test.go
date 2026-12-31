@@ -271,6 +271,11 @@ func TestVaultChase(t *testing.T) {
 		// on the round beat 4 raised, because a turn's worth of doing is asked
 		// for until it passes.
 		"answered",
+		// beat 5: the goblin, through the gate, has her in sight again — her
+		// ghost regained — and that is contact, as first contact is: the
+		// chase is a fight again (rpg-project#2066, Kirk: "seeing an enemy
+		// can start a fight").
+		"bubble-formed",
 		"moved", // beat 5: alice reaches sanctuary
 		// beat 5: and the close is narrated. A ReachedPosition ending used to
 		// set the outcome and tell nobody — the host learned from the verb's
