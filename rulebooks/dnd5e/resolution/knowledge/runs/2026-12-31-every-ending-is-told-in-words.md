@@ -2,7 +2,7 @@
 
 Slice [rpg-project#2059](https://github.com/KirkDiggler/rpg-project/issues/2059) of story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949), resolution's half.
 
-- The rulebook half is [rpg-toolkit#3235](https://github.com/KirkDiggler/rpg-toolkit/pull/3235) and [rpg-toolkit#3237](https://github.com/KirkDiggler/rpg-toolkit/pull/3237). It is pinned at #3237's pushed commit until it merges and CI mints its tag.
+- The rulebook half is [rpg-toolkit#3235](https://github.com/KirkDiggler/rpg-toolkit/pull/3235) and [rpg-toolkit#3237](https://github.com/KirkDiggler/rpg-toolkit/pull/3237). It is pinned at its tag, `rulebooks/dnd5e` v0.339.4, which also carries the capacity table, the monk's Open Hand row, the rule that a subclass with no row is not offered, and Flurry of Blows's rulebook half. At that rulebook the full suite is green with no fixture besides the monk's needing a change: only two tests advance a character, the berserker (which answers its subclass) and the monk.
 - The encounter half is [rpg-toolkit#3232](https://github.com/KirkDiggler/rpg-toolkit/pull/3232) (`encounter` v0.349.4).
 - Module `rulebooks/dnd5e/resolution` only.
 
