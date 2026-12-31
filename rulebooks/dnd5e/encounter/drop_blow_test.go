@@ -36,7 +36,7 @@ const (
 type dropScene struct {
 	extra         []encounter.MemberInput
 	participation encounter.Participation
-	aliceReach    int
+	aliceReach    int // 0 is darkvision; below 0 is blind
 	// neutral seats the goblin side as a faction neutral to the party.
 	neutral bool
 	// goblin names the struck goblin; empty is dbGoblin.
@@ -62,8 +62,11 @@ func (s *DropBlowSuite) open(sc dropScene, log *boundaryLog) *encounter.Encounte
 		participation = everyoneStanding{}
 	}
 	reach := sc.aliceReach
-	if reach == 0 {
+	switch {
+	case reach == 0:
 		reach = darkvision
+	case reach < 0:
+		reach = 0
 	}
 	field := tombField()
 	if sc.neutral {
@@ -308,6 +311,30 @@ func (s *DropBlowSuite) TestATurningBlowFormsItsFightOnce() {
 		return standing.calls - before
 	}
 	s.Equal(asked(false), asked(true))
+}
+
+// A BLIND SWING AT A NEUTRAL CREATURE THAT SEES THE SWINGER (the review of
+// rpg-toolkit#3265, probe). Alice sees nothing; the neutral goblin beside
+// her sees her and has no quarrel. Her blow turns the pair, the goblin sees
+// an enemy, and the fight forms. Surprise is read from current view, as for
+// every formation, and alice's view holds nobody, so the start marks the
+// SWINGER surprised and not the goblin she struck. This pins what is true,
+// not what is right: whether a creature who chose to attack can be caught
+// by the fight its own blow started is a call (a blow-aware verdict would
+// exempt the attacker). Session cannot reach this today, because its Attack
+// needs sight of the target.
+func (s *DropBlowSuite) TestABlindSwingAtANeutralCreatureThatSeesHerMarksHerSurprised() {
+	log := &boundaryLog{}
+	enc := s.open(dropScene{neutral: true, aliceReach: -1}, log)
+	out, err := enc.Step(&encounter.StepInput{Member: alice, To: tombAt(tombChamberOrigin, 5, tombDoorRow)})
+	s.Require().NoError(err)
+	s.Require().Nil(out.Formed, "precondition: a neutral pair forms nothing")
+	s.Require().False(s.sees(enc, alice, dbGoblin), "precondition: she sees nothing")
+	s.Require().True(s.sees(enc, dbGoblin, alice), "precondition: it sees her")
+
+	s.blow(enc, encounter.OutcomeStruck, dbGoblin)
+
+	s.Equal(map[encounter.MemberID]bool{alice: true, dbGoblin: false}, startsOf(s.T(), log))
 }
 
 // startsOf is each combat-started boundary's Surprised, by subject; a
