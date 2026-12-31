@@ -128,11 +128,12 @@ func (s *PlacesTestSuite) run(machine Machine, roller dice.Roller, world encount
 }
 
 // party is the hero holding hero, the ally holding ally, and the cleric
-// holding a marker beside cleric, so the call is on the statuses path.
+// holding a marker beside cleric, so the call is on the statuses path;
+// each is a [caster], since each casts Fog Cloud in some scene.
 func (s *PlacesTestSuite) party(hero, ally, cleric []status.Data) []Participant {
 	return []Participant{
-		s.member(heroID, hero...), s.member(allyID, ally...),
-		s.member(courierClericID, append([]status.Data{{ID: "marker"}}, cleric...)...),
+		caster(s.member(heroID, hero...)), caster(s.member(allyID, ally...)),
+		caster(s.member(courierClericID, append([]status.Data{{ID: "marker"}}, cleric...)...)),
 	}
 }
 

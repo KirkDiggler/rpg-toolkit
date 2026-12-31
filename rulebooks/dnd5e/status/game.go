@@ -864,7 +864,7 @@ func numbersRead(d Do) []string {
 	case SeesThrough:
 		names = []string{d.FeetFrom}
 	case Use:
-		names = []string{steps(d.DiceBy)}
+		names = []string{steps(d.DiceBy), steps(d.DiceAtLeastBy)}
 	}
 	return slices.DeleteFunc(names, func(n string) bool { return n == "" })
 }
@@ -1035,7 +1035,7 @@ func withKeys(text []byte) (map[string]bool, error) {
 			for _, key := range numberKeys {
 				name(do[key])
 			}
-			for _, key := range []string{"by", "dice_by"} {
+			for _, key := range []string{"by", "dice_by", "dice_at_least_by"} {
 				if steps, ok := do[key].(map[string]any); ok {
 					name(steps["number"])
 				}

@@ -95,7 +95,7 @@ func (s *CastStatusTestSuite) party(out *Output) []Participant {
 	if out != nil {
 		hero, ally, cleric = s.keep(out, heroID, nil), s.keep(out, allyID, nil), s.keep(out, courierClericID, cleric)
 	}
-	return []Participant{s.scenes.member(heroID, hero...), s.scenes.member(allyID, ally...), s.scenes.member(courierClericID, cleric...)}
+	return []Participant{s.scenes.member(heroID, hero...), s.scenes.member(allyID, ally...), caster(s.scenes.member(courierClericID, cleric...))}
 }
 
 // keep is what out wrote back for id, or before when it wrote nothing.
@@ -475,7 +475,7 @@ func (s *CastStatusTestSuite) TestAResumedCastsChooserAnswersTheOffersAfterTheAn
 		return []Participant{
 			s.scenes.member(heroID, status.Data{ID: "resistance"}),
 			s.scenes.member(allyID, status.Data{ID: "resistance"}),
-			s.scenes.member(courierClericID, status.Data{ID: "marker"}),
+			caster(s.scenes.member(courierClericID, status.Data{ID: "marker"})),
 		}
 	}
 	machine, err := NewAction(&ActionInput{ApplicationID: "bane-1", Definition: *d, AttackerID: courierClericID,

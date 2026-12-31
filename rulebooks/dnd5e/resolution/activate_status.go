@@ -69,17 +69,26 @@ func (m *activationMachine) statusStart(cast *Participants) (Step, error) {
 		}
 	}
 	if giving, gives := abilityStatus(actor, m.ability); gives {
-		if err := activationReadsParts(m.ability, giving); err != nil {
-			return nil, err
-		}
-		if err := m.linkFor(cast, giving); err != nil {
-			return nil, err
-		}
-		if err := m.refusedToOther(cast, giving); err != nil {
+		if err := m.givingFirst(cast, giving); err != nil {
 			return nil, err
 		}
 	}
 	return m.statusStep(actor), nil
+}
+
+// givingFirst is every check a giving needs before the ability's price:
+// its parts read ([activationReadsParts]), its link ([activationMachine.linkFor])
+// and a second giving to another refused ([activationMachine.refusedToOther]).
+//
+// Errors: theirs.
+func (m *activationMachine) givingFirst(cast *Participants, giving combatActions.EffectProfile) error {
+	if err := activationReadsParts(m.ability, giving); err != nil {
+		return err
+	}
+	if err := m.linkFor(cast, giving); err != nil {
+		return err
+	}
+	return m.refusedToOther(cast, giving)
 }
 
 // refusedToOther refuses, before the ability's price, an activation that

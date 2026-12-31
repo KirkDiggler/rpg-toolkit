@@ -31,6 +31,8 @@ This run is slice [rpg-project#2056](https://github.com/KirkDiggler/rpg-project/
 - **Also missing for the technique:** a ki save DC number (8 + proficiency + Wisdom), and a "cannot take reactions" answer, since `Cannot.What` has no react. A push is a `Move` away from the giver, prone is `Apply`, and the save is `AskSave`. Those already exist. ([rpg-project#2056](https://github.com/KirkDiggler/rpg-project/issues/2056))
 - **The empty-level-3 test moved to the warlock.** `TestALevelThatGrantsNothingIsStillALevel` searched for a class with nothing at level 3, and found monk 3. The monk now asks for a tradition, so the warlock is the candidate. ([rpg-project#2056](https://github.com/KirkDiggler/rpg-project/issues/2056))
 
+- **Main moved under this branch.** The martial arts die ([rpg-toolkit#3219](https://github.com/KirkDiggler/rpg-toolkit/pull/3219)) merged with a test that advanced a monk to 3 with no choice. Its `monkAt` now takes the Open Hand when level 3 asks for a tradition. ([rpg-project#2056](https://github.com/KirkDiggler/rpg-project/issues/2056))
+
 ## Mistaken
 
 - I first wrote a `monkAtTwo` helper. One already existed in `advance_test.go`, and the compiler caught the duplicate. The test file now builds on it. ([rpg-project#2056](https://github.com/KirkDiggler/rpg-project/issues/2056))
