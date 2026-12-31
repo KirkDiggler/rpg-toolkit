@@ -90,10 +90,8 @@ func (s *CourierGrantTestSuite) TestTheGrantSurvivesTheFirstPaidActionOfTheTurn(
 	s.Require().NoError(err)
 	sheet := sheetOf(out, heroID)
 
-	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnEnded, allyID)}})
-	s.Require().NoError(err)
 	paid, err := Resolve(s.ctx, &Input{
-		World: s.world(), Participants: []Participant{hero(sheet)}, Machine: machine, Game: s.game,
+		World: s.world(), Participants: []Participant{hero(sheet)}, Machine: actedBy{&captureMachine{}, heroID}, Game: s.game,
 		Capabilities: courierCapabilities(),
 		Cost:         &Cost{PayerID: heroID, Profile: oneAction(), Turn: &Turn{Number: 1, Speed: 30}},
 	})

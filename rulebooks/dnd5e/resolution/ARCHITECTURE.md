@@ -486,12 +486,20 @@ a free description still runs with none (`TestAFreeDescriptionRunsWithNoCost`).
 Every session door that runs a described machine sends the description's cost,
 and this is what holds a host to it.
 
-A machine built for one user from a description (a cast, a gift, an effect,
-and so a thing's activation and a reaction's effect) is paid by that user. One
-check holds them all (`Input.validateDescribedPayer`, over the machines that
-answer `describedUser`), in preflight, as `ErrBadAction`
-(`TestTheOneWhoUsesADescriptionPaysForIt`,
-`TestADescribedAbilityPaidByAnotherIsRefused`).
+Who pays is who acts. One check holds every machine that charges
+(`Input.validatePayer`, over the machines that answer `actingMachine`): a
+cast, a gift, an effect (and so a thing's activation and a reaction's
+effect), an activation, a strike (an opportunity attack's attacker is the one
+who reacts) and a sequence. Paid by another, each is refused in preflight as
+`ErrBadAction`, naming both (`TestTheOneWhoUsesADescriptionPaysForIt`,
+`TestTheOneWhoActsPaysForEveryMachineThatCharges`,
+`TestAMultiattackIsPaidByTheOneWhoMakesIt`,
+`TestADescribedAbilityPaidByAnotherIsRefused`). A machine that names no one
+who acts takes no payment, and a cost sent with one is refused the same way:
+a boundary, a save, a contest, a giving, an obeying, a place closing, a
+resumed machine (paid at its resume from `Pause.Cost`), a movement step (no
+declared action) and standing up (no caller prices it). `ErrNoPayer` is
+unchanged: it refuses a payer (now the actor) the cast cannot charge.
 
 A scene that runs a priced description to test something else pays its price
 through one fixture, `paidHonestly` (`honest_cost_test.go`): its actor pays the
