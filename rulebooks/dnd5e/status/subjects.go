@@ -309,6 +309,12 @@ const (
 	FacetTargetMarked effects.Facet = "target_marked"
 	// FacetTargetHurt is Yes when the target is below its hit point maximum.
 	FacetTargetHurt effects.Facet = "target_hurt"
+	// FacetTargetSurprised is Yes when the target holds surprised: a fight
+	// surprised it and its first turn in it has not ended (rpg-project#2066).
+	FacetTargetSurprised effects.Facet = "target_surprised"
+	// FacetTargetYetToAct is Yes when the target holds yet_to_act: its first
+	// turn in the fight has not started (rpg-project#2069).
+	FacetTargetYetToAct effects.Facet = "target_yet_to_act"
 	// FacetSpell names the spell being cast.
 	FacetSpell effects.Facet = "spell"
 
@@ -568,7 +574,7 @@ var (
 		Hurt, DeclaresAttack, Sight, Entered, Left, OccupantTurnStart, OccupantRound)
 	facets = wordSet(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType,
 		FacetWeapon, FacetMode, FacetEnemyBesideTarget, FacetAllyBesideTarget, FacetArmored, FacetSeen,
-		FacetTargetMarked, FacetTargetHurt, FacetSpell, FacetSave, FacetRoll, FacetChoice, FacetFor,
+		FacetTargetMarked, FacetTargetHurt, FacetTargetSurprised, FacetTargetYetToAct, FacetSpell, FacetSave, FacetRoll, FacetChoice, FacetFor,
 		FacetStatus, FacetGiver, FacetWhose, FacetLink, FacetLeft, effects.Reason,
 		FacetCritical, FacetOpportunity, FacetOffHand, FacetSpends, FacetUnarmed, FacetWeaponKind, FacetMonkWeapon,
 		FacetItem, FacetSlot, FacetShield, FacetWithin5ft, FacetWithin30ft, FacetHalved, FacetTarget, FacetAttacker, FacetBy,

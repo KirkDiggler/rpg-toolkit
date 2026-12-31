@@ -43,6 +43,8 @@ var (
 	statusFightingStyleTwoWeaponFighting   = statusRef("fighting_style_two_weapon_fighting")
 	statusDodging                          = statusRef("dodging")
 	statusDisengaging                      = statusRef("disengaging")
+	statusSurprised                        = statusRef("surprised")
+	statusYetToAct                         = statusRef("yet_to_act")
 	statusHidden                           = statusRef("hidden")
 	statusHelped                           = statusRef("helped")
 	statusInspired                         = statusRef("inspired")
@@ -142,6 +144,14 @@ func (n statusesNS) Dodging() *core.Ref { return statusDodging }
 
 // Disengaging is the ref of the disengaging status: the Disengage action, to the end of the holder's turn.
 func (n statusesNS) Disengaging() *core.Ref { return statusDisengaging }
+
+// Surprised is the ref of the surprised status: a creature a fight surprised,
+// which cannot move or act until its first turn in it ends.
+func (n statusesNS) Surprised() *core.Ref { return statusSurprised }
+
+// YetToAct is the ref of the yet_to_act status: a creature in a fight whose
+// first turn in it has not started.
+func (n statusesNS) YetToAct() *core.Ref { return statusYetToAct }
 
 // Hidden is the ref of the hidden status: a successful Hide.
 func (n statusesNS) Hidden() *core.Ref { return statusHidden }

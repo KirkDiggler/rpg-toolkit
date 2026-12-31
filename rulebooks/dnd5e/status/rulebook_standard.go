@@ -280,12 +280,58 @@ var standardOpportunityAttack = Status{
 	},
 }
 
+// standardSurprised is surprise (rpg-project#2066): given by a fight's start
+// to each creature the fight surprised (the encounter decides who, and says
+// so on the start it tells; resolution gives it there). Its holder cannot
+// move or act ([CanMove], [CanAct]) until the END of its first turn in the
+// fight, by the text: "you can't move or take an action on your first turn
+// of the combat, and you can't take a reaction until that turn ends". It
+// ends at its holder's turn end ([ReasonExpired], worded as that first turn
+// ending) and when the fight ends.
+//
+// CanAct is one hold over actions, bonus actions and reactions, so a
+// surprised creature takes no bonus action on that turn either; the text
+// names actions and reactions. A creature in no fight never holds it: a
+// fight's start is the only giver.
+var standardSurprised = Status{
+	Name:   "surprised",
+	Title:  "Surprised",
+	Detail: "Caught unaware: cannot move or take actions, bonus actions or reactions until the end of its first turn in this fight.",
+	Again:  effects.Ignore,
+	Ends: []effects.Ending{
+		{On: []effects.Subject{TurnEnd}, Why: ReasonExpired},
+		{On: []effects.Subject{FightEnd}, Why: ReasonFightEnded},
+	},
+	Effects: []Effect{
+		{Name: "unaware", On: []effects.Subject{Can}, Do: []Do{Cannot{What: []effects.Value{CanMove, CanAct}}}},
+	},
+}
+
+// standardYetToAct is "has not taken a turn in the combat yet"
+// (rpg-project#2069, the Assassin's advantage): given by a fight's start to
+// every creature in it, read on a target by [FacetTargetYetToAct]. A turn is
+// taken at its START, so it ends at its holder's first turn start
+// ([ReasonNextTurn], worded as that first turn) and when the fight ends. It
+// takes nothing away. A creature joining a fight under way is given it too:
+// it has not taken a turn in that fight either.
+var standardYetToAct = Status{
+	Name:   "yet_to_act",
+	Title:  "Yet to Act",
+	Detail: "Has not taken a turn in this fight yet.",
+	Again:  effects.Ignore,
+	Ends: []effects.Ending{
+		{On: []effects.Subject{TurnStart}, Why: ReasonNextTurn},
+		{On: []effects.Subject{FightEnd}, Why: ReasonFightEnded},
+	},
+}
+
 // standardStatuses is the standard conditions and actions as the rulebook's
 // statuses: prone, poisoned, blinded, dodging, disengaging, hidden, helped and the
-// opportunity attack, each named by the bare id of its old condition's ref.
+// opportunity attack, each named by the bare id of its old condition's ref,
+// then the two a fight's start gives, surprised and yet_to_act.
 func standardStatuses() []Status {
 	return []Status{
 		standardProne, standardPoisoned, standardBlinded, standardDodging, standardDisengaging,
-		standardHidden, standardHelped, standardOpportunityAttack,
+		standardHidden, standardHelped, standardOpportunityAttack, standardSurprised, standardYetToAct,
 	}
 }

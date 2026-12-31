@@ -100,7 +100,10 @@ var endedWords = map[effects.Value]string{
 //     concentration save, so damage alone did not end it;
 //   - hidden and helped are used up by their holder's attack (Help's
 //     attack form: helped is given only by it today, and Help's ability
-//     check form would need its own line).
+//     check form would need its own line);
+//   - surprised's turn end is its holder's first turn ending, not a time
+//     running out, and yet_to_act's turn start is that first turn, not a
+//     round passing.
 //
 // Each key is a rulebook status and each reason one [endedWords] has; the
 // tests hold both.
@@ -108,6 +111,8 @@ var endedWordsOf = map[string]map[effects.Value]string{
 	"frenzied":      {ReasonMembersEmpty: "the rage it came with ended"},
 	"concentrating": {ReasonDamaged: "its holder failed to keep concentrating"},
 	"hidden":        {ReasonConsumed: "its holder attacked"},
+	"surprised":     {ReasonExpired: "its holder's first turn ended"},
+	"yet_to_act":    {ReasonNextTurn: "its holder took its first turn"},
 	"helped":        {ReasonConsumed: "its holder attacked"},
 }
 

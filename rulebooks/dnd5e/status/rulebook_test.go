@@ -124,7 +124,7 @@ var (
 	rulebookSpellscreature = []string{"blessed", "baned", "shield_of_faith", "faerie_fire", "divine_favor",
 		"guided", "resistance", "inspired"}
 	rulebookStandard = []string{"prone", "poisoned", "blinded", "dodging", "disengaging", "hidden", "helped",
-		"opportunity_attack"}
+		"opportunity_attack", "surprised", "yet_to_act"}
 	rulebookStyles = []string{"fighting_style_archery", "fighting_style_defense", "fighting_style_dueling",
 		"fighting_style_great_weapon_fighting", "fighting_style_protection", "fighting_style_two_weapon_fighting"}
 	rulebookTraits        = []string{"immunity", "vulnerability", "pack_tactics", "undead_fortitude", "nimble_escape"}
