@@ -204,9 +204,19 @@ func WhyNoLongerKnown(title, holder string) string {
 // ([effects.Answer] Because); and a.Why (the leaf's own text) when neither
 // a fact nor a cause decided it, or when the event had a value of an
 // author's that the fact's words do not name.
+//
+// It is said with the rulebook's game ([RulebookGame]), so a fact about a
+// world status is said without its name ([Game.WhyInWords]).
 func WhyInWords(a Answer, holder string) string {
+	return RulebookGame().WhyInWords(a, holder)
+}
+
+// WhyInWords is [WhyInWords] said with g: a fact asking whether the target
+// holds a status ([TargetHolds]) names the status as g has it when a sheet
+// would show it ([holdsWords]), a world status's author's name included.
+func (g *Game) WhyInWords(a Answer, holder string) string {
 	if a.State == effects.Applies {
-		return metInWords(a.Met, holder)
+		return g.metInWords(a.Met, holder)
 	}
 	if a.Facet == "" {
 		words, known := causeWords[a.Because]
@@ -215,7 +225,7 @@ func WhyInWords(a Answer, holder string) string {
 		}
 		return voiced(words, holder).Other
 	}
-	words := voiced(factWordsOf(a.Facet), holder)
+	words := voiced(g.factWordsOf(a.Facet), holder)
 	if a.State == effects.Depends {
 		return words.Unknown
 	}
@@ -230,10 +240,10 @@ func WhyInWords(a Answer, holder string) string {
 
 // metInWords is what met holds in words, spoken as [WhyInWords]: each
 // facet in order, through its words' Is or Met, joined by "; ".
-func metInWords(met effects.Facts, holder string) string {
+func (g *Game) metInWords(met effects.Facts, holder string) string {
 	var said []string
 	for _, f := range slices.Sorted(maps.Keys(met)) {
-		words := voiced(factWordsOf(f), holder)
+		words := voiced(g.factWordsOf(f), holder)
 		got := met[f]
 		if is, ok := words.Is[got]; ok {
 			said = append(said, is)

@@ -102,35 +102,43 @@ func TargetHoldsFacts(asked []string, target Held) effects.Facts {
 	return out
 }
 
-// holdsWords is the words for [TargetHolds] of id, under the leak guard:
-// they name the status only when the attacker's sheet would show it. Today
-// a sheet lists every status its holder holds to every reader but a quiet
-// one ([Game.Quiet]), so "would show" is: a status of the rulebook's that
-// is not quiet. A quiet status, and a world status (whose title and
-// quietness only its game knows, and the words are said without one), is
-// said as something the attacker is not shown. Deferred: a sheet that
-// shows a status to one reader and not another (a veil, testimony), which
-// would make "would show" a question of who is reading.
-func holdsWords(id string) FactWords {
-	g := RulebookGame()
-	if g.Has(id) && !g.Quiet(id) {
-		title := TitleOf(nil, id)
-		return yesNoWords("Depends on whether the target is under "+title,
-			"The target is under "+title, "The target is not under "+title)
+// holdsWords is the words for [TargetHolds] of id said with g, under the
+// leak guard: they name the status only when the attacker's sheet would
+// show it. Today a sheet lists every status its holder holds, to every
+// reader, but a quiet one ([Game.Quiet]); so "would show" is a status g
+// has that is not quiet, named by its title as g has it (a world
+// status's author's name included). A quiet status is said as something
+// the attacker is not shown. A status g does not have (a world status, in
+// words said with the rulebook's game alone) is said as a status of the
+// target's, unnamed: true whether or not its sheet shows it. Deferred: a
+// sheet that shows a status to one reader and not another (a veil,
+// testimony), which would make "would show" a question of who is reading.
+func (g *Game) holdsWords(id string) FactWords {
+	switch {
+	case !g.Has(id):
+		return yesNoWords("Depends on a status of the target's",
+			"The target holds a status this asks about", "The target does not hold a status this asks about")
+	case g.Quiet(id):
+		return yesNoWords("Depends on something about the target you are not shown",
+			"Something about the target you are not shown is so", "Something about the target you are not shown is not so")
 	}
-	return yesNoWords("Depends on something about the target you are not shown",
-		"Something about the target you are not shown is so", "Something about the target you are not shown is not so")
+	title, err := g.titleOf(id)
+	if err != nil || title == "" {
+		title = TitleOf(nil, id)
+	}
+	return yesNoWords("Depends on whether the target is under "+title,
+		"The target is under "+title, "The target is not under "+title)
 }
 
-// factWordsOf is facet's words: its entry in [factWords], [holdsWords] for one
-// of [TargetHolds]'s, and otherwise one of the status's own resources
-// ([poolWords]).
-func factWordsOf(facet effects.Facet) FactWords {
+// factWordsOf is facet's words said with g: its entry in [factWords],
+// [Game.holdsWords] for one of [TargetHolds]'s, and otherwise one of the
+// status's own resources ([poolWords]).
+func (g *Game) factWordsOf(facet effects.Facet) FactWords {
 	if words, known := factWords[facet]; known {
 		return words
 	}
 	if id, ok := HoldsAsked(facet); ok {
-		return holdsWords(id)
+		return g.holdsWords(id)
 	}
 	return poolWords(facet)
 }

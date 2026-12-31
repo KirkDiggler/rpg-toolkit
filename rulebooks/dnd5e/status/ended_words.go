@@ -113,7 +113,6 @@ var endedWordsOf = map[string]map[effects.Value]string{
 	"concentrating": {ReasonDamaged: "its holder failed to keep concentrating"},
 	"hidden":        {ReasonConsumed: "its holder attacked"},
 	"surprised":     {ReasonExpired: "its holder's first turn ended"},
-	"yet_to_act":    {ReasonNextTurn: "its holder took its first turn"},
 	"helped":        {ReasonConsumed: "its holder attacked"},
 }
 
@@ -129,6 +128,11 @@ var endedWordsOf = map[string]map[effects.Value]string{
 // copy plays none of it, so it takes none of its words. The name it is
 // shown under is its holder's to say: an inert status is titled by its id
 // ([Game.Load]), as [WhyNoLongerKnown] names it.
+//
+// A status no player is told of ([Game.Quiet]) is never worded: it
+// fails with [ErrQuiet], and a host asks Quiet first. One that ended
+// because such a status was given is worded by the reason's line, without
+// the given status's name.
 //
 // It never falls back to the id. Errors: a nil input; no Status; a Status g
 // does not have and that is not held inert ([Game.Has]: a typo would lose
@@ -148,15 +152,19 @@ func (g *Game) EndedWords(in *EndedWordsInput) (*EndedWordsOutput, error) {
 		}
 	} else if !g.Has(in.Status) {
 		return nil, fmt.Errorf("ended words: status %q is not one this game has, nor held inert", in.Status)
+	} else if g.Quiet(in.Status) {
+		return nil, fmt.Errorf("ended words: status %q: %w", in.Status, ErrQuiet)
 	}
 	if in.Why == "" {
 		return nil, fmt.Errorf("ended words: status %q ended with no reason", in.Status)
 	}
-	if in.GivenBy != "" {
-		if in.Why != ReasonGiven {
-			return nil, fmt.Errorf("ended words: status %q ended %q, not by a giving, yet names %q as given",
-				in.Status, in.Why, in.GivenBy)
-		}
+	if in.GivenBy != "" && in.Why != ReasonGiven {
+		return nil, fmt.Errorf("ended words: status %q ended %q, not by a giving, yet names %q as given",
+			in.Status, in.Why, in.GivenBy)
+	}
+	// A giving of a status no player is told of is said by the reason's
+	// line alone: its name would tell it.
+	if in.GivenBy != "" && !g.Quiet(in.GivenBy) {
 		title, err := g.titleOf(in.GivenBy)
 		if err != nil {
 			return nil, fmt.Errorf("ended words: status %q ended by giving %q: %w", in.Status, in.GivenBy, err)

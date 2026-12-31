@@ -5,6 +5,7 @@ package status
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
 	"slices"
 )
@@ -102,3 +103,13 @@ func declarations(text json.RawMessage) (bool, []string) {
 	}
 	return w.Told == ToldNever, asksOf(w)
 }
+
+// QuietRefusalWords are the words a refused giving is told in when the
+// status that refuses it is one no player is told of ([Game.RefusesGiving]):
+// they name nothing. A host or a log tells a quiet refusal apart by them.
+const QuietRefusalWords = "it cannot be given now"
+
+// ErrQuiet is a door asked to word a status no player is told of
+// ([Game.Quiet]): its ending ([Game.EndedWords]) or what it does
+// ([Game.SayGiven]). A host asks Quiet first and words nothing.
+var ErrQuiet = errors.New("status: no player is told of it")

@@ -203,7 +203,7 @@ func (g *Game) Rows(in *RowsInput) []Row {
 		taken := map[int]bool{}
 		for _, a := range said {
 			if a.Ending {
-				rows = append(rows, endingRow(head, copyID, st, a, in.Asked))
+				rows = append(rows, g.endingRow(head, copyID, st, a, in.Asked))
 				continue
 			}
 			at := answerEffect(st, a, in.Asked, taken)
@@ -214,7 +214,7 @@ func (g *Game) Rows(in *RowsInput) []Row {
 				continue
 			}
 			row := head
-			row.ID, row.State, row.Does, row.Takes, row.Why = copyID+a.Effect, a.State, sayDos(fillEach(st, a.Do, in.Numbers)), takes(a.Do), WhyInWords(a, "")
+			row.ID, row.State, row.Does, row.Takes, row.Why = copyID+a.Effect, a.State, sayDos(fillEach(st, a.Do, in.Numbers)), takes(a.Do), g.WhyInWords(a, "")
 			if at >= 0 {
 				e := st.Effects[at]
 				row.ID = copyID + effectKey(at, e)
@@ -243,14 +243,14 @@ func (g *Game) Rows(in *RowsInput) []Row {
 // endings whose When depends on a fact the moment did not carry: the
 // status may end, now, and Why says on what. It is never dropped: an
 // ending that cannot be decided is shown as one.
-func endingRow(head Row, copyID string, st Status, a Answer, asked []effects.Subject) Row {
+func (g *Game) endingRow(head Row, copyID string, st Status, a Answer, asked []effects.Subject) Row {
 	row := head
 	key := a.Effect
 	at := slices.IndexFunc(st.Ends, func(e effects.Ending) bool { return e.Name == a.Effect && len(e.When) > 0 })
 	if key == "" && at >= 0 {
 		key = "#" + strconv.Itoa(at)
 	}
-	row.ID, row.State, row.Does, row.Takes, row.Why = copyID+rowMayEnd+key+")", effects.Depends, mayEnd, TakesNow, WhyInWords(a, "")
+	row.ID, row.State, row.Does, row.Takes, row.Why = copyID+rowMayEnd+key+")", effects.Depends, mayEnd, TakesNow, g.WhyInWords(a, "")
 	if at >= 0 {
 		row.To = subjectsWords(slices.DeleteFunc(slices.Clone(st.Ends[at].On), func(on effects.Subject) bool { return !slices.Contains(asked, on) }))
 	}

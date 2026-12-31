@@ -486,6 +486,8 @@ func (g *Game) SayGiven(id string) (*SayOutput, error) {
 		return nil, err
 	case !ok:
 		return nil, errNotOnTheList{id: id}
+	case t.quiet:
+		return nil, fmt.Errorf("status %q: %w", id, ErrQuiet)
 	}
 	if g.world != nil {
 		if words, ok := g.world.words[id]; ok {

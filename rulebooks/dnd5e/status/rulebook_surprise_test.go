@@ -175,13 +175,15 @@ func (s *SurpriseSuite) TestEachEndingSaysWhatHappened() {
 		words string
 	}{
 		{surprisedID, status.ReasonExpired, "its holder's first turn ended"},
-		{yetToActID, status.ReasonNextTurn, "its holder took its first turn"},
 		{surprisedID, status.ReasonLeftFight, "its holder was out of the fight"},
-		{yetToActID, status.ReasonLeftFight, "its holder was out of the fight"},
 	} {
 		out, err := s.game.EndedWords(&status.EndedWordsInput{Status: tc.id, Why: tc.why})
 		s.Require().NoError(err, tc.id)
 		s.Equal(tc.words, out.Words, "%s %s", tc.id, tc.why)
+	}
+	for _, why := range []effects.Value{status.ReasonNextTurn, status.ReasonLeftFight} {
+		_, err := s.game.EndedWords(&status.EndedWordsInput{Status: yetToActID, Why: why})
+		s.Require().ErrorIs(err, status.ErrQuiet, "yet_to_act's ending is never worded: no player is told of it")
 	}
 }
 

@@ -88,7 +88,10 @@ func (s *HostSuite) TestStatusNamesAreTheRulebooksTitles() {
 	names := status.StatusNames()
 	s.Equal("Prone", names["prone"])
 	s.Equal("Concentrating", names[status.ConcentratingID])
-	s.Len(names, len(status.Rulebook()))
+	for _, st := range status.Rulebook() {
+		_, named := names[st.Name]
+		s.Equal(!status.RulebookGame().Quiet(st.Name), named, "%s: every status a player is told of, and no other", st.Name)
+	}
 }
 
 func (s *HostSuite) TestLoadHeldNamesTheBadID() {

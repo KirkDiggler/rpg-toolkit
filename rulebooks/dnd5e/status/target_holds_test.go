@@ -210,8 +210,9 @@ func (s *TargetHoldsSuite) TestAskingOnAnEventWithNoTargetIsRefusedAsItIsRead() 
 // Catches the leak: a row's words naming a status of the target the
 // attacker's sheet would not show. Today a sheet shows every status but a
 // quiet one to every reader, so the words name a rulebook status that is
-// not quiet (poisoned), and say a quiet one (yet_to_act) or a world one
-// (whose quietness the words cannot know) as something not shown.
+// not quiet (poisoned), and say a quiet one (yet_to_act, or the world's
+// hunted said with the world's game) as something not shown; said with no
+// world, a world status is a status of the target's, unnamed.
 func (s *TargetHoldsSuite) TestTheWordsNameOnlyAStatusTheSheetWouldShow() {
 	words := func(state effects.State, id string, got effects.Value) string {
 		return status.WhyInWords(status.Answer{State: state, Why: "leaf words", Facet: status.TargetHolds(id), Got: got}, "")
@@ -220,14 +221,18 @@ func (s *TargetHoldsSuite) TestTheWordsNameOnlyAStatusTheSheetWouldShow() {
 	s.Equal("The target is not under Poisoned", words(effects.DoesNotApply, "poisoned", status.No))
 	met := status.WhyInWords(status.Answer{State: effects.Applies, Met: effects.Facts{status.TargetHolds("poisoned"): status.Yes}}, "")
 	s.Equal("The target is under Poisoned", met)
-	for _, hidden := range []string{"yet_to_act", "hunted"} {
-		s.Equal("Something about the target you are not shown is not so", words(effects.DoesNotApply, hidden, status.No), hidden)
-		s.Equal("Depends on something about the target you are not shown", words(effects.Depends, hidden, ""), hidden)
-		met := status.WhyInWords(status.Answer{State: effects.Applies, Met: effects.Facts{status.TargetHolds(hidden): status.Yes}}, "")
-		s.Equal("Something about the target you are not shown is so", met, hidden)
-		s.NotContains(met, "Yet to Act")
-		s.NotContains(met, "Hunted")
-	}
+	s.Equal("Something about the target you are not shown is not so", words(effects.DoesNotApply, "yet_to_act", status.No))
+	s.Equal("Depends on something about the target you are not shown", words(effects.Depends, "yet_to_act", ""))
+	met = status.WhyInWords(status.Answer{State: effects.Applies, Met: effects.Facts{status.TargetHolds("yet_to_act"): status.Yes}}, "")
+	s.Equal("Something about the target you are not shown is so", met)
+	s.NotContains(met, "Yet to Act")
+
+	g := s.world(map[string]string{"hunted": huntedDoc})
+	met = g.WhyInWords(status.Answer{State: effects.Applies, Met: effects.Facts{status.TargetHolds("hunted"): status.Yes}}, "")
+	s.Equal("Something about the target you are not shown is so", met, "the world's quiet mark, said with the world's game")
+	s.NotContains(met, "Hunted")
+	plain := status.WhyInWords(status.Answer{State: effects.Applies, Met: effects.Facts{status.TargetHolds("hunted"): status.Yes}}, "")
+	s.Equal("The target holds a status this asks about", plain, "said with no world, the mark is unnamed")
 }
 
 // Catches one place deciding quietness by an id's shape again: the
@@ -252,4 +257,134 @@ func (s *TargetHoldsSuite) TestTheRecordsDeclareTheyAreNeverTold() {
 	s.True(status.RulebookGame().Quiet("burning-floor" + status.TouchedSuffix))
 	s.False(status.RulebookGame().Quiet("tune"), "gone, and told as gone")
 	s.False(status.RulebookGame().Quiet("poisoned"))
+}
+
+// secretBrandDoc is a quiet mark a second giving is refused for.
+const secretBrandDoc = `{"name":"Secret Brand","told":"never","maintenance":[{"ends_on":"rest"}],"again":"refused"}`
+
+// Catches a refused second giving telling a quiet status by name: the
+// refusal still happens (the door must not take a price for a giving the
+// holder would ignore), and its words are [status.QuietRefusalWords],
+// which name nothing; a host or a log tells a quiet refusal apart by those
+// words. when_refused beside told: never is refused at load, so an author
+// cannot write words that tell it.
+func (s *TargetHoldsSuite) TestARefusalOfAQuietStatusNamesNothing() {
+	words, refused, err := status.RulebookGame().RefusesGiving([]status.Data{{ID: "yet_to_act"}}, "yet_to_act")
+	s.Require().NoError(err)
+	s.True(refused)
+	s.Equal(status.QuietRefusalWords, words)
+	s.NotContains(words, "Yet to Act")
+
+	g := s.world(map[string]string{"secret_brand": secretBrandDoc})
+	words, refused, err = g.RefusesGiving([]status.Data{{ID: "secret_brand"}}, "secret_brand")
+	s.Require().NoError(err)
+	s.True(refused)
+	s.Equal(status.QuietRefusalWords, words)
+
+	warded, err := status.RulebookGame().WithShapes(map[string]json.RawMessage{"warded": json.RawMessage(
+		`{"told":"never","again":"ignore","effects":[{"on":["given"],"when":[{"status":["poisoned"]}],"do":[{"kind":"cancel"}]}]}`)})
+	s.Require().NoError(err)
+	words, refused, err = warded.RefusesGiving([]status.Data{{ID: "warded"}}, "poisoned")
+	s.Require().NoError(err)
+	s.True(refused, "a quiet status still stops a giving")
+	s.Equal(status.QuietRefusalWords, words, "and the words name nothing")
+
+	words, refused, err = g.RefusesGiving([]status.Data{{ID: "dodging"}}, "dodging")
+	s.Require().NoError(err)
+	if refused {
+		s.NotEqual(status.QuietRefusalWords, words, "a status a player is told of is refused in its own words")
+	}
+
+	_, err = status.CompileStatus(&status.CompileInput{ID: "secret_brand", Status: json.RawMessage(
+		`{"name":"Secret Brand","told":"never","maintenance":[{"ends_on":"rest"}],"again":"refused","when_refused":"It is already marked."}`)})
+	s.Require().ErrorIs(err, status.ErrBadStatus)
+	s.Contains(err.Error(), "when_refused")
+	_, err = status.Decode("secret_brand", []byte(`{"told":"never","again":"ignore","refused":"It is already marked."}`))
+	s.Require().Error(err)
+	s.Contains(err.Error(), "a status told \"never\" has no refused words")
+}
+
+// Catches a quiet status reaching a player through any other word door:
+// its ending is not worded (a host asks [status.Game.Quiet] first), a
+// status a quiet giving ended says the reason's line and not its name, a
+// giver is not told what it gives, the rulebook's names leave it out, it
+// asks no player a choice, and an author's quiet mark asks no save.
+func (s *TargetHoldsSuite) TestNoOtherWordDoorNamesAQuietStatus() {
+	g := s.world(map[string]string{"secret_brand": secretBrandDoc,
+		"branded_off": `{"name":"Unbranded","changes":[{"advantage":"checks"}],"maintenance":[{"ends_when_given":"secret_brand"}],"again":"refused"}`})
+	for _, id := range []string{"yet_to_act", "secret_brand"} {
+		_, err := g.EndedWords(&status.EndedWordsInput{Status: id, Why: status.ReasonRested})
+		s.Require().ErrorIs(err, status.ErrQuiet, id)
+		_, err = g.SayGiven(id)
+		s.Require().ErrorIs(err, status.ErrQuiet, id)
+	}
+	ended, err := g.EndedWords(&status.EndedWordsInput{Status: "branded_off", Why: status.ReasonGiven, GivenBy: "secret_brand"})
+	s.Require().NoError(err)
+	s.Equal("something given to its holder ended it", ended.Words)
+	s.NotContains(ended.Words, "Secret Brand")
+	s.NotContains(status.StatusNames(), "yet_to_act")
+	s.Contains(status.StatusNames(), "poisoned")
+
+	_, err = status.Decode("asker", []byte(`{"told":"never","again":"ignore","effects":[{"on":["turn_start"],"do":[{"kind":"offer","label":"Go","says":"go"}]}]}`))
+	s.Require().Error(err)
+	s.Contains(err.Error(), "asks its holder")
+	_, err = status.CompileStatus(&status.CompileInput{ID: "secret_brand", Status: json.RawMessage(
+		`{"name":"Secret Brand","told":"never","maintenance":[{"save_when":{"on":"turn ends","ability":"wisdom","dc":12,"ends_on":"success"}}]}`)})
+	s.Require().ErrorIs(err, status.ErrBadStatus)
+	s.Contains(err.Error(), "save_when")
+}
+
+// Catches the false sentence: a world status that is not quiet is listed on
+// its holder's sheet by name, so words said with the world's game name it
+// too ([status.Game.WhyInWords]; a moment's rows are said so). Words said
+// with no game ([status.WhyInWords], the rulebook's) cannot know a world
+// status: they say it as a status of the target's, which is true either
+// way, and never "not shown".
+func (s *TargetHoldsSuite) TestWordsSaidWithTheWorldNameAWorldStatusTheSheetShows() {
+	blessed := `{"name":"Blessed by the King","maintenance":[{"ends_on":"rest"}]}`
+	courtier := `{"name":"Courtier","changes":[{"damage":1,"when":{"target_holds":"blessed_by_the_king"}}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
+	g := s.world(map[string]string{"blessed_by_the_king": blessed, "courtier": courtier, "secret_brand": secretBrandDoc})
+	met := status.Answer{State: effects.Applies, Met: effects.Facts{status.TargetHolds("blessed_by_the_king"): status.Yes}}
+	s.Equal("The target is under Blessed by the King", g.WhyInWords(met, ""))
+	quiet := status.Answer{State: effects.Applies, Met: effects.Facts{status.TargetHolds("secret_brand"): status.Yes}}
+	s.Equal("Something about the target you are not shown is so", g.WhyInWords(quiet, ""))
+	plain := status.WhyInWords(met, "")
+	s.NotContains(plain, "not shown")
+	s.Equal("The target holds a status this asks about", plain)
+
+	held := status.Held{given(s.T(), g, "courtier", nil)}
+	rows := g.Rows(&status.RowsInput{Who: "courtier-1", Held: held, Asked: []effects.Subject{status.Damage},
+		Answers: held.Ask(event(status.Damage, status.TargetHoldsFacts(g.AsksHolding(), status.Held{given(s.T(), g, "blessed_by_the_king", nil)})))})
+	s.Require().NotEmpty(rows)
+	s.Equal("The target is under Blessed by the King", rows[0].Why)
+}
+
+// Catches a world game's own check passing a world status that asks an id
+// the game lacks: every door that checks a game reads the world's asks,
+// [status.Game.Check] of a world game as [status.CheckWorld] does.
+func (s *TargetHoldsSuite) TestAWorldGamesOwnCheckRefusesAnAskNoStatusDefines() {
+	typo := `{"name":"Opportunist","changes":[{"advantage":"attacks","when":{"target_holds":"poisond"}}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
+	g := s.world(map[string]string{"opportunist": typo})
+	problems := g.Check()
+	s.Require().NotEmpty(problems)
+	s.Contains(errorsText(problems), `opportunist: asks whether the target holds "poisond", which the game does not have`)
+	s.Empty(s.world(map[string]string{"opportunist": opportunistDoc}).Check())
+}
+
+// Catches a consumer asking the rulebook's game whether an authored mark is
+// quiet: only the game with the world's list has the mark, so the
+// rulebook's says it is not quiet (told, as gone). A host asks the world
+// game.
+func (s *TargetHoldsSuite) TestOnlyTheWorldGameKnowsAnAuthoredMarkIsQuiet() {
+	s.False(status.RulebookGame().Quiet("hunted"), "the rulebook does not have the world's mark")
+	s.True(s.world(map[string]string{"hunted": huntedDoc}).Quiet("hunted"))
+}
+
+// errorsText is every problem's words, one per line.
+func errorsText(problems []error) string {
+	var out string
+	for _, p := range problems {
+		out += p.Error() + "\n"
+	}
+	return out
 }

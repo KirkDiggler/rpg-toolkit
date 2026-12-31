@@ -176,6 +176,9 @@ func Decode(name string, data []byte) (Status, error) {
 	if in.Told != "" && in.Told != ToldNever {
 		return Status{}, fmt.Errorf("told cannot be %q: it is %q or left out", in.Told, ToldNever)
 	}
+	if in.Told == ToldNever && in.Refused != "" {
+		return Status{}, fmt.Errorf("a status told %q has no refused words: they would tell a player of it", ToldNever)
+	}
 	out := Status{Title: in.Title, Detail: in.Detail, Fleeting: in.Fleeting, EndsWhenEmpty: in.EndsWhenEmpty, Again: in.Again}
 	if in.Deepens != nil {
 		out.Deepens = effects.Deepening{Resource: in.Deepens.Resource, By: pools.Amount(in.Deepens.By)}
@@ -240,6 +243,9 @@ func Decode(name string, data []byte) (Status, error) {
 			}
 			if err := checkDoValues(d); err != nil {
 				return Status{}, fmt.Errorf("effect %d, do %d (%s): %w", i, j, rec["kind"], err)
+			}
+			if _, asks := d.(Offer); asks && in.Told == ToldNever {
+				return Status{}, fmt.Errorf("effect %d, do %d (offer): a status told %q asks its holder nothing: an offer shows it its label and words", i, j, ToldNever)
 			}
 			if in.Told == ToldNever && isAnswer(d) {
 				return Status{}, fmt.Errorf("effect %d, do %d (%s): a status told %q answers nothing: what it answers would change a roll or a sheet with no row to say why; only its steps run", i, j, rec["kind"], ToldNever)

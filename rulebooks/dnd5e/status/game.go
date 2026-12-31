@@ -521,8 +521,35 @@ type written struct {
 // and is refused when an amount is not a whole number above zero); and an
 // "offer" that costs one of its own ends_when_empty resources, since paying
 // the last of it ends the status before it hears the yes (Held.Pay ends it).
+//
+// A game with a world's list ([Game.WithWorld]) checks every entry on it
+// too, each compiled with what it writes beside it: an entry that does not
+// compile is a problem in the compiler's words, and an entry that compiles
+// is checked by the same rules, against the rulebook and the whole list
+// (an asked status no status defines, [TargetHolds], is refused here as
+// [CheckWorld] refuses it).
 func (g *Game) Check() []error {
-	return g.check(slices.Sorted(maps.Keys(g.written)))
+	ids := slices.Sorted(maps.Keys(g.written))
+	var problems []error
+	if g.world != nil {
+		for _, id := range slices.Sorted(maps.Keys(g.world.words)) {
+			if _, _, err := g.lookup(id); err != nil {
+				problems = append(problems, err)
+				continue
+			}
+			for _, at := range g.world.ids(id) {
+				if _, _, err := g.lookup(at); err != nil {
+					problems = append(problems, err)
+					continue
+				}
+				if !slices.Contains(ids, at) {
+					ids = append(ids, at)
+				}
+			}
+		}
+		slices.Sort(ids)
+	}
+	return append(problems, g.check(ids)...)
 }
 
 // check is [Game.Check] of the statuses called ids alone, read against

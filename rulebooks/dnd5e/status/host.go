@@ -48,6 +48,9 @@ func FreeReactions() []Data {
 func StatusNames() map[string]string {
 	out := map[string]string{}
 	for _, st := range Rulebook() {
+		if untoldStatuses[st.Name] == ToldNever {
+			continue // No player is told of it ([Game.Quiet]).
+		}
 		out[st.Name] = cmpTitle(st)
 	}
 	return out

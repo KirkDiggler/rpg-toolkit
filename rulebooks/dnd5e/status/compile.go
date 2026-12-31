@@ -577,6 +577,9 @@ func (c *compiler) holds(top map[string]jsontext.Value) error {
 		if _, err := c.lx.oneOf(told, raw, wordTold); err != nil {
 			return err
 		}
+		if _, ok := top[wordWhenRefused]; ok {
+			return refuse(wordWhenRefused, "when_refused: a status told never is told in no words, a refused second giving's included: remove when_refused")
+		}
 		if !c.mark {
 			return refuse(wordTold, "told: never: a status no player is told of answers nothing, and a change is an answer (it changes a roll or a sheet with no row to say why): write it as a mark, with no changes, that others ask of it (target_holds)")
 		}
@@ -610,6 +613,9 @@ func (c *compiler) holds(top map[string]jsontext.Value) error {
 		if err := c.rule(raw, fmt.Sprintf("%s[%d]", wordMaintenance, i), maintenanceWord.holds); err != nil {
 			return err
 		}
+	}
+	if c.told == ToldNever && c.saveWhenAt != "" {
+		return refuse(c.saveWhenAt, "%s: save_when: a status told never asks its holder nothing, and a saving throw to throw it off tells it of the status: end it another way", c.saveWhenAt)
 	}
 	return nil
 }
