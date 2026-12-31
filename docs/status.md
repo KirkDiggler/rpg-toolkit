@@ -1085,14 +1085,24 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   field at decode, all the way down. `Describe` states the test as a fact
   (`BaseFacts.Test`), and `EffectTest.Words` reads it as a player does.
   `EffectProfile.Parts` lists an effect's parts so a runner can refuse one it
-  does not read, but resolution's effect machine does not ask yet, and would
-  land a tested effect unchecked. So
-  `features.TestNoDescriptionTheRulebookHandsOutWaitsOnATestYet` refuses a
-  test on every option, described definition and status given, until
-  rpg-project#2025 (rpg-project#2027 deletes it). Not built: an opposed check,
-  the save arm, the facts `skill` and `proficient` on a check event (heavy
-  armour's Stealth disadvantage needs `skill`), and a status step that asks a
-  check.
+  does not read. Resolution's effect machine asks it and refuses a part it
+  does not read, and runs the check (rpg-project#2025, from the resolution
+  pin of rulebooks/dnd5e v0.337.14): one throw on the courier's test road,
+  against a DC or against the passive Perception of every hostile who sees
+  the user, worked out from the lent world. A fail lands nothing and the price
+  is still spent. `features.TestNoDescriptionTheRulebookHandsOutWaitsOnATestYet`
+  still refuses a test on every description the rulebook hands out, until
+  rpg-project#2027 gives Cunning Action its Hide option and deletes it.
+  Not built: an opposed check, the save arm, the facts `skill` and
+  `proficient` on a check event, and a status step that asks a check.
+  **Heavy armour's Stealth disadvantage is read by nothing.** `skill` is not
+  a status `when` word, and no status or sheet answer turns
+  `armor.StealthDisadvantage` into a roll mode. A gated Hide in heavy armour
+  rolls without the disadvantage until the rulebook has that primitive.
+  **The old Hide still rolls against DC 0 from the session.** The old
+  activation path reads `ActivationInput.ObserverPassivePerceptions`, which
+  no session code sets, so its DC is 0. The old path is untouched here; it
+  retires when Hide becomes a description (rpg-project#2001).
 
 - **A held status grants turn capacity, but nothing carries the grant yet.**
   The `grant` step (`status.Grant`, kind `"grant"`) names capacities from

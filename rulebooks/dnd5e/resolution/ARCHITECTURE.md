@@ -430,6 +430,45 @@ Not built, named: a price that varies by choice (a cast at a higher slot, a
 smite's slot level) needs the reference to take the choice. No price varies
 today.
 
+## An effect that waits on a check
+
+A described effect may carry a test (`EffectProfile.Test`, rpg-project#2025).
+The effect machine asks the effect's parts (`EffectProfile.Parts`) when it is
+built and refuses, by name, a part it does not read. A part the rulebook adds
+later therefore fails closed, and so does a test whose kind it does not read.
+Every description reaches this runner through `NewAction`, including a thing's
+named ability (`features.DescribeFromRef`). A test is therefore never run
+without its check.
+
+The check is the rulebook's, thrown once on the courier's test road
+(`throwTest`):
+- the user's sheet gives the skill modifier;
+- the die is named as the check door names it;
+- the user's statuses hear a check event, so Guidance answers it as it
+  answers any check.
+
+An offer nobody answers is passed over and told. Pausing there is
+rpg-project#2026. A pass lands the body (a status or a heal) and a fail lands
+nothing; the door has already charged. `ActivationOutcome.Check` (`CheckMade`)
+tells the check whole: the skill, the die, the total, the arithmetic, and the
+DC or one verdict per watcher.
+
+**Where watchers come from.** Against `passive: perception of watchers`, the
+watchers are every other participant that is hostile to the user
+(`LiveWorld.IsHostile`, watcher toward user) and sees the user
+(`LiveWorld.SeesWithin`), read from the world the call is lent. Who watches
+is a rule, so it lives here; the encounter answers stance and sight and
+nothing more. A pair whose stance or sight cannot be told refuses the use
+before the charge (`ErrBadAction`). Watchers are worked out in preflight,
+sorted by id.
+
+Each watcher's DC is its sheet's passive Perception, which the sheet reads as
+its statuses leave it. That DC is shifted by what the places the user stands
+in do to that watcher's notice at its distance (`noticeDimmed`, the sneak's
+rule). One total is compared with every watcher. A watcher is beaten when the
+total meets its DC, and the check passes when every watcher is beaten; with
+nobody watching, it passes.
+
 ## Extension rule
 
 > Add a profile arm only when a distinct machine exists. Dispatch by profile

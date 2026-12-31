@@ -1,0 +1,425 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package resolution
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
+)
+
+// effect_check_test.go: a described effect with a check gate makes its
+// check on the courier's test road before it lands (rpg-project#2025).
+// Door: Resolve, with a hand-built description carrying the gate and the
+// payment a session sends. The world is the placed room; with pack set,
+// the hero and the cleric are monsters of one faction, hostile to the ally.
+//
+// Sheets: every member is the test barbarian (Dexterity 14, so Stealth +2;
+// no skill proficiencies). A watcher's Wisdom is set to give its passive
+// Perception: 14 is passive 12, 20 is passive 15.
+
+// gateSite holds a marker, so a call is on the statuses path.
+const gateSite = `{"marker": {"again": "stack"}}`
+
+// asleepDoc is a world status that takes noticing away.
+const asleepDoc = `{"name":"Asleep","changes":[{"cannot":["move","act","notice","speak"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
+
+// hideLink is the application a hide's hidden is given under.
+const hideLink = "hide-1"
+
+// CheckGateTestSuite runs gated descriptions through the effect door.
+type CheckGateTestSuite struct {
+	strikeScenes
+	// wall, when set, is authored into the placed room.
+	wall *encounter.BoundaryData
+	// places stand in the call, on areas standing in the room.
+	places []Place
+	areas  []encounter.SightAreaData
+	// sight is how the members see; the whole map unless a test says.
+	sight encounter.Sight
+}
+
+// lightPlacesSee is everyone seeing the whole map through every place: a
+// host whose places only lightly obscure, so none takes sight away
+// ([encounter.Veils]).
+type lightPlacesSee struct{ everyoneSeesTheWholeMap }
+
+func (lightPlacesSee) Veils(_ []encounter.MemberID, places []string) (map[string]encounter.PlaceVeil, error) {
+	out := make(map[string]encounter.PlaceVeil, len(places))
+	for _, p := range places {
+		out[p] = encounter.PlaceVeil{}
+	}
+	return out, nil
+}
+
+func TestCheckGateSuite(t *testing.T) {
+	suite.Run(t, new(CheckGateTestSuite))
+}
+
+func (s *CheckGateTestSuite) SetupTest() {
+	s.strikeScenes.SetupTest()
+	s.game = s.worldGameOf(gateSite, map[string]string{"asleep": asleepDoc,
+		thinSmokeID: `{"name":"Thin smoke","obscures":"light","maintenance":[{"ends_on":"doused"}]}`})
+	s.wall = nil
+	s.places = nil
+	s.areas = nil
+	s.sight = everyoneSeesTheWholeMap{}
+}
+
+// hideAgainst is a Hide-shaped description: a bonus action; Stealth
+// against against; hidden on its user on a pass.
+func hideAgainst(against combatActions.CheckAgainst) *combatActions.Definition {
+	return &combatActions.Definition{
+		Ref:  core.Ref{Module: "example", Type: "features", ID: "hide"},
+		Name: "Hide",
+		Cost: &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1}},
+		Effect: &combatActions.EffectProfile{
+			To:     combatActions.EffectSelf,
+			Status: &combatActions.StatusGiving{ID: "hidden"},
+			Test:   &combatActions.EffectTest{Check: &combatActions.CheckGate{Skill: skills.Stealth, Against: against}},
+		},
+	}
+}
+
+// againstWatchers is a passive Perception of everyone watching.
+func againstWatchers() combatActions.CheckAgainst {
+	return combatActions.CheckAgainst{Passive: &combatActions.PassiveScore{Skill: skills.Perception, Of: combatActions.CheckOfWatchers}}
+}
+
+// watcher is id as a member whose Wisdom is wis, holding held.
+func (s *CheckGateTestSuite) watcher(id string, wis int, held ...status.Data) Participant {
+	p := s.member(id, append([]status.Data{{ID: "marker"}}, held...)...)
+	p.Character.AbilityScores[abilities.WIS] = wis
+	return p
+}
+
+// fighting is p in its first turn of a fight, a fresh economy to pay from.
+func fighting(p Participant) Participant {
+	p.Character.ActionEconomy = &character.ActionEconomyData{
+		TurnNumber: 1, ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1, MovementRemaining: 30,
+	}
+	return p
+}
+
+// world is the placed room, with s.wall authored into it when set.
+func (s *CheckGateTestSuite) world() encounter.EncounterData {
+	w := s.placedWorld()
+	if s.wall != nil {
+		withWall(s.T(), &w, *s.wall)
+	}
+	w.SightAreas = s.areas
+	return w
+}
+
+// use resolves d used by actor over cast, the roller scripted with faces,
+// paid with d's price by actor, chooser answering its offers.
+func (s *CheckGateTestSuite) use(d *combatActions.Definition, actor string, faces []int, chooser StatusChooser, cast ...Participant) (*Output, error) {
+	s.roller.faces = faces
+	machine, err := NewAction(&ActionInput{Definition: *d, AttackerID: actor, StatusApplicationID: hideLink, Roller: s.roller, Chooser: chooser})
+	if err != nil {
+		return nil, err
+	}
+	return s.addressed(cast)(Resolve(s.ctx, &Input{
+		World: s.world(), Participants: cast, Places: s.places, Machine: machine, Game: s.game,
+		Cost: &Cost{PayerID: actor, Profile: combatActions.CloneSpendProfile(d.Cost), Turn: &Turn{Number: 1, Speed: 30}},
+		Capabilities: encounter.Capabilities{
+			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
+			Sight: s.sight, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
+			Sheets: noSheetsAsked{}, Roller: s.roller, Actors: Actors,
+		},
+	}))
+}
+
+// watched is the ally hiding from the hero (passive 12) and the cleric
+// (passive 15), both hostile and in sight.
+func (s *CheckGateTestSuite) watched() []Participant {
+	s.pack = true
+	return []Participant{fighting(s.member(allyID, status.Data{ID: "marker"})), s.watcher(heroID, 14), s.watcher(courierClericID, 20)}
+}
+
+// made is out's check, required.
+func (s *CheckGateTestSuite) made(out *Output) *CheckMade {
+	o, ok := out.Outcome.(ActivationOutcome)
+	s.Require().True(ok, "an activation outcome, not %T", out.Outcome)
+	s.Require().NotNil(o.Check, "the gate's check is told")
+	return o.Check
+}
+
+// verdicts is each verdict as watcher → [dc, beaten (1/0)].
+func verdicts(m *CheckMade) [][3]any {
+	var out [][3]any
+	for _, v := range m.Against {
+		out = append(out, [3]any{v.Watcher, v.DC, v.Beaten})
+	}
+	return out
+}
+
+// TestAGatedHideBeatsEveryWatcherAndGivesHidden: 15 + 2 = 17 beats both
+// watchers (12 and 15): hidden is given, two verdicts beaten, the bonus
+// action spent.
+func (s *CheckGateTestSuite) TestAGatedHideBeatsEveryWatcherAndGivesHidden() {
+	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{15}, nil, s.watched()...)
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Equal(allyID, m.Checker)
+	s.Equal(skills.Stealth, m.Skill)
+	s.Equal(15, m.Roll)
+	s.Equal(17, m.Total)
+	s.Equal([][3]any{{courierClericID, 15, true}, {heroID, 12, true}}, verdicts(m), "sorted by id")
+	s.True(m.Passed)
+	s.Contains(heldIDs(out, allyID), "hidden")
+	s.Equal(0, sheetOf(out, allyID).ActionEconomy.BonusActionsRemaining, "the bonus action is spent")
+}
+
+// TestAGatedHideThatMissesOneWatcherGivesNothingAndStillCosts: 12 + 2 = 14
+// beats 12 and not 15. Nothing is given, the price is spent.
+func (s *CheckGateTestSuite) TestAGatedHideThatMissesOneWatcherGivesNothingAndStillCosts() {
+	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{12}, nil, s.watched()...)
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Equal(14, m.Total)
+	s.Equal([][3]any{{courierClericID, 15, false}, {heroID, 12, true}}, verdicts(m))
+	s.False(m.Passed)
+	s.NotContains(heldIDs(out, allyID), "hidden", "a fail gives nothing")
+	s.Equal(0, sheetOf(out, allyID).ActionEconomy.BonusActionsRemaining, "the price is spent either way")
+	o := out.Outcome.(ActivationOutcome)
+	s.Empty(o.Effects, "nothing landed")
+}
+
+// TestAWatcherMeetingTheTotalIsBeaten: 13 + 2 = 15 meets passive 15.
+func (s *CheckGateTestSuite) TestAWatcherMeetingTheTotalIsBeaten() {
+	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{13}, nil, s.watched()...)
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Equal([][3]any{{courierClericID, 15, true}, {heroID, 12, true}}, verdicts(m))
+	s.True(m.Passed)
+}
+
+// TestAWatcherIsHostileAndSeesTheUser: the hero hides, the cleric beside
+// her (her packmate, who sees her) and the ally (hostile). The ally in
+// sight is the one watcher; the cleric is no watcher, nor is the hero;
+// with a wall between the hero and the ally, nobody watches.
+func (s *CheckGateTestSuite) TestAWatcherIsHostileAndSeesTheUser() {
+	s.pack = true
+	cast := func() []Participant {
+		return []Participant{fighting(s.member(heroID, status.Data{ID: "marker"})), s.watcher(allyID, 14), s.watcher(courierClericID, 20)}
+	}
+	out, err := s.use(hideAgainst(againstWatchers()), heroID, []int{10}, nil, cast()...)
+	s.Require().NoError(err)
+	s.Equal([][3]any{{allyID, 12, true}}, verdicts(s.made(out)), "the hostile in sight, alone")
+
+	s.wall = &encounter.BoundaryData{
+		From: encounter.PositionData{X: 1, Y: 1}, To: encounter.PositionData{X: 1, Y: 2},
+		BlocksMovement: true, BlocksLineOfSight: true,
+	}
+	out, err = s.use(hideAgainst(againstWatchers()), heroID, []int{10}, nil, cast()...)
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Empty(m.Against, "the wall hides her from the ally")
+	s.True(m.Passed)
+}
+
+// TestNoWatchersStillRollsAndPasses: nobody is hostile. The check is still
+// rolled and its total told (the record a later search reads), and hidden
+// is given.
+func (s *CheckGateTestSuite) TestNoWatchersStillRollsAndPasses() {
+	cast := []Participant{fighting(s.member(allyID, status.Data{ID: "marker"})), s.watcher(heroID, 14), s.watcher(courierClericID, 20)}
+	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{3}, nil, cast...)
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Equal(5, m.Total)
+	s.Empty(m.Against)
+	s.True(m.Passed)
+	s.Contains(heldIDs(out, allyID), "hidden")
+}
+
+// TestAGateAgainstADCPassesAtTheDC: against DC 15, 12 + 2 = 14 fails and
+// gives nothing; 13 + 2 = 15 passes and gives. The DC is told; there are
+// no verdicts.
+func (s *CheckGateTestSuite) TestAGateAgainstADCPassesAtTheDC() {
+	d := hideAgainst(combatActions.CheckAgainst{DC: 15})
+	for _, tc := range []struct {
+		face   int
+		passed bool
+	}{{12, false}, {13, true}} {
+		cast := []Participant{fighting(s.member(allyID, status.Data{ID: "marker"})), s.member(heroID), s.member(courierClericID)}
+		out, err := s.use(d, allyID, []int{tc.face}, nil, cast...)
+		s.Require().NoError(err)
+		m := s.made(out)
+		s.Equal(15, m.DC)
+		s.Empty(m.Against)
+		s.Equal(tc.passed, m.Passed, "face %d", tc.face)
+		if tc.passed {
+			s.Contains(heldIDs(out, allyID), "hidden")
+		} else {
+			s.NotContains(heldIDs(out, allyID), "hidden")
+		}
+	}
+}
+
+// TestAWatcherWhoCannotNoticeHasNoPassive: the cleric holds asleep,
+// which takes noticing away: her passive Perception is 0, as her statuses
+// leave it, and 2 + 2 = 4 beats her.
+func (s *CheckGateTestSuite) TestAWatcherWhoCannotNoticeHasNoPassive() {
+	s.pack = true
+	cast := []Participant{fighting(s.member(allyID, status.Data{ID: "marker"})), s.watcher(heroID, 14), s.watcher(courierClericID, 20, status.Data{ID: "asleep"})}
+	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{2}, nil, cast...)
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Require().Len(m.Against, 2)
+	s.Equal(CheckVerdict{Watcher: courierClericID, DC: 0, Beaten: true}, m.Against[0])
+}
+
+// TestGuidanceIsOfferedOnAGatedCheck: the ally holds a Guidance die. Taken,
+// its d4 (3) joins 12 + 2 and 17 beats both watchers; hidden is given. With
+// nobody to answer, the offer is passed over and told, and 14 misses the
+// cleric. The gate throws on the one road.
+func (s *CheckGateTestSuite) TestGuidanceIsOfferedOnAGatedCheck() {
+	guided := status.Data{ID: "guided"}
+	cast := func() []Participant {
+		c := s.watched()
+		c[0] = fighting(s.member(allyID, status.Data{ID: "marker"}, guided))
+		return c
+	}
+	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{12, 3}, takesTheChoice{}, cast()...)
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Equal(17, m.Total, "the die joined")
+	s.True(m.Passed)
+	s.Contains(heldIDs(out, allyID), "hidden")
+
+	out, err = s.use(hideAgainst(againstWatchers()), allyID, []int{12}, nil, cast()...)
+	s.Require().NoError(err)
+	s.Require().Len(out.Passed, 1, "the offer nobody answered is told as passed")
+	s.False(s.made(out).Passed)
+}
+
+// TestTheDieIsNamedAsStealth: the d20's source is the Stealth skill, with
+// the checker as its source id, as the check door names it.
+func (s *CheckGateTestSuite) TestTheDieIsNamedAsStealth() {
+	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{15}, nil, s.watched()...)
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Require().NotNil(m.Calculation)
+	s.Require().NotEmpty(m.Calculation.Components)
+	die := m.Calculation.Components[0].Source
+	s.Equal(refs.Skills.Stealth().String(), die.Ref.String())
+	s.Equal(allyID, die.SourceID)
+}
+
+// TestAGateRefusedBeforeTheChargeSpendsNothing: a gate against a passive
+// score other than Perception is not read yet, and a watcher off the map
+// cannot be asked whether it watches. Each is refused before the door
+// charges: the bonus action is kept.
+func (s *CheckGateTestSuite) TestAGateRefusedBeforeTheChargeSpendsNothing() {
+	insight := hideAgainst(combatActions.CheckAgainst{Passive: &combatActions.PassiveScore{Skill: skills.Insight, Of: combatActions.CheckOfWatchers}})
+	cast := s.watched()
+	out, err := s.use(insight, allyID, []int{15}, nil, cast...)
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.Contains(err.Error(), "passive")
+	s.Nil(out)
+	s.Equal(1, cast[0].Character.ActionEconomy.BonusActionsRemaining, "nothing is charged")
+
+	s.off[heroID] = true
+	cast = s.watched()
+	out, err = s.use(hideAgainst(againstWatchers()), allyID, []int{15}, nil, cast...)
+	s.Require().ErrorIs(err, ErrBadAction, "a member who cannot be asked refuses the use")
+	s.Contains(err.Error(), "cannot be told")
+	s.Nil(out)
+	s.Equal(1, cast[0].Character.ActionEconomy.BonusActionsRemaining, "nothing is charged")
+}
+
+// TestANamedAbilityCarryingATestIsRunWithItsCheck: Second Wind as the
+// rulebook describes it (DescribeFromRef), given a check against DC 15 the
+// rulebook does not yet hand out. It is run with its check, never without:
+// a fail heals nothing, a pass heals.
+func (s *CheckGateTestSuite) TestANamedAbilityCarryingATestIsRunWithItsCheck() {
+	d, err := features.DescribeFromRef(&features.DescribeFromRefInput{
+		Ref: *refs.Features.SecondWind(), Parameters: json.RawMessage(`{"level": 1}`),
+		Giver: dnd5eEvents.RollSource{
+			Ref: &core.Ref{Module: "example", Type: "items", ID: "second_wind_ring"}, Name: "Second Wind ring", Label: "Ring level", SourceID: "ring-17",
+		},
+	})
+	s.Require().NoError(err)
+	s.Require().NotNil(d.Effect)
+	s.Require().NotNil(d.Effect.Healing)
+	d.Effect.Test = &combatActions.EffectTest{Check: &combatActions.CheckGate{Skill: skills.Athletics, Against: combatActions.CheckAgainst{DC: 15}}}
+	for _, tc := range []struct {
+		faces  []int
+		passed bool
+	}{{[]int{2}, false}, {[]int{15, 4}, true}} {
+		hurt := fighting(s.member(allyID, status.Data{ID: "marker"}))
+		hurt.Character.HitPoints = 5
+		hurt.Character.Resources = nil
+		cost := combatActions.CloneSpendProfile(d.Cost)
+		cost.Pools = nil
+		free := *d
+		free.Cost = cost
+		out, err := s.use(&free, allyID, tc.faces, nil, hurt, s.member(heroID), s.member(courierClericID))
+		s.Require().NoError(err)
+		s.Equal(tc.passed, s.made(out).Passed)
+		if tc.passed {
+			s.Greater(sheetOf(out, allyID).HitPoints, 5, "a pass heals")
+		} else {
+			s.Equal(5, sheetOf(out, allyID).HitPoints, "a fail heals nothing")
+		}
+	}
+}
+
+// TestTheRunnerReadsOnlyThePartsItKnows: the guard walks an effect's parts
+// and refuses one it was not taught, by name, so a part the rulebook adds
+// later fails closed. A test with no arm the runner reads is refused too.
+func TestTheRunnerReadsOnlyThePartsItKnows(t *testing.T) {
+	require.NoError(t, readsEffectParts(combatActions.EffectProfile{
+		To: combatActions.EffectSelf, Status: &combatActions.StatusGiving{ID: "hidden"},
+		Test: &combatActions.EffectTest{Check: &combatActions.CheckGate{Skill: skills.Stealth, Against: combatActions.CheckAgainst{DC: 10}}},
+	}, []combatActions.EffectPart{combatActions.EffectPartStatus, combatActions.EffectPartTest}))
+
+	err := readsEffectParts(combatActions.EffectProfile{To: combatActions.EffectSelf}, []combatActions.EffectPart{"aura"})
+	require.ErrorIs(t, err, ErrBadAction)
+	require.Contains(t, err.Error(), `"aura"`)
+
+	err = readsEffectParts(combatActions.EffectProfile{To: combatActions.EffectSelf, Test: &combatActions.EffectTest{}},
+		[]combatActions.EffectPart{combatActions.EffectPartTest})
+	require.ErrorIs(t, err, ErrBadAction)
+}
+
+// TestThinSmokeDimsEveryWatchersNotice: the ally hides standing in thin
+// smoke, which takes nobody's sight (the host's veils say so). Each watcher's passive notice of her is dimmed by the rulebook's
+// shift (12 and 15 fall to 7 and 10), and each verdict names the smoke: 8 +
+// 2 = 10 beats both. The sneak's rule ([noticeDimmed]), reused.
+func (s *CheckGateTestSuite) TestThinSmokeDimsEveryWatchersNotice() {
+	s.areas = []encounter.SightAreaData{circleArea(encounter.SightAreaInput{ID: hazeID, SourceID: hazeID, Name: "Haze",
+		Cells: []spatial.Position{{X: 0, Y: 2}}})}
+	s.places = []Place{smokePlace(hazeID, thinSmokeID)}
+	s.sight = lightPlacesSee{}
+	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{8}, nil, s.watched()...)
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Require().Len(m.Against, 2)
+	for i, dc := range []int{10, 7} {
+		v := m.Against[i]
+		s.Equal(dc, v.DC, v.Watcher)
+		s.Require().NotNil(v.Dimmed, v.Watcher)
+		s.Equal("Thin smoke", v.Dimmed.Source.Name)
+		s.True(v.Beaten)
+	}
+	s.True(m.Passed)
+}

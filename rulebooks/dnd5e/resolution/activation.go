@@ -228,6 +228,11 @@ type ActivationOutcome struct {
 	// root compiled them. Empty when the status has none, when nothing
 	// was given, and on the legacy path.
 	WhenGiven []WhenGivenDone
+
+	// Check is the check a gated effect made before it landed
+	// ([combatActions.EffectProfile.Test]), told whole; nil for an
+	// activation with no gate.
+	Check *CheckMade
 }
 
 func (ActivationOutcome) isOutcome() {}
