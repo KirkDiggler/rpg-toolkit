@@ -342,22 +342,36 @@ var martialOpenHandTechnique = Status{
 }
 
 // martialAssassinate is the Assassin rogue's level 3 Assassinate, given by
-// its subclass row (rpg-project#2065). It is a mark: a title and a detail,
-// no effect and no ending, because both its halves read facts nothing makes
-// yet: advantage on attack rolls against a creature that has not taken a
-// turn in the combat (rpg-project#2069), and a hit on a surprised creature
-// being a critical hit, which needs only surprise a rule can read
-// (rpg-project#2066): the critical itself is a crit range from 2 under that
-// condition ([CritRange]; resolution crits a hit whose face reaches the
-// range, and only a natural 20 always hits). Statuses are read live from
-// the rulebook, so its effects join this same status as those land; until
-// then its detail says it is not in play.
+// its subclass row (rpg-project#2065), read off the target's two fight
+// statuses (rpg-project#2066, #2069), whose facts resolution sets on every
+// attack ([FacetTargetYetToAct], [FacetTargetSurprised]):
+//   - advantage on its holder's attack against a creature that has not
+//     taken a turn in the fight (the target holds yet_to_act);
+//   - any hit on a surprised creature (the target holds surprised) is a
+//     critical: a crit range from 1, since a natural 1 always misses and
+//     resolution crits a hit whose face reaches the range ([CritRange]).
+//
+// Outside a fight both facts are No, so neither answers. A fight's opening
+// blow from free roam lands before the fight forms (rpg-project#785 R3), so
+// it reads neither: the Assassin's first turn in the fight does.
 var martialAssassinate = Status{
 	Name:  "assassinate",
 	Title: "Assassinate",
-	Detail: "Not yet implemented. Will give you advantage on attack rolls against any creature that has not taken a turn in the combat yet, " +
-		"and make any hit you score against a creature that is surprised a critical hit.",
+	Detail: "You have advantage on attack rolls against any creature that has not taken a turn in the combat yet, " +
+		"and any hit you score against a creature that is surprised is a critical hit.",
 	Again: effects.Ignore,
+	Effects: []Effect{
+		{
+			Name: "first_strike", On: []effects.Subject{Attack},
+			When: []effects.When{{FacetTargetYetToAct: {Yes}}},
+			Do:   []Do{Mode{Toward: ModeAdvantage, Label: "Target has not acted"}},
+		},
+		{
+			Name: "assassinate", On: []effects.Subject{Attack},
+			When: []effects.When{{FacetTargetSurprised: {Yes}}},
+			Do:   []Do{CritRange{From: 1, Label: "Target is surprised"}},
+		},
+	},
 }
 
 // martialMartialArts is martial arts (2014): while its holder's weapon

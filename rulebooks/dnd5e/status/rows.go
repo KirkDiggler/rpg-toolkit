@@ -653,6 +653,11 @@ func SayDo(do Do) string {
 		if do.FromNumber != "" {
 			return "a wider critical range"
 		}
+		// A natural 1 always misses, so a range from 2 or below crits every
+		// hit; "critical on 1-20" would read as though a 1 crits.
+		if do.From <= 2 {
+			return "any hit is a critical"
+		}
 		return fmt.Sprintf("critical on %d-20", do.From)
 	case Count:
 		if do.Halve {
