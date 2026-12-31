@@ -229,6 +229,11 @@ type RecordActivationInput struct {
 	Save                *CastSave
 	ConcentrationChecks []ConcentrationCheck
 	ConcentrationBreaks []ConcentrationBreak
+
+	// Check is the check the activation made, or nil. Told as a [BeatChecked]
+	// right after the activated beat, to the audience it states
+	// ([ActivationCheck.ToldTo]).
+	Check *ActivationCheck
 }
 
 // RecordActivationOutput reports where every transaction beat landed and any
@@ -348,7 +353,8 @@ type capacityGrantedPayload struct {
 }
 
 // RecordActivation tells one activation as a train of one: its activated beat,
-// its optional save beat, one activation-result beat per result in result
+// its optional checked beat ([BeatChecked], told to the audience the check
+// states), its optional save beat, one activation-result beat per result in result
 // order, then its concentration checks and breaks, then the one standing
 // consult, the observed-standing refresh and the actor's world-action price.
 // It is [Encounter.RecordTrain] with a single [TrainUnit], and nothing else:
@@ -372,7 +378,9 @@ type capacityGrantedPayload struct {
 // ability identity, unknown result kind, a missing/forbidden kind field, or a
 // healing whose calculation is absent, structurally inconsistent, or whose
 // Total does not equal the requested healing), an append error, or anything
-// the Standing capability returns from noticeDown.
+// the Standing capability returns from noticeDown. A malformed check is
+// refused as [Encounter.prepareCheckedBeat] says: ErrNoMember or ErrNotMember
+// for its checker or a watcher, ErrInvalidData for everything else.
 func (e *Encounter) RecordActivation(in *RecordActivationInput) (*RecordActivationOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("record activation: %w", ErrNilInput)
@@ -437,11 +445,18 @@ func (e *Encounter) prepareActivation(in *RecordActivationInput) ([]preparedActi
 	if err != nil {
 		return nil, err
 	}
-	prepared := make([]preparedActivationBeat, 0, len(follow)+1)
+	prepared := make([]preparedActivationBeat, 0, len(follow)+2)
 	prepared = append(prepared, preparedActivationBeat{
 		payload:  activationBytes,
 		subjects: activationSubjects,
 	})
+	if in.Check != nil {
+		checked, checkErr := e.prepareCheckedBeat("record activation", in.Actor, in.Check)
+		if checkErr != nil {
+			return nil, checkErr
+		}
+		prepared = append(prepared, checked)
+	}
 	return append(prepared, follow...), nil
 }
 

@@ -10,7 +10,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
@@ -63,24 +62,6 @@ func (s *BundlePickWordsSuite) TestABundlePickNotOfferedIsNamed() {
 	s.NotContains(err.Error(), "'club'")
 
 	err = s.fighterPicking("not-a-thing")
-	s.Require().Error(err)
-	s.Contains(err.Error(), `There is no equipment called "not-a-thing"`)
-}
-
-// Door: recordEquipmentChoice, a top-level category pick. No class offers
-// one today, so the requirement is built here.
-func (s *BundlePickWordsSuite) TestATopLevelCategoryPickOfNoItemIsQuoted() {
-	draft, err := NewDraft(&DraftConfig{ID: "category-pick", PlayerID: "player-1"})
-	s.Require().NoError(err)
-	reqs := &choices.Requirements{EquipmentCategories: []*choices.EquipmentCategoryRequirement{{
-		ID: "instrument", Choose: 1, Type: shared.EquipmentTypeTool,
-		Categories: []shared.EquipmentCategory{equipment.CategoryMusicalInstruments},
-	}}}
-
-	err = draft.recordEquipmentChoice(EquipmentChoiceSelection{
-		ChoiceID: "instrument", CategorySelections: []shared.EquipmentID{"not-a-thing"},
-	}, reqs, shared.SourceClass)
-
 	s.Require().Error(err)
 	s.Contains(err.Error(), `There is no equipment called "not-a-thing"`)
 }

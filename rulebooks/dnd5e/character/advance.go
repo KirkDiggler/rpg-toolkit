@@ -452,6 +452,15 @@ func (c *Character) checkLevelChoices(input *AdvanceInput, classLevel int) error
 	if err := checkNothingUnasked(input, ids, classLevel); err != nil {
 		return err
 	}
+	// An answer that selects nothing is left out of the submissions, so the
+	// validator below never sees it; refused here, it is never appended to
+	// the record (rpg-project#2038).
+	if empty := choices.NothingChosen(input.Choices); empty != nil {
+		return rpgerr.New(rpgerr.CodeInvalidArgument, empty.Message,
+			rpgerr.WithMeta("class", string(input.ClassID)),
+			rpgerr.WithMeta("class_level", classLevel),
+			rpgerr.WithMeta("choice_id", string(empty.ChoiceID)))
+	}
 
 	result := choices.NewValidator().Validate(required, choices.SubmissionsFrom(input.Choices))
 	if !result.Valid && len(result.Errors) > 0 {
@@ -666,7 +675,7 @@ func checkRequirementsApplicable(
 		asks = "skills"
 	case required.Expertise != nil:
 		asks = "expertise"
-	case len(required.Equipment) > 0 || len(required.EquipmentCategories) > 0:
+	case len(required.Equipment) > 0:
 		asks = "equipment"
 	case len(required.Languages) > 0:
 		asks = "languages"

@@ -138,7 +138,9 @@ type Input struct {
 
 	// Cost is what this interaction costs the actor who declared it. NIL IS A
 	// FREE ACTION and is the common case today — only a caller that compiled a
-	// price passes one.
+	// price passes one. A machine built from a description whose price charges
+	// something has compiled one: sent nil, it is refused
+	// ([Input.validateDescribedPrice]).
 	//
 	// It is paid HERE, after pure machine preflight and before execution, and the machine is never told:
 	// it cannot tell a swing that cost an action from one that cost nothing,
@@ -219,6 +221,9 @@ func (in *Input) Validate() error {
 		return err
 	}
 	if err := in.validateOnlyItsPrice(); err != nil {
+		return err
+	}
+	if err := in.validateEffectPayer(); err != nil {
 		return err
 	}
 	if err := in.validateDescribedPrice(); err != nil {
@@ -413,6 +418,14 @@ type Output struct {
 	// without it; this says who would have been asked what, and why not.
 	// Empty is the ordinary case.
 	Passed []PassedOffer
+
+	// Refused is every held status's step a sheet refused in this call, in
+	// order: a grant ([status.Grant]) a monster's sheet cannot bank (no
+	// monster attack spends it yet), or one heard with no turn to bank
+	// into (outside a fight). The call goes on without it: the step is the
+	// sheet's to refuse, and the turn, the giving or the hearing it was
+	// part of still happens. Empty is the ordinary case.
+	Refused []RefusedStep
 
 	// Saved is every non-concentration follow-up save rolled in this interaction,
 	// once each and in roll order. A boundary tells its own list on
@@ -692,11 +705,12 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Given:                   courierGiven,
 		Acts:                    cast.courier.statusActs(),
 		Passed:                  cast.courier.passedOffers(),
+		Refused:                 cast.courier.refusedSteps(),
 		Saved:                   saved,
 		StatusRoundCountChanges: append(counts, cast.counts...),
 		NextTurnsAwaited:        nextTurns,
 	}
-	witness(cast.courier, out)
+	witness(cast.courier, in.Machine, out)
 	return out, nil
 }
 
@@ -1161,6 +1175,9 @@ func (in *Input) validateDrivenDash() error {
 // gives a turn slot, [combat.SpendProfile.GrantSlots]). Validate has run first and
 // refused a negative or non-slot amount, so a positive amount is a charge.
 func chargesSomething(p *combat.SpendProfile) bool {
+	if p == nil {
+		return false
+	}
 	for _, n := range p.Slots {
 		if n > 0 {
 			return true

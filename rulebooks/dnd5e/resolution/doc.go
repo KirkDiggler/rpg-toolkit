@@ -67,7 +67,8 @@
 // or mutate. The package charges the cost only after Start succeeds and before
 // it drives that first step. A resolution nobody can pay for therefore executes
 // no step and writes nothing; a nil cost is a free action, which is what every
-// Resolve was before the door existed.
+// Resolve was before the door existed, except for a machine held to a
+// description's price that charges something, which refuses it.
 //
 // [Pay] and [CanPay] are that same charge with no machine to run after it: one
 // character or monster pays a [Cost], with an optional second budget, through

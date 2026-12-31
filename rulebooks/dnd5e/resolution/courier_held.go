@@ -70,6 +70,8 @@ type courier struct {
 	sealed int
 	// passed is every offer passed over in this call, in order.
 	passed []PassedOffer
+	// refused is every step a sheet refused ([Output.Refused]).
+	refused []RefusedStep
 	// chooser answers an offer without pausing, when a door gives one.
 	chooser StatusChooser
 

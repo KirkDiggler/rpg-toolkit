@@ -29,12 +29,22 @@ import (
 // A pull, never remembered, for [Sight]'s reasons: what a place holds and
 // what an observer holds change by routes this module never sees.
 //
-// A Sight that does not implement Veils is a host that has no say about
-// places: every place then veils every observer's sight entirely, the answer
-// that hides most rather than least (fail closed).
+// A host may have no say about a place ([PlaceVeil.Unsaid]); a Sight that
+// does not implement Veils has no say about any. A place the host has no say
+// about is read two ways, because it bears on two questions
+// (rpg-project#2050):
+//
+//   - What an observer is SHOWN (her percepts, her visible cells): it veils
+//     every observer entirely, the answer that hides most (fail closed). A
+//     sighting is held or not; nothing can be held as unknown.
+//   - Whether one creature sees another FOR A RULE ([Encounter.SeesWithin]):
+//     unknown, wherever the answer depends on it. "Does not see" is not a
+//     safe guess there: it refuses a heal, but it also lets a Hide pass with
+//     no watchers and gives an attacker inside the place advantage.
 //
 // What an implementation owes: an answer about every place asked, and about
-// no other; observers only from those asked; no negative feet. Each defect is
+// no other; observers only from those asked; no negative feet; no feet for a
+// place it has no say about. Each defect is
 // refused, aborting the verb as [Sight]'s are.
 type Veils interface {
 	// Veils reports, for each of places, whether it veils sight and how many
@@ -44,6 +54,11 @@ type Veils interface {
 
 // PlaceVeil is how one place bears on sight this pass.
 type PlaceVeil struct {
+	// Unsaid is the host's "I have no say about this place" (a place it holds
+	// nothing for). It is read as veiling everyone entirely for what an
+	// observer is shown, and as unknown for a rule ([Veils]). Veiled and Feet
+	// are not read; Feet must be empty.
+	Unsaid bool
 	// Veiled is whether the place takes sight away at all. A place that is
 	// not veiled blocks no one's sight, whatever Feet says.
 	Veiled bool
@@ -53,25 +68,60 @@ type PlaceVeil struct {
 }
 
 // placeVeils is one pass's answer, keyed by place id. Nil is the answer of a
-// host with no say (no [Veils]), in which every place veils every observer
-// entirely.
+// host with no say (no [Veils]): every place is unsaid.
 type placeVeils map[string]PlaceVeil
 
-// noSay is the answer of a host with no say: nil, every place veiling every
-// observer entirely.
+// noSay is the answer of a host with no say: nil, every place unsaid.
 var noSay placeVeils
 
 // through is how many cells of place observer sees through, and whether the
 // place veils sight at all.
+//
+// An unsaid place veils everyone entirely: the reading that hides most.
 func (v placeVeils) through(observer MemberID, place string) (cells int, veiled bool) {
 	if v == nil {
 		return 0, true
 	}
 	answer := v[place]
+	if answer.Unsaid {
+		return 0, true
+	}
 	if !answer.Veiled {
 		return 0, false
 	}
 	return answer.Feet[observer] / FeetPerCell, true
+}
+
+// anyUnsaid is whether any of the standing places is one the host has no say
+// about.
+func (v placeVeils) anyUnsaid(places map[string]SightArea) bool {
+	if len(places) == 0 {
+		return false
+	}
+	if v == nil {
+		return true
+	}
+	for id := range places {
+		if v[id].Unsaid {
+			return true
+		}
+	}
+	return false
+}
+
+// saidOnly is this answer with every unsaid place read as veiling nothing:
+// the reading that hides least, which [Encounter.SeesWithin] sets against
+// the one that hides most to tell whether an unsaid place decides a rule.
+func (v placeVeils) saidOnly(places map[string]SightArea) placeVeils {
+	out := make(placeVeils, len(places))
+	for id := range places {
+		if answer, ok := v[id]; ok && !answer.Unsaid {
+			out[id] = answer
+			continue
+		}
+		out[id] = PlaceVeil{}
+	}
+	return out
 }
 
 // blocks is whether a sight lane of length cells, from observer, that crosses
@@ -115,6 +165,9 @@ func (e *Encounter) veilsOf(ranges map[MemberID]int, sets ...map[string]SightAre
 	for place, veil := range answer {
 		if !ids[place] {
 			return nil, fmt.Errorf("veils: answered for %q, a place not asked: %w", place, ErrInvalidData)
+		}
+		if veil.Unsaid && len(veil.Feet) > 0 {
+			return nil, fmt.Errorf("veils: says it has no say about %q and names feet through it: %w", place, ErrInvalidData)
 		}
 		for m, feet := range veil.Feet {
 			if !asked[m] {

@@ -366,13 +366,14 @@ func kindName(d Do) string {
 	return ""
 }
 
-// isAnswer reports whether d answers a question ([answerKinds]; a [Show]
-// when it has Does or Drawn) rather than asks the courier to do something.
+// isAnswer reports whether d answers a question ([answersQuestions]; a
+// [Show] when it has Does or Drawn) rather than asks the courier to do
+// something or is read only where an event is heard.
 func isAnswer(d Do) bool {
 	if show, ok := d.(Show); ok {
 		return show.Does != "" || show.Drawn != ""
 	}
-	return answerKinds[kindName(d)]
+	return answersQuestions(kindName(d))
 }
 
 // fillEach is each of dos filled for st with numbers ([FillFor]), one by

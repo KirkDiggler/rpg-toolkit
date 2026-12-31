@@ -184,8 +184,9 @@ line when a use case lands.
 
 It is this giving's cause even for a deepening, whose `Given` is the held
 copy's key and so names the first giving's source. `FromLink` is the link of
-the held copy whose step made the giving; it is empty for a door's. A reader
-never parses `Given` for a cause.
+the held copy whose step made the giving; it is empty for a door's, and for a
+step of a status held under no link. A reader never parses `Given` for a
+cause.
 
 **What a reader can recover from `Ended` and `Given`, and what it cannot.**
 - *The cause is recoverable.* When the giving was made by a status's step
@@ -205,16 +206,20 @@ never parses `Given` for a cause.
 hook `tellingWitness` at the returns of `resolveOn`, `longRestOn` and
 `restAnHour`) holds every call in the suite to the law:
 - every giving the courier recorded is told exactly once in what the call
-  returns;
+  returns, and a telling of a giving the call does not owe is caught;
 - a paused call is told at most once, because a door's telling froze with
-  the outcome and the resumed call tells it.
+  the outcome and the resumed call tells it. What it leaves untold is owed
+  under its frozen bytes; `Resume` shows the witness which pause a machine
+  takes up (the nil hook `resumeWitness`), and the resumed call owes what it
+  made plus what its pause left, exactly once.
 
 Not counted:
 - a cast's keepers, which are told as its concentration;
 - givings to places.
 
-Three older tellings repeat a giving in a nested view. They are named as
-the witness's known exceptions, so a new one fails:
+Three older tellings repeat a giving in a nested view. The first two are
+the witness's known exceptions, each one field of one output type, so the
+same field elsewhere and a new mirror are counted:
 - a cast's failed save, in both `Targets[].Save.Imposed` and
   `Targets[].Applied`;
 - a strike's on-hit giving, in both `Statuses[].Imposed` and
@@ -279,6 +284,51 @@ ends the whole status, and ending a later giving's link takes nothing back
 with it (Sickening Radiance) needs each link's share, which is neither built
 nor ruled out (rpg-project#1999). For the same reason a thing's giving for a
 count of rounds that deepens arms no count.
+
+## A giving's link, and a status's grant (rpg-project#2013)
+
+**A giving's link is filled only for a status that reads it.** `take` fills
+`giver` and `from` when `With` leaves them out. It fills `link` when the
+giving has one, its `With` names none, and the game says the status's text
+reads it (`status.Game.ReadsLink`, asked by `courier.fillLink`). The
+give-status door asks the same for its giving (`giveStatusMachine.readsLink`),
+and a cast's place passes its link to the courier, which fills it.
+
+A status given under a link can then name that link: it gives its partner
+under the same link (`"link": "$link"`) and ends when that partner leaves
+(`LinkEnded`, `left: 0`). That is Frenzy's frenzied and its raging. Every
+giving may carry `link` (`status` `withKeys`), so the game never refuses the
+key, and a trial giving cannot tell a status that reads it from one that
+does not. A status that reads none saves no `link` key in its `With`.
+
+**Which dos are steps is the rulebook's answer.** The courier files each do
+by `status.RoleOf` and keeps no list of kinds; a do of no kind is
+`ErrBadStep`. A cancel (`status.Stop`) is an answer, heard only. A show of
+`What` alone is a step that nothing here passes on (nothing draws a scene),
+so it is refused `ErrStepNotHere` before anything is spent, rather than told
+as empty words or dropped unseen; a show of nothing is `ErrBadStep`.
+
+**A grant step (`status.Grant`) is carried to its holder's own sheet:**
+`GrantFromStatus` on the character or on the monster, never a ledger asserted
+to a sheet.
+- A character in a fight banks it into the turn it is in. A turn start
+  reseeds before its statuses hear it, so a grant on `turn_start` lasts the
+  turn. The cost door's same-turn refresh keeps it. The next seed empties
+  what was not spent.
+- A sheet's refusal is told, never an error, on `Output.Refused` and on a
+  rest's `Refused` (`RefusedStep`: the holder, the status, the step and the
+  sheet's words). The turn, the giving or the hearing still happens. Sheets
+  refuse in three cases:
+  - a monster (no monster attack spends a granted capacity yet);
+  - a character outside a fight, or at a rest (no turn to hold it);
+  - a holder with no sheet in the call.
+- `RefusedStep.Why` is words to show, not a reason to branch on. The first
+  reader that must tell one refusal from another brings a typed reason.
+- A refusal is told once, on the call that made it. A paused output carries
+  the refusals made before its pause, and the resume does not repeat them.
+- A grant that `status.Grant.Check` refuses was written wrong past Decode.
+  The courier refuses it (`ErrBadStep`) before any sheet hears it, so it is
+  never told as a sheet's refusal.
 
 ## Driven activations
 
@@ -412,8 +462,8 @@ cost's own words.
 | machine | reference price | where it comes from | held |
 |---|---|---|---|
 | gift (`gift.go`), only its price | the description's cost | `Definition.Cost` at `NewAction` | yes; a nil cost is also refused, as before |
-| ability with an effect (`effect.go`) | the description's cost | `Definition.Cost` at `NewAction` | yes |
-| cast (`action.go`, `newCast`) | the spell description's cost | `Definition.Cost` at `NewAction` | yes |
+| ability with an effect (`effect.go`) | the description's cost | `Definition.Cost` at `NewAction` | yes; paid by its user only |
+| cast (`action.go`, `newCast`) | the spell description's cost | `Definition.Cost` at `NewAction` | yes; paid by its caster only |
 | cast rebuilt from a pause (`pose_cast_status.go`) | the frozen price | the pause (`samePrice`) | already: paid at its first door |
 | a character's swing (strike from an Attack profile) | the sheet's price | `character.CostOfSwing`: one banked attack, or the Attack action netted in | no, named: `Definition.Cost` is not its price |
 | a monster's action (strike or sequence) | one action when it states no cost | `monster.CostOfAction` | no, named |
@@ -421,10 +471,20 @@ cost's own words.
 | activations (`activation.go`): a combat ability, a thing's use, a driven Dash | the feature's own or the stat block's | `monster.CostOfDash`, the feature path | no description to hold to |
 | movement, boundary, contest, save, give status, obey, stand up, close place | none from a description | the caller's own | not applicable |
 
-A nil `Input.Cost` is still the door's free action ("only a caller that
-compiled a price passes one"): a described machine run with none is not held
-and charges nothing (`TestADescribedAbilityRunWithNoCostIsNotHeld`). Every
-session door that runs a described machine sends the description's cost.
+A nil `Input.Cost` is the door's free action only for a description whose
+price charges nothing. A held machine whose price charges something, sent no
+cost, is refused (`ErrBadAction`, `TestADescribedAbilityRunWithNoCostIsRefused`);
+a free description still runs with none (`TestAFreeDescriptionRunsWithNoCost`).
+Every session door that runs a described machine sends the description's cost,
+and this is what holds a host to it.
+
+An effect is paid by the one who uses it, as a gift and a cast are
+(`Input.validateEffectPayer`, `TestADescribedAbilityPaidByAnotherIsRefused`).
+
+A scene that runs a priced description to test something else pays its price
+through one fixture, `paidHonestly` (`honest_cost_test.go`): its actor pays the
+description's own price, and its sheet is made able to pay and no more. A scene
+that tests the payment builds its cost by hand.
 
 Not built, named: a price that varies by choice (a cast at a higher slot, a
 smite's slot level) needs the reference to take the choice. No price varies

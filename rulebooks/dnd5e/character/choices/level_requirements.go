@@ -53,11 +53,6 @@ func (r *Requirements) ChoiceIDs() []ChoiceID {
 			ids = append(ids, req.ID)
 		}
 	}
-	for _, req := range r.EquipmentCategories {
-		if req != nil {
-			ids = append(ids, req.ID)
-		}
-	}
 	for _, req := range r.Languages {
 		if req != nil {
 			ids = append(ids, req.ID)

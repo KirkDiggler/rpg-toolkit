@@ -131,7 +131,7 @@ func (s *CategoryBasedEquipmentTestSuite) TestFighterTwoMartialRejectsWrongSelec
 	err := s.draft.SetClass(fighterTwoMartialClassInput(weapons.Longsword))
 
 	s.Require().Error(err)
-	s.ErrorContains(err, "option 'fighter-weapon-b' requires 2 category selections, got 1")
+	s.ErrorContains(err, "Two martial weapons asks you to choose 2, and 1 was chosen")
 }
 
 func (s *CategoryBasedEquipmentTestSuite) TestPersistedFighterRepeatedSelectionsSurviveJSONRoundTrip() {
@@ -171,12 +171,32 @@ func (s *CategoryBasedEquipmentTestSuite) TestPersistedFighterTwoMartialRejectsW
 	// validation or a finalization path that stops revalidating loaded drafts.
 	err := draft.ValidateChoices()
 	s.Require().Error(err)
-	s.ErrorContains(err, "expected 2 items, got 1")
+	s.EqualError(err, "Two martial weapons asks you to choose 2, and 1 was chosen")
 
 	char, err := draft.ToCharacter(s.ctx, "persisted-fighter-wrong-count", s.bus)
 	s.Require().Error(err, "finalization must revalidate the persisted selection count")
-	s.ErrorContains(err, "expected 2 items, got 1")
+	s.EqualError(err, "Two martial weapons asks you to choose 2, and 1 was chosen")
 	s.Nil(char)
+}
+
+// Door: ValidateChoices and ToCharacter. A SAVED bundle's picks are judged
+// by the judge SetClass asks (rpg-project#2046), in the same words: a known
+// item named, an unknown one quoted.
+func (s *CategoryBasedEquipmentTestSuite) TestPersistedBundlePickNotOfferedIsNamed() {
+	for _, tc := range []struct {
+		pick shared.EquipmentID
+		says string
+	}{
+		{weapons.Club, "Club is not offered"},
+		{"zz-item", `There is no equipment called "zz-item"`},
+	} {
+		draft := s.loadPersistedFighterCategoryDraft(weapons.Longsword, tc.pick)
+
+		s.Require().EqualError(draft.ValidateChoices(), tc.says)
+		char, err := draft.ToCharacter(s.ctx, "persisted-fighter-off-list", s.bus)
+		s.Require().EqualError(err, tc.says)
+		s.Nil(char)
+	}
 }
 
 func (s *CategoryBasedEquipmentTestSuite) TestMonkCategoryChoiceRejectsEverySpecialWeaponViaSetClass() {
@@ -268,9 +288,7 @@ func (s *CategoryBasedEquipmentTestSuite) TestPersistedMonkCategoryChoiceRevalid
 
 	err := invalidDraft.ValidateChoices()
 	s.Error(err, "persisted unarmed strike must fail final choice validation")
-	s.ErrorContains(err, "monk-weapons-primary")
-	s.ErrorContains(err, "monk-weapon-b")
-	s.ErrorContains(err, "unarmed-strike")
+	s.EqualError(err, "Unarmed Strike is not offered", "named by the judge SetClass asks (rpg-project#2046)")
 
 	char, err := invalidDraft.ToCharacter(s.ctx, "persisted-monk-invalid", s.bus)
 	s.Error(err, "persisted unarmed strike must not finalize into a character")

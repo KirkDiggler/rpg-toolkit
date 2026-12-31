@@ -102,6 +102,25 @@ func (s *GiveStatusStatusesTestSuite) giveFromNothing(in GiveStatusInput, cast .
 	return GiveStatus(s.ctx, &in)
 }
 
+// TestAGivingWhoseStatusReadsNoLinkSavesNoLinkKey: fed reads no link
+// ([status.Game.ReadsLink]), so given under fed-1 it is held under the
+// link and its With saves no link key. Catches: a giving that fills the
+// link by trial, which the game always takes, saving the key on every
+// status (rpg-project#2040).
+func (s *GiveStatusStatusesTestSuite) TestAGivingWhoseStatusReadsNoLinkSavesNoLinkKey() {
+	reads, err := s.scenes.game.ReadsLink("fed")
+	s.Require().NoError(err)
+	s.Require().False(reads, "precondition: fed reads no link")
+
+	out, err := s.give(GiveStatusInput{Member: heroID, StatusID: "fed", ApplicationID: "fed-1"}, s.party(nil)...)
+	s.Require().NoError(err)
+
+	fed, ok := status.Find(statusesOf(out.Resolved, heroID), "fed")
+	s.Require().True(ok)
+	s.Equal("fed-1", fed.Link)
+	s.NotContains(fed.With, status.LinkHole, "fed reads no link, so none is saved")
+}
+
 func (s *GiveStatusStatusesTestSuite) TestAGivingHealsAndIsHeldUnderItsLink() {
 	party := s.party(nil)
 	party[0].Character.HitPoints = party[0].Character.MaxHitPoints - 5
