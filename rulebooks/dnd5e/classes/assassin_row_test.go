@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
@@ -32,15 +33,16 @@ func (s *AssassinRowTestSuite) TestTheRogueChoosesAnArchetypeAtThree() {
 	s.Equal([]Subclass{Thief, Assassin, ArcaneTrickster}, rogue.Subclasses)
 }
 
-// The Assassin's one row gives its two level-3 features at rogue 3, each a
-// status with nothing to fill, and no proficiencies: advancement cannot
-// apply them yet (rpg-project#2068). The Thief and the Arcane Trickster
-// have none.
+// The Assassin's one row gives its two level-3 features at rogue 3: Bonus
+// Proficiencies as the disguise kit and the poisoner's kit, which Advance
+// applies (rpg-project#2068), and Assassinate as a status with nothing to
+// fill. The Thief and the Arcane Trickster have none.
 func (s *AssassinRowTestSuite) TestTheAssassinRowGivesItsFeaturesAtThree() {
-	s.Equal([]Grant{{Level: 3, Statuses: []StatusRef{
-		{ID: refs.Statuses.AssassinBonusProficiencies().ID},
-		{ID: refs.Statuses.Assassinate().ID},
-	}}}, GetSubclassGrants(Assassin))
+	s.Equal([]Grant{{
+		Level:             3,
+		ToolProficiencies: []proficiencies.Tool{proficiencies.ToolDisguiseKit, proficiencies.ToolPoisoner},
+		Statuses:          []StatusRef{{ID: refs.Statuses.Assassinate().ID}},
+	}}, GetSubclassGrants(Assassin))
 	s.Nil(GetSubclassGrants(Thief))
 	s.Nil(GetSubclassGrants(ArcaneTrickster))
 }

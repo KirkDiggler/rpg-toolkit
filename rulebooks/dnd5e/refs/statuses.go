@@ -34,7 +34,6 @@ var (
 	statusMartialArts                      = statusRef("martial_arts")
 	statusOpenHandTechnique                = statusRef("open_hand_technique")
 	statusAssassinate                      = statusRef("assassinate")
-	statusAssassinBonusProficiencies       = statusRef("assassin_bonus_proficiencies")
 	statusSneakAttack                      = statusRef("sneak_attack")
 	statusFightingStyleArchery             = statusRef("fighting_style_archery")
 	statusFightingStyleDefense             = statusRef("fighting_style_defense")
@@ -112,10 +111,6 @@ func (n statusesNS) OpenHandTechnique() *core.Ref { return statusOpenHandTechniq
 // Assassinate is the ref of the assassinate status: the Assassin rogue's
 // Assassinate, at rogue 3.
 func (n statusesNS) Assassinate() *core.Ref { return statusAssassinate }
-
-// AssassinBonusProficiencies is the ref of the assassin_bonus_proficiencies
-// status: the Assassin rogue's Bonus Proficiencies, at rogue 3.
-func (n statusesNS) AssassinBonusProficiencies() *core.Ref { return statusAssassinBonusProficiencies }
 
 // SneakAttack is the ref of the sneak_attack status: the rogue's Sneak Attack.
 func (n statusesNS) SneakAttack() *core.Ref { return statusSneakAttack }

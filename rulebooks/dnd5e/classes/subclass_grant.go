@@ -7,6 +7,7 @@ import (
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
@@ -49,14 +50,16 @@ func GetSubclassGrants(sub Subclass) []Grant {
 		// the hits of Flurry of Blows, and no attack says yet that it is one.
 		return []Grant{{Level: 3, Statuses: []StatusRef{{ID: refs.Statuses.OpenHandTechnique().ID}}}}
 	case Assassin:
-		// Bonus Proficiencies, then Assassinate: each a mark that says it
-		// does not play yet. The row grants no tool proficiency: advancement
-		// refuses one (rpg-project#2068), so the disguise kit and the
-		// poisoner's kit wait, and the mark says so.
-		return []Grant{{Level: 3, Statuses: []StatusRef{
-			{ID: refs.Statuses.AssassinBonusProficiencies().ID},
-			{ID: refs.Statuses.Assassinate().ID},
-		}}}
+		// Bonus Proficiencies is the disguise kit and the poisoner's kit,
+		// which Advance applies (rpg-project#2068); a kit already held is
+		// held once, and 2014's "choose another" is not offered
+		// (rpg-project#2077). Assassinate is a mark that says it does not
+		// play yet.
+		return []Grant{{
+			Level:             3,
+			ToolProficiencies: []proficiencies.Tool{proficiencies.ToolDisguiseKit, proficiencies.ToolPoisoner},
+			Statuses:          []StatusRef{{ID: refs.Statuses.Assassinate().ID}},
+		}}
 	default:
 		return nil
 	}

@@ -14,13 +14,14 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// AssassinSuite holds the Assassin's level-3 features (rpg-project#2065):
-// Assassinate and Bonus Proficiencies, each a mark until its tools exist.
+// AssassinSuite holds the Assassin's level-3 status (rpg-project#2065):
+// Assassinate, a mark until its tools exist. Bonus Proficiencies is not a
+// status: the row grants the two kits.
 type AssassinSuite struct{ suite.Suite }
 
 func TestAssassinSuite(t *testing.T) { suite.Run(t, new(AssassinSuite)) }
 
-// Each is a mark: a title and words saying it is not in play yet, no
+// Assassinate is a mark: a title and words saying it is not in play yet, no
 // effect and no ending; not read as inert, and given with nothing.
 func (s *AssassinSuite) TestEachIsAMarkThatSaysItDoesNotPlay() {
 	for _, tc := range []struct {
@@ -28,7 +29,6 @@ func (s *AssassinSuite) TestEachIsAMarkThatSaysItDoesNotPlay() {
 		names     []string
 	}{
 		{refs.Statuses.Assassinate().ID, "Assassinate", []string{"has not taken a turn", "surprised", "critical hit"}},
-		{refs.Statuses.AssassinBonusProficiencies().ID, "Bonus Proficiencies", []string{"disguise kit", "poisoner's kit"}},
 	} {
 		st := rulebookFamily(s.T(), []string{tc.id})[0]
 
@@ -48,5 +48,13 @@ func (s *AssassinSuite) TestEachIsAMarkThatSaysItDoesNotPlay() {
 		s.Require().NoError(err)
 		_, err = g.Give(&status.GiveInput{ID: st.Name})
 		s.NoError(err, tc.id)
+	}
+}
+
+// Bonus Proficiencies is the row's two tool proficiencies, not a status: the
+// rulebook holds no "assassin_bonus_proficiencies".
+func (s *AssassinSuite) TestBonusProficienciesIsNotAStatus() {
+	for _, st := range status.Rulebook() {
+		s.NotEqual("assassin_bonus_proficiencies", st.Name)
 	}
 }

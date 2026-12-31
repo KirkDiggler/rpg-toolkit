@@ -8,8 +8,10 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -20,9 +22,15 @@ import (
 // subclass's ref, not the rogue's.
 const assassinOrigin = "ref:dnd5e:subclasses:assassin"
 
-// assassinStatuses are the Assassin's level-3 features, each a status.
+// assassinStatuses are the Assassin's level-3 features that are statuses:
+// Assassinate. Bonus Proficiencies is the row's two tool proficiencies.
 func assassinStatuses() []string {
-	return []string{refs.Statuses.Assassinate().ID, refs.Statuses.AssassinBonusProficiencies().ID}
+	return []string{refs.Statuses.Assassinate().ID}
+}
+
+// assassinKits are the tool proficiencies the Assassin's row grants at 3.
+func assassinKits() []proficiencies.Tool {
+	return []proficiencies.Tool{proficiencies.ToolDisguiseKit, proficiencies.ToolPoisoner}
 }
 
 // rogueReadyForThree is a rogue at level 2 with the experience for level 3:
@@ -68,8 +76,9 @@ func (s *AdvanceTestSuite) TestARogueAtTwoIsOfferedTheAssassin() {
 }
 
 // Door: Advance. Level 3 as an Assassin records the archetype and gives
-// both features, from the subclass, and no tool proficiency: advancement
-// cannot apply one yet (rpg-project#2068).
+// both features from the subclass: Assassinate as a status, and Bonus
+// Proficiencies as the disguise kit and the poisoner's kit on the sheet
+// (rpg-project#2068), next to the thieves' tools rogue 1 gave.
 func (s *AdvanceTestSuite) TestARogueTakesLevelThreeAsAnAssassin() {
 	char, out := s.assassin()
 
@@ -83,7 +92,49 @@ func (s *AdvanceTestSuite) TestARogueTakesLevelThreeAsAnAssassin() {
 		s.Equal(assassinOrigin, held.With[status.FromHole], "%s: the Assassin, not the rogue, is what it came from", id)
 		s.Contains(out.Gained.Statuses, id)
 	}
-	s.NotContains(mustToData(s.T(), char).ToolProficiencies, "poisoner-kit")
+	tools := mustToData(s.T(), char).ToolProficiencies
+	for _, kit := range assassinKits() {
+		s.Contains(tools, kit, "an Assassin's sheet holds %s", kit)
+	}
+	s.Contains(tools, proficiencies.ToolThieves)
+}
+
+// Door: Advance. A kit the character already holds is held once, and the
+// level is not refused: a Charlatan's background gives the disguise kit, so
+// a Charlatan Assassin gains only the poisoner's kit. 2014 lets them choose
+// another tool instead; nothing offers that yet (rpg-project#2077).
+func (s *AdvanceTestSuite) TestACharlatanAssassinHoldsTheDisguiseKitOnce() {
+	draft := newRogueDraft(s.T())
+	s.Require().NoError(draft.SetBackground(&SetBackgroundInput{
+		BackgroundID: backgrounds.Charlatan,
+		Choices: BackgroundChoices{Equipment: []EquipmentChoiceSelection{
+			{ChoiceID: choices.CharlatanToolsOfTheCon, OptionID: choices.CharlatanConSignetRing},
+		}},
+	}))
+	char, err := draft.ToCharacter(s.ctx, "charlatan-rogue", s.bus)
+	s.Require().NoError(err)
+	s.Require().Contains(mustToData(s.T(), char).ToolProficiencies, proficiencies.ToolDisguiseKit,
+		"the Charlatan gives the disguise kit at creation")
+	char.experience = ExperienceThresholdForLevel(3)
+	_, err = char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
+	s.Require().NoError(err)
+
+	_, err = char.Advance(s.ctx, &AdvanceInput{
+		ClassID:        classes.Rogue,
+		HitPointMethod: HitPointMethodAverage,
+		Choices:        []choices.ChoiceData{subclassChoice("rogue-archetype", classes.Assassin)},
+	})
+
+	s.Require().NoError(err, "a granted kit already held does not refuse the level")
+	tools := mustToData(s.T(), char).ToolProficiencies
+	held := 0
+	for _, tool := range tools {
+		if tool == proficiencies.ToolDisguiseKit {
+			held++
+		}
+	}
+	s.Equal(1, held, "the disguise kit is held once: %v", tools)
+	s.Contains(tools, proficiencies.ToolPoisoner)
 }
 
 // Door: Advance. The archetype is required at 3.
@@ -124,8 +175,9 @@ func (s *AdvanceTestSuite) TestARogueIsRefusedAnArchetypeThatBringsNothing() {
 }
 
 // Doors: save and load, then the sheet's status rows. The archetype and its
-// features survive the record, and the reloaded sheet shows each with its
-// words, saying it is not in play yet: a mark, no effect and not inert.
+// features survive the record: the reloaded sheet holds both kits, and
+// shows Assassinate with its words, saying it is not in play yet: a mark,
+// no effect and not inert.
 func (s *AdvanceTestSuite) TestAnAssassinSurvivesSaveAndLoad() {
 	char, _ := s.assassin()
 
@@ -137,6 +189,10 @@ func (s *AdvanceTestSuite) TestAnAssassinSurvivesSaveAndLoad() {
 	s.Require().NoError(err)
 
 	s.Equal(classes.Assassin, loaded.Subclass())
+	reloaded := mustToData(s.T(), loaded).ToolProficiencies
+	for _, kit := range assassinKits() {
+		s.Contains(reloaded, kit, "the reloaded sheet holds %s", kit)
+	}
 	held, err := status.RulebookGame().LoadHeld(loaded.Statuses())
 	s.Require().NoError(err)
 	rows := map[string]status.StatusRow{}
@@ -144,8 +200,7 @@ func (s *AdvanceTestSuite) TestAnAssassinSurvivesSaveAndLoad() {
 		rows[r.Ref.ID] = r
 	}
 	for id, title := range map[string]string{
-		refs.Statuses.Assassinate().ID:                "Assassinate",
-		refs.Statuses.AssassinBonusProficiencies().ID: "Bonus Proficiencies",
+		refs.Statuses.Assassinate().ID: "Assassinate",
 	} {
 		row, ok := rows[id]
 		s.Require().True(ok, "the reloaded sheet shows %s", title)

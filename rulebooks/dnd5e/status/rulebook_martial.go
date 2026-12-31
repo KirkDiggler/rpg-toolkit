@@ -360,19 +360,6 @@ var martialAssassinate = Status{
 	Again: effects.Ignore,
 }
 
-// martialAssassinBonusProficiencies is the Assassin rogue's level 3 Bonus
-// Proficiencies, given by its subclass row (rpg-project#2065). It is a mark
-// standing for the two tool proficiencies the row cannot grant yet:
-// advancement refuses a level whose row grants proficiencies
-// (rpg-project#2068). When it can, the row grants the disguise kit and the
-// poisoner's kit and this mark goes.
-var martialAssassinBonusProficiencies = Status{
-	Name:   "assassin_bonus_proficiencies",
-	Title:  "Bonus Proficiencies",
-	Detail: "Not yet implemented. Will give you proficiency with the disguise kit and the poisoner's kit.",
-	Again:  effects.Ignore,
-}
-
 // martialMartialArts is martial arts (2014): while its holder's weapon
 // attack is assembled, an unarmed strike or a monk weapon may use
 // Dexterity and rolls the Martial Arts die for the holder's monk level
@@ -463,6 +450,5 @@ func martialStatuses() []Status {
 		martialSneakAttack,
 		martialOpenHandTechnique,
 		martialAssassinate,
-		martialAssassinBonusProficiencies,
 	}
 }
