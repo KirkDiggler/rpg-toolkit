@@ -72,7 +72,18 @@ resolution's outcome and session's Hide row are rpg-project#2025 and #2029.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. The integration branch (rpg-toolkit#3211) pins
-rulebooks/dnd5e v0.337.19, resolution v0.117.10 and encounter v0.349.3. A level 2 monk's bonus slot shows
+rulebooks/dnd5e v0.337.20, resolution v0.117.12 and encounter v0.349.3. A
+party launched in sight of a hostile is in a fight at launch, and a launch
+place acts on that fight's first turn start. A status a held status's step
+gives that no door's outcome tells (`Output.Given`, `BoundaryOutcome.Given`,
+the rests' `Given`) is told as any giving is, through `TellGiven`, without
+its typed cause until rpg-project#2057. A level 3 Berserker (taken through
+the LevelUp door's subclass choice) has a Frenzy row beside Rage (bonus
+action, on herself, priced in rage charges); the press tells Frenzied and
+Raging; the bonus melee attack frenzied banks is an Attack row of its own on
+her later turns, beside an off-hand or Martial Arts row; and the exhaustion
+given as the rage ends is told (rpg-project#2017). The told exhaustion
+carries no level (G5): the sheet row's `have` shows it. A level 2 monk's bonus slot shows
 "Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
 Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
 Dash" and "Cunning Action: Disengage", with no pool spent. A player does not
@@ -1144,8 +1155,10 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   and one banked (`CostOfBonusMeleeAttack`), assembled from the main hand
   (`AssembleBonusMeleeAttack`). Resolution's courier carries a grant step to
   `GrantFromStatus` and tells a sheet's refusal on `Refused`; the session shows
-each refusal to its holder (rpg-toolkit#3211), though no status a host can
-hold grants yet, so none reaches a player before Frenzy. The
+each refusal to its holder (rpg-toolkit#3211). `frenzied` is the first status
+a host holds that grants; the session offers what it banks as an Attack row
+by the capacity's CanMake/CostOf/Assemble, its own branch beside the
+off-hand / Martial Arts one (rpg-project#2017). The
   three bonus-action attack capacities (off-hand, Martial Arts, bonus melee) are
   three keys, each spent on its own assembly; a table keyed by capacity (price,
   static check, assembly) is rpg-project#2017 G7, and Polearm Master's bonus
@@ -1206,9 +1219,11 @@ hold grants yet, so none reaches a player before Frenzy. The
     nothing says why") and writes nothing. Session and the server take
     dnd5e v0.337.5 or later only together with this resolution.
   - **Order.** Resolution first, then the one session PR that carries it with
-    rpg-project#2000's reading (rpg-toolkit#3211, green at dnd5e v0.337.19),
+    rpg-project#2000's reading (rpg-toolkit#3211, green at dnd5e v0.337.20),
     then the server's pins.
-  - Nothing in the game gives exhaustion yet.
+  - `frenzied` gives exhaustion as its rage ends; the session tells it to the
+    table (rpg-toolkit#3211). A frenzied long rest leaves 1 where the rules
+    give 0 (rpg-project#2048).
 - **A save from a trap or an authored place says `seen: no`.** A trap or a place an author put in the room names itself as its save's source, and a place is no creature, so a status reading "an effect you can see" off such a save does not apply. Danger Sense does not cover traps yet (rpg-project#1988 G1).
 - **A save whose sight cannot be answered leaves `seen` out.** That happens when there is a real other creature but the sight cannot say: a source off the map, or a call with no world. An attack frame does the same. A held status whose When reads `seen` then answers Depends, and the courier refuses the whole firing (`ErrStatusCannotAnswer`, law 9) instead of passing the save over. A save from another creature asked with no visibility installed is refused as `ErrBadWorld`, as the attack frame and the reactor's sight refuse it; every entry installs one.
 
