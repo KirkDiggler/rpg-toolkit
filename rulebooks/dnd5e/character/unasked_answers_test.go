@@ -4,6 +4,7 @@
 package character
 
 import (
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
@@ -81,4 +82,16 @@ func (s *LevelOneRowsSuite) TestAClassAnswerNothingAsksForIsRefused() {
 	_, err := draft.ToCharacter(s.ctx, "fighter-cantrip-1", s.bus)
 	s.Require().Error(err)
 	s.Contains(err.Error(), "Your class does not ask you to choose a cantrip")
+}
+
+func (s *LevelOneRowsSuite) TestABackgroundIsRefusedALanguageItDoesNotAskFor() {
+	draft := levelOneDraftOf(s.T(), classes.Fighter)
+	s.Require().NoError(draft.SetBackground(&SetBackgroundInput{
+		BackgroundID: backgrounds.Acolyte,
+		Choices:      BackgroundChoices{Languages: []languages.Language{languages.Celestial, languages.Infernal}},
+	}))
+
+	_, err := draft.ToCharacter(s.ctx, "acolyte-1", s.bus)
+	s.Require().Error(err, "no background asks for a language yet: an Acolyte's two are not built")
+	s.Contains(err.Error(), "Your background does not ask you to choose a language")
 }

@@ -504,11 +504,18 @@ func (d *Draft) SetBackground(input *SetBackgroundInput) error {
 	d.background = input.BackgroundID
 	requirements := choices.GetBackgroundRequirements(d.background)
 
-	// Record language choices
+	// Record language choices under the requirement that asks for them, or
+	// under none: no background asks for a language yet, so a pick is kept
+	// only to be refused by validation ([choices.Unasked], rpg-project#2008).
 	if len(input.Choices.Languages) > 0 {
+		var choiceID choices.ChoiceID
+		if len(requirements.Languages) > 0 {
+			choiceID = requirements.Languages[0].ID
+		}
 		d.recordChoice(choices.ChoiceData{
 			Category:          shared.ChoiceLanguages,
 			Source:            shared.SourceBackground,
+			ChoiceID:          choiceID,
 			LanguageSelection: input.Choices.Languages,
 		})
 	}
