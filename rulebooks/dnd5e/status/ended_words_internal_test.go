@@ -64,6 +64,9 @@ func TestEveryOverrideNamesARulebookStatusAndAReason(t *testing.T) {
 // none of its own.
 func TestEveryEndingOfEveryRulebookStatusIsWorded(t *testing.T) {
 	for _, st := range Rulebook() {
+		if RulebookGame().Quiet(st.Name) {
+			continue // Never worded: no player is told of it (ErrQuiet).
+		}
 		var whys []effects.Value
 		for _, ending := range st.Ends {
 			why := ending.Why

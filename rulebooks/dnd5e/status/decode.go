@@ -30,7 +30,14 @@ type statusData struct {
 	// Refused is the words a refused second giving is told in, read by
 	// [Game.RefusesGiving] from the text. A [Status] does not carry it:
 	// [Decode] reads past it.
-	Refused       string                  `json:"refused,omitempty"`
+	Refused string `json:"refused,omitempty"`
+	// Told is [ToldNever] for a status a player is never told of, and empty
+	// for every other ([Game.Quiet]). A [Status] does not carry it: [Decode]
+	// reads past it, once it has checked it, and refuses beside it refused
+	// words, an offer, an answer and a show (each would tell a player of
+	// it). Every copy a game gives of it carries it as a mark
+	// ([TellingOf]).
+	Told          Telling                 `json:"told,omitempty"`
 	Resources     map[string]resourceData `json:"resources,omitempty"`
 	EndsWhenEmpty []string                `json:"ends_when_empty,omitempty"`
 	Ends          []endingData            `json:"ends,omitempty"`
@@ -169,6 +176,12 @@ func Decode(name string, data []byte) (Status, error) {
 	if err := strict(data, &in); err != nil {
 		return Status{}, fmt.Errorf("decode status: %w", err)
 	}
+	if in.Told != "" && in.Told != ToldNever {
+		return Status{}, fmt.Errorf("told cannot be %q: it is %q or left out", in.Told, ToldNever)
+	}
+	if in.Told == ToldNever && in.Refused != "" {
+		return Status{}, fmt.Errorf("a status told %q has no refused words: they would tell a player of it", ToldNever)
+	}
 	out := Status{Title: in.Title, Detail: in.Detail, Fleeting: in.Fleeting, EndsWhenEmpty: in.EndsWhenEmpty, Again: in.Again}
 	if in.Deepens != nil {
 		out.Deepens = effects.Deepening{Resource: in.Deepens.Resource, By: pools.Amount(in.Deepens.By)}
@@ -188,6 +201,9 @@ func Decode(name string, data []byte) (Status, error) {
 		if ending.Why != "" && !reasons[ending.Why] && !leafReasons[ending.Why] {
 			return Status{}, fmt.Errorf("ending %d: unknown reason %q", i, ending.Why)
 		}
+		if err := holdsOnSubjects(slices.Concat(ending.On, ending.Unless), ending.When); err != nil {
+			return Status{}, fmt.Errorf("ending %d %w", i, err)
+		}
 		out.Ends = append(out.Ends, effects.Ending{Name: ending.Name, On: ending.On, When: ending.When, Unless: ending.Unless,
 			Grace: ending.Grace, Why: ending.Why})
 	}
@@ -205,13 +221,16 @@ func Decode(name string, data []byte) (Status, error) {
 		}
 		for _, when := range r.When {
 			for _, facet := range slices.Sorted(maps.Keys(when)) {
-				if _, own := in.Resources[string(facet)]; !facets[facet] && !own && r.From == "" {
+				if _, own := in.Resources[string(facet)]; !knownFacet(facet) && !own && r.From == "" {
 					return Status{}, fmt.Errorf("effect %d: unknown fact %q", i, facet)
 				}
 			}
 		}
 		if err := checkValues(r.When); err != nil {
 			return Status{}, fmt.Errorf("effect %d: %w", i, err)
+		}
+		if err := holdsOnSubjects(r.On, r.When); err != nil {
+			return Status{}, fmt.Errorf("effect %d %w", i, err)
 		}
 		for _, subject := range r.OncePer {
 			if !subjects[subject] {
@@ -227,6 +246,15 @@ func Decode(name string, data []byte) (Status, error) {
 			}
 			if err := checkDoValues(d); err != nil {
 				return Status{}, fmt.Errorf("effect %d, do %d (%s): %w", i, j, rec["kind"], err)
+			}
+			if _, asks := d.(Offer); asks && in.Told == ToldNever {
+				return Status{}, fmt.Errorf("effect %d, do %d (offer): a status told %q asks its holder nothing: an offer shows it its label and words", i, j, ToldNever)
+			}
+			if _, shows := d.(Show); shows && in.Told == ToldNever {
+				return Status{}, fmt.Errorf("effect %d, do %d (show): a status told %q shows nothing: words or a screen act before its holder, or a sight before whoever draws the scene, would tell of it", i, j, ToldNever)
+			}
+			if in.Told == ToldNever && isAnswer(d) {
+				return Status{}, fmt.Errorf("effect %d, do %d (%s): a status told %q answers nothing: what it answers would change a roll or a sheet with no row to say why; only its steps run", i, j, rec["kind"], ToldNever)
 			}
 			effect.Do = append(effect.Do, d)
 		}
@@ -282,14 +310,23 @@ func amounts(written map[string]amountData) map[string]pools.Amount {
 // [Game], and how an authored status is compiled ([CompileStatus]). It
 // fails on a nil do.
 func Encode(st Status) ([]byte, error) {
-	return encode(st, "")
+	return encode(st, beside{})
 }
 
-// encode is [Encode] with the words a refused second giving is told in
-// written beside the status ("refused"), when refused is not empty.
-func encode(st Status, refused string) ([]byte, error) {
+// beside is what a status is written with that a [Status] does not carry:
+// the words a refused second giving is told in ("refused") and whether a
+// player is ever told of it ("told").
+type beside struct {
+	refused string
+	told    Telling
+}
+
+// encode is [Encode] with what a [Status] does not carry written beside
+// it ([beside]): the words a refused second giving is told in ("refused")
+// and [ToldNever] ("told"), each when it is not empty.
+func encode(st Status, with beside) ([]byte, error) {
 	out := statusData{Title: st.Title, Detail: st.Detail, Fleeting: st.Fleeting, Again: st.Again, EndsWhenEmpty: st.EndsWhenEmpty,
-		Refused: refused}
+		Refused: with.refused, Told: with.told}
 	if st.Deepens != (effects.Deepening{}) {
 		out.Deepens = &deepenData{Resource: st.Deepens.Resource, By: amountData(st.Deepens.By)}
 	}
@@ -420,6 +457,9 @@ func checkValues(whens []effects.When) error {
 	for _, when := range whens {
 		for _, facet := range slices.Sorted(maps.Keys(when)) {
 			set, ok := closedFacts[facet]
+			if _, holds := HoldsAsked(facet); holds {
+				set, ok = yesNo, true
+			}
 			if !ok {
 				continue
 			}

@@ -32,6 +32,14 @@ type EndedWordsInput struct {
 	// breaks), though the game may no longer have it. Empty for a status
 	// that plays.
 	Inert InertReason
+
+	// Told is what the copy that ended carries of being told
+	// ([TellingOf]): [ToldNever] for a copy of a status no player is told
+	// of, which is never worded. Read for a copy held inert whose entry no
+	// longer plays it (gone, broken, clashing), which only the copy can
+	// say; a status that plays, and a changed one, is asked of g
+	// ([Game.Quiet]). Empty, or ToldNever.
+	Told Telling
 }
 
 // EndedWordsOutput is an ending's words.
@@ -113,7 +121,6 @@ var endedWordsOf = map[string]map[effects.Value]string{
 	"concentrating": {ReasonDamaged: "its holder failed to keep concentrating"},
 	"hidden":        {ReasonConsumed: "its holder attacked"},
 	"surprised":     {ReasonExpired: "its holder's first turn ended"},
-	"yet_to_act":    {ReasonNextTurn: "its holder took its first turn"},
 	"helped":        {ReasonConsumed: "its holder attacked"},
 }
 
@@ -130,6 +137,12 @@ var endedWordsOf = map[string]map[effects.Value]string{
 // shown under is its holder's to say: an inert status is titled by its id
 // ([Game.Load]), as [WhyNoLongerKnown] names it.
 //
+// A status no player is told of ([Game.Quiet]; for a copy held inert,
+// what it carries, handed in as Told) is never worded: it fails with
+// [ErrQuiet], and a host asks [Game.QuietHeld] of the copy first. One that ended
+// because such a status was given is worded by the reason's line, without
+// the given status's name.
+//
 // It never falls back to the id. Errors: a nil input; no Status; a Status g
 // does not have and that is not held inert ([Game.Has]: a typo would lose
 // the status's own line); an Inert that is no [InertReason]; no
@@ -142,6 +155,9 @@ func (g *Game) EndedWords(in *EndedWordsInput) (*EndedWordsOutput, error) {
 	if in.Status == "" {
 		return nil, fmt.Errorf("ended words: no status for reason %q", in.Why)
 	}
+	if in.Told != "" && in.Told != ToldNever {
+		return nil, fmt.Errorf("ended words: status %q: told cannot be %q: it is %q or left out", in.Status, in.Told, ToldNever)
+	}
 	if in.Inert != "" {
 		if _, ok := inertDetails[in.Inert]; !ok {
 			return nil, fmt.Errorf("ended words: status %q is held inert for %q, no reason a status loads inert", in.Status, in.Inert)
@@ -149,14 +165,19 @@ func (g *Game) EndedWords(in *EndedWordsInput) (*EndedWordsOutput, error) {
 	} else if !g.Has(in.Status) {
 		return nil, fmt.Errorf("ended words: status %q is not one this game has, nor held inert", in.Status)
 	}
+	if g.endedQuiet(in) {
+		return nil, fmt.Errorf("ended words: status %q: %w", in.Status, ErrQuiet)
+	}
 	if in.Why == "" {
 		return nil, fmt.Errorf("ended words: status %q ended with no reason", in.Status)
 	}
-	if in.GivenBy != "" {
-		if in.Why != ReasonGiven {
-			return nil, fmt.Errorf("ended words: status %q ended %q, not by a giving, yet names %q as given",
-				in.Status, in.Why, in.GivenBy)
-		}
+	if in.GivenBy != "" && in.Why != ReasonGiven {
+		return nil, fmt.Errorf("ended words: status %q ended %q, not by a giving, yet names %q as given",
+			in.Status, in.Why, in.GivenBy)
+	}
+	// A giving of a status no player is told of is said by the reason's
+	// line alone: its name would tell it.
+	if in.GivenBy != "" && !g.Quiet(in.GivenBy) {
 		title, err := g.titleOf(in.GivenBy)
 		if err != nil {
 			return nil, fmt.Errorf("ended words: status %q ended by giving %q: %w", in.Status, in.GivenBy, err)
@@ -171,6 +192,19 @@ func (g *Game) EndedWords(in *EndedWordsInput) (*EndedWordsOutput, error) {
 		return nil, fmt.Errorf("ended words: status %q ended %q, a reason with no words", in.Status, in.Why)
 	}
 	return &EndedWordsOutput{Words: words}, nil
+}
+
+// endedQuiet is whether the status that ended, as in says it, is one no
+// player is told of: [Game.QuietHeld]'s answer, from the copy's Inert and
+// Told in place of the copy.
+func (g *Game) endedQuiet(in *EndedWordsInput) bool {
+	switch {
+	case in.Inert == "" || in.Inert == InertChanged:
+		return g.Quiet(in.Status)
+	case in.Told == ToldNever:
+		return true
+	}
+	return in.Inert == InertGone && recordName(in.Status)
 }
 
 // titleOf is the status id's title as g says it to one who gives it

@@ -92,7 +92,10 @@ func (g *Game) AgainOf(id string) (effects.Again, error) {
 // that refuses another of its own id. Both are read here so that a door
 // has one question to ask.
 //
-// It returns the words the refusal is told in: the refusing status's own
+// It returns the words the refusal is told in: [QuietRefusalWords] when
+// the refusing status is one no player is told of ([Game.Quiet]), which
+// name nothing (the refusal still happens: the door takes no price for a
+// giving its holder would ignore); else the refusing status's own
 // where it has them (the rulebook's, "already raging", or an author's
 // when_refused), else "already holding " and its title as written
 // ("already holding Bull's Strength"), else "already holding " and its
@@ -119,7 +122,7 @@ func (g *Game) RefusesGiving(held []Data, id string) (string, bool, error) {
 		return "", false, err
 	}
 	if _, holds := Find(held, id); holds && !read.Fleeting && read.Again == effects.Ignore {
-		return refusalWords(id, read), true, nil
+		return g.refusalWords(id, read), true, nil
 	}
 	given := effects.Event{Subject: Given, Facts: effects.Facts{FacetStatus: effects.Value(id)}}
 	for _, d := range held {
@@ -132,7 +135,7 @@ func (g *Game) RefusesGiving(held []Data, id string) (string, bool, error) {
 			return "", false, fmt.Errorf("status: held status %q does not load: %w", d.ID, err)
 		}
 		if _, dos, _ := (Held{out.Status}).Preview(given); len(Of[Stop](dos)) > 0 {
-			return refusalWords(d.ID, stopper), true, nil
+			return g.refusalWords(d.ID, stopper), true, nil
 		}
 	}
 	return "", false, nil
@@ -157,9 +160,12 @@ func (g *Game) hearsGiven(id string) (againRead, bool) {
 }
 
 // refusalWords are the words a refusal by the status id, read as read,
-// is told in ([Game.RefusesGiving]).
-func refusalWords(id string, read againRead) string {
+// is told in ([Game.RefusesGiving]): [QuietRefusalWords] for a status no
+// player is told of ([Game.Quiet]), which name nothing.
+func (g *Game) refusalWords(id string, read againRead) string {
 	switch {
+	case g.Quiet(id):
+		return QuietRefusalWords
 	case read.Refused != "":
 		return read.Refused
 	case read.Title != "":

@@ -99,7 +99,7 @@ func newGame(in *GameInput, shared map[string]*template) (*Game, error) {
 		if err := CheckID(st.Name); err != nil {
 			return nil, fmt.Errorf("status: rulebook %w", err)
 		}
-		text, err := encode(st, refusedWords[st.Name])
+		text, err := encode(st, beside{refused: refusedWords[st.Name], told: untoldStatuses[st.Name]})
 		if err != nil {
 			return nil, fmt.Errorf("status: rulebook status %q: %w", st.Name, err)
 		}
@@ -221,6 +221,14 @@ func (g *Game) give(in *GiveInput) (*GiveOutput, error) {
 	}
 	st.Name, st.Given = in.ID, in.With
 	st.Title = typedTitle(st)
+	if t.quiet {
+		// The copy carries its own quietness ([TellingOf]), as it carries its
+		// title. give made the copy its own marks, so writing them is safe.
+		if st.Marks == nil {
+			st.Marks = map[string]bool{}
+		}
+		st.Marks[toldNeverMark] = true
+	}
 	return &GiveOutput{Status: st}, nil
 }
 
@@ -311,7 +319,9 @@ type Data struct {
 	Have map[string]int `json:"have,omitempty"`
 	// Marks is what it remembers, by the name of the effect or ending:
 	// once-per effects used ("once <effect>") and endings put off ("kept
-	// <ending>").
+	// <ending>"); and, for a copy of a status no player is told of, that
+	// word ([TellingOf]), kept so an inert load, whose entry may be gone,
+	// stays quiet as its Title keeps its name.
 	Marks []string `json:"marks,omitempty"`
 	// Title is the name the status was shown under when it was last saved,
 	// kept for the one reader with no other: an inert load ([Game.Load]),
@@ -441,6 +451,10 @@ func (g *Game) load(saved Data) (*LoadOutput, error) {
 	out := given.Status
 	out.Link = saved.Link
 	for _, mark := range saved.Marks {
+		if mark == toldNeverMark {
+			// The giving wrote what the entry says now ([TellingOf]).
+			continue
+		}
 		if out.Marks == nil {
 			out.Marks = map[string]bool{}
 		}
@@ -466,6 +480,8 @@ var hole = regexp.MustCompile(`"\$(\w+)"`)
 // written is a status as it sits in a game, holes and all: just enough of
 // it to check what it says about the other statuses.
 type written struct {
+	// Told is what the status declares of being told ([Game.Quiet]).
+	Told          Telling        `json:"told"`
 	Resources     map[string]any `json:"resources"`
 	EndsWhenEmpty []string       `json:"ends_when_empty"`
 	Ends          []struct {
@@ -519,13 +535,46 @@ type written struct {
 // and is refused when an amount is not a whole number above zero); and an
 // "offer" that costs one of its own ends_when_empty resources, since paying
 // the last of it ends the status before it hears the yes (Held.Pay ends it).
+//
+// A game with a world's list ([Game.WithWorld]) checks every entry on it
+// too, each compiled with what it writes beside it: an entry that does not
+// compile is a problem in the compiler's words, and an entry that compiles
+// is checked by the same rules, against the rulebook and the whole list
+// (an asked status no status defines, [TargetHolds], is refused here as
+// [CheckWorld] refuses it).
 func (g *Game) Check() []error {
-	return g.check(slices.Sorted(maps.Keys(g.written)))
+	ids := slices.Sorted(maps.Keys(g.written))
+	var problems []error
+	if g.world != nil {
+		for _, id := range slices.Sorted(maps.Keys(g.world.words)) {
+			// The entry first, then the records it compiled to.
+			for _, at := range g.world.ids(id) {
+				if _, _, err := g.lookup(at); err != nil {
+					problems = append(problems, err)
+					continue
+				}
+				if !slices.Contains(ids, at) {
+					ids = append(ids, at)
+				}
+			}
+		}
+		slices.Sort(ids)
+	}
+	return append(problems, g.check(ids)...)
 }
 
 // check is [Game.Check] of the statuses called ids alone, read against
 // every status the game has.
 func (g *Game) check(ids []string) []error {
+	return g.checkAsking(ids, true)
+}
+
+// checkAsking is [Game.check], refusing a when that asks the target holds
+// a status g does not have ([TargetHolds]) only when holds is true: a
+// status is compiled against the rulebook alone ([CompileStatus]), and the
+// world status it may ask about is checked where the whole list is read
+// ([CheckWorld], [CheckAuthored], [Game.Check]).
+func (g *Game) checkAsking(ids []string, holds bool) []error {
 	all := map[string]written{}
 	var problems []error
 	// textOf is a status as the game has it written, a world entry
@@ -571,6 +620,13 @@ func (g *Game) check(ids []string) []error {
 		for _, problem := range onQuestions(w) {
 			bad("%s", problem)
 		}
+		if holds {
+			for _, asked := range asksOf(w) {
+				if _, ok := textOf(asked); !ok {
+					bad("asks whether the target holds %q, which the game does not have", asked)
+				}
+			}
+		}
 		for i, effect := range w.Effects {
 			if effect.From != "" {
 				textOf(effect.From)
@@ -584,7 +640,7 @@ func (g *Game) check(ids []string) []error {
 					for _, fact := range slices.Sorted(maps.Keys(when)) {
 						_, own := w.Resources[fact]
 						_, theirs := pool[fact]
-						if !facets[effects.Facet(fact)] && !own && !theirs {
+						if !knownFacet(effects.Facet(fact)) && !own && !theirs {
 							bad("effect %d: unknown fact %q", i, fact)
 						}
 					}
@@ -824,7 +880,7 @@ func onQuestions(w written) []string {
 					// A word that is no event's fact is a resource's (its
 					// own, or the status it works from), answered by the
 					// status itself.
-					if slices.Contains(given, effects.Facet(fact)) || !facets[effects.Facet(fact)] {
+					if slices.Contains(given, effects.Facet(fact)) || !knownFacet(effects.Facet(fact)) {
 						continue
 					}
 					problems = append(problems, fmt.Sprintf(
@@ -1145,4 +1201,26 @@ func withKeys(text []byte) (map[string]bool, error) {
 	}
 	delete(used, "")
 	return used, nil
+}
+
+// asksOf is every id w's whens ask the target holds ([HoldsAsked]), in
+// order, each once.
+func asksOf(w written) []string {
+	asks := map[string]bool{}
+	note := func(whens []map[string]any) {
+		for _, when := range whens {
+			for fact := range when {
+				if id, ok := HoldsAsked(effects.Facet(fact)); ok {
+					asks[id] = true
+				}
+			}
+		}
+	}
+	for _, e := range w.Effects {
+		note(e.When)
+	}
+	for _, e := range w.Ends {
+		note(e.When)
+	}
+	return slices.Sorted(maps.Keys(asks))
 }

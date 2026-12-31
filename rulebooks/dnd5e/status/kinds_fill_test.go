@@ -100,7 +100,7 @@ func (s *FillSuite) TestRows() {
 	s.Equal([]status.Row{
 		{ID: "fighter:bless#0:", Who: "fighter", Status: "bless", Title: "Bless", State: effects.Applies, Does: "+1d4, advantage", Takes: status.TakesNow},
 		{ID: "fighter:rage#1:", Who: "fighter", Status: "rage", Title: "Rage", State: effects.Depends, Does: "+2", Takes: status.TakesNow, Why: "ability is missing"},
-	}, status.Rows(&status.RowsInput{Who: "fighter", Held: held, Answers: answers}), "the title, or the id when there is none")
+	}, status.RulebookGame().Rows(&status.RowsInput{Who: "fighter", Held: held, Answers: answers}), "the title, or the id when there is none")
 }
 
 func (s *FillSuite) TestOfCancelSum() {

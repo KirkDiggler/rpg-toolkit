@@ -449,7 +449,7 @@ func (s *TraitsSuite) TestTwoImmunitiesReadApart() {
 	s.Equal("Psychic Immunity", rows[1].Title)
 
 	var titles []string
-	for _, row := range status.View(armor) {
+	for _, row := range status.RulebookGame().View(armor) {
 		titles = append(titles, row.Title)
 	}
 	s.Equal([]string{"Poison Immunity", "Psychic Immunity"}, titles, "the sheet's rows, each copy its own")

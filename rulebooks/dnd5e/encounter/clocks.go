@@ -253,6 +253,7 @@ func (e *Encounter) dropBubbleIfIdle(b *clock.Turn) error {
 		if x == b {
 			e.bubbles = append(e.bubbles[:i], e.bubbles[i+1:]...)
 			delete(e.initiativeTotals, b)
+			delete(e.unseen, b)
 			break
 		}
 	}
@@ -475,10 +476,11 @@ func (e *Encounter) driveTurnsWithParticipation(
 		}
 		switch memberParticipation.Turn {
 		case TurnParticipationAutoPass:
-			seq, roundWrapped, aerr := e.autoPassTurn(bubble, activeID)
+			seq, roundWrapped, looked, aerr := e.autoPassTurn(bubble, activeID)
 			if aerr != nil {
 				return wrapped, lastSeq, deltas, fmt.Errorf("drive auto-pass %q: %w", activeID, aerr)
 			}
+			deltas = mergeIntelDeltas(deltas, looked)
 			wrapped = wrapped || roundWrapped
 			lastSeq = seq
 			continue
@@ -517,14 +519,14 @@ func (e *Encounter) driveTurnsWithParticipation(
 
 // autoPassTurn advances one retained slot through the same clock end, story
 // beat, and boundary announcement as every explicit or driven turn end.
-func (e *Encounter) autoPassTurn(bubble *clock.Turn, member MemberID) (uint64, bool, error) {
+func (e *Encounter) autoPassTurn(bubble *clock.Turn, member MemberID) (uint64, bool, map[MemberID]*IntelDelta, error) {
 	out, err := bubble.End(&clock.EndInput{Actor: core.EntityID(member)})
 	if err != nil {
-		return 0, false, err
+		return 0, false, nil, err
 	}
 	order, err := bubble.Order()
 	if err != nil {
-		return 0, false, err
+		return 0, false, nil, err
 	}
 	seq, err := e.appendClockBeat(map[string]interface{}{
 		"beat":   BeatTurnEnded,
@@ -532,12 +534,13 @@ func (e *Encounter) autoPassTurn(bubble *clock.Turn, member MemberID) (uint64, b
 		"next":   out.Next,
 	}, order...)
 	if err != nil {
-		return 0, false, err
+		return 0, false, nil, err
 	}
-	if err := e.announce(bubble, out.Milestones); err != nil {
-		return 0, false, err
+	looked, err := e.closeTurnBoundary(bubble, member, out.Milestones)
+	if err != nil {
+		return 0, false, nil, err
 	}
-	return seq, out.RoundWrapped, nil
+	return seq, out.RoundWrapped, looked, nil
 }
 
 // driveOneMonsterTurn runs ONE unplayed member's whole turn: build view →
@@ -623,11 +626,11 @@ func (e *Encounter) runTurnIntents(
 		return e.lastRecordedSeq(), false, turnDeltas, nil
 	}
 
-	seq, roundWrapped, eerr := e.endDrivenTurn(bubble, active)
+	seq, roundWrapped, looked, eerr := e.endDrivenTurn(bubble, active)
 	if eerr != nil {
 		return 0, false, nil, eerr
 	}
-	return seq, roundWrapped, turnDeltas, nil
+	return seq, roundWrapped, mergeIntelDeltas(turnDeltas, looked), nil
 }
 
 // runIntents is ONE MEMBER'S TURN'S WORTH OF DOING, on either clock: build the
@@ -926,7 +929,7 @@ func (e *Encounter) appendPickBeat(member MemberID, chosen *Pick, named pickedFo
 // SHARED BY THE TWO WAYS A DRIVEN TURN ENDS — the ordinary loop above, and a
 // paused turn finished by [Encounter.Resume]. One body, so a resumed turn
 // cannot end differently from an uninterrupted one.
-func (e *Encounter) endDrivenTurn(bubble *clock.Turn, active core.EntityID) (uint64, bool, error) {
+func (e *Encounter) endDrivenTurn(bubble *clock.Turn, active core.EntityID) (uint64, bool, map[MemberID]*IntelDelta, error) {
 	activeID := MemberID(active)
 
 	// A step just executed (almost always a Strike) can have ended the fight
@@ -944,20 +947,20 @@ func (e *Encounter) endDrivenTurn(bubble *clock.Turn, active core.EntityID) (uin
 	// verb (rpg-project#254's live walk, round 4) until this check existed.
 	stillRunning, cerr := bubble.Contains(&clock.ContainsInput{ID: active})
 	if cerr != nil {
-		return 0, false, fmt.Errorf("contains: %w", cerr)
+		return 0, false, nil, fmt.Errorf("contains: %w", cerr)
 	}
 	if !stillRunning {
-		return e.lastRecordedSeq(), false, nil
+		return e.lastRecordedSeq(), false, nil, nil
 	}
 
 	out, eerr := bubble.End(&clock.EndInput{Actor: active})
 	if eerr != nil {
-		return 0, false, fmt.Errorf("end: %w", eerr)
+		return 0, false, nil, fmt.Errorf("end: %w", eerr)
 	}
 
 	order, oerr := bubble.Order()
 	if oerr != nil {
-		return 0, false, fmt.Errorf("order: %w", oerr)
+		return 0, false, nil, fmt.Errorf("order: %w", oerr)
 	}
 
 	seq, berr := e.appendClockBeat(map[string]interface{}{
@@ -966,7 +969,7 @@ func (e *Encounter) endDrivenTurn(bubble *clock.Turn, active core.EntityID) (uin
 		"next":   out.Next,
 	}, order...)
 	if berr != nil {
-		return 0, false, fmt.Errorf("append beat: %w", berr)
+		return 0, false, nil, fmt.Errorf("append beat: %w", berr)
 	}
 
 	// ANNOUNCE HERE, not from the caller once the whole drive is done. This
@@ -975,10 +978,11 @@ func (e *Encounter) endDrivenTurn(bubble *clock.Turn, active core.EntityID) (uin
 	// from out there would publish this member's turn-end and the next one's
 	// turn-start after the next one had already swung — the exact ordering
 	// [Announcer]'s own doc exists to explain.
-	if aerr := e.announce(bubble, out.Milestones); aerr != nil {
-		return 0, false, fmt.Errorf("announce: %w", aerr)
+	looked, aerr := e.closeTurnBoundary(bubble, activeID, out.Milestones)
+	if aerr != nil {
+		return 0, false, nil, fmt.Errorf("announce: %w", aerr)
 	}
-	return seq, out.RoundWrapped, nil
+	return seq, out.RoundWrapped, looked, nil
 }
 
 // boundariesFrom translates the leaf's milestones into this composition's own
@@ -3801,21 +3805,26 @@ func (e *Encounter) EndTurn(in *EndTurnInput) (*EndTurnOutput, error) {
 
 	// The caller's own turn end, announced BEFORE any unplayed member is
 	// driven below — same ordering rule as driveOneMonsterTurn's.
-	if aerr := e.announce(bubble, out.Milestones); aerr != nil {
+	looked, aerr := e.closeTurnBoundary(bubble, in.Member, out.Milestones)
+	if aerr != nil {
 		return nil, fmt.Errorf("end turn %q: announce: %w", in.Member, aerr)
 	}
 
 	var next MemberID
 	wrapped := out.RoundWrapped
 	lastSeq := seq
-	var intelDeltas map[MemberID]*IntelDelta
+	intelDeltas := looked
+	var settle []*clock.Turn
+	if running, _ := bubble.Order(); len(running) > 0 {
+		settle = []*clock.Turn{bubble}
+	}
 
 	// Reassess at the boundary just crossed. This one pass applies Remove,
 	// retains Wait, automatically advances AutoPass, and then drives any
 	// consecutive unplayed Wait members. The caller receives the first slot
 	// that genuinely waits for player input.
 	participation, moreDeltas, nerr := e.noticeDown(participationPassInput{
-		newlyActive: []*clock.Turn{bubble},
+		newlyActive: settle,
 	})
 	if nerr != nil {
 		return nil, fmt.Errorf("end turn %q: %w", in.Member, nerr)

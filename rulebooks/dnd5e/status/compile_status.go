@@ -48,8 +48,8 @@ const KeptSuffix = "-kept"
 // so the id of the status it keeps ("hex" for "hex-kept"). Ask it of a
 // held status's [Data.ID] or [Status.Name]: a record is bookkeeping its
 // keeper holds under the giving's link (concentration, a group), never a
-// status its keeper is under, so a sheet or a landing that lists what a
-// creature is under leaves it out. The answer needs no game: no author's
+// status its keeper is under, and it declares no player is told of it
+// ([ToldNever], read by [Game.Quiet]). The answer needs no game: no author's
 // id may end with [KeptSuffix] ([CompileStatus] refuses one) and no
 // rulebook status's does, so only a record's does. An id that is the
 // suffix alone is not a record.
@@ -87,7 +87,8 @@ const GroupPrefix = "group-"
 // of a group it keeps (one_at_a_time, [GroupPrefix]) rather than a status
 // a creature is under, and if so the group's name ("music" for
 // "group-music"). Like a kept record ([KeptStatusOf]) it is bookkeeping:
-// its ending is the keeper's, never a status a player is told ended. The
+// its ending is the keeper's, and it declares no player is told of it
+// ([ToldNever], read by [Game.Quiet]). The
 // answer needs no game: [CompileStatus] refuses an author's id that starts
 // with GroupPrefix, no rulebook status's does, and a group's name may not
 // end with [KeptSuffix], so the two kinds of record never read as each
@@ -123,24 +124,6 @@ func TouchedStatusOf(id string) (string, bool) {
 		return "", false
 	}
 	return place, true
-}
-
-// IsBookkeeping is the one question a host asks of a held id before it
-// lists or tells it as a status a creature is under: true for a kept
-// status's record ([KeptStatusOf]), a group's record ([GroupOf]), which a
-// keeper holds to keep a giving, and a place's marker
-// ([TouchedStatusOf]), which a creature holds only to be hurt once a turn
-// (its damage is told on its own beat, its ending never); false for every
-// status a creature is under. Like all three, it needs no game.
-func IsBookkeeping(id string) bool {
-	if _, ok := KeptStatusOf(id); ok {
-		return true
-	}
-	if _, ok := TouchedStatusOf(id); ok {
-		return true
-	}
-	_, ok := GroupOf(id)
-	return ok
 }
 
 // LinkHole, AbilityHole and PlaceHole are the holes a compiled status may
@@ -354,11 +337,15 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 		c.roundsEnd(keeper)
 	}
 	add := func(id string, st Status) (json.RawMessage, error) {
-		refused := ""
+		// The status itself is told as its author says; every record
+		// written beside it (its keeper's, its group's, its place's
+		// marker) is the giving's own keeping, never a status a creature
+		// is under, and is never told ([Game.Quiet]).
+		with := beside{told: ToldNever}
 		if id == c.id {
-			refused = c.refused
+			with = beside{refused: c.refused, told: c.told}
 		}
-		text, err := encode(st, refused)
+		text, err := encode(st, with)
 		if err != nil {
 			return nil, refuse("", "%q compiles to a status that cannot be written: %v", id, err)
 		}
@@ -388,7 +375,7 @@ func (c *compiler) newShape(rounds int) (*CompileStatusOutput, error) {
 	// The rules' own check of what was written, holes and all.
 	g, err := RulebookGame().withShapes(out.Statuses)
 	if err == nil {
-		err = errors.Join(g.check(slices.Sorted(maps.Keys(out.Statuses)))...)
+		err = errors.Join(g.checkAsking(slices.Sorted(maps.Keys(out.Statuses)), false)...)
 	}
 	if err != nil {
 		refusal := refuse("", "%q compiles to a status the rules refuse: %v", c.id, err)
@@ -593,6 +580,9 @@ func changeEffect(key string, part map[string]any) (Effect, error) {
 				effect.When[0][FacetAbility] = []effects.Value{effects.Value(v)}
 			case "action.melee":
 				effect.When[0][FacetReach] = []effects.Value{Melee}
+			case factTargetHolds:
+				id, _ := fact["value"].(string)
+				effect.When[0][TargetHolds(id)] = []effects.Value{Yes}
 			default:
 				return Effect{}, fmt.Errorf("%s: no fact for %v", key, fact["name"])
 			}
