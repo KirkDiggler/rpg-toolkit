@@ -6,11 +6,11 @@ This is PR 2 of the surprise / yet-to-act design for [rpg-project#2066](https://
 
 - **`surprised`.**
   - Its holder cannot move or act (`CanMove`, `CanAct`).
-  - It ends at its holder's turn end (`expired`, worded "its holder's first turn ended") and when the fight ends.
+  - It ends at its holder's turn end (`expired`, worded "its holder's first turn ended") and when its holder is out of the fight (`left_fight`; the first round said "when the fight ends", see the review round).
   ([picks](https://github.com/KirkDiggler/rpg-project/issues/2066#issuecomment-8255371783))
 - **`yet_to_act`.**
   - It takes nothing away.
-  - It ends at its holder's turn start (`next_turn`, worded "its holder took its first turn") and when the fight ends.
+  - It ends at its holder's turn start (`next_turn`, worded "its holder took its first turn") and when its holder is out of the fight (`left_fight`).
   ([picks](https://github.com/KirkDiggler/rpg-project/issues/2066#issuecomment-8255371783))
 - **`target_surprised` and `target_yet_to_act`.** These are attack facets, Yes/No, each with words. Nothing sets them yet. ([rests-on](https://github.com/KirkDiggler/rpg-project/issues/2066#issuecomment-8255355011))
 - **Refs:** `refs.Statuses.Surprised()` and `refs.Statuses.YetToAct()`. ([rests-on](https://github.com/KirkDiggler/rpg-project/issues/2066#issuecomment-8255355011))
@@ -47,7 +47,7 @@ This is PR 2 of the surprise / yet-to-act design for [rpg-project#2066](https://
   - no move hold;
   - surprise ending at turn start;
   - yet-to-act ending at turn end;
-  - either one without its fight-end ending;
+  - either one without its fight-end ending (the ending `left_fight` replaced in the review round);
   - surprised's words dropped;
   - a facet unknown;
   - `Again` replace.
