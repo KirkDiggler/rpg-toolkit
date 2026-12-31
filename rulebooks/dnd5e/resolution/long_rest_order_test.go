@@ -89,12 +89,14 @@ func exhaustionOf(statuses []status.Data) int {
 	return 0
 }
 
-// Door: LongRest. A frenzied barbarian's long rest, at none, 1 and 2
-// levels of exhaustion before it. The rest passing ends her rage; the
+// Door: LongRest. A frenzied barbarian's long rest, at none, 1, 2, 5 and
+// 6 levels of exhaustion before it. The rest passing ends her rage; the
 // frenzy ends with it and gives a level; finishing the rest takes one:
-// she wakes where she lay down (the rules' rows, rpg-project#2048).
+// she wakes where she lay down (the rules' rows, rpg-project#2048). At 6,
+// the most there is, the frenzy deepens it no further, and finishing
+// the rest still takes one: 6 → 5.
 func (s *LongRestOrderTestSuite) TestAFrenziedLongRestEndsTheRageBeforeItTakesALevel() {
-	for _, row := range []struct{ before, after int }{{0, 0}, {1, 1}, {2, 2}} {
+	for _, row := range []struct{ before, after int }{{0, 0}, {1, 1}, {2, 2}, {5, 5}, {6, 5}} {
 		held := frenzying()
 		if row.before > 0 {
 			held = append(held, exhausted(row.before))
