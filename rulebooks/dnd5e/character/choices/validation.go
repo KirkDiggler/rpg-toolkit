@@ -6,10 +6,7 @@ import (
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
@@ -213,52 +210,6 @@ func (v *Validator) validateRequirements(requirements *Requirements, submissions
 	return result
 }
 
-// ValidateCharacterCreation validates all choices for character creation.
-//
-// Validates each source's Requirements against that source's own
-// submissions independently, rather than merging them into a single
-// Requirements struct first. A merge is lossy for fields like Tools: two
-// sources can each carry their own ToolRequirement (different ID,
-// different Options), and merging them into one struct can only keep one
-// source's ID/Options while summing both sources' Count — silently
-// validating against the wrong requirement. Per-source ChoiceIDs are
-// unique by construction, so validating each source's Requirements
-// against the shared Submissions pool naturally isolates that source's
-// own choices without needing to merge anything.
-func (v *Validator) ValidateCharacterCreation(
-	classID classes.Class,
-	raceID races.Race,
-	backgroundID backgrounds.Background,
-	submissions *Submissions,
-) *ValidationResult {
-	return v.validatePerSource(submissions,
-		GetClassRequirements(classID), GetRaceRequirements(raceID), GetBackgroundRequirements(backgroundID))
-}
-
-// validatePerSource validates each of reqs independently against the same
-// Submissions pool and combines the results. nil entries are skipped. A
-// choice answered more than once is refused once for the pool, before any
-// requirement is read, as [Validator.Validate] refuses it.
-func (v *Validator) validatePerSource(submissions *Submissions, reqs ...*Requirements) *ValidationResult {
-	if refused := answeredMoreThanOnce(submissions); refused != nil {
-		return refused
-	}
-	result := &ValidationResult{Valid: true, Errors: []ValidationError{}}
-
-	for _, req := range reqs {
-		if req == nil {
-			continue
-		}
-		sub := v.validateRequirements(req, submissions)
-		if !sub.Valid {
-			result.Valid = false
-			result.Errors = append(result.Errors, sub.Errors...)
-		}
-	}
-
-	return result
-}
-
 func (v *Validator) validateSkills(req *SkillRequirement, submissions *Submissions) *ValidationError {
 	// Find skill submissions
 	skillSubs := submissions.GetByCategory(shared.ChoiceSkills)
@@ -316,7 +267,7 @@ func (v *Validator) validateSkills(req *SkillRequirement, submissions *Submissio
 				return &ValidationError{
 					Category: shared.ChoiceSkills,
 					ChoiceID: req.ID,
-					Message:  fmt.Sprintf("Skill '%s' is not in the allowed options", skillID),
+					Message:  notOffered(kindSkill, skillID),
 				}
 			}
 		}
@@ -355,7 +306,7 @@ func (v *Validator) validateEquipment(req *EquipmentRequirement, submissions *Su
 					return &ValidationError{
 						Category: shared.ChoiceEquipment,
 						ChoiceID: req.ID,
-						Message:  fmt.Sprintf("Invalid equipment option '%s'", sub.OptionID),
+						Message:  notInThisChoice(sub.OptionID),
 					}
 				}
 			}
@@ -427,7 +378,7 @@ func (v *Validator) validateEquipmentCategory(
 					return &ValidationError{
 						Category: shared.ChoiceEquipment,
 						ChoiceID: req.ID,
-						Message:  fmt.Sprintf("Invalid equipment choice '%s' - must be from specified categories", chosenID),
+						Message:  notOffered(kindEquipment, chosenID),
 					}
 				}
 			}
@@ -445,6 +396,11 @@ func (v *Validator) validateEquipmentCategory(
 	return nil
 }
 
+// validateLanguages holds a language pick to its requirement: exactly Count
+// distinct known languages, each one a pick may choose (languages.IsPickable,
+// so never a secret language), and each among the requirement's Options when
+// it lists any, and none the character already speaks (Known). Options nil
+// means any language a pick may choose.
 func (v *Validator) validateLanguages(req *LanguageRequirement, submissions *Submissions) *ValidationError {
 	chosen := []shared.SelectionID{}
 	for _, sub := range submissions.GetByCategory(shared.ChoiceLanguages) {
@@ -465,10 +421,20 @@ func (v *Validator) validateLanguages(req *LanguageRequirement, submissions *Sub
 		}
 		seen[id] = true
 		if _, err := languages.GetByID(id); err != nil {
-			return fail("Unknown language: " + id)
+			return fail(notOffered(kindLanguage, id))
 		}
+		// A secret language is given by a grant, never picked: refused
+		// whether the pick is open or its options list it.
+		if !languages.IsPickable(id) {
+			return fail("A secret language is given, never picked: " + languages.Display(id))
+		}
+		if slices.Contains(req.Known, id) {
+			return fail("You already speak " + languages.Display(id) + ": choose a language you do not know")
+		}
+		// Options nil is an open pick: any language a pick may choose
+		// (languages.Pickable), which the check above has already held.
 		if len(req.Options) > 0 && !slices.Contains(req.Options, id) {
-			return fail("Language is not in the allowed options: " + id)
+			return fail(notOffered(kindLanguage, id))
 		}
 	}
 	return nil
@@ -530,7 +496,7 @@ func (v *Validator) validateTools(req *ToolRequirement, submissions *Submissions
 				return &ValidationError{
 					Category: shared.ChoiceToolProficiency,
 					ChoiceID: req.ID,
-					Message:  fmt.Sprintf("Tool '%s' is not in the allowed options", toolID),
+					Message:  notOffered(kindTool, toolID),
 				}
 			}
 		}
@@ -545,7 +511,7 @@ type validateChoiceInput struct {
 	Options     []shared.SelectionID
 	Label       string
 	Category    shared.ChoiceCategory
-	ItemName    string
+	ItemName    optionKind
 	Count       int // Expected number of selections (1 for single choice, >1 for multiple)
 }
 
@@ -599,7 +565,7 @@ func (v *Validator) validateChoice(input validateChoiceInput) *ValidationError {
 						return &ValidationError{
 							Category: input.Category,
 							ChoiceID: input.ChoiceID,
-							Message:  fmt.Sprintf("Invalid %s choice '%s'", input.ItemName, chosen),
+							Message:  notOffered(input.ItemName, chosen),
 						}
 					}
 				}
@@ -626,7 +592,7 @@ func (v *Validator) validateSubclass(req *SubclassRequirement, submissions *Subm
 		Options:     req.Options,
 		Label:       req.Label,
 		Category:    shared.ChoiceSubclass,
-		ItemName:    "subclass",
+		ItemName:    kindSubclass,
 		Count:       1,
 	})
 }
@@ -638,7 +604,7 @@ func (v *Validator) validateCantrips(req *CantripRequirement, submissions *Submi
 		Options:     req.Options,
 		Label:       req.Label,
 		Category:    shared.ChoiceCantrips,
-		ItemName:    "cantrip",
+		ItemName:    kindCantrip,
 		Count:       req.Count, // Use the actual count from requirements
 	})
 }
@@ -650,7 +616,7 @@ func (v *Validator) validateFightingStyle(req *FightingStyleRequirement, submiss
 		Options:     req.Options,
 		Label:       req.Label,
 		Category:    shared.ChoiceFightingStyle,
-		ItemName:    "fighting style",
+		ItemName:    kindFightingStyle,
 		Count:       1,
 	})
 }
@@ -718,7 +684,7 @@ func (v *Validator) validateSpellbook(req *SpellbookRequirement, submissions *Su
 						return &ValidationError{
 							Category: shared.ChoiceSpells,
 							ChoiceID: req.ID,
-							Message:  fmt.Sprintf("Spell '%s' is not in the allowed options", chosenSpell),
+							Message:  notOffered(kindSpell, chosenSpell),
 						}
 					}
 				}

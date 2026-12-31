@@ -86,7 +86,7 @@ func (s *ShortRestTestSuite) TestTheTraceSourcesEveryDieToTheResterAndTheRecordM
 	s.Equal(6+3+2*2, trace.Total, "two dice plus CON per die")
 
 	s.Equal(2, out.Result.HitDiceSpent)
-	s.Equal(0, out.Result.HitDiceRemaining)
+	s.Equal(0, out.Result.HitDiceRemaining, "hit dice are a long-rest pool: a short rest leaves them spent")
 	s.Equal(13, out.Result.Requested)
 	s.Equal(13, out.Result.Healed, "under the cap, everything requested landed")
 

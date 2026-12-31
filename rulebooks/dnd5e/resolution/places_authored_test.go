@@ -375,14 +375,16 @@ func (s *PlacesTestSuite) TestAReactionAnsweringThePitsFireIsNotOffered() {
 	s.game = s.authoredGame(retortSite)
 	places, area := s.pit()
 
-	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}}
+	wrath := status.Data{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13}}
 	roller := &facesRoller{faces: []int{2, 3, 4}}
-	out, err := s.run(s.step(outside, onTheEdge, roller, nil), roller, s.placesWorld(outside, area), places, s.party([]status.Data{wrath}, nil, nil)...)
+	party := s.party([]status.Data{wrath}, nil, nil)
+	party[0] = pooled(party[0], stormUses, 1)
+	out, err := s.run(s.step(outside, onTheEdge, roller, nil), roller, s.placesWorld(outside, area), places, party...)
 	s.Require().NoError(err)
 	s.Nil(out.Posed, "Wrath is not offered by the fire")
-	held, ok := status.Find(statusesOf(out, heroID), "wrath_of_the_storm")
+	_, ok := status.Find(statusesOf(out, heroID), "wrath_of_the_storm")
 	s.Require().True(ok)
-	s.Equal(1, held.Have["uses"], "no use is spent")
+	s.Equal(1, poolLeft(out, heroID, stormUses), "no use is spent")
 
 	retort := []status.Data{{ID: "retort"}}
 	roller = &facesRoller{faces: []int{2, 3, 4}}

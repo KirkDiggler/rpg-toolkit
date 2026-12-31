@@ -82,7 +82,11 @@ func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (St
 // until rounds, so they are counted under the root's name for those
 // ([status.CountRounds]): a status that ends when its giving's rounds are
 // up ends at that count's lapse, and a count the status's own Until
-// started under that name is replaced by the thing's.
+// started under that name is replaced by the thing's. A giving that
+// deepened a copy already held ([ActivationEffect.Deepened]) arms no
+// count: its link names nothing held, so its lapse would end nothing. What
+// share of the count those rounds are is the per-link gap
+// (rpg-project#1999), not built.
 func (m *effectMachine) statusGive(ctx context.Context, cast *Participants, giving combatActions.StatusGiving) (activationGiven, error) {
 	c := cast.courier
 	mark := c.givingMark()
@@ -93,7 +97,7 @@ func (m *effectMachine) statusGive(ctx context.Context, cast *Participants, givi
 		return activationGiven{}, err
 	}
 	given := c.activationGiven(mark, m.actorID, giving.ID)
-	if giving.Rounds > 0 && len(given.effects) > 0 {
+	if giving.Rounds > 0 && len(given.effects) > 0 && given.effects[0].Deepened == nil {
 		counted := sourced{Holder: m.actorID, Status: giving.ID, Link: m.statusLink}
 		if err := c.count(counted, status.Count{Name: status.CountRounds, Rounds: giving.Rounds}, at); err != nil {
 			return activationGiven{}, err
@@ -146,11 +150,12 @@ func givenEffects(c *courier, mark int) []ActivationEffect {
 		ref := status.RefOf(g.Status).String()
 		out = append(out, ActivationEffect{
 			Kind: EffectStatusGiven, TargetID: g.Holder, Ref: ref,
-			Name:    c.givenTitle(g),
-			Detail:  c.instanceDetail(g),
-			Address: status.Address{Holder: g.Holder, Status: g.Status, Link: g.Link},
-			GiverID: g.Giver,
-			Given:   g.Given,
+			Name:     c.givenTitle(g),
+			Detail:   c.instanceDetail(g),
+			Address:  status.Address{Holder: g.Holder, Status: g.Status, Link: g.heldLink()},
+			GiverID:  g.Giver,
+			Given:    g.Given,
+			Deepened: g.Deepened,
 		})
 	}
 	return out

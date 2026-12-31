@@ -740,6 +740,17 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 		subscriptionIDs:     make([]string, 0),
 	}
 
+	// Current hit points were set to the base maximum; a raise the new
+	// character holds from the start (a Draconic sorcerer's) is full too.
+	grew, err := char.maximumGrowth(
+		maximumSheet{base: maxHP, levels: char.levels},
+		maximumSheet{base: maxHP, levels: char.levels, held: char.statuses},
+	)
+	if err != nil {
+		return nil, err
+	}
+	char.hitPointsFollowTheMaximum(grew)
+
 	// Add standard combat abilities (Attack, Dash, Dodge, Disengage)
 	d.initializeStandardCombatAbilities(char)
 
@@ -798,7 +809,12 @@ func (d *Draft) ValidateChoices() error {
 
 	// Validate choices
 	result := &choices.ValidationResult{Valid: true}
-	for _, req := range []*choices.Requirements{requirements, choices.GetRaceRequirements(d.race), backgroundRequirements} {
+	// The race's requirements and its subrace's (the High Elf's language),
+	// from the one place the progress check reads too (rpg-project#2003).
+	sources := []*choices.Requirements{requirements}
+	sources = append(sources, choices.RaceRequirementsFor(d.race, d.subrace)...)
+	sources = append(sources, backgroundRequirements)
+	for _, req := range sources {
 		if req == nil {
 			continue
 		}
@@ -1191,7 +1207,11 @@ func compileKnownSpells(
 	return known, nil
 }
 
-// compileLanguages builds the language list
+// compileLanguages builds the language list: the race's languages, the
+// chosen languages, then the languages the class's level 1 row grants (the
+// rogue's Thieves' Cant, the druid's Druidic, rpg-project#2003), read from the
+// same rows as the class's proficiencies and kit. A class row's language the
+// character already holds from its race or a pick is not listed again.
 func (d *Draft) compileLanguages(raceData *races.Data) []languages.Language {
 	langs := make([]languages.Language, 0)
 
@@ -1202,6 +1222,17 @@ func (d *Draft) compileLanguages(raceData *races.Data) []languages.Language {
 	for _, choice := range d.choices {
 		if choice.Category == shared.ChoiceLanguages {
 			langs = append(langs, choice.LanguageSelection...)
+		}
+	}
+
+	// Add the class's level 1 row languages, each held once
+	if d.class != "" {
+		for _, grant := range classes.GetGrantsForLevel(d.class, 1) {
+			for _, lang := range grant.Languages {
+				if !slices.Contains(langs, lang) {
+					langs = append(langs, lang)
+				}
+			}
 		}
 	}
 
@@ -1420,26 +1451,24 @@ func (d *Draft) compileFeatures(characterID string) ([]features.Feature, error) 
 
 // Progress validation methods
 
-// IsRaceComplete checks if race selection and all race choices are complete
+// IsRaceComplete checks if race selection and all race choices are complete:
+// the race's and the subrace's, read from choices.RaceRequirementsFor.
 func (d *Draft) IsRaceComplete() bool {
 	if d.race == "" {
 		return false
 	}
 
-	// Get race requirements
-	reqs := choices.GetRaceRequirements(d.race)
-	if reqs == nil {
-		return true // No choices required
-	}
-
-	// Create submissions from draft choices
+	// The race's requirements and its subrace's, from the one place
+	// creation's validation reads too, so the draft never reports a race
+	// complete that creation would refuse (rpg-project#2003).
 	subs := d.getRaceSubmissions()
-
-	// Validate
 	validator := choices.NewValidator()
-	result := validator.Validate(reqs, subs)
-
-	return result.Valid
+	for _, reqs := range choices.RaceRequirementsFor(d.race, d.subrace) {
+		if !validator.Validate(reqs, subs).Valid {
+			return false
+		}
+	}
+	return true
 }
 
 // IsClassComplete checks if class selection and all class choices are complete

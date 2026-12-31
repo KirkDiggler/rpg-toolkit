@@ -50,9 +50,9 @@ func (s *StrikeCourierTestSuite) asleepGame() {
 // reaction stays.
 func (s *StrikeCourierTestSuite) TestAnAsleepHolderIsNotOfferedWrath() {
 	s.asleepGame()
-	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}}
+	wrath := status.Data{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13}}
 	s.roll(15, 3)
-	o, out := s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, wrath, status.Data{ID: "asleep"}), s.member(courierClericID))
+	o, out := s.strikeAt(s.strike(), s.member(heroID), pooled(s.reacting(allyID, wrath, status.Data{ID: "asleep"}), stormUses, 1), s.member(courierClericID))
 	s.True(o.Hit)
 	s.Empty(o.StatusDamage, "the storm is not offered")
 	s.Empty(out.Saved)

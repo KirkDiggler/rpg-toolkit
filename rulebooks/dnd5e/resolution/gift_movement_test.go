@@ -89,7 +89,7 @@ func (s *ActivateStatusTestSuite) refusedUnpaid(payment *combat.SpendProfile) {
 	monk.ActionEconomy.MovementRemaining = 30
 	out, err := s.payDash(monk, payment)
 	s.Require().ErrorIs(err, ErrBadAction)
-	s.Contains(err.Error(), "gives "+dashWords+" and its payment gives")
+	s.Contains(err.Error(), "movement", "the part that differs")
 	s.Nil(out, "nothing comes back to save")
 	s.Equal(2, monk.Resources[resources.Ki].Current, "the ki is not spent")
 	s.Equal(1, monk.ActionEconomy.BonusActionsRemaining, "nor the bonus action")

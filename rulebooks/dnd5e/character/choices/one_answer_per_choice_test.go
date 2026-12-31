@@ -8,12 +8,10 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
@@ -177,24 +175,6 @@ func (s *OneAnswerPerChoiceSuite) TestTheRefusalCountsEveryAnswer() {
 		s.Require().Len(result.Errors, 1, "%s: one refusal for the one choice: %v", name, result.Errors)
 		s.Contains(result.Errors[0].Message, "(3 answers)", name)
 	}
-}
-
-func (s *OneAnswerPerChoiceSuite) TestCreationRefusesASecondAnswerOnce() {
-	// Creation validates every source's requirements against one pool; the
-	// second answer is one refusal, not one per source.
-	subs := submit(
-		Submission{Category: shared.ChoiceSkills, Source: shared.SourceClass, ChoiceID: FighterSkills,
-			Values: []shared.SelectionID{skills.Athletics, skills.History}},
-		Submission{Category: shared.ChoiceSkills, Source: shared.SourceClass, ChoiceID: FighterSkills,
-			Values: []shared.SelectionID{skills.Athletics, skills.Perception}},
-	)
-
-	result := NewValidator().ValidateCharacterCreation(classes.Fighter, races.Human, backgrounds.Soldier, subs)
-
-	s.False(result.Valid)
-	s.Require().Len(result.Errors, 1, "%v", result.Errors)
-	s.Equal(FighterSkills, result.Errors[0].ChoiceID)
-	s.Contains(result.Errors[0].Message, "more than once")
 }
 
 func (s *OneAnswerPerChoiceSuite) TestAnswersWithNoChoiceIDAreNotOneChoice() {

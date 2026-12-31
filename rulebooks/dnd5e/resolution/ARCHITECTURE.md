@@ -170,6 +170,40 @@ slice order, one `OnHitStatusOutcome` each:
 A cast's save-gated effect is the same shape: its status, given on a failed
 save as an entry of `ContestInput.Statuses`.
 
+## A second giving that deepens
+
+Every door that gives a status reaches the courier's `give`, then `take`
+(`courier_carry.go`). A status whose Again is `effects.Deepen` (exhaustion),
+given to a holder of it, is taken by `courier.deepen`: the leaf's report
+(`effects.Held.Deepens`) is read first, the leaf takes the status, which adds
+no copy and fires nothing, and the giving is recorded with that report.
+Nothing here works the count out again. The record keeps the giving's own
+link and giver. Every telling names the held copy, under the first giving's
+link, and carries the report as `Deepened`:
+
+| door | where it tells |
+|---|---|
+| `GiveStatus` | `GiveStatusReceiverOutcome.Deepened` (the third answer, beside a first giving and AlreadyHeld), the outcome's `Effects` |
+| a cast | `CastTargetOutcome.Applied` |
+| a failed save | `ContestOutcome.Imposed` |
+| a strike's hit | `OnHitStatusOutcome.Imposed` (`Given` is true) |
+| an activation (a thing's use, a feature's description) | `ActivationOutcome.Effects` |
+| `Obey`'s grovel | `ObeyOutcome.Effects` (it gives only prone, which does not deepen) |
+| a status's own apply step | the holder's written sheet; the step's own door tells no giving |
+
+At the count's Max a giving changes nothing and is told so
+(`Deepened.Unchanged`). A held status's Stop still stops it. The application
+id names the giving: the held copy's link is the same giving, answered
+AlreadyHeld; any other id deepens. Nothing remembers a retried id.
+
+**A known gap: each giving's share of a deepened count.** The held copy keeps
+the first giving's link, so ending that link (a concentration that breaks)
+ends the whole status, and ending a later giving's link takes nothing back
+(`TestEndingByLinkTakesBackNoShareOfADeepenedCount`). A spell whose levels end
+with it (Sickening Radiance) needs each link's share, which is neither built
+nor ruled out (rpg-project#1999). For the same reason a thing's giving for a
+count of rounds that deepens arms no count.
+
 ## Driven activations
 
 A monster's abilities are driven, not declared: whoever drives its turn decides
@@ -275,6 +309,50 @@ and `Input.Validate` refuses a payment whose banked capacity differs from the
 description's, as it refuses other slots. The words are the description's
 (`combat.GrantedWords`, "30 feet of movement"), so a payment that banked
 something else would have been reported as what it did not bank.
+
+### What changed on 2026-12-31 (rpg-project#2005)
+
+The payment is now exactly the description's price, in what it charges as
+well as what it gives. A Dash paid with the action instead of the bonus
+action, or with no ki, and an Action Surge paid with a bonus action or two
+uses, are refused before anything is paid, in words naming the part that
+differs ("charges slots map[bonus_action:1] and its payment charges slots
+map[action:1]"). The door below holds no description (`combat.Pay` charges
+the profile it is handed), so the comparison stays in the gift machine, the
+one place that holds it. The cost's own check now runs first, so a payment
+with an entry at 0 is refused as malformed ("grant of 0 for "attack" is not
+a cost") instead of in words that read as a match.
+
+## A payment is held to its reference price
+
+Since rpg-project#2011, every machine `NewAction` builds from a description
+whose cost is the whole price holds its payment to that price.
+`Input.validateDescribedPrice` asks the rulebook (`SpendProfile.Differs`); the
+list of a price's parts lives with the type, never here. The gift machine's own
+comparison is gone. A refusal is `ErrBadAction`, naming the part that differs,
+before anything loads or is paid. A malformed payment is refused first, in the
+cost's own words.
+
+| machine | reference price | where it comes from | held |
+|---|---|---|---|
+| gift (`gift.go`), only its price | the description's cost | `Definition.Cost` at `NewAction` | yes; a nil cost is also refused, as before |
+| ability with an effect (`effect.go`) | the description's cost | `Definition.Cost` at `NewAction` | yes |
+| cast (`action.go`, `newCast`) | the spell description's cost | `Definition.Cost` at `NewAction` | yes |
+| cast rebuilt from a pause (`pose_cast_status.go`) | the frozen price | the pause (`samePrice`) | already: paid at its first door |
+| a character's swing (strike from an Attack profile) | the sheet's price | `character.CostOfSwing`: one banked attack, or the Attack action netted in | no, named: `Definition.Cost` is not its price |
+| a monster's action (strike or sequence) | one action when it states no cost | `monster.CostOfAction` | no, named |
+| Martial Arts and off-hand swings | the assembled description's cost | `character.CostOf…`, then `Definition.Cost` | no: a strike, priced with the swing above |
+| activations (`activation.go`): a combat ability, a thing's use, a driven Dash | the feature's own or the stat block's | `monster.CostOfDash`, the feature path | no description to hold to |
+| movement, boundary, contest, save, give status, obey, stand up, close place | none from a description | the caller's own | not applicable |
+
+A nil `Input.Cost` is still the door's free action ("only a caller that
+compiled a price passes one"): a described machine run with none is not held
+and charges nothing (`TestADescribedAbilityRunWithNoCostIsNotHeld`). Every
+session door that runs a described machine sends the description's cost.
+
+Not built, named: a price that varies by choice (a cast at a higher slot, a
+smite's slot level) needs the reference to take the choice. No price varies
+today.
 
 ## Extension rule
 

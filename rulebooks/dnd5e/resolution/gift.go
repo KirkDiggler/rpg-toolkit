@@ -6,9 +6,7 @@ package resolution
 import (
 	"context"
 	"fmt"
-	"maps"
 
-	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 )
@@ -35,10 +33,9 @@ import (
 type giftMachine struct {
 	ref     string
 	actorID string
-	// gives is the description's own gift of slots, and banks the capacity
-	// it banks, each cloned; the payment must equal both.
-	gives map[coreCombat.ActionType]int
-	banks map[combat.CapacityType]int
+	// price is the description's own cost, cloned: what it charges and
+	// what it gives. The payment must be exactly it.
+	price *combat.SpendProfile
 	words string
 }
 
@@ -61,8 +58,7 @@ func newGift(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	return &giftMachine{
 		ref:     ref,
 		actorID: in.AttackerID,
-		gives:   maps.Clone(definition.Cost.GrantSlots),
-		banks:   maps.Clone(definition.Cost.Grants),
+		price:   definition.Cost,
 		words:   combat.GrantedWords(definition.Cost),
 	}, nil
 }
@@ -90,12 +86,13 @@ func (m *giftMachine) Start(_ context.Context, cast *Participants) (Step, error)
 	}, nil
 }
 
-// validateOnlyItsPrice refuses a payment that is not exactly the gift the
-// description states. The gift IS the cost, so a call that carried no cost, a
-// cost that charges nothing, another payer's, or a different gift (other
-// slots given, or other capacity banked) would report a gift that was never
-// given, since the words are the description's. It runs in Validate, before the world is loaded
-// and before anything is charged, because Start never sees the cost.
+// validateOnlyItsPrice refuses what a gift alone requires of its payment.
+// The gift IS the cost, so a call that carried no cost, a malformed one, a
+// cost that charges nothing, or another payer's would report a gift that was
+// never given. Whether the payment is the description's price is asked after
+// it, for every described machine alike ([Input.validateDescribedPrice]). It
+// runs in Validate, before the world is loaded and before anything is
+// charged, because Start never sees the cost.
 func (in *Input) validateOnlyItsPrice() error {
 	m, ok := in.Machine.(*giftMachine)
 	if !ok {
@@ -104,6 +101,9 @@ func (in *Input) validateOnlyItsPrice() error {
 	if in.Cost == nil || in.Cost.Profile == nil {
 		return fmt.Errorf("%w: %s is only its price and carries none", ErrBadAction, m.ref)
 	}
+	if err := in.Cost.validate(); err != nil {
+		return fmt.Errorf("%w: %s's payment: %w", ErrBadAction, m.ref, err)
+	}
 	if !chargesSomething(in.Cost.Profile) {
 		return fmt.Errorf("%w: %s is only its price and its price charges nothing", ErrBadAction, m.ref)
 	}
@@ -111,17 +111,10 @@ func (in *Input) validateOnlyItsPrice() error {
 		return fmt.Errorf("%w: %s is paid by the one who uses it: %q uses it, %q was named to pay",
 			ErrBadAction, m.ref, m.actorID, in.Cost.PayerID)
 	}
-	if !maps.Equal(in.Cost.Profile.GrantSlots, m.gives) || !maps.Equal(in.Cost.Profile.Grants, m.banks) {
-		return fmt.Errorf("%w: %s gives %s and its payment gives %s", ErrBadAction, m.ref,
-			givenOrNothing(m.words), givenOrNothing(combat.GrantedWords(in.Cost.Profile)))
-	}
 	return nil
 }
 
-// givenOrNothing words an empty gift as "nothing" so a refusal reads.
-func givenOrNothing(words string) string {
-	if words == "" {
-		return "nothing"
-	}
-	return words
+// describedPrice is the price a gift is held to: its description's cost.
+func (m *giftMachine) describedPrice() (string, *combat.SpendProfile, bool) {
+	return m.ref, m.price, true
 }

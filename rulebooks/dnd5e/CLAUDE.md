@@ -69,11 +69,12 @@ A character or monster holds statuses (`status/`); the old `conditions` package 
 D&D 5e has two levels of resource consumption:
 
 1. **Action Economy** - What you spend (action, bonus action, reaction)
-2. **Capacity** - What you get to do (attacks, movement, off-hand attacks, Martial Arts bonus attacks, flurry strikes)
+2. **Capacity** - What you get to do (attacks, movement, off-hand attacks, Martial Arts bonus attacks, flurry strikes, bonus melee attacks)
 
 Example: Taking the Attack ability (spends action) grants attacks (capacity). Each Strike action consumes one attack from that capacity.
 
 Key fields in `ActionEconomy`:
 - Primary: `ActionsRemaining`, `BonusActionsRemaining`, `ReactionsRemaining`
-- Capacity: keyed `combat.CapacityType` values stored on characters in `ActionEconomyData.Granted`; the fielded combat ledger mirrors attacks, movement, off-hand attacks, Martial Arts bonus attacks, flurry strikes, death saves and the object interaction
+- Capacity: keyed `combat.CapacityType` values (aliases of package `capacity`, which `status` can also import) stored on characters in `ActionEconomyData.Granted`; the fielded combat ledger mirrors attacks, movement, off-hand attacks, Martial Arts bonus attacks, flurry strikes, death saves, the object interaction and bonus melee attacks
+- A held status banks capacity with its `grant` step (`status.Grant`), carried to the sheet by `Character.GrantFromStatus`; a monster's sheet refuses it in words
 - The object interaction is the one capacity a turn seeds rather than an action granting it; `Character.PriceEquipment` spends it on a draw (rpg-project#542 R1)

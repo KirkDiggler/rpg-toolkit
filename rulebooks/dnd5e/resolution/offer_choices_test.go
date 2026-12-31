@@ -24,8 +24,8 @@ func (t takesTheChoice) Choose(context.Context, Ask) (Answer, bool) { return Tak
 // stormed is the hero, the ally holding wrath of the storm with one use
 // and its reaction, and the cleric.
 func (s *StrikeCourierTestSuite) stormed() []Participant {
-	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}}
-	return []Participant{s.member(heroID), s.reacting(allyID, wrath), s.member(courierClericID)}
+	wrath := status.Data{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13}}
+	return []Participant{s.member(heroID), pooled(s.reacting(allyID, wrath), stormUses, 1), s.member(courierClericID)}
 }
 
 // stormPause is the hero's dagger hitting the stormed ally with nobody
@@ -100,11 +100,7 @@ func (s *StrikeCourierTestSuite) TestADeclinedStormDealsAndSpendsNothing() {
 	s.True(o.Continued, "the dagger landed before the pause")
 	s.Empty(o.StatusDamage)
 	s.NotEqual(0, reactionsOf(out, allyID))
-	for _, held := range statusesOf(out, allyID) {
-		if held.ID == "wrath_of_the_storm" {
-			s.Equal(1, held.Have["uses"], "the use is not spent")
-		}
-	}
+	s.Nil(sheetOf(out, allyID), "nothing of the ally is written back: the use is not spent")
 }
 
 // TestAStormAnswerNamingNoChoiceIsRefused: a yes that names no choice, or
@@ -147,10 +143,10 @@ func (s *StrikeCourierTestSuite) TestAChooserNamingAStormChoiceTakesIt() {
 // TestASingleOfferIsAskedWithNoChoices: warding flare's one offer is asked
 // as before, an offer alone with no choices.
 func (s *StrikeCourierTestSuite) TestASingleOfferIsAskedWithNoChoices() {
-	flare := status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}}
+	flare := status.Data{ID: "warding_flare"}
 	in := s.strike()
 	in.Chooser = nil
-	out, err := s.run(NewStrike(in), s.member(heroID), s.reacting(allyID, flare), s.member(courierClericID))
+	out, err := s.run(NewStrike(in), s.member(heroID), pooled(s.reacting(allyID, flare), flareUses, 1), s.member(courierClericID))
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed)
 	s.Equal(*status.RefOf("warding_flare"), out.Posed.Ask.Offer.Ref)

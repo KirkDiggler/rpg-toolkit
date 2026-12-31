@@ -234,7 +234,7 @@ var subclassModifications = map[classes.Subclass]*SubclassModifications{
 			{
 				ID:      ChoiceID("cleric-knowledge-languages"),
 				Count:   2,
-				Options: append(languages.StandardLanguages(), languages.ExoticLanguages()...),
+				Options: languages.Pickable(),
 				Label:   "Choose 2 languages (Knowledge Domain)",
 			},
 		},

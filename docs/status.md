@@ -117,9 +117,79 @@ its proficiency bonus to a greatsword (`TestAPaladinIsCreatedProficientWithItsGr
 `classes.Data` and the rows both still hold proficiencies;
 `TestEveryClassLevelOneRowGivesItsClassDataProficiencies` holds them equal until
 one is retired. The six rows have no features, statuses or pools. Not given: the
-ranger's quiver and the druid's Druidic language, neither of which is in the
-catalog. Level-up at 2 and 3 for these six refuses and accepts exactly what it did
-before.
+ranger's quiver, which is not in the catalog. Level-up at 2 and 3 for these six
+refuses and accepts exactly what it did before.
+
+**A refused choice names the option in player words (rpg-project#2019).**
+Every answer a choice did not offer is refused by one function
+(`choices.notOffered`), for subclasses, cantrips, spells, fighting styles,
+skills, tools, languages and equipment from a category. A known thing is
+named and said to be not offered ("Wild Magic is not offered"); an answer
+that is no such thing at all is quoted as sent (`There is no subclass
+called "not-a-thing"`). A fighting style's name is its rulebook status's
+title, the word the sheet shows. An equipment bundle exists only inside the
+choice that offers it, so one the choice does not hold is quoted (`There is
+no option "x" in this choice`). `session` pins two of the old sentences
+(`session/level_up_test.go:303` and `:404`); they change when session
+re-pins this version.
+
+**Class rows' languages reach a created character (rpg-project#2003).**
+Creation reads the languages of the class's level 1 rows, through the same
+`classes.GetGrantsForLevel` read as their proficiencies and kit, after the
+race's and the picked languages. A rogue is created speaking Thieves' Cant and
+a druid speaking Druidic (`languages.Druidic`, a secret language like Thieves'
+Cant: in `languages.All`, in neither the standard nor the exotic list). A class
+row's language the character already holds is listed once. Both are kept across
+a save and a load. A secret language is one only a grant gives: no language
+pick may choose it. `languages.Pickable` is the standard and exotic
+languages; an open pick (`Options` nil, the Half-Elf's and the High Elf's)
+accepts those, and a pick naming a secret language is refused, open or
+listed ("A secret language is given, never picked: Thieves' Cant"). A pick
+of a language the race already speaks is refused ("You already speak Elvish:
+choose a language you do not know"), as a Knowledge Domain pick of a known
+language is. That check knows the race's languages only: no background asks
+for or gives a language yet, so a background's would not be counted. `choices.RaceRequirementsFor(race, subrace)` is the one answer
+to which race requirements apply, the race's then the subrace's; creation's
+validation and `Draft.IsRaceComplete` both read it, so the High Elf's
+language pick, never checked before (it accepted any string), is asked and
+checked in both. One 2014 level 1 class language is not given: the ranger's
+Favored Enemy language, because Favored Enemy is not built. Creation still
+accepts answers to choices nobody asked (a Wood Elf keeps a picked language,
+rpg-project#2008). The wire has no value for either secret language, so
+rpg-api sends `LANGUAGE_UNSPECIFIED` for them, and it neither sends a High
+Elf nor offers its pick, until the integration follow-on (rpg-project#2006).
+
+**The sorcerer chooses its origin at creation; Draconic Resilience (rpg-project#2004).**
+A sorcerer's Sorcerous Origin is a level 1 choice (`sorcerer-origin`), and
+the one origin offered is Draconic Bloodline: Wild Magic and Divine Soul are
+not built. A sorcerer with no origin is refused at creation. The origin's
+level 1 row gives `draconic_resilience`: unarmored, armor class 13 +
+Dexterity, a shield still adding (a `Bonus` of 3 on the unarmored sheet, as
+Unarmored Defense is, not a `Base` that would drop the shield); in armor
+nothing; and the hit point maximum rises by the sorcerer level. Creation now
+gives a subclass's level 1 row statuses (`bornHolding`), recorded from the
+subclass. Current hit points follow the maximum's growth, in one place
+(`Character.hitPointsFollowTheMaximum`): at creation, so a Draconic sorcerer
+starts at 9 of 9, and at each level, by the level's gain plus any raise that
+grew with it; a level still never lifts a character off zero. No other
+class's hit points change at creation or on a level. Not built: Dragon
+Ancestor, the origin's other level 1 feature (it asks for a dragon type, and
+its Draconic language and its Charisma bonus with dragons have nothing to
+read yet). Departure: Draconic Resilience would stack with another unarmored
+formula (Unarmored Defense) where 5e uses one; no character can hold both
+today, since multiclassing cannot be built. rpg-api maps no Draconic
+Bloodline subclass either way: the server's pin of this rulebook version and
+both Draconic converter cases must land in the same change, or every sorcerer
+creation fails, from the web and from the sandbox seed (rpg-project#2009). A
+sorcerer made before this version has no origin and is never asked for one:
+it loads and levels without Draconic Resilience. Re-create it; nothing
+migrates it. A level, and creation, refuse when the hit point maximum cannot
+be read before or after (a world's status held and the character not given
+its game) rather than grow current hit points from a guess. Session's
+`LevelUp` loads and advances without giving the character its game: once
+session re-pins this version, a level-up is refused loudly for anyone
+holding a world status, until `LevelUp` gives it its game first
+(rpg-project#2020).
 
 **Cleric creation (rpg-project#406, merged #1585, D&D v0.150.0, 2026-09-08).**
 Cleric base proficiencies and fixed shield compile; Life's heavy-armor grant
@@ -983,6 +1053,29 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
 
 ### dnd5e rulebook
 
+- **A held status grants turn capacity, but nothing carries the grant yet.**
+  The `grant` step (`status.Grant`, kind `"grant"`) names capacities from
+  package `capacity` and a count; Decode refuses an unknown capacity, a count
+  below one, and a grant of the turn's own capacities (movement, the object
+  interaction, the death save), which is not built rather than impossible: a
+  haste-like status giving movement each turn would bring it.
+  `Character.GrantFromStatus` banks it on its holder's turn and refuses a sheet
+  with no turn; a monster's sheet refuses it in words (its ledger could hold the
+  capacity, but no monster attack spends it). A grant heard when an action is
+  taken is not built either: Dread Ambusher's extra attack comes only as part of
+  the Attack action, and a TurnStart grant would let it be spent with the action
+  unspent. The
+  bonus melee attack (`capacity.BonusMeleeAttack`) is priced at one bonus action
+  and one banked (`CostOfBonusMeleeAttack`), assembled from the main hand
+  (`AssembleBonusMeleeAttack`). Until rpg-project#2013, resolution's courier
+  does not carry a grant step: a status that grants does nothing in play. The
+  three bonus-action attack capacities (off-hand, Martial Arts, bonus melee) are
+  three keys, each spent on its own assembly; a table keyed by capacity (price,
+  static check, assembly) is rpg-project#2017 G7, and Polearm Master's bonus
+  attack with the weapon's other end (its own d4 assembly) would be a fourth
+  key, the evidence for that table. The legacy v1alpha1
+  `ActionEconomy` proto has no field for the new capacity (#2012 G2).
+
 - **Exhaustion applies levels 1, 3 and 5 only** (`status/rulebook_exhaustion.go`,
   the 2014 rule). One status carries its level (1–6) in its own pool, with
   `Again: deepen`: a second giving through the leaf (`Held.Take`) raises the
@@ -1000,15 +1093,31 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   creature cannot stand up, but standing up asks no movement question yet, so a
   level 5 creature can still stand (#3175). The status's Detail names only what
   it applies.
-- **Release rule: exhaustion deepens at the leaf, but resolution does not yet.**
-  A rulebook tag carrying `Again: deepen` on exhaustion exists before
-  resolution's doors handle the word. At today's resolution, a second
-  exhaustion through `GiveStatus` under a new application id fails with
-  `ErrAskHearDisagree` ("exhaustion ended and nothing says why"), and under the
-  same id it answers `AlreadyHeld`. Resolution, session and the server pin a
-  rulebook tag with deepening exhaustion only together with rpg-project#1999.
-  The rule names a second giving that fails and writes nothing; nothing in the
-  game gives exhaustion yet.
+- **Resolution deepens exhaustion through every door; the session does not
+  yet.** From rpg-project#1999, every resolution door that gives a status
+  (`GiveStatus`, a cast, a failed save, a strike's hit, an activation, a
+  status's own apply step) deepens held exhaustion and tells it as `Deepened`
+  (the leaf's report: before, after, Max) at the held copy's address. A second
+  giving under the held copy's application id is still the same giving,
+  answered `AlreadyHeld`. Any other id deepens it, including one that already
+  deepened it once: nothing remembers a giving.
+  - **Session (rpg-project#2000).** On its current reading, the session counts a
+    deepened answer as given, since `AlreadyHeld` is false. It lands the sheet
+    and tells the giving at the held copy's address, but tells no count. Its
+    application id is per giver, so a second dose from one giver is the same
+    giving.
+  - **Release rule.** No build may carry `rulebooks/dnd5e` v0.337.5 or later
+    beside a resolution older than this change's tag. In such a build a second
+    exhaustion fails loudly with `ErrAskHearDisagree` ("exhaustion ended and
+    nothing says why") and writes nothing. Session and the server take
+    dnd5e v0.337.5 or later only together with this resolution.
+  - **Order.** This resolution first. Then one session PR that carries this
+    resolution, dnd5e v0.337.5 or later, the pool lane's session half and
+    rpg-project#2000's reading together. Then the server's pins. Session
+    re-pinned onto this resolution alone builds, but 89 subtests fail loudly,
+    all from the pool lane's change (Wrath of the Storm, Warding Flare) and none
+    from exhaustion.
+  - Nothing in the game gives exhaustion yet.
 - **A save from a trap or an authored place says `seen: no`.** A trap or a place an author put in the room names itself as its save's source, and a place is no creature, so a status reading "an effect you can see" off such a save does not apply. Danger Sense does not cover traps yet (rpg-project#1988 G1).
 - **A save whose sight cannot be answered leaves `seen` out.** That happens when there is a real other creature but the sight cannot say: a source off the map, or a call with no world. An attack frame does the same. A held status whose When reads `seen` then answers Depends, and the courier refuses the whole firing (`ErrStatusCannotAnswer`, law 9) instead of passing the save over. A save from another creature asked with no visibility installed is refused as `ErrBadWorld`, as the attack frame and the reactor's sight refuse it; every entry installs one.
 
