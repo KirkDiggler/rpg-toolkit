@@ -133,3 +133,18 @@ func TestAFieldNobodyGaveWordsIsStillCompared(t *testing.T) {
 	said := differsWalk(reflect.ValueOf(grown{}), reflect.ValueOf(grown{Mystery: map[string]int{"a": 1}}))
 	require.Equal(t, "differs in Mystery, which has no words", said)
 }
+
+// Every capacity reads in its words in a price's Grants, one and several,
+// zero included: the words come from package capacity, the vocabulary a
+// status's grant reads in too, so a new capacity is never said by its key.
+func TestEveryCapacityReadsInItsWordsInADiffer(t *testing.T) {
+	banks := &SpendProfile{Grants: map[CapacityType]int{CapacityBonusMeleeAttack: 1}}
+	require.Equal(t, "banks 1 bonus melee attack where the other banks nothing", banks.Differs(nil))
+	two := &SpendProfile{Grants: map[CapacityType]int{CapacityBonusMeleeAttack: 2}}
+	require.Equal(t, "banks 2 bonus melee attacks where the other banks 1 bonus melee attack", two.Differs(banks))
+
+	for _, key := range CapacityTypes() {
+		said := (&SpendProfile{Grants: map[CapacityType]int{key: 0}}).Differs(nil)
+		require.NotContains(t, said, `"`+string(key)+`"`, "%q is said by its quoted key, the words of no capacity: %s", key, said)
+	}
+}

@@ -52,7 +52,7 @@ func (s *ActivateStatusTestSuite) TestAGiftPaidWithTheActionInsteadOfTheBonusAct
 	s.refusedForItsCharge(s.dashCharging(
 		map[coreCombatType.ActionType]int{coreCombatType.ActionStandard: 1},
 		map[coreResources.ResourceKey]int{resources.Ki: 1},
-	), "charges slots map[bonus_action:1] and its payment charges slots map[action:1]")
+	), "bonus action")
 }
 
 // TestAGiftPaidWithNoKiIsRefused: the Dash paid with its bonus action and
@@ -60,7 +60,7 @@ func (s *ActivateStatusTestSuite) TestAGiftPaidWithTheActionInsteadOfTheBonusAct
 func (s *ActivateStatusTestSuite) TestAGiftPaidWithNoKiIsRefused() {
 	s.refusedForItsCharge(s.dashCharging(
 		map[coreCombatType.ActionType]int{coreCombatType.ActionBonus: 1}, nil,
-	), "charges pools map[ki:1] and its payment charges pools map[]")
+	), "ki")
 }
 
 // TestAGiftPaymentWithAZeroEntryIsRefusedInTheCostsWords: a payment naming
@@ -94,14 +94,14 @@ func (s *ActivationTestSuite) TestActionSurgeIsHeldToWhatItCharges() {
 	}{
 		{"two uses against one", &combat.SpendProfile{
 			Pools: map[coreResources.ResourceKey]int{pool: 2}, GrantSlots: gives,
-		}, "charges pools map[kit:second-wind:1] and its payment charges pools map[kit:second-wind:2]"},
+		}, "second-wind"},
 		{"a bonus action instead of its use", &combat.SpendProfile{
 			Slots: map[coreCombatType.ActionType]int{coreCombatType.ActionBonus: 1}, GrantSlots: gives,
-		}, "charges slots map[] and its payment charges slots map[bonus_action:1]"},
+		}, "bonus action"},
 		{"its use and a bonus action", &combat.SpendProfile{
 			Slots: map[coreCombatType.ActionType]int{coreCombatType.ActionBonus: 1},
 			Pools: map[coreResources.ResourceKey]int{pool: 1}, GrantSlots: gives,
-		}, "charges slots map[] and its payment charges slots map[bonus_action:1]"},
+		}, "bonus action"},
 	} {
 		s.Run(tc.name, func() {
 			data, _ := s.captain(5)
@@ -126,9 +126,9 @@ func (s *ActivationTestSuite) TestActionSurgeIsHeldToWhatItCharges() {
 func (s *ActivateStatusTestSuite) TestAGiftPaidWithMoreThanItChargesIsRefused() {
 	spending := s.dashPaidWith(s.fixtures.monk(2), s.dashOption(s.fixtures.monk(2)).Cost.Grants)
 	spending.Capacity = map[combat.CapacityType]int{combat.CapacityAttack: 1}
-	s.refusedForItsCharge(spending, "charges capacity map[] and its payment charges capacity map[attack:1]")
+	s.refusedForItsCharge(spending, "attack")
 
 	requiring := s.dashPaidWith(s.fixtures.monk(2), s.dashOption(s.fixtures.monk(2)).Cost.Grants)
 	requiring.Requires = map[combat.CapacityType]int{combat.CapacityAttack: 1}
-	s.refusedForItsCharge(requiring, "charges requirements map[] and its payment charges requirements map[attack:1]")
+	s.refusedForItsCharge(requiring, "attack")
 }

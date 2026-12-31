@@ -24,6 +24,9 @@ func (s *CastActionTestSuite) TestFreeSpellStillRestrictsSameTurnReactionWithout
 	caster.ActionEconomy.BonusActionsRemaining = 1
 	caster.ActionEconomy.ReactionsRemaining = 1
 	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.HealingWord})
+	// A free Healing Word: a description with no price, paid with none, as a
+	// payment is held to its description's price (rpg-project#2011).
+	d.Cost = nil
 	roll := &countingCastRoller{facedRoller: facedRoller{other: 4}}
 	out, err := s.spellAttempt(caster, d, &Cost{PayerID: bardID, SpellTurn: "run/1/bard"}, roll)
 	s.Require().NoError(err)
@@ -31,6 +34,7 @@ func (s *CastActionTestSuite) TestFreeSpellStillRestrictsSameTurnReactionWithout
 	s.Equal(2, caster.Resources[resources.SpellSlotLevel1].Current, "nil price is free, not untracked")
 	d.Cast.Casting.Time = combat.SpellCastingReaction
 	price := &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{coreCombat.ActionReaction: 1}}
+	d.Cost = price
 	roll.calls = 0
 	out, err = s.spellAttempt(caster, d, &Cost{PayerID: bardID, Profile: price, SpellTurn: "run/1/bard"}, roll)
 	s.ErrorIs(err, combat.ErrBonusActionSpell)
