@@ -522,18 +522,19 @@ func (s *BerserkerDoorsTestSuite) TestEveryEndingEndsFrenziedAndTellsOneExhausti
 	}
 }
 
-// Door: LongRest. WAITING on KirkDiggler/rpg-project#2048: the rest ends
-// frenzied (giving one exhaustion) and also takes one level of exhaustion
-// away, and today the taking comes first, so she leaves the rest at 1
-// where the rule leaves her at 0. This pins today (0 → 1) so #2048's
-// change has a row to turn.
-func (s *BerserkerDoorsTestSuite) TestALongRestWhileFrenziedIsWaitingOnTheRestsOrder() {
+// Door: LongRest. The rest ends frenzied, which gives one exhaustion, and
+// finishing it takes one level away (rpg-project#2048): the rest passing is
+// heard first, with frenzied's ending and its level carried, then the
+// finish. She leaves the rest at 0, as the rule leaves her, with the level
+// told from frenzied and ended as rested.
+func (s *BerserkerDoorsTestSuite) TestALongRestWhileFrenziedEndsAtNoExhaustion() {
 	out, err := LongRest(s.ctx, &LongRestInput{Character: s.frenzied(), Game: s.scenes.game})
 
 	s.Require().NoError(err)
-	s.ElementsMatch(endedFrenzied(string(status.ReasonRested)), endings(out))
+	s.ElementsMatch(append(endedFrenzied(string(status.ReasonRested)), heroID+" Exhaustion "+string(status.ReasonRested)),
+		endings(out), "the rage, frenzied, then the level the finish takes")
 	s.Equal(exhaustionFromFrenzied, tellings(out))
-	s.Equal([]int{1}, exhaustionLevels(out.Character.Statuses), "today: 0 → 1 (#2048 makes it 0)")
+	s.Empty(exhaustionLevels(out.Character.Statuses), "0 → 0")
 }
 
 // Door: Boundary. A second frenzy deepens the exhaustion the first left

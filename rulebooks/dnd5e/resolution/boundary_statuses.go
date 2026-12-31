@@ -27,7 +27,8 @@ import (
 //	a Lapse       Lapsed (count) at the statuses of its link, held by its member
 //	a world round OccupantRound at each place, for each occupant outside a fight,
 //	              after every lapse, sealed ([boundaryMachine.hearWorldRound])
-//	a rest        ShortRest / LongRest at the rester ([hearAtEntry])
+//	a rest        ShortRest at the rester; or LongRest, then LongRestFinished,
+//	              each carried before the next ([hearAtEntry], [LongRest])
 //	a departure   RunEnd at the leaver ([hearAtEntry], from [endRunThenRead])
 //
 // A boundary's hearings pause as a strike's do: an offer heard at a
@@ -342,10 +343,10 @@ func roundOccupants(live LiveWorld, members []string, combatTurns map[string]int
 	return inside
 }
 
-// hearAtEntry raises subject ([status.ShortRest], [status.LongRest] or
-// [status.RunEnd]) at holder's statuses for an entry that is not a machine,
-// and writes what changed back to the sheets, so the entry's own snapshot of
-// holder carries it. What ended is the courier's ([courier.endedResults]). A
+// hearAtEntry raises subject ([status.ShortRest], [status.LongRest],
+// [status.LongRestFinished] or [status.RunEnd]) at holder's statuses for an
+// entry that is not a machine, and writes what changed back to the sheets,
+// so the entry's own snapshot of holder carries it. What ended is the courier's ([courier.endedResults]). A
 // call with no courier hears nothing.
 //
 // Errors: whatever hearing returns, naming the subject and holder; a status
