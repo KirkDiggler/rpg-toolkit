@@ -33,7 +33,10 @@ import (
 // A nil *Cost is a free action: nothing is looked up, nothing is refreshed, and
 // nothing is charged. That is the shipped semantics of the gate one layer down
 // ("a machine maybe doesn't have a cost and that's okay"), and it is what every
-// Resolve in this package did before the door existed.
+// Resolve in this package did before the door existed. A machine held to a
+// description's price that charges something is the exception: sent nil, it
+// is refused ([Input.validateDescribedPrice], rpg-project#2035), since free
+// would be its price unchecked.
 type Cost struct {
 	// PayerID names the participant whose sheet is charged. REQUIRED whenever a
 	// cost is present — a price nobody pays is a free action wearing a cost's
