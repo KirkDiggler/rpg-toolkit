@@ -354,9 +354,13 @@ var (
 	martialOtherWeapon = facts{status.FacetUnarmed: status.No, status.FacetMonkWeapon: status.No}
 )
 
+// The Martial Arts die grows with monk level, and it is the same die, by
+// the same one answer, for an unarmed strike and a monk weapon: the die or
+// the weapon's own, whichever is higher (rpg-project#2036).
 func (s *MartialFeaturesSuite) TestMartialArtsDieByMonkLevel() {
-	for level, die := range map[int]string{1: "1d4", 4: "1d4", 5: "1d6", 11: "1d8", 17: "1d10", 20: "1d10"} {
-		s.Equal(status.Use{Ability: []effects.Value{status.Dex}, Dice: die}, s.wield(martialUnarmed, level), "level %d", level)
+	for level, die := range map[int]string{1: "1d4", 2: "1d4", 3: "1d4", 4: "1d4", 5: "1d6", 10: "1d6", 11: "1d8", 16: "1d8", 17: "1d10", 20: "1d10"} {
+		s.Equal(status.Use{Ability: []effects.Value{status.Dex}, DiceAtLeast: die}, s.wield(martialUnarmed, level), "unarmed, level %d", level)
+		s.Equal(status.Use{Ability: []effects.Value{status.Dex}, DiceAtLeast: die}, s.wield(martialMonkWeapon, level), "a monk weapon, level %d", level)
 	}
 }
 
@@ -367,8 +371,9 @@ func (s *MartialFeaturesSuite) TestMartialArtsRefusesNoMonkLevel() {
 }
 
 func (s *MartialFeaturesSuite) TestMartialArtsByWeapon() {
-	s.Equal(status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d4"}, s.wield(martialUnarmed, 1), "an unarmed strike")
-	s.Equal(status.Use{Ability: []effects.Value{status.Dex}}, s.wield(martialMonkWeapon, 1), "a monk weapon keeps its own die")
+	s.Equal(status.Use{Ability: []effects.Value{status.Dex}, DiceAtLeast: "1d4"}, s.wield(martialUnarmed, 1), "an unarmed strike")
+	s.Equal(status.Use{Ability: []effects.Value{status.Dex}, DiceAtLeast: "1d4"}, s.wield(martialMonkWeapon, 1),
+		"a monk weapon: the Martial Arts die, or its own when that is higher")
 	s.Equal(status.Use{}, s.wield(martialOtherWeapon, 1), "a greataxe, a longbow or no weapon at all")
 }
 

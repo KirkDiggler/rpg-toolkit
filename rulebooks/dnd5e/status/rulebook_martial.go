@@ -301,34 +301,32 @@ var martialImprovedCritical = Status{
 	}},
 }
 
-// martialMartialArts is martial arts as the old code has it
-// (conditions/martial_arts.go): while its holder's weapon attack is
-// assembled, an unarmed strike may use Dexterity and deals the Martial Arts
-// die for the holder's monk level (1d4, 1d6 from 5th, 1d8 from 11th, 1d10
-// from 17th), and a monk weapon may use Dexterity and keeps its own die. A
-// holder with no monk level cannot fill the unarmed die, and is refused, as
-// the old assembly was; zero is never read as level one.
+// martialMartialArts is martial arts (2014): while its holder's weapon
+// attack is assembled, an unarmed strike or a monk weapon may use
+// Dexterity and rolls the Martial Arts die for the holder's monk level
+// (1d4, 1d6 from 5th, 1d8 from 11th, 1d10 from 17th) or its own damage die,
+// whichever is higher ([Use.DamageDice]; rpg-project#2036). One effect
+// says it for both, as the rule does. An unarmed strike's own die is 1d1,
+// so it always takes the Martial Arts die. A holder with no monk level
+// cannot fill the die, and is refused; zero is never read as level one.
 //
-// The bench's fixture (kinds_conditions_as_go_test.go) writes the same two
-// effects; this one adds the old name, title and detail.
+// THE HIGHER DIE IS THE DEFAULT, NOT THE RULE: the rule says the monk "can"
+// roll the die in place of the weapon's, so the choice is the player's.
+// Nothing asks for the smaller die today; rpg-project#2041's wield
+// preference is where that choice would be said. A monk weapon is the
+// weapon's own data ([weapons.IsMonkWeapon]), read into FacetMonkWeapon by
+// whoever asks.
 var martialMartialArts = Status{
 	Name:   "martial_arts",
 	Title:  "Martial Arts",
-	Detail: "Unarmed strikes and monk weapons can use Dexterity, and unarmed strikes deal your Martial Arts die.",
+	Detail: "Unarmed strikes and monk weapons can use Dexterity, and deal your Martial Arts die when it is higher than their own.",
 	Again:  effects.Ignore,
-	Effects: []Effect{
-		{
-			Name: "unarmed", On: []effects.Subject{Wield},
-			When: []effects.When{{FacetUnarmed: {Yes}}},
-			Do: []Do{Use{Ability: []effects.Value{Dex},
-				DiceBy: &Steps{Number: "monk_level", Dice: map[int]string{1: "1d4", 5: "1d6", 11: "1d8", 17: "1d10"}}}},
-		},
-		{
-			Name: "monk weapon", On: []effects.Subject{Wield},
-			When: []effects.When{{FacetMonkWeapon: {Yes}}},
-			Do:   []Do{Use{Ability: []effects.Value{Dex}}},
-		},
-	},
+	Effects: []Effect{{
+		Name: "unarmed strike or monk weapon", On: []effects.Subject{Wield},
+		When: []effects.When{{FacetUnarmed: {Yes}}, {FacetMonkWeapon: {Yes}}},
+		Do: []Do{Use{Ability: []effects.Value{Dex},
+			DiceAtLeastBy: &Steps{Number: "monk_level", Dice: map[int]string{1: "1d4", 5: "1d6", 11: "1d8", 17: "1d10"}}}},
+	}},
 }
 
 // martialSneakAttack is sneak attack as the old code has it
