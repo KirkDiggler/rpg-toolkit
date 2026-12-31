@@ -31,9 +31,15 @@ const landing = "(*courier).takeStatus"
 //
 // The walk is every call in every function body, closures and calls nested
 // in other calls' arguments included, so a landing cannot hide in either.
-// What it cannot see: a Take or Give reached through a method value (f :=
-// held.Take). Game.Give called with anything but a GiveInput literal reads
-// as a landing: a false red, never a false green.
+// What it cannot see:
+//
+//   - a Take or Give reached through a method value (f := held.Take);
+//   - a status written onto a holder without either call: an append to a
+//     held list, or a sheet's statuses set directly (status.Data written
+//     back by a door that is not a giving). It watches calls, not writes.
+//
+// Game.Give called with anything but a GiveInput literal reads as a
+// landing: a false red.
 //
 // Game.Give is not a landing: every call here builds a copy to read (a
 // preview, a title, a check before a giving), and what is given lands

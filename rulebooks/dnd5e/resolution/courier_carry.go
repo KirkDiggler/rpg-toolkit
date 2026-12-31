@@ -899,7 +899,8 @@ func dosOf(answers []sourced) []status.Do {
 func (c *courier) takeStatus(to string, held status.Held, st status.Status) ([]status.Do, status.Held, []generic.Gone, error) {
 	if facts, creature := sheetFactsOf(c.cast, to); creature {
 		if err := status.Holdable(st, facts); err != nil {
-			return nil, held, nil, fmt.Errorf("%w: %s cannot hold it: %w", ErrGivingRefused, c.cast.nameOf(to), err)
+			return nil, held, nil, fmt.Errorf("%w: %s cannot hold %s: %w",
+				ErrGivingRefused, c.cast.nameOf(to), status.TitleOf(status.Held{st}, st.Name), err)
 		}
 	}
 	dos, after, gone, err := held.Take(st)
