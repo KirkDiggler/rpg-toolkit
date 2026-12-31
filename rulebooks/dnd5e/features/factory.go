@@ -68,6 +68,8 @@ func CreateFromRef(input *CreateFromRefInput) (*CreateFromRefOutput, error) {
 		feature = &WardingFlare{id: refs.Features.WardingFlare().ID, name: "Warding Flare", characterID: input.CharacterID}
 	case refs.Features.Rage().ID:
 		feature = createRage()
+	case refs.Features.Frenzy().ID:
+		feature = createFrenzy()
 	case refs.Features.SecondWind().ID:
 		feature, err = createSecondWind(input.Config, input.CharacterID)
 	case refs.Features.WrathOfTheStorm().ID:

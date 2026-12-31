@@ -51,11 +51,13 @@ type namedAbility struct {
 	// it does is counted in turns or is one of a turn's slots. Off a turn (on the
 	// world's round) it is not offered. Second Wind does not need one.
 	needsTurn bool
-	// giveOnly is true for an ability an author does not name with `use`: it is
-	// written in place with `give`, and [NamedAbility], [NamedAbilities] and
-	// [AbilityWords] do not list it. Its ref, its values and its description are
-	// found like any other.
-	giveOnly bool
+	// unlisted is true for an ability an author does not name with `use`:
+	// [NamedAbility], [NamedAbilities] and [AbilityWords] do not list it, so it
+	// adds no word to a stat block's, kit's or item's vocabulary. It is reached
+	// only by its ref: Heal and Status are written in place with `give`, and
+	// Frenzy is given by a class row. Its ref, its values, its description and
+	// its needsTurn are found like any other.
+	unlisted bool
 	// describe builds the description the gate runs. The giver and the pools
 	// have already been judged by the shared checks when it is called.
 	describe func(in *describeInput) (*actions.Definition, error)
@@ -83,6 +85,7 @@ var namedAbilityTable = &abilityTable{entries: []*namedAbility{
 	&secondWindAbility,
 	&actionSurgeAbility,
 	&rageAbility,
+	&frenzyAbility,
 	&healAbility,
 	&statusAbility,
 }}
@@ -287,7 +290,7 @@ func describesOptions(ref core.Ref) bool {
 // single spaces.
 func NamedAbility(name string) (core.Ref, bool) {
 	entry, ok := namedAbilityTable.byWord(name)
-	if !ok || entry.giveOnly {
+	if !ok || entry.unlisted {
 		return core.Ref{}, false
 	}
 	return entry.ref(), true
@@ -297,7 +300,7 @@ func NamedAbility(name string) (core.Ref, bool) {
 func NamedAbilities() []string {
 	words := make([]string, 0, len(namedAbilityTable.entries))
 	for _, entry := range namedAbilityTable.entries {
-		if entry.giveOnly {
+		if entry.unlisted {
 			continue
 		}
 		words = append(words, entry.word)

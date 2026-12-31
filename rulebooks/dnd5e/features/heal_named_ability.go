@@ -75,7 +75,7 @@ var healAbility = namedAbility{
 	word:     "heal",
 	ref:      func() core.Ref { return *refs.Actions.Heal() },
 	label:    "Heal",
-	giveOnly: true,
+	unlisted: true,
 	// A heal is paid from a count: with no action and no count it would be free
 	// without end.
 	counted: true,

@@ -55,6 +55,13 @@ func LoadJSON(data json.RawMessage) (Feature, error) {
 		}
 
 		return rage, nil
+	case refs.Features.Frenzy().ID:
+		frenzy := &Frenzy{}
+		if err := frenzy.loadJSON(data); err != nil {
+			return nil, fmt.Errorf("failed to load frenzy: %w", err)
+		}
+
+		return frenzy, nil
 	case refs.Features.SecondWind().ID:
 		secondWind := &SecondWind{}
 		if err := secondWind.loadJSON(data); err != nil {
