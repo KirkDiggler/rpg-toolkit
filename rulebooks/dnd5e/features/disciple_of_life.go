@@ -10,7 +10,9 @@ import (
 )
 
 // DiscipleOfLife contributes only when the owner heals with a leveled spell.
-// Ownership is supplied by the character's persisted class and subclass.
+// Ownership is the disciple_of_life mark its holder holds (the Life
+// Domain's level-1 grant): the caller asks whether the owner holds it,
+// never the class or subclass id.
 func DiscipleOfLife(context healing.Context, ownerID string) []healing.Modifier {
 	if !context.Spell || context.SpellLevel < 1 {
 		return nil
