@@ -11,7 +11,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
@@ -62,12 +61,13 @@ func (s *StatusesAtLevelSuite) TestACreatedCharacterHoldsItsLevelOne() {
 	}
 }
 
-func (s *StatusesAtLevelSuite) TestATempestClericHoldsWrathWithItsUses() {
+func (s *StatusesAtLevelSuite) TestATempestClericHoldsWrathWithNoUses() {
 	char, err := s.clericDraft(classes.TempestDomain).ToCharacter(s.ctx, "c-1", events.NewEventBus())
 	s.Require().NoError(err)
 	wrath, ok := status.Find(s.of(char, 1, nil), refs.Features.WrathOfTheStorm().ID)
 	s.Require().True(ok)
-	s.Equal(max(1, char.AbilityScores().Modifier(abilities.WIS)), wrath.With[status.NumberUses])
+	s.NotContains(wrath.With, status.NumberUses, "the uses are the sheet's pool, never a number given with the status")
+	s.Empty(wrath.Have)
 }
 
 func (s *StatusesAtLevelSuite) TestAnAdvancedCharacterHoldsItsLevel() {

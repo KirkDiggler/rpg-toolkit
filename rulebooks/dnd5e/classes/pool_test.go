@@ -220,6 +220,15 @@ func (s *PoolRefTestSuite) TestEveryGrantedPoolIsWellFormed() {
 				said[pool.Key] = true
 			}
 		}
+		for _, sub := range GetData(class).Subclasses {
+			subSaid := make(map[coreResources.ResourceKey]bool)
+			for _, grant := range GetSubclassGrants(sub) {
+				for _, pool := range grant.Pools {
+					s.Emptyf(poolProblems(pool, !said[pool.Key] && !subSaid[pool.Key]), "%s level %d pool %s", sub, grant.Level, pool.Key)
+					subSaid[pool.Key] = true
+				}
+			}
+		}
 	}
 }
 

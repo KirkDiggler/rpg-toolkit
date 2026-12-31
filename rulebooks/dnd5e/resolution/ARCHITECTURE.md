@@ -55,7 +55,7 @@ flowchart TB
 | character equipment/ability derivation | `character.AssembleAttack` |
 | opaque action projection for behavior | active `encounter.ActionView` |
 | profile dispatch | `resolution.NewAction` |
-| a description that is only its price (no profile, a cost that gives a turn slot) | `Definition.OnlyItsPrice`; `NewAction` returns the gift machine ([`gift.go`](./gift.go)) |
+| a description that is only its price (no profile, a cost that gives a turn slot or banks capacity) | `Definition.OnlyItsPrice`; `NewAction` returns the gift machine ([`gift.go`](./gift.go)) |
 | delivery/range, attack roll, ordered damage | Strike |
 | step order, per-step modifiers, when a script stops | Sequence |
 | save request | Contest / Save |
@@ -264,6 +264,17 @@ outcome is the shape a feature that banks something reports: an
 (`combat.GrantedWords`, "1 action") and whose one effect is
 `capacity-granted` naming the actor. A description with a profile is still run
 by its profile, whatever its cost gives. No caller sends one yet.
+
+### What changed on 2026-12-30 (rpg-project#1986)
+
+A description that is only its price may bank capacity as well as give a
+slot (`Definition.OnlyItsPrice`, rules `v0.337.2`): Step of the Wind's Dash
+spends a ki point and a bonus action and banks the monk's speed in movement.
+The gift machine keeps the description's `Grants` beside its `GrantSlots`,
+and `Input.Validate` refuses a payment whose banked capacity differs from the
+description's, as it refuses other slots. The words are the description's
+(`combat.GrantedWords`, "30 feet of movement"), so a payment that banked
+something else would have been reported as what it did not bank.
 
 ## Extension rule
 

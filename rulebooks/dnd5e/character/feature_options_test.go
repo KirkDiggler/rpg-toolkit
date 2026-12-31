@@ -439,3 +439,88 @@ func (s *FeatureOptionsSuite) TestFeaturesWithOneDescriptionAreUnchanged() {
 	s.False(rows[0].CanUse)
 	s.Equal("no bonus action remaining", rows[0].Reason)
 }
+
+// --- Cunning Action (rpg-project#1987) ---
+
+// rogueAtTwoOnATurn is a rogue advanced to level 2 the way a player does,
+// on her first turn of a fight at speed 30.
+func (s *FeatureOptionsSuite) rogueAtTwoOnATurn() *Character {
+	char, err := newRogueDraft(s.T()).ToCharacter(s.ctx, "options-rogue", events.NewEventBus())
+	s.Require().NoError(err)
+	char.experience = ExperienceThresholdForLevel(2)
+	_, err = char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
+	s.Require().NoError(err)
+	_, err = char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+	return char
+}
+
+// payCunningAction compiles Cunning Action's option under key and pays it.
+func (s *FeatureOptionsSuite) payCunningAction(char *Character, key string) {
+	out, err := char.AbilityOptionDefinition(&AbilityOptionInput{Ref: *refs.Features.CunningAction(), Option: key})
+	s.Require().NoError(err)
+	s.Require().NoError(combat.Pay(char, out.Definition.Cost))
+}
+
+func (s *FeatureOptionsSuite) TestCunningActionDashBanksHerSpeedForABonusAction() {
+	char := s.rogueAtTwoOnATurn()
+	s.Require().Equal(30, char.GetSpeed())
+	before := char.actionEconomy.MovementRemaining
+	resourcesBefore := mustToData(s.T(), char).Resources
+
+	s.payCunningAction(char, "dash")
+
+	s.Equal(0, char.actionEconomy.BonusActionsRemaining, "the bonus slot is spent")
+	s.Equal(1, char.actionEconomy.ActionsRemaining, "and the action is left for Attack")
+	s.Equal(before+30, char.actionEconomy.MovementRemaining, "her speed is banked in movement")
+	s.Equal(resourcesBefore, mustToData(s.T(), char).Resources, "no resource changes")
+}
+
+func (s *FeatureOptionsSuite) TestCunningActionCanBeUsedOncePerTurnBecauseTheBonusSlotIs() {
+	char := s.rogueAtTwoOnATurn()
+
+	s.payCunningAction(char, "dash")
+
+	rows := rowsFor(char.AvailableAbilities(), refs.Features.CunningAction())
+	s.Require().Equal([]string{"dash", "disengage"}, optionKeys(rows))
+	for _, row := range rows {
+		s.False(row.CanUse, row.Name)
+		s.Equal("no bonus action remaining", row.Reason, "the bonus slot's reason, not a feature's")
+	}
+}
+
+// The two rows as a player reads them: each names its own option.
+func (s *FeatureOptionsSuite) TestCunningActionListsItsDashAndDisengageRows() {
+	char := s.rogueAtTwoOnATurn()
+
+	rows := rowsFor(char.AvailableAbilities(), refs.Features.CunningAction())
+
+	s.Require().Equal([]string{"dash", "disengage"}, optionKeys(rows))
+	for i, want := range []struct{ name, says, never string }{
+		{"Cunning Action: Dash", "Dash", "Disengage"},
+		{"Cunning Action: Disengage", "Disengage", "Dash"},
+	} {
+		row := rows[i]
+		s.Equal(want.name, row.Name)
+		s.Equal(coreCombat.ActionBonus, row.ActionType)
+		s.True(row.CanUse, row.Reason)
+		s.Contains(row.Description, want.says)
+		s.NotContains(row.Description, want.never)
+	}
+}
+
+func (s *FeatureOptionsSuite) TestCunningActionSurvivesSaveAndLoad() {
+	char := s.rogueAtTwoOnATurn()
+	raw, err := json.Marshal(mustToData(s.T(), char))
+	s.Require().NoError(err)
+	var data Data
+	s.Require().NoError(json.Unmarshal(raw, &data))
+
+	loaded, err := LoadFromData(s.ctx, &data, events.NewEventBus())
+	s.Require().NoError(err)
+
+	s.NotNil(loaded.GetFeature(refs.Features.CunningAction().ID))
+	out, err := loaded.AbilityOptionDefinition(&AbilityOptionInput{Ref: *refs.Features.CunningAction(), Option: "dash"})
+	s.Require().NoError(err)
+	s.Equal("Cunning Action: Dash", out.Definition.Name)
+}

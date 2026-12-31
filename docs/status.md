@@ -39,7 +39,9 @@ and `classes.GetGrantsGainedAtLevel` answers "what does level N add?" beside
 `GetGrantsForLevel`'s "what does a level-N character have?". Content at level
 2: the fighter's row gives Action Surge; the monk's gives Flurry of Blows,
 Patient Defense and Step of the Wind with the ki pool they spend; the
-barbarian's gives Reckless Attack and Danger Sense (see below). A feature may describe options
+barbarian's gives Reckless Attack and Danger Sense (see below); the
+rogue's gives Cunning Action (Dash or Disengage as a bonus action, no
+pool, rpg-project#1987). A feature may describe options
 (`features.DescribesOptions`), a row per option under the one feature ref:
 Step of the Wind is used from its two options, Dash (a price that banks
 her speed in movement, rpg-project#1985) and Disengage. Two parts of the
@@ -51,6 +53,16 @@ payment gives, not the movement it banks, so a payment with the movement
 removed would spend ki, bank nothing, and still report "30 feet of
 movement". No current caller sends such a payment, but resolution must
 not re-pin to this rulebook without rpg-project#1986 in the same PR.
+Cunning Action's Dash shares the same base-speed gap: a rogue banks her
+base speed, not her speed after modifiers. Hide, the rule's third
+Cunning Action option, is not built: a description cannot carry a check
+yet (the described check, rpg-project#2001).
+A session pin bump alone gives a level 2 rogue two Cunning Action rows
+that refuse when used, with nothing spent: the session cannot yet offer or
+run a row per option. The order is rpg-project#1984 (the session offers a
+row per option and runs the option it compiled) and rpg-project#1986 (the
+gift machine carries and reports banked movement) first, then the
+session's pin bump. Step of the Wind sits in the same gap.
 Rung 1 cannot be walked — there is no level field on the wire and no level-up
 RPC — so its evidence is the toolkit suite.
 
@@ -613,7 +625,7 @@ See "Paused / on hold" below.
 
 ## Recently landed (last 30 days, highlights)
 
-- **A death save says it rolls no ability (rpg-project#1994).** The death save's `save` event states `ability: none` (`status.NoAbility`) beside `seen: no`. A held status whose When reads `ability` is refused by it rather than left depending on a missing fact. Fixed here: a dying creature holding dodging could not make a death save (`resolution: death save for "death-save-hero": resolution: a held status cannot answer: death-save-hero's dodging cannot answer "save": ability is missing`). A When may name `none` (an author writes `no ability`); only an event built outside the save door states it, since the door states one of the six. Every other save or check event states its ability: the door's saves and checks, and a contest's carrier.
+- **A death save says it rolls no ability (rpg-project#1994).** The death save's `save` event states `ability: none` (`status.NoAbility`) beside `seen: no`. A held status whose When reads `ability` is refused by it rather than left depending on a missing fact. Fixed here: a dying creature holding dodging could not make a death save (`resolution: death save for "death-save-hero": resolution: a held status cannot answer: death-save-hero's dodging cannot answer "save": ability is missing`), and the same was true of raging (`{ability: str}`; `…raging cannot answer "save": ability is missing`). Both now resolve (`TestADyingCreatureHoldingDodgingMakesADeathSave`, `TestADyingCreatureHoldingRagingMakesADeathSave`). In play, dodging ends at its holder's turn start and raging at 0 HP, so the change a player sees is for an authored status that reads a save's ability and outlasts a turn. A When may name `none` (an author writes `no ability`); only an event built outside the save door states it, since the door states one of the six. Every other save or check event states its ability: the door's saves and checks, and a contest's carrier.
 - **Barbarian 2 gives Danger Sense (rpg-project#1989).** The barbarian's level 2 row gives the Reckless Attack feature and the `danger_sense` status: advantage on a Dexterity saving throw when she sees the creature the save came from (the save's `seen` fact, rpg-project#1988). Three departures from 5e: a trap or an authored place is no creature, so its save says `seen: no` and Danger Sense does not apply; deafened is not checked (no deafened status exists); incapacitated is not checked (no such subject or facet, rpg-toolkit#1963). Blinded needs no check: a blinded barbarian's saves say `seen: no`. The refusal when the sight cannot say is under Known rough edges.
 - **A saving throw says whether the saver sees its source (rpg-project#1988).** The `save` event a held status hears carries `seen`, defined as whether the saver sees the creature the save came from: the caster of a spell, the attacker of an on-hit save, whoever gave the status that asks the save (a turn-end save on a status another creature gave her), the holder of an ungiven status that asks someone else (Wrath of the Storm's cleric, asking her attacker), or the maker of a place a spell opened. It is yes when the saver can see that creature and no when she cannot (a blinded saver, a wall between them). It is also no when no creature but the saver is behind the save (a host-raised `NewSave`, a bare `RollSave`, her own ungiven status asking her, a death save) and when a place is (a trap or a place an author put in the room; a place is no creature). The answer comes from the call's sight (`gamectx.Visibility`), the same answer an attack frame reads. See the rough edges below.
 

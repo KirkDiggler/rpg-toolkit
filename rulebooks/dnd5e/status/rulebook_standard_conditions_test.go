@@ -501,7 +501,7 @@ func (s *StandardConditionsSuite) TestOpportunityAttackSwings() {
 		s.Empty(gone)
 	}
 	s.Empty(asked(oa, standardOAYes(status.No)), "a no swings nothing")
-	turn, rest := status.SplitCost(standardOAOffer.Costs)
+	turn, _, rest := status.SplitCost(standardOAOffer.Costs)
 	s.Equal(map[string]int{status.CostReaction: 1}, turn, "the door prices the reaction through the sheet")
 	s.Empty(rest, "nothing held pays")
 	s.Equal([]string{standardOAID}, heldNames(oa), "held for good")

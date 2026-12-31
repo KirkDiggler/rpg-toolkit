@@ -29,6 +29,9 @@ var (
 
 	// Bard
 	featureBardicInspiration = &core.Ref{Module: Module, Type: TypeFeatures, ID: "bardic_inspiration"}
+
+	// Rogue
+	featureCunningAction = &core.Ref{Module: Module, Type: TypeFeatures, ID: "cunning_action"}
 )
 
 // Features provides type-safe, discoverable references to D&D 5e features.
@@ -75,3 +78,9 @@ func (n featuresNS) WardingFlare() *core.Ref { return featureWardingFlare }
 func (n featuresNS) BlessingOfTheTrickster() *core.Ref {
 	return &core.Ref{Module: Module, Type: TypeFeatures, ID: "blessing_of_the_trickster"}
 }
+
+// Rogue
+
+// CunningAction returns the ref for the rogue's level-2 feature: Dash or
+// Disengage as a bonus action.
+func (n featuresNS) CunningAction() *core.Ref { return featureCunningAction }

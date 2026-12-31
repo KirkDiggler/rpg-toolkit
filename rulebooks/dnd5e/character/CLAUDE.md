@@ -111,6 +111,15 @@ long rest both fill writes both lines.
   name `classes.Numbers` answers; never a Go function or a switch over
   classes. `classes.TestNumbersSuite/TestEveryNameARowWritesIsAnswered`
   holds every name a row writes to one `Numbers` answers.
+- A subclass pool is a subclass row (`classes.GetSubclassGrants`) with its
+  `Pools`, at the class level it arrives at: the Light domain's
+  `warding_flare`, the Tempest domain's `wrath_of_the_storm`. The sheet asks
+  `classes.GetPoolsForClassAndSubclass` with its own subclass on all three
+  paths (`buildClassResources`, `sizeRowPools`, `resizeClassResources`), so a
+  subclass pool needs no case here, and never a switch over subclasses. A
+  feature that reports it still needs its `featureResourceCatalog` row and
+  its key a `resources.DisplayName`; an offer that spends it names it on the
+  payer under `status.PoolCost`, never as a count in a held status.
 
 ## Spell slot state and casting direction
 
