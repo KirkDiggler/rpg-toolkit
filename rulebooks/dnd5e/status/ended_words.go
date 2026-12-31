@@ -25,6 +25,14 @@ type EndedWordsInput struct {
 	// [ReasonGiven] only; empty when that was not said, which reads the plain
 	// line.
 	GivenBy string
+
+	// Inert is why the status that ended was held inert ([InertOf]), for a
+	// held world status whose entry left the list, changed, broke, or whose
+	// name the rulebook took: such a status keeps its link, so it still
+	// truly ends (its holder departs, the concentration keeping its link up
+	// breaks), though the game may no longer have it. Empty for a status
+	// that plays.
+	Inert InertReason
 }
 
 // EndedWordsOutput is an ending's words.
@@ -76,7 +84,7 @@ var endedWords = map[effects.Value]string{
 	ReasonDoused:              "it was put out with water",
 
 	ReasonClosed:    "its place was closed",
-	ReasonRestarted: "its giving was made again without it",
+	ReasonRestarted: "its giving was made again, leaving its holder out",
 
 	effects.Emptied:  "what it ran on ran out",
 	effects.ByRule:   "it ended by its own rule",
@@ -91,7 +99,9 @@ var endedWords = map[effects.Value]string{
 //     that does is the rage it came with;
 //   - concentrating's "lost" ending writes damaged but fires on a failed
 //     concentration save, so damage alone did not end it;
-//   - hidden and helped are used up by their holder's attack.
+//   - hidden and helped are used up by their holder's attack (Help's
+//     attack form: helped is given only by it today, and Help's ability
+//     check form would need its own line).
 //
 // Each key is a rulebook status and each reason one [endedWords] has; the
 // tests hold both.
@@ -109,8 +119,15 @@ var endedWordsOf = map[string]map[effects.Value]string{
 // included ("Feasted was given to its holder"), so no reader builds words
 // from an id.
 //
+// A status held inert ([EndedWordsInput.Inert]) is worded by the reason's
+// line alone: a status's own line is the rulebook status's, and an inert
+// copy plays none of it, so it takes none of its words. The name it is
+// shown under is its holder's to say: an inert status is titled by its id
+// ([Game.Load]), as [WhyNoLongerKnown] names it.
+//
 // It never falls back to the id. Errors: a nil input; no Status; a Status g
-// does not have ([Game.Has]: a typo would lose the status's own line); no
+// does not have and that is not held inert ([Game.Has]: a typo would lose
+// the status's own line); an Inert that is no [InertReason]; no
 // Why; a Why with no words; a GivenBy on a Why other than [ReasonGiven]; a
 // GivenBy g does not have, cannot say, or that has no title.
 func (g *Game) EndedWords(in *EndedWordsInput) (*EndedWordsOutput, error) {
@@ -120,8 +137,12 @@ func (g *Game) EndedWords(in *EndedWordsInput) (*EndedWordsOutput, error) {
 	if in.Status == "" {
 		return nil, fmt.Errorf("ended words: no status for reason %q", in.Why)
 	}
-	if !g.Has(in.Status) {
-		return nil, fmt.Errorf("ended words: status %q is not one this game has", in.Status)
+	if in.Inert != "" {
+		if _, ok := inertDetails[in.Inert]; !ok {
+			return nil, fmt.Errorf("ended words: status %q is held inert for %q, no reason a status loads inert", in.Status, in.Inert)
+		}
+	} else if !g.Has(in.Status) {
+		return nil, fmt.Errorf("ended words: status %q is not one this game has, nor held inert", in.Status)
 	}
 	if in.Why == "" {
 		return nil, fmt.Errorf("ended words: status %q ended with no reason", in.Status)
@@ -137,7 +158,7 @@ func (g *Game) EndedWords(in *EndedWordsInput) (*EndedWordsOutput, error) {
 		}
 		return &EndedWordsOutput{Words: title + " was given to its holder"}, nil
 	}
-	if words, ok := endedWordsOf[in.Status][in.Why]; ok {
+	if words, ok := endedWordsOf[in.Status][in.Why]; ok && in.Inert == "" {
 		return &EndedWordsOutput{Words: words}, nil
 	}
 	words, ok := endedWords[in.Why]

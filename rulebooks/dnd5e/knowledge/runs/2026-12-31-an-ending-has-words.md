@@ -83,3 +83,17 @@ These are words a player will read, so they had to be true before anything copie
 - each of rested, next_turn and departed naming a holder or a turn again;
 - the title falling back to the id;
 - a world author's name not used.
+
+## After the second review (rpg-toolkit#3237)
+
+- **An inert status still ends, and is worded.** The unknown-status refusal also refused the true endings of a world status whose entry left the list. Such a status loads inert and keeps its link, so a departure or a broken concentration over that link still ends it.
+  - Fix: the caller says it is held inert, with `EndedWordsInput.Inert` (an `InertReason`, from `InertOf`).
+  - Words: the reason's line alone. A status's own line belongs to the rulebook status, and an inert copy, a clash copy under a rulebook name included, plays none of it.
+  - Name: shown under its holder's title, which the inert load sets to its id, as `WhyNoLongerKnown` names it. `EndedWords` words the clause and builds no name.
+  - Still refused: a status neither in the game nor held inert, and an `Inert` that is no load reason.
+  - Pinned failing first: departed and concentration_broken on an inert `feasted`; members_empty on an inert `frenzied` reads the table's line.
+  - Mutants, all killed: inert still refused, inert taking the override, any inert reason allowed, a typo allowed.
+- **Restarted reworded:** "its giving was made again, leaving its holder out".
+- **Named, left as is:**
+  - "a round passed" is vaguer than a holder's next turn for an in-fight Dodge. It is the one line true of all three places next_turn is handed.
+  - Helped's line assumes Help's attack form, the only form that gives helped today.

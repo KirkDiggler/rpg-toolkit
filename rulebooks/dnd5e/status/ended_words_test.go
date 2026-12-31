@@ -157,5 +157,50 @@ func (s *EndedWordsSuite) TestAGiverWithNoTitleIsRefused() {
 // remakes, end with the host's own reasons, worded here like any other.
 func (s *EndedWordsSuite) TestAHostsEndingIsWorded() {
 	s.Equal("its place was closed", s.words(&status.EndedWordsInput{Status: "blessed", Why: status.ReasonClosed}))
-	s.Equal("its giving was made again without it", s.words(&status.EndedWordsInput{Status: "blessed", Why: status.ReasonRestarted}))
+	s.Equal("its giving was made again, leaving its holder out", s.words(&status.EndedWordsInput{Status: "blessed", Why: status.ReasonRestarted}))
+}
+
+// inertHeld is id loaded as a held status whose world entry is gone from
+// the list ([status.InertGone]), with why it is inert.
+func (s *EndedWordsSuite) inertHeld(id string) status.InertReason {
+	out, err := s.game.Load(&status.LoadInput{Saved: status.Data{ID: id, Link: "feast-1"}})
+	s.Require().NoError(err)
+	why, ok := status.InertOf(out.Status)
+	s.Require().True(ok, "%q loads inert", id)
+	return why
+}
+
+// TestAnInertStatusEndsInTheReasonsWords: a world status whose entry left
+// the list loads inert and keeps its link, so it still truly ends: its
+// holder departs, or the concentration keeping its link up breaks. The
+// game no longer has it, yet its ending is worded, by the reason's line,
+// when the caller says it is held inert; only a status neither in the game
+// nor held inert (a typo) is refused.
+func (s *EndedWordsSuite) TestAnInertStatusEndsInTheReasonsWords() {
+	why := s.inertHeld("feasted")
+	s.Equal("the one holding or keeping it left the run",
+		s.words(&status.EndedWordsInput{Status: "feasted", Why: status.ReasonDeparted, Inert: why}))
+	s.Equal("the concentration keeping it up ended",
+		s.words(&status.EndedWordsInput{Status: "feasted", Why: status.ReasonConcentrationBroken, Inert: why}))
+
+	_, err := s.game.EndedWords(&status.EndedWordsInput{Status: "feasted", Why: status.ReasonDeparted})
+	s.Require().Error(err, "not said to be held inert, it is a status this game does not have")
+	s.Contains(err.Error(), "feasted")
+}
+
+// TestAnInertCopyTakesNoRulebookStatussOwnLine: a status's own line is the
+// rulebook status's, and a copy held inert under its name (a world status
+// the rulebook's name has since taken, [status.InertClash]) is not that
+// status: its ending reads the reason's line.
+func (s *EndedWordsSuite) TestAnInertCopyTakesNoRulebookStatussOwnLine() {
+	s.Equal("nothing it kept up remains",
+		s.words(&status.EndedWordsInput{Status: "frenzied", Why: status.ReasonMembersEmpty, Inert: status.InertClash}))
+}
+
+// TestAnInertReasonTheGameDoesNotHaveIsRefused: inert is one of the
+// reasons a load writes; any other is refused, as an unknown reason is.
+func (s *EndedWordsSuite) TestAnInertReasonTheGameDoesNotHaveIsRefused() {
+	_, err := s.game.EndedWords(&status.EndedWordsInput{Status: "feasted", Why: status.ReasonDeparted, Inert: "misplaced"})
+	s.Require().Error(err)
+	s.Contains(err.Error(), "misplaced")
 }
