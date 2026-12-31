@@ -124,7 +124,7 @@ func (s *CategoryBasedEquipmentTestSuite) TestFighterTwoMartialRejectsRepeatedIn
 	err := s.draft.SetClass(fighterTwoMartialClassInput(weapons.Club, weapons.Club))
 
 	s.Require().Error(err)
-	s.ErrorContains(err, "Invalid equipment choice 'club'")
+	s.ErrorContains(err, "Club is not offered")
 }
 
 func (s *CategoryBasedEquipmentTestSuite) TestFighterTwoMartialRejectsWrongSelectionCount() {
@@ -199,7 +199,8 @@ func (s *CategoryBasedEquipmentTestSuite) TestMonkCategoryChoiceRejectsEverySpec
 			err := draft.SetClass(monkClassInput(specialID))
 
 			s.Require().Error(err)
-			s.ErrorContains(err, "Invalid equipment choice '"+string(specialID)+"'")
+			s.EqualError(err, choices.EquipmentNotOffered(specialID))
+			s.NotContains(err.Error(), "'"+string(specialID)+"'", "named, not shown as an id")
 			for _, choice := range draft.Choices() {
 				s.NotContains(choice.EquipmentSelection, specialID,
 					"rejected category equipment must not be recorded in the draft")
