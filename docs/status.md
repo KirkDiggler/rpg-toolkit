@@ -46,8 +46,9 @@ pool, rpg-project#1987, #2027). A feature may describe options
 Step of the Wind is used from its two options, Dash (a price that banks
 her speed in movement, rpg-project#1985) and Disengage. Two parts of the
 2014 rule are left out: the doubled jump distance (there is no jump), and
-Dash banks her base speed, not her speed after modifiers (Unarmored
-Movement is not built, so a monk 2 banks 30 feet where the rule gives 40).
+Dash banks her base speed, not her speed after modifiers. Unarmored
+Movement is a status whose speed `SheetRead.Speed` reads as 40 at monk 2,
+but Dash and the turn bank `GetSpeed`, the race's 30 (rpg-project#2072).
 Handoff to rpg-project#1986: resolution checks only the turn slots a
 payment gives, not the movement it banks, so a payment with the movement
 removed would spend ki, bank nothing, and still report "30 feet of
@@ -1304,15 +1305,16 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   names the capacities one `if` at a time until its next pin. The legacy v1alpha1
   `ActionEconomy` proto has no field for the new capacity (#2012 G2).
 
-- **Exhaustion applies levels 1, 3 and 5 only** (`status/rulebook_exhaustion.go`,
+- **Exhaustion applies levels 1, 2, 3 and 5** (`status/rulebook_exhaustion.go`,
   the 2014 rule). One status carries its level (1–6) in its own pool, with
   `Again: deepen`: a second giving through the leaf (`Held.Take`) raises the
   held level by one up to 6, and `RefusesGiving` does not refuse it. Finishing a
   long rest (`long_rest_finished`) takes one off and ends it at level 1. Level 1 gives disadvantage on ability
-  checks, level 3 disadvantage on attack rolls and saving throws, and level 5
-  "cannot move". Not applied, because nothing in the vocabulary can say them
-  yet: level 2's speed halved (no status answers `Speed`, and a turn seeds base
-  speed; #3175), level 4's hit point maximum halved (`MaxHitPoints` takes only
+  checks, level 2 speed halved, level 3 disadvantage on attack rolls and saving
+  throws, and level 5 speed 0 and "cannot move". The speed is a `scale` answer
+  that `SheetRead.Speed` reads; a turn still seeds the base speed
+  (rpg-project#2072). Not applied, because nothing in the vocabulary can say
+  them yet: level 4's hit point maximum halved (`MaxHitPoints` takes only
   `Bonus` amounts; #3176), level 6's death (no kind kills its holder; #3177),
   and level 1 on initiative (the engine does not ask initiative as a check;
   #3189). Each link's share of a deepened count is not kept: ending the first

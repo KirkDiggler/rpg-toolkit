@@ -66,7 +66,11 @@ func (c *Character) Wielded() []status.WieldFacts {
 
 // raceSpeed is [Character.GetSpeed] for a sheet that may name no race the
 // catalogue holds (one built in place, not by Load or Finalize): 0 then,
-// so [Character.SheetFacts] still cannot fail.
+// so [Character.SheetFacts] still cannot fail. The 0 is silent, and making
+// it loud is not cheap: SheetFacts is a cannot-fail read used by every
+// sheet question in session, and a sheet from Load or Finalize always
+// names a known race, since both refuse any other. Only a sheet built in
+// place by a test can reach the 0.
 func (c *Character) raceSpeed() int {
 	if data := races.GetData(c.raceID); data != nil {
 		return data.Speed
