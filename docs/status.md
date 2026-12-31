@@ -1148,8 +1148,10 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   heard (`Kind.HeardOnly`), and `Game.Check` refuses it on a question in
   those words. A `show` is an answer with `does` or `drawn` and a step with
   `what`, `screen` or `words`; one with both is refused at decode
-  (`Show.Check`). `become` has no reader anywhere and no status writes it
-  (its deletion is rpg-project#2045). `Game.ReadsLink(id)` answers from
+  (`Show.Check`). There is no `become`: a kind no sheet read and no status
+  wrote is deleted (rpg-project#2045), and a status written with it is an
+  unknown kind. A use case that sets a sheet (Wild Shape, Polymorph) brings
+  it back with its reader. `Game.ReadsLink(id)` answers from
   the text's holes whether a status reads `$link`. Resolution's courier files
   dos by `RoleOf` and keeps no list of kinds. It refuses a `what`-only `show`
   (`ErrStepNotHere`), because nothing in resolution draws a scene yet. Its

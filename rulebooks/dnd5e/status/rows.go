@@ -513,8 +513,6 @@ func SayDo(do Do) string {
 		return "fails"
 	case Stop:
 		return "stops it"
-	case Become:
-		return fmt.Sprintf("armor class %d", do.ArmorClass)
 	case Apply:
 		return fmt.Sprintf("gives %s to %s", do.Status, do.To)
 	case End:

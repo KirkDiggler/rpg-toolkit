@@ -26,7 +26,7 @@ func TestRolesSuite(t *testing.T) { suite.Run(t, new(RolesSuite)) }
 // kinds cannot be written without a role at all.
 var rolesByKind = map[string][]Role{
 	"mode": {RoleAnswer}, "bonus": {RoleAnswer}, "resistance": {RoleAnswer}, "immunity": {RoleAnswer},
-	"vulnerability": {RoleAnswer}, "auto_fail": {RoleAnswer}, "become": {RoleAnswer}, "reroll": {RoleAnswer},
+	"vulnerability": {RoleAnswer}, "auto_fail": {RoleAnswer}, "reroll": {RoleAnswer},
 	"apply": {RoleStep}, "end": {RoleStep}, "save": {RoleStep}, "roll": {RoleStep}, "offer": {RoleStep},
 	"strike": {RoleStep}, "damage": {RoleStep}, "cancel": {RoleAnswer}, "move": {RoleStep},
 	"show": {RoleStep, RoleAnswer}, "cannot": {RoleAnswer}, "base": {RoleAnswer}, "use": {RoleAnswer},
@@ -140,10 +140,12 @@ func (s *RolesSuite) TestNothingIsNoKindAndIsRefused() {
 // Door: Game.Check's placement, through answersQuestions. The kinds that
 // may answer a question are the answers less cancel, which is read only
 // where an event is heard: exactly the set the check placed by before the
-// roles were the rulebook's, so no status checks differently.
+// roles were the rulebook's, so no status checks differently. The one
+// change since is become's deletion (rpg-project#2045): it had no reader
+// and no writer.
 func (s *RolesSuite) TestTheKindsThatAnswerAQuestionAreUnchanged() {
 	before := []string{"mode", "bonus", "resistance", "immunity", "vulnerability", "auto_fail",
-		"become", "reroll", "cannot", "base", "use", "crit_range", "leave_at", "compelled", "obscures", "sees_through"}
+		"reroll", "cannot", "base", "use", "crit_range", "leave_at", "compelled", "obscures", "sees_through"}
 	var now []string
 	for _, k := range kinds {
 		if answersQuestions(k.name) {
