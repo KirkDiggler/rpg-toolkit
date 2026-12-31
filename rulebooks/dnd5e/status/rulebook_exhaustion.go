@@ -28,9 +28,10 @@ const ExhaustionMaxLevel = 6
 // step, rpg-toolkit#3197); the table is told the level with
 // rpg-project#2000. The held copy keeps the first giving's link:
 // ending by that link ends every level, and ending by a later giving's link
-// takes none back (each link's share of the count is a later opt-in,
-// rpg-project#1999, so Sickening Radiance's "levels caused by this spell go
-// away" is not yet sayable).
+// takes none back (each link's share of the count is a later opt-in, a
+// known gap named in resolution's ARCHITECTURE.md and pinned by its
+// TestEndingByLinkTakesBackNoShareOfADeepenedCount, so Sickening
+// Radiance's "levels caused by this spell go away" is not yet sayable).
 //
 // A long rest lowers it by one, and a long rest at level 1 ends it,
 // rested. Another status's drain on its level (the shape Greater

@@ -138,7 +138,9 @@ type Input struct {
 
 	// Cost is what this interaction costs the actor who declared it. NIL IS A
 	// FREE ACTION and is the common case today — only a caller that compiled a
-	// price passes one.
+	// price passes one. A machine built from a description whose price charges
+	// something has compiled one: sent nil, it is refused
+	// ([Input.validateDescribedPrice]).
 	//
 	// It is paid HERE, after pure machine preflight and before execution, and the machine is never told:
 	// it cannot tell a swing that cost an action from one that cost nothing,
@@ -219,6 +221,9 @@ func (in *Input) Validate() error {
 		return err
 	}
 	if err := in.validateOnlyItsPrice(); err != nil {
+		return err
+	}
+	if err := in.validateEffectPayer(); err != nil {
 		return err
 	}
 	if err := in.validateDescribedPrice(); err != nil {
@@ -1161,6 +1166,9 @@ func (in *Input) validateDrivenDash() error {
 // gives a turn slot, [combat.SpendProfile.GrantSlots]). Validate has run first and
 // refused a negative or non-slot amount, so a positive amount is a charge.
 func chargesSomething(p *combat.SpendProfile) bool {
+	if p == nil {
+		return false
+	}
 	for _, n := range p.Slots {
 		if n > 0 {
 			return true

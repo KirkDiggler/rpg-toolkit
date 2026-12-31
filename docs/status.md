@@ -720,6 +720,8 @@ See "Paused / on hold" below.
 
 ## Recently landed (last 30 days, highlights)
 
+- **The sheet says what its own worn gear imposes on a check (rpg-project#2043).** `Character.CheckImposed(checks.Check)` names the worn armour as a disadvantage source when its own `StealthDisadvantage` is set and the check is Stealth; `Monster.CheckImposed` answers nothing (a stat block's gear is inside its numbers). `Character.SkillChecks()` gives each skill its modifier, training and imposed sources, the provider answer for a skill row. Resolution's half is one append on the check door and the gate (`checkSheet` gains the method); until it lands, plate still rolls Stealth plainly. Named, not built: armour worn without proficiency (it will answer on the same `checks.Check`); `skill` as a status when-word.
+- **Creation refuses a subrace of another race and an answer with nothing chosen (rpg-project#2038).** `SetRace` and creation refuse a subrace whose `ParentRace` is not the race ("Wood Elf is not a subrace of Dragonborn"). `choices.NothingChosen` refuses an answer that selects nothing, at creation and at a level ("Your race's choice of a language has nothing chosen"), so none is written into the level record. `races.Race.Name` names the nine subraces. The class-answer refusals through `SetClass` (an unknown equipment choice or option, the wrong number of bundle picks, a subclass choice not declared or answered twice) speak player words, and a category pick is judged in one place, `choices.CategoryPickRefusal`. Known: the race data has no Dark Elf entry under the Elf.
 - **A versatile weapon with the other hand empty rolls its versatile die by default (rpg-project#2023).** The attack assembly decides the grip from the character package's one reading of the other hand (`character.otherHand`): a versatile weapon beside an empty hand (no weapon, no shield, nothing held) is wielded in two hands, so a longsword rolls 1d10; anything there keeps it in one hand at 1d8. This is the default, not the rule: the rules give the grip to the wielder, and the default costs a Dueling fighter with a versatile weapon and no shield their +2 (1d8 + 2 became 1d10). The wielder's choice is rpg-project#2041, not built. `AssembleAttackInput.TwoHanded`, a flag no caller set, is gone. The sheet's main-hand damage reads the pools the attack rolls, so the two cannot disagree. Great Weapon Fighting (hands: two) applies to a versatile weapon in two hands. Resolution's `statusOtherHand` still reads the other slot itself (on rpg-project#2041). Integration sprint, at the re-pin of this module: resolution fails 3 tests (the Shillelagh precondition; `other_hand: empty` left out under a two-handed grip; a longsword's d8 now 10) and session 20 (seven healing scenes whose setup blow is a longsword; the attack story; the conceal fight; the warhammer facts; nine react-window tests; one offer-window test). Gap: rpg-project#2036 (a monk weapon never takes the higher Martial Arts die).
 - **The last refusals that showed an id speak player words (rpg-project#2022).** An item picked inside an equipment bundle that the bundle does not offer now reads "Club is not offered" (or `There is no equipment called "x"`) through `choices.EquipmentNotOffered`, the same sentence as every other refused answer. An answer given more than once reads "Fire Bolt is chosen more than once" (`choices.chosenTwice`), for a cantrip or a spell repeated in one choice and for a bonus cantrip that repeats another choice's.
 - **A death save says it rolls no ability (rpg-project#1994).** The death save's `save` event states `ability: none` (`status.NoAbility`) beside `seen: no`. A held status whose When reads `ability` is refused by it rather than left depending on a missing fact. Fixed here: a dying creature holding dodging could not make a death save (`resolution: death save for "death-save-hero": resolution: a held status cannot answer: death-save-hero's dodging cannot answer "save": ability is missing`), and the same was true of raging (`{ability: str}`; `…raging cannot answer "save": ability is missing`). Both now resolve (`TestADyingCreatureHoldingDodgingMakesADeathSave`, `TestADyingCreatureHoldingRagingMakesADeathSave`). In play, dodging ends at its holder's turn start and raging at 0 HP, so the change a player sees is for an authored status that reads a save's ability and outlasts a turn. A When may name `none` (an author writes `no ability`); only an event built outside the save door states it, since the door states one of the six. Every other save or check event states its ability: the door's saves and checks, and a contest's carrier.
@@ -1097,6 +1099,22 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   the save arm, the facts `skill` and `proficient` on a check event (heavy
   armour's Stealth disadvantage needs `skill`), and a status step that asks a
   check.
+- **The rulebook says who handles each status do, and whether a status
+  reads its link; resolution does not ask yet.** `status.RoleOf(d)` answers
+  `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or
+  heard the event reads it). It fails on a do of no kind. `status.Kinds()`
+  lists every kind with its roles, and a kind cannot be added to the table
+  without its role. A `cancel` is an answer read only where an event is
+  heard (`Kind.HeardOnly`), and `Game.Check` refuses it on a question in
+  those words. A `show` is an answer with `does` or `drawn` and a step with
+  `what`, `screen` or `words`; one with both is refused at decode
+  (`Show.Check`). `become` has no reader anywhere and no status writes it
+  (its deletion is rpg-project#2045). `Game.ReadsLink(id)` answers from
+  the text's holes whether a status reads `$link`. Resolution's `isStep` is
+  still its own hand list, which files `grant` and a `what`-only `show` as
+  answers. Its link fills are still trials that always answer yes, because a
+  giving may carry `link` whether or not the text reads it. rpg-toolkit#3205
+  moves both onto these answers.
 
 - **A held status grants turn capacity, but nothing carries the grant yet.**
   The `grant` step (`status.Grant`, kind `"grant"`) names capacities from

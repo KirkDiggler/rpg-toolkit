@@ -117,7 +117,7 @@ func (s *PlacesTestSuite) placesWorld(hero spatial.Position, areas ...encounter.
 // run resolves machine over cast in world, with places standing.
 func (s *PlacesTestSuite) run(machine Machine, roller dice.Roller, world encounter.EncounterData, places []Place, cast ...Participant) (*Output, error) {
 	s.Empty(unknownHeld(s.game, cast, places), "a scene holds an id the game does not have")
-	return s.addressed(cast)(Resolve(s.ctx, &Input{
+	return s.addressed(cast)(resolvePaid(s.ctx, &Input{
 		World: world, Participants: cast, Places: places, Machine: machine, Game: s.game,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},

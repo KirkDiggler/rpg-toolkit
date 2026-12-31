@@ -6,6 +6,7 @@ package status
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"reflect"
 	"slices"
@@ -29,6 +30,11 @@ type template struct {
 	// written after templateOf.
 	keys    map[string]bool
 	keysErr error
+	// holes is the name, without the "$", of every hole in text, found by
+	// the walk a giving fills them with ([walkHoles]); holesErr is why
+	// text could not be walked. Never written after templateOf.
+	holes    map[string]bool
+	holesErr error
 	// plain is text decoded, when text has no hole and decodes; nil
 	// otherwise, and each giving fills and decodes text afresh.
 	plain *Status
@@ -50,11 +56,14 @@ func templateOf(name string, text json.RawMessage) *template {
 	t := &template{name: name, text: text}
 	t.keys, t.keysErr = withKeys(text)
 	var tree any
-	if json.Unmarshal(text, &tree) != nil {
+	if err := json.Unmarshal(text, &tree); err != nil {
+		t.holesErr = fmt.Errorf("decode status: %w", err)
 		return t
 	}
 	holed := false
-	if _, err := walkHoles(tree, func(string) (any, bool) { holed = true; return nil, true }); err != nil {
+	t.holes = map[string]bool{}
+	if _, err := walkHoles(tree, func(name string) (any, bool) { holed = true; t.holes[name] = true; return nil, true }); err != nil {
+		t.holes, t.holesErr = nil, err
 		return t
 	}
 	if !holed {
