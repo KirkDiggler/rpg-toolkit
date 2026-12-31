@@ -4,6 +4,7 @@
 package session
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 
@@ -248,6 +249,46 @@ func (s *writeScope) tellHeldTakes() error {
 	told := s.heldTakes
 	s.heldTakes = nil
 	return recordTakes(s.enc, told)
+}
+
+// tellRefused tells each held status's step its holder's sheet refused in a
+// call ([resolution.RefusedStep]: a grant with no turn to bank into, or no
+// sheet in the call to hold it) to the holder alone, as words shown to them
+// ([encounter.Encounter.Show]): the status, the step in the status package's
+// words, and the sheet's refusal in its own, caused by the status. The call
+// went on without the step; telling it is all that is left to do, so a
+// refused step is never silent. Why is shown and never read: nothing here
+// tells one refusal from another. A holder that is no member of the run (a
+// place) has no screen and is told nothing; a run the call closed is told
+// nothing more, as its saves are not ([tellSaved]).
+//
+// Errors: the encounter's refusal of a shown line.
+func tellRefused(enc *encounter.Encounter, refused []resolution.RefusedStep) error {
+	if len(refused) == 0 {
+		return nil
+	}
+	status, err := enc.Status()
+	if err != nil {
+		return fmt.Errorf("steps refused: %w", translate(err))
+	}
+	if !status.Open {
+		return nil
+	}
+	for _, r := range refused {
+		_, err := enc.Show(&encounter.ShowInput{
+			Member: encounter.MemberID(r.Holder),
+			Show:   encounter.ShowWords,
+			Words:  fmt.Sprintf("%s %s: %s", r.Status, r.Step, r.Why),
+			Cause:  statusSourceRef(r.Status),
+		})
+		if errors.Is(err, encounter.ErrNotMember) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("%s's %s step refused: %w", r.Holder, r.Status, translate(err))
+		}
+	}
+	return nil
 }
 
 // tellPassed tells each offer the rules passed over in a call

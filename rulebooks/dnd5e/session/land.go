@@ -329,6 +329,13 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, unrecorded(err)
 	}
 
+	// 3b''. WHAT A SHEET REFUSED is told to its holder the same way
+	// ([tellRefused]): the call went on without the step, and the step is
+	// never dropped (rpg-toolkit#3205).
+	if err := tellRefused(enc, out.Refused); err != nil {
+		return nil, unrecorded(err)
+	}
+
 	// 3c. WHAT WAS USED UP is told after the beat of what used it, to the
 	// member whose spend used it up, alone.
 	if err := tellUsedUp(enc, used); err != nil {

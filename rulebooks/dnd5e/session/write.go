@@ -267,8 +267,9 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 		return nil, fmt.Errorf("join: %w", err)
 	}
 	scope.forgetGame()
+	var refused []resolution.RefusedStep
 	if !everAdmitted[in.Member] {
-		if record, err = m.restOnFirstAdmission(ctx, scope, record); err != nil {
+		if record, refused, err = m.restOnFirstAdmission(ctx, scope, record); err != nil {
 			return nil, fmt.Errorf("join: %w", err)
 		}
 	}
@@ -306,6 +307,11 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 		// option on a binding, and a joining character has no binding.
 		socialPlacement{})
 	if err != nil {
+		return nil, fmt.Errorf("join: %w", saveErrorAfterWrites(scope, "", err))
+	}
+	// WHAT THE FIRST REST'S SHEETS REFUSED is told once the joiner stands on
+	// the board to be shown it ([tellRefused]).
+	if err := tellRefused(scope.enc, refused); err != nil {
 		return nil, fmt.Errorf("join: %w", saveErrorAfterWrites(scope, "", err))
 	}
 
@@ -349,42 +355,44 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 // overwritten by it. A later failure leaves the valid between-runs rest
 // durable and names it in the verb's SaveError.
 //
-// Returns the rested record, ErrBadCharacter when the rest cannot be
-// resolved (resolution's own reason kept as text), ErrInvalidSession for a
-// holder not handed in, or the store's SaveError.
+// Returns the rested record and the steps its sheets refused for the caller
+// to tell once the rester stands on the board ([tellRefused]),
+// ErrBadCharacter when the rest cannot be resolved (resolution's own reason
+// kept as text), ErrInvalidSession for a holder not handed in, or the
+// store's SaveError.
 func (m *Manager) restOnFirstAdmission(
 	ctx context.Context, scope *writeScope, record *character.Data,
-) (*character.Data, error) {
+) (*character.Data, []resolution.RefusedStep, error) {
 	// EVERYONE THE REST CAN TOUCH IS HANDED IN (rpg-project#989): a rest ends
 	// what another member's cast keeps up on the rester and breaks the
 	// rester's own concentration, so the run's other members go down beside
 	// them and every sheet the rest changed is saved.
 	others, err := m.othersOf(ctx, scope, m.sheetsFor(scope), &pendingSheets{}, record.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	game, err := scope.game()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	resolved, err := firstAdmissionRest(ctx, record, others, game, placesOf(scope.data))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := m.sheetsFor(scope).save(ctx, resolved.Character); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, peer := range resolved.DirtyCharacters {
 		if err := m.sheetsFor(scope).save(ctx, peer); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	// A place the rest changed is stored, and one whose ending emptied it closes its
 	// area (rpg-project#1932).
 	if err := scope.landPlacesClosing(resolved.DirtyPlaces, resolved.PlacesEnded); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return resolved.Character, nil
+	return resolved.Character, resolved.Refused, nil
 }
 
 // firstAdmissionRest resolves the first-admission long rest without saving

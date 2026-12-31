@@ -225,6 +225,8 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 			return nil, fmt.Errorf("launch: %w", err)
 		}
 	}
+	// What the first rests' sheets refused, told once the party stands.
+	var refused []resolution.RefusedStep
 	for _, id := range in.Party {
 		record, err := held.load(ctx, sheets, "party member", id)
 		if err != nil {
@@ -253,6 +255,7 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		if err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
+		refused = append(refused, resolved.Refused...)
 		held.hold(resolved.Character)
 		for _, peer := range resolved.DirtyCharacters {
 			held.hold(peer)
@@ -393,6 +396,12 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 	// through the courier once everyone is placed ([Manager.giveLaunchPlaces]);
 	// the encounter stood them up at Setup.
 	if err := m.giveLaunchPlaces(ctx, scope, in.Dungeon.Field.Places); err != nil {
+		return nil, fmt.Errorf("launch: %w", saveErrorAfterWrites(scope, "", err))
+	}
+
+	// 4c. WHAT THE FIRST RESTS' SHEETS REFUSED is told now the party stands
+	// on the board to be shown it ([tellRefused]).
+	if err := tellRefused(scope.enc, refused); err != nil {
 		return nil, fmt.Errorf("launch: %w", saveErrorAfterWrites(scope, "", err))
 	}
 

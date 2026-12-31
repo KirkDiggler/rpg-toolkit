@@ -20,6 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // landProbe hears the repositories a landing writes through, so a test can
@@ -539,4 +540,62 @@ func (s *LandSuite) TestTheAreasLandBeforeTheWindow() {
 	s.True(areasAtWindow["cloud"], "the areas landed before the window was posed")
 	s.False(areasAtWindow["fog"])
 	s.Zero(s.encounters.saves, "a failed landing commits nothing")
+}
+
+// shownTo is the words shown to who in the scope's encounter, in order.
+func (s *LandSuite) shownTo(who string) []string {
+	entries, err := s.scope.enc.Story(&encounter.StoryInput{Audience: encounter.MemberID(who)})
+	s.Require().NoError(err)
+	var words []string
+	for _, e := range entries {
+		var p struct{ Beat, Words string }
+		s.Require().NoError(json.Unmarshal(e.Payload, &p))
+		if p.Beat == encounter.BeatShown && p.Words != "" {
+			words = append(words, p.Words)
+		}
+	}
+	return words
+}
+
+// TestAStepASheetRefusedIsToldToItsHolder is rpg-toolkit#3205's session
+// half: a grant the fighter's sheet refused (no turn to bank into) is told
+// to the fighter alone, the status, the step and the sheet's words; a
+// refusal held by a place (no member, no screen) is told to nobody and
+// fails nothing. Why is shown as given. Mutants: land never telling
+// Refused; the place's refusal failing the landing.
+func (s *LandSuite) TestAStepASheetRefusedIsToldToItsHolder() {
+	out := &resolution.Output{Refused: []resolution.RefusedStep{
+		{Holder: "fighter", Status: "frenzied", Link: "rage:1", Step: "grants one bonus melee attack", Why: "no turn to hold it"},
+		{Holder: "cellar", Status: "restful", Step: "grants one bonus melee attack", Why: "cellar has no sheet in this call"},
+	}}
+	_, err := s.mgr.land(context.Background(), s.scope, out, &landing{Live: s.scope.enc})
+	s.Require().NoError(err)
+	s.Equal([]string{"frenzied grants one bonus melee attack: no turn to hold it"}, s.shownTo("fighter"))
+	s.Empty(s.shownTo("goblin"), "the holder alone is told")
+}
+
+// TestAFirstRestCarriesWhatItsSheetsRefused: a first admission's long rest
+// hears a status whose step grants turn capacity; a rest has no turn, so the
+// sheet refuses it, and the rest hands the refusal back for the admitting
+// verb to tell once its rester stands ([tellRefused]). No word a host can
+// author says a grant yet, so the status is joined to the verb's game in the
+// rules' own shape. Mutant: the rest's Refused dropped.
+func (s *LandSuite) TestAFirstRestCarriesWhatItsSheetsRefused() {
+	const restful = "restful"
+	game, err := s.scope.game()
+	s.Require().NoError(err)
+	shaped, err := game.WithShapes(map[string]json.RawMessage{restful: json.RawMessage(
+		`{"again":"replace","effects":[{"on":["long_rest"],"do":[{"kind":"grant","capacity":{"bonus_melee_attack":1}}]}]}`)})
+	s.Require().NoError(err)
+	s.scope.standing.facts.game = shaped
+	record, err := s.characters.GetCharacter(context.Background(), "fighter")
+	s.Require().NoError(err)
+	record.Statuses = append(record.Statuses, status.Data{ID: restful})
+
+	_, refused, err := s.mgr.restOnFirstAdmission(context.Background(), s.scope, record)
+	s.Require().NoError(err)
+	s.Require().Len(refused, 1, "the rest's refusal is handed back, not dropped")
+	s.Equal("fighter", refused[0].Holder)
+	s.Equal(restful, refused[0].Status)
+	s.NotEmpty(refused[0].Why)
 }
