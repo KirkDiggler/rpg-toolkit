@@ -62,6 +62,7 @@ var endedWords = map[effects.Value]string{
 	ReasonRested:              "a rest ended it",
 	ReasonFightStarted:        "a fight began",
 	ReasonFightEnded:          "the fight ended",
+	ReasonLeftFight:           "its holder was out of the fight",
 	ReasonRelocated:           "its holder was moved elsewhere",
 	ReasonNextTurn:            "a round passed",
 	ReasonDroppedToZero:       "its holder dropped to 0 hit points",

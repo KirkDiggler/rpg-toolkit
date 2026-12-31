@@ -85,11 +85,14 @@ encounter half). Resolution words every ending (rpg-project#2059, resolution
 half); nothing sends `Origin` or `Deepened` yet, and session copies the
 fields, each its own PR.
 The rulebook has `surprised` (cannot move or act until its holder's first
-turn ends; ends at that turn end and at the fight's end) and `yet_to_act`
-(ends at its holder's first turn start and at the fight's end), and the attack
-facets `target_surprised` and `target_yet_to_act` (rpg-project#2066, #2069,
-rulebook half). Nothing gives them or sets the facets yet; resolution gives
-them at a fight's start.
+turn ends; ends at that turn end and when its holder is out of the fight) and
+`yet_to_act` (ends at its holder's first turn start and when its holder is out
+of the fight), and the attack facets `target_surprised` and
+`target_yet_to_act` (rpg-project#2066, #2069, rulebook half). The ending
+subject `left_fight` is the holder out of the fight however it came about
+(left a fight that goes on, or the fight ended); only these two end on it,
+and whether leaving ends Rage is rpg-project#2078's. Nothing gives them,
+raises `left_fight` or sets the facets yet; resolution does all three.
 An area membership that ends is told with words (rpg-project#2071, encounter
 half). Walking out of an area ("its holder walked out of it") and an area
 removed for no stated reason ("its area went away") are encounter's own

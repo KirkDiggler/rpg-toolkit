@@ -53,6 +53,31 @@ This is PR 2 of the surprise / yet-to-act design for [rpg-project#2066](https://
   - `Again` replace.
   ([rests-on](https://github.com/KirkDiggler/rpg-project/issues/2066#issuecomment-8255355011))
 
+## Review round ([review](https://github.com/KirkDiggler/rpg-toolkit/pull/3266#pullrequestreview-6575066441))
+
+- **Shipped: `left_fight`, the holder out of the fight.** The review found that a creature that leaves a fight that goes on (dropped out when down, stepped back when opposed to nobody, moved by `Transfer`) hears neither a turn nor the fight's end: encounter tells it as `MemberLeftFight`, and `CombatEnded` reaches only those still in at the end. A surprised leaver could not move or act in free roam. The rulebook gains the ending subject `left_fight` (reason `left_fight`, worded "its holder was out of the fight"), and both statuses end on it in place of `fight_end`. ([review](https://github.com/KirkDiggler/rpg-toolkit/pull/3266#pullrequestreview-6575066441))
+- **Decided: one fact, not two.** `left_fight` is heard by a leaver and by every member at the fight's end, after `fight_end`. A status that lasts only while its holder is in the fight names one ending. `fight_end` stays the narrower fact, the fight itself ending, for the statuses that end on it today. ([review](https://github.com/KirkDiggler/rpg-toolkit/pull/3266#pullrequestreview-6575066441))
+- **Decided: only these two end on it.** Whether leaving a fight ends Rage, Inspired or a site's `combat_end` is [rpg-project#2078](https://github.com/KirkDiggler/rpg-project/issues/2078)'s ruling. A test holds that no other status in the rulebook ends on `left_fight`. ([#2078](https://github.com/KirkDiggler/rpg-project/issues/2078))
+- **Decided: no site word yet.** `ends_on` gains no `left_fight` word. No authored status needs it, and a site author choosing between it and `combat_end` is the same ruling #2078 owes. ([#2078](https://github.com/KirkDiggler/rpg-project/issues/2078))
+- **Owed by PR 3 (resolution).**
+  - Raise `left_fight` at the leaver for each `MemberLeftFight`.
+  - Raise `left_fight` at every member a `CombatEnded` reaches, after `fight_end`.
+  - Fill `target_surprised` and `target_yet_to_act` on every attack, No outside a fight. Unset, they answer "depends", as `target_hurt` would.
+  ([review](https://github.com/KirkDiggler/rpg-toolkit/pull/3266#pullrequestreview-6575066441))
+- **Nits fixed.** The endings are held as exact lists (the review's surviving mutant, an extra `dropped_to_zero` ending, is now killed). A cannot line reads "cannot move or act", not "cannot move, act". The "critical on 1-20" wording is for PR 4. ([review](https://github.com/KirkDiggler/rpg-toolkit/pull/3266#pullrequestreview-6575066441))
+- **Mutants, this round.** Nine were tried and restored, and all nine were killed:
+  - surprised ending on `fight_end` instead;
+  - an extra `dropped_to_zero` ending;
+  - `left_fight` not a known subject;
+  - its reason not a known reason;
+  - its ended words dropped;
+  - its subject words dropped;
+  - the cannot line back to commas;
+  - yet_to_act ending on `fight_end` instead;
+  - an ending on both subjects.
+  ([review](https://github.com/KirkDiggler/rpg-toolkit/pull/3266#pullrequestreview-6575066441))
+
 ## Mistaken
 
+- **The first round ended both on the fight's end and missed the leaver.** I wrote "a creature in no fight holds neither" and gave the statuses an ending only the members still in at the end hear. I read the fight's end as the only way out of a fight without checking how encounter takes a member out of one that goes on. ([review](https://github.com/KirkDiggler/rpg-toolkit/pull/3266#pullrequestreview-6575066441))
 - **A test expected a sheet's cannot list to hold titles.** `ReadSheet` names ids, and the first run caught it. ([rests-on](https://github.com/KirkDiggler/rpg-project/issues/2066#issuecomment-8255355011))

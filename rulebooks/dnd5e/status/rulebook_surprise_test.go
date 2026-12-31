@@ -90,8 +90,8 @@ func (s *SurpriseSuite) TestSurpriseLastsToTheEndOfItsHoldersFirstTurn() {
 	s.Equal([]effects.Gone{{Status: surprisedID, Why: status.ReasonExpired}}, gone)
 	s.Empty(after)
 
-	_, _, gone = s.holding(surprisedID).Hear(event(status.FightEnd, nil))
-	s.Equal([]effects.Gone{{Status: surprisedID, Why: status.ReasonFightEnded}}, gone)
+	_, _, gone = s.holding(surprisedID).Hear(event(status.LeftFight, nil))
+	s.Equal([]effects.Gone{{Status: surprisedID, Why: status.ReasonLeftFight}}, gone)
 }
 
 // Catches yet_to_act outliving its holder's first turn START, or ending on
@@ -108,8 +108,61 @@ func (s *SurpriseSuite) TestYetToActEndsWhenItsHoldersFirstTurnStarts() {
 	s.Equal([]effects.Gone{{Status: yetToActID, Why: status.ReasonNextTurn}}, gone)
 	s.Empty(after)
 
-	_, _, gone = s.holding(yetToActID).Hear(event(status.FightEnd, nil))
-	s.Equal([]effects.Gone{{Status: yetToActID, Why: status.ReasonFightEnded}}, gone)
+	_, _, gone = s.holding(yetToActID).Hear(event(status.LeftFight, nil))
+	s.Equal([]effects.Gone{{Status: yetToActID, Why: status.ReasonLeftFight}}, gone)
+}
+
+// Catches either status outliving its holder's part in the fight
+// (review 6575066441, MUST). A creature leaves a fight that goes on without
+// a turn or the fight's end: dropped out when down, stepped back when
+// opposed to nobody, moved out by the host. Neither ends on anything but
+// its own turn and its holder being out of the fight, held as an exact
+// list, so an ending added or lost is caught; and the fight ending is not
+// a separate ending, because a fight that ends puts its members out of it
+// (resolution raises [status.LeftFight] there too, after the fight's end).
+func (s *SurpriseSuite) TestEachEndsWhenItsHolderIsOutOfTheFightAndOnNothingElse() {
+	s.Equal(effects.Subject("left_fight"), status.LeftFight)
+	s.Equal(effects.Value("left_fight"), status.ReasonLeftFight)
+	for id, ends := range map[string][]effects.Ending{
+		surprisedID: {
+			{On: []effects.Subject{status.TurnEnd}, Why: status.ReasonExpired},
+			{On: []effects.Subject{status.LeftFight}, Why: status.ReasonLeftFight},
+		},
+		yetToActID: {
+			{On: []effects.Subject{status.TurnStart}, Why: status.ReasonNextTurn},
+			{On: []effects.Subject{status.LeftFight}, Why: status.ReasonLeftFight},
+		},
+	} {
+		s.Equal(ends, given(s.T(), s.game, id, nil).Ends, id)
+		for _, keeps := range []effects.Subject{status.FightEnd, status.DroppedToZero, status.Relocated} {
+			_, _, gone := s.holding(id).Hear(event(keeps, nil))
+			s.Empty(gone, "%s keeps through %s", id, keeps)
+		}
+	}
+}
+
+// Catches the word made for these two and nobody else being taken up by
+// the rest of the rulebook (every family, not only the standard) before its ruling: whether leaving a fight ends
+// Rage, Inspired or anything ending "when the fight ends" is
+// rpg-project#2078's, so no other status ends on it.
+func (s *SurpriseSuite) TestOnlyTheseTwoEndOnLeavingAFight() {
+	var on []string
+	for _, st := range status.Rulebook() {
+		for _, e := range st.Ends {
+			for _, subject := range e.On {
+				if subject == status.LeftFight {
+					on = append(on, st.Name)
+				}
+			}
+		}
+	}
+	s.ElementsMatch([]string{surprisedID, yetToActID}, on)
+}
+
+// Catches a sheet's does-line that reads as a broken list: said aloud,
+// surprise is "cannot move or act".
+func (s *SurpriseSuite) TestSurpriseSaysWhatItTakesAloud() {
+	s.Contains(status.SayDo(status.Cannot{What: []effects.Value{status.CanMove, status.CanAct}}), "cannot move or act")
 }
 
 // Catches an ending worded the generic way where that is not true of it: a
@@ -123,8 +176,8 @@ func (s *SurpriseSuite) TestEachEndingSaysWhatHappened() {
 	}{
 		{surprisedID, status.ReasonExpired, "its holder's first turn ended"},
 		{yetToActID, status.ReasonNextTurn, "its holder took its first turn"},
-		{surprisedID, status.ReasonFightEnded, "the fight ended"},
-		{yetToActID, status.ReasonFightEnded, "the fight ended"},
+		{surprisedID, status.ReasonLeftFight, "its holder was out of the fight"},
+		{yetToActID, status.ReasonLeftFight, "its holder was out of the fight"},
 	} {
 		out, err := s.game.EndedWords(&status.EndedWordsInput{Status: tc.id, Why: tc.why})
 		s.Require().NoError(err, tc.id)

@@ -287,7 +287,9 @@ var standardOpportunityAttack = Status{
 // fight, by the text: "you can't move or take an action on your first turn
 // of the combat, and you can't take a reaction until that turn ends". It
 // ends at its holder's turn end ([ReasonExpired], worded as that first turn
-// ending) and when the fight ends.
+// ending) and when its holder is out of the fight ([LeftFight]: it left a
+// fight that goes on, or the fight ended), so a creature in no fight never
+// keeps it.
 //
 // CanAct is one hold over actions, bonus actions and reactions, so a
 // surprised creature takes no bonus action on that turn either; the text
@@ -300,7 +302,7 @@ var standardSurprised = Status{
 	Again:  effects.Ignore,
 	Ends: []effects.Ending{
 		{On: []effects.Subject{TurnEnd}, Why: ReasonExpired},
-		{On: []effects.Subject{FightEnd}, Why: ReasonFightEnded},
+		{On: []effects.Subject{LeftFight}, Why: ReasonLeftFight},
 	},
 	Effects: []Effect{
 		{Name: "unaware", On: []effects.Subject{Can}, Do: []Do{Cannot{What: []effects.Value{CanMove, CanAct}}}},
@@ -311,8 +313,9 @@ var standardSurprised = Status{
 // (rpg-project#2069, the Assassin's advantage): given by a fight's start to
 // every creature in it, read on a target by [FacetTargetYetToAct]. A turn is
 // taken at its START, so it ends at its holder's first turn start
-// ([ReasonNextTurn], worded as that first turn) and when the fight ends. It
-// takes nothing away. A creature joining a fight under way is given it too:
+// ([ReasonNextTurn], worded as that first turn) and when its holder is out
+// of the fight ([LeftFight]), so a target in no fight never reads as yet to
+// act. It takes nothing away. A creature joining a fight under way is given it too:
 // it has not taken a turn in that fight either.
 var standardYetToAct = Status{
 	Name:   "yet_to_act",
@@ -321,7 +324,7 @@ var standardYetToAct = Status{
 	Again:  effects.Ignore,
 	Ends: []effects.Ending{
 		{On: []effects.Subject{TurnStart}, Why: ReasonNextTurn},
-		{On: []effects.Subject{FightEnd}, Why: ReasonFightEnded},
+		{On: []effects.Subject{LeftFight}, Why: ReasonLeftFight},
 	},
 }
 

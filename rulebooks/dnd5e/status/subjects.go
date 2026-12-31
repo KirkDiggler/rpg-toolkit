@@ -140,6 +140,18 @@ const (
 	FightStart effects.Subject = "fight_start"
 	// FightEnd is the fight the holder is in ending.
 	FightEnd effects.Subject = "fight_end"
+	// LeftFight is the holder being out of the fight it was in, however that
+	// came about: heard by a member leaving a fight that goes on (encounter's
+	// MemberLeftFight: dropped out when down, stepped back when opposed to
+	// nobody, moved out by the host), and by every member still in a fight
+	// when it ends, after [FightEnd]. One fact, so a status that lasts only
+	// while its holder is in the fight names one ending.
+	//
+	// [FightEnd] stays the narrower fact, the fight itself ending, heard only
+	// by those in it then. Whether a status that ends "when the fight ends"
+	// (Rage, Inspired, a site's "combat_end") ends on leaving instead is
+	// rpg-project#2078's ruling, so only surprised and yet_to_act end on this.
+	LeftFight effects.Subject = "left_fight"
 	// RunEnd is the run (the site's play-through) the holder is in ending.
 	RunEnd effects.Subject = "run_end"
 	// Relocated is the holder being moved to another place of the site.
@@ -569,7 +581,7 @@ var (
 		TurnStart, TurnEnd, OtherTurnStart, OtherTurnEnd, ShortRest, LongRest, LongRestFinished,
 		Cast, CastSeen, Inspire, Doused, StoodUp, LeftReach, Given, LinkEnded,
 		SaveResult, RollResult, Choice, effects.Ends,
-		FightStart, FightEnd, RunEnd, Relocated, Lapsed, DroppedToZero, Initiative, MaxHitPoints,
+		FightStart, FightEnd, LeftFight, RunEnd, Relocated, Lapsed, DroppedToZero, Initiative, MaxHitPoints,
 		Can, Appearance, Wield, Rolled, OtherAttacked, LeavingReach, Targeted, effects.Taken,
 		Hurt, DeclaresAttack, Sight, Entered, Left, OccupantTurnStart, OccupantRound)
 	facets = wordSet(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType,
@@ -701,6 +713,9 @@ const (
 	// ReasonFightEnded is "ends when the fight ends" (the old "combat_end",
 	// "combat_ended").
 	ReasonFightEnded effects.Value = "fight_ended"
+	// ReasonLeftFight is "ends when the holder is out of the fight"
+	// ([LeftFight]): it left a fight that goes on, or the fight ended.
+	ReasonLeftFight effects.Value = "left_fight"
 	// ReasonRelocated is "ends when the holder is relocated".
 	ReasonRelocated effects.Value = "relocated"
 	// ReasonNextTurn is "ends when the holder's next turn starts".
@@ -782,7 +797,7 @@ var hostReasons = map[effects.Value]bool{ReasonClosed: true, ReasonRestarted: tr
 
 // reasons are the Why values an ending may write.
 var reasons = map[effects.Value]bool{
-	ReasonRunEnded: true, ReasonRested: true, ReasonFightStarted: true, ReasonFightEnded: true,
+	ReasonRunEnded: true, ReasonRested: true, ReasonFightStarted: true, ReasonFightEnded: true, ReasonLeftFight: true,
 	ReasonRelocated: true, ReasonNextTurn: true, ReasonDroppedToZero: true, ReasonDamaged: true,
 	ReasonExpired: true, ReasonConsumed: true, ReasonDeparted: true, ReasonRecast: true,
 	ReasonMembersEmpty: true, ReasonNoCombatActivity: true, ReasonStoodUp: true, ReasonCured: true,
