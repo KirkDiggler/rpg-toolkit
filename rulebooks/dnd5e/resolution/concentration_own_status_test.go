@@ -86,7 +86,7 @@ func (s *GiveStatusStatusesTestSuite) TestAStatusKeepingItselfUpTellsItsBreakWit
 // on the hero by concentrating, and a giving of hush to her ends her
 // keeper's record and so her hold. The break's removals are what a sheet
 // shows coming off, the hero's Guarded alone: the cleric's record is
-// bookkeeping ([status.IsBookkeeping]) and is in no list of removals.
+// bookkeeping ([status.Game.QuietHeld]) and is in no list of removals.
 func (s *GiveStatusStatusesTestSuite) TestAKeptHoldsBreakRemovesNoBookkeepingRecord() {
 	s.ownHoldGame()
 	guarded, err := s.give(GiveStatusInput{Member: heroID, StatusID: "guarded", ApplicationID: "g-1"}, s.party(nil)...)

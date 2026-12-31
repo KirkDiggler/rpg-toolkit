@@ -40,10 +40,9 @@ import (
 // is absent.
 //
 // Facets that are left out everywhere, and why:
-//   - target_marked: the rulebook has no mark. No Hunter's Mark or Hex exists
-//     in conditions, and a condition the target holds with the attacker as
-//     its source (a Bless, a Guiding Bolt glow, a Sanctuary) is not a mark.
-//     Reading one as a mark would be the guess law 9 forbids.
+//   - target_holds on any event the rulebook does not say carries it
+//     ([statusTargetHolds]): a wield, a save, a turn. The wield-time ask has
+//     no target, so a status asking it there depends.
 //   - mode on attack and attacked: the mode is what the test settles once
 //     every status has answered; it is the courier's to compute from those
 //     answers, not a fact the event can carry in. A damage event carries its
@@ -56,6 +55,35 @@ import (
 //     together, which is the target step's to add when it asks (R7).
 //   - harms on cast: nothing in a cast's profile says whether the spell
 //     harms another creature without a rule for what "harms" means.
+
+// statusTargetHolds sets, on an event the rulebook says carries the
+// target's statuses (attack, declares_attack, attacked, attack_proceeds,
+// hit, other_attacked, damage, damaged, hurt, dropped_to_zero), the fact
+// target_holds of every id the game's statuses ask
+// ([status.Game.AsksHolding]), from what target holds in the call
+// ([status.TargetHoldsFacts]): yes or no, a status no player is told of
+// included, since the strike is a real one and the answer is the rule's.
+// Words said of it name only what the sheet shows ([status.Game.WhyInWords]).
+//
+// Left out, so a when that asks depends, for a target that is no
+// participant in cast (no courier, or a preview's cast of the actor alone:
+// a preview fills what the actor saw instead, [preview.seenTargetHolds]),
+// and for an unknown target.
+func statusTargetHolds(facts generic.Facts, cast *Participants, target string) {
+	if cast == nil || cast.courier == nil || target == "" || !slices.Contains(cast.order, target) {
+		return
+	}
+	maps.Copy(facts, status.TargetHoldsFacts(cast.courier.asksHolding(), cast.courier.heldBy(target)))
+}
+
+// asksHolding is [status.Game.AsksHolding] of the courier's game, read
+// once per call.
+func (c *courier) asksHolding() []string {
+	if !c.asked {
+		c.asks, c.asked = c.game.AsksHolding(), true
+	}
+	return c.asks
+}
 
 // The named numbers the maker writes, beside the per-ability "<ability>_mod"
 // sheet numbers ([statusHolderNumbers]).
@@ -141,6 +169,7 @@ func statusAttackerSide(in *statusAttackInput, subject generic.Subject) (generic
 	setYesNo(facts, status.FacetHolderSeen, in.Frame.Pair(target, attacker).Sees)
 	statusOtherHand(facts, in.Frame, in.Cast)
 	statusArmored(facts, in.Cast, attacker)
+	statusTargetHolds(facts, in.Cast, target)
 
 	numbers := statusHolderNumbers(in.Cast, attacker)
 	statusAbilityModifier(numbers, in.Frame)
@@ -241,6 +270,7 @@ func statusTargetSide(in *statusAttackInput, subject generic.Subject) generic.Ev
 	setYesNo(facts, status.FacetSeen, in.Frame.Pair(target, attacker).Sees)
 	setYesNo(facts, status.FacetHolderSeen, in.Frame.Pair(attacker, target).Sees)
 	statusArmored(facts, in.Cast, target)
+	statusTargetHolds(facts, in.Cast, target)
 	return generic.Event{Subject: subject, Facts: facts, Numbers: statusHolderNumbers(in.Cast, target)}
 }
 
@@ -281,13 +311,16 @@ func statusOtherAttackedEvent(in *statusAttackInput, holder string) (generic.Eve
 	setYesNo(facts, status.FacetSeen, in.Frame.Pair(holder, attacker).Sees)
 	statusShield(facts, in.Cast, holder)
 	statusArmored(facts, in.Cast, holder)
+	statusTargetHolds(facts, in.Cast, target)
 	return generic.Event{Subject: status.OtherAttacked, Facts: facts, Numbers: statusHolderNumbers(in.Cast, holder)}, nil
 }
 
 // statusRolledEvent is a d20 seen before its outcome is decided:
 // [status.Rolled], heard by the holder of base (the roller). It carries
 // base's facts and numbers, roll_kind (RollAttack, RollSave or RollCheck),
-// and the number roll, the face kept. base is left alone.
+// and the number roll, the face kept; never target_holds, which the
+// rulebook's table does not carry on rolled ([statusTargetHolds]). base is
+// left alone.
 //
 // Errors: a roll kind that is not one of the three ([ErrBadAction]).
 func statusRolledEvent(kind generic.Value, base generic.Event, roll int) (generic.Event, error) {
@@ -301,6 +334,12 @@ func statusRolledEvent(kind generic.Value, base generic.Event, roll int) (generi
 		facts = generic.Facts{}
 	}
 	facts[status.FacetRollKind] = kind
+	// The rulebook lets no status ask target_holds on rolled: what base
+	// carried of the target's statuses stays with base.
+	maps.DeleteFunc(facts, func(facet generic.Facet, _ generic.Value) bool {
+		_, asked := status.HoldsAsked(facet)
+		return asked
+	})
 	numbers := maps.Clone(base.Numbers)
 	if numbers == nil {
 		numbers = map[string]int{}
@@ -508,6 +547,7 @@ func statusBlowFacts(in *statusDamageInput) generic.Facts {
 		facts[status.FacetMode] = in.Mode
 	}
 	facts[status.FacetCritical] = pick(in.Dealt.IsCritical, status.Yes, status.No)
+	statusTargetHolds(facts, in.Cast, in.Dealt.TargetID)
 	return facts
 }
 

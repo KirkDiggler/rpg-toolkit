@@ -226,6 +226,13 @@ type goneRecord struct {
 	// place says Holder is a place, not a participant: its ending is told
 	// as a place's ([PlaceEnded]), never in a member-addressed list.
 	place bool
+	// quiet is whether the copy that ended is one no player is told of
+	// ([status.Game.QuietHeld], asked of the copy as it was held, so a copy
+	// whose world entry is gone or broken keeps its own): a keeper's or a
+	// group's record, a place's marker, and every status that declares
+	// [status.ToldNever]. Its ending is in no list and named nowhere
+	// ([goneRecord.untold]).
+	quiet bool
 }
 
 // givenRecord is one giving a step made: who was given what by whom, and
@@ -272,6 +279,12 @@ type givenRecord struct {
 	// no door told is left for the call's own list
 	// ([courier.untoldGivings]). One teller per giving.
 	Told bool
+	// quiet is whether the status given is one no player is told of
+	// ([status.Game.QuietHeld] of the copy given): a keeper's or a group's
+	// record, a place's marker, and every status that declares
+	// [status.ToldNever]. It is in no list of givings and named nowhere
+	// ([givenRecord.untold]).
+	quiet bool
 }
 
 // heldLink is the link of the copy g's giving left its holder holding:
@@ -304,11 +317,13 @@ func (c *courier) instanceDetail(g givenRecord) string {
 
 // untold is whether g is no giving anyone is told, in any list of givings
 // ([givenEffects], [appliedStatuses]): a giving stopped before it landed
-// ([givenRecord.Stopped]), or a bookkeeping record's ([status.IsBookkeeping]),
-// a keeper's record or a group's, which is the giving's own keeping and
-// never a status given. Its endings' twin is [goneRecord.untold].
+// ([givenRecord.Stopped]), or a giving of a status no player is told of
+// ([givenRecord.quiet]): a keeper's record or a group's, which is the
+// giving's own keeping and never a status given, a place's marker, and a
+// status that declares [status.ToldNever]. Its endings' twin is
+// [goneRecord.untold].
 func (g givenRecord) untold() bool {
-	return g.Stopped || status.IsBookkeeping(g.Status)
+	return g.Stopped || g.quiet
 }
 
 // givenTitle is what a player is shown for g's status: the title of the
@@ -479,7 +494,7 @@ func (c *courier) said(holder string, held status.Held, only int, e generic.Even
 	} else {
 		said = held.AskAt(only, e)
 	}
-	if err := answerable(holder, held, e.Subject, said); err != nil {
+	if err := c.answerable(holder, held, e.Subject, said); err != nil {
 		return nil, err
 	}
 	return said, nil
@@ -491,19 +506,31 @@ func (c *courier) said(holder string, held status.Held, only int, e generic.Even
 // missing fact refuses the firing; it never fires as though false.
 //
 // held is what was asked, so the refusal names the copy that answered by
-// its own title.
+// its own title, and its words are the game's ([status.Game.WhyInWords]),
+// which name a world status the sheet shows and never a quiet one. A copy
+// no player is told of ([status.Game.QuietHeld]) still refuses, since a
+// missing fact refuses whatever asked it, but is named nowhere: the
+// refusal carries no status, no title and no step, only the words of the
+// missing fact.
 //
 // Errors: [ErrStatusCannotAnswer] (a [*cannotAnswer]), naming the status
 // and the fact.
-func answerable(holder string, held status.Held, subject generic.Subject, said []status.Answer) error {
+func (c *courier) answerable(holder string, held status.Held, subject generic.Subject, said []status.Answer) error {
 	for _, a := range said {
 		if a.State != generic.Depends {
 			continue
 		}
 		refusal := &cannotAnswer{Holder: holder, Status: a.Status, Link: a.Link, Subject: string(subject), Why: a.Why,
-			Words: status.WhyInWords(a, "")}
+			Words: c.game.WhyInWords(a, "")}
 		if a.At >= 0 && a.At < len(held) {
 			refusal.Title = copyTitle(held[a.At])
+			if c.game.QuietHeld(held[a.At]) {
+				refusal.Status, refusal.Title, refusal.Link, refusal.quiet = "", "", "", true
+				return refusal
+			}
+		} else if c.game.Quiet(a.Status) {
+			refusal.Status, refusal.Link, refusal.quiet = "", "", true
+			return refusal
 		}
 		if refusal.Title == "" {
 			refusal.Title = a.Status
@@ -540,13 +567,21 @@ type cannotAnswer struct {
 	// The engine's words ([cannotAnswer.Error]) carry it.
 	Why string
 	// Words is why in a player's words, from the rulebook's words for the
-	// missing fact ([status.WhyInWords]): "Depends on which hand holds the
+	// missing fact ([status.Game.WhyInWords]): "Depends on which hand holds the
 	// weapon". The refused step carries it, never Why.
 	Words string
+	// quiet says the status that could not answer is one no player is
+	// told of: Status, Title, Link and Step are empty, and the engine's
+	// words ([cannotAnswer.Error]) name no status either.
+	quiet bool
 }
 
 func (c *cannotAnswer) Error() string {
-	return fmt.Sprintf("%s: %s's %s cannot answer %q: %s", ErrStatusCannotAnswer.Error(), c.Holder, c.Status, c.Subject, c.Why)
+	name := c.Status
+	if c.quiet {
+		name = "status no player is told of"
+	}
+	return fmt.Sprintf("%s: %s's %s cannot answer %q: %s", ErrStatusCannotAnswer.Error(), c.Holder, name, c.Subject, c.Why)
 }
 
 // Unwrap is [ErrStatusCannotAnswer], so errors.Is finds it.
@@ -769,7 +804,8 @@ func (c *courier) recordGone(holder string, before status.Held, gone []generic.G
 		left[i] = true
 	}
 	for _, g := range gone {
-		record := goneRecord{Holder: holder, Title: status.TitleOf(before, g.Status), Gone: g, place: c.isPlace(holder)}
+		record := goneRecord{Holder: holder, Title: status.TitleOf(before, g.Status), Gone: g, place: c.isPlace(holder),
+			quiet: c.game.Quiet(g.Status)}
 		match := -1
 		for i, st := range before {
 			if st.Name != g.Status || st.Link != g.Link {
@@ -787,6 +823,7 @@ func (c *courier) recordGone(holder string, before status.Held, gone []generic.G
 			left[match] = false
 			record.Title = copyTitle(before[match])
 			record.Inert, _ = status.InertOf(before[match])
+			record.quiet = c.game.QuietHeld(before[match])
 			if d, err := status.ToData(before[match]); err == nil {
 				record.Saved = &d
 			}
@@ -951,10 +988,11 @@ func (c *courier) underBreak(g goneRecord) bool {
 // removals ([courier.endedResults], a hold's break's Removed
 // [removedUnder]): a fleeting status, gone [generic.Done] without ever
 // being held; a status a giving started over ([goneRecord.Renewed]); a
-// bookkeeping record ([status.IsBookkeeping]), a keeper's record or a
-// group's, whose ending is the keeper's.
+// bookkeeping record, a keeper's record or a
+// group's, whose ending is the keeper's; and any other status no player is
+// told of ([goneRecord.quiet]).
 func (g goneRecord) untold() bool {
-	return g.Gone.Why == generic.Done || g.Renewed || status.IsBookkeeping(g.Gone.Status)
+	return g.Gone.Why == generic.Done || g.Renewed || g.quiet
 }
 
 // endedResults is every status a participant held that ended in this call
@@ -967,7 +1005,7 @@ func (g goneRecord) untold() bool {
 //     sheet lost it, and its giving and what it did are told ([Output.Acts]);
 //   - a status a giving started over ([goneRecord.Renewed]): the giving
 //     tells it, started over ([GiveStatusOutcome.StartedOver]);
-//   - a bookkeeping record ([status.IsBookkeeping]): a keeper's record of
+//   - a bookkeeping record ([status.Game.QuietHeld]): a keeper's record of
 //     a kept giving or a group's record, which a keeper holds to keep a
 //     giving and no creature is under; its ending is the keeper's;
 //   - a hold whose break tells it ([courier.toldAsBreak]), and every

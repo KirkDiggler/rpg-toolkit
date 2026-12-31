@@ -103,7 +103,7 @@ func (s *EffectGiveRoundsTestSuite) TestAKeptStatusGivenUnderNoLinkIsRefused() {
 // TestAThingsKeptStatusIsAppliedOnceToItsUser: the quick tonic's Bull's
 // strength lands on its user, who also keeps its record. The activation's
 // effects name the status applied once; the keeper's record is bookkeeping
-// ([status.IsBookkeeping]) and is never told as a status given.
+// ([status.Game.QuietHeld]) and is never told as a status given.
 func (s *EffectGiveRoundsTestSuite) TestAThingsKeptStatusIsAppliedOnceToItsUser() {
 	out := s.use(s.keptTonic(keptBullsBlock))
 
