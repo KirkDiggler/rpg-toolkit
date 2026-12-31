@@ -10,7 +10,11 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/dice"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -22,6 +26,9 @@ import (
 //	wearing  ends at its holder's turn end; gives exhaustion (deepens)
 //	resting  ends on its holder's long or short rest; gives keepsake
 //	falling  ends when its holder drops to 0; gives keepsake
+//	wearyrest, wearyfall  as resting and falling (a short rest), giving
+//	         exhaustion: Frenzy's shape, a status whose ending deepens
+//	         what another source gave
 //	keepsake what they give
 const toldSite = `"parting": {"again": "replace", "ends": [{"on": ["turn_end"], "why": "expired"}],
     "effects": [{"on": ["ends"], "do": [{"kind": "apply", "status": "keepsake", "to": "holder"}]}]},
@@ -31,6 +38,10 @@ const toldSite = `"parting": {"again": "replace", "ends": [{"on": ["turn_end"], 
     "effects": [{"on": ["ends"], "do": [{"kind": "apply", "status": "keepsake", "to": "holder"}]}]},
   "falling": {"again": "replace", "ends": [{"on": ["dropped_to_zero"], "why": "dropped_to_zero"}],
     "effects": [{"on": ["ends"], "do": [{"kind": "apply", "status": "keepsake", "to": "holder"}]}]},
+  "wearyrest": {"again": "replace", "ends": [{"on": ["short_rest"], "why": "rested"}],
+    "effects": [{"on": ["ends"], "do": [{"kind": "apply", "status": "exhaustion", "to": "holder"}]}]},
+  "wearyfall": {"again": "replace", "ends": [{"on": ["dropped_to_zero"], "why": "dropped_to_zero"}],
+    "effects": [{"on": ["ends"], "do": [{"kind": "apply", "status": "exhaustion", "to": "holder"}]}]},
   "keepsake": {"title": "Keepsake", "again": "replace"},
   `
 
@@ -169,4 +180,88 @@ func (s *ToldStrikeGivingsTestSuite) TestAGivingTheOutcomeTellsIsNotToldTwice() 
 	s.Require().Len(o.Statuses, 1)
 	s.Require().True(o.Statuses[0].Given, "prone is told on the strike's outcome")
 	s.Nil(givenOf(out.Given, allyID, "prone"), "and nowhere else")
+}
+
+// radiantExhaustion is exhaustion at level held under ex-1, first given
+// by Sickening Radiance: another source than the status that deepens it.
+func radiantExhaustion(level int) status.Data {
+	return status.Data{
+		ID: "exhaustion", Link: "ex-1", Have: map[string]int{status.ExhaustionLevel: level},
+		With: map[string]any{status.FromHole: status.OriginOfRef(sickeningRadiance()).String()},
+	}
+}
+
+// sickeningRadiance is the spell's ref, as a giving records it.
+func sickeningRadiance() *core.Ref {
+	return &core.Ref{Module: "dnd5e", Type: "spells", ID: "sickening-radiance"}
+}
+
+// causedBy holds that told names its own cause, the ending status id
+// under link, never the held copy's first source, and that the cause
+// pairs with that status's ending on ended.
+func causedBy(s *suite.Suite, told *ImposedEffect, id, link string, ended []encounter.ActivationResult) {
+	s.Require().NotNil(told, "the deepening is told")
+	s.Require().NotNil(told.Deepened, "as a deepening")
+	s.Equal(status.OriginOfRef(status.RefOf(id)), told.From, "this giving's own cause")
+	s.NotEqual(status.OriginOfRef(sickeningRadiance()), told.From, "never the first giving's")
+	s.Equal(link, told.FromLink)
+	paired := false
+	for _, e := range ended {
+		if e.Address.StatusRef == told.From.ID && e.Address.Link == told.FromLink {
+			paired = true
+		}
+	}
+	s.True(paired, "the cause pairs with its ending on Ended by ref and link")
+}
+
+// Door: Boundary. Frenzy's shape: wearing ends at the turn end and its
+// ending deepens exhaustion Sickening Radiance gave. The telling names
+// wearing under w-1, which pairs with wearing's ending.
+func (s *ToldGivingsTestSuite) TestABoundaryDeepeningNamesTheEndingThatCausedIt() {
+	boundary := s.turnEnd(status.Data{ID: "wearing", Link: "w-1"}, radiantExhaustion(1))
+	causedBy(&s.Suite, givenOf(boundary.Given, heroID, "exhaustion"), "wearing", "w-1", boundary.Ended)
+}
+
+// Door: ShortRest. The same shape at a rest (a short one: a long rest
+// also drains exhaustion in the same hearing, rpg-project#2014 G4).
+func (s *ToldGivingsTestSuite) TestARestDeepeningNamesTheEndingThatCausedIt() {
+	short, err := ShortRest(s.ctx, &ShortRestInput{
+		Character: s.scenes.member(heroID, status.Data{ID: "wearyrest", Link: "r-1"}, radiantExhaustion(1)).Character,
+		Game:      s.scenes.game,
+	})
+	s.Require().NoError(err)
+	causedBy(&s.Suite, givenOf(short.Given, heroID, "exhaustion"), "wearyrest", "r-1", short.Ended)
+}
+
+// Door: a strike. The same shape inside a blow's damage: the ally drops to
+// 0, wearyfall ends and deepens Sickening Radiance's exhaustion.
+func (s *ToldStrikeGivingsTestSuite) TestAStrikeDeepeningNamesTheEndingThatCausedIt() {
+	ally := s.member(allyID, status.Data{ID: "wearyfall", Link: "f-1"}, radiantExhaustion(1))
+	ally.Character.HitPoints = 1
+	s.roll(15, 3)
+	_, out := s.strikeAt(s.strike(), s.member(heroID), ally, s.member(courierClericID))
+	causedBy(&s.Suite, givenOf(out.Given, allyID, "exhaustion"), "wearyfall", "f-1", out.Ended)
+}
+
+// lingerSite is a keeper whose taking gives its holder another status: a
+// cast's lasting status ([combatActions.CastProfile.Lasting]) that, as it
+// is taken, gives the caster a keepsake.
+const lingerSite = `"lingering": {"title": "Lingering", "again": "replace", "effects": [
+    {"on": ["taken"], "do": [{"kind": "apply", "status": "keepsake", "to": "holder"}]}]},
+  "keepsake": {"title": "Keepsake", "again": "replace"},
+  `
+
+// Door: a cast. The cast tells its keeper as its concentration, never as
+// a giving; what the keeper's own taking gave is still the call's to tell
+// (rpg-project#2015 review, Minor 1).
+func (s *CastStatusTestSuite) TestWhatAKeepersTakingGivesIsStillTold() {
+	s.scenes.game = s.scenes.gameOf(strings.Replace(castStatusSite, `"marker":`, lingerSite+`"marker":`, 1))
+	d := s.definition(spells.Bless)
+	d.Cast.Lasting = &combatActions.StatusGiving{ID: "lingering"}
+	out, err := s.castDefined(d, "bless-1", []string{heroID, allyID}, "", dice.NewRoller(), s.party(nil)...)
+	s.Require().NoError(err)
+
+	s.Contains(links(statusesOf(out, courierClericID)), "lingering", "the cleric keeps the spell with it")
+	s.Nil(givenOf(out.Given, courierClericID, "lingering"), "the keeper is the cast's to tell")
+	s.NotNil(givenOf(out.Given, courierClericID, "keepsake"), "what its taking gave is told")
 }

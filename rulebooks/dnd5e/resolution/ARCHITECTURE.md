@@ -177,6 +177,53 @@ Each outcome that has its own list carries the rest instead:
 Death saves, departure and a check are not covered yet: each becomes its own
 line when a use case lands.
 
+**Every telling of a giving carries its own cause.** `ImposedEffect.From` and
+`ActivationEffect.From` are typed (`status.Origin`):
+- the status whose step gave it (or the place holding that status);
+- the spell, the thing or the feature.
+
+It is this giving's cause even for a deepening, whose `Given` is the held
+copy's key and so names the first giving's source. `FromLink` is the link of
+the held copy whose step made the giving; it is empty for a door's. A reader
+never parses `Given` for a cause.
+
+**What a reader can recover from `Ended` and `Given`, and what it cannot.**
+- *The cause is recoverable.* When the giving was made by a status's step
+  as it ended, `From` and `FromLink` match that ending's entry on `Ended`
+  (its `Address.StatusRef` and `Address.Link`).
+- *A chain is recoverable too.* Frenzy's exhaustion names frenzied under
+  the rage's link, and frenzied's ending names the same link as raging's.
+  So "raging ended, frenzied ended with it, exhaustion given because of
+  that" is read by matching ref and link.
+- *The order between two lists is not recoverable.* `Ended` and `Given`
+  share no sequence, so a reader cannot tell which of two unrelated
+  endings and givings came first. That is a gap, named for
+  rpg-project#2017, and no sequence is built.
+
+**The law, and what it holds today.** A test-only witness
+(`told_once_law_test.go`, set by the package's `TestMain` through the nil
+hook `tellingWitness` at the returns of `resolveOn`, `longRestOn` and
+`restAnHour`) holds every call in the suite to the law:
+- every giving the courier recorded is told exactly once in what the call
+  returns;
+- a paused call is told at most once, because a door's telling froze with
+  the outcome and the resumed call tells it.
+
+Not counted:
+- a cast's keepers, which are told as its concentration;
+- givings to places.
+
+Three older tellings repeat a giving in a nested view. They are named as
+the witness's known exceptions, so a new one fails:
+- a cast's failed save, in both `Targets[].Save.Imposed` and
+  `Targets[].Applied`;
+- a strike's on-hit giving, in both `Statuses[].Imposed` and
+  `Statuses[].Contest.Imposed`;
+- `GiveStatusOutcome.Effects`, which tells a place's giving and a kept
+  status's keeper.
+
+They are filed as rpg-project#2039.
+
 `resolveOn` returns two separate lists
 in publication order on the shared `Output`, including for a boundary:
 `StatusRoundCountChanges` for rounds that begin or scale, and `NextTurnsAwaited`

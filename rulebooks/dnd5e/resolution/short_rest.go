@@ -247,11 +247,13 @@ func restAnHour(
 		return nil, err
 	}
 
-	return &ShortRestOutput{
+	out := &ShortRestOutput{
 		Character:           rested,
 		Result:              *result,
 		ConcentrationBreaks: breaks,
 		Ended:               append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
 		Given:               cast.courier.untoldGivings(),
-	}, nil
+	}
+	witness(cast.courier, out)
+	return out, nil
 }

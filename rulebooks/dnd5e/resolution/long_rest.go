@@ -203,6 +203,7 @@ func longRestOn(
 	}
 	out.PlacesEnded = cast.courier.placesEnded()
 	out.ReachDropped = cast.courier.reachDrops()
+	witness(cast.courier, out)
 	return out, nil
 }
 

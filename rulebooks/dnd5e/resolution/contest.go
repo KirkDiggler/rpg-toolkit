@@ -229,6 +229,19 @@ type ImposedEffect struct {
 	// that put a copy on its recipient, and for every other kind.
 	Deepened *generic.Deepened
 
+	// From is what THIS giving came from, typed ([status.Origin]): the
+	// status whose step gave it (a held status's own ref, or the place
+	// holding it), the spell, the thing or the feature. It is this
+	// giving's even for a deepening, whose Given is the held copy's key
+	// and so names the first giving's origin. A reader never parses Given
+	// for a cause. Zero for a giving that recorded none.
+	From status.Origin
+	// FromLink is the link of the held copy whose step made this giving:
+	// with From, the address (holder aside) of the status that gave it,
+	// so a giving an ending made pairs with that ending on Ended (its
+	// Address's StatusRef and Link). Empty when a door gave it.
+	FromLink string
+
 	// Name is the display name of the condition that came off, and Reason is
 	// the raw reason the removal carried, for an [ImposedStatusEnded]. They
 	// are what [ImposedEffect.Description] is written from, as a field of their

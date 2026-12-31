@@ -672,7 +672,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		return nil, err
 	}
 
-	return &Output{
+	out := &Output{
 		World:                   stored(),
 		OpenedAreas:             opened,
 		ClosedAreas:             closed,
@@ -695,7 +695,9 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Saved:                   saved,
 		StatusRoundCountChanges: append(counts, cast.counts...),
 		NextTurnsAwaited:        nextTurns,
-	}, nil
+	}
+	witness(cast.courier, out)
+	return out, nil
 }
 
 // DueStatus is one status a use owes its user: everything the session needs to

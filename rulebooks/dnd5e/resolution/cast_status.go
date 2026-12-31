@@ -907,7 +907,7 @@ func (m *castMachine) statusKeep(ctx context.Context, held *combatActions.Status
 	// own giving: anything its giving set off is still the call's to tell.
 	for i := mark; i < len(c.given); i++ {
 		if g := c.given[i]; g.Holder == m.casterID && g.Status == id && g.Link == m.statusLink {
-			c.given[i].Told = true
+			c.given[i].Told, c.given[i].Keeper = true, true
 		}
 	}
 	return nil
@@ -989,6 +989,8 @@ func (c *courier) imposed(g givenRecord) []ImposedEffect {
 		GiverID:     g.Giver,
 		Given:       g.Given,
 		Deepened:    g.Deepened,
+		From:        g.From,
+		FromLink:    g.FromLink,
 	})
 }
 
@@ -1000,4 +1002,19 @@ type startedStatusMachine struct{ first Step }
 // Start hands back the step the cast's preflight already started.
 func (m startedStatusMachine) Start(context.Context, *Participants) (Step, error) {
 	return m.first, nil
+}
+
+// tellingWitness, when set, is shown each call's courier and its output as
+// the call returns ([witness]). It is nil in every build: only this
+// package's tests set it (TestMain), to hold the law that every giving is
+// told once over the whole suite ([courier.untoldGivings]). Nothing in
+// the package reads what it sees.
+var tellingWitness func(c *courier, out any)
+
+// witness shows c and out to [tellingWitness] when a test has set it; in
+// every other build the call does nothing but read that it is unset.
+func witness(c *courier, out any) {
+	if tellingWitness != nil {
+		tellingWitness(c, out)
+	}
 }

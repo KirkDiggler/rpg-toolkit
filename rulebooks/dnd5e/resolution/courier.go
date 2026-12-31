@@ -171,6 +171,16 @@ type givenRecord struct {
 	// Given is that copy's, and Title is empty (no copy of this giving is
 	// held). Nil for every other giving.
 	Deepened *generic.Deepened
+	// From is what this giving came from ([status.OriginOf] of the status
+	// as this giving gave it), never the held copy's for a deepening;
+	// FromLink is the link of the held copy whose step made it (empty for
+	// a door's). [ImposedEffect.From] tells them.
+	From     status.Origin
+	FromLink string
+	// Keeper is whether this giving is a cast's keeper, told by the cast
+	// as its concentration and lasting and never as a status given
+	// ([castMachine.statusKeep]).
+	Keeper bool
 	// Told is whether a teller has told this giving: a door's own list
 	// ([appliedStatuses], [givenEffects]) sets it as it reads it, so what
 	// no door told is left for the call's own list

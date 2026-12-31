@@ -59,3 +59,15 @@ Assertions added to existing tests:
 ## Mistaken
 
 - My first version of the suite embedded `BoundaryStatusesTestSuite`, which re-ran all of its tests. I caught it in the probe output and changed the suite to compose instead.
+
+## Review round 1 (NOT MERGE-READY at 712c5e928)
+
+- **Important: a giving told on the generic lists did not carry its own cause.** A fresh giving's cause sat only in the opaque `Given` key text. A deepening carried the held copy's origin, so exhaustion deepened by a status's ending read as coming from whatever gave level 1.
+  - Fixed: `givenRecord.From` (`status.OriginOf` of the status as this giving gave it) and `FromLink` (the link of the held copy whose step made it) reach `ImposedEffect` and `ActivationEffect` for every giving.
+  - Pinned with Frenzy's shape: a status's ending deepens exhaustion that Sickening Radiance gave, at a boundary, at a short rest and inside a strike. The telling names the ending status and pairs with its entry on `Ended` by ref and link.
+  - Order between `Ended` and `Given` stays a gap, named for rpg-project#2017.
+- **Minor 1: the keeper's mark was not pinned to the keeper alone.** `TestWhatAKeepersTakingGivesIsStillTold` covers it: a custom Lasting whose taking gives a keepsake.
+- **Minor 2: "told once" was examples only.** It is now a law. A test-only witness at the three returns, set by `TestMain` through a nil hook, counts each courier giving against its tellings over the whole suite.
+  - Mutants that drop a door's mark, or tell a giving twice, now fail 39 to 274 calls under the law, beside the tests.
+- **Minor 3: older double tellings contradicted "told once".** They are now stated in ARCHITECTURE.md, named as the witness's known exceptions, and filed as rpg-project#2039.
+- **Mistaken:** my first ARCHITECTURE line said "every giving is told once" without measuring the older slots. The reviewer's instrument found that three of them repeat a giving. The law now states what holds, and a mechanism holds it.

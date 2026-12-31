@@ -158,6 +158,8 @@ func givenEffects(c *courier, mark int) []ActivationEffect {
 			GiverID:  g.Giver,
 			Given:    g.Given,
 			Deepened: g.Deepened,
+			From:     g.From,
+			FromLink: g.FromLink,
 		})
 	}
 	return out
