@@ -23,3 +23,21 @@ Slice [rpg-project#2072](https://github.com/KirkDiggler/rpg-project/issues/2072)
   - one new red: `TestActivatingStepOfTheWindDashBanksHerSpeed`. Her precondition "base speed 30" now reads 40, Unarmored Movement at the fight's entrant. The Dash still banks the race's 30 until the rulebook measures it in speeds.
 - **Mutants**, each tried and restored, all killed: either turn door banking the race's speed; the projection dropping the read; the projection swallowing its error; the question leaving out armored; leaving out shield; the title dropped from what the statuses said.
 - **Not here:** Dash measured in speeds (a rulebook PR); `Turn.Speed` deleted and filled at the door (resolution, then session).
+
+## Second round: refused when given (review 6574441369)
+
+- **The lock, as the review built it.** `GiveStatus` handed `unarmored_movement` to a level-1 barbarian, and every boundary holding her turn start then failed whole. In session one hearing is one boundary, so the verb ending the turn before hers failed and the fight stalled for everyone. Now that giving is refused.
+- **The one landing.** `status.Held.Take` is called only in `courier.takeStatus`, which is now a courier method. It asks `status.Holdable` over the holder's own sheet (`sheetFactsOf`: a character's or monster's `SheetFacts`; a place is asked nothing). A refusal is `ErrGivingRefused` and `status.ErrCannotHold`, naming the holder, the status, its effect and the missing number or fact.
+  - `TestEveryLandingAsksWhetherItsHolderCanHoldIt`, an AST guard, turns red on a `Take` or `Give` of `status.Held` anywhere else, or on `takeStatus` no longer asking.
+  - `Game.Give` is not a landing here: each of its calls builds a copy to read.
+  - Loading is not a giving.
+- **The barbarian case:** `TestAStatusItsHolderCannotAnswerIsRefusedWhenGiven`. The barbarian is refused, naming `monk_level`, and nothing is resolved; a level-2 monk is given it.
+- **The questions are built from the sheet:** `sheetQuestion` builds armor class and speed from `status.QuestionFacts` over the holder's `SheetFacts`. It replaces `statusArmorClassEvent` and `statusSpeedEvent`, and drops their redundant numbers (M3: the courier puts the holder's numbers beneath every asked event).
+- **The race's part has words** (M1): `status.SheetSpeedTitle`, "Walking speed", from the rulebook's `SpeedOf`.
+- **The `keen` fixture stays in its game.** It is the one status the check now refuses (sight is asked with no facts), kept to pin that a read meeting such a status, saved from before, is refused naming it.
+- **Still reachable:** a sheet saved holding an unholdable status loads as saved, and its turn start fails the boundary. Whether it should fail only that holder is asked on rpg-project#2072 (comment 8255357156).
+- **Mutants**, each tried and restored, all killed:
+  - `takeStatus` not refusing;
+  - a second `Take` in `deepen` (killed by the guard);
+  - `sheetQuestion` with no facts;
+  - a monster with no sheet facts.

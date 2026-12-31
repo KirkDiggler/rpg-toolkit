@@ -6,7 +6,6 @@ package resolution
 import (
 	"fmt"
 
-	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -24,7 +23,7 @@ import (
 // no armor and holds no shield.
 //
 // The question carries armored and shield and the holder's own numbers
-// ([statusSpeedEvent]), the facts the rulebook lets a speed depend on. It
+// ([sheetQuestion]), the facts the rulebook lets a speed depend on. It
 // is strict, as armor class is: an answer the holder cannot give fails the
 // read rather than leaving a status out, so a caller banking a turn's
 // movement fails closed instead of banking the wrong feet.
@@ -38,7 +37,7 @@ func (p *Participants) speed(holder string) (*status.SpeedRead, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: %q is not a character in the cast, so it has no speed here", ErrBadParticipant, holder)
 	}
-	said, err := p.courier.ask(courierEvent{Holder: holder, Event: statusSpeedEvent(p, holder)})
+	said, err := p.courier.ask(courierEvent{Holder: holder, Event: sheetQuestion(p, status.Speed, holder)})
 	if err != nil {
 		return nil, err
 	}
@@ -51,14 +50,4 @@ func (p *Participants) speed(holder string) (*status.SpeedRead, error) {
 		return nil, fmt.Errorf("%w: %s's speed: %w", ErrBadStep, holder, err)
 	}
 	return read, nil
-}
-
-// statusSpeedEvent is the [status.Speed] question as holder hears it:
-// armored and shield ([statusArmored], [statusShield]), and the holder's
-// own numbers.
-func statusSpeedEvent(cast *Participants, holder string) generic.Event {
-	facts := generic.Facts{}
-	statusArmored(facts, cast, holder)
-	statusShield(facts, cast, holder)
-	return generic.Event{Subject: status.Speed, Facts: facts, Numbers: statusHolderNumbers(cast, holder)}
 }

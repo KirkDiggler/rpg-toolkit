@@ -1031,16 +1031,6 @@ func statusShield(facts generic.Facts, cast *Participants, holder string) {
 	}
 }
 
-// statusArmorClassEvent is the question of holder's armor class:
-// [status.ArmorClass], asked, never heard. Facts: armored ([statusArmored],
-// left out for a monster) and shield ([statusShield]). Numbers: holder's own.
-func statusArmorClassEvent(cast *Participants, holder string) generic.Event {
-	facts := generic.Facts{}
-	statusArmored(facts, cast, holder)
-	statusShield(facts, cast, holder)
-	return generic.Event{Subject: status.ArmorClass, Facts: facts, Numbers: statusHolderNumbers(cast, holder)}
-}
-
 // statusTurnEvent is a turn crossing as holder hears it. subject is
 // [status.TurnStart] or [status.TurnEnd] for holder's own turn (whose must be
 // holder), or [status.OtherTurnStart] or [status.OtherTurnEnd] for whose

@@ -59,7 +59,17 @@ func (s *CheckNoticeTestSuite) SetupTest() {
 	  "do":[{"kind":"sees_through","veil":"any","feet":5}]}]}`)
 	game, err := shapesGame(shapes, nil)
 	s.Require().NoError(err)
-	s.Require().Empty(game.Check())
+	// keen is the one status the check refuses (rpg-project#2072): a sight
+	// is asked with no facts, so its own read cannot answer it. It stays in
+	// the game to pin that a read that meets such a status, held from
+	// before the check refused it, is refused naming it.
+	var problems []string
+	for _, p := range game.Check() {
+		problems = append(problems, p.Error())
+	}
+	s.Require().Equal([]string{
+		`keen: effect 0 narrows "sight" by "ability", which it is never asked with; it is asked with no facts`,
+	}, problems)
 	s.h.game = game
 }
 

@@ -4,6 +4,7 @@
 package resolution
 
 import (
+	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -116,7 +117,7 @@ func (s *ProjectionTestSuite) TestTheSheetsSpeedIsWhatTheStatusesGive() {
 			s.Require().NoError(err)
 			s.Equal(row.feet, out.Sheet.Speed.Feet)
 			s.Require().NotEmpty(out.Sheet.Speed.Parts)
-			s.Equal(status.SpeedPart{Add: 30}, out.Sheet.Speed.Parts[0], "the race's own speed first")
+			s.Equal(status.SpeedPart{Title: status.SheetSpeedTitle, Add: 30}, out.Sheet.Speed.Parts[0], "the race's own speed first")
 		})
 	}
 
@@ -124,15 +125,17 @@ func (s *ProjectionTestSuite) TestTheSheetsSpeedIsWhatTheStatusesGive() {
 		Character: speedSheet(classes.Monk, 2, status.Data{ID: "unarmored_movement"}, exhaustedAt(2, ""))})
 	s.Require().NoError(err)
 	s.Equal([]status.SpeedPart{
-		{Add: 30},
+		{Title: status.SheetSpeedTitle, Add: 30},
 		{Status: "unarmored_movement", Title: "Unarmored Movement", Add: 10},
 		{Status: "exhaustion", Title: "Exhaustion", Num: 1, Den: 2},
 	}, out.Sheet.Speed.Parts, "the race's 30, Unarmored Movement's 10 added, then halved")
 }
 
 // Door: Boundary and ProjectCharacter, failing closed. A fighter holding
-// Unarmored Movement has no monk level for its feet, so her speed cannot be
-// read: the turn start and the entrant's seeding fail and bank nothing,
+// Unarmored Movement has no monk level for its feet. No giving lands it on
+// her now ([CastStatusTestSuite.TestAStatusItsHolderCannotAnswerIsRefusedWhenGiven]),
+// but a sheet saved holding it before is loaded as it was saved, and her
+// speed cannot be read: the turn start and the entrant's seeding fail and bank nothing,
 // and the projection refuses the sheet, rather than any of them banking or
 // showing the race's 30.
 func (s *BoundaryTestSuite) TestASpeedThatCannotBeReadBanksNothing() {
@@ -168,4 +171,41 @@ func (s *BoundaryTestSuite) TestASpeedThatCannotBeReadBanksNothing() {
 	_, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Game: rulebookGame(), Character: unread()})
 	s.Require().ErrorIs(err, ErrBadStep)
 	s.ErrorContains(err, "Unarmored Movement cannot be used")
+}
+
+// giveTo is GiveStatus of id to the hero from the ally, the hero being
+// hero; the ally and the cleric stand beside her.
+func (s *CastStatusTestSuite) giveTo(hero *character.Data, id string) (*GiveStatusOutput, error) {
+	hero.ID = heroID
+	cast := []Participant{{Character: hero}, s.scenes.member(allyID), caster(s.scenes.member(courierClericID, status.Data{ID: "marker"}))}
+	return GiveStatus(s.ctx, &GiveStatusInput{
+		Member: heroID, StatusID: id, ApplicationID: "gift", SourceID: allyID, Source: cookRef(),
+		Interaction: &Input{
+			World: s.scenes.world(), Participants: cast, Game: s.scenes.game,
+			Capabilities: encounter.Capabilities{
+				Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
+				Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
+				Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
+			},
+		},
+	})
+}
+
+// Door: GiveStatus, the courier's one landing (courier.takeStatus). A
+// level-1 barbarian given Unarmored Movement has no monk level for its
+// feet: before, it was taken, and every turn start of hers failed the
+// whole boundary. Now the giving is refused, naming her, the status and the
+// number, and her sheet is left as it was. A level-2 monk is given it.
+func (s *CastStatusTestSuite) TestAStatusItsHolderCannotAnswerIsRefusedWhenGiven() {
+	out, err := s.giveTo(s.scenes.scenes.barbarian(), "unarmored_movement")
+	s.Require().ErrorIs(err, ErrGivingRefused)
+	s.Require().ErrorIs(err, status.ErrCannotHold)
+	s.ErrorContains(err, `cannot hold it: status: its holder cannot answer it: unarmored_movement's "unarmored" on "speed"`)
+	s.ErrorContains(err, "monk_level")
+	s.Nil(out)
+
+	out, err = s.giveTo(speedSheet(classes.Monk, 2), "unarmored_movement")
+	s.Require().NoError(err)
+	_, held := status.Find(statusesOf(out.Resolved, heroID), "unarmored_movement")
+	s.True(held, "the monk holds it")
 }

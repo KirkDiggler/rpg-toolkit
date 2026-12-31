@@ -605,11 +605,11 @@ func (s *StatusFactsTestSuite) TestOtherAttackedNamesAllyAndDistance() {
 func (s *StatusFactsTestSuite) TestArmorClassFactsOfACharacterAndAMonster() {
 	cast := s.cast(s.hero(weapons.Longsword, string(armor.Shield), armor.ChainMail))
 
-	hero := statusArmorClassEvent(cast, heroID)
+	hero := sheetQuestion(cast, status.ArmorClass, heroID)
 	s.Equal(status.ArmorClass, hero.Subject)
 	s.Equal(generic.Facts{status.FacetArmored: status.Yes, status.FacetShield: status.Yes}, hero.Facts)
 
-	wolf := statusArmorClassEvent(cast, wolfID)
+	wolf := sheetQuestion(cast, status.ArmorClass, wolfID)
 	s.Equal(generic.Facts{status.FacetShield: status.No}, wolf.Facts)
 	s.absent(wolf.Facts, status.FacetArmored)
 }
