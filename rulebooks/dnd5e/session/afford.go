@@ -703,6 +703,14 @@ func (m *Manager) Afford(ctx context.Context, in *AffordInput) (*AffordOutput, e
 	if err != nil {
 		return nil, fmt.Errorf("afford: %w", err)
 	}
+	// EVERY ATTACK ROW IS DESCRIBED AS IT WILL BE ROLLED (rpg-project#2061):
+	// resolution wields each compiled Attack's definition the way the strike
+	// will, and both readers below (its effect rows and its information)
+	// read that answer. Selectors and gates are settled already; nothing
+	// here changes an offer.
+	if err := wieldAttackOffers(ctx, actor, game, offers); err != nil {
+		return nil, fmt.Errorf("afford: %w", err)
+	}
 	// EFFECT ROWS, HERE AND NOWHERE ELSE (rpg-project#520). Every gate and
 	// selector above is settled before a row exists, and no execution caller
 	// of compileOffersFor attaches them, so a row can describe an action but

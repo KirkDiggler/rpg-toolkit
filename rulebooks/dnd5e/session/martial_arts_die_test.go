@@ -24,12 +24,11 @@ import (
 // strike rolls, and it is the Martial Arts die where that is higher than the
 // weapon's own.
 //
-// The row half holds for the level-1 dagger alone. Every Attack row is
-// described from the status-blind assembled swing, so today a level-1 monk's
-// unarmed row reads "1d1 + STR" while the strike rolls a d4 off DEX, and a
-// level-5 dagger's row reads 1d4 while it rolls a d6. rpg-project#2061:
-// resolution exports one door that wields a definition the way a strike
-// will, and every row is described from it; the other row cases join then.
+// Every Attack row is described from the attack as the statuses wield it
+// (resolution's WieldAttacks, rpg-project#2061), so the row and the strike
+// read one decision. The row's to-hit and damage BONUS is not yet in that
+// answer (Archery, Rage, Dueling add at the roll), so only the die and the
+// ability are asserted.
 
 // monkWielding is the quarterstaff monk at level, holding weapon in the main
 // hand, or nothing ("") for an unarmed one.
@@ -112,14 +111,63 @@ func TestAMonksStrikeRollsTheMartialArtsDie(t *testing.T) {
 	}
 }
 
-// TestALevelOneMonksDaggerRowNamesTheDieItRolls: the Attack row's base
-// damage names the die the strike rolls, for the one case where the row
-// agrees today. The level-1 unarmed row ("1d1 + STR") and the level-5
-// dagger row ("1d4") do not: the row is described from the status-blind
-// assembled swing, not the wielded one (rpg-project#2061).
-func TestALevelOneMonksDaggerRowNamesTheDieItRolls(t *testing.T) {
-	base, rolled := rowDieAndStruckDie(t, monkWielding(t, 1, weapons.Dagger))
-	require.Equal(t, 4, rolled)
-	require.True(t, strings.HasPrefix(base, fmt.Sprintf("1d%d ", rolled)),
-		"the row names the die the strike rolls: %q", base)
+// TestAMonksRowNamesTheDieAndAbilityItsStrikeRolls: the Attack row's base
+// damage is described from the attack as the monk's statuses wield it
+// (resolution's WieldAttacks, rpg-project#2061), so it names the die the
+// strike rolls and the ability it adds: the level-1 unarmed row says 1d4 +
+// DEX (unwielded it said 1d1 + STR), the level-5 dagger 1d6.
+func TestAMonksRowNamesTheDieAndAbilityItsStrikeRolls(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		level  int
+		weapon weapons.WeaponID
+	}{
+		{"level 1, unarmed", 1, ""},
+		{"level 1, dagger", 1, weapons.Dagger},
+		{"level 5, dagger", 5, weapons.Dagger},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			base, rolled := rowDieAndStruckDie(t, monkWielding(t, tc.level, tc.weapon))
+			require.True(t, strings.HasPrefix(base, fmt.Sprintf("1d%d + DEX modifier", rolled)),
+				"the row names the die and ability the strike rolls (d%d, DEX): %q", rolled, base)
+		})
+	}
+}
+
+// TestTheMartialArtsBonusStrikeRowNamesTheMartialArtsDie: the bonus unarmed
+// strike a quarterstaff swing grants is a granted attack, assembled outside
+// the sheet's hands; its row too is described as the monk wields it: 1d4 +
+// DEX, not an unarmed strike's flat 1 off STR.
+func TestTheMartialArtsBonusStrikeRowNamesTheMartialArtsDie(t *testing.T) {
+	mgr, _, _, _ := aFight(t, quarterstaffMonk(t, "alice"), []int{1, 1})
+	main := attackDeclarationForSlot(t, affordOffHandFight(t, mgr).Declarations, session.SlotAction)
+	_, err := mgr.Attack(context.Background(), &session.AttackInput{
+		Session: "sess", Attacker: "alice", Target: "skeleton", DeclarationID: main.ID,
+	})
+	require.NoError(t, err)
+	bonus := attackDeclarationForSlot(t, affordOffHandFight(t, mgr).Declarations, session.SlotBonus)
+	require.Equal(t, "dnd5e:weapons:unarmed-strike", bonus.Attack.Ref)
+	require.NotNil(t, bonus.Information)
+	var base string
+	for _, d := range bonus.Information.Details {
+		if d.Label == "Base damage" {
+			base = d.Value
+		}
+	}
+	require.True(t, strings.HasPrefix(base, "1d4 + DEX modifier"), "the bonus strike's row: %q", base)
+}
+
+// TestARagingMonksUnarmedRowSaysRageDoesNotApply: a level-1 monk holding
+// raging (statuses are data) strikes unarmed off DEX as Martial Arts wields
+// it, and Rage's damage asks for a Strength melee attack, so her Attack
+// row's Rage row says it does not apply, because the strike uses Dexterity.
+// Read off the status-blind swing (STR) it said Rage adds +2, which the
+// strike would not roll.
+func (s *EffectRowsSuite) TestARagingMonksUnarmedRowSaysRageDoesNotApply() {
+	monk := monkWielding(s.T(), 1, "")
+	monk.Statuses = append(monk.Statuses, startedRage("alice"))
+	s.cave(monk)
+	rage := s.ragingRow(s.mainAttack(s.afford("alice")))
+	s.Equal(session.EffectDoesNotApply, rage.State, "the wielded strike is a DEX strike")
+	s.Contains(rage.Why, "Dexterity")
 }

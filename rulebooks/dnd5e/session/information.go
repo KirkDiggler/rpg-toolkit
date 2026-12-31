@@ -88,7 +88,16 @@ func attachInformation(in *attachInformationInput) error {
 		offer := &in.Offers[i]
 		switch offer.declaration.Verb {
 		case VerbAttack, VerbCast:
+			if offer.wieldRefused != nil {
+				// A REFUSED SWING SAYS WHY, in the refusal's own words, and is
+				// never described as the attack its statuses will not let it be.
+				offer.declaration.Information = &ActionInformation{Description: offer.wieldRefused.Error()}
+				continue
+			}
 			definition := offer.attack
+			if offer.wielded != nil {
+				definition = offer.wielded
+			}
 			if offer.declaration.Verb == VerbCast {
 				definition = offer.spell
 			}

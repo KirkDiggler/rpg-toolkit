@@ -256,8 +256,16 @@ func takesOf(takes status.Takes) (EffectParticipation, error) {
 // whether the offer carries rows at all: every compiled Attack does, with its
 // assembled weapon attack, as does a compiled Cast whose definition makes a
 // spell attack. Every other offer — blockers included — carries none.
+//
+// An Attack the actor's statuses wield ([wieldAttackOffers]) is asked about
+// as wielded, the profile the strike will roll; one they refuse carries no
+// rows, since the strike it describes cannot be made.
 func informedAttackOf(offer *compiledOffer) (*combatActions.AttackProfile, bool) {
 	switch {
+	case offer.wieldRefused != nil:
+		return nil, false
+	case offer.wielded != nil:
+		return offer.wielded.Attack, true
 	case offer.attack != nil:
 		return offer.attack.Attack, true
 	case offer.spell != nil && offer.spell.Cast != nil && offer.spell.Cast.Attack != nil:

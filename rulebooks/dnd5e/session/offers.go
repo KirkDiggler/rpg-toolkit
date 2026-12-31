@@ -45,6 +45,13 @@ type compiledOffer struct {
 	// attack is the complete validated action definition for VerbAttack.
 	// Non-nil for a compiled Attack, nil for Move/EndTurn and every blocker.
 	attack *combatActions.Definition
+	// wielded is attack as the actor's statuses wield it, the way the strike
+	// will ([resolution.WieldAttacks], rpg-project#2061), and wieldRefused
+	// why they refuse it, nil when wielded. Set by [wieldAttackOffers] on
+	// Afford's path alone; the rows a player reads are described from them,
+	// and execution reads attack, which the strike wields itself.
+	wielded      *combatActions.Definition
+	wieldRefused error
 	// spell is the complete validated, priced action definition for VerbCast
 	// — the cast profile with this caster's own save DC already written into
 	// its gate. Non-nil for a compiled Cast and nil for every other verb.
@@ -693,7 +700,10 @@ func finishRequestedOffers(requested map[Verb]bool, candidates ...compiledOffer)
 // blocker while execution can still select against exactly the same compiled
 // shape. A successful result always has a non-nil sheet.
 type actorSheet struct {
-	sheet  *character.Character
+	sheet *character.Character
+	// record is the stored sheet the actor was loaded from, nil when the
+	// load failed: what [resolution.WieldAttacks] reads.
+	record *character.Data
 	downed bool
 	err    error
 	// unavailable is each attack the actor's statuses refuse as they stand,
@@ -717,7 +727,7 @@ func (m *Manager) loadActorSheet(ctx context.Context, member string, game *statu
 	if err != nil || sheet == nil {
 		return actorSheet{sheet: sheet, err: err}
 	}
-	loaded := actorSheet{sheet: sheet, downed: combat.IsDown(sheet)}
+	loaded := actorSheet{sheet: sheet, record: record, downed: combat.IsDown(sheet)}
 	projected, err := projectCharacter(ctx, member, record, game)
 	switch {
 	case errors.Is(err, ErrBadAttack):
