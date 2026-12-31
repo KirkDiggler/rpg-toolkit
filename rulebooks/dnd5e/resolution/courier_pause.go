@@ -1105,3 +1105,29 @@ func (f *frozenCourier) checkChooser() error {
 	}
 	return nil
 }
+
+// RefusedStep is a held status's step its holder's sheet refused
+// ([Output.Refused]): who holds the status, the status and its link, the
+// step as the status package says it ([status.SayDo]), and the sheet's
+// refusal in its own words.
+type RefusedStep struct {
+	// Holder is who holds the status whose step was refused.
+	Holder string
+	// Status is the status's name.
+	Status string
+	// Link is the held copy's link; empty for a status held under none.
+	Link string
+	// Step is the refused step in words ([status.SayDo]).
+	Step string
+	// Why is the sheet's refusal, in its words.
+	Why string
+}
+
+// refusedSteps is every step a sheet refused in this call; a nil courier
+// refused none.
+func (c *courier) refusedSteps() []RefusedStep {
+	if c == nil {
+		return nil
+	}
+	return c.refused
+}

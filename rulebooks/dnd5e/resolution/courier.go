@@ -425,7 +425,7 @@ func (c *courier) fillSpoken(holder string, e generic.Event, spoke []spoken) (an
 func isStep(d status.Do) bool {
 	switch d := d.(type) {
 	case status.Apply, status.End, status.AskSave, status.AskRoll, status.Offer, status.MakeAttack,
-		status.DealDamage, status.Move, status.Count, status.Heal, status.Pass, status.Relocate:
+		status.DealDamage, status.Move, status.Count, status.Heal, status.Pass, status.Relocate, status.Grant:
 		return true
 	case status.Show:
 		return d.Screen != "" || d.Words != ""

@@ -204,6 +204,38 @@ with it (Sickening Radiance) needs each link's share, which is neither built
 nor ruled out (rpg-project#1999). For the same reason a thing's giving for a
 count of rounds that deepens arms no count.
 
+## A giving's link, and a status's grant (rpg-project#2013)
+
+**`take` fills the giving's link only for a status that reads it.** It
+fills `giver` and `from` when `With` leaves them out. It fills `link` only
+when both hold:
+- the game refused the giving without it;
+- the game takes it with it (`courier.linkFilled`).
+
+A status given under a link can then name that link: it gives its partner
+under the same link (`"link": "$link"`) and ends when that partner leaves
+(`LinkEnded`, `left: 0`). That is Frenzy's frenzied and its raging. Every
+giving may carry `link` (`status` `withKeys`), so the game would not refuse
+the key. That is why the fill is never tried first: a giving the game takes
+as written saves exactly the `With` it saved before.
+
+**A grant step (`status.Grant`) is carried to its holder's own sheet:**
+`GrantFromStatus` on the character or on the monster, never a ledger asserted
+to a sheet.
+- A character in a fight banks it into the turn it is in. A turn start
+  reseeds before its statuses hear it, so a grant on `turn_start` lasts the
+  turn. The cost door's same-turn refresh keeps it. The next seed empties
+  what was not spent.
+- A sheet's refusal is told, never an error, on `Output.Refused` and on a
+  rest's `Refused` (`RefusedStep`: the holder, the status, the step and the
+  sheet's words). The turn, the giving or the hearing still happens. Sheets
+  refuse in three cases:
+  - a monster (no monster attack spends a granted capacity yet);
+  - a character outside a fight, or at a rest (no turn to hold it);
+  - a holder with no sheet in the call.
+- A grant that `status.Grant.Check` refuses was written wrong past Decode
+  (`ErrBadStep`).
+
 ## Driven activations
 
 A monster's abilities are driven, not declared: whoever drives its turn decides

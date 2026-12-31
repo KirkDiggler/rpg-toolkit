@@ -403,6 +403,14 @@ type Output struct {
 	// Empty is the ordinary case.
 	Passed []PassedOffer
 
+	// Refused is every held status's step a sheet refused in this call, in
+	// order: a grant ([status.Grant]) a monster's sheet cannot bank (no
+	// monster attack spends it yet), or one heard with no turn to bank
+	// into (outside a fight). The call goes on without it: the step is the
+	// sheet's to refuse, and the turn, the giving or the hearing it was
+	// part of still happens. Empty is the ordinary case.
+	Refused []RefusedStep
+
 	// Saved is every non-concentration follow-up save rolled in this interaction,
 	// once each and in roll order. A boundary tells its own list on
 	// [BoundaryOutcome.Saved] and leaves this one empty, as it does for Ended.
@@ -678,6 +686,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Ended:                   courierEnded,
 		Acts:                    cast.courier.statusActs(),
 		Passed:                  cast.courier.passedOffers(),
+		Refused:                 cast.courier.refusedSteps(),
 		Saved:                   saved,
 		StatusRoundCountChanges: append(counts, cast.counts...),
 		NextTurnsAwaited:        nextTurns,

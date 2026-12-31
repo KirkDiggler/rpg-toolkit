@@ -104,6 +104,10 @@ type ShortRestOutput struct {
 	// effects are in [ShortRestOutput.ConcentrationBreaks], not here.
 	Ended []encounter.ActivationResult
 
+	// Refused is every held status's step a sheet refused during the rest,
+	// as [LongRestOutput.Refused]. Empty is the ordinary case.
+	Refused []RefusedStep
+
 	// DirtyCharacters and DirtyMonsters are the [ShortRestInput.Others] the
 	// rest changed, and only those: a sheet that lost an effect of an ended
 	// hold. The resting character is [ShortRestOutput.Character].
@@ -248,5 +252,6 @@ func restAnHour(
 		Result:              *result,
 		ConcentrationBreaks: breaks,
 		Ended:               append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
+		Refused:             cast.courier.refusedSteps(),
 	}, nil
 }

@@ -220,6 +220,8 @@ func (c *courier) step(ctx context.Context, s sourced, at courierEvent) ([]sourc
 		return c.dealDamageStep(ctx, s, d, at)
 	case status.Count:
 		return nil, c.count(s, d, at)
+	case status.Grant:
+		return nil, c.grant(s, d, at)
 	case status.Show, status.Pass, status.Relocate, status.Heal, status.Move:
 		if err := c.spend(s, at); err != nil {
 			return nil, err
@@ -397,7 +399,11 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	}
 	given, err := c.game.Give(&status.GiveInput{ID: step.Status, With: with})
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
+		var filled bool
+		given, filled = c.linkFilled(step, with)
+		if !filled {
+			return nil, fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
+		}
 	}
 	st := given.Status
 	st.Link = step.Link
@@ -891,4 +897,68 @@ func (c *courier) unasked(frame *courierFrame, s sourced) bool {
 		}
 	}
 	return true
+}
+
+// grant carries a grant step ([status.Grant]) to its holder's own sheet,
+// the one door a grant reaches a sheet by: [character.Character]'s
+// GrantFromStatus banks it into the turn the holder is in;
+// [monster.Monster]'s refuses it (no monster attack spends it yet). A
+// sheet's refusal is the sheet's to make and is told on [Output.Refused]
+// ([RefusedStep]), never an error: the turn, the giving or the hearing the
+// grant was one step of still happens (rpg-project#2013). A character
+// with no turn (outside a fight) refuses it the same way; one in a fight
+// off its own turn banks into its current turn, which its next seed
+// empties. A holder with no sheet in the cast is told the same way.
+//
+// Errors: [ErrStepLimit]; a grant [status.Grant.Check] refuses, a step
+// written wrong past Decode ([ErrBadStep]).
+func (c *courier) grant(s sourced, d status.Grant, at courierEvent) error {
+	if err := c.spend(s, at); err != nil {
+		return err
+	}
+	if err := d.Check(); err != nil {
+		return fmt.Errorf("%w: %s's %s grants: %w", ErrBadStep, s.Holder, s.Status, err)
+	}
+	var refused error
+	if ch, ok := c.cast.Character(s.Holder); ok {
+		refused = ch.GrantFromStatus(d)
+	} else if mon, ok := c.cast.Monster(s.Holder); ok {
+		refused = mon.GrantFromStatus(d)
+	} else {
+		refused = fmt.Errorf("%s has no sheet in this call to hold %s", s.Holder, d.Words())
+	}
+	if refused != nil {
+		c.refused = append(c.refused, RefusedStep{
+			Holder: s.Holder, Status: s.Status, Link: s.Link, Step: status.SayDo(d), Why: refused.Error(),
+		})
+	}
+	return nil
+}
+
+// linkFilled is the giving of step again, with its link filled into with
+// ([status.LinkHole]) under the key a status reads it by ($link), for a
+// giving the game refused without it: a status given under a link that
+// names that link (one that gives its partner under it, or ends when its
+// partner leaves; Frenzy's frenzied and its raging). It is tried only
+// where the giving was refused: a giving the game takes as it is keeps
+// exactly the With it saved before, so filling a link never adds a key to
+// a status that reads none ([withKeys] lets every giving carry one, so
+// the game would not refuse it). with gains the link only when the game
+// takes the giving with it. False, and with untouched, for a giving with
+// no link, one whose With already names it, or one the game still refuses.
+func (c *courier) linkFilled(step status.Apply, with map[string]any) (*status.GiveOutput, bool) {
+	if step.Link == "" {
+		return nil, false
+	}
+	if _, said := with[status.LinkHole]; said {
+		return nil, false
+	}
+	linked := maps.Clone(with)
+	linked[status.LinkHole] = step.Link
+	given, err := c.game.Give(&status.GiveInput{ID: step.Status, With: linked})
+	if err != nil {
+		return nil, false
+	}
+	with[status.LinkHole] = step.Link
+	return given, true
 }

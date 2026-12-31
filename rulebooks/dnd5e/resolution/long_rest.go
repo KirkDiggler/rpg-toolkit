@@ -79,6 +79,11 @@ type LongRestOutput struct {
 	// not here, as with [ShortRestOutput.Ended].
 	Ended []encounter.ActivationResult
 
+	// Refused is every held status's step a sheet refused during the rest
+	// ([Output.Refused]): a grant heard at a rest has no turn to bank into.
+	// Empty is the ordinary case.
+	Refused []RefusedStep
+
 	// Character is an independently owned snapshot of the attached sheet after
 	// its long rest completed.
 	Character *character.Data
@@ -181,6 +186,7 @@ func longRestOn(
 		DirtyMonsters:       dirtyMonsters(cast),
 		ConcentrationBreaks: breaks,
 		Ended:               append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
+		Refused:             cast.courier.refusedSteps(),
 	}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {
