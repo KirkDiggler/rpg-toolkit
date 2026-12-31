@@ -1025,6 +1025,9 @@ func (m *Manager) openedScope(ctx context.Context, scope *writeScope, extraMembe
 		return nil, translate(err)
 	}
 	scope.openAtLoad = status.Open
+	if scope.fighting, err = playersFighting(scope.enc); err != nil {
+		return nil, err
+	}
 	if err := m.prepareExploration(ctx, scope, extraMembers...); err != nil {
 		return nil, err
 	}
@@ -1199,6 +1202,11 @@ type writeScope struct {
 
 	enc      *encounter.Encounter
 	baseline uint64
+
+	// fighting is every player on a fight's turn clock when the scope opened,
+	// and again after each landed commit: who a commit can see step off the
+	// turn clock into a fight that goes on ([Manager.exitDepartedCombatants]).
+	fighting []encounter.MemberID
 
 	// committed is the commit cursor: the first record seq the verb's last
 	// landed commit did not hold, or 0 before any commit landed. A verb that
@@ -1677,6 +1685,17 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 		report := SaveReport{Written: append([]string(nil), scope.written...)}
 		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
 	}
+	if err := m.exitDepartedCombatants(ctx, scope); err != nil {
+		report := SaveReport{Written: append([]string(nil), scope.written...)}
+		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
+	}
+	// Who the next commit of this verb compares against, taken now and kept
+	// only once this save lands.
+	fightingAtCommit, err := playersFighting(scope.enc)
+	if err != nil {
+		report := SaveReport{Written: append([]string(nil), scope.written...)}
+		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
+	}
 
 	// Settlement, before numbering: the beat it records is this act's, so it
 	// must be numbered and delivered on this act's own fan-out rather than
@@ -1762,6 +1781,7 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 	// walk's next steps still write the walker's sheet, and those writes
 	// ride the next save rather than being refused.
 	scope.committed = next
+	scope.fighting = fightingAtCommit
 	if newest != "" {
 		scope.savedThrough = newest
 	}
@@ -1973,6 +1993,67 @@ func (m *Manager) exitDissolvedCombatants(
 	}
 
 	return nil
+}
+
+// exitDepartedCombatants clears the action economy of every player who left
+// a fight that goes on in this commit (rpg-project#2064): a member the turn
+// clock let go of — a participation transfer (dead, out of the order), a
+// stance settle that leaves them opposed to nobody, any door the encounter
+// opens to the world clock — holds no turn economy on the stored sheet, the
+// way a member of a fight that ended holds none
+// ([Manager.exitDissolvedCombatants]). Otherwise the next fight they join
+// starts from the numbers the last one left.
+//
+// THE ENCOUNTER'S OWN ANSWER IS THE EVIDENCE, read twice: who was on a turn
+// clock when the scope opened (or the last commit landed), and which of them
+// [encounter.Encounter.ClockOf] now puts on the world's. Nothing here reads a
+// beat or decides who leaves a fight; a member no longer on the roster left
+// the encounter, and its exit door is the one that settles them. Runs at
+// commit, before the save, so the cleared sheet rides the one persist; a
+// failure fails the verb, for exitDissolvedCombatants' reason.
+func (m *Manager) exitDepartedCombatants(ctx context.Context, scope *writeScope) error {
+	if len(scope.fighting) == 0 {
+		return nil
+	}
+	present := make(map[encounter.MemberID]bool)
+	for _, member := range scope.enc.RosterView().Members {
+		present[member.ID] = member.Kind == encounter.KindPlayer
+	}
+	for _, id := range scope.fighting {
+		if !present[id] {
+			continue
+		}
+		fighting, err := inFightTurnOrder(scope.enc, string(id))
+		if err != nil {
+			return fmt.Errorf("clock of %q: %w", id, translate(err))
+		}
+		if fighting {
+			continue
+		}
+		if err := m.exitCombatIfPlayer(ctx, scope, string(id)); err != nil {
+			return fmt.Errorf("exit combat for departed member %q: %w", id, err)
+		}
+	}
+	return nil
+}
+
+// playersFighting is every player on the roster that a fight's turn clock
+// holds, in roster order.
+func playersFighting(enc *encounter.Encounter) ([]encounter.MemberID, error) {
+	fighting := make([]encounter.MemberID, 0)
+	for _, member := range enc.RosterView().Members {
+		if member.Kind != encounter.KindPlayer {
+			continue
+		}
+		on, err := inFightTurnOrder(enc, string(member.ID))
+		if err != nil {
+			return nil, fmt.Errorf("clock of %q: %w", member.ID, translate(err))
+		}
+		if on {
+			fighting = append(fighting, member.ID)
+		}
+	}
+	return fighting, nil
 }
 
 // exitCombatIfPlayer clears one member's action economy. The caller has
