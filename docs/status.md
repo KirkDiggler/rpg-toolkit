@@ -154,8 +154,10 @@ creation door by one judge in the same words ("Stealth is already yours from
 Criminal; choose another"), and each creation offer leaves out what the draft
 already has (`TestEveryCreationDoorAgreesOnADuplicateInEveryOrder`). That
 offer is what every door judges by, so a draft answered from its offers
-is accepted, which is swept exhaustively in
-`TestEveryOfferAnsweredFromItselfIsAccepted`. This
+is accepted. `TestEveryOfferAnsweredFromItselfIsAccepted` sweeps that:
+a sample by default, and every draft with `-sweep.full`. An option a
+later step already picked stays offered and is named ("Choose a musical
+instrument proficiency (Bagpipes is your Bard pick)"). This
 departs from 2014 on purpose: 2014 keeps a chosen duplicate and lets ANY skill
 replace it; this build asks for another from the same question's options, so
 the reach beyond a class's list is what a player loses. Which way a world
