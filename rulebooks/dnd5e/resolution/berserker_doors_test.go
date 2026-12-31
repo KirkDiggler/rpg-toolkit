@@ -594,8 +594,8 @@ func (s *BerserkerDoorsTestSuite) TestFrenziedsEndingIsToldAsAnID() {
 
 // Door: Boundary. frenzied's turn-start grant is the holder's sheet's to
 // bank: a monster's sheet refuses it, and a character out of a fight has
-// no turn to bank it in. Each refusal is told on Output.Refused, and the
-// turn still starts.
+// no turn to bank it in. Each refusal is told on Output.Refused, named by
+// the held copy's title, and the turn still starts.
 func (s *BerserkerDoorsTestSuite) TestARefusedGrantIsToldOnRefused() {
 	held := s.frenzied().Statuses
 	var frenzy []status.Data
@@ -616,11 +616,13 @@ func (s *BerserkerDoorsTestSuite) TestARefusedGrantIsToldOnRefused() {
 	s.Require().Len(out.Refused, 1, "a monster holder")
 	s.Equal(heroID, out.Refused[0].Holder)
 	s.Equal("frenzied", out.Refused[0].Status)
+	s.Equal("Frenzied", out.Refused[0].Name, "named by the copy's title, for a reader to show")
 
 	resting := s.frenzied()
 	resting.ActionEconomy = nil
 	out = s.cross(resting, &BoundaryInput{Crossed: []encounter.Boundary{{Kind: encounter.TurnStarted, Subject: heroID, Round: 2}}})
 	s.Require().Len(out.Refused, 1, "out of a fight")
 	s.Equal("frenzied", out.Refused[0].Status)
+	s.Equal("Frenzied", out.Refused[0].Name)
 	s.Contains(out.Refused[0].Why, "has no turn")
 }

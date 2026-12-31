@@ -201,17 +201,20 @@ func (s *CourierGrantTestSuite) TestAGrantHeardAtARestIsRefusedAndTheRestGoesOn(
 	s.Require().NoError(err)
 	s.Require().Len(long.Refused, 1)
 	s.Equal("restful", long.Refused[0].Status)
+	s.Equal("Restful", long.Refused[0].Name, "named by the copy's title")
 	s.Contains(long.Refused[0].Why, "has no turn to hold")
 
 	short, err := ShortRest(s.ctx, &ShortRestInput{Character: s.member(heroID, status.Data{ID: "restful"}).Character, Game: s.game})
 	s.Require().NoError(err)
 	s.Require().Len(short.Refused, 1)
+	s.Equal("Restful", short.Refused[0].Name)
 	s.Contains(short.Refused[0].Why, "has no turn to hold")
 
 	left, err := Depart(s.ctx, &DepartInput{Character: s.member(heroID, status.Data{ID: "restful"}).Character, Game: s.game})
 	s.Require().NoError(err)
 	s.Require().Len(left.Refused, 1)
 	s.Equal("restful", left.Refused[0].Status)
+	s.Equal("Restful", left.Refused[0].Name)
 	s.Contains(left.Refused[0].Why, "has no turn to hold")
 }
 

@@ -1117,6 +1117,12 @@ type RefusedStep struct {
 	Holder string
 	// Status is the status's name.
 	Status string
+	// Name is what a player is shown for the held copy whose step was
+	// refused: THIS copy's title ([copyTitle]), as an ending names its
+	// status ([encounter.ActivationResult.Name]) and a giving its own
+	// ([ActivationEffect.Name], [ImposedEffect.Description]). It is taken
+	// from the copy as the refusal is made, never looked up again by id.
+	Name string
 	// Link is the held copy's link; empty for a status held under none.
 	Link string
 	// Step is the refused step in words ([status.SayDo]).

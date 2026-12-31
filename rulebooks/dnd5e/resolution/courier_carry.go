@@ -966,7 +966,7 @@ func (c *courier) grant(s sourced, d status.Grant, at courierEvent) error {
 	}
 	if refused != nil {
 		c.refused = append(c.refused, RefusedStep{
-			Holder: s.Holder, Status: s.Status, Link: s.Link, Step: status.SayDo(d), Why: refused.Error(),
+			Holder: s.Holder, Status: s.Status, Name: s.Title, Link: s.Link, Step: status.SayDo(d), Why: refused.Error(),
 		})
 	}
 	return nil
