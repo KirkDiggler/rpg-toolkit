@@ -97,49 +97,106 @@ func calledName(call *ast.CallExpr) string {
 }
 
 // givingsIn is whether body gives a status, and whether any giving in it
-// goes unasked. A giving is any call to a method Give with one argument,
-// whatever that argument is (a literal GiveInput, a variable, a helper's
-// result): in this module only Game.Give is called so. It is asked when its
-// result is assigned to a name and Holdable or AnyoneCanHold is called on
-// a value read from that same name (given.Status). A giving whose result is
-// dropped, or asked about through another name, is unasked.
+// goes unasked. It walks every call in body, closures and calls nested in
+// other calls' arguments included, the way resolution's landing guard
+// walks.
 //
-// What it cannot see: Game.Give called through a function value (f :=
-// g.Give), and an ask whose argument is the giving's result copied to
-// another name first (that reads as unasked: a false red, never a false
-// green).
+// A giving is any call to a method Give with one argument, whatever that
+// argument is (a literal GiveInput, a variable, a helper's result): in this
+// module only Game.Give is called so. It is asked when its result is
+// assigned straight to a name and, after it and before that name is next
+// given to, Holdable or AnyoneCanHold is called on a value read from that
+// name (given.Status) with its answer kept: an ask that is a statement of
+// its own, or assigned only to _, is no ask. Every other giving is unasked:
+// dropped, nested in another call, asked about through another name, or
+// asked about before it was given.
+//
+// What it cannot see: Game.Give called through a method or function value
+// (give := g.Give; give(in)), which is no call to a method Give.
+// An ask through the giving's result copied to another name first reads
+// as unasked: a false red.
 func givingsIn(body *ast.BlockStmt) (gives, unasked bool) {
-	asked := map[string]bool{}
-	ast.Inspect(body, func(n ast.Node) bool {
-		if call, ok := n.(*ast.CallExpr); ok {
-			if name := calledName(call); (name == "Holdable" || name == "AnyoneCanHold") && len(call.Args) > 0 {
-				if root := rootName(call.Args[0]); root != "" {
-					asked[root] = true
-				}
-			}
-		}
-		return true
-	})
+	discarded := map[*ast.CallExpr]bool{}
+	direct := map[*ast.CallExpr]string{}
 	ast.Inspect(body, func(n ast.Node) bool {
 		switch n := n.(type) {
+		case *ast.ExprStmt:
+			if call, ok := n.X.(*ast.CallExpr); ok {
+				discarded[call] = true
+			}
 		case *ast.AssignStmt:
-			for _, rhs := range n.Rhs {
-				if call, ok := rhs.(*ast.CallExpr); ok && isGiving(call) {
-					gives = true
-					if id, ok := n.Lhs[0].(*ast.Ident); !ok || !asked[id.Name] {
-						unasked = true
-					}
+			blank := true
+			for _, lhs := range n.Lhs {
+				if id, ok := lhs.(*ast.Ident); !ok || id.Name != "_" {
+					blank = false
 				}
 			}
-			return false
-		case *ast.CallExpr:
-			if isGiving(n) {
-				gives, unasked = true, true
+			for _, rhs := range n.Rhs {
+				call, ok := rhs.(*ast.CallExpr)
+				if !ok {
+					continue
+				}
+				if blank {
+					discarded[call] = true
+				}
+				if id, ok := n.Lhs[0].(*ast.Ident); ok && id.Name != "_" && len(n.Rhs) == 1 && isGiving(call) {
+					direct[call] = id.Name
+				}
 			}
 		}
 		return true
 	})
+	asks := map[string][]token.Pos{}
+	givenTo := map[string][]token.Pos{}
+	var givings []*ast.CallExpr
+	ast.Inspect(body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		if name := calledName(call); (name == "Holdable" || name == "AnyoneCanHold") && len(call.Args) > 0 && !discarded[call] {
+			if root := rootName(call.Args[0]); root != "" {
+				asks[root] = append(asks[root], call.Pos())
+			}
+		}
+		if isGiving(call) {
+			givings = append(givings, call)
+			if name, ok := direct[call]; ok {
+				givenTo[name] = append(givenTo[name], call.Pos())
+			}
+		}
+		return true
+	})
+	for _, call := range givings {
+		gives = true
+		name, ok := direct[call]
+		if !ok || !askedBetween(asks[name], call.Pos(), nextAfter(givenTo[name], call.Pos())) {
+			unasked = true
+		}
+	}
 	return gives, unasked
+}
+
+// nextAfter is the first of at after pos, or token.NoPos for none.
+func nextAfter(at []token.Pos, pos token.Pos) token.Pos {
+	next := token.NoPos
+	for _, p := range at {
+		if p > pos && (next == token.NoPos || p < next) {
+			next = p
+		}
+	}
+	return next
+}
+
+// askedBetween is whether any of asks lies after from and, when until is
+// set, before it.
+func askedBetween(asks []token.Pos, from, until token.Pos) bool {
+	for _, p := range asks {
+		if p > from && (until == token.NoPos || p < until) {
+			return true
+		}
+	}
+	return false
 }
 
 // isGiving is whether call is a method Give with one argument.
