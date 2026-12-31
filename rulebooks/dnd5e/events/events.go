@@ -320,7 +320,7 @@ type CheckModifierSource struct {
 
 // RollSource maps this modifier onto the calculation's sourced-fact type, one
 // to one: SourceRef->Ref, Name->Name, SourceType->Label, EntityID->SourceID.
-// The untrained rule already publishes Name "Untrained" with the rules ref, so
+// A rule publishes its Name with its rules ref (watching and cheating does), so
 // the word a log prints comes down from here and is never invented by a client.
 func (s CheckModifierSource) RollSource() RollSource {
 	source := RollSource{Name: s.Name, Label: s.SourceType, SourceID: s.EntityID}

@@ -12,6 +12,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
+// sampleRule is a rule ref this file's rolls carry as an imposed source: a
+// rule of no rulebook, so the tests read only that a rule's ref and name
+// travel with the roll.
+var sampleRule = &core.Ref{Module: refs.Module, Type: refs.TypeRules, ID: "sample_rule"}
+
 func intPtr(v int) *int { return &v }
 
 func testRef(ref *core.Ref) *core.Ref {
@@ -469,7 +474,7 @@ func TestRollCalculationValidDisadvantageKeep(t *testing.T) {
 	calc.Components[0].Dice.Subtotal = 7
 	calc.Components[0].Dice.Keep = &DiceKeep{
 		Rule:    KeepDisadvantage,
-		Imposed: []RollSource{keepSource("Untrained", refs.Rules.Untrained(), "hero")},
+		Imposed: []RollSource{keepSource("A sample rule", sampleRule, "hero")},
 	}
 	calc.Total = 7
 
@@ -488,7 +493,7 @@ func TestRollCalculationValidCancelledKeep(t *testing.T) {
 	calc.Components[0].Dice.Keep = &DiceKeep{
 		Rule:    KeepCancelled,
 		Granted: []RollSource{keepSource("Help", refs.Statuses.Helped(), "alice")},
-		Imposed: []RollSource{keepSource("Untrained", refs.Rules.Untrained(), "hero")},
+		Imposed: []RollSource{keepSource("A sample rule", sampleRule, "hero")},
 	}
 	calc.Total = 11
 
@@ -536,7 +541,7 @@ func TestRollCalculationRefusesAWrongKeepRecord(t *testing.T) {
 			name: "advantage with something imposed is a cancellation",
 			change: func(trace *DiceTrace) {
 				trace.Keep.Imposed = []RollSource{
-					keepSource("Untrained", refs.Rules.Untrained(), "hero"),
+					keepSource("A sample rule", sampleRule, "hero"),
 				}
 			},
 		},
@@ -545,7 +550,7 @@ func TestRollCalculationRefusesAWrongKeepRecord(t *testing.T) {
 			change: func(trace *DiceTrace) {
 				trace.Keep = &DiceKeep{
 					Rule:    KeepDisadvantage,
-					Imposed: []RollSource{keepSource("Untrained", refs.Rules.Untrained(), "hero")},
+					Imposed: []RollSource{keepSource("A sample rule", sampleRule, "hero")},
 				}
 			},
 		},
@@ -561,7 +566,7 @@ func TestRollCalculationRefusesAWrongKeepRecord(t *testing.T) {
 				trace.Keep = &DiceKeep{
 					Rule:    KeepCancelled,
 					Granted: []RollSource{keepSource("Help", refs.Statuses.Helped(), "alice")},
-					Imposed: []RollSource{keepSource("Untrained", refs.Rules.Untrained(), "hero")},
+					Imposed: []RollSource{keepSource("A sample rule", sampleRule, "hero")},
 				}
 			},
 		},
@@ -582,7 +587,7 @@ func TestRollCalculationRefusesAWrongKeepRecord(t *testing.T) {
 				trace.Keep = &DiceKeep{
 					Rule:    KeepCancelled,
 					Granted: []RollSource{keepSource("Help", refs.Statuses.Helped(), "alice")},
-					Imposed: []RollSource{keepSource("Untrained", refs.Rules.Untrained(), "hero")},
+					Imposed: []RollSource{keepSource("A sample rule", sampleRule, "hero")},
 				}
 			},
 		},
