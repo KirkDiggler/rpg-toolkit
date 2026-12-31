@@ -36,12 +36,12 @@ type EndedWordsOutput struct {
 	Words string
 }
 
-// endedWords is every reason's line: the rulebook's [reasons] and the
-// leaf's own ([leafReasons]). It is the one place an ending's reason is
-// worded; a reason with no line here fails [Game.EndedWords] and the sweep
-// that holds every reason to a line. A world status ends only with these
-// reasons (an author's ends_on words compile to them), so these lines word
-// its endings too.
+// endedWords is every reason's line: the rulebook's [reasons], the
+// host's ([hostReasons]) and the leaf's own ([leafReasons]). It is the one
+// place an ending's reason is worded; a reason with no line here fails
+// [Game.EndedWords] and the sweep that holds every reason to a line. A
+// world status ends only with these reasons (an author's ends_on words
+// compile to them), so these lines word its endings too.
 //
 // A reason one status hands on to the statuses it ends (a lasting spell's
 // [WhyAsEnded], a kept record's [keptPassesOn]) is read on its targets, so
@@ -74,6 +74,9 @@ var endedWords = map[effects.Value]string{
 	ReasonConcentrationBroken: "the concentration keeping it up ended",
 	ReasonLetGo:               "the one keeping it up let go",
 	ReasonDoused:              "it was put out with water",
+
+	ReasonClosed:    "its place was closed",
+	ReasonRestarted: "its giving was made again without it",
 
 	effects.Emptied:  "what it ran on ran out",
 	effects.ByRule:   "it ended by its own rule",

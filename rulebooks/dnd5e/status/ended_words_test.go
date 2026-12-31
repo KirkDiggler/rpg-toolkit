@@ -152,3 +152,10 @@ func (s *EndedWordsSuite) TestAGiverWithNoTitleIsRefused() {
 	s.ErrorContains(err, "title")
 	s.Nil(out)
 }
+
+// TestAHostsEndingIsWorded: a place the host closes, and a giving the host
+// remakes, end with the host's own reasons, worded here like any other.
+func (s *EndedWordsSuite) TestAHostsEndingIsWorded() {
+	s.Equal("its place was closed", s.words(&status.EndedWordsInput{Status: "blessed", Why: status.ReasonClosed}))
+	s.Equal("its giving was made again without it", s.words(&status.EndedWordsInput{Status: "blessed", Why: status.ReasonRestarted}))
+}

@@ -24,6 +24,9 @@ func TestEveryReasonAStatusCanEndWithHasWords(t *testing.T) {
 	for why := range leafReasons {
 		all[why] = true
 	}
+	for why := range hostReasons {
+		all[why] = true
+	}
 	require.NotEmpty(t, all)
 	for why := range all {
 		out, err := RulebookGame().EndedWords(&EndedWordsInput{Status: "blessed", Why: why})
@@ -38,7 +41,7 @@ func TestEveryReasonAStatusCanEndWithHasWords(t *testing.T) {
 // reason, so a renamed reason cannot leave a stale line behind.
 func TestEveryEndedWordsLineIsAReason(t *testing.T) {
 	for why := range endedWords {
-		require.True(t, reasons[why] || leafReasons[why], "line %q is no reason", why)
+		require.True(t, reasons[why] || leafReasons[why] || hostReasons[why], "line %q is no reason", why)
 	}
 }
 
@@ -49,7 +52,7 @@ func TestEveryOverrideNamesARulebookStatusAndAReason(t *testing.T) {
 	for name, lines := range endedWordsOf {
 		require.True(t, RulebookGame().Has(name), "override for %q, which the rulebook does not have", name)
 		for why, words := range lines {
-			require.True(t, reasons[why] || leafReasons[why], "override %q/%q is no reason", name, why)
+			require.True(t, reasons[why] || leafReasons[why] || hostReasons[why], "override %q/%q is no reason", name, why)
 			require.NotEmpty(t, words)
 		}
 	}
@@ -155,4 +158,17 @@ func TestAPassedOnReasonReadsTrueForWhoeverItPassesTo(t *testing.T) {
 	for why := range passed {
 		require.NotContains(t, endedWords[why], "its holder", "passed-on reason %q names a holder", why)
 	}
+}
+
+// TestAHostsReasonIsNoAuthorsWord: the reasons a host ends a status with
+// ([hostReasons]: a place closed, a giving remade) are worded, and an author
+// cannot write one: they are no ending's Why ([reasons]).
+func TestAHostsReasonIsNoAuthorsWord(t *testing.T) {
+	require.NotEmpty(t, hostReasons)
+	for why := range hostReasons {
+		require.False(t, reasons[why], "%q is an author's reason too", why)
+		require.False(t, leafReasons[why], "%q is the leaf's", why)
+	}
+	require.True(t, hostReasons[ReasonClosed])
+	require.True(t, hostReasons[ReasonRestarted])
 }
