@@ -130,14 +130,22 @@ mark, words with no effect, because what it does rides the hits of Flurry of
 Blows, and Flurry of Blows has no offer, no action, and no attack fact naming a
 flurry strike (rpg-project#2060). A ki save DC number and a "cannot take
 reactions" answer are missing too. Monk 3 also gives Deflect Missiles from the
-class row, words only until toolkit#1992. A status or feature that plays
+class row, words only until toolkit#1992. So does the Assassin
+(rpg-project#2065): a rogue is asked for a Roguish Archetype at 3, the Thief
+and the Arcane Trickster held back, and holds `assassinate` and
+`assassin_bonus_proficiencies` (`TestARogueTakesLevelThreeAsAnAssassin`), both
+marks. Assassinate waits on a "has not taken a turn in this fight" fact
+(rpg-project#2069), surprise kept through a creature's first turn
+(rpg-project#2066) and an answer that makes a hit critical (rpg-project#2067);
+the disguise and poisoner's kits wait on advancement applying a row's
+proficiencies (rpg-project#2068), so the row grants none. A status or feature that plays
 nothing says so in its words: "Not yet implemented." and then what it will do
 (Open Hand Technique, Flurry of Blows, Deflect Missiles, Blessing of the
 Trickster). `TestEveryMarkSaysWhetherItPlays` holds every effect-less status to
 that, unless a named reader plays it (`nimble_escape`), and
 `notInPlayFeatures` holds the features. Subclasses with no rows are not
-offered, so a level whose subclasses all lack them — rogue 3, wizard 2 — is
-refused.
+offered; a level whose subclasses all lack them (bard 3, druid 2, wizard 2)
+is taken without one and the sheet says the choice is not available yet.
 
 **Frenzy and `frenzied` (rpg-project#2014).** Frenzy is its own button beside
 Rage (`features/frenzy.go`), priced as Rage is, and its press is the rage and

@@ -33,8 +33,7 @@ func (s *NumbersSuite) finalize(draft *Draft) *Character {
 }
 
 // A level-three rogue saved and loaded, its third level written to the
-// record as a later Advance writes it (Advance refuses rogue 3 today: it
-// needs a subclass choice).
+// record as a later Advance writes it.
 func (s *NumbersSuite) TestALevelThreeRogueNumbersSayRogueLevelThree() {
 	char := s.finalize(newRogueDraft(s.T()))
 	data := mustToData(s.T(), char)
