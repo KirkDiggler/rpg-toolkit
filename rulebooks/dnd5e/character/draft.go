@@ -224,6 +224,10 @@ func (d *Draft) SetRace(input *SetRaceInput) error {
 		return rpgerr.Newf(rpgerr.CodeNotFound, "unknown race: %s", input.RaceID)
 	}
 
+	if err := subraceOf(input.RaceID, input.SubraceID); err != nil {
+		return err
+	}
+
 	// Clear all existing race choices before recording new ones
 	// This prevents accumulation when changing races
 	d.clearChoicesBySource(shared.SourceRace)
@@ -295,6 +299,24 @@ type raceAsks struct {
 	skills    choices.ChoiceID
 	cantrips  choices.ChoiceID
 	tools     choices.ChoiceID
+}
+
+// subraceOf refuses a subrace that is not one of race's own, in a
+// player's words (rpg-project#2038): a subrace of another race is named
+// ("Wood Elf is not a subrace of Dragonborn"), and one that is no subrace
+// at all is quoted as sent. No subrace refuses nothing. Which race a
+// subrace belongs to is the races package's [races.Race.ParentRace].
+func subraceOf(race races.Race, subrace races.Subrace) error {
+	if subrace == "" {
+		return nil
+	}
+	if !subrace.IsSubrace() {
+		return rpgerr.Newf(rpgerr.CodeInvalidArgument, "There is no subrace called %q", subrace)
+	}
+	if subrace.ParentRace() != race {
+		return rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is not a subrace of %s", subrace.Name(), race.Name())
+	}
+	return nil
 }
 
 // raceChoiceIDs is what the race and its subrace ask for, read from
@@ -835,6 +857,17 @@ func (d *Draft) ValidateChoices() error {
 	sources := []*choices.Requirements{requirements}
 	sources = append(sources, choices.RaceRequirementsFor(d.race, d.subrace)...)
 	sources = append(sources, backgroundRequirements)
+	if err := subraceOf(d.race, d.subrace); err != nil {
+		return err
+	}
+	// An answer that selects nothing is never kept (rpg-project#2038):
+	// the submissions leave it out, so no requirement would see it.
+	if empty := choices.NothingChosen(d.choices); empty != nil {
+		return rpgerr.New(rpgerr.CodeInvalidArgument, empty.Message,
+			rpgerr.WithMeta("category", string(empty.Category)),
+			rpgerr.WithMeta("source", string(empty.Source)),
+			rpgerr.WithMeta("choice_id", string(empty.ChoiceID)))
+	}
 	// An answer no requirement asks for is refused before any requirement
 	// is read: each Validate sees only its own source's requirements, so
 	// only all of them together can tell that an answer matches none
@@ -1485,7 +1518,7 @@ func (d *Draft) compileFeatures(characterID string) ([]features.Feature, error) 
 // IsRaceComplete checks if race selection and all race choices are complete:
 // the race's and the subrace's, read from choices.RaceRequirementsFor.
 func (d *Draft) IsRaceComplete() bool {
-	if d.race == "" {
+	if d.race == "" || subraceOf(d.race, d.subrace) != nil {
 		return false
 	}
 

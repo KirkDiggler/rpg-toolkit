@@ -24,70 +24,79 @@ import (
 // answered", which is what it is.
 func SubmissionsFrom(data []ChoiceData) *Submissions {
 	submissions := NewSubmissions()
-
 	for _, choice := range data {
-		switch choice.Category {
-		case shared.ChoiceSkills:
-			if len(choice.SkillSelection) > 0 {
-				values := make([]shared.SelectionID, 0, len(choice.SkillSelection))
-				values = append(values, choice.SkillSelection...)
-				submissions.Add(newSubmission(choice, values))
-			}
+		if values, answer := answerValues(choice); answer && len(values) > 0 {
+			submissions.Add(newSubmission(choice, values))
+		}
+	}
+	return submissions
+}
 
-		case shared.ChoiceEquipment:
-			if len(choice.EquipmentSelection) > 0 {
-				// A bundle is answered by naming the option taken; a category
-				// choice is answered by naming the items.
-				values := choice.EquipmentSelection
-				if choice.OptionID != "" {
-					values = []shared.SelectionID{choice.OptionID}
-				}
-				submissions.Add(newSubmission(choice, values))
-			}
+// answerValues is what a recorded choice selected, as the flat ids a
+// [Submission] carries, and whether its category is one a requirement asks
+// (an answer) at all: a name, an ability-score method or a race is a
+// choice no requirement asks, and is not an answer. The one reading of
+// [ChoiceData]'s sum type, for [SubmissionsFrom] and [NothingChosen].
+func answerValues(choice ChoiceData) ([]shared.SelectionID, bool) {
+	switch choice.Category {
+	case shared.ChoiceSkills:
+		return append([]shared.SelectionID(nil), choice.SkillSelection...), true
+	case shared.ChoiceEquipment:
+		// A bundle is answered by naming the option taken; a category
+		// choice is answered by naming the items.
+		if len(choice.EquipmentSelection) == 0 {
+			return nil, true
+		}
+		if choice.OptionID != "" {
+			return []shared.SelectionID{choice.OptionID}, true
+		}
+		return choice.EquipmentSelection, true
+	case shared.ChoiceLanguages:
+		return append([]shared.SelectionID(nil), choice.LanguageSelection...), true
+	case shared.ChoiceCantrips, shared.ChoiceSpells:
+		return append([]shared.SelectionID(nil), choice.SpellSelection...), true
+	case shared.ChoiceToolProficiency:
+		values := make([]shared.SelectionID, len(choice.ToolSelection))
+		for i, tool := range choice.ToolSelection {
+			values[i] = shared.SelectionID(tool)
+		}
+		return values, true
+	case shared.ChoiceFightingStyle:
+		if choice.FightingStyleSelection == nil {
+			return nil, true
+		}
+		return []shared.SelectionID{*choice.FightingStyleSelection}, true
+	case shared.ChoiceSubclass:
+		if choice.SubclassSelection == nil {
+			return nil, true
+		}
+		return []shared.SelectionID{*choice.SubclassSelection}, true
+	case shared.ChoiceExpertise:
+		return append([]shared.SelectionID(nil), choice.ExpertiseSelection...), true
+	default:
+		return nil, false
+	}
+}
 
-		case shared.ChoiceLanguages:
-			if len(choice.LanguageSelection) > 0 {
-				values := make([]shared.SelectionID, 0, len(choice.LanguageSelection))
-				values = append(values, choice.LanguageSelection...)
-				submissions.Add(newSubmission(choice, values))
-			}
-
-		case shared.ChoiceCantrips, shared.ChoiceSpells:
-			if len(choice.SpellSelection) > 0 {
-				values := make([]shared.SelectionID, 0, len(choice.SpellSelection))
-				values = append(values, choice.SpellSelection...)
-				submissions.Add(newSubmission(choice, values))
-			}
-
-		case shared.ChoiceToolProficiency:
-			if len(choice.ToolSelection) > 0 {
-				values := make([]shared.SelectionID, len(choice.ToolSelection))
-				for i, tool := range choice.ToolSelection {
-					values[i] = shared.SelectionID(tool)
-				}
-				submissions.Add(newSubmission(choice, values))
-			}
-
-		case shared.ChoiceFightingStyle:
-			if choice.FightingStyleSelection != nil {
-				submissions.Add(newSubmission(choice, []shared.SelectionID{*choice.FightingStyleSelection}))
-			}
-
-		case shared.ChoiceSubclass:
-			if choice.SubclassSelection != nil {
-				submissions.Add(newSubmission(choice, []shared.SelectionID{*choice.SubclassSelection}))
-			}
-
-		case shared.ChoiceExpertise:
-			if len(choice.ExpertiseSelection) > 0 {
-				values := make([]shared.SelectionID, len(choice.ExpertiseSelection))
-				copy(values, choice.ExpertiseSelection)
-				submissions.Add(newSubmission(choice, values))
+// NothingChosen is the refusal of the first recorded answer that selects
+// nothing, under whatever choice id it carries, and nil when every answer
+// selects something (rpg-project#2038). [SubmissionsFrom] leaves such an
+// answer out, so no requirement ever sees it, and without this it would be
+// kept: written into the level record as an answer that chose nothing. The
+// refusal says whose choice it is and of what: "Your race's choice of a
+// language has nothing chosen".
+func NothingChosen(data []ChoiceData) *ValidationError {
+	for _, choice := range data {
+		if values, answer := answerValues(choice); answer && len(values) == 0 {
+			return &ValidationError{
+				Source:   choice.Source,
+				Category: choice.Category,
+				ChoiceID: choice.ChoiceID,
+				Message:  sourceWords(choice.Source) + "'s choice of " + categoryWords(choice.Category) + " has nothing chosen",
 			}
 		}
 	}
-
-	return submissions
+	return nil
 }
 
 // newSubmission carries a choice's identity onto its submission unchanged, so

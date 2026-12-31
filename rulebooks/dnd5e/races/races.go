@@ -142,6 +142,24 @@ func (r Race) Name() string {
 		return "Half-Orc"
 	case Tiefling:
 		return "Tiefling"
+	case HighElf:
+		return "High Elf"
+	case WoodElf:
+		return "Wood Elf"
+	case DarkElf:
+		return "Dark Elf (Drow)"
+	case MountainDwarf:
+		return "Mountain Dwarf"
+	case HillDwarf:
+		return "Hill Dwarf"
+	case LightfootHalfling:
+		return "Lightfoot Halfling"
+	case StoutHalfling:
+		return "Stout Halfling"
+	case ForestGnome:
+		return "Forest Gnome"
+	case RockGnome:
+		return "Rock Gnome"
 	default:
 		return "Unknown"
 	}
