@@ -276,6 +276,19 @@ description's, as it refuses other slots. The words are the description's
 (`combat.GrantedWords`, "30 feet of movement"), so a payment that banked
 something else would have been reported as what it did not bank.
 
+### What changed on 2026-12-31 (rpg-project#2005)
+
+The payment is now exactly the description's price, in what it charges as
+well as what it gives. A Dash paid with the action instead of the bonus
+action, or with no ki, and an Action Surge paid with a bonus action or two
+uses, are refused before anything is paid, in words naming the part that
+differs ("charges slots map[bonus_action:1] and its payment charges slots
+map[action:1]"). The door below holds no description (`combat.Pay` charges
+the profile it is handed), so the comparison stays in the gift machine, the
+one place that holds it. The cost's own check now runs first, so a payment
+with an entry at 0 is refused as malformed ("grant of 0 for "attack" is not
+a cost") instead of in words that read as a match.
+
 ## Extension rule
 
 > Add a profile arm only when a distinct machine exists. Dispatch by profile
