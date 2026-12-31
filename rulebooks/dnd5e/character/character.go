@@ -1540,7 +1540,7 @@ func (c *Character) ToData() (*Data, error) {
 		SubclassID:          c.subclassID,
 		BackgroundID:        c.backgroundID,
 		Appearance:          customization.CloneAppearance(c.appearance),
-		Statuses:            cloneStatuses(c.statuses),
+		Statuses:            status.CloneAll(c.statuses),
 		AbilityScores:       c.abilityScores,
 		HitPoints:           c.hitPoints,
 		MaxHitPoints:        c.maxHitPoints,

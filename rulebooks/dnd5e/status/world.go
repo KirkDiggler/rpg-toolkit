@@ -387,7 +387,7 @@ var inertDetails = map[InertReason]string{
 }
 
 // inert is saved as an inert status, for why: titled by the name it was
-// shown under ([Data.Title]; its id for a save that kept none), its Detail
+// last saved under ([Data.Title]; its id for a save that kept none), its Detail
 // why's words, with no effect and no ending, so it answers nothing, hears
 // nothing and never ends of itself; its link, what it was given with, its
 // marks and what each resource had left kept as they were saved, so

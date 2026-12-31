@@ -23,10 +23,29 @@ Slice [rpg-project#2073](https://github.com/KirkDiggler/rpg-project/issues/2073)
 - **Resolution at its bump.** One fixture goes red: `TestOutAndInAgainOnTheSameTurnDealsNothing`. A hand-written place status with no title is now saved with its title, so the place reads as dirty. That is true: the saved shape gained a word, and a real place is saved once with it. The fixture should carry the title.
   - Run against #3240's tree with a replace: that is the one red.
   - Run against resolution main: the same red, plus the monk fixture that #3240 fixes.
-- **Session does not build against rulebook main.** `next_level.go:323` refers to `reqs.EquipmentCategories`, which no longer exists. That comes from `character/` work on main and predates this PR, so session's suite could not be run with a replace.
+- **Session builds after all.** The `EquipmentCategories` loop is gone at session's integration head (rpg-toolkit#3216 removed it).
 - **Mutants**, each tried and restored. All were killed:
   - the inert load ignoring the saved title;
   - a changed status not read live;
   - the title never saved;
   - the rulebook's title saved;
   - the id saved as a title.
+
+## The fix round (review 6572943252)
+
+- **The sheets dropped the title** (blocker). `character` and `monster` each copied `status.Data` field by field (`cloneStatuses`) on Load, ToData, `Statuses()` and `SetStatuses`, and neither copied `Title`. So the issue's own case, Feasted on a character, was not fixed: status's tests passed, and no test took a titled status through a sheet. Two changes:
+  - **The instance.** Both sheets now copy with `status.CloneAll`.
+  - **What permitted it.** `status.Data.Clone` is now the one copy of a saved status, and a reflect test fails when `Data` gains a field the clone does not copy. It sets every field, clones, compares field by field, and checks that nothing is shared. Resolution's `cloneStatusData` (`long_rest.go`) is the next to switch, at its bump.
+  - **Pinned red first.** `TestASavedSheetKeepsTheNameOfAStatusTheWorldDeleted` gives a character Feasted, saves it, round-trips it through JSON and loads it, then reads it with a game whose list lacks Feasted: the title is "Feasted". The inert row in `TestReadWithAGameLackingItItIsInert` now reads "Feasted" too. The monster counterpart, `TestAHeldStatusKeepsItsTitleThroughTheSheet`, covers Load, ToData and SetStatuses.
+- **Typed rulebook titles were saved** (important). The omit rule compared against the rulebook template's title, but a typed copy is titled by its type ("Poison Immunity"), so every skeleton, zombie and animated armor immunity re-saved a title. The monster clone hid this, and fixing the clone turned three `TestCatalogStatusesSuite` tests red. The rule now compares against the title the rulebook gives the copy (`rulebookTitleOf`: the template title, typed by what the copy holds).
+- **The claim, proved.**
+  - `TestNoRulebookStatusSavesATitle` gives every rulebook status, with every hole filled and the typed ones under each of the 13 damage types: 80 givings, none saving a title. A control checks that some copies really are typed.
+  - Main against head: a character and a monster holding each of the 80 givings save byte-identical sheets. The probe catches the template-title mutant ("Acid Immunity" and the rest appear).
+- **The wording** (minor). The title is the name last saved, not the name last shown: a rename followed by a deletion before the next save shows the old name. `Data.Title`'s doc, the inert load's doc and docs/status.md now say so.
+- **rpg-api stores a character as JSON** (`entities.Character{Data *character.Data}`, marshalled whole in `repositories/character/redis.go`). The title round-trips there, and no field mapping drops it.
+- **Mutants**, each tried and restored. All were killed:
+  - the clone drops `Title`;
+  - `With` is shared;
+  - `Marks` is shared;
+  - a nested hole value is shared;
+  - the omit rule compares the template title.

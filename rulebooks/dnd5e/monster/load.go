@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // conditionPolicy decides what a load does with the condition blobs a monster
@@ -92,7 +93,7 @@ func loadMonster(d *Data, policy conditionPolicy) (*Monster, error) {
 		subscriptionIDs:  make([]string, 0),
 		actions:          make([]combatActions.Definition, 0, len(d.Actions)),
 		proficiencies:    proficienciesOf(d.Proficiencies),
-		statuses:         cloneStatuses(d.Statuses),
+		statuses:         status.CloneAll(d.Statuses),
 	}
 
 	for index, definition := range d.Actions {

@@ -1242,9 +1242,13 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   caller says it is inert; a status neither in the game nor held inert, and
   a giver with no title, are refused. Nothing reads them yet: resolution copies them onto its endings
   next, and the record carries them since rpg-toolkit#3232.
-- **An inert status keeps the name it was shown under (rpg-project#2073).**
+- **An inert status keeps the name it was last saved under (rpg-project#2073).**
   A saved status keeps one word, `Data.Title`, unless that is its id or the
-  rulebook's own title for it. A status that plays is still read live; only
+  title the rulebook gives its copy (a typed one, "Fire Immunity",
+  included). A sheet copies its statuses with `status.Data.Clone`, the one
+  copy, so a character's and a monster's saves keep it. It is the name last
+  saved, not last shown: a rename followed by a deletion before the next
+  save shows the old name. A status that plays is still read live; only
   the inert load reads it. A status gone, broken or clashed is titled by it;
   a changed one, whose entry compiles, by the entry's name as it now is. A
   save from before titles were kept is titled by its id; nothing migrates.
