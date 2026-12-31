@@ -8,6 +8,7 @@ import (
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 )
 
 // Ledger is the account an action is paid out of.
@@ -84,7 +85,11 @@ type Ledger interface {
 // is what makes it usable at a reaction moment: a wizard who has already spent
 // their reaction has no Shield window to be offered, and asking must not be the
 // thing that spends it. It answers from the same check [Pay] runs, so there is
-// no state in which one says yes and the other refuses.
+// no state in which one says yes and the other refuses, but one: a price
+// still measured in speeds ([SpendProfile.GrantsInSpeeds]) is payable here
+// and refused by Pay until whoever prices the spend fills it
+// ([SpendProfile.AtSpeed]), because what a price banks never decides
+// whether it can be paid.
 //
 // A nil profile is a free action and is always payable.
 func CanPay(l Ledger, p *SpendProfile) bool {
@@ -108,12 +113,23 @@ func CanPay(l Ledger, p *SpendProfile) bool {
 // charge, in the same step. A profile which charges a slot and gives the same
 // slot is charged first (an action spent to surge needs an action to spend).
 //
+// A price that still banks capacity measured in speeds
+// ([SpendProfile.GrantsInSpeeds]) is refused, before anything moves: its
+// payer's speed was never filled in ([SpendProfile.AtSpeed]), and paying it
+// would bank nothing for something. [CanPay] still answers for it, because
+// whether a price can be paid does not depend on what it banks.
+//
 // What Pay does NOT do is decide whether the action should happen. It charges a
 // price. Whether there was a target, whether the machine can run, whether the
 // swing hits — all of that is somebody else's, and all of it happens after.
 func Pay(l Ledger, p *SpendProfile) error {
 	if err := check(l, p); err != nil {
 		return err
+	}
+	if p != nil && len(p.GrantsInSpeeds) > 0 {
+		return rpgerr.Newf(rpgerr.CodeInvalidArgument,
+			"the price banks %s, measured in a speed nobody filled: price the spend with its payer's speed (SpendProfile.AtSpeed)",
+			GrantedWords(&SpendProfile{GrantsInSpeeds: p.GrantsInSpeeds}))
 	}
 
 	if p == nil {

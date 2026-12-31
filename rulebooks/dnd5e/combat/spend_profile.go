@@ -4,6 +4,7 @@
 package combat
 
 import (
+	"maps"
 	"reflect"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
@@ -96,6 +97,18 @@ type SpendProfile struct {
 	// to the same number.
 	Grants map[CapacityType]int `json:"grants,omitempty"`
 
+	// GrantsInSpeeds is keyed capacity this action banks measured in its
+	// payer's speed, not in feet: {movement: 1} is a Dash, one of the
+	// payer's speed in movement (rpg-project#2072). The 2014 Dash's increase
+	// "equals your speed, after applying any modifiers", which is the
+	// payer's speed when it pays, so the price cannot carry the number: a
+	// monk's Unarmored Movement or an exhaustion read changes it. Whoever
+	// prices the spend fills it with the payer's speed now
+	// ([SpendProfile.AtSpeed]), and [Pay] refuses a profile that still
+	// carries it: a measure nobody filled is a Dash that banks nothing.
+	// Movement is the one capacity measured so ([SpendProfile.Validate]).
+	GrantsInSpeeds map[CapacityType]int `json:"grants_in_speeds,omitempty"`
+
 	// GrantSlots is the turn's slots this action GIVES: Action Surge gives one
 	// more action (rpg-project#1131). It ADDS to what the turn holds, for
 	// [Grants]' reason, and it lands with Grants, after every charge. A slot
@@ -171,6 +184,15 @@ func (p *SpendProfile) Validate() error {
 	}
 	if err := validateCapacities("requirement", p.Requires, false); err != nil {
 		return err
+	}
+	if err := validateCapacities("grant in speeds", p.GrantsInSpeeds, false); err != nil {
+		return err
+	}
+	for key := range p.GrantsInSpeeds {
+		if key != CapacityMovement {
+			return rpgerr.Newf(rpgerr.CodeInvalidArgument,
+				"grant in speeds keyed to %q: only movement is measured in speeds", key)
+		}
 	}
 
 	for key, amount := range p.Pools {
@@ -291,4 +313,39 @@ func isTurnSlot(slot coreCombat.ActionType) bool {
 	default:
 		return false
 	}
+}
+
+// AtSpeed is this price with its grants measured in speeds
+// ([SpendProfile.GrantsInSpeeds]) filled from its payer's speed now, feet:
+// each entry banks n times feet in [SpendProfile.Grants], added to what is
+// banked there already, and the measure is gone. A speed of 0 (exhaustion 5)
+// banks nothing and the price is still a price. It is a new profile whose
+// maps are its own; p is not changed. A nil price (a free action) answers
+// the empty profile, the same free action.
+//
+// Errors: a negative speed, which no read gives (CodeInvalidArgument).
+func (p *SpendProfile) AtSpeed(feet int) (*SpendProfile, error) {
+	if feet < 0 {
+		return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "a speed of %d feet is no speed to measure a grant in", feet)
+	}
+	if p == nil {
+		return &SpendProfile{}, nil // a free action, measured, is a free action
+	}
+	out := *p
+	out.Slots = maps.Clone(p.Slots)
+	out.Capacity = maps.Clone(p.Capacity)
+	out.Grants = maps.Clone(p.Grants)
+	out.GrantSlots = maps.Clone(p.GrantSlots)
+	out.Pools = maps.Clone(p.Pools)
+	out.Requires = maps.Clone(p.Requires)
+	out.GrantsInSpeeds = nil
+	for key, n := range p.GrantsInSpeeds {
+		if banked := n * feet; banked > 0 {
+			if out.Grants == nil {
+				out.Grants = map[CapacityType]int{}
+			}
+			out.Grants[key] += banked
+		}
+	}
+	return &out, nil
 }

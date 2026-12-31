@@ -39,6 +39,14 @@ const (
 	WeaponSling         Weapon = "slings"
 	WeaponSpear         Weapon = "spears"
 
+	// Simple weapons a race grants (the Dwarf's combat training)
+	WeaponHandaxe     Weapon = "handaxes"
+	WeaponLightHammer Weapon = "light-hammers"
+
+	// Martial weapons a race grants (the Dwarf's combat training)
+	WeaponBattleaxe Weapon = "battleaxes"
+	WeaponWarhammer Weapon = "warhammers"
+
 	// Martial weapons that appear in class grants
 	WeaponHandCrossbow Weapon = "hand-crossbows"
 	WeaponLongbow      Weapon = "longbows"
