@@ -8,11 +8,9 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
@@ -28,21 +26,15 @@ type SubclassModifications struct {
 	// These are OPTIONS added because of proficiency grants
 	AdditionalEquipmentOptions map[ChoiceID][]EquipmentOption // Keyed by requirement ID (e.g., ClericWeapons)
 
-	// Automatic grants (not choices)
-	GrantedProficiencies GrantedProficiencies // Weapons, armor, tools
-	GrantedSpells        []SpellGrant         // Domain spells by level
-	GrantedCantrips      []string             // Light Domain gets Light cantrip
+	// Automatic grants (not choices). A proficiency, feature or status a
+	// subclass gives outright is its row's ([classes.GetSubclassGrants]),
+	// never a modification: one source the offer, the sheet and the judge
+	// all read (rpg-project#2083).
+	GrantedSpells   []SpellGrant // Domain spells by level
+	GrantedCantrips []string     // Light Domain gets Light cantrip
 
 	// Special modifications
 	ModifyFunction func(*Requirements) // For complex modifications that don't fit the pattern
-}
-
-// GrantedProficiencies represents automatic proficiency grants from a subclass
-type GrantedProficiencies struct {
-	Weapons []shared.EquipmentCategory // Weapon categories
-	Armor   []shared.EquipmentCategory // Armor categories
-	Tools   []tools.ToolID             // Tool proficiencies
-	Skills  []skills.Skill             // Skill proficiencies (e.g., Scout Rogue)
 }
 
 // SpellGrant represents spells automatically granted at a specific level
@@ -134,9 +126,6 @@ func cloneEquipmentOptions(options []EquipmentOption) []EquipmentOption {
 var subclassModifications = map[classes.Subclass]*SubclassModifications{
 	// Cleric Domains
 	classes.LifeDomain: {
-		GrantedProficiencies: GrantedProficiencies{
-			Armor: []shared.EquipmentCategory{armor.CategoryHeavy},
-		},
 		AdditionalEquipmentOptions: map[ChoiceID][]EquipmentOption{
 			ClericArmor: {
 				{
@@ -179,9 +168,6 @@ var subclassModifications = map[classes.Subclass]*SubclassModifications{
 			ID: ClericNatureSkill, Count: 1,
 			Options: []skills.Skill{skills.AnimalHandling, skills.Nature, skills.Survival},
 			Label:   "Choose 1 Nature Domain skill",
-		},
-		GrantedProficiencies: GrantedProficiencies{
-			Armor: []shared.EquipmentCategory{armor.CategoryHeavy},
 		},
 		GrantedSpells: []SpellGrant{
 			{Level: 1, Spells: []spells.Spell{spells.AnimalFriendship, spells.SpeakWithAnimals}},
@@ -250,11 +236,6 @@ var subclassModifications = map[classes.Subclass]*SubclassModifications{
 
 	// Death Domain (DMG)
 	classes.DeathDomain: {
-		GrantedProficiencies: GrantedProficiencies{
-			// The proficiency the sheet would hold is "martial", as for the
-			// War and Tempest domains (rpg-project#2081).
-			Weapons: []shared.EquipmentCategory{shared.EquipmentCategory(proficiencies.WeaponMartial)},
-		},
 		GrantedSpells: []SpellGrant{
 			{Level: 1, Spells: []spells.Spell{spells.FalseLife, spells.RayOfSickness}},
 			{Level: 3, Spells: []spells.Spell{spells.BlindnessDeafness, spells.RayOfEnfeeblement}},
@@ -272,14 +253,6 @@ func createMartialDomainModifications(domainName string, domainSpells []SpellGra
 	domainLabel := strings.ToLower(domainName)
 
 	return &SubclassModifications{
-		GrantedProficiencies: GrantedProficiencies{
-			// The proficiency the sheet holds is "martial", every martial
-			// weapon; "martial-melee" and "martial-ranged" are the
-			// picker's categories, not a proficiency (the offer says
-			// what the sheet holds, rpg-project#2081).
-			Weapons: []shared.EquipmentCategory{shared.EquipmentCategory(proficiencies.WeaponMartial)},
-			Armor:   []shared.EquipmentCategory{armor.CategoryHeavy},
-		},
 		AdditionalEquipmentOptions: map[ChoiceID][]EquipmentOption{
 			ClericWeapons: {
 				{

@@ -1186,19 +1186,6 @@ func (d *Draft) compileProficiencies(
 	weaponProfs = append(weaponProfs, rows.weapons...)
 	toolProfs = append(toolProfs, rows.tools...)
 
-	// Apply level-1 heavy-armor grants from cleric domains. Domain proficiencies are additive to the cleric base proficiencies.
-	if d.class == classes.Cleric && (d.subclass == classes.LifeDomain || d.subclass == classes.TempestDomain || d.subclass == classes.WarDomain || d.subclass == classes.NatureDomain) {
-		for _, category := range choices.GetSubclassModifications(d.subclass).GrantedProficiencies.Armor {
-			armorProfs = append(armorProfs, proficiencies.Armor(category))
-		}
-	}
-
-	// War grants all martial weapons. The runtime proficiency is "martial",
-	// not the picker categories "martial-melee" and "martial-ranged".
-	if d.class == classes.Cleric && (d.subclass == classes.WarDomain || d.subclass == classes.TempestDomain) {
-		weaponProfs = append(weaponProfs, proficiencies.WeaponMartial)
-	}
-
 	// Collect from race grants
 	if d.race != "" {
 		if grant := races.GetGrants(d.race); grant != nil {
@@ -1471,19 +1458,13 @@ func materializeEquipmentOption(option *choices.EquipmentOption, picks []shared.
 	return items, nil
 }
 
-// compileFeatures returns the character's class features using the unified grant system.
-// Features are created from FeatureRef grants defined in classes/grant.go.
+// compileFeatures returns the character's features at creation: those its
+// class's and its subclass's level-1 rows give ([Draft.levelOneGrants]), in
+// that order, each created from its row's FeatureRef.
 func (d *Draft) compileFeatures(characterID string) ([]features.Feature, error) {
 	featureList := make([]features.Feature, 0)
 
-	// Get grants for the class at level 1 (character creation)
-	grants := classes.GetGrantsForLevel(d.class, 1)
-	if grants == nil {
-		return featureList, nil
-	}
-
-	// Create features from each grant's FeatureRefs
-	for _, grant := range grants {
+	for _, grant := range d.levelOneGrants() {
 		for _, featureRef := range grant.Features {
 			output, err := features.CreateFromRef(&features.CreateFromRefInput{
 				Ref:         featureRef.Ref,
@@ -1495,26 +1476,6 @@ func (d *Draft) compileFeatures(characterID string) ([]features.Feature, error) 
 			}
 			featureList = append(featureList, output.Feature)
 		}
-	}
-
-	if d.class == classes.Cleric && d.subclass == classes.TempestDomain {
-		output, err := features.CreateFromRef(&features.CreateFromRefInput{Ref: refs.Features.WrathOfTheStorm().String(), CharacterID: characterID})
-		if err != nil {
-			return nil, rpgerr.Wrap(err, "failed to create Wrath of the Storm")
-		}
-		featureList = append(featureList, output.Feature)
-	}
-
-	if d.class == classes.Cleric && d.subclass == classes.TrickeryDomain {
-		featureList = append(featureList, &features.BlessingOfTheTrickster{})
-	}
-
-	if d.class == classes.Cleric && d.subclass == classes.LightDomain {
-		output, err := features.CreateFromRef(&features.CreateFromRefInput{Ref: refs.Features.WardingFlare().String(), CharacterID: characterID})
-		if err != nil {
-			return nil, rpgerr.Wrap(err, "failed to create Warding Flare")
-		}
-		featureList = append(featureList, output.Feature)
 	}
 
 	return featureList, nil

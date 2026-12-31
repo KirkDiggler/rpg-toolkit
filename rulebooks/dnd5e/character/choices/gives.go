@@ -72,8 +72,8 @@ type GivesInput struct {
 
 // Gives is what in is said to give, part by part, in the order a player
 // reads it: each row's features, statuses, spells and proficiencies, then
-// what the modifications give at the level (spells and cantrips, armour,
-// weapons, tools, skills) and the choices they add. A pool is not a part:
+// what the modifications give at the level (spells and cantrips) and the
+// choices they add. A pool is not a part:
 // it is what a feature or status spends, and it has no title yet
 // (rpg-project#2079).
 //
@@ -129,7 +129,7 @@ func SubclassGives(sub classes.Subclass, classLevel int) []Given {
 }
 
 // modificationGives is what mods give at level: the domain spells granted
-// at that level and, at creation (level 1), the rest of what they give
+// at that level and, at creation (level 1), the cantrips they give
 // outright, then the choices they add, each said by its label.
 func modificationGives(mods *SubclassModifications, level int) []Given {
 	if mods == nil {
@@ -149,18 +149,6 @@ func modificationGives(mods *SubclassModifications, level int) []Given {
 	}
 	for _, cantrip := range mods.GrantedCantrips {
 		out = append(out, givenSpell(cantrip))
-	}
-	for _, armor := range mods.GrantedProficiencies.Armor {
-		out = append(out, givenArmor(string(armor)))
-	}
-	for _, weapon := range mods.GrantedProficiencies.Weapons {
-		out = append(out, givenWeapon(string(weapon)))
-	}
-	for _, tool := range mods.GrantedProficiencies.Tools {
-		out = append(out, givenTool(string(tool)))
-	}
-	for _, skill := range mods.GrantedProficiencies.Skills {
-		out = append(out, Given{Kind: GivenProficiency, Ref: string(skill), Title: skillTitle(skill), Plays: true})
 	}
 	for _, req := range mods.AdditionalCantrips {
 		out = append(out, givenChoice(string(req.ID), req.Label))

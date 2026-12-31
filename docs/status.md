@@ -184,9 +184,11 @@ sheet says the choice is not available yet; bard 3 would be too, but is
 refused first for its 2nd-level spell (this build has none). An offered subclass
 says what it gives and which parts do not play, before the pick
 (`SubclassRequirement.Gives`, derived from the same rows the level gives;
-`Character.SubclassGives` reads it for the held subclass, rpg-project#2081);
-three cleric domains' code-given parts are not in it yet (rpg-project#2083),
-nor are 2014 features with no row (rpg-project#2084).
+`Character.SubclassGives` reads it for the held subclass, rpg-project#2081).
+A cleric domain's reaction, Blessing of the Trickster, heavy armour and
+martial weapons are its level-1 row's, the one source the offer, the sheet
+and the judge read (rpg-project#2083); 2014 features with no row are not in
+it yet (rpg-project#2084).
 
 **The gate says why a price cannot be paid, without paying (rpg-project#2082).**
 `combat.Shortfall` is the gate's one check: the first entry a price cannot pay,

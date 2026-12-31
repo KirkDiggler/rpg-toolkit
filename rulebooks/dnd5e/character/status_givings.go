@@ -47,8 +47,12 @@ func giveStatuses(givings []classes.StatusRef) ([]status.Data, error) {
 }
 
 // givenFrom is giving recording that it came from from ([status.FromHole]),
+// or from what the giving names when it names one ([classes.StatusRef.From]),
 // its With copied so the grant table is never written to.
 func givenFrom(giving classes.StatusRef, from *core.Ref) classes.StatusRef {
+	if giving.From != nil {
+		from = giving.From
+	}
 	with := maps.Clone(giving.With)
 	if with == nil {
 		with = map[string]any{}
@@ -218,9 +222,9 @@ func StatusesAtLevel(in *StatusesAtLevelInput) (*StatusesAtLevelOutput, error) {
 
 // bornHolding is what a new character holds at level 1: its class's level-1
 // grant statuses, the status of its chosen fighting style when its class asks
-// for the style at level 1 ([fightingStyleGiving]), its domain's
-// reaction (given with nothing: its uses are the sheet's pool, which the
-// domain's row brings), its subclass's level 1 row statuses, the senses its
+// for the style at level 1 ([fightingStyleGiving]), its subclass's level 1
+// row statuses (a domain's reaction among them, given with nothing: its uses
+// are the sheet's pool, which the same row brings), the senses its
 // race lists, and what every combatant holds. Each records what
 // it came from ([status.FromHole]): a grant's and a fighting style's, the
 // class (a style has no ref of its own; the class is what offers it); a
@@ -243,23 +247,9 @@ func bornHolding(in *StatusesAtLevelInput) ([]status.Data, error) {
 		givings = append(givings, giving)
 	}
 
-	if in.Class == classes.Cleric {
-		switch in.Subclass {
-		case classes.LightDomain:
-			givings = append(givings, givenFrom(classes.StatusRef{
-				ID: refs.Features.WardingFlare().ID,
-			}, refs.Features.WardingFlare()))
-		case classes.TempestDomain:
-			// No save DC: Wrath reads its holder's own from the event.
-			givings = append(givings, givenFrom(classes.StatusRef{
-				ID: refs.Features.WrathOfTheStorm().ID,
-			}, refs.Features.WrathOfTheStorm()))
-		}
-	}
-
 	// A level 1 subclass row's statuses, recorded from the subclass (the
-	// Draconic Bloodline's draconic_resilience). The cleric domains' level 1
-	// rows carry pools only; their reactions are given above.
+	// Draconic Bloodline's draconic_resilience) or from the feature the row
+	// names ([classes.StatusRef.From]: a domain's reaction).
 	sub := subclassRef(in.Subclass)
 	for _, grant := range classes.GetSubclassGrantsGainedAtLevel(in.Subclass, 1) {
 		for _, giving := range grant.Statuses {

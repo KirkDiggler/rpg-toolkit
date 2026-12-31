@@ -19,7 +19,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
@@ -45,47 +44,10 @@ func (s *OfferGivesSuite) SetupTest() {
 	s.answered = map[classes.Subclass][]string{}
 }
 
-// givenByCode is what a subclass gives that its rows do not say: the parts
-// the creation path gives in code (bornHolding's cleric switch and the
-// draft's domain features). The offer cannot derive them, so this list is
-// what the sweep allows beyond the offer, and it may only shrink: the next
-// step moves each into its subclass's row (rpg-project#2083), an entry
-// left here after its part moved fails the sweep, and one added fails
-// TestGivenByCodeOnlyShrinks.
-//
-// Not on it: the domains' heavy armour and martial weapons, given by a
-// switch in draft.go's compileProficiencies. The offer says them from the
-// modifications, and the sweep holds the sheet to it, so the offer is true;
-// the switch is a second hand that gives the same thing (rpg-project#2083).
-var givenByCode = map[classes.Subclass][]string{
-	classes.LightDomain:    {"status warding_flare", "feature " + refs.Features.WardingFlare().String()},
-	classes.TempestDomain:  {"status wrath_of_the_storm", "feature " + refs.Features.WrathOfTheStorm().String()},
-	classes.TrickeryDomain: {"feature " + refs.Features.BlessingOfTheTrickster().String()},
-}
-
-// givenByCodeCeiling is every part givenByCode may name: the list may lose
-// any of them and gain none.
-var givenByCodeCeiling = []string{
-	"status warding_flare", "feature " + refs.Features.WardingFlare().String(),
-	"status wrath_of_the_storm", "feature " + refs.Features.WrathOfTheStorm().String(),
-	"feature " + refs.Features.BlessingOfTheTrickster().String(),
-}
-
-// The list of code-given parts only shrinks: an entry not on the ceiling
-// fails, so a new subclass cannot be given in code and pass the sweep by a
-// line added here.
-func (s *OfferGivesSuite) TestGivenByCodeOnlyShrinks() {
-	for sub, parts := range givenByCode {
-		for _, part := range parts {
-			s.Contains(givenByCodeCeiling, part, "%s gives %q in code: move it into its row, never onto this list", sub, part)
-		}
-	}
-}
-
 // Every subclass every class offers, taken: the statuses, features and
 // armour, weapon and tool proficiencies the level puts on the sheet are
-// exactly the offer's parts of those kinds, plus what givenByCode names;
-// each spell the offer names is held.
+// exactly the offer's parts of those kinds, nothing given beside them in
+// code (rpg-project#2083); each spell the offer names is held.
 func (s *OfferGivesSuite) TestEveryOfferSaysWhatTheLevelGives() {
 	swept := 0
 	for class, data := range classes.ClassData {
@@ -97,7 +59,7 @@ func (s *OfferGivesSuite) TestEveryOfferSaysWhatTheLevelGives() {
 			swept++
 			before, after := s.takeAsSubclass(class, sub, data.SubclassLevel)
 			got := gainedParts(before, after, data.SubclassLevel)
-			want := append(offeredParts(req.Gives[sub]), givenByCode[sub]...)
+			want := offeredParts(req.Gives[sub])
 			sort.Strings(want)
 			s.Equal(want, got, "%s %d %s: what the offer says is what the level gives", class, data.SubclassLevel, sub)
 			for _, g := range req.Gives[sub] {
@@ -205,8 +167,9 @@ func (s *OfferGivesSuite) TestTheSheetSaysWhatTheOfferSaid() {
 	s.Nil(s.levelOne(classes.Fighter, "").SubclassGives(), "a sheet with no subclass says nothing")
 }
 
-// A War cleric at 3 says what each level gave, once: the domain's armour,
-// weapons and first spells at 1, and its spells for 3 when 3 was taken.
+// A War cleric at 3 says what each level gave, once: the domain's armour
+// and weapons (its row) and first spells at 1, and its spells for 3 when 3
+// was taken.
 func (s *OfferGivesSuite) TestTheSheetSaysEachLevelsPartsOnce() {
 	char := s.levelOne(classes.Cleric, classes.WarDomain)
 	char.experience = ExperienceThresholdForLevel(3)
@@ -222,7 +185,7 @@ func (s *OfferGivesSuite) TestTheSheetSaysEachLevelsPartsOnce() {
 		refs = append(refs, g.Ref)
 	}
 	s.Equal([]string{
-		"divine-favor", "shield-of-faith", "heavy", "martial",
+		"heavy", "martial", "divine-favor", "shield-of-faith",
 		"magic-weapon", "spiritual-weapon",
 	}, refs)
 }
