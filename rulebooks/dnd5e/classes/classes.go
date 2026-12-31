@@ -276,9 +276,13 @@ var subclassDescriptions = map[Subclass]string{
 	Assassin:        "Focuses on the grim art of death",
 	ArcaneTrickster: "Enhances cunning with magic",
 	// Sorcerer
-	DraconicBloodline: "Magic inherited from draconic ancestry",
-	WildMagic:         "Power from the raw chaos of wild magic",
-	DivineSoul:        "Divine magic from a connection to the divine",
+	// Dragon Ancestor is not built (it asks for a dragon type): said here in
+	// the player's words, rpg-project#2004.
+	DraconicBloodline: "Magic inherited from draconic ancestry. Draconic Resilience: your hit point maximum " +
+		"rises by 1 for each sorcerer level, and while you wear no armor your armor class is 13 + your " +
+		"Dexterity modifier. Choosing your dragon ancestor is not available yet.",
+	WildMagic:  "Power from the raw chaos of wild magic",
+	DivineSoul: "Divine magic from a connection to the divine",
 	// Warlock
 	Archfey:     "Formed a pact with a lord or lady of the fey",
 	Fiend:       "Made a pact with a fiend from the lower planes",

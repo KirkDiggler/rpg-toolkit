@@ -4,7 +4,7 @@ Issue [rpg-toolkit#3147](https://github.com/KirkDiggler/rpg-toolkit/issues/3147)
 
 ## Shipped
 
-- `Validate` and `ValidateCharacterCreation` refuse two submissions that carry one choice id, for every category. The refusal names the id and comes before any requirement is read. See [rpg-toolkit#3157](https://github.com/KirkDiggler/rpg-toolkit/pull/3157).
+- `Validate` and `ValidateCharacterCreation` refuse two submissions that carry one choice id, for every category. (`ValidateCharacterCreation` and `validatePerSource` were later deleted as uncalled, in [rpg-toolkit#3192](https://github.com/KirkDiggler/rpg-toolkit/pull/3192); `Validate` holds the refusal, and creation reaches it through `Draft.ValidateChoices`.) The refusal names the id and comes before any requirement is read. See [rpg-toolkit#3157](https://github.com/KirkDiggler/rpg-toolkit/pull/3157).
 - A table test covers nine categories in both orders, with the same answer twice and with an unoffered answer first and second. An `Advance` test covers the fighter's level 3 archetype. See [rpg-toolkit#3157](https://github.com/KirkDiggler/rpg-toolkit/pull/3157).
 
 ## Decided
@@ -12,7 +12,7 @@ Issue [rpg-toolkit#3147](https://github.com/KirkDiggler/rpg-toolkit/issues/3147)
 - The duplicate is keyed on the choice id alone, not on source and id, as the lead's brief on #3147 asks. See [lead comment on #3147](https://github.com/KirkDiggler/rpg-toolkit/issues/3147).
 - A submission with no choice id is never counted. Race choices can carry none (a high elf's cantrip, a non-half-elf's skills), and two such submissions are two answers to nothing. See [rpg-toolkit#3157](https://github.com/KirkDiggler/rpg-toolkit/pull/3157).
 - When a duplicate is found, only the duplicate refusals are returned and no requirement is read. Which of the two answers a requirement would read is exactly what cannot be known. See [rpg-toolkit#3157](https://github.com/KirkDiggler/rpg-toolkit/pull/3157).
-- `validatePerSource` checks the pool once, so creation reports a duplicate once, not once per source. `Draft.ValidateChoices` calls `Validate` per source and would repeat it, but a draft never holds a duplicate. See [rpg-toolkit#3157](https://github.com/KirkDiggler/rpg-toolkit/pull/3157).
+- `validatePerSource` (deleted since, in [rpg-toolkit#3192](https://github.com/KirkDiggler/rpg-toolkit/pull/3192)) checked the pool once, so it reported a duplicate once, not once per source. `Draft.ValidateChoices` calls `Validate` per source and would repeat it, but a draft never holds a duplicate. See [rpg-toolkit#3157](https://github.com/KirkDiggler/rpg-toolkit/pull/3157).
 
 ## Found
 

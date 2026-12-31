@@ -119,10 +119,11 @@ type StatusesAtLevelInput struct {
 	Class classes.Class
 	// Level is its level in Class, 1 through 20.
 	Level int
-	// Subclass is its subclass, or empty. A cleric's domain changes what it
-	// is born holding; any other subclass gives what its rows
-	// ([classes.GetSubclassGrants]) give at each level from 2 up, a
-	// Champion's improved_critical at 3.
+	// Subclass is its subclass, or empty. It gives what its rows
+	// ([classes.GetSubclassGrants]) give at each level, from level 1 (a
+	// Draconic sorcerer's draconic_resilience) to a Champion's
+	// improved_critical at 3; a cleric's domain also gives its reaction at
+	// creation.
 	Subclass classes.Subclass
 	// FightingStyle is its chosen fighting style, or nil. It is given at the
 	// class level whose requirement row asks for a style: a fighter's 1, a
@@ -150,7 +151,8 @@ type StatusesAtLevelOutput struct {
 // scores holds at in.Level, made the way the rules make it: what creation
 // gives at level 1 (its class's level-1 grant statuses, the chosen fighting
 // style's status when the class asks for its style at level 1, a Light or
-// Tempest cleric's reaction, and what every combatant holds,
+// Tempest cleric's reaction, its subclass's level 1 row statuses (a Draconic
+// sorcerer's draconic_resilience), and what every combatant holds,
 // [status.FreeReactions]), then what each level from 2 up gives
 // ([Character.Advance]'s statuses: its class's grants, then the chosen
 // fighting style's status at the level the class's requirements ask for it,
@@ -218,11 +220,11 @@ func StatusesAtLevel(in *StatusesAtLevelInput) (*StatusesAtLevelOutput, error) {
 // grant statuses, the status of its chosen fighting style when its class asks
 // for the style at level 1 ([fightingStyleGiving]), its domain's
 // reaction (given with nothing: its uses are the sheet's pool, which the
-// domain's row brings), the senses its race lists, and what every
-// combatant holds. Each records what
+// domain's row brings), its subclass's level 1 row statuses, the senses its
+// race lists, and what every combatant holds. Each records what
 // it came from ([status.FromHole]): a grant's and a fighting style's, the
 // class (a style has no ref of its own; the class is what offers it); a
-// domain's reaction, its feature. The free reactions record nothing: no
+// domain's reaction, its feature; a subclass row's, the subclass. The free reactions record nothing: no
 // thing gives them, every combatant holds them.
 func bornHolding(in *StatusesAtLevelInput) ([]status.Data, error) {
 	givings := make([]classes.StatusRef, 0)
@@ -252,6 +254,16 @@ func bornHolding(in *StatusesAtLevelInput) ([]status.Data, error) {
 			givings = append(givings, givenFrom(classes.StatusRef{
 				ID: refs.Features.WrathOfTheStorm().ID,
 			}, refs.Features.WrathOfTheStorm()))
+		}
+	}
+
+	// A level 1 subclass row's statuses, recorded from the subclass (the
+	// Draconic Bloodline's draconic_resilience). The cleric domains' level 1
+	// rows carry pools only; their reactions are given above.
+	sub := subclassRef(in.Subclass)
+	for _, grant := range classes.GetSubclassGrantsGainedAtLevel(in.Subclass, 1) {
+		for _, giving := range grant.Statuses {
+			givings = append(givings, givenFrom(giving, sub))
 		}
 	}
 

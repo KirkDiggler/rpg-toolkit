@@ -92,7 +92,8 @@ func answerWrathHit(t *testing.T, daze bool) (*statusScene, map[string]string) {
 	})
 	require.NoError(t, err)
 	alice.Features = append(alice.Features, raw)
-	alice.Statuses = append(alice.Statuses, withSaveDC(domainReaction(t, classes.TempestDomain, 10), 11)...)
+	alice.Statuses = append(alice.Statuses, withSaveDC(domainReaction(t, classes.TempestDomain), 11)...)
+	withDomainPool(t, alice, classes.TempestDomain)
 	s := newTurnsEndScene(t, session.Pass{}, alice, fighter("bob", 40), fighter("carol", 40))
 	if daze {
 		s.say("bob", "guard-1", "daze-me")

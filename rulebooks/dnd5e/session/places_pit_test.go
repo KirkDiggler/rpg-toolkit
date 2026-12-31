@@ -11,9 +11,11 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -219,7 +221,13 @@ func (s *BurningPitSuite) TestATurnStartInAFightBurnsAndOffersNoReaction() {
 	s.launch(pitUnderTheSeats, true)
 	alice := s.scene.chars.byID["alice"]
 	alice.Statuses = append(alice.Statuses, status.Data{ID: "wrath_of_the_storm",
-		Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}})
+		With: map[string]any{"save_dc": 13}})
+	// Her one use is the sheet's pool the status's offers cost
+	// (rpg-project#1964); the status holds no count.
+	if alice.Resources == nil {
+		alice.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{}
+	}
+	alice.Resources[resources.WrathOfTheStorm] = character.RecoverableResourceData{Current: 1, Maximum: 1}
 	s.Equal(startingHP, s.hp("alice"), "standing in it from launch is no step in")
 
 	out := s.step("bob", -5, 12) // out of the pit, into the guards' sight
@@ -227,9 +235,9 @@ func (s *BurningPitSuite) TestATurnStartInAFightBurnsAndOffersNoReaction() {
 	s.Equal("alice", out.Formed.Order[0], "alice's turn is first")
 	s.Equal(startingHP-2, s.hp("alice"), "her turn's start burns her: a failed save (1), 1 + 1")
 	s.Equal(startingHP, s.hp("bob"), "bob stepped out before any turn began")
-	wrath, ok := status.Find(s.sheet("alice").Statuses, "wrath_of_the_storm")
+	_, ok := status.Find(s.sheet("alice").Statuses, "wrath_of_the_storm")
 	s.Require().True(ok)
-	s.Equal(1, wrath.Have["uses"], "the fire offers no reaction and spends no use")
+	s.Equal(1, s.sheet("alice").Resources[resources.WrathOfTheStorm].Current, "the fire offers no reaction and spends no use")
 }
 
 // Catches a lever's open_area or a line's close_area that misses the
