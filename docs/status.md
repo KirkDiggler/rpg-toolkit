@@ -56,7 +56,11 @@ not re-pin to this rulebook without rpg-project#1986 in the same PR.
 Cunning Action's Dash shares the same base-speed gap: a rogue banks her
 base speed, not her speed after modifiers. Hide, the rule's third
 Cunning Action option, is not built: a description cannot carry a check
-yet (the described check, rpg-project#2001).
+yet (the described check, rpg-project#2001). Encounter can already record
+one: `RecordActivationInput.Check` tells a `checked` beat to the audience
+the caller states (the checker alone, or the table), telling a watcher's
+verdict only to a checker who holds it live (rpg-project#2028). Nothing sends one yet:
+resolution's outcome and session's mapping are rpg-project#2025 and #2029.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. It pins rulebooks/dnd5e v0.337.4 with resolution
@@ -734,6 +738,7 @@ See "Paused / on hold" below.
 
 ## Recently landed (last 30 days, highlights)
 
+- **One judge of a category pick, and the creation review's smaller findings (rpg-project#2046).** The top-level category requirement (`choices.EquipmentCategoryRequirement`, `Requirements.EquipmentCategories`) is deleted: no content produced one, and a bundle option's `CategoryChoices` says the same thing. `choices.BundlePicksRefusal` judges a bundle's picks (the count, then each category choice through `CategoryPickRefusal`) for an answer as set and a bundle as saved, so a saved bundle reads "Club is not offered" instead of its ids. Expertise in a skill the character lacks reads "Expertise needs a skill you are proficient in: Intimidation is not one", still at finalize. A half-elf's open skill pick is held to the skill catalogue (`There is no skill called ""`). An empty answer nothing asks reads as unasked. Session's next dnd5e bump drops its loop over `EquipmentCategories` (`session/next_level.go`).
 - **The sheet says what its own worn gear imposes on a check (rpg-project#2043).** `Character.CheckImposed(checks.Check)` names the worn armour as a disadvantage source when its own `StealthDisadvantage` is set and the check is Stealth; `Monster.CheckImposed` answers nothing (a stat block's gear is inside its numbers). `Character.SkillChecks()` gives each skill its modifier, training and imposed sources, the provider answer for a skill row. Resolution's half is one append on the check door and the gate (`checkSheet` gains the method); until it lands, plate still rolls Stealth plainly. Named, not built: armour worn without proficiency (it will answer on the same `checks.Check`); `skill` as a status when-word.
 - **Creation refuses a subrace of another race and an answer with nothing chosen (rpg-project#2038).** `SetRace` and creation refuse a subrace whose `ParentRace` is not the race ("Wood Elf is not a subrace of Dragonborn"). `choices.NothingChosen` refuses an answer that selects nothing, at creation and at a level ("Your race's choice of a language has nothing chosen"), so none is written into the level record. `races.Race.Name` names the nine subraces. The class-answer refusals through `SetClass` (an unknown equipment choice or option, the wrong number of bundle picks, a subclass choice not declared or answered twice) speak player words, and a category pick is judged in one place, `choices.CategoryPickRefusal`. Known: the race data has no Dark Elf entry under the Elf.
 - **A versatile weapon with the other hand empty rolls its versatile die by default (rpg-project#2023).** The attack assembly decides the grip from the character package's one reading of the other hand (`character.otherHand`): a versatile weapon beside an empty hand (no weapon, no shield, nothing held) is wielded in two hands, so a longsword rolls 1d10; anything there keeps it in one hand at 1d8. This is the default, not the rule: the rules give the grip to the wielder, and the default costs a Dueling fighter with a versatile weapon and no shield their +2 (1d8 + 2 became 1d10). The wielder's choice is rpg-project#2041, not built. `AssembleAttackInput.TwoHanded`, a flag no caller set, is gone. The sheet's main-hand damage reads the pools the attack rolls, so the two cannot disagree. Great Weapon Fighting (hands: two) applies to a versatile weapon in two hands. Resolution's `statusOtherHand` still reads the other slot itself (on rpg-project#2041). Integration sprint, at the re-pin of this module: resolution fails 3 tests (the Shillelagh precondition; `other_hand: empty` left out under a two-handed grip; a longsword's d8 now 10) and session 20 (seven healing scenes whose setup blow is a longsword; the attack story; the conceal fight; the warhammer facts; nine react-window tests; one offer-window test). Gap: rpg-project#2036 (a monk weapon never takes the higher Martial Arts die).
@@ -1105,7 +1110,10 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   field at decode, all the way down. `Describe` states the test as a fact
   (`BaseFacts.Test`), and `EffectTest.Words` reads it as a player does.
   `EffectProfile.Parts` lists an effect's parts so a runner can refuse one it
-  does not read, but resolution's effect machine does not ask yet, and would
+  does not read, and inside the gate `CheckAgainst.Arm` names its one arm
+  and `CheckOfs` the closed list of `Of` words, so a runner switches on both
+  with a refusing default (rpg-project#2049). A passive score is a DC: meeting
+  it beats it. But resolution's effect machine does not ask yet, and would
   land a tested effect unchecked. So
   `features.TestNoDescriptionTheRulebookHandsOutWaitsOnATestYet` refuses a
   test on every option, described definition and status given, until
@@ -1114,7 +1122,7 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   armour's Stealth disadvantage needs `skill`), and a status step that asks a
   check.
 - **The rulebook says who handles each status do, and whether a status
-  reads its link; resolution does not ask yet.** `status.RoleOf(d)` answers
+  reads its link; resolution asks it.** `status.RoleOf(d)` answers
   `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or
   heard the event reads it). It fails on a do of no kind. `status.Kinds()`
   lists every kind with its roles, and a kind cannot be added to the table
@@ -1124,13 +1132,13 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   `what`, `screen` or `words`; one with both is refused at decode
   (`Show.Check`). `become` has no reader anywhere and no status writes it
   (its deletion is rpg-project#2045). `Game.ReadsLink(id)` answers from
-  the text's holes whether a status reads `$link`. Resolution's `isStep` is
-  still its own hand list, which files `grant` and a `what`-only `show` as
-  answers. Its link fills are still trials that always answer yes, because a
-  giving may carry `link` whether or not the text reads it. rpg-toolkit#3205
-  moves both onto these answers.
+  the text's holes whether a status reads `$link`. Resolution's courier files
+  dos by `RoleOf` and keeps no list of kinds. It refuses a `what`-only `show`
+  (`ErrStepNotHere`), because nothing in resolution draws a scene yet. Its
+  link fills ask `ReadsLink`, so a status that reads no link saves no `link`
+  key.
 
-- **A held status grants turn capacity, but nothing carries the grant yet.**
+- **A held status grants turn capacity, carried to its holder's sheet.**
   The `grant` step (`status.Grant`, kind `"grant"`) names capacities from
   package `capacity` and a count; Decode refuses an unknown capacity, a count
   below one, and a grant of the turn's own capacities (movement, the object
@@ -1144,8 +1152,8 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   unspent. The
   bonus melee attack (`capacity.BonusMeleeAttack`) is priced at one bonus action
   and one banked (`CostOfBonusMeleeAttack`), assembled from the main hand
-  (`AssembleBonusMeleeAttack`). Until rpg-project#2013, resolution's courier
-  does not carry a grant step: a status that grants does nothing in play. The
+  (`AssembleBonusMeleeAttack`). Resolution's courier carries a grant step to
+  `GrantFromStatus` and tells a sheet's refusal on `Refused`. The
   three bonus-action attack capacities (off-hand, Martial Arts, bonus melee) are
   three keys, each spent on its own assembly; a table keyed by capacity (price,
   static check, assembly) is rpg-project#2017 G7, and Polearm Master's bonus

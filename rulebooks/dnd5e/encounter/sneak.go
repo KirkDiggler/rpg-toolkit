@@ -482,6 +482,19 @@ func (e *Encounter) holdsLive(observer, subject MemberID) (bool, error) {
 	return false, nil
 }
 
+// nameIfHeld is the law "a beat never names a creature its reader cannot
+// see" ([BeatSnuck], [BeatChecked]), as one function: named when viewer holds
+// it live on sight now ([Encounter.holdsLive]), the empty id otherwise. Every
+// beat that names a creature to one viewer asks here, so the law has one
+// place.
+func (e *Encounter) nameIfHeld(viewer, named MemberID) (MemberID, error) {
+	live, err := e.holdsLive(viewer, named)
+	if err != nil || !live {
+		return "", err
+	}
+	return named, nil
+}
+
 // inWatchZone is THE WATCH ZONE (design R9, R14), asked one cell at a time:
 // does this watcher's zone hold this cell in the pass's geometry? A zone is
 // every floor cell the watcher's sight reaches from where it stands, by the
@@ -809,12 +822,12 @@ func (e *Encounter) tellSnuck(rolls []snuckRoll, at uint64) error {
 		if r.verdict.Dimmed != nil {
 			body["dimmed"] = r.verdict.Dimmed
 		}
-		live, err := e.holdsLive(r.mover, r.watcher)
+		named, err := e.nameIfHeld(r.mover, r.watcher)
 		if err != nil {
 			return err
 		}
-		if live {
-			body["watcher"] = r.watcher
+		if named != "" {
+			body["watcher"] = named
 		}
 		payload, err := json.Marshal(body)
 		if err != nil {

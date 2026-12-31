@@ -270,3 +270,77 @@ func (s *CheckGateSuite) TestEveryFieldOfAnEffectIsAPart() {
 		s.Equal([]actions.EffectPart{actions.EffectPart(key)}, profile.Parts(), "field %s", field.Name)
 	}
 }
+
+// Door: CheckAgainst.Arm. A gate names the one arm it holds: Hide's is the
+// passive score, Medicine's the DC. A runner switches on this answer and
+// refuses an arm it does not know (rpg-project#2049).
+func (s *CheckGateSuite) TestAGateNamesItsArm() {
+	arm, err := s.hide().Effect.Test.Check.Against.Arm()
+	s.Require().NoError(err)
+	s.Equal(actions.CheckArmPassive, arm)
+
+	arm, err = s.medicine().Effect.Test.Check.Against.Arm()
+	s.Require().NoError(err)
+	s.Equal(actions.CheckArmDC, arm)
+}
+
+// Door: CheckAgainst.Arm. Against nothing, or against two things, is no one
+// arm: refused, never read as a DC.
+func (s *CheckGateSuite) TestAGateWithNoneOrTwoArmsNamesNone() {
+	_, err := actions.CheckAgainst{}.Arm()
+	s.EqualError(err, "it is against nothing; name a DC or a passive score")
+
+	_, err = actions.CheckAgainst{DC: 12, Passive: s.watchers().Against.Passive}.Arm()
+	s.EqualError(err, "it is against both a DC and a passive score; name one")
+}
+
+// Door: CheckAgainst.Arm, over the type itself. Every field of CheckAgainst
+// is an arm, named by its JSON key: a field added to the type without an arm
+// fails here, so no runner reads an arm it was never told of as another.
+func (s *CheckGateSuite) TestEveryFieldOfCheckAgainstIsAnArm() {
+	kind := reflect.TypeOf(actions.CheckAgainst{})
+	var arms []actions.CheckArm
+	for i := 0; i < kind.NumField(); i++ {
+		field := kind.Field(i)
+		var against actions.CheckAgainst
+		setField(reflect.ValueOf(&against).Elem().Field(i))
+
+		arm, err := against.Arm()
+		s.Require().NoError(err, "field %s", field.Name)
+		key := strings.Split(field.Tag.Get("json"), ",")[0]
+		s.Equal(actions.CheckArm(key), arm, "field %s", field.Name)
+		arms = append(arms, arm)
+	}
+	s.Equal([]actions.CheckArm{actions.CheckArmDC, actions.CheckArmPassive}, arms,
+		"the closed list of arms: a new one changes this line")
+}
+
+// setField sets a field of CheckAgainst to a value that holds its arm: a
+// number of 1, or a new pointer.
+func setField(value reflect.Value) {
+	switch value.Kind() {
+	case reflect.Int:
+		value.SetInt(1)
+	case reflect.Pointer:
+		value.Set(reflect.New(value.Type().Elem()))
+	default:
+		panic("CheckAgainst field of kind " + value.Kind().String() + ": teach setField and Arm")
+	}
+}
+
+// Door: CheckOfs. The words that name whose passive score a gate meets are
+// a closed list the rulebook owns: each validates and reads in player words,
+// and a new word changes this list. A runner switches on Of and refuses a
+// word it does not know (rpg-project#2049).
+func (s *CheckGateSuite) TestTheOfWordsAreAClosedList() {
+	s.Equal([]actions.CheckOf{actions.CheckOfWatchers}, actions.CheckOfs(),
+		"the closed list of Of words: a new one changes this line")
+	for _, of := range actions.CheckOfs() {
+		gate := s.watchers()
+		gate.Against.Passive.Of = of
+		definition := s.hide()
+		definition.Effect.Test.Check = gate
+		s.NoError(definition.Validate(), "of %q", of)
+		s.False(strings.HasSuffix(gate.Words(), "of "), "of %q has player words: %q", of, gate.Words())
+	}
+}

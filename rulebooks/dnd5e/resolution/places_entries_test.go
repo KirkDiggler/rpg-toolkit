@@ -255,6 +255,11 @@ func (s *PlacesTestSuite) TestAPlacesCountedStatusLapsesThroughTheBoundary() {
 	cast, err := s.run(machine, dice.NewRoller(), s.placesWorld(outside), nil, s.party(nil, nil, nil)...)
 	s.Require().NoError(err)
 	s.Equal(map[string]string{"burning_floor": "fog-1"}, placeHolds(cast, "fog-1"))
+	reads, err := s.game.ReadsLink("burning_floor")
+	s.Require().NoError(err)
+	s.Require().True(reads, "precondition: the floor gives scorched under its link")
+	s.Equal("fog-1", placeStatus(cast, "fog-1", "burning_floor").With[status.LinkHole],
+		"the floor reads its link, so the cast's is filled (rpg-project#2040)")
 	var counted []StatusRoundCountChange
 	for _, c := range cast.StatusRoundCountChanges {
 		if c.Member == "fog-1" {

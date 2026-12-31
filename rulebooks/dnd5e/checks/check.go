@@ -10,9 +10,11 @@ import (
 
 // Check is the whole of what a check is made with, as a sheet is asked
 // what its own gear imposes on it: the ability, and the skill when the
-// check is a skill's (empty for a plain ability check). Both are carried
-// so a rule on the ability alone (armour worn without proficiency: a
-// Strength or Dexterity check) can answer from the same question.
+// check is a skill's (empty for a plain ability check). Where the gear
+// speaks to a skill, the skill decides: a Stealth check made with another
+// ability is still a Stealth check. Both are carried so the question can
+// carry an ability-only case (armour worn without proficiency) when a
+// slice decides whether that is the gear's fact or a rule.
 type Check struct {
 	Ability abilities.Ability
 	Skill   skills.Skill

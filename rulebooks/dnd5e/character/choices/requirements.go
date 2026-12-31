@@ -35,9 +35,6 @@ type Requirements struct {
 	// Equipment choices
 	Equipment []*EquipmentRequirement `json:"equipment,omitempty"`
 
-	// Equipment category choices (e.g., "choose 2 martial weapons")
-	EquipmentCategories []*EquipmentCategoryRequirement `json:"equipment_categories,omitempty"`
-
 	// Proficiency choices
 	Languages []*LanguageRequirement `json:"languages,omitempty"` // Changed to array for multiple language choices
 	Tools     *ToolRequirement       `json:"tools,omitempty"`
@@ -123,15 +120,6 @@ type EquipmentCategoryChoice struct {
 	Categories []shared.EquipmentCategory `json:"categories"`        // Categories to choose from
 	Label      string                     `json:"label"`             // e.g., "Choose a martial weapon"
 	Options    []EquipmentItem            `json:"options,omitempty"` // Concrete, validator-eligible choices
-}
-
-// EquipmentCategoryRequirement defines equipment choices from categories (e.g., "choose 2 martial weapons")
-type EquipmentCategoryRequirement struct {
-	ID         ChoiceID                   `json:"id"`         // Unique identifier
-	Choose     int                        `json:"choose"`     // How many to choose
-	Type       shared.EquipmentType       `json:"type"`       // Equipment type (weapon, armor, etc.)
-	Categories []shared.EquipmentCategory `json:"categories"` // Categories to choose from
-	Label      string                     `json:"label"`      // e.g., "Choose 2 martial weapons"
 }
 
 // LanguageRequirement defines language choice requirements

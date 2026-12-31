@@ -357,7 +357,10 @@ func (s *StatusFactsTestSuite) TestAMonsterAttacker() {
 // blow is the hero's longsword landing on the wolf for 6 slashing and a 1d4
 // fire rider that came up 3.
 func (s *StatusFactsTestSuite) blow(critical bool) (*statusDamageInput, *character.Character) {
-	hero := s.hero(weapons.Longsword, "", "")
+	// A morningstar is one-handed and not versatile, so with the other hand
+	// empty it is still held in one hand (a versatile weapon with the other
+	// hand empty is wielded in both).
+	hero := s.hero(weapons.Morningstar, "", "")
 	attack := s.mainHandAttack(hero)
 	six, three := 6, 3
 	return &statusDamageInput{
@@ -708,7 +711,7 @@ func (s *StatusFactsTestSuite) TestWieldAsksTheWeaponsFacts() {
 // The attacker declares the attack before the target hears it: the same
 // facts under declares_attack, and a weapon attack names its die's faces.
 func (s *StatusFactsTestSuite) TestDeclaresAttackIsTheAttackBeforeItProceeds() {
-	hero := s.hero(weapons.Longsword, "", "")
+	hero := s.hero(weapons.Morningstar, "", "")
 	attack := s.mainHandAttack(hero)
 	in := &statusAttackInput{Frame: frame(heroID, wolfID, attack, duel()...), Attack: attack, Cast: s.cast(hero)}
 
@@ -720,7 +723,7 @@ func (s *StatusFactsTestSuite) TestDeclaresAttackIsTheAttackBeforeItProceeds() {
 	s.Equal(status.DeclaresAttack, declared.Subject)
 	s.Equal(proceeds.Facts, declared.Facts)
 	s.Equal(proceeds.Numbers, declared.Numbers)
-	s.Equal(8, declared.Numbers[status.NumberWeaponDie], "a longsword's d8")
+	s.Equal(8, declared.Numbers[status.NumberWeaponDie], "a morningstar's d8")
 
 	attacked, err := statusAttackedEvent(in)
 	s.Require().NoError(err)

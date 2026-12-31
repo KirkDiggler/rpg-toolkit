@@ -30,7 +30,12 @@ import (
 //	         exhaustion: Frenzy's shape, a status whose ending deepens
 //	         what another source gave
 //	keepsake what they give
-const toldSite = `"parting": {"again": "replace", "ends": [{"on": ["turn_end"], "why": "expired"}],
+//	handing  ends at its holder's turn end; gives token
+//	token    again ignore: a second giving is recorded, not held twice
+const toldSite = `"handing": {"again": "replace", "ends": [{"on": ["turn_end"], "why": "expired"}],
+    "effects": [{"on": ["ends"], "do": [{"kind": "apply", "status": "token", "to": "holder"}]}]},
+  "token": {"title": "Token", "again": "ignore"},
+  "parting": {"again": "replace", "ends": [{"on": ["turn_end"], "why": "expired"}],
     "effects": [{"on": ["ends"], "do": [{"kind": "apply", "status": "keepsake", "to": "holder"}]}]},
   "wearing": {"again": "replace", "ends": [{"on": ["turn_end"], "why": "expired"}],
     "effects": [{"on": ["ends"], "do": [{"kind": "apply", "status": "exhaustion", "to": "holder"}]}]},
@@ -106,6 +111,20 @@ func (s *ToldGivingsTestSuite) TestABoundaryTellsAStatusAStepGave() {
 	s.Equal("Keepsake", told.Description)
 	s.Equal(status.Address{Holder: heroID, Status: "keepsake", Link: ""}, told.Address)
 	s.Nil(told.Deepened)
+	s.Equal(status.OriginOfRef(status.RefOf("parting")), told.From, "its cause is the ending status")
+	s.Equal("p-1", told.FromLink, "under the held copy's link")
+}
+
+// Door: Boundary. A giving onto token, already held and given again
+// (again ignore), is told once with its own cause: the ending status and
+// its link. Catches: an ignored giving recorded without its cause.
+func (s *ToldGivingsTestSuite) TestABoundaryTellsAnIgnoredGivingWithItsCause() {
+	boundary := s.turnEnd(status.Data{ID: "handing", Link: "h-1"}, status.Data{ID: "token", Link: "t-1"})
+
+	told := givenOf(boundary.Given, heroID, "token")
+	s.Require().NotNil(told, "the token its ending gave is told")
+	s.Equal(status.OriginOfRef(status.RefOf("handing")), told.From, "its cause is the ending status")
+	s.Equal("h-1", told.FromLink, "under the held copy's link")
 }
 
 // Door: Boundary. The same giving onto exhaustion already held at 2 is
@@ -129,7 +148,10 @@ func (s *ToldGivingsTestSuite) TestALongRestTellsAStatusAStepGave() {
 		Character: s.scenes.member(heroID, status.Data{ID: "resting", Link: "r-1"}).Character, Game: s.scenes.game,
 	})
 	s.Require().NoError(err)
-	s.NotNil(givenOf(long.Given, heroID, "keepsake"), "the long rest tells the keepsake")
+	told := givenOf(long.Given, heroID, "keepsake")
+	s.Require().NotNil(told, "the long rest tells the keepsake")
+	s.Equal(status.OriginOfRef(status.RefOf("resting")), told.From, "its cause is the ending status")
+	s.Equal("r-1", told.FromLink, "under the held copy's link")
 }
 
 // Door: ShortRest. The same on a short rest.

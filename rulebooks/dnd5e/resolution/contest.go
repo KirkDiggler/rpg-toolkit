@@ -239,7 +239,8 @@ type ImposedEffect struct {
 	// FromLink is the link of the held copy whose step made this giving:
 	// with From, the address (holder aside) of the status that gave it,
 	// so a giving an ending made pairs with that ending on Ended (its
-	// Address's StatusRef and Link). Empty when a door gave it.
+	// Address's StatusRef and Link). Empty when a door gave it, and when
+	// the status whose step gave it is held under no link.
 	FromLink string
 
 	// Name is the display name of the condition that came off, and Reason is
