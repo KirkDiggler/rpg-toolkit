@@ -86,6 +86,16 @@ func (s *AttackAbilityTestSuite) TestActivate_ConsumesAction() {
 	s.Assert().Equal(0, s.actionEconomy.ActionsRemaining)
 }
 
+// Taking the Attack action through the ability banks its record, as
+// [character.CostOfAttack] does: what "when you take the Attack action"
+// features read.
+func (s *AttackAbilityTestSuite) TestActivate_BanksTheAttackActionsRecord() {
+	err := s.attack.Activate(s.ctx, s.owner, combatabilities.CombatAbilityInput{ActionEconomy: s.actionEconomy})
+
+	s.Require().NoError(err)
+	s.Equal(1, s.actionEconomy.CapacityLeft(combat.CapacityAttackActionTaken))
+}
+
 func (s *AttackAbilityTestSuite) TestActivate_SetsAttacksRemaining_NoExtraAttack() {
 	// Arrange - normal character with no Extra Attack
 	s.Require().Equal(0, s.actionEconomy.AttacksRemaining)
