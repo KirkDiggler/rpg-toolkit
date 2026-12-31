@@ -781,9 +781,7 @@ func statusWeaponFacts(facts generic.Facts, action contributions.ActionFacts, at
 		return
 	}
 	facts[status.FacetUnarmed] = status.No
-	monk := weapon.ID == weapons.Shortsword || (weapon.Category == weapons.CategorySimpleMelee &&
-		!weapon.HasProperty(weapons.PropertyHeavy) && !weapon.HasProperty(weapons.PropertyTwoHanded))
-	facts[status.FacetMonkWeapon] = pick(monk, status.Yes, status.No)
+	facts[status.FacetMonkWeapon] = pick(weapons.IsMonkWeapon(weapon.ID), status.Yes, status.No)
 }
 
 // statusBesideTarget reads, from frame's pairs, whether another enemy of the
