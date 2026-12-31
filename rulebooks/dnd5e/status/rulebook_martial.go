@@ -433,8 +433,8 @@ var martialSneakAttack = Status{
 // sense, unarmored defense, improved critical, martial arts and sneak
 // attack (the inventory's order, with danger sense, which the inventory
 // does not list, after reckless attack), then the Way of the Open Hand's
-// open hand technique, then the Assassin's assassinate and bonus
-// proficiencies. Each is a fresh copy of its Go value's top level;
+// open hand technique, then the Assassin's assassinate (its Bonus
+// Proficiencies are the row's two kits, not a status). Each is a fresh copy of its Go value's top level;
 // the slices and maps inside are shared and must not be changed.
 func martialStatuses() []Status {
 	return []Status{

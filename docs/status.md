@@ -174,16 +174,20 @@ turn ("Flurry of Blows comes right after you take the Attack action this
 turn"), read from the Attack action's own record: `CostOfAttack` banks one
 `capacity.AttackActionTaken` with every Attack action (so does the Attack
 ability, and the character's bridge carries it both ways), a spend profile
-that costs it does not validate, the turn's end empties it, and a price's
+that costs it does not validate, a status that grants it does not decode
+("is a record, never a grant"), the turn's end empties it, and a price's
 words do not say it (`capacity.IsRecord`). It is a record of this turn only:
 Sneak Attack's once per turn and "has not taken a turn in this fight"
 (rpg-project#2069) outlive the holder's turn and need another home.
 A monk with darts, in armour or with a shield, who banks no Martial Arts bonus
 attack, may flurry. A third strike is refused "no flurry strike left": every
-capacity shortfall at the gate is said from the capacity's own nouns. With
+capacity and slot shortfall at the gate is said from its own nouns ("no bonus
+action left", "2 actions needed, 1 left"); a pool's is still said by its key
+until a pool carries a title (rpg-project#2079). With
 Flurry taken off the list for the test only (`internal/notinplay`, whose
-`Unlist` panics outside a test binary: being internal does not keep the
-rulebook's other packages out), a monk's
+`Unlist` panics outside a test binary, and which no non-test file but the
+not-in-play list imports, `TestOnlyTheListImportsThisPackageOutsideTests`:
+being internal does not keep the rulebook's other packages out), a monk's
 whole turn plays at levels 2 and 3 (`TestAMonksWholeFlurryTurn`), so the flip
 is proven before it is made. The strikes are the
 capacity table's flurry strike entry: one flurry strike and no slot
