@@ -493,6 +493,9 @@ func clearStatusRoundCounts(enc *encounter.Encounter, scope *writeScope, out *re
 	return nil
 }
 
+// landStatusRoundCounts receives starts from prepareStatusRoundStarts for the
+// same changes, after clears were removed. Each positive-round change therefore
+// has an entry; starts may be nil only when there are no positive-round changes.
 func (m *Manager) landStatusRoundCounts(
 	ctx context.Context, enc *encounter.Encounter, scope *writeScope, changes []resolution.StatusRoundCountChange, starts *pendingStatusRoundStarts,
 ) error {

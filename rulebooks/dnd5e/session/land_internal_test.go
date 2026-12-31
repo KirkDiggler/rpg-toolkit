@@ -222,6 +222,21 @@ func (s *LandSuite) TestNestedClearDoesNotExcuseAMissingApplicationAtCreation() 
 	s.Empty(s.scope.enc.ToData().Lapses)
 }
 
+func (s *LandSuite) TestMissingApplicationAtCreationIsNotRepairedByNestedLanding() {
+	ctx := context.Background()
+	const application = "created-later"
+	out := &resolution.Output{StatusRoundCountChanges: []resolution.StatusRoundCountChange{{Member: "fighter", ApplicationID: application, CountName: "lasting", Rounds: 10}}}
+	_, err := s.mgr.land(ctx, s.scope, out, &landing{Live: s.scope.enc, Record: func(enc *encounter.Encounter, _ concentration) error {
+		sheet, loadErr := s.mgr.sheetsFor(s.scope).load(ctx, "holder", "fighter")
+		s.Require().NoError(loadErr)
+		sheet.Statuses = append(sheet.Statuses, status.Data{ID: status.SpellLastingID, Link: application})
+		_, nestedErr := s.mgr.land(ctx, s.scope, &resolution.Output{DirtyCharacters: []*character.Data{sheet}}, &landing{Live: enc})
+		return nestedErr
+	}})
+	s.Require().ErrorContains(err, `status round count for "fighter", application "created-later": no site status record at that application address`)
+	s.Empty(s.scope.enc.ToData().Lapses)
+}
+
 func (s *LandSuite) TestNestedMismatchedClearDoesNotCancelStart() {
 	for _, tc := range []struct{ name, member, application, count string }{
 		{"member", "goblin", "cast:lasting", "lasting"},
@@ -246,6 +261,54 @@ func (s *LandSuite) TestNestedMismatchedClearDoesNotCancelStart() {
 			s.Empty(s.scope.enc.ToData().Lapses)
 		})
 	}
+}
+
+// Three active landings keep their own pending starts. A grandchild's clear
+// reaches the outer start without cancelling the middle landing's start.
+func (s *LandSuite) TestGrandchildClearCancelsGrandparentStart() {
+	ctx := context.Background()
+	sheet, err := s.mgr.sheetsFor(s.scope).load(ctx, "holder", "fighter")
+	s.Require().NoError(err)
+	sheet.Statuses = append(sheet.Statuses, status.Data{ID: status.SpellLastingID, Link: "outer"}, status.Data{ID: status.SpellLastingID, Link: "middle"})
+	start := func(link string) resolution.StatusRoundCountChange {
+		return resolution.StatusRoundCountChange{Member: "fighter", ApplicationID: link, CountName: "lasting", Rounds: 10}
+	}
+	_, err = s.mgr.land(ctx, s.scope, &resolution.Output{DirtyCharacters: []*character.Data{sheet}, StatusRoundCountChanges: []resolution.StatusRoundCountChange{start("outer")}}, &landing{Live: s.scope.enc, Record: func(enc *encounter.Encounter, _ concentration) error {
+		_, nestedErr := s.mgr.land(ctx, s.scope, &resolution.Output{StatusRoundCountChanges: []resolution.StatusRoundCountChange{start("middle")}}, &landing{Live: enc, Record: func(enc *encounter.Encounter, _ concentration) error {
+			remaining, loadErr := s.mgr.sheetsFor(s.scope).load(ctx, "holder", "fighter")
+			s.Require().NoError(loadErr)
+			remaining.Statuses = append(remaining.Statuses[:len(remaining.Statuses)-2], status.Data{ID: status.SpellLastingID, Link: "middle"})
+			_, clearErr := s.mgr.land(ctx, s.scope, &resolution.Output{DirtyCharacters: []*character.Data{remaining}, StatusRoundCountChanges: []resolution.StatusRoundCountChange{{Member: "fighter", ApplicationID: "outer", CountName: "lasting", Cleared: true}}}, &landing{Live: enc})
+			return clearErr
+		}})
+		return nestedErr
+	}})
+	s.Require().NoError(err)
+	lapses := s.scope.enc.ToData().Lapses
+	s.Require().Len(lapses, 1)
+	s.Equal("middle", lapses[0].Application)
+	s.Nil(s.scope.statusRoundStarts, "completed landings restore the scope")
+}
+
+// Coffee both halves the existing round and starts the after-given count.
+// A one-round duration lapses synchronously while applying the scale.
+func (s *LandSuite) TestScaleLapseClearsLaterStart() {
+	ctx := context.Background()
+	drunk := json.RawMessage(`{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"rounds_halve_when_given":"coffee"},{"ends_after_given":{"status":"coffee","rounds":4}}],"again":"refused"}`)
+	s.mgr.worldStatuses = fixedWorldStatuses{"sess": {"drunk": drunk}}
+	s.scope.forgetGame()
+	grant := encounter.GrantedStatus{Member: "fighter", Grant: encounter.StatusGrant{ID: "drunk", Until: &encounter.StatusUntil{Rounds: 1}}, From: encounter.StatusOrigin{Kind: encounter.StatusOriginMember, ID: "fighter"}}
+	s.Require().NoError(s.mgr.giveStatuses(ctx, s.scope, "fighter", []encounter.GrantedStatus{grant}))
+	lapses := s.scope.enc.ToData().Lapses
+	s.Require().Len(lapses, 1)
+	application := lapses[0].Application
+	out := &resolution.Output{StatusRoundCountChanges: []resolution.StatusRoundCountChange{
+		{Member: "fighter", ApplicationID: application, CountName: status.CountRounds, Numerator: 1, Denominator: 2, RoundDown: true, Cause: "coffee"},
+		{Member: "fighter", ApplicationID: application, CountName: "after-given", Rounds: 4},
+	}}
+	_, err := s.mgr.land(ctx, s.scope, out, &landing{Live: s.scope.enc})
+	s.Require().NoError(err)
+	s.Empty(s.scope.enc.ToData().Lapses, "the lapsed status cannot leave its later count armed")
 }
 
 func (s *LandSuite) countScaleFixture() resolution.StatusRoundCountChange {
