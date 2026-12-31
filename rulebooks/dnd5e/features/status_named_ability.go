@@ -46,7 +46,7 @@ var statusAbility = namedAbility{
 	word:     "status",
 	ref:      func() core.Ref { return *refs.Actions.Status() },
 	label:    "Status",
-	giveOnly: true,
+	unlisted: true,
 	// A status given is paid from a count: with no action and no count it would
 	// be free without end.
 	counted: true,

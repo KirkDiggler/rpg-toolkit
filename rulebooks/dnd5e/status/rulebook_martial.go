@@ -5,6 +5,7 @@ package status
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
 )
 
 // The barbarian, monk, rogue and champion features, written as data: what
@@ -104,6 +105,47 @@ var martialRaging = Status{
 			Name: "shrugs it off", On: []effects.Subject{Damaged},
 			When: []effects.When{{FacetType: {Bludgeoning, Piercing, Slashing}}},
 			Do:   []Do{Resistance{}},
+		},
+	},
+}
+
+// martialFrenzied is the Berserker's frenzy (Path of the Berserker, level 3,
+// rpg-project#2014), given by Frenzy's use under its activation's link. It
+// is the rage and the frenzy together: as it is taken it gives its holder
+// raging with the rage bonus it was given, under its own link, so everything
+// that asks whether she rages (Rage's refusal, a "from raging" resource)
+// reads raging as it is. At each of its holder's turn starts it grants one
+// bonus melee attack: a status taken mid-turn first hears the next turn
+// start, which is the rule's "each of your turns after this one". It has no
+// ending of its own: it ends when its link empties, that is when the raging
+// it gave ends, for any of raging's reasons, and however it ends it gives
+// its holder one level of exhaustion, unlinked, so a second frenzy's deepens
+// the first's.
+//
+// Departures, named on rpg-project#2014: its holder departing the run ends
+// it, with its exhaustion (5e is silent; the rage would end too). A long
+// rest's own hearing drains exhaustion before frenzied's level arrives, so
+// a rest taken frenzied with no exhaustion ends at 1, not 0
+// (rpg-project#2048).
+var martialFrenzied = Status{
+	Name:   "frenzied",
+	Title:  "Frenzied",
+	Detail: "You can make one melee weapon attack as a bonus action on each of your turns. When your rage ends, you suffer one level of exhaustion.",
+	Again:  effects.Ignore,
+	Ends:   []effects.Ending{linkEmptied()},
+	Effects: []Effect{
+		{
+			Name: "rages", On: []effects.Subject{effects.Taken},
+			Do: []Do{Apply{Status: "raging", To: "holder", Link: "$" + LinkHole,
+				With: map[string]any{NumberDamageBonus: "$" + NumberDamageBonus}}},
+		},
+		{
+			Name: "strikes again", On: []effects.Subject{TurnStart},
+			Do: []Do{Grant{Capacity: map[capacity.Type]int{capacity.BonusMeleeAttack: 1}}},
+		},
+		{
+			Name: "spent", On: []effects.Subject{effects.Ends},
+			Do: []Do{Apply{Status: "exhaustion", To: "holder"}},
 		},
 	},
 }
@@ -328,7 +370,7 @@ var martialSneakAttack = Status{
 }
 
 // martialStatuses is the barbarian, monk, rogue and champion features as the
-// rulebook's statuses: raging, brutal critical, reckless attack, danger
+// rulebook's statuses: raging, the Berserker's frenzied, brutal critical, reckless attack, danger
 // sense, unarmored defense, improved critical, martial arts and sneak
 // attack (the inventory's order, with danger sense, which the inventory
 // does not list, after reckless attack). Each is a fresh copy of its Go value's top level;
@@ -336,6 +378,7 @@ var martialSneakAttack = Status{
 func martialStatuses() []Status {
 	return []Status{
 		martialRaging,
+		martialFrenzied,
 		martialBrutalCritical,
 		martialRecklessAttack,
 		martialDangerSense,

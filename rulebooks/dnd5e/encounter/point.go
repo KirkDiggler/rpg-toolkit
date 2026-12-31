@@ -28,8 +28,14 @@ func (e *Encounter) RefreshPerception() error {
 }
 
 // SeesWithin answers a pointed visibility and reach question from current
-// placements, sight ranges and active volumes. Unknown members are distinguished
-// from a known pair outside sight or reach.
+// placements, sight ranges and active volumes, for a rule. Unknown members are
+// distinguished from a known pair outside sight or reach.
+//
+// It is also unknown (known false) where a place the host has no say about
+// decides the answer ([PlaceVeil.Unsaid], rpg-project#2050): the pair is read
+// with every unsaid place veiling everyone, then veiling no one, and when the
+// two differ no rule can be answered. An unsaid place off the lane, or a lane
+// blocked anyway, leaves the answer known.
 func (e *Encounter) SeesWithin(observer, subject MemberID, rangeFeet int) (bool, bool) {
 	from, ok := e.canvas.GetEntityPosition(string(observer))
 	if !ok {
@@ -50,6 +56,13 @@ func (e *Encounter) SeesWithin(observer, subject MemberID, rangeFeet int) (bool,
 	if err != nil {
 		return false, false
 	}
-	reach := e.newSightReach(map[MemberID]spatial.Position{observer: from, subject: to}, ranges, veils)
-	return reach.Reaches("sight", observer, subject), true
+	positions := map[MemberID]spatial.Position{observer: from, subject: to}
+	seen := e.newSightReach(positions, ranges, veils).Reaches("sight", observer, subject)
+	if seen || !veils.anyUnsaid(e.sightAreas) {
+		return seen, true
+	}
+	if e.newSightReach(positions, ranges, veils.saidOnly(e.sightAreas)).Reaches("sight", observer, subject) {
+		return false, false
+	}
+	return false, true
 }
