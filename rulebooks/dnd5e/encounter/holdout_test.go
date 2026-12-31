@@ -902,6 +902,8 @@ func (s *HoldOutSuite) TestAThirdFactionStillHostileKeepsItsFight() {
 	// alice acts first (sorted order); the scroll is beside her, in the one
 	// region the lone raider — the camp's declared mind — stands in. Holding
 	// it is the presence that teaches him.
+	from, err := enc.NextStorySeq()
+	s.Require().NoError(err)
 	s.hold(enc, alice, scroll)
 
 	s.Run("the raiders turned; the kobolds did not", func() {
@@ -918,6 +920,13 @@ func (s *HoldOutSuite) TestAThirdFactionStillHostileKeepsItsFight() {
 		s.Equal(encounter.ClockWorld, s.clockOf(enc, lone), "opposed to nobody, in no pair, in no fight")
 		s.Empty(s.beatsOfKind(enc, alice, "bubble-dissolved"))
 		s.Len(s.beatsOfKind(enc, alice, "stance"), 1)
+	})
+	s.Run("the settlement says the raider left a fight that goes on (rpg-project#2074)", func() {
+		settled, serr := enc.Settlement(&encounter.SettlementInput{FromSeq: from})
+		s.Require().NoError(serr)
+		s.Require().Len(settled.LeftFights, 1)
+		s.Equal(lone, settled.LeftFights[0].Member)
+		s.Empty(settled.FightsEnded)
 	})
 }
 
