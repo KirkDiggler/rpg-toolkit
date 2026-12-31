@@ -96,8 +96,16 @@ func wizardData(a *ActivationTestSuite) *character.Data {
 func resolveRing(a *ActivationTestSuite, data *character.Data, definition *combatActions.Definition,
 	cost *Cost, budget combat.PoolSource, extra ...Participant,
 ) (*Output, error) {
+	return resolveRingBy(a, activationFighterID, data, definition, cost, budget, extra...)
+}
+
+// resolveRingBy is resolveRing used by actor: an effect is paid by the one
+// who uses it, so a scene whose payer is the wolf has the wolf use it.
+func resolveRingBy(a *ActivationTestSuite, actor string, data *character.Data, definition *combatActions.Definition,
+	cost *Cost, budget combat.PoolSource, extra ...Participant,
+) (*Output, error) {
 	machine, err := NewAction(&ActionInput{
-		Definition: *definition, AttackerID: activationFighterID, Roller: fixedRoller{face: 6},
+		Definition: *definition, AttackerID: actor, Roller: fixedRoller{face: 6},
 	})
 	a.Require().NoError(err)
 	return resolveOn(a.ctx, &Input{Game: rulebookGame(),
@@ -204,14 +212,15 @@ func TestCostBudget(t *testing.T) {
 		// The fixture's price is a bonus action and one point of "charges". The
 		// budget owns "charges", so the wolf pays only the bonus action, from
 		// its own sheet (rpg-project#1131, 2026-11-26: the door used to refuse
-		// every monster price but one reaction).
+		// every monster price but one reaction). The wolf uses the ring: an
+		// effect is paid by the one who uses it (rpg-project#2035).
 		a := budgetFixtures(t)
 		data := wizardData(a)
 		definition := ringDescription(t)
 		budget := &ringBudget{charges: 1}
 		cost := a.effectCost(definition, wolfID)
 
-		out, err := resolveRing(a, data, definition, cost, budget, a.wolfParticipant())
+		out, err := resolveRingBy(a, wolfID, data, definition, cost, budget, a.wolfParticipant())
 
 		a.Require().NoError(err)
 		a.Zero(budget.charges)
@@ -225,7 +234,7 @@ func TestCostBudget(t *testing.T) {
 		definition := ringDescription(t)
 		cost := a.effectCost(definition, wolfID)
 
-		out, err := resolveRing(a, data, definition, cost, nil, a.wolfParticipant())
+		out, err := resolveRingBy(a, wolfID, data, definition, cost, nil, a.wolfParticipant())
 
 		a.Require().ErrorIs(err, ErrCannotPay)
 		a.Contains(err.Error(), wolfID)

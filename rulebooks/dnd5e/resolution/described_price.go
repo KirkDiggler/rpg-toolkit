@@ -24,26 +24,32 @@ type describedPriced interface {
 }
 
 // validateDescribedPrice refuses a payment that is not the price of the
-// description its machine was built from: another slot, no pool or more of
-// one, capacity spent or banked otherwise, or a cost whose profile is nil
-// where the price charges something. The rulebook says what differs
+// description its machine was built from: no payment where the price
+// charges something, another slot, no pool or more of one, capacity spent
+// or banked otherwise, or a cost whose profile is nil where the price
+// charges something. The rulebook says what differs
 // ([combat.SpendProfile.Differs]); this door only asks. A malformed payment
 // is refused first, in the cost's own words ([Cost.validate]). Refusals are
 // [ErrBadAction] and come before anything loads or is paid.
 //
-// A nil [Input.Cost] is not held: it is this door's free action ("only a
-// caller that compiled a price passes one"), and the door charges nothing.
-// A gift refuses it for its own reason ([Input.validateOnlyItsPrice]).
-// Every session door that runs a described machine sends the description's
-// cost; a host that sends none charges nothing, which is the documented
-// contract of [Input.Cost] and is not changed here.
+// A nil [Input.Cost] is this door's free action only for a description
+// whose price charges nothing: such a description runs with none. For one
+// whose price charges something, a nil cost would be the price unchecked
+// under free's name, so it is refused (rpg-project#2035). A gift refuses a
+// nil cost for its own reason ([Input.validateOnlyItsPrice]).
 func (in *Input) validateDescribedPrice() error {
 	priced, ok := in.Machine.(describedPriced)
-	if !ok || in.Cost == nil {
+	if !ok {
 		return nil
 	}
 	ref, price, held := priced.describedPrice()
 	if !held {
+		return nil
+	}
+	if in.Cost == nil {
+		if chargesSomething(price) {
+			return fmt.Errorf("%w: %s has a price and was sent no payment", ErrBadAction, ref)
+		}
 		return nil
 	}
 	if err := in.Cost.validate(); err != nil {
@@ -52,6 +58,24 @@ func (in *Input) validateDescribedPrice() error {
 	if differs := price.Differs(in.Cost.Profile); differs != "" {
 		return fmt.Errorf("%w: %s is paid other than its price: its price %s, the other being the payment",
 			ErrBadAction, ref, differs)
+	}
+	return nil
+}
+
+// validateEffectPayer refuses an effect's cost named to anyone but the one
+// who uses it, as a gift ([Input.validateOnlyItsPrice]) and a cast
+// ([payForMachine]) refuse theirs: another's sheet paying would leave the
+// user's untouched while the user acts. A nil cost names no payer and is
+// held, or not, by [Input.validateDescribedPrice]. The refusal is
+// [ErrBadAction] and comes before anything loads or is paid.
+func (in *Input) validateEffectPayer() error {
+	m, ok := in.Machine.(*effectMachine)
+	if !ok || in.Cost == nil {
+		return nil
+	}
+	if in.Cost.PayerID != m.actorID {
+		return fmt.Errorf("%w: %s is paid by the one who uses it: %q uses it, %q was named to pay",
+			ErrBadAction, m.definition.Ref.String(), m.actorID, in.Cost.PayerID)
 	}
 	return nil
 }

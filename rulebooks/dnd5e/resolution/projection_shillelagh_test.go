@@ -24,8 +24,14 @@ func (s *ProjectionTestSuite) TestAShillelaghWeaponProjectsItsDieAndAbility() {
 				record := s.barbarian(held...)
 				record.AbilityScores[abilities.WIS] = 18
 				record.WeaponProficiencies = []proficiencies.Weapon{proficiencies.WeaponSimple}
-				record.Inventory = []character.InventoryItemData{{Type: shared.EquipmentTypeWeapon, ID: item, Quantity: 1}}
-				record.EquipmentSlots = character.EquipmentSlots{character.SlotMainHand: item}
+				// A dagger in the other hand keeps the staff one-handed, so its
+				// own die is its one-handed die (a quarterstaff with the other
+				// hand empty rolls its versatile d8, which is the spell's).
+				record.Inventory = []character.InventoryItemData{
+					{Type: shared.EquipmentTypeWeapon, ID: item, Quantity: 1},
+					{Type: shared.EquipmentTypeWeapon, ID: weapons.Dagger, Quantity: 1},
+				}
+				record.EquipmentSlots = character.EquipmentSlots{character.SlotMainHand: item, character.SlotOffHand: weapons.Dagger}
 				return record
 			}
 			project := func(record *character.Data) (ability abilities.Ability, bonus int, dice string) {

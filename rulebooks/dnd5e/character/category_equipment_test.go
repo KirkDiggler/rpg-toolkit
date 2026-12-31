@@ -131,7 +131,7 @@ func (s *CategoryBasedEquipmentTestSuite) TestFighterTwoMartialRejectsWrongSelec
 	err := s.draft.SetClass(fighterTwoMartialClassInput(weapons.Longsword))
 
 	s.Require().Error(err)
-	s.ErrorContains(err, "option 'fighter-weapon-b' requires 2 category selections, got 1")
+	s.ErrorContains(err, "Two martial weapons asks you to choose 2, and 1 were chosen")
 }
 
 func (s *CategoryBasedEquipmentTestSuite) TestPersistedFighterRepeatedSelectionsSurviveJSONRoundTrip() {

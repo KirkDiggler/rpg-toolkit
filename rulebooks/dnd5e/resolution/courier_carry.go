@@ -413,7 +413,9 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	}
 	before := c.heldBy(to)
 	if st.Again == generic.Ignore && slices.ContainsFunc(before, func(h status.Status) bool { return h.Name == st.Name }) {
-		c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link})
+		c.given = append(c.given, givenRecord{
+			Holder: to, Status: step.Status, Giver: giver, Link: step.Link, From: status.OriginOf(st), FromLink: s.Link,
+		})
 		return nil, nil
 	}
 	if st.Again == generic.Deepen {
@@ -422,7 +424,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 			return nil, fmt.Errorf("%w: %s cannot be taken: %w", ErrBadStep, st.Name, err)
 		}
 		if deepens {
-			return nil, c.deepen(to, step, giver, st, report)
+			return nil, c.deepen(to, step, giver, st, report, s.Link)
 		}
 	}
 	// Mark what is held by its place among what stays (a replaced status
@@ -480,7 +482,10 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 		return nil, err
 	}
 	c.recordGone(to, append(slices.Clone(before), st), gone)
-	c.given = append(c.given, givenRecord{Holder: to, Status: step.Status, Giver: giver, Link: step.Link, Given: givenKey, Title: copyTitle(st)})
+	c.given = append(c.given, givenRecord{
+		Holder: to, Status: step.Status, Giver: giver, Link: step.Link, Given: givenKey, Title: copyTitle(st),
+		From: status.OriginOf(st), FromLink: s.Link,
+	})
 	if err := c.linkEnded(ctx, to, gone, parts); err != nil {
 		return nil, err
 	}
@@ -500,10 +505,14 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 // telling names, and it carries no title of its own, so it is told by the
 // held copy's ([courier.givenTitle]).
 //
+// fromLink is the link of the held copy whose step made the giving, kept
+// on the record as its cause ([givenRecord.FromLink]); the record's From
+// is this giving's origin, read from st as given, never the held copy's.
+//
 // Errors: [ErrBadStep] when the leaf refuses the taking;
 // [ErrAskHearDisagree] when the taking did what report says it does not (a
 // do, an ending, or a count other than report's).
-func (c *courier) deepen(to string, step status.Apply, giver string, st status.Status, report generic.Deepened) error {
+func (c *courier) deepen(to string, step status.Apply, giver string, st status.Status, report generic.Deepened, fromLink string) error {
 	before := c.heldBy(to)
 	dos, after, gone, err := takeStatus(before, st)
 	if err != nil {
@@ -532,7 +541,7 @@ func (c *courier) deepen(to string, step status.Apply, giver string, st status.S
 	c.held[to] = after
 	c.given = append(c.given, givenRecord{
 		Holder: to, Status: step.Status, Giver: giver, Link: step.Link,
-		Given: key, Deepened: &report,
+		Given: key, Deepened: &report, From: status.OriginOf(st), FromLink: fromLink,
 	})
 	return nil
 }

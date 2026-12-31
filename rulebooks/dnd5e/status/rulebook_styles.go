@@ -76,10 +76,9 @@ var fightingStyleDueling = Status{
 // weapon's own damage dice, once, keeping the new face, on an attack with a
 // melee weapon (the category) held in both hands
 // (weapon_effect_rules.go greatWeaponFightingRule,
-// fighting_style_great_weapon_fighting.go onDamageChain).
-//
-// Departure from 5e, kept: it reads the grip (FacetHands Two), never the
-// weapon's two-handed or versatile property.
+// fighting_style_great_weapon_fighting.go onDamageChain). It reads the
+// grip (FacetHands Two), which the attack assembly sets for a two-handed
+// weapon and for a versatile weapon wielded in two hands, as 5e has it.
 var fightingStyleGreatWeaponFighting = Status{
 	Name:   "fighting_style_great_weapon_fighting",
 	Title:  "Great Weapon Fighting",

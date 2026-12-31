@@ -180,7 +180,7 @@ func (s *courierScenes) resolve(machine Machine, cast ...Participant) (*Output, 
 
 func (s *courierScenes) resolveWith(machine Machine, roller dice.Roller, cast ...Participant) (*Output, error) {
 	s.Empty(unknownHeld(s.game, cast, nil), "a scene holds an id the game does not have")
-	return s.addressed(cast)(Resolve(s.ctx, &Input{
+	return s.addressed(cast)(resolvePaid(s.ctx, &Input{
 		World:        s.world(),
 		Participants: cast,
 		Machine:      machine,

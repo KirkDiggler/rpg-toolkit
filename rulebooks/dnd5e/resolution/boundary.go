@@ -109,6 +109,16 @@ type BoundaryOutcome struct {
 	// crossing of this boundary, once each and in roll order. [Output.Saved] is empty
 	// for a boundary.
 	Saved []SaveToTell
+	// Given is every status a held status's step gave during this boundary
+	// (a status that gives another as it ends, a place that gives its
+	// occupant one at a turn start), told as [appliedStatuses] tells a
+	// door's: its ref and title, its holder, its address, its giver, and a
+	// deepening ([ImposedEffect.Deepened]). A copy a giving replaced is
+	// told just ahead of it. A giving stopped before it landed and the
+	// rules' bookkeeping are not here ([givenRecord.untold]).
+	// [Output.Given] is empty for a boundary, as it is for Ended. Empty is
+	// the ordinary case.
+	Given []ImposedEffect
 }
 
 func (BoundaryOutcome) isOutcome() {}
