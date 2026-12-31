@@ -96,3 +96,22 @@ func TestAShortfallCountsWhatThePriceItselfBanks(t *testing.T) {
 	require.Equal(t, 10, got.Needed)
 	require.Equal(t, 5, got.Left, "its own grant counts, another key's does not")
 }
+
+// Catches a shortfall read off a price the rulebook refuses outright
+// (rpg-toolkit#3287): one that pays a spend wholly from what it banks
+// itself and charges nothing else does not validate, and the gate refuses it
+// before it counts. The shortfall says so, in the rulebook's words, as an
+// unreadable price, never "action cannot be paid for".
+func TestAPriceTheRulebookRefusesIsUnreadableNotUnpayable(t *testing.T) {
+	selfCovered := &combat.SpendProfile{
+		Capacity: map[combat.CapacityType]int{combat.CapacityAttack: 1},
+		Grants:   map[combat.CapacityType]int{combat.CapacityAttack: 1},
+	}
+	want := selfCovered.Validate()
+	require.Error(t, want, "precondition: the rulebook refuses the price")
+
+	got := shortfallForPay(sheetWithCoin(t, 0), selfCovered, nil)
+	require.Equal(t, ShortfallUnreadable, got.Reason, "%s", got.Text)
+	require.Contains(t, got.Text, "from what it banks itself")
+	require.ErrorIs(t, got.refusal, ErrBadCost)
+}

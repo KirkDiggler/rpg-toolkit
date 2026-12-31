@@ -80,7 +80,14 @@ func turnSpeed(ctx context.Context, id string, record *character.Data, game *sta
 	if err != nil {
 		return 0, err
 	}
-	return projected.Sheet.Speed.Feet, nil
+	return projectedTurnSpeed(projected), nil
+}
+
+// projectedTurnSpeed is [turnSpeed] read off a projection already made (the
+// offers' actor, [Manager.loadActorSheet]): the one place the turn's speed
+// is read.
+func projectedTurnSpeed(projected *resolution.ProjectCharacterOutput) int {
+	return projected.Sheet.Speed.Feet
 }
 
 // lendWorldRound marks this verb's actor as acting on the world clock, so the

@@ -715,7 +715,7 @@ func (m *Manager) loadActorSheet(ctx context.Context, member string, game *statu
 		return actorSheet{err: err}
 	}
 	loaded.unavailable = projected.Unavailable
-	loaded.speed = projected.Sheet.Speed.Feet
+	loaded.speed = projectedTurnSpeed(projected)
 	return loaded
 }
 

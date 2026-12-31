@@ -829,9 +829,10 @@ func heldShortfall(refusal error) Shortfall {
 // shortfallForPay determines the structured reason a compiled price could
 // not be paid, read off the SAME ledger state combat.Pay's own check
 // consults — SlotsLeft/CapacityLeft, never by parsing the text Pay's error
-// carries (rpg-toolkit#1010) — and counted as that check counts: a
-// capacity the price itself banks ([combat.SpendProfile.Grants]) counts
-// beside what is left of it.
+// carries (rpg-toolkit#1010) — and counted as that check counts: a price
+// that does not validate is unreadable, never short, and a capacity the
+// price itself banks ([combat.SpendProfile.Grants]) counts beside what is
+// left of it.
 //
 // Checks follow the profile's generic currency groups. A slot is reported only
 // when that slot is actually short; a definition with its action intact and
@@ -840,6 +841,16 @@ func heldShortfall(refusal error) Shortfall {
 func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, game *status.Game) payShortfall {
 	if profile == nil {
 		return payShortfall{Shortfall: Shortfall{Reason: ShortfallNoBudget, Text: "action cannot be paid for"}}
+	}
+	// A PRICE THE RULEBOOK REFUSES IS NOT SHORT OF ANYTHING (rpg-toolkit#3287):
+	// the gate validates before it counts, so a price that does not validate
+	// (one paying a spend wholly from its own grant, charging nothing else) is
+	// a price nobody can be charged, said in the rulebook's words.
+	if err := profile.Validate(); err != nil {
+		return payShortfall{
+			Shortfall: Shortfall{Reason: ShortfallUnreadable, Text: err.Error()},
+			refusal:   fmt.Errorf("%w: %v", ErrBadCost, err),
+		}
 	}
 
 	for _, entry := range []struct {

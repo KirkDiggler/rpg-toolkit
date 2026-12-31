@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
 
@@ -41,4 +42,20 @@ func TestATurnSessionSeedsBanksTheSpeedHerStatusesGive(t *testing.T) {
 			require.Equal(t, 40, moveRemaining(t, scene.mgr), "her speed, Unarmored Movement's 10 on her 30")
 		})
 	}
+}
+
+// TestAWoodElfsTurnAndDashBankHer35: a Wood Elf walks 35 feet, her
+// subrace's speed (rpg-toolkit#3288). A turn session seeds banks 35
+// ([turnSpeed]), and her Cunning Action's Dash banks 35 more, told in her
+// feet.
+func TestAWoodElfsTurnAndDashBankHer35(t *testing.T) {
+	rogue := levelTwoRogue(t)
+	rogue.RaceID, rogue.SubraceID = races.Elf, races.WoodElf
+	scene := launchSleepScene(t, rogue, true, session.Pass{})
+	require.Equal(t, 35, moveRemaining(t, scene.mgr), "her turn banks a Wood Elf's 35")
+
+	out := activate(t, scene.mgr, optionRow(t, scene.mgr, cunningActionRef, "dash"))
+
+	require.Equal(t, 70, moveRemaining(t, scene.mgr), "her Dash banks her 35 more")
+	require.Equal(t, "35 feet of movement", out.GrantedCapacity)
 }
