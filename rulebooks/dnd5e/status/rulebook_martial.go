@@ -301,6 +301,24 @@ var martialImprovedCritical = Status{
 	}},
 }
 
+// martialOpenHandTechnique is the Way of the Open Hand monk's level 3
+// feature, given by its subclass row (rpg-project#2056). It is a mark: a
+// title and a detail, no effect and no ending. What it does rides the hits
+// of Flurry of Blows (a Dexterity save or prone, a Strength save or pushed
+// 15 feet, or no reactions until the end of the monk's next turn), and
+// nothing on an attack says yet that a strike came from a flurry, the fact
+// its effects would be heard on. Statuses are read live from the rulebook,
+// so its effects join this same status when that fact exists; a monk who
+// holds it then holds them, with nothing to migrate.
+var martialOpenHandTechnique = Status{
+	Name:  "open_hand_technique",
+	Title: "Open Hand Technique",
+	Detail: "When you hit a creature with an attack from your Flurry of Blows, you can impose one effect: " +
+		"it makes a Dexterity saving throw or is knocked prone; it makes a Strength saving throw or is pushed up to 15 feet away from you; " +
+		"or it cannot take reactions until the end of your next turn.",
+	Again: effects.Ignore,
+}
+
 // martialMartialArts is martial arts as the old code has it
 // (conditions/martial_arts.go): while its holder's weapon attack is
 // assembled, an unarmed strike may use Dexterity and deals the Martial Arts
@@ -375,7 +393,8 @@ var martialSneakAttack = Status{
 // rulebook's statuses: raging, the Berserker's frenzied, brutal critical, reckless attack, danger
 // sense, unarmored defense, improved critical, martial arts and sneak
 // attack (the inventory's order, with danger sense, which the inventory
-// does not list, after reckless attack). Each is a fresh copy of its Go value's top level;
+// does not list, after reckless attack), then the Way of the Open Hand's
+// open hand technique. Each is a fresh copy of its Go value's top level;
 // the slices and maps inside are shared and must not be changed.
 func martialStatuses() []Status {
 	return []Status{
@@ -388,5 +407,6 @@ func martialStatuses() []Status {
 		martialImprovedCritical,
 		martialMartialArts,
 		martialSneakAttack,
+		martialOpenHandTechnique,
 	}
 }

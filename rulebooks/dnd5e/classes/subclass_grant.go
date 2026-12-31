@@ -15,7 +15,7 @@ import (
 // subclass with no rows returns nil: what a subclass brings comes only from
 // its rows, and one with none brings nothing advancement can apply.
 //
-// Five subclasses have rows today: the Champion's Improved Critical at
+// Six subclasses have rows today: the Champion's Improved Critical at
 // fighter level 3, given as the improved_critical status with crit_from 19;
 // the Berserker's Frenzy at barbarian level 3, a feature whose description
 // gives the frenzied status (rpg-project#2014);
@@ -23,7 +23,9 @@ import (
 // domain reaction spends ([GetPoolsForClassAndSubclass]), the domain
 // reactions' statuses being given at creation, not by these rows; and the
 // Draconic Bloodline's level 1 row, giving draconic_resilience, which
-// creation gives from the row.
+// creation gives from the row; and the Way of the Open Hand's
+// open_hand_technique at monk level 3, a mark until an attack can say it
+// came from Flurry of Blows (rpg-project#2056).
 func GetSubclassGrants(sub Subclass) []Grant {
 	switch sub {
 	case Champion:
@@ -40,6 +42,10 @@ func GetSubclassGrants(sub Subclass) []Grant {
 		// Draconic Resilience. Dragon Ancestor, the origin's other level 1
 		// feature, is not built: it asks for a dragon type.
 		return []Grant{{Level: 1, Statuses: []StatusRef{{ID: refs.Statuses.DraconicResilience().ID}}}}
+	case OpenHand:
+		// Open Hand Technique, a mark with no effects: what it does rides
+		// the hits of Flurry of Blows, and no attack says yet that it is one.
+		return []Grant{{Level: 3, Statuses: []StatusRef{{ID: refs.Statuses.OpenHandTechnique().ID}}}}
 	default:
 		return nil
 	}

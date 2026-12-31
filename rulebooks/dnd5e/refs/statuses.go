@@ -31,6 +31,7 @@ var (
 	statusUnarmoredDefense                 = statusRef("unarmored_defense")
 	statusImprovedCritical                 = statusRef("improved_critical")
 	statusMartialArts                      = statusRef("martial_arts")
+	statusOpenHandTechnique                = statusRef("open_hand_technique")
 	statusSneakAttack                      = statusRef("sneak_attack")
 	statusFightingStyleArchery             = statusRef("fighting_style_archery")
 	statusFightingStyleDefense             = statusRef("fighting_style_defense")
@@ -97,6 +98,9 @@ func (n statusesNS) ImprovedCritical() *core.Ref { return statusImprovedCritical
 
 // MartialArts is the ref of the martial_arts status: the monk's Martial Arts.
 func (n statusesNS) MartialArts() *core.Ref { return statusMartialArts }
+
+// OpenHandTechnique is the ref of the open_hand_technique status: the Way of the Open Hand monk's technique on the hits of Flurry of Blows.
+func (n statusesNS) OpenHandTechnique() *core.Ref { return statusOpenHandTechnique }
 
 // SneakAttack is the ref of the sneak_attack status: the rogue's Sneak Attack.
 func (n statusesNS) SneakAttack() *core.Ref { return statusSneakAttack }

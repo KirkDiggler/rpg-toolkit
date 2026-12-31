@@ -798,8 +798,9 @@ func (s *AdvanceTestSuite) TestALoadedSheetWithNoBusCanStillAdvance() {
 // atTwoWithAnEmptyThird finds, at run time, a class this suite can stand at
 // level 2 whose level 3 has no grant row and asks for nothing, and returns
 // that class at level 2. The property is the engine's, not a class's, so the
-// test does not name one: monk 3 is empty today, and when its row arrives the
-// search moves on. When no candidate is left it fails loudly, naming the fix.
+// test does not name one: monk 3 was the first, until the Way of the Open
+// Hand made it ask for a tradition (rpg-project#2056), and the search moved
+// on. When no candidate is left it fails loudly, naming the fix.
 func (s *AdvanceTestSuite) atTwoWithAnEmptyThird() (classes.Class, *Character) {
 	candidates := []struct {
 		class classes.Class
@@ -813,6 +814,14 @@ func (s *AdvanceTestSuite) atTwoWithAnEmptyThird() (classes.Class, *Character) {
 			s.Require().NoError(err)
 			char.experience = ExperienceThresholdForLevel(2)
 			_, err = char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
+			s.Require().NoError(err)
+			return char
+		}},
+		{classes.Warlock, func() *Character {
+			char, err := levelOneDraftOf(s.T(), classes.Warlock).ToCharacter(s.ctx, "advancing-warlock", s.bus)
+			s.Require().NoError(err)
+			char.experience = ExperienceThresholdForLevel(2)
+			_, err = char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Warlock, HitPointMethod: HitPointMethodAverage})
 			s.Require().NoError(err)
 			return char
 		}},
@@ -1206,6 +1215,7 @@ func (s *AdvanceTestSuite) TestAdvanceSizesAClassPoolByTheClassLevel() {
 	out, err := char.Advance(s.ctx, &AdvanceInput{
 		ClassID:        classes.Monk,
 		HitPointMethod: HitPointMethodAverage,
+		Choices:        []choices.ChoiceData{monasticTradition(classes.OpenHand)},
 	})
 	s.Require().NoError(err)
 
