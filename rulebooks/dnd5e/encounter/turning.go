@@ -81,7 +81,7 @@ func (e *Encounter) turnUntils(holds func(Trigger) (string, bool), at uint64) er
 	if !turned {
 		return nil
 	}
-	return e.settleStances(before, at)
+	return e.settleStances(before, at, nil)
 }
 
 // aggression is THE LAW (R3): a member of one faction attacks a member of a
@@ -108,7 +108,11 @@ func (e *Encounter) turnUntils(holds func(Trigger) (string, bool), at uint64) er
 //
 // SYMMETRIC, because a pair is a pair. Two neutral monster factions that come
 // to blows turn on each other by this same call, with no player involved.
-func (e *Encounter) aggression(actor, target MemberID, at uint64) error {
+//
+// blow is the deed this attack is: a pair the attack turns forms its fight
+// with the blow in it, in the one formation ([deedBlow]).
+func (e *Encounter) aggression(blow *deedBlow, at uint64) error {
+	actor, target := blow.actor, blow.target
 	ma, ok := e.members[actor]
 	if !ok {
 		return nil
@@ -129,7 +133,7 @@ func (e *Encounter) aggression(actor, target MemberID, at uint64) error {
 	if err := e.world.settlePair(pair, StanceHostile, "attacked by "+string(actor)); err != nil {
 		return err
 	}
-	return e.settleStances(before, at)
+	return e.settleStances(before, at, blow)
 }
 
 // hostileIntent answers R5 (rpg-project#493, as the review of #1868 amended
@@ -270,7 +274,13 @@ func (e *Encounter) attackable(what string, id MemberID) error {
 // when a player makes contact with either side. A fight with no player in it
 // has nobody to end a turn, and inventing one here would be a second
 // formation rule rather than this one.
-func (e *Encounter) formOnStance(before, after map[factionPair]Stance) error {
+//
+// A BLOW IS A CONTACT TOO ([deedBlow]). When the turning is a blow's, or a
+// blow turned nothing, the attacker's contact with its target joins the
+// deltas, so the one fight formed holds the struck target with everyone the
+// turning brought face to face — and who it caught is read once, from
+// current view, as for every formation.
+func (e *Encounter) formOnStance(before, after map[factionPair]Stance, blow *deedBlow) error {
 	participation, err := e.participationNow()
 	if err != nil {
 		return err
@@ -279,10 +289,11 @@ func (e *Encounter) formOnStance(before, after map[factionPair]Stance) error {
 	if err != nil {
 		return err
 	}
+	blow.contactInto(deltas)
 	if len(deltas) == 0 {
 		return nil
 	}
-	verdict, err := e.classify(deltas, participation.contact)
+	verdict, err := e.classify(deltas, participation.contact, blow)
 	if err != nil {
 		return err
 	}
@@ -358,4 +369,72 @@ func (e *Encounter) firstContactWithNewEnemies(
 		out[id] = &IntelDelta{FirstContact: seen}
 	}
 	return out, nil
+}
+
+// deedBlow is THE FIGHT A BLOW STARTS (rpg-project#2066, under
+// rpg-project#785 R3): "the deed lands on the world clock, the fight forms
+// inside the deed, then the world is charged its round: the swinger gets the
+// first blow for free, the surprise flag records who was caught."
+//
+// # Why the blow is a contact
+//
+// [Encounter.classify] forms on contact, and contact is sight: a pair where
+// only the player sees is a drop, and a drop forms nothing. A creature struck
+// from the dark stood outside any fight while it bled, hostile and unaware.
+// The blow itself is the contact. A hostile attack that landed — hit or miss,
+// as [hostileIntent] reads an attack roll; a spell through the same door —
+// engages the attacker and its target whether the target saw it coming or
+// not. trigger.go's contactDrop named this as the designed behaviour,
+// "attacking from here counting as initiation".
+//
+// # Everything else is the one formation
+//
+// The blow joins the deltas [Encounter.formOnStance] hands classify, so a
+// neutral pair the blow turns forms ONE fight with everyone the turning
+// brought face to face, and a pair already hostile forms by the same door.
+// A running fight is joined rather than started twice, watchers come in, and
+// who is surprised is read from current view: the struck target that holds
+// no opposing member in sight is caught, and the attacker, who sees its
+// target, never is.
+//
+// It engages nothing when the pair is not opposed, when either is out of
+// contact (a blow that put its target down starts no fight with a body), or
+// when neither anchors a fight (two monsters with no player). A target that
+// already saw the attacker is what it was: that hostile pair is already in
+// one fight.
+type deedBlow struct {
+	actor, target MemberID
+	// asked is set once a formation has read the blow, so the deed knows
+	// whether a pair already hostile still needs its own.
+	asked bool
+}
+
+// is reports whether the unordered pair x, y is this blow's. A nil blow is
+// nobody's pair.
+func (b *deedBlow) is(x, y MemberID) bool {
+	if b == nil {
+		return false
+	}
+	return (x == b.actor && y == b.target) || (x == b.target && y == b.actor)
+}
+
+// contactInto adds the attacker's first contact with its target to deltas
+// and marks the blow asked. A nil blow adds nothing.
+//
+// It filters nothing, because classify already does: it pairs only members
+// in contact, so a target the blow put down (or an attacker that is) forms
+// no pair; a first contact is read as membership, so a target the turning
+// already put in the attacker's delta is harmless twice; and an empty or
+// self target is no pair at all.
+func (b *deedBlow) contactInto(deltas map[MemberID]*IntelDelta) {
+	if b == nil {
+		return
+	}
+	b.asked = true
+	delta, ok := deltas[b.actor]
+	if !ok || delta == nil {
+		delta = &IntelDelta{}
+		deltas[b.actor] = delta
+	}
+	delta.FirstContact = append(delta.FirstContact, perception.Presence{ID: b.target})
 }

@@ -329,8 +329,17 @@ func (e *Encounter) landAttack(actor MemberID, targets []MemberID) error {
 		target = targets[0]
 	}
 
-	if err := e.aggression(actor, target, uint64(e.clock.ToData().HighWater)); err != nil {
+	blow := &deedBlow{actor: actor, target: target}
+	unturned := e.stanceTable()
+	if err := e.aggression(blow, uint64(e.clock.ToData().HighWater)); err != nil {
 		return err
+	}
+	if !blow.asked {
+		// A pair already hostile has no stance to turn, so nothing formed
+		// above: the blow forms its own fight, by the same door.
+		if err := e.formOnStance(unturned, unturned, blow); err != nil {
+			return err
+		}
 	}
 	if target != "" && target != actor {
 		if e.struckBy == nil {

@@ -441,8 +441,8 @@ func (s *RecordCastSuite) TestAGatedCastReadsCastSaveDamageStatus() {
 	for i := 1; i < len(out.Seqs); i++ {
 		s.Less(out.Seqs[i-1], out.Seqs[i], "beat %d precedes beat %d", i-1, i)
 	}
-	s.Equal(callsBefore+3, standing.calls,
-		"one consult for the transaction itself, and two more for the round of the world it pays for (rpg-project#465): the percept rebuild and the notice pass")
+	s.Equal(callsBefore+4, standing.calls,
+		"one consult for the transaction itself, one for the fight the harm starts (rpg-project#2066: who is in contact), and two more for the round of the world it pays for (rpg-project#465): the percept rebuild and the notice pass")
 
 	entries := s.storyEntries(enc, castBard, out.Seqs)
 	s.Equal([]string{"cast", "saved", "damage-applied", "status-given"}, s.beatNames(entries))

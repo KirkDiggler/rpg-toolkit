@@ -66,7 +66,7 @@ func (e *Encounter) learnFact(member MemberID, id FactID, cause string, at uint6
 	// The learner's state may listen for what it learns (rpg-project#766 S4).
 	e.landFactBeat(member, at)
 
-	if err := e.settleStances(before, at); err != nil {
+	if err := e.settleStances(before, at, nil); err != nil {
 		return err
 	}
 	// The fact site (design §3.8), on the TRUTH grain (R5): whatever waited
@@ -89,7 +89,11 @@ func (e *Encounter) learnFact(member MemberID, id FactID, cause string, at uint6
 // one Settle removed a hostile edge and nothing wrote one back. A neutral
 // pair turning hostile is the other half, and it is not the first half read
 // backwards — it ends no fight, it starts one.
-func (e *Encounter) settleStances(before map[factionPair]Stance, at uint64) error {
+//
+// blow is the deed being landed when a blow turned the pair (nil for a fact
+// or a disposition's step): the fight a turning starts is the same formation
+// as the fight the blow starts ([deedBlow]).
+func (e *Encounter) settleStances(before map[factionPair]Stance, at uint64, blow *deedBlow) error {
 	after := e.stanceTable()
 	turned, madeEnemies := false, false
 	for _, pair := range e.turnablePairs() {
@@ -151,7 +155,7 @@ func (e *Encounter) settleStances(before map[factionPair]Stance, at uint64) erro
 	// AND A FIGHT THAT JUST GAINED SIDES STARTS. Asked only when a pair
 	// turned hostile, because that is the only turn that can make one.
 	if madeEnemies {
-		if err := e.formOnStance(before, after); err != nil {
+		if err := e.formOnStance(before, after, blow); err != nil {
 			return err
 		}
 	}
