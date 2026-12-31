@@ -72,14 +72,17 @@ resolution's outcome and session's Hide row are rpg-project#2025 and #2029.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. The integration branch (rpg-toolkit#3211) pins
-rulebooks/dnd5e v0.337.20, resolution v0.117.13 and encounter v0.349.3. A
+rulebooks/dnd5e v0.337.22, resolution v0.117.14 and encounter v0.349.3. A
 party launched in sight of a hostile is in a fight at launch, and a launch
 place acts on that fight's first turn start. A status a held status's step
 gives that no door's outcome tells (`Output.Given`, `BoundaryOutcome.Given`,
 the rests' and a departure's `Given`) is told as any giving is, through
 `TellGiven`, without its typed cause until rpg-project#2057; a departure's
 just before the leave, while the leaver is still a member. A refused step is
-shown by the held copy's name (`RefusedStep.Name`). A level 3 Berserker (taken through
+shown by the held copy's name (`RefusedStep.Name`). A monk's strike rolls
+the Martial Arts die where it is higher than the weapon's own; the Attack
+row's base damage is described from the status-blind assembled swing, so it
+names the weapon's own die (a level-1 unarmed row says 1d1 + STR). A level 3 Berserker (taken through
 the LevelUp door's subclass choice) has a Frenzy row beside Rage (bonus
 action, on herself, priced in rage charges); the press tells Frenzied and
 Raging; the bonus melee attack frenzied banks is an Attack row of its own on

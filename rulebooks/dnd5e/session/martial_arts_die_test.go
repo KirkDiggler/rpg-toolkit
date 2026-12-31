@@ -23,6 +23,13 @@ import (
 // resolution v0.117.14): the die the Attack row's facts name is the die the
 // strike rolls, and it is the Martial Arts die where that is higher than the
 // weapon's own.
+//
+// The row half holds for the level-1 dagger alone. Every Attack row is
+// described from the status-blind assembled swing, so today a level-1 monk's
+// unarmed row reads "1d1 + STR" while the strike rolls a d4 off DEX, and a
+// level-5 dagger's row reads 1d4 while it rolls a d6. rpg-project#2061:
+// resolution exports one door that wields a definition the way a strike
+// will, and every row is described from it; the other row cases join then.
 
 // monkWielding is the quarterstaff monk at level, holding weapon in the main
 // hand, or nothing ("") for an unarmed one.
@@ -109,7 +116,7 @@ func TestAMonksStrikeRollsTheMartialArtsDie(t *testing.T) {
 // damage names the die the strike rolls, for the one case where the row
 // agrees today. The level-1 unarmed row ("1d1 + STR") and the level-5
 // dagger row ("1d4") do not: the row is described from the status-blind
-// assembled swing, not the wielded one (named on rpg-toolkit#3211).
+// assembled swing, not the wielded one (rpg-project#2061).
 func TestALevelOneMonksDaggerRowNamesTheDieItRolls(t *testing.T) {
 	base, rolled := rowDieAndStruckDie(t, monkWielding(t, 1, weapons.Dagger))
 	require.Equal(t, 4, rolled)
