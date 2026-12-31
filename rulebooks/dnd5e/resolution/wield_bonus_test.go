@@ -41,7 +41,7 @@ func (s *WieldRowsTestSuite) doorRow(record *character.Data, definition combatAc
 	out, err := WieldAttacks(s.ctx, &WieldAttacksInput{Game: rulebookGame(), Character: record, Definitions: []combatActions.Definition{definition}})
 	s.Require().NoError(err)
 	s.Require().Len(out.Attacks, 1)
-	s.Require().NoError(out.Attacks[0].Refused)
+	s.Require().Empty(out.Attacks[0].Refused)
 	return out.Attacks[0]
 }
 
@@ -171,16 +171,19 @@ func (s *WieldRowsTestSuite) TestOneRowsUnanswerableStatusRefusesOnlyThatRow() {
 	out, err := WieldAttacks(s.ctx, &WieldAttacksInput{Game: rulebookGame(), Character: record, Definitions: []combatActions.Definition{club, bonus}})
 	s.Require().NoError(err, "one row's refusal never fails the call")
 	s.Require().Len(out.Attacks, 2)
-	s.ErrorIs(out.Attacks[0].Refused, status.ErrUseConflict, "the club is the player's choice")
-	s.ErrorIs(out.Attacks[1].Refused, ErrStatusCannotAnswer)
-	s.ErrorContains(out.Attacks[1].Refused, "weapon_slot is missing")
+	s.Len(out.Attacks[0].Refused, 2, "the club is the player's choice between two copies")
+	s.Require().Len(out.Attacks[1].Refused, 1)
+	s.Equal("Depends on which hand holds the weapon", out.Attacks[1].Refused[0].Why)
 	s.Equal(bonus, out.Attacks[1].Definition, "handed back unchanged")
 	s.Empty(out.Attacks[1].Bonuses)
 
 	_, strikeErr := s.rowStrike(rulebookGame(), record, bonus)
 	s.Require().Error(strikeErr)
 	s.ErrorIs(strikeErr, ErrStatusCannotAnswer)
-	s.Contains(strikeErr.Error(), out.Attacks[1].Refused.Error(), "the strike is refused in the same words")
+	kind, steps, ok := refusalOf(strikeErr)
+	s.Require().True(ok)
+	s.Equal(out.Attacks[1].Refused, steps, "the strike is refused in the same steps")
+	s.Equal(out.Attacks[1].RefusedFor, kind, "and of the same kind")
 }
 
 // worldBonuses are four statuses a world might give, each drawing the
@@ -221,7 +224,7 @@ func (s *WieldRowsTestSuite) TestAWorldsBonusesFollowTheSameLine() {
 		out, err := WieldAttacks(s.ctx, &WieldAttacksInput{Game: game, Character: record, Definitions: []combatActions.Definition{given}})
 		s.Require().NoError(err)
 		row := out.Attacks[0]
-		s.Require().NoError(row.Refused)
+		s.Require().Empty(row.Refused)
 		said := map[string]int{}
 		for _, b := range row.Bonuses {
 			if b.Roll == status.Damage {

@@ -335,10 +335,12 @@ func (s *CombatEndTestSuite) TestEveryPathThatEndsAFightAnnouncesIt() {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	s.Equal([]string{"Dissolve", "noticeDown", "settleStances"}, names,
-		"a fourth way to end a fight needs a fourth test; these three are covered by "+
-			"TestADecidedEndingReachesEveryMemberOfTheFight, TestAnEndingNobodyAskedForIsAnnouncedToo and "+
-			"HoldOutSuite.TestTheLetterCarriedToTheChiefMidFightTurnsTheCamp (holdout_test.go)")
+	s.Equal([]string{"Dissolve", "leaveAnyClock", "noticeDown", "settleStances", "transfer"}, names,
+		"a sixth way to end a fight needs a sixth test; these five are covered by "+
+			"TestADecidedEndingReachesEveryMemberOfTheFight, TestAnEndingNobodyAskedForIsAnnouncedToo, "+
+			"HoldOutSuite.TestTheLetterCarriedToTheChiefMidFightTurnsTheCamp (holdout_test.go), and "+
+			"DrainedFightSuite.TestAnExitThatEmptiesAFightEndsIt and TestATransferThatEmptiesAFightEndsIt "+
+			"(drained_fight_test.go): a fight with no members has ended")
 
 	// A guard on the guard: if the walk above found nothing at all it would
 	// pass an empty comparison against an empty expectation and prove nothing.

@@ -190,29 +190,33 @@ type ExitCombatInput struct{}
 // ExitCombatOutput contains the result of exiting combat.
 type ExitCombatOutput struct{}
 
-// GrantedActionKey identifies a type of granted capacity in the action economy.
+// GrantedActionKey identifies a type of granted capacity in the action
+// economy. It is the capacity's own name: GrantedActionKey(capacity) is the
+// key the ledger files that capacity under, so the saved economy and the
+// gate speak one vocabulary (TestEveryCapacityIsFiledUnderItsOwnName). The
+// constants below are kept as names for callers.
 type GrantedActionKey string
 
 const (
 	// GrantedAttacks tracks the number of attacks remaining (from Attack ability).
-	GrantedAttacks GrantedActionKey = "attacks"
+	GrantedAttacks = GrantedActionKey(combat.CapacityAttack)
 
 	// GrantedOffHandStrikes tracks off-hand strikes remaining (from two-weapon fighting).
-	GrantedOffHandStrikes GrantedActionKey = "off_hand_strikes"
+	GrantedOffHandStrikes = GrantedActionKey(combat.CapacityOffHandAttack)
 
 	// GrantedFlurryStrikes tracks flurry strikes remaining (from Flurry of Blows).
-	GrantedFlurryStrikes GrantedActionKey = "flurry_strikes"
+	GrantedFlurryStrikes = GrantedActionKey(combat.CapacityFlurryStrike)
 
 	// GrantedMartialArtsBonus tracks martial arts bonus strike (from Martial Arts).
-	GrantedMartialArtsBonus GrantedActionKey = "martial_arts_bonus"
+	GrantedMartialArtsBonus = GrantedActionKey(combat.CapacityMartialArtsBonusAttack)
 
 	// GrantedDeathSaves tracks the one death save available to a Dying
 	// character during its current turn.
-	GrantedDeathSaves GrantedActionKey = "death_saves"
+	GrantedDeathSaves = GrantedActionKey(combat.CapacityDeathSave)
 
 	// GrantedObjectInteractions tracks the turn's one free object interaction,
 	// seeded at every turn refresh and spent by drawing into an empty hand.
-	GrantedObjectInteractions GrantedActionKey = "object_interactions"
+	GrantedObjectInteractions = GrantedActionKey(combat.CapacityObjectInteraction)
 )
 
 // ActionEconomyData is the serializable form of the action economy state.

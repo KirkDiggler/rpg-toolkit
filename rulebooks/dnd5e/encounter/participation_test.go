@@ -872,3 +872,30 @@ func TestObservedRecoveryKeepsTurnWithAnotherStabilizedAlly(t *testing.T) {
 	require.Equal(t, encounter.ClockTurn, clockState(t, enc, bob).Kind, "natural20 must retain its explicit current-turn continuation")
 	require.Equal(t, bob, clockState(t, enc, bob).Active)
 }
+
+// Door: a participation pass, with the turn order kept. Every member left
+// in a kept one-sided fight is reported for removal: the last one's removal
+// would empty the fight, and a fight with no members has ended. It ends by
+// defeat — its members went down — through the dissolve path, the last
+// member named on the ending (rpg-project#2074).
+func TestAPassThatRemovesTheLastMemberOfAKeptFightEndsItByDefeat(t *testing.T) {
+	enc, capability := prepareDyingVictory(t)
+	from, err := enc.NextStorySeq()
+	require.NoError(t, err)
+
+	capability.members[alice] = encounter.MemberParticipation{Down: true, Turn: encounter.TurnParticipationRemove}
+	capability.members[bob] = encounter.MemberParticipation{Down: true, Turn: encounter.TurnParticipationRemove}
+	_, err = recordOne(enc, &encounter.RecordInput{
+		Kind: encounter.OutcomeMissed, Actor: bob, Targets: []encounter.MemberID{alice},
+	})
+	require.NoError(t, err)
+
+	require.Empty(t, enc.ToData().Bubbles, "the fight is gone")
+	settled, err := enc.Settlement(&encounter.SettlementInput{FromSeq: from})
+	require.NoError(t, err)
+	require.Len(t, settled.FightsEnded, 1, "and it ended, once, out loud")
+	require.Equal(t, encounter.DissolveByDefeat, settled.FightsEnded[0].Cause)
+	require.Len(t, settled.FightsEnded[0].Members, 1, "the last member is named on the ending")
+	require.Len(t, settled.LeftFights, 1, "the other left a fight that went on")
+	require.NotEqual(t, settled.LeftFights[0].Member, settled.FightsEnded[0].Members[0])
+}

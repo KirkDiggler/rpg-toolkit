@@ -66,21 +66,71 @@ func (s *DataCloneSuite) TestTheCloneCopiesEveryField() {
 	}
 }
 
-// Nothing is shared: changing the clone's maps and slices, all the way down
-// what filled the holes, leaves the original as it was.
+// Nothing is shared: changing every map and slice of the clone, found by
+// reflection and all the way down what they hold, leaves the original as
+// it was. A map or slice field added to Data that the clone shares turns
+// this red without anyone listing it here.
 func (s *DataCloneSuite) TestTheCloneSharesNothing() {
 	d := s.everyFieldSet()
 	c := d.Clone()
-	for _, v := range c.With {
-		v.(map[string]any)["inner"].([]any)[0] = "changed"
+	v := reflect.ValueOf(&c).Elem()
+	for i := range v.NumField() {
+		mutateInPlace(v.Field(i))
 	}
-	c.With["new"] = 1
-	for k := range c.Have {
-		c.Have[k] = 99
-	}
-	c.Marks[0] = "changed"
 
 	s.Equal(s.everyFieldSet(), d)
+}
+
+// mutateInPlace changes what v's maps and slices hold, in place, all the
+// way down, so a container shared with another value changes there too.
+// A map also gains a key. Strings and numbers held directly are left: they
+// are copied, not shared.
+func mutateInPlace(v reflect.Value) {
+	if v.Kind() == reflect.Interface {
+		v = v.Elem()
+	}
+	switch v.Kind() {
+	case reflect.Map:
+		for _, key := range v.MapKeys() {
+			held := v.MapIndex(key)
+			inner := held
+			if inner.Kind() == reflect.Interface {
+				inner = inner.Elem()
+			}
+			if inner.Kind() == reflect.Map || inner.Kind() == reflect.Slice {
+				mutateInPlace(inner)
+				continue
+			}
+			v.SetMapIndex(key, changed(held.Type(), inner))
+		}
+		v.SetMapIndex(reflect.ValueOf("added").Convert(v.Type().Key()), reflect.Zero(v.Type().Elem()))
+	case reflect.Slice:
+		for i := range v.Len() {
+			el := v.Index(i)
+			inner := el
+			if inner.Kind() == reflect.Interface {
+				inner = inner.Elem()
+			}
+			if inner.Kind() == reflect.Map || inner.Kind() == reflect.Slice {
+				mutateInPlace(inner)
+				continue
+			}
+			el.Set(changed(el.Type(), inner))
+		}
+	}
+}
+
+// changed is a value of type typ unlike inner: a string or a number
+// changed, anything else its zero.
+func changed(typ reflect.Type, inner reflect.Value) reflect.Value {
+	switch inner.Kind() {
+	case reflect.String:
+		return reflect.ValueOf(inner.String() + "-changed").Convert(typ)
+	case reflect.Int:
+		return reflect.ValueOf(int(inner.Int()) + 96).Convert(typ)
+	default:
+		return reflect.Zero(typ)
+	}
 }
 
 // CloneAll copies each, and an empty list comes back nil.

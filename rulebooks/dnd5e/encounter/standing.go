@@ -176,7 +176,7 @@ func (e *Encounter) noticeDown(
 			}
 		}
 
-		transferred, terr := e.transfer(&TransferInput{Member: id, To: ClockWorld}, false)
+		transferred, terr := e.transfer(&TransferInput{Member: id, To: ClockWorld}, false, ByDefeat())
 		if terr != nil {
 			return nil, nil, fmt.Errorf("participation transfer %q: %w", id, terr)
 		}

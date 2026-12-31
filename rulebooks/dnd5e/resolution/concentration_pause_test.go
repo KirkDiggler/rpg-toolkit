@@ -90,7 +90,7 @@ func (s *CastStatusTestSuite) TestAResistedConcentrationSavePausesOnTheDie() {
 		out := s.resumeTheCleric(paused, party, Decline())
 		s.Empty(out.ConcentrationChecks)
 		s.Require().Len(out.ConcentrationBreaks, 1)
-		s.Equal("damage", out.ConcentrationBreaks[0].Reason)
+		s.Equal(string(status.ReasonDamaged), out.ConcentrationBreaks[0].Reason)
 		s.Require().NotNil(out.ConcentrationBreaks[0].Save)
 		s.Equal(9, out.ConcentrationBreaks[0].Save.Total)
 		s.NotContains(links(statusesOf(out, courierClericID)), status.ConcentratingID)

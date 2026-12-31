@@ -36,11 +36,11 @@ type WieldAttacksInput struct {
 }
 
 // WieldedAttack is one definition as the strike will roll it, or why it
-// cannot be swung. Exactly one of the two is meaningful: Refused nil means
-// Definition is wielded and Bonuses are what its rolls add; Refused set
-// means the statuses refuse the swing, Definition is the one handed in,
-// unchanged, so a host can still name the row it refuses, and Bonuses is
-// empty.
+// cannot be swung. Exactly one of the two is meaningful: Refused empty
+// means Definition is wielded and Bonuses are what its rolls add; Refused
+// set means the statuses refuse the swing, Definition is the one handed
+// in, unchanged, so a host can still name the row it refuses, and Bonuses
+// is empty.
 type WieldedAttack struct {
 	// Definition is the attack as the wielder's statuses wield it: the die
 	// ([status.Use.DamageDice]), the ability and the attack bonus that
@@ -51,22 +51,40 @@ type WieldedAttack struct {
 	// Bonuses are what the wielder's own statuses add when this attack is
 	// rolled, whatever the target and whatever the roll: Archery's +2 to
 	// hit, Rage's and Dueling's +2 damage, Two-Weapon Fighting's off-hand
-	// modifier. The strike rolls exactly these, from this same decision
-	// ([heldBonuses]). What depends on the target or the roll (Sneak
-	// Attack, a Dodging target, a critical) is never here: it is decided
-	// at the strike. In the order the statuses are held.
+	// modifier. They are the row's promise before the roll, decided by
+	// [heldBonuses]; the strike does not read them. At the roll the strike
+	// adds what its own hearing fires, and the two agree because the same
+	// effects are filled with the same numbers, not because one is a copy
+	// of the other. What depends on the target or the roll (Sneak Attack,
+	// a Dodging target, a critical) is never here: it is decided at the
+	// strike. In the order the statuses are held.
 	Bonuses []WieldedBonus
 
-	// Refused is why the statuses refuse this attack, in the refusal's own
-	// words: two statuses offering different abilities or dice
-	// ([status.ErrUseConflict]), a status reading a number the wielder
-	// does not have ([status.ErrNoNumber]), or a status that cannot answer
-	// this attack at all because the attack does not carry a fact its when
-	// reads ([ErrStatusCannotAnswer]: Shillelagh, bound to a hand, asked
-	// about the Martial Arts bonus strike, which is made from no hand). The
-	// same error a strike with this definition is refused with. Nil when
-	// wielded.
-	Refused error
+	// Refused is why the statuses refuse this attack, in the shape every
+	// refused step is told in ([RefusedStep]: the held copy's title, the
+	// step in words, why), one per held copy that refuses it, so a host
+	// shows [RefusalWords], branches on RefusedFor, and parses no error. Three refusals land
+	// here:
+	//   - two statuses offering different abilities or dice
+	//     ([status.ErrUseConflict]): one step per competing copy, each with
+	//     the conflict as its why ("Martial Arts and Shillelagh both change
+	//     how this weapon attacks; …");
+	//   - a status reading a number the wielder does not have
+	//     ([status.ErrNoNumber]): "Martial Arts …: cannot be used by this
+	//     creature";
+	//   - a status that cannot answer this attack because the attack does
+	//     not carry a fact its when reads ([ErrStatusCannotAnswer]:
+	//     Shillelagh, bound to a hand, asked about the Martial Arts bonus
+	//     strike, which is made from no hand): why is the rulebook's words
+	//     for the missing fact ([status.WhyInWords]: "Depends on which
+	//     hand holds the weapon").
+	// They are the steps of the error a strike with this definition is
+	// refused with. Empty when wielded.
+	Refused []RefusedStep
+
+	// RefusedFor is which refusal it is ([RefusalKind]), for a host to
+	// branch on without parsing words; empty when Refused is.
+	RefusedFor RefusalKind
 }
 
 // WieldedBonus is one bonus a held status adds at a wielded attack's roll.
@@ -147,9 +165,9 @@ type WieldAttacksOutput struct {
 // It reads the sheet the way [ProjectCharacter] does, a cast of one with no
 // world ([projectionCast]), changes nothing and writes nothing back.
 //
-// An attack the statuses refuse is not an error: it comes back with its
-// reason on [WieldedAttack.Refused], so one refused attack never fails the
-// caller's other rows.
+// An attack the statuses refuse is not an error: it comes back with why on
+// [WieldedAttack.Refused], so one refused attack never fails the caller's
+// other rows.
 //
 // Errors: [ErrNilInput]; what [ProjectCharacter] refuses of the record and
 // the game; any other refusal [wieldedAttack] makes (a Use naming an
@@ -186,14 +204,13 @@ func WieldAttacks(ctx context.Context, in *WieldAttacksInput) (*WieldAttacksOutp
 // the one function the projection's actions ([wieldAll]), its weapon line
 // and [WieldAttacks] read, beside the strike that calls [wieldedAttack]
 // itself. A definition with no attack comes back as it came. A refusal
-// that costs the attack and not the caller is refused, with definition
-// handed back unchanged: a conflict between statuses over the swing
-// ([status.ErrUseConflict]), a number the wielder does not have
-// ([status.ErrNoNumber]), or a status that cannot answer this attack
-// because the attack does not carry a fact its when reads
-// ([ErrStatusCannotAnswer]). Each is about one attack, so one row's never
-// fails another's; this is where that decision is made, and the error only
-// names the fact.
+// that costs the attack and not the caller comes back as its steps
+// ([refusalOf]), with definition handed back unchanged: a conflict
+// between statuses over the swing ([status.ErrUseConflict]), a number the
+// wielder does not have ([status.ErrNoNumber]), or a status that cannot
+// answer this attack because the attack does not carry a fact its when
+// reads ([ErrStatusCannotAnswer]). Each is about one attack, so one row's
+// never fails another's; this is where that decision is made.
 //
 // Errors: any other refusal [wieldedAttack] makes.
 func wieldOne(cast *Participants, wielder string, definition combatActions.Definition) (WieldedAttack, error) {
@@ -201,8 +218,8 @@ func wieldOne(cast *Participants, wielder string, definition combatActions.Defin
 		return WieldedAttack{Definition: definition}, nil
 	}
 	w, err := wieldedAttack(cast, wielder, definition)
-	if errors.Is(err, status.ErrUseConflict) || errors.Is(err, status.ErrNoNumber) || errors.Is(err, ErrStatusCannotAnswer) {
-		return WieldedAttack{Definition: definition, Refused: err}, nil
+	if kind, steps, refused := refusalOf(err); refused {
+		return WieldedAttack{Definition: definition, RefusedFor: kind, Refused: steps}, nil
 	}
 	if err != nil {
 		return WieldedAttack{}, err
