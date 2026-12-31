@@ -69,6 +69,17 @@ func (s *deathScene) sceneDriven(
 ) *encounter.Encounter {
 	s.T().Helper()
 
+	return s.sceneHeard(standing, driver, sheets, quietAnnouncer{}, members...)
+}
+
+// sceneHeard is sceneDriven with the announcer named — for the tests that
+// read which boundaries a fight's start and end announced.
+func (s *deathScene) sceneHeard(
+	standing encounter.Participation, driver encounter.Driver, sheets encounter.Sheets,
+	announcer encounter.Announcer, members ...encounter.MemberInput,
+) *encounter.Encounter {
+	s.T().Helper()
+
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
 		Retention: encounter.RetentionUnbounded,
 		Field:     encounter.FieldInput{Canvas: openAir(), Regions: []encounter.RegionInput{rectRegion(cryptID, 0, 0, 12, 12)}},
@@ -86,7 +97,7 @@ func (s *deathScene) sceneDriven(
 			Actors: encounter.Actors{
 				Striker:   passStriker{},
 				Mover:     quietMover{},
-				Announcer: quietAnnouncer{},
+				Announcer: announcer,
 			},
 		},
 	})

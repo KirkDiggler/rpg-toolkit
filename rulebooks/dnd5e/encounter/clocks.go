@@ -183,6 +183,21 @@ func (e *Encounter) leaveAnyClock(id MemberID) (map[MemberID]*IntelDelta, error)
 		return nil, err
 	}
 	if bubble != nil {
+		// The last member leaving ends the fight ([lastIn]): it is ended
+		// through the dissolve path with them in it, so the ending is told,
+		// and they leave the world clock below like anyone outside a fight.
+		last, lerr := lastIn(bubble, id)
+		if lerr != nil {
+			return nil, lerr
+		}
+		if last {
+			if _, derr := e.dissolveBubble(bubble, ByDecision()); derr != nil {
+				return nil, derr
+			}
+			bubble = nil
+		}
+	}
+	if bubble != nil {
 		if _, rerr := bubble.Remove(&clock.RemoveInput{ID: core.EntityID(id)}); rerr != nil {
 			return nil, rerr
 		}
@@ -203,6 +218,19 @@ func (e *Encounter) leaveAnyClock(id MemberID) (map[MemberID]*IntelDelta, error)
 	_, lerr := e.clock.Leave(&clock.LeaveInput{ID: core.EntityID(id)})
 	e.disarm(id)
 	return nil, lerr
+}
+
+// lastIn reports whether id is the only member of bubble. A fight with no
+// members has ended, so the member whose leaving would empty it does not
+// leave it: the fight ends through [Encounter.dissolveBubble] with them in
+// it — one bubble-dissolved beat, combat_ended for them — and a leaving that
+// empties a fight is never a silent prune (rpg-project#2074).
+func lastIn(bubble *clock.Turn, id MemberID) (bool, error) {
+	order, err := bubble.Order()
+	if err != nil {
+		return false, err
+	}
+	return len(order) == 1 && order[0] == core.EntityID(id), nil
 }
 
 // dropBubbleIfIdle removes b from the bubble list once its order has emptied.
@@ -3377,7 +3405,9 @@ type TransferOutput struct {
 	// monster turns started by the transfer.
 	IntelDeltas map[MemberID]*IntelDelta
 
-	// Seq is the story sequence of the transfer beat.
+	// Seq is the story sequence of the transfer beat — or, when the member
+	// moved to the world clock was the fight's last, of the bubble-dissolved
+	// beat that ended it (a fight with no members has ended).
 	Seq uint64
 
 	// Paused is true when a driven monster's walk stopped mid-step to ask a
@@ -3390,7 +3420,8 @@ type TransferOutput struct {
 
 // Transfer moves a member between the world clock and the running bubble at
 // a caller-chosen slot, and someone the fight is done with steps back out
-// without ending it. It is the caller-placed verb: a straggler or a walker
+// without ending it — unless they are its last member: a fight with no
+// members has ended, and it ends as every fight does, cause [ByDecision]. It is the caller-placed verb: a straggler or a walker
 // joining a fight comes in through joinFight, which rolls its initiative and
 // places it by the rule (join.go).
 // R6 holds through the move: the underlying play/clock Transfer joins first
@@ -3407,7 +3438,7 @@ type TransferOutput struct {
 // To is ClockWorld for a member not in one), and play/clock's own rejections
 // — an out-of-range Pos propagates clock.ErrBadPosition.
 func (e *Encounter) Transfer(in *TransferInput) (*TransferOutput, error) {
-	return e.transfer(in, true)
+	return e.transfer(in, true, ByDecision())
 }
 
 // transfer performs Transfer, optionally scheduling the active slot inherited
@@ -3415,7 +3446,13 @@ func (e *Encounter) Transfer(in *TransferInput) (*TransferOutput, error) {
 // first and then schedules once from its one assessment, so that caller sets
 // driveAfterRemove false; the public verb preserves the ordinary immediate
 // scheduling behavior.
-func (e *Encounter) transfer(in *TransferInput, driveAfterRemove bool) (*TransferOutput, error) {
+//
+// emptied is why the fight ended when the member moved to the world clock
+// is its last ([lastIn]): the host's verb is a decision, a participation
+// pass removing a fallen last member is defeat. The fight then ends through
+// the dissolve path and the answer's Seq is its bubble-dissolved beat; no
+// transferred beat is written, since its member is named on the ending.
+func (e *Encounter) transfer(in *TransferInput, driveAfterRemove bool, emptied DissolveCause) (*TransferOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("transfer: %w", ErrNilInput)
 	}
@@ -3504,6 +3541,17 @@ func (e *Encounter) transfer(in *TransferInput, driveAfterRemove bool) (*Transfe
 	case ClockWorld:
 		if bubble == nil {
 			return nil, fmt.Errorf("transfer %q: %w", in.Member, ErrNoBubble)
+		}
+		last, lerr := lastIn(bubble, in.Member)
+		if lerr != nil {
+			return nil, fmt.Errorf("transfer %q: %w", in.Member, lerr)
+		}
+		if last {
+			ended, derr := e.dissolveBubble(bubble, emptied)
+			if derr != nil {
+				return nil, fmt.Errorf("transfer %q ends the fight: %w", in.Member, derr)
+			}
+			return &TransferOutput{Seq: ended.Seq, Paused: e.Paused()}, nil
 		}
 		// Read BEFORE the clock-level move: whether the departing member
 		// was the one whose slot is about to need rescuing is a fact about
