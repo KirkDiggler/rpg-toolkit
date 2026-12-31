@@ -223,22 +223,37 @@ func (s *CheckedBeatSuite) TestTheCheckedBeatIsToldToTheCheckerAlone() {
 	s.NotContains(body, "dc", "a check against watchers carries their verdicts, not one DC")
 }
 
-// TestAWatcherTheCheckerCannotSeeIsNotNamed: the far watcher sees Rin, she
-// cannot see it. Its verdict is there — she knows she was judged by someone —
-// but neither its name nor its passive Perception (the verdict's DC) is told.
-func (s *CheckedBeatSuite) TestAWatcherTheCheckerCannotSeeIsNotNamed() {
+// TestAWatcherTheCheckerCannotSeeIsNotTold: the far watcher sees Rin, she
+// cannot see it. Its verdict is not told to her at all: not its name, not
+// its passive Perception (the verdict's DC), not even a bare entry, which
+// would tell her how many creatures she cannot see judged her and where each
+// falls in the rulebook's order. passed is everything she is owed of them;
+// the record keeps the full verdicts for the host.
+func (s *CheckedBeatSuite) TestAWatcherTheCheckerCannotSeeIsNotTold() {
 	enc := s.scene()
 
 	_, err := enc.RecordActivation(passedHide())
 	s.Require().NoError(err)
 
 	verdicts, ok := s.checkedPayload(enc, checkRin)["verdicts"].([]any)
-	s.Require().True(ok, "the verdicts are told")
-	s.Require().Len(verdicts, 2)
-	s.Equal(map[string]any{"watcher": "watcher-near", "dc": float64(13), "beaten": true}, verdicts[0],
-		"a watcher she holds live is named with its DC")
-	s.Equal(map[string]any{"beaten": true}, verdicts[1],
-		"a watcher she cannot see keeps its verdict and nothing that describes it")
+	s.Require().True(ok, "the verdicts of watchers she sees are told")
+	s.Equal([]any{map[string]any{"watcher": "watcher-near", "dc": float64(13), "beaten": true}}, verdicts,
+		"a watcher she holds live is named with its DC, and one she cannot see is not told")
+}
+
+// TestWithNoWatcherSeenNoVerdictIsTold: a check whose only watcher she
+// cannot see tells her no verdicts, only whether it passed.
+func (s *CheckedBeatSuite) TestWithNoWatcherSeenNoVerdictIsTold() {
+	enc := s.scene()
+	in := failedHide()
+	in.Check.Verdicts = in.Check.Verdicts[1:]
+
+	_, err := enc.RecordActivation(in)
+	s.Require().NoError(err)
+
+	body := s.checkedPayload(enc, checkRin)
+	s.NotContains(body, "verdicts", "no seen watcher, no verdict")
+	s.Equal(false, body["passed"])
 }
 
 // TestAFailedCheckIsStillRecorded: a lost hide is still a roll she made.
@@ -328,6 +343,7 @@ func (s *CheckedBeatSuite) TestACheckThatDisagreesWithItsCalculationIsRefusedBef
 		{"no checker", func(in *encounter.RecordActivationInput) { in.Check.Checker = "" }, encounter.ErrNoMember},
 		{"no watcher", func(in *encounter.RecordActivationInput) { in.Check.Verdicts[0].Watcher = "" }, encounter.ErrNoMember},
 		{"a watcher who is not here", func(in *encounter.RecordActivationInput) { in.Check.Verdicts[0].Watcher = "nobody" }, encounter.ErrNotMember},
+		{"a checker who is not here", func(in *encounter.RecordActivationInput) { in.Check.Checker = "nobody" }, encounter.ErrNotMember},
 	}
 	for _, tc := range cases {
 		s.Run(tc.name, func() {

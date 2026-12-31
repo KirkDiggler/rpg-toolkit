@@ -27,9 +27,13 @@ import (
 // [ActivationCheck.ToldTo].
 //
 // A verdict against a watcher the checker holds live reads
-// `{watcher, dc, beaten}`; against one she does not, `{beaten}` alone — the
-// verdict stays, so she knows she was judged by someone, but neither the
-// creature's name nor its DC (a fact about that creature) is told.
+// `{watcher, dc, beaten}`; a verdict against one she does not is not told at
+// all. Even a bare entry would tell her how many creatures she cannot see
+// judged her and where each falls in the rulebook's order, which are facts
+// about them; passed is everything she is owed. The record keeps the full
+// verdicts for the host. So a failed check whose every told verdict is beaten
+// lets her infer that something she cannot see caught her: intended, as at
+// the table.
 //
 // EXPORTED BECAUSE A DECODER READS IT.
 const BeatChecked = "checked"
@@ -119,8 +123,9 @@ type checkedPayload struct {
 	Passed      bool                    `json:"passed"`
 }
 
-// checkedVerdictPayload is a verdict as the checker reads it: named with its
-// DC when she holds the watcher live, the bare verdict otherwise.
+// checkedVerdictPayload is a verdict as the checker reads it: a watcher she
+// holds live, named with its DC. A verdict against one she cannot see is not
+// told.
 type checkedVerdictPayload struct {
 	Watcher MemberID `json:"watcher,omitempty"`
 	DC      int      `json:"dc,omitempty"`
@@ -151,11 +156,11 @@ func (e *Encounter) prepareCheckedBeat(verb string, actor MemberID, check *Activ
 		if err != nil {
 			return preparedActivationBeat{}, fmt.Errorf("%s: checked beat: %w", verb, err)
 		}
-		told := checkedVerdictPayload{Beaten: verdict.Beaten}
-		if named != "" {
-			told.Watcher, told.DC = named, verdict.DC
+		if named == "" {
+			continue // a watcher she cannot see is not told at all
 		}
-		payload.Verdicts = append(payload.Verdicts, told)
+		payload.Verdicts = append(payload.Verdicts,
+			checkedVerdictPayload{Watcher: named, DC: verdict.DC, Beaten: verdict.Beaten})
 	}
 	out, err := json.Marshal(payload)
 	if err != nil {

@@ -12,7 +12,7 @@ Slice [rpg-project#2028](https://github.com/KirkDiggler/rpg-project/issues/2028)
 
 - **The audience belongs to the use, not to the check.** A Hide or a Search for a creature is the checker's alone; a Medicine check at an ally's side is the table's. The caller states it; this module allows those two and nothing else. Argued row by row against #2024's fifteen-rule table in the [rests-on comment](https://github.com/KirkDiggler/rpg-project/issues/2028#issuecomment-8242983171).
 - **A table check carries no verdicts.** A verdict names a creature, and who holds whom is this module's fact.
-- **An unnamed verdict keeps only `beaten`.** Its DC is the unseen creature's passive score, a fact about the creature the law keeps from her.
+- **A verdict against a watcher she cannot see is not told** (the lead's ruling on review 6570051128, a call the operator may overturn). A bare `{beaten}` entry would still tell her how many unseen creatures judged her and where each falls in the rulebook's order; `passed` carries what she is owed, and the record keeps the full verdicts for the host. On a failed check with every told verdict beaten she can infer that something unseen caught her: intended.
 - **The names are read when the activation is prepared**, which is when its beat is told: a train refreshes no sight between its units. The issue's "after the train's refresh" cannot hold together with the beat preceding its results.
 
 ## Found

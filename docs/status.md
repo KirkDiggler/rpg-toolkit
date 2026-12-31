@@ -58,8 +58,8 @@ base speed, not her speed after modifiers. Hide, the rule's third
 Cunning Action option, is not built: a description cannot carry a check
 yet (the described check, rpg-project#2001). Encounter can already record
 one: `RecordActivationInput.Check` tells a `checked` beat to the audience
-the caller states (the checker alone, or the table), naming a watcher only
-to a checker who holds it live (rpg-project#2028). Nothing sends one yet:
+the caller states (the checker alone, or the table), telling a watcher's
+verdict only to a checker who holds it live (rpg-project#2028). Nothing sends one yet:
 resolution's outcome and session's mapping are rpg-project#2025 and #2029.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
