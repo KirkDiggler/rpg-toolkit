@@ -101,6 +101,9 @@ type LongRestOutput struct {
 
 // LongRest strictly loads and attaches the resting character and affected holders,
 // invokes root D&D rules, snapshots every dirty sheet and tears down registrations.
+// The rest ends what a rest ends before it recovers: its statuses hear the
+// rest passing, then its finish, each carried before the next, and the
+// sheet recovers last (rpg-project#2048).
 // No runtime character or event bus crosses this data boundary.
 func LongRest(ctx context.Context, in *LongRestInput) (*LongRestOutput, error) {
 	return longRestOn(ctx, in, newSurface(events.NewEventBus()))
@@ -166,12 +169,23 @@ func longRestOn(
 		return nil, fmt.Errorf("%w: %q attached but is not in the cast", ErrBadParticipant, one.ID())
 	}
 
+	// The rest first ends what a rest ends, then recovers (rpg-project#2048).
+	// Each hearing carries what it caused before it returns. The long rest
+	// passing ([status.LongRest]) ends a rage, and the frenzy that ends with
+	// it gives its level of exhaustion; it makes whole a maximum lowered
+	// "until a long rest". Finishing the rest ([status.LongRestFinished])
+	// then takes a level of exhaustion, the frenzy's included. The sheet
+	// recovers last, so "full" hit points read the maximum the statuses
+	// left.
+	if err := hearAtEntry(ctx, cast, one.ID(), status.LongRest); err != nil {
+		return nil, err
+	}
+	if err := hearAtEntry(ctx, cast, one.ID(), status.LongRestFinished); err != nil {
+		return nil, err
+	}
 	result, err := ch.LongRest(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("resolution: long rest %q: %w", one.ID(), err)
-	}
-	if err := hearAtEntry(ctx, cast, one.ID(), status.LongRest); err != nil {
-		return nil, err
 	}
 
 	// Snapshot before the deferred teardown. Character.Cleanup is deliberately

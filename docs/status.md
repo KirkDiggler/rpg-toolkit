@@ -139,9 +139,11 @@ rage ends) arrives before the finish takes one, and a long rest taken frenzied
 with no exhaustion ends at 0
 (`TestTheRestPassingEndsTheRageAndOnlyItsFinishTakesExhaustion`). Hearing the
 two in that order, with what the first caused carried between them, is
-resolution's `LongRest`. Until resolution hears the finish, a build that pins
-this rulebook drains no exhaustion on a long rest. A short rest is one moment,
-unchanged.
+resolution's `LongRest`: it hears the passing, then the finish, each with
+its consequences carried, and only then recovers the sheet, so hit points
+fill to the maximum the statuses left (`LongRestOrderTestSuite`). A
+resolution older than that pins a rulebook that drains no exhaustion on a
+long rest. A short rest is one moment, unchanged.
 
 **A fighting style chosen at a level (rpg-project#1966).** A level whose
 requirement row asks for a fighting style is answered with a

@@ -86,13 +86,12 @@ func (s *ActivateStatusTestSuite) holds(out *Output, id string) map[string]strin
 	return links(statusesOf(out, id))
 }
 
-func (s *ActivateStatusTestSuite) TestDodgeDisengageAndHideGiveTheirStatusAndNoCondition() {
+func (s *ActivateStatusTestSuite) TestDodgeAndDisengageGiveTheirStatusAndNoCondition() {
 	for _, use := range []struct {
 		ability *core.Ref
 		want    string
 	}{
 		{refs.CombatAbilities.Dodge(), "dodging"}, {refs.CombatAbilities.Disengage(), "disengaging"},
-		{refs.CombatAbilities.Hide(), "hidden"},
 	} {
 		ability, want := use.ability, use.want
 		s.Run(want, func() {
@@ -109,17 +108,21 @@ func (s *ActivateStatusTestSuite) TestDodgeDisengageAndHideGiveTheirStatusAndNoC
 	}
 }
 
-func (s *ActivateStatusTestSuite) TestAFailedHideGivesNothing() {
-	roller := facedRoller{d20: 1, other: 1}
+// TestTheBaseHideIsRefusedOnTheActivationPath: the Hide action's giving
+// carries Hide's check (rpg-project#2027), a part this path does not read,
+// so the base Hide is refused by name rather than given unchecked; it is
+// used from its description, where the effect machine makes the check
+// (rpg-project#2033).
+func (s *ActivateStatusTestSuite) TestTheBaseHideIsRefusedOnTheActivationPath() {
+	roller := facedRoller{d20: 20, other: 1}
 	machine, err := NewActivation(&ActivationInput{MemberID: heroID, Ability: refs.CombatAbilities.Hide(),
 		ObserverPassivePerceptions: []int{30}, Roller: roller})
 	s.Require().NoError(err)
-	out, err := s.resolve(machine, roller, nil, s.scene(s.fixtures.barbarian(2))...)
-	if err != nil {
-		s.Require().ErrorIs(err, ErrActivationRefused, "a hide that fails gives nothing")
-		return
-	}
-	s.NotContains(s.holds(out, heroID), "hidden", "a hide that fails gives nothing")
+
+	_, err = s.resolve(machine, roller, nil, s.scene(s.fixtures.barbarian(2))...)
+
+	s.Require().ErrorIs(err, ErrBadActivation)
+	s.Contains(err.Error(), `the part "test", which the activation path does not read`)
 }
 
 func (s *ActivateStatusTestSuite) TestHelpLandsOnTheAllyTheHeroHelps() {
