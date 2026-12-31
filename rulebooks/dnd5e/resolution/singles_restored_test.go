@@ -203,12 +203,11 @@ func (s *ProjectionTestSuite) TestCompetingAbilityOffersAreThePlayersChoice() {
 	refused := out.Unavailable[0]
 	s.Equal(character.SlotMainHand, refused.Slot)
 	s.Equal(weapons.Club, refused.Action.ID)
-	s.ErrorIs(refused.Reason, status.ErrUseConflict)
-	s.NotErrorIs(refused.Reason, ErrBadAttack, "the player owes a choice; the loadout is not broken")
-	var listed *status.UseConflict
-	s.Require().ErrorAs(refused.Reason, &listed)
-	s.Contains(listed.Error(), "Martial Arts")
-	s.Contains(listed.Error(), "Shillelagh")
+	s.Require().Len(refused.Refused, 2, "one step per competing copy")
+	s.Equal([]string{"Martial Arts", "Shillelagh"}, []string{refused.Refused[0].Name, refused.Refused[1].Name})
+	for _, step := range refused.Refused {
+		s.Equal("Martial Arts and Shillelagh both change how this weapon attacks; the choice is yours and none was made", step.Why)
+	}
 	s.Require().Len(out.Actions, 1, "the off hand's dagger projects")
 	s.Equal(weapons.Dagger, out.Actions[0].Ref.ID)
 	s.NotNil(out.ArmorClass)
@@ -234,7 +233,11 @@ func (s *ProjectionTestSuite) TestCompetingAbilityOffersAreThePlayersChoice() {
 	s.NotErrorIs(strikeErr, ErrBadAttack)
 	var struck *status.UseConflict
 	s.Require().ErrorAs(strikeErr, &struck)
-	s.Equal(listed.Error(), struck.Error(), "the same refusal, in the same words")
+	s.Equal(refused.Refused[0].Why, struck.Error(), "the same refusal, in the same words")
+	kind, steps, ok := refusalOf(strikeErr)
+	s.Require().True(ok)
+	s.Equal(heldAs(refused.Refused, heroID), steps, "the strike is refused in the same steps")
+	s.Equal(refused.RefusedFor, kind)
 }
 
 // heavyHandSite is a world status that sets a held weapon's die to 1d10,
@@ -265,12 +268,10 @@ func (s *ProjectionTestSuite) TestTwoStatusesSettingDifferentDiceAreRefusedByNam
 	refused := out.Unavailable[0]
 	s.Equal(character.SlotMainHand, refused.Slot)
 	s.Equal(weapons.Club, refused.Action.ID)
-	s.ErrorIs(refused.Reason, status.ErrUseConflict)
-	s.NotErrorIs(refused.Reason, ErrBadAttack, "the player owes a choice; the loadout is not broken")
-	var conflict *status.UseConflict
-	s.Require().ErrorAs(refused.Reason, &conflict)
+	s.Require().Len(refused.Refused, 2, "one step per competing copy")
+	s.Equal([]string{"Shillelagh", "heavy_hand"}, []string{refused.Refused[0].Name, refused.Refused[1].Name})
 	s.Equal("Shillelagh and heavy_hand both change how this weapon attacks; the choice is yours and none was made",
-		conflict.Error())
+		refused.Refused[1].Why)
 }
 
 // TestTheOtherHandStillProjectsBesideAConflictedOne: the same monk holds a
@@ -319,10 +320,10 @@ func (s *ProjectionTestSuite) TestTheListedReasonIsTheStrikesRefusal() {
 		},
 	})
 	s.Require().ErrorIs(strikeErr, status.ErrUseConflict, "the strike is refused")
-	var listed, struck *status.UseConflict
-	s.Require().ErrorAs(out.Unavailable[0].Reason, &listed)
-	s.Require().ErrorAs(strikeErr, &struck)
-	s.Equal(listed.Error(), struck.Error(), "the same refusal, in the same words")
+	kind, steps, ok := refusalOf(strikeErr)
+	s.Require().True(ok)
+	s.Equal(heldAs(out.Unavailable[0].Refused, heroID), steps, "the same refusal, in the same steps")
+	s.Equal(out.Unavailable[0].RefusedFor, kind)
 }
 
 // TestNoConflictListsNothingUnavailable: the monk's club under Shillelagh

@@ -6,6 +6,7 @@ package resolution
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -442,10 +443,9 @@ func (s *WieldRowsTestSuite) TestTheDoorSaysWhatTheStrikeRolls() {
 						rows++
 						name := fmt.Sprintf("%s %d %s/%s %s %s", class, sheet.Level, hands.main, hands.off, variant.name, definition.Name)
 						outcome, strikeErr := s.rowStrike(game, record, definition)
-						if door.Attacks[i].Refused != nil {
+						if len(door.Attacks[i].Refused) > 0 {
 							refused++
-							if strikeErr == nil || strikeErr.Error() != door.Attacks[i].Refused.Error() &&
-								!strings.Contains(strikeErr.Error(), door.Attacks[i].Refused.Error()) {
+							if kind, steps, ok := refusalOf(strikeErr); !ok || kind != door.Attacks[i].RefusedFor || !reflect.DeepEqual(steps, door.Attacks[i].Refused) {
 								mismatches = append(mismatches, fmt.Sprintf("%s: door refuses %q, strike %v", name, door.Attacks[i].Refused, strikeErr))
 							}
 							continue

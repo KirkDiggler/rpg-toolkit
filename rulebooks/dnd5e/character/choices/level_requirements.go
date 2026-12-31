@@ -199,6 +199,10 @@ func subclassRequirement(class classes.Class, data *classes.Data, level int) *Su
 	for _, sub := range data.Subclasses {
 		if SubclassPlays(sub, level) {
 			req.Options = append(req.Options, sub)
+			if req.Gives == nil {
+				req.Gives = map[classes.Subclass][]Given{}
+			}
+			req.Gives[sub] = SubclassGives(sub, level)
 		} else {
 			req.HeldBack = append(req.HeldBack, sub)
 		}

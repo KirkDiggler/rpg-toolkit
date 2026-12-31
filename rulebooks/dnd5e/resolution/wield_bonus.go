@@ -95,7 +95,7 @@ func heldBonuses(cast *Participants, wielder string, attack *combatActions.Attac
 					continue
 				}
 				if err != nil {
-					return nil, unfilled(wielder, sp.status, string(roll), err)
+					return nil, unfilled(wielder, sp.status, []status.Do{d}, e.Numbers, string(roll), err)
 				}
 				out = append(out, heldBonus{Roll: roll, Source: c.heldSourced(wielder, sp.status, filled[0])})
 			}
