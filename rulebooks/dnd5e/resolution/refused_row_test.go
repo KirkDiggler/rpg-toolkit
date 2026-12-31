@@ -24,7 +24,9 @@ import (
 // Shillelagh by its title, says what it would do and why.
 func (s *WieldRowsTestSuite) TestARowAStatusCannotAnswerNamesItByTitle() {
 	record := s.sheetOf(classes.Monk, rowHands{main: string(weapons.Club)})
-	record.Statuses = append(record.Statuses, shillelaghOnTheClub())
+	linked := shillelaghOnTheClub()
+	linked.Link = "spell-1"
+	record.Statuses = append(record.Statuses, linked)
 	sheet, err := character.Load(s.ctx, record)
 	s.Require().NoError(err)
 	price, err := character.CostOfMartialArtsBonusAttack(sheet)
@@ -35,8 +37,9 @@ func (s *WieldRowsTestSuite) TestARowAStatusCannotAnswerNamesItByTitle() {
 	out, err := WieldAttacks(s.ctx, &WieldAttacksInput{Game: rulebookGame(), Character: record, Definitions: []combatActions.Definition{bonus}})
 	s.Require().NoError(err)
 
+	s.Equal(RefusedCannotAnswer, out.Attacks[0].RefusedFor, "a host branches on the kind, never the words")
 	s.Equal([]RefusedStep{{
-		Holder: record.ID, Status: "shillelagh", Name: "Shillelagh",
+		Holder: record.ID, Status: "shillelagh", Name: "Shillelagh", Link: "spell-1",
 		Step: "may use wis, damage die 1d8, magical", Why: "Depends on which hand holds the weapon",
 	}}, out.Attacks[0].Refused)
 	s.Equal("Shillelagh may use wis, damage die 1d8, magical: Depends on which hand holds the weapon", out.Attacks[0].Refused[0].Words())
@@ -56,10 +59,13 @@ func (s *WieldRowsTestSuite) TestARowTwoStatusesCompeteOverNamesEachCopy() {
 	row := out.Attacks[0]
 
 	why := "Martial Arts and Shillelagh both change how this weapon attacks; the choice is yours and none was made"
+	s.Equal(RefusedConflict, row.RefusedFor)
 	s.Equal([]RefusedStep{
 		{Holder: record.ID, Status: "martial_arts", Name: "Martial Arts", Step: "may use dex, damage die 1d4 or the weapon's own, whichever is higher", Why: why},
 		{Holder: record.ID, Status: "shillelagh", Name: "Shillelagh", Step: "may use wis, damage die 1d8, magical", Why: why},
 	}, row.Refused)
+	s.Equal("Martial Arts may use dex, damage die 1d4 or the weapon's own, whichever is higher and "+
+		"Shillelagh may use wis, damage die 1d8, magical: "+why, RefusalWords(row.Refused), "the conflict is said once")
 }
 
 // TestARowANumberIsMissingForSaysItInWords: a fighter given Martial Arts
@@ -69,6 +75,7 @@ func (s *MartialArtsDieTestSuite) TestARowANumberIsMissingForSaysItInWords() {
 	record := holding(s.fighterWithMartialArts(), weapons.Longsword, weapons.Dagger)
 	answers := s.wielded(s.game(), record, s.slotAttack(record, character.SlotOffHand))
 
+	s.Equal(RefusedNoNumber, answers[0].RefusedFor)
 	s.Equal([]RefusedStep{{
 		Holder: record.ID, Status: "martial_arts", Name: "Martial Arts", Step: martialArtsStep, Why: "cannot be used by this creature",
 	}}, answers[0].Refused)
@@ -136,6 +143,7 @@ func (s *ProjectionTestSuite) TestOneCopysOwnDisagreementIsOneStep() {
 		Holder: projectedHeroID, Status: "giant_grip", Name: "giant_grip", Step: "damage die 1d10",
 		Why: "giant_grip sets different dice for the same weapon (1d10 and 1d12)",
 	}}, out.Unavailable[0].Refused)
+	s.Equal(RefusedConflict, out.Unavailable[0].RefusedFor, "one copy disagreeing with itself is a conflict")
 }
 
 // TestACompetingCopyIsNamedWithItsLink: a copy given under a link is told
@@ -154,5 +162,8 @@ func (s *ProjectionTestSuite) TestACompetingCopyIsNamedWithItsLink() {
 // shown as its name and why.
 func (s *ProjectionTestSuite) TestARefusalWithNoStepSaysNameAndWhy() {
 	s.Equal("Shillelagh: Depends on which hand holds the weapon", RefusedStep{Name: "Shillelagh", Why: "Depends on which hand holds the weapon"}.Words())
-	s.Equal("A x: one; B y: two", refusedWords([]RefusedStep{{Name: "A", Step: "x", Why: "one"}, {Name: "B", Step: "y", Why: "two"}}))
+	s.Equal("A x: one; B y: two", RefusalWords([]RefusedStep{{Name: "A", Step: "x", Why: "one"}, {Name: "B", Step: "y", Why: "two"}}))
+	s.Equal("A x and B: one; C y: two", RefusalWords([]RefusedStep{{Name: "A", Step: "x", Why: "one"}, {Name: "B", Why: "one"}, {Name: "C", Step: "y", Why: "two"}}),
+		"steps sharing a why say it once")
+	s.Equal("", RefusalWords(nil))
 }

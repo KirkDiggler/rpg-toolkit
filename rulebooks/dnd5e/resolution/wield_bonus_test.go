@@ -180,9 +180,10 @@ func (s *WieldRowsTestSuite) TestOneRowsUnanswerableStatusRefusesOnlyThatRow() {
 	_, strikeErr := s.rowStrike(rulebookGame(), record, bonus)
 	s.Require().Error(strikeErr)
 	s.ErrorIs(strikeErr, ErrStatusCannotAnswer)
-	steps, ok := refusedStepsOf(strikeErr)
+	kind, steps, ok := refusalOf(strikeErr)
 	s.Require().True(ok)
 	s.Equal(out.Attacks[1].Refused, steps, "the strike is refused in the same steps")
+	s.Equal(out.Attacks[1].RefusedFor, kind, "and of the same kind")
 }
 
 // worldBonuses are four statuses a world might give, each drawing the

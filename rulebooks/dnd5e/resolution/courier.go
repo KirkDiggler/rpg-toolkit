@@ -145,6 +145,9 @@ func (u *unreadableStatus) refusedSteps() []RefusedStep {
 // and [status.ErrNoNumber] through it.
 func (u *unreadableStatus) Unwrap() []error { return []error{ErrBadStep, u.Err} }
 
+// refusalKind is [RefusedNoNumber].
+func (u *unreadableStatus) refusalKind() RefusalKind { return RefusedNoNumber }
+
 // copyTitle is what a player is shown for the one copy st: its own Title
 // (typed at its giving, "Poison Immunity"), or its name when it has none.
 // A title looked up by id ([status.TitleOf]) is the first copy's, and two
@@ -548,6 +551,9 @@ func (c *cannotAnswer) Error() string {
 
 // Unwrap is [ErrStatusCannotAnswer], so errors.Is finds it.
 func (c *cannotAnswer) Unwrap() error { return ErrStatusCannotAnswer }
+
+// refusalKind is [RefusedCannotAnswer].
+func (c *cannotAnswer) refusalKind() RefusalKind { return RefusedCannotAnswer }
 
 // refusedSteps is the refusal as a player reads it.
 func (c *cannotAnswer) refusedSteps() []RefusedStep {

@@ -93,8 +93,11 @@ type ActionRefusal struct {
 	// Action is the attack's ref.
 	Action core.Ref
 	// Refused is why, one step per held copy that refuses the swing; a
-	// host shows [RefusedStep.Words].
+	// host shows [RefusalWords].
 	Refused []RefusedStep
+	// RefusedFor is which refusal it is ([RefusalKind]), for a host to
+	// branch on without parsing words.
+	RefusedFor RefusalKind
 }
 
 // CharacterFacts is the static half of a character, read off the reconstituted
@@ -393,7 +396,7 @@ func wieldAll(
 			return nil, nil, err
 		}
 		if len(w.Refused) > 0 {
-			refused = append(refused, ActionRefusal{Slot: slots[i], Action: action.Ref, Refused: w.Refused})
+			refused = append(refused, ActionRefusal{Slot: slots[i], Action: action.Ref, RefusedFor: w.RefusedFor, Refused: w.Refused})
 			continue
 		}
 		kept = append(kept, w.Definition)
@@ -424,7 +427,7 @@ func wieldedDamageLine(actions []combatActions.Definition, slots []character.Inv
 	next := 0
 	for _, slot := range slots {
 		if r, ok := refusedIn(refused, slot); ok {
-			part[slot] = "unavailable: " + refusedWords(r.Refused)
+			part[slot] = "unavailable: " + RefusalWords(r.Refused)
 			continue
 		}
 		if next < len(actions) {
@@ -442,16 +445,6 @@ func wieldedDamageLine(actions []combatActions.Definition, slots []character.Inv
 		line += " · off-hand " + off
 	}
 	return line
-}
-
-// refusedWords is steps as a player reads them, each its
-// [RefusedStep.Words], joined by "; ".
-func refusedWords(steps []RefusedStep) string {
-	words := make([]string, len(steps))
-	for i, step := range steps {
-		words[i] = step.Words()
-	}
-	return strings.Join(words, "; ")
 }
 
 // refusedIn is the refusal of slot's attack in refused, if there is one.

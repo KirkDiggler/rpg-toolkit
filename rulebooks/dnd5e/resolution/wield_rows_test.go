@@ -445,7 +445,7 @@ func (s *WieldRowsTestSuite) TestTheDoorSaysWhatTheStrikeRolls() {
 						outcome, strikeErr := s.rowStrike(game, record, definition)
 						if len(door.Attacks[i].Refused) > 0 {
 							refused++
-							if steps, ok := refusedStepsOf(strikeErr); !ok || !reflect.DeepEqual(steps, door.Attacks[i].Refused) {
+							if kind, steps, ok := refusalOf(strikeErr); !ok || kind != door.Attacks[i].RefusedFor || !reflect.DeepEqual(steps, door.Attacks[i].Refused) {
 								mismatches = append(mismatches, fmt.Sprintf("%s: door refuses %q, strike %v", name, door.Attacks[i].Refused, strikeErr))
 							}
 							continue

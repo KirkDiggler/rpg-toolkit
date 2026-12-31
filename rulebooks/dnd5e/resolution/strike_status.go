@@ -742,6 +742,9 @@ func (r *useRefused) Unwrap() error { return r.conflict }
 // refusedSteps is the refusal as a player reads it.
 func (r *useRefused) refusedSteps() []RefusedStep { return r.steps }
 
+// refusalKind is [RefusedConflict].
+func (r *useRefused) refusalKind() RefusalKind { return RefusedConflict }
+
 // statusPaused freezes the strike when err is the courier stopping for an
 // offer, and returns every other error as it is.
 //

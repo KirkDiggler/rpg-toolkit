@@ -154,9 +154,10 @@ func (s *MartialArtsDieTestSuite) TestARefusedAttackComesBackWithItsReasonNotAnE
 	s.Equal(dagger, answers[0].Definition, "handed back unchanged")
 	strikeErr := s.strikeRefused(game, record, dagger)
 	s.ErrorIs(strikeErr, status.ErrNoNumber)
-	steps, ok := refusedStepsOf(strikeErr)
+	kind, steps, ok := refusalOf(strikeErr)
 	s.Require().True(ok)
 	s.Equal(answers[0].Refused, steps, "the strike is refused in the same steps")
+	s.Equal(answers[0].RefusedFor, kind, "and of the same kind")
 
 	s.Empty(answers[1].Refused)
 	s.Equal("1d8", s.primaryDice(answers[1].Definition.Attack), "the other row stands")

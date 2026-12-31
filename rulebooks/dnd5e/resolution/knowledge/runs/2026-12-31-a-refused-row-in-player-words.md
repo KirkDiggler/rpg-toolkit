@@ -9,7 +9,7 @@ Base: `main` at `441547ef0`. Asked for during rpg-toolkit#3242's fix round by th
   - A status that cannot answer is a typed `cannotAnswer`. Its `Error` is the engine's words, unchanged, and it unwraps to `ErrStatusCannotAnswer`. Its step names the copy by its own title. Its why is the rulebook's words for the missing fact (`status.WhyInWords`), never the fact's id. Example: "Shillelagh may use wis, damage die 1d8, magical: Depends on which hand holds the weapon". The leaf's own why ("weapon_slot is missing") stays in the engine's `Error` only.
   - A number the holder lacks (`unreadableStatus`) now carries its status, link and the step that reads the number. Example: "Martial Arts may use dex, a damage die or the weapon's own, whichever is higher: cannot be used by this creature".
   - A use conflict is wrapped as `useRefused`. Its `Error` is still the conflict's words, and `errors.As` still finds the `*status.UseConflict`. It gives one step per competing copy, with that copy's link, and the conflict as why (the lead's option (a)). One status's own answers that disagree make a single copy, so they are told once.
-- **The strike and the row are proved to be one decision by their steps, not by their text.** In every door-vs-strike test, `refusedStepsOf(strikeErr)` equals the row's `Refused`. The sweep over every class, hand and variant now compares steps too.
+- **The strike and the row are proved to be one decision by their steps, not by their text.** In every door-vs-strike test, `refusalOf(strikeErr)` equals the row's `Refused` and `RefusedFor`. The sweep over every class, hand and variant now compares steps and kind too.
 - **An escape is closed.** `Unavailable.Reason` was the one interface field on a projection's answer, and it was allowed by a human promise in `allowedInterfaceFields`. That entry is gone, because the field is plain data now.
 
 ## Found
@@ -24,3 +24,21 @@ Base: `main` at `441547ef0`. Asked for during rpg-toolkit#3242's fix round by th
 ## Mistaken
 
 - The first mutation run reported every mutant killed, with no test named. Resolution is its own module, and the runner had run `go test ./resolution` from the rulebook module, which fails at setup. Rerun from inside resolution, eleven of twelve were killed by named tests. The survivor was an ending's special step word: an ending answers with no dos, so it is now just an empty step ("<Name>: <Why>"), and the branch is deleted.
+
+## Fix round (review of 8539b3a9e)
+
+- **The refusal's kind is plain data on the row:** `RefusedFor RefusalKind` (`conflict`, `no_number` or `cannot_answer`) on `WieldedAttack` and `ActionRefusal`.
+  - The typed errors were what a host branched on: session's offer-time Attack blocker pins `errors.Is(err, status.ErrUseConflict)`. Replacing them with steps alone dropped that, and collapsing a field loses information.
+  - The kind belongs to the row, not to a step, because one row is refused by one error.
+- **A conflict is said once.** `RefusalWords` says the steps that share a why with that why once: "Martial Arts may use dex, … and Shillelagh may use wis, …: Martial Arts and Shillelagh both change how this weapon attacks; …".
+  - Each step still carries the conflict as its own why, which is true of each copy.
+  - The projection's damage line, which said the sentence twice in 20 sweep lines, now reads `RefusalWords`.
+- **`cannotAnswer.Link` is pinned** with a linked Shillelagh. The review's surviving mutant is now killed.
+- **Mutants this round:** 9, all killed. They cover:
+  - each kind swapped;
+  - the kind dropped on the projection, and on the row;
+  - the grouping removed;
+  - the link emptied;
+  - the leaf's why put back, in the step and as the words.
+- **Rulebook gaps filed** as rpg-project#2085: `SayDo` says ability ids, and an untitled copy is named by its id. `weapon_slot` was never one of them.
+

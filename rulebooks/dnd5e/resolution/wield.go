@@ -63,7 +63,7 @@ type WieldedAttack struct {
 	// Refused is why the statuses refuse this attack, in the shape every
 	// refused step is told in ([RefusedStep]: the held copy's title, the
 	// step in words, why), one per held copy that refuses it, so a host
-	// shows [RefusedStep.Words] and parses no error. Three refusals land
+	// shows [RefusalWords], branches on RefusedFor, and parses no error. Three refusals land
 	// here:
 	//   - two statuses offering different abilities or dice
 	//     ([status.ErrUseConflict]): one step per competing copy, each with
@@ -81,6 +81,10 @@ type WieldedAttack struct {
 	// They are the steps of the error a strike with this definition is
 	// refused with. Empty when wielded.
 	Refused []RefusedStep
+
+	// RefusedFor is which refusal it is ([RefusalKind]), for a host to
+	// branch on without parsing words; empty when Refused is.
+	RefusedFor RefusalKind
 }
 
 // WieldedBonus is one bonus a held status adds at a wielded attack's roll.
@@ -201,7 +205,7 @@ func WieldAttacks(ctx context.Context, in *WieldAttacksInput) (*WieldAttacksOutp
 // and [WieldAttacks] read, beside the strike that calls [wieldedAttack]
 // itself. A definition with no attack comes back as it came. A refusal
 // that costs the attack and not the caller comes back as its steps
-// ([refusedStepsOf]), with definition handed back unchanged: a conflict
+// ([refusalOf]), with definition handed back unchanged: a conflict
 // between statuses over the swing ([status.ErrUseConflict]), a number the
 // wielder does not have ([status.ErrNoNumber]), or a status that cannot
 // answer this attack because the attack does not carry a fact its when
@@ -214,8 +218,8 @@ func wieldOne(cast *Participants, wielder string, definition combatActions.Defin
 		return WieldedAttack{Definition: definition}, nil
 	}
 	w, err := wieldedAttack(cast, wielder, definition)
-	if steps, refused := refusedStepsOf(err); refused {
-		return WieldedAttack{Definition: definition, Refused: steps}, nil
+	if kind, steps, refused := refusalOf(err); refused {
+		return WieldedAttack{Definition: definition, RefusedFor: kind, Refused: steps}, nil
 	}
 	if err != nil {
 		return WieldedAttack{}, err

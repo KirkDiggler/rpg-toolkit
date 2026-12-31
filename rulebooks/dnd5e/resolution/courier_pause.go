@@ -1146,24 +1146,72 @@ func (r RefusedStep) Words() string {
 	return r.Name + " " + r.Step + ": " + r.Why
 }
 
+// RefusalKind is which of the refusals that cost a swing refused it, as
+// plain data a host branches on without parsing words: what the strike's
+// typed error knew ([status.ErrUseConflict], [status.ErrNoNumber],
+// [ErrStatusCannotAnswer]) kept on the row. One row is refused by one
+// error, so the kind is the row's, never a step's. Empty for a row not
+// refused.
+type RefusalKind string
+
+const (
+	// RefusedConflict is statuses that disagree over the swing, two
+	// competing or one copy disagreeing with itself ([status.ErrUseConflict]):
+	// the choice is the player's to make.
+	RefusedConflict RefusalKind = "conflict"
+	// RefusedNoNumber is a status reading a number its holder does not
+	// have ([status.ErrNoNumber]): the status cannot be used by this
+	// creature.
+	RefusedNoNumber RefusalKind = "no_number"
+	// RefusedCannotAnswer is a status whose answer depends on a fact the
+	// attack does not carry ([ErrStatusCannotAnswer]): Shillelagh, bound
+	// to a hand, asked about a strike made from no hand.
+	RefusedCannotAnswer RefusalKind = "cannot_answer"
+)
+
+// RefusalWords is a refused row as a player reads it: each step's
+// [RefusedStep.Words], and steps that share a why said with it once
+// ("Martial Arts may use dex, … and Shillelagh may use wis, …: Martial
+// Arts and Shillelagh both change how this weapon attacks; …"), for a
+// conflict's sentence is each competing copy's why. Groups are joined by
+// "; ". Empty for no steps. A host shows these words and builds none.
+func RefusalWords(steps []RefusedStep) string {
+	var groups []string
+	for i := 0; i < len(steps); {
+		j := i + 1
+		for j < len(steps) && steps[j].Why == steps[i].Why {
+			j++
+		}
+		said := make([]string, 0, j-i)
+		for _, step := range steps[i:j] {
+			said = append(said, strings.TrimSuffix(step.Words(), ": "+step.Why))
+		}
+		groups = append(groups, strings.Join(said, " and ")+": "+steps[i].Why)
+		i = j
+	}
+	return strings.Join(groups, "; ")
+}
+
 // stepsRefusal is an error that carries how a player reads it: a refused
-// row's copies, steps and whys ([refusedStepsOf]).
+// row's kind, copies, steps and whys ([refusalOf]).
 type stepsRefusal interface {
 	error
+	refusalKind() RefusalKind
 	refusedSteps() []RefusedStep
 }
 
-// refusedStepsOf is err as a player reads it, when err is one of the
-// refusals that cost a swing and not the caller: two statuses competing
-// over it ([useRefused]), a status reading a number its holder does not
-// have ([unreadableStatus]), or a status that cannot answer the attack
-// ([cannotAnswer]). ok is false for any other error.
-func refusedStepsOf(err error) (steps []RefusedStep, ok bool) {
+// refusalOf is err as a host reads it, when err is one of the refusals
+// that cost a swing and not the caller: two statuses competing over it
+// ([useRefused]), a status reading a number its holder does not have
+// ([unreadableStatus]), or a status that cannot answer the attack
+// ([cannotAnswer]); its kind and its steps. ok is false for any other
+// error.
+func refusalOf(err error) (kind RefusalKind, steps []RefusedStep, ok bool) {
 	var r stepsRefusal
 	if !errors.As(err, &r) {
-		return nil, false
+		return "", nil, false
 	}
-	return slices.Clone(r.refusedSteps()), true
+	return r.refusalKind(), slices.Clone(r.refusedSteps()), true
 }
 
 // refusedSteps is every step a sheet refused in this call; a nil courier

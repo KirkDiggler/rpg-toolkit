@@ -480,9 +480,10 @@ func (s *MartialArtsDieTestSuite) TestMartialArtsWithNoMonkLevelCostsTheAttackNo
 	var unread *unreadableStatus
 	s.Require().ErrorAs(strikeErr, &unread)
 	s.ErrorContains(unread.Err, `no number called "monk_level"`, "the number stays on the error, for logs")
-	steps, ok := refusedStepsOf(strikeErr)
+	kind, steps, ok := refusalOf(strikeErr)
 	s.Require().True(ok)
 	s.Equal(out.Unavailable[0].Refused, steps, "the strike is refused in the same steps")
+	s.Equal(out.Unavailable[0].RefusedFor, kind, "and of the same kind")
 }
 
 // martialArtsStep is Martial Arts' answer to a weapon, in words
@@ -589,7 +590,7 @@ func (s *MartialArtsDieTestSuite) TestARefusedMainHandSaysWhyAndTheOffHandStays(
 	s.Equal(character.SlotMainHand, out.Unavailable[0].Slot)
 	s.Require().Len(out.Actions, 1)
 	s.Equal(weapons.Dagger, out.Actions[0].Ref.ID)
-	s.Equal("main hand unavailable: "+refusedWords(out.Unavailable[0].Refused)+" · off-hand 1d4 piercing damage", out.Equipment.MainHandDamage)
+	s.Equal("main hand unavailable: "+RefusalWords(out.Unavailable[0].Refused)+" · off-hand 1d4 piercing damage", out.Equipment.MainHandDamage)
 	s.Contains(out.Equipment.MainHandDamage, "the choice is yours", "precondition: the reason is the conflict's words")
 }
 

@@ -234,9 +234,10 @@ func (s *ProjectionTestSuite) TestCompetingAbilityOffersAreThePlayersChoice() {
 	var struck *status.UseConflict
 	s.Require().ErrorAs(strikeErr, &struck)
 	s.Equal(refused.Refused[0].Why, struck.Error(), "the same refusal, in the same words")
-	steps, ok := refusedStepsOf(strikeErr)
+	kind, steps, ok := refusalOf(strikeErr)
 	s.Require().True(ok)
 	s.Equal(heldAs(refused.Refused, heroID), steps, "the strike is refused in the same steps")
+	s.Equal(refused.RefusedFor, kind)
 }
 
 // heavyHandSite is a world status that sets a held weapon's die to 1d10,
@@ -319,9 +320,10 @@ func (s *ProjectionTestSuite) TestTheListedReasonIsTheStrikesRefusal() {
 		},
 	})
 	s.Require().ErrorIs(strikeErr, status.ErrUseConflict, "the strike is refused")
-	steps, ok := refusedStepsOf(strikeErr)
+	kind, steps, ok := refusalOf(strikeErr)
 	s.Require().True(ok)
 	s.Equal(heldAs(out.Unavailable[0].Refused, heroID), steps, "the same refusal, in the same steps")
+	s.Equal(out.Unavailable[0].RefusedFor, kind)
 }
 
 // TestNoConflictListsNothingUnavailable: the monk's club under Shillelagh
