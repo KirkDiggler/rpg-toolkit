@@ -41,9 +41,6 @@ var hostSite = map[string]status.Status{
 		Effects: []status.Effect{{Name: "fist", On: []effects.Subject{status.Wield},
 			When: []effects.When{{status.FacetUnarmed: {status.Yes}}},
 			Do:   []status.Do{status.Use{DiceAtLeastBy: &status.Steps{Number: status.NumberFeet, Dice: map[int]string{1: "1d6"}}}}}}},
-	"picky": {Title: "Picky", Again: effects.Ignore,
-		Effects: []status.Effect{{Name: "strong start", On: []effects.Subject{status.Initiative},
-			When: []effects.When{{status.FacetAbility: {status.Str}}}, Do: []status.Do{status.Bonus{Amount: 1}}}}},
 }
 
 func (s *HostSuite) SetupTest() {
@@ -141,8 +138,15 @@ func (s *HostSuite) TestReadSheetMaxHitPoints() {
 	s.Empty(read.Initiative)
 }
 
+// A game's check refuses an answer on a sheet number that waits on a fact
+// the number is not asked with, so only a held list built outside a game
+// can carry one; the read still fails closed on it.
 func (s *HostSuite) TestReadSheetRefusesADependsAnswer() {
-	_, err := status.ReadSheet(s.holding(status.Data{ID: "warmed-up"}, status.Data{ID: "picky"}), status.SheetFacts{})
+	picky := status.Status{Name: "picky", Title: "Picky", Again: effects.Ignore,
+		Effects: []status.Effect{{Name: "strong start", On: []effects.Subject{status.Initiative},
+			When: []effects.When{{status.FacetAbility: {status.Str}}}, Do: []status.Do{status.Bonus{Amount: 1}}}}}
+	held := append(s.holding(status.Data{ID: "warmed-up"}), picky)
+	_, err := status.ReadSheet(held, status.SheetFacts{})
 	s.EqualError(err, `status: "picky" cannot be read on the sheet: its "strong start" on initiative depends: ability is missing`)
 }
 

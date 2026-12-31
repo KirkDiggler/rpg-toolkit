@@ -22,6 +22,7 @@ import (
 var oneOfEachKind = map[string][]status.Do{
 	"mode":          {status.Mode{}},
 	"bonus":         {status.Bonus{}},
+	"scale":         {status.Scale{}},
 	"resistance":    {status.Resistance{}},
 	"immunity":      {status.Immunity{}},
 	"vulnerability": {status.Vulnerability{}},

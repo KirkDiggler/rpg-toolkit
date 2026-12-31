@@ -103,7 +103,7 @@ func (s *CastStatusTestSuite) TestABlessEndsWhenItsCastersLastingCountLapses() {
 	gone := s.lapsed(held, blessLapse)
 	s.blessHeld(mergeWritten(held, gone), false, "after its lasting count lapsed")
 	s.heldToldAsItsBreak(gone, string(status.ReasonExpired))
-	s.blessingsEnded(gone, "duration", string(status.ReasonExpired), "the spell's lasting ended, its count run out, and took its targets' blessings with it")
+	s.blessingsEnded(gone, string(status.ReasonExpired), string(status.ReasonExpired), "the spell's lasting ended, its count run out, and took its targets' blessings with it")
 }
 
 // TestTheFightsEndKeepsABless: a fight ending is no longer the spell's

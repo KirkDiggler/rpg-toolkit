@@ -69,7 +69,7 @@ func (s *OfferSettlesFirstTestSuite) TestABreakOnAPausingSwingIsToldAtThePause()
 	s.Require().True(ok, "%T", paused.Outcome)
 	s.Require().Len(seq.Steps, 1)
 	s.Require().Len(seq.Steps[0].ConcentrationBreaks, 1, "the first swing's break is told at the pause, on the first swing")
-	s.Equal("damage", seq.Steps[0].ConcentrationBreaks[0].Reason)
+	s.Equal(string(status.ReasonDamaged), seq.Steps[0].ConcentrationBreaks[0].Reason)
 	for _, held := range statusesOf(paused, heroID) {
 		s.NotEqual(status.ConcentratingID, held.ID, "she no longer concentrates while Wrath waits")
 	}
