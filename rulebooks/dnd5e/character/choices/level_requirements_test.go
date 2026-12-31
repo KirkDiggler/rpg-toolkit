@@ -59,9 +59,13 @@ func (s *LevelRequirementsTestSuite) TestAClericGainsItsDomainAtOneAndAnotherPre
 func (s *LevelRequirementsTestSuite) TestAWizardGainsItsSchoolAndTwoSpellbookSpellsAtLevelTwo() {
 	gained := GetClassChoiceIDsGainedAtLevel(classes.Wizard, 2)
 
+	// Level 2 is where a wizard picks its Arcane Tradition, and no
+	// tradition plays yet (rpg-project#2062): the choice is on the row to
+	// say so, and is not asked.
 	school := GetClassRequirementsGainedAtLevel(classes.Wizard, 2).Subclass
-	s.Require().NotNil(school, "a wizard picks its Arcane Tradition at level 2")
-	s.Contains(gained, school.ID)
+	s.Require().NotNil(school, "a wizard's Arcane Tradition is level 2's")
+	s.NotContains(gained, school.ID, "no tradition plays, so none is asked")
+	s.NotEmpty(school.NotAvailable)
 
 	// The spellbook question is the progression table speaking: six spells at
 	// level 1, eight at level 2, and the difference is the choice. Before the
@@ -89,7 +93,7 @@ func (s *LevelRequirementsTestSuite) TestChoiceIDsNamesEveryKindOfRequirement() 
 		Tools:              &ToolRequirement{ID: "a-tools"},
 		FightingStyle:      &FightingStyleRequirement{ID: "a-fighting-style"},
 		Expertise:          &ExpertiseRequirement{ID: "a-expertise"},
-		Subclass:           &SubclassRequirement{ID: "a-subclass"},
+		Subclass:           &SubclassRequirement{ID: "a-subclass", Options: []classes.Subclass{classes.Champion}},
 		Cantrips:           &CantripRequirement{ID: "a-cantrips"},
 		AdditionalCantrips: []*CantripRequirement{{ID: "a-bonus-cantrip"}},
 		Spellbook:          &SpellbookRequirement{ID: "a-spellbook"},
@@ -100,14 +104,19 @@ func (s *LevelRequirementsTestSuite) TestChoiceIDsNamesEveryKindOfRequirement() 
 		"a-languages", "a-tools", "a-fighting-style", "a-expertise", "a-subclass",
 		"a-cantrips", "a-bonus-cantrip", "a-spellbook",
 	}, reqs.ChoiceIDs())
+
+	// A subclass choice that offers nothing is not asked (rpg-project#2062).
+	reqs.Subclass.Options = nil
+	s.NotContains(reqs.ChoiceIDs(), ChoiceID("a-subclass"))
 }
 
 func (s *LevelRequirementsTestSuite) TestARogueGainsItsArchetypeAtThreeAndNothingElse() {
 	reqs := GetClassRequirementsGainedAtLevel(classes.Rogue, 3)
 
-	s.Require().NotNil(reqs.Subclass, "a rogue picks its Roguish Archetype at 3")
-	s.Equal([]ChoiceID{reqs.Subclass.ID}, reqs.ChoiceIDs(),
-		"level 3 asks for the archetype and nothing level 1 already asked")
+	s.Require().NotNil(reqs.Subclass, "a rogue's Roguish Archetype is level 3's")
+	s.Empty(reqs.ChoiceIDs(),
+		"level 3 asks nothing level 1 already asked, and no archetype plays yet (rpg-project#2062)")
+	s.Equal("Choosing your Roguish Archetype is not available yet.", reqs.Subclass.NotAvailable)
 	s.Nil(reqs.Skills, "the skills were chosen at level 1 and are not asked again")
 	s.Empty(reqs.Equipment, "nor is the starting equipment")
 }

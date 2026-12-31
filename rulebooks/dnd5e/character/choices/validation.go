@@ -535,6 +535,24 @@ func (v *Validator) validateChoice(input validateChoiceInput) *ValidationError {
 }
 
 func (v *Validator) validateSubclass(req *SubclassRequirement, submissions *Submissions) *ValidationError {
+	// A held-back subclass of this class is refused in its own words; so is
+	// any answer to a choice that offers nothing, which owes none.
+	for _, sub := range submissions.GetByCategory(shared.ChoiceSubclass) {
+		if sub.ChoiceID != req.ID {
+			continue
+		}
+		for _, value := range sub.Values {
+			if slices.Contains(req.HeldBack, value) {
+				return &ValidationError{Category: shared.ChoiceSubclass, ChoiceID: req.ID, Message: notAvailableYet(kindSubclass, value)}
+			}
+			if len(req.Options) == 0 {
+				return &ValidationError{Category: shared.ChoiceSubclass, ChoiceID: req.ID, Message: notOffered(kindSubclass, value)}
+			}
+		}
+	}
+	if len(req.Options) == 0 {
+		return nil
+	}
 	return v.validateChoice(validateChoiceInput{
 		Submissions: submissions.GetByCategory(shared.ChoiceSubclass),
 		ChoiceID:    req.ID,

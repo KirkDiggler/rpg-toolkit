@@ -417,6 +417,11 @@ func (s *AdvanceTestSuite) fighterAtTwo() *Character {
 
 // archetype is the level-3 choice naming sub as the fighter's Martial
 // Archetype.
+// subclassChoice is an answer to the subclass choice id naming sub.
+func subclassChoice(id choices.ChoiceID, sub classes.Subclass) choices.ChoiceData {
+	return choices.ChoiceData{Category: shared.ChoiceSubclass, Source: shared.SourceClass, ChoiceID: id, SubclassSelection: &sub}
+}
+
 func archetype(sub classes.Subclass) choices.ChoiceData {
 	return choices.ChoiceData{
 		Category:          shared.ChoiceSubclass,
@@ -469,7 +474,7 @@ func (s *AdvanceTestSuite) TestAFighterIsRefusedAnArchetypeThatBringsNothing() {
 
 	s.Require().Error(err)
 	s.Nil(out)
-	s.ErrorContains(err, "Battle Master is not offered")
+	s.ErrorContains(err, "Battle Master is not available yet")
 	s.Equal(2, char.GetLevel(), "the character is still level 2")
 	s.Empty(char.Subclass())
 }
@@ -918,30 +923,62 @@ func (s *AdvanceTestSuite) TestAMonkTakesLevelTwoAndGainsItsKiFeatures() {
 	s.Equal(2, ki.Have)
 }
 
-func (s *AdvanceTestSuite) TestALevelTwoMonkSpendsKiOnFlurryOfBlows() {
+// Flurry of Blows is not in play until its strikes can be made
+// (rpg-project#2060): a level-2 monk who took the Attack action presses it
+// and is refused in player words, keeping her ki and her bonus action.
+func (s *AdvanceTestSuite) TestALevelTwoMonksFlurryOfBlowsIsRefusedWhileNotInPlay() {
 	char, _ := s.monkAtTwo()
 	_, err := char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
 	s.Require().NoError(err)
+	char.BankCapacity(combat.CapacityMartialArtsBonusAttack, 1)
 
 	out, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.FlurryOfBlows()})
-	s.Require().NoError(err)
-	s.Require().True(out.Success, "the held Flurry of Blows activates: %s", out.Error)
-	current, _, _ := char.ResourceStatus(resources.Ki)
-	s.Equal(1, current, "one ki is spent: 2 to 1")
 
-	// Ki at 0, a fresh turn with its bonus action: the refusal is the ki.
-	s.Require().NoError(char.UseResource(resources.Ki, 1))
+	s.Require().NoError(err)
+	s.False(out.Success)
+	s.Equal("Flurry of Blows is not yet implemented, so using it spends nothing", out.Error)
+	current, _, _ := char.ResourceStatus(resources.Ki)
+	s.Equal(2, current, "no ki is spent")
+	s.Equal(1, char.actionEconomy.BonusActionsRemaining, "the bonus action is not taken")
+	s.Zero(char.CapacityLeft(combat.CapacityFlurryStrike), "no strike is banked")
+	row := activationRow(s.T(), out.Abilities, refs.Features.FlurryOfBlows())
+	s.False(row.CanUse, "its menu row says it cannot be used")
+	s.Equal(out.Error, row.Reason)
+}
+
+// Flurry strikes are the turn's: banked strikes left at the end of the turn
+// are gone, and the next turn starts with none.
+func (s *AdvanceTestSuite) TestFlurryStrikesEndWithTheTurn() {
+	char, _ := s.monkAtTwo()
+	_, err := char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+	char.BankCapacity(combat.CapacityFlurryStrike, 2)
+	s.Require().Equal(2, char.CapacityLeft(combat.CapacityFlurryStrike))
+
 	_, err = char.EndTurn(s.ctx, &EndTurnInput{})
 	s.Require().NoError(err)
+	s.Zero(char.CapacityLeft(combat.CapacityFlurryStrike), "the turn's end takes them")
 	_, err = char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 2, Speed: 30})
 	s.Require().NoError(err)
-	s.Require().Equal(1, char.actionEconomy.BonusActionsRemaining)
+	s.Zero(char.CapacityLeft(combat.CapacityFlurryStrike), "the next turn starts with none")
+}
 
-	out, err = char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.FlurryOfBlows()})
+// Monk 3's Deflect Missiles is not in play (toolkit#1992): the reaction is
+// refused and kept.
+func (s *AdvanceTestSuite) TestAMonksDeflectMissilesIsRefusedWhileNotInPlay() {
+	char, _ := s.openHandMonk()
+	_, err := char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
 	s.Require().NoError(err)
-	s.False(out.Success, "with no ki Flurry of Blows is refused")
-	s.Contains(out.Error, "no ki points remaining")
-	s.Equal(1, char.actionEconomy.BonusActionsRemaining, "and the bonus action is not taken")
+
+	out, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.DeflectMissiles()})
+
+	s.Require().NoError(err)
+	s.False(out.Success)
+	s.Equal("Deflect Missiles is not yet implemented, so using it spends nothing", out.Error)
+	s.Equal(1, char.actionEconomy.ReactionsRemaining, "the reaction is not taken")
+	row := activationRow(s.T(), out.Abilities, refs.Features.DeflectMissiles())
+	s.False(row.CanUse, "its menu row says it cannot be used")
+	s.Equal(out.Error, row.Reason)
 }
 
 func (s *AdvanceTestSuite) TestALevelTwoMonkSpendsKiOnStepOfTheWindAndDisengages() {
@@ -1338,4 +1375,34 @@ func (s *AdvanceTestSuite) TestStatusesAtLevelGivesAPaladinItsStyleAtTwo() {
 	s.True(holds(classes.Paladin, 2), "a level 2 paladin holds it")
 	s.True(holds(classes.Fighter, 1), "a level 1 fighter still holds it")
 	s.False(holds(classes.Bard, 2), "a class whose rows never ask for a style is given it at no level")
+}
+
+// TestARogueTakesLevelThreeWithNoArchetypeAndTheSheetSaysSo: no Roguish
+// Archetype plays yet (rpg-project#2062), so rogue 3 asks none and is
+// taken; the sheet says the choice is not available yet, and an answer
+// naming one is refused in its words. Before level 3 nothing is said.
+func (s *AdvanceTestSuite) TestARogueTakesLevelThreeWithNoArchetypeAndTheSheetSaysSo() {
+	char, err := newRogueDraft(s.T()).ToCharacter(s.ctx, "rogue-to-three", s.bus)
+	s.Require().NoError(err)
+	char.experience = ExperienceThresholdForLevel(MaxCharacterLevel)
+	_, err = char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
+	s.Require().NoError(err)
+	s.Empty(char.SubclassNotAvailable(), "level 2 has not reached the choice")
+
+	_, err = char.Advance(s.ctx, &AdvanceInput{
+		ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage,
+		Choices: []choices.ChoiceData{subclassChoice("rogue-archetype", classes.Thief)},
+	})
+	s.Require().Error(err)
+	s.ErrorContains(err, "Thief is not available yet")
+
+	_, err = char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
+	s.Require().NoError(err)
+	s.Equal(3, char.GetLevel())
+	s.Empty(char.Subclass())
+	s.Equal("Choosing your Roguish Archetype is not available yet.", char.SubclassNotAvailable())
+
+	champion, err := newFighterDraft(s.T()).ToCharacter(s.ctx, "fighter-sheet", s.bus)
+	s.Require().NoError(err)
+	s.Empty(champion.SubclassNotAvailable(), "a fighter's class offers an archetype")
 }

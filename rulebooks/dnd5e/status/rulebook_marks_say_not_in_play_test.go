@@ -21,10 +21,12 @@ const notInPlay = "Not yet implemented. "
 
 // marksReadByName are the rulebook's marks (no effects, no endings) that do
 // play: something outside the status reads it by its id. Each entry names
-// that reader. A mark that is in neither this list nor says it is not in
+// every reader in this repository: a mark is honest while at least one plays
+// it, and naming them all is what lets a reader of this list see where. A mark that is in neither this list nor says it is not in
 // play would read as a working feature on the sheet.
 var marksReadByName = map[string]string{
-	refs.Statuses.NimbleEscape().ID: "monster/spend_profile.go gives Disengage as a bonus action to a holder",
+	refs.Statuses.NimbleEscape().ID: "monster/spend_profile.go prices a holder's Disengage at a bonus action; " +
+		"session/sheets.go (bonusDisengageOf) offers it as the holder's bonus-action Disengage",
 }
 
 // TestEveryMarkSaysWhetherItPlays holds the sheet's words honest: a status

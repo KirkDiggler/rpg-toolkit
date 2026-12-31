@@ -95,10 +95,3 @@ func GetSubclassGrantsGainedAtLevel(sub Subclass, classLevel int) []Grant {
 	}
 	return result
 }
-
-// SubclassHasGrants reports whether a subclass has any rows. Advancement
-// offers only the subclasses that do: a subclass with none would be recorded
-// and change nothing on the sheet.
-func SubclassHasGrants(sub Subclass) bool {
-	return len(GetSubclassGrants(sub)) > 0
-}

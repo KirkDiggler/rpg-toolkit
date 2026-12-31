@@ -87,6 +87,10 @@ var entries = map[string]entryCall{
 		_, err := CanPay(s.ctx, &PayInput{Character: s.held(), Cost: coinCost(heroID, 1), Game: game})
 		return err
 	},
+	"WieldAttacksInput": func(s *EntriesGameTestSuite, game *status.Game) error {
+		_, err := WieldAttacks(s.ctx, &WieldAttacksInput{Character: s.held(), Game: game})
+		return err
+	},
 	"ProjectCharacterInput": func(s *EntriesGameTestSuite, game *status.Game) error {
 		_, err := ProjectCharacter(s.ctx, &ProjectCharacterInput{Character: s.held(), Game: game})
 		return err

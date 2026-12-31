@@ -123,7 +123,7 @@ func (s *AdvanceTestSuite) TestAMonkIsRefusedATraditionThatBringsNothing() {
 
 	s.Require().Error(err)
 	s.Nil(out)
-	s.ErrorContains(err, "Way of Shadow is not offered")
+	s.ErrorContains(err, "Way of Shadow is not available yet")
 	s.Equal(2, char.GetLevel(), "the character is still level 2")
 	s.Empty(char.Subclass())
 	_, held := status.Find(char.Statuses(), refs.Statuses.OpenHandTechnique().ID)

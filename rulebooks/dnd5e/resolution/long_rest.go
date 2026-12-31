@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"maps"
 	"slices"
 
@@ -169,31 +170,19 @@ func longRestOn(
 		return nil, fmt.Errorf("%w: %q attached but is not in the cast", ErrBadParticipant, one.ID())
 	}
 
-	// The rest leaves the fight first, then ends what a rest ends, then
-	// recovers (rpg-project#2048). Leaving first means each hearing reads
-	// the sheet a rest reads, with no turn: a grant heard at a rest has no
-	// turn to bank into and is refused and told, never banked into an
-	// economy the rest would then clear. ExitCombat ends and gives nothing
-	// itself, so nothing it does is a hearing's to see; ch.LongRest's own
-	// ExitCombat finds no economy and writes nothing.
-	if _, err := ch.ExitCombat(ctx, &character.ExitCombatInput{}); err != nil {
-		return nil, fmt.Errorf("resolution: long rest %q: %w", one.ID(), err)
-	}
-	// Each hearing carries what it caused before it returns. The long rest
-	// passing ([status.LongRest]) ends a rage, and the frenzy that ends with
-	// it gives its level of exhaustion. Finishing the rest
+	// The long rest passing ([status.LongRest]) ends a rage, and the frenzy
+	// that ends with it gives its level of exhaustion. Finishing the rest
 	// ([status.LongRestFinished]) then takes a level of exhaustion, the
 	// frenzy's included, and makes whole a maximum lowered until its holder
 	// finishes a long rest. The sheet recovers last, after both, so "full"
-	// hit points read the maximum the statuses left.
-	if err := hearAtEntry(ctx, cast, one.ID(), status.LongRest); err != nil {
-		return nil, err
-	}
-	if err := hearAtEntry(ctx, cast, one.ID(), status.LongRestFinished); err != nil {
-		return nil, err
-	}
-	result, err := ch.LongRest(ctx)
-	if err != nil {
+	// hit points read the maximum the statuses left. ch.LongRest's own
+	// ExitCombat finds no economy and writes nothing.
+	var result *character.LongRestOutput
+	if err := restInOrder(ctx, cast, ch, func() error {
+		var err error
+		result, err = ch.LongRest(ctx)
+		return err
+	}, status.LongRest, status.LongRestFinished); err != nil {
 		return nil, fmt.Errorf("resolution: long rest %q: %w", one.ID(), err)
 	}
 
@@ -235,6 +224,32 @@ func longRestOn(
 	out.ReachDropped = cast.courier.reachDrops()
 	witness(cast.courier, nil, out)
 	return out, nil
+}
+
+// restInOrder is the one order both rests take (rpg-project#2048, #2064):
+// the rester leaves the fight, then each of hearings is heard in turn, then
+// recover recovers the sheet. Leaving first means each hearing reads the
+// sheet a rest reads, with no turn: a grant heard at a rest has no turn to
+// bank into and is refused and told, never banked into an economy the rest
+// would then clear. ExitCombat ends and gives nothing itself, so nothing it
+// does is a hearing's to see, and a rester out of a fight it finds no
+// economy for and writes nothing. Each hearing carries what it caused
+// before it returns. Recovering last means the sheet recovers over what
+// the hearings left (a maximum made whole, a status ended).
+//
+// Errors: ExitCombat's, a hearing's, or recover's, as they come.
+func restInOrder(
+	ctx context.Context, cast *Participants, ch *character.Character, recover func() error, hearings ...generic.Subject,
+) error {
+	if _, err := ch.ExitCombat(ctx, &character.ExitCombatInput{}); err != nil {
+		return err
+	}
+	for _, hearing := range hearings {
+		if err := hearAtEntry(ctx, cast, ch.GetID(), hearing); err != nil {
+			return err
+		}
+	}
+	return recover()
 }
 
 // cloneCharacterData returns a deep-enough record copy for every mutable field

@@ -53,6 +53,36 @@ func (d Definition) OnlyItsPrice() bool {
 		d.Cost != nil && (len(d.Cost.GrantSlots) > 0 || len(d.Cost.Grants) > 0)
 }
 
+// SpentCapacity returns which banked capacity this action spends, read from
+// its own price: the one action-banked key of Cost.Capacity
+// ([combat.IsActionBankedCapacity]), and whether there is exactly one. A
+// flurry strike says flurry_strike, a Martial Arts bonus strike
+// martial_arts_bonus_attack, Frenzy's bonus attack bonus_melee_attack, and
+// the Attack action's own swing attack; movement spent beside it is not
+// counted. An action that spends none, or (as no attack does) two, says
+// none.
+//
+// It is read from the price rather than carried in a field beside it
+// because the price is what the gate charges: a field could only repeat it
+// or contradict it (rpg-project#2060). One fact then serves every capacity
+// attack, whoever assembled it.
+func (d Definition) SpentCapacity() (combat.CapacityType, bool) {
+	if d.Cost == nil {
+		return combat.CapacityNone, false
+	}
+	spent := combat.CapacityNone
+	for key, amount := range d.Cost.Capacity {
+		if amount <= 0 || !combat.IsActionBankedCapacity(key) {
+			continue
+		}
+		if spent != combat.CapacityNone {
+			return combat.CapacityNone, false
+		}
+		spent = key
+	}
+	return spent, spent != combat.CapacityNone
+}
+
 // StatusOnUser returns the id of the status this description gives its user,
 // and whether it gives one: its effect lands on its user and is a status.
 // Whoever asks "does she already hold it" asks here for which status, so that
