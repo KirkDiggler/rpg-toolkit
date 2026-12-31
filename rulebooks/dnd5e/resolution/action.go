@@ -283,6 +283,7 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	return &castMachine{
 		spell: definition.Ref, spellName: definition.Name, casterID: casterID, option: in.Option,
 		profile: profile.Clone(), applicationID: applicationID, statusLink: in.ApplicationID, targets: entries,
+		price: definition.Cost, priced: true,
 		areaCenter:     in.AreaCenter,
 		derivedTargets: derived, staleTargetPolicy: in.StaleTargetPolicy, roller: in.Roller, chooser: in.Chooser,
 	}, nil
@@ -361,8 +362,15 @@ type castMachine struct {
 	targets       []castTargetMachine
 	applicationID string
 	statusLink    string // the link a statuses-path cast gives under (cast_status.go)
-	cast          *Participants
-	outcome       CastOutcome
+
+	// price is the spell description's cost, and priced is true when
+	// NewAction built this machine from it: its payment is held to that
+	// price ([Input.validateDescribedPrice]). A cast rebuilt from a pause
+	// is not priced; it was paid at its first door.
+	price   *combat.SpendProfile
+	priced  bool
+	cast    *Participants
+	outcome CastOutcome
 
 	// roller rolls the cast's dice on the statuses path: its save, damage
 	// and healing, and the Sanctuary ward save a hostile target's own status
@@ -539,4 +547,10 @@ func newAttackCast(
 	return NewStrike(&StrikeInput{AttackerID: casterID, TargetID: targetID,
 		Definition: combatActions.Definition{Ref: definition.Ref, Name: definition.Name, Attack: &attack},
 		Roller:     roller, Chooser: chooser})
+}
+
+// describedPrice is the price a cast is held to: its spell description's
+// cost, when NewAction built it.
+func (m *castMachine) describedPrice() (string, *combat.SpendProfile, bool) {
+	return m.spell.String(), m.price, m.priced
 }
