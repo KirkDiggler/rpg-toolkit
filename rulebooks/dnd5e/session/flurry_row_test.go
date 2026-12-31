@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/internal/notinplay"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
@@ -16,7 +17,8 @@ import (
 // (rpg-toolkit#3239), through the one loop over the rulebook's attack
 // capacities: no session code names it. Flurry of Blows is not in play
 // (features.NotInPlay, rpg-project#2060), so in production nothing banks a
-// flurry strike and no row appears; with strikes banked, the loop offers it.
+// flurry strike and no row appears; behind the rulebook's test-only
+// unlisting, the press banks them and the loop offers the row.
 
 var flurryRef = refs.Features.FlurryOfBlows().String()
 
@@ -82,20 +84,35 @@ func TestAMonkIsNeverOfferedAFlurryRowAndHerPressIsRefusedInItsWords(t *testing.
 	require.Empty(t, flurryStrikeRows(t, mgr))
 }
 
-// TestAMonkWithFlurryStrikesBankedIsOfferedTheFlurryRow: what the press
-// banks (two flurry strikes, its bonus action paid) is written on her turn's
-// economy as the press would leave it. At rulebooks/dnd5e v0.339.4 the
-// rulebook has no test-only way to lift Flurry off its not-in-play list, so
-// the bank stands in for the press. The loop offers one flurry strike row:
-// the unarmed strike, no slot (the bonus action is spent and it is still
-// available), priced in banked strikes alone. The OFFER only: the strike is
-// the next pin pair's (resolution does not set the spends fact on it yet).
-func TestAMonkWithFlurryStrikesBankedIsOfferedTheFlurryRow(t *testing.T) {
+// TestAMonkWhoPressedFlurryIsOfferedTheFlurryRow: behind the rulebook's
+// test-only unlisting (internal/notinplay.Unlist), a level-2 monk who took
+// the Attack action presses Flurry of Blows through the Activate door: one
+// ki and her bonus action are paid and two flurry strikes are banked, and
+// the one loop over the capacity table offers the flurry strike row: the
+// unarmed strike, no slot (the bonus action is spent and it is still
+// available), priced in banked strikes alone. The OFFER only: making the
+// strike is the next pin pair's (resolution does not set the spends fact on
+// it yet).
+func TestAMonkWhoPressedFlurryIsOfferedTheFlurryRow(t *testing.T) {
+	t.Cleanup(notinplay.Unlist(refs.Features.FlurryOfBlows().ID))
 	mgr, characters := monkFight(t)
 	tookTheAttackAction(t, mgr)
-	economy := characters.byID["alice"].ActionEconomy
-	economy.BonusActionsRemaining = 0
-	economy.Granted[character.GrantedFlurryStrikes] = 2
+	require.Empty(t, flurryStrikeRows(t, mgr), "nothing banked before the press")
+
+	var row *session.Declaration
+	for _, d := range activations(panelOf(t, mgr)) {
+		if d.Ability != nil && d.Ability.Ref == flurryRef {
+			row = &d
+		}
+	}
+	require.NotNil(t, row, "her Flurry of Blows row is listed")
+	require.True(t, row.Available, "unlisted, the press is hers after the Attack action: %+v", row.Why)
+	activate(t, mgr, *row)
+
+	stored := storedSheet(t, characters, "alice")
+	require.Equal(t, 1, ki(t, characters).Current, "one ki spent")
+	require.Zero(t, stored.ActionEconomy.BonusActionsRemaining, "the bonus action spent")
+	require.Equal(t, 2, stored.ActionEconomy.Granted[character.GrantedFlurryStrikes], "two flurry strikes banked")
 
 	rows := flurryStrikeRows(t, mgr)
 	require.Len(t, rows, 1, "one flurry strike row")
@@ -103,7 +120,4 @@ func TestAMonkWithFlurryStrikesBankedIsOfferedTheFlurryRow(t *testing.T) {
 	require.NotNil(t, rows[0].Attack)
 	require.Equal(t, "dnd5e:weapons:unarmed-strike", rows[0].Attack.Ref)
 	require.NotEmpty(t, rows[0].Candidates, "the skeleton beside her")
-
-	economy.Granted[character.GrantedFlurryStrikes] = 0
-	require.Empty(t, flurryStrikeRows(t, mgr), "none banked, no row")
 }
