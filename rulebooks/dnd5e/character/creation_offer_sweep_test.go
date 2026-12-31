@@ -121,12 +121,13 @@ type knownGap struct {
 
 // knownGaps are the strandings the widened sweep found (rpg-project#2083):
 //   - a Life cleric is offered "Warhammer (if proficient)" without the
-//     proficiency, and its creation check refuses it;
+//     proficiency, and its creation check refuses it (1,024 answers until
+//     a Dwarf held warhammers, rpg-project#2088; 820 since);
 //   - a Nature cleric's druid cantrip and its cleric cantrips are asked at
 //     one door and both list Resistance (and Guidance), and the judge
 //     refuses a cantrip chosen by both.
 var knownGaps = []knownGap{
-	{answerLast, classes.Cleric, classes.LifeDomain, "ValidateChoices: starting warhammer requires weapon proficiency", 1024},
+	{answerLast, classes.Cleric, classes.LifeDomain, "ValidateChoices: starting warhammer requires weapon proficiency", 820},
 	{answerLast, classes.Cleric, classes.NatureDomain, "ValidateChoices: Resistance is chosen more than once", 1463},
 }
 

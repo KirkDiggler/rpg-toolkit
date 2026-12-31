@@ -37,7 +37,7 @@ func (s *RaceProficienciesSuite) sheet(race races.Race, subrace races.Subrace, c
 	s.Require().NoError(err)
 	s.Require().NoError(d.SetName(&SetNameInput{Name: "Stone"}))
 	s.Require().NoError(d.SetRace(&SetRaceInput{RaceID: race, SubraceID: subrace}))
-	s.Require().NoError(d.SetRace(&SetRaceInput{RaceID: race, SubraceID: subrace, Choices: raceFromOffer(d, RaceChoices{})}))
+	s.Require().NoError(d.SetRace(&SetRaceInput{RaceID: race, SubraceID: subrace, Choices: raceAnswered(answerFirst, d, RaceChoices{})}))
 	s.Require().NoError(d.SetBackground(backgroundFromOffer(d, backgrounds.Sage)))
 	s.Require().NoError(d.SetClass(classFromOffer(d, class, "")))
 	s.Require().NoError(d.SetAbilityScores(&SetAbilityScoresInput{Scores: shared.AbilityScores{

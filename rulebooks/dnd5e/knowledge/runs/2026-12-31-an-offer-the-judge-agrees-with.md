@@ -17,7 +17,7 @@ These are what [rpg-toolkit#3270](https://github.com/KirkDiggler/rpg-toolkit/pul
 ## Found
 
 - **The widened sweep finds two more offers that are then refused**, both by the last-options answer. They are listed as `knownGaps`, and each must still strand a draft, so a fix fails the sweep until its entry is removed.
-  - **Life cleric, warhammer** (1,024 of the full run's answers): "Warhammer (if proficient)" is offered to a Life cleric with no martial weapons, and `validateLifeEquipment` refuses it. The other domains without martial weapons are offered the same option and accepted. "If proficient" is a condition on an equipment option that only Life's creation check reads.
+  - **Life cleric, warhammer** (1,024 of the full run's answers; 820 once [rpg-project#2088](https://github.com/KirkDiggler/rpg-project/issues/2088) gave a Dwarf its warhammers): "Warhammer (if proficient)" is offered to a Life cleric with no martial weapons, and `validateLifeEquipment` refuses it. The other domains without martial weapons are offered the same option and accepted. "If proficient" is a condition on an equipment option that only Life's creation check reads.
   - **Nature cleric, cantrips** (1,463): the cleric's cantrip question and Acolyte of Nature's druid cantrip question are asked at one door, and both list Resistance and Guidance. Choosing one in both is refused as "chosen more than once". Two questions of one door are not trimmed by each other's picks.
 
   Each is matched by its refusal's whole sentence, and the full run holds each to its count. A cleric list repeating another cantrip is no longer counted as the Nature gap.
