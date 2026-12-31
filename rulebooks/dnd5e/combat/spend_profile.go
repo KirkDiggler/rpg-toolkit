@@ -67,6 +67,14 @@ import (
 // price that was refused. The words for what a price gives are
 // [GrantedWords].
 //
+// # Whether two prices are the same
+//
+// [SpendProfile.Differs] answers whether another price is this one and,
+// if not, says in which parts and how. It walks the struct, so the list of
+// what a price is made of lives here and nowhere else. A caller holding a
+// description's cost and a payment sent for it asks Differs rather than
+// listing fields.
+//
 // A nil *SpendProfile is a free action. So is an empty one.
 type SpendProfile struct {
 	// Slots is the per-turn cost in action, bonus action or reaction — the
