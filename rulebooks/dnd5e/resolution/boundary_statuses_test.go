@@ -32,6 +32,7 @@ import (
 //	halvable   its "spell" count is halved by a giving of dispel; halved away
 //	           it ends "given", run out "expired"
 //	selfdispel when doused, gives its holder dispel
+//	startoffer offers its holder something when it is given yet_to_act
 const boundarySite = `{
   "rager": {"again": "replace", "effects": [{"on": ["doused"], "do": [
     {"kind": "apply", "status": "raging", "to": "holder", "link": "rage-1", "with": {"damage_bonus": 2}}]}]},
@@ -58,7 +59,8 @@ const boundarySite = `{
       {"name": "ran out", "on": ["lapsed"], "when": [{"count": ["spell"]}], "why": "expired"}],
     "effects": [{"on": ["given"], "when": [{"status": ["dispel"]}], "do": [{"kind": "count", "name": "spell", "halve": true}]}]},
   "selfdispel": {"again": "replace", "effects": [{"on": ["doused"], "do": [{"kind": "apply", "status": "dispel", "to": "holder"}]}]},
-  "dispel": {"again": "replace"}
+  "dispel": {"again": "replace"},
+  "startoffer": {"again": "replace", "effects": [{"on": ["given"], "when": [{"status": ["yet_to_act"]}], "do": [{"kind": "offer", "to": "holder", "for": "go"}]}]}
 }`
 
 // BoundaryStatusesTestSuite drives the boundaries, the rests and the

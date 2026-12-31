@@ -236,6 +236,10 @@ var boundaryTopics = map[encounter.BoundaryKind]func(
 			SubjectID: string(b.Subject),
 		})
 	},
+	// A member out of a fight that goes on (rpg-project#2066): nothing on the
+	// bus listens for it, so it publishes nothing; the statuses path hears
+	// [status.LeftFight] at its subject ([boundaryMachine.hearCrossing]).
+	leftFight: func(context.Context, events.EventBus, encounter.Boundary) error { return nil },
 	// A member set down somewhere else (rpg-project#989): what ends when its
 	// holder is relocated — an `ends_on: relocated` status — reacts.
 	relocated: func(ctx context.Context, bus events.EventBus, b encounter.Boundary) error {
@@ -252,6 +256,17 @@ var boundaryTopics = map[encounter.BoundaryKind]func(
 // reason: this module pins an encounter that does not name it yet. The
 // spelling is pinned by a test on each side.
 const relocated encounter.BoundaryKind = "relocated"
+
+// leftFight is a member leaving a fight that goes on, crossed once per
+// leaver, where the encounter tells its MemberLeftFight: dropped out when
+// down, stepped back when opposed to nobody, moved out by the host
+// (rpg-project#2066). A fight that ends is [encounter.CombatEnded] for each
+// member, never this.
+//
+// Declared HERE, as the encounter's own string type, for combatStarted's
+// reason: this module learns of the boundary before it pins an encounter
+// that names it. The spelling is pinned by a test on each side.
+const leftFight encounter.BoundaryKind = "left_fight"
 
 // combatStarted is the composition's fight-started boundary kind, spelled
 // exactly as the encounter spells its own CombatStarted ("combat_started"): a
