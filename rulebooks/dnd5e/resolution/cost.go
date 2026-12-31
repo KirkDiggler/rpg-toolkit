@@ -282,9 +282,14 @@ func payAtTheDoorFrom(ctx context.Context, cost *Cost, budget combat.PoolSource,
 		}
 	}
 
+	profile, err := measuredAtSpeed(cast, cost)
+	if err != nil {
+		return err
+	}
+
 	// One payment: the budget pays the pools it owns, the character the rest,
 	// and the gate checks every part before it spends any.
-	if err := combat.Pay(combat.WithPools(ch, budget), cost.Profile); err != nil {
+	if err := combat.Pay(combat.WithPools(ch, budget), profile); err != nil {
 		return fmt.Errorf("%w: %q: %w", ErrCannotPay, cost.PayerID, err)
 	}
 
@@ -372,4 +377,29 @@ func checkBudgetHasCost(cost *Cost, budget combat.PoolSource) error {
 	}
 
 	return nil
+}
+
+// measuredAtSpeed is cost's price with what it banks measured in speeds
+// ([combat.SpendProfile.GrantsInSpeeds], a Dash's one speed of movement)
+// filled from its character payer's speed now: the speed its statuses give
+// ([Participants.speed]: Unarmored Movement, an exhaustion's halving), the
+// same read a turn's movement is seeded from (rpg-project#2072). A price
+// measured in nothing is returned as it is. A monster's price is never
+// filled here: its movement is not on its sheet, and the gate refuses a
+// measure nobody filled.
+//
+// Errors: a speed that cannot be read ([ErrBadStep]), nothing paid.
+func measuredAtSpeed(cast *Participants, cost *Cost) (*combat.SpendProfile, error) {
+	if cost.Profile == nil || len(cost.Profile.GrantsInSpeeds) == 0 {
+		return cost.Profile, nil
+	}
+	speed, err := cast.speed(cost.PayerID)
+	if err != nil {
+		return nil, fmt.Errorf("resolution: %q's price banks its speed: %w", cost.PayerID, err)
+	}
+	measured, err := cost.Profile.AtSpeed(speed.Feet)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %q: %w", ErrCannotPay, cost.PayerID, err)
+	}
+	return measured, nil
 }

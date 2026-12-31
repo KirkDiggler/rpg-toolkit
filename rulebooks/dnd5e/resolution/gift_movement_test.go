@@ -4,15 +4,18 @@
 package resolution
 
 import (
+	"fmt"
 	"maps"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // A description that is only its price may bank capacity
@@ -70,14 +73,15 @@ func (s *ActivateStatusTestSuite) TestAGiftThatBanksMovementReportsIt() {
 	s.Equal([]ActivationEffect{{Kind: EffectCapacityGranted, TargetID: heroID, Description: dashWords}}, outcome.Effects)
 }
 
-// dashPaidWith is the Dash's own cost with its banked capacity replaced by
-// grants (nil: banks nothing).
+// dashPaidWith is the Dash's own cost with its banked capacity, its one
+// speed of movement, replaced by grants in feet (nil: banks nothing).
 func (s *ActivateStatusTestSuite) dashPaidWith(monk *character.Data, grants map[combat.CapacityType]int) *combat.SpendProfile {
 	own := s.dashOption(monk).Cost
 	payment := *own
 	payment.Slots = maps.Clone(own.Slots)
 	payment.Pools = maps.Clone(own.Pools)
 	payment.Grants = grants
+	payment.GrantsInSpeeds = nil
 	return &payment
 }
 
@@ -141,4 +145,42 @@ func (s *ActivationTestSuite) TestActionSurgeGiftIsUnchanged() {
 		})
 	s.Require().ErrorIs(err, ErrBadAction)
 	s.Equal(1, refused.ActionEconomy.ActionsRemaining, "nothing is paid or given")
+}
+
+// Door: the door's payment of a Dash (payAtTheDoorFrom, measuredAtSpeed;
+// rpg-project#2072). Step of the Wind's Dash banks one of the monk's speed,
+// measured at the door from what her statuses give: a level-2 monk's 30
+// with none, Unarmored Movement's 40, and 20 once exhaustion 2 halves that. The
+// activation reports the feet banked, and her movement is her turn's 30
+// and the Dash's.
+func (s *ActivateStatusTestSuite) TestADashBanksTheSpeedHerStatusesGive() {
+	for _, c := range []struct {
+		name  string
+		held  []status.Data
+		speed int
+	}{
+		{"no status", nil, 30},
+		{"unarmored movement", []status.Data{{ID: "unarmored_movement"}}, 40},
+		{"unarmored movement and exhaustion 2", []status.Data{{ID: "unarmored_movement"}, exhaustedAt(2, "")}, 20},
+	} {
+		s.Run(c.name, func() {
+			monk := s.fixtures.monk(2)
+			// Unarmored Movement's +10 is from monk level 2.
+			monk.Level = 2
+			monk.Levels = []character.LevelEntry{
+				{Level: 1, ClassID: classes.Monk, HitPointGain: 8, HitPointMethod: character.HitPointMethodMax},
+				{Level: 2, ClassID: classes.Monk, HitPointGain: 8, HitPointMethod: character.HitPointMethodMax},
+			}
+			machine, err := NewAction(&ActionInput{Definition: *s.dashOption(monk), AttackerID: heroID})
+			s.Require().NoError(err)
+			cost := &Cost{PayerID: heroID, Profile: s.dashOption(monk).Cost, Turn: &Turn{Number: 1, Speed: 30}}
+			out, err := s.resolve(machine, dice.NewRoller(), cost, s.scene(monk, c.held...)...)
+			s.Require().NoError(err)
+
+			s.Equal(30+c.speed, movementOf(out), "her turn's 30 and the Dash's %d", c.speed)
+			outcome, ok := out.Outcome.(ActivationOutcome)
+			s.Require().True(ok)
+			s.Equal(fmt.Sprintf("%d feet of movement", c.speed), outcome.GrantedCapacity)
+		})
+	}
 }
