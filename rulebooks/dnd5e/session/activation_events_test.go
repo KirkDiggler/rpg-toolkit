@@ -59,13 +59,21 @@ func drivenActivationEventScene(
 	t *testing.T, alice, bob *character.Data, driver session.TurnDriver,
 ) *activationEventScene {
 	t.Helper()
+	return dicedActivationEventScene(t, alice, bob, driver, testDice{})
+}
+
+// dicedActivationEventScene is [drivenActivationEventScene] rolling dice.
+func dicedActivationEventScene(
+	t *testing.T, alice, bob *character.Data, driver session.TurnDriver, dice session.Roller,
+) *activationEventScene {
+	t.Helper()
 
 	es := &activationEventScene{
 		sessions: newFakeSessions(), encounters: newFakeEncounters(),
 		characters: newFakeCharacters(alice, bob), stream: &actCapture{},
 	}
 	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(es.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: testDice{}, TurnDriver: driver,
+		Dice: dice, TurnDriver: driver,
 		Sessions: es.sessions, Encounters: es.encounters,
 		Characters: es.characters,
 	})

@@ -70,6 +70,11 @@ type ActivateOutput struct {
 	// ability and never parsed: Dash's effect on the ledger is in the ledger.
 	GrantedCapacity string
 
+	// Check is the check the activation made before what it gives landed
+	// (a Hide's Stealth against the watchers), nil when it made none. The
+	// same check is recorded as a `checked` beat the checker alone reads.
+	Check *ActivateCheck
+
 	Saved    SaveReport
 	Delivery DeliveryReport
 }
@@ -442,6 +447,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	if selected.declaration.Ability.Giver != nil {
 		thingGiving = statusApplication
 	}
+	check := activationCheckRecord(activated.Check)
 
 	// Record only after the adopted sheets are durable. RecordActivation's
 	// post-append noticeDown consult must see the same hit points and conditions
@@ -453,7 +459,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			return recordActivation(enc,
 				encounter.MemberID(in.Member), encounter.MemberID(in.Target),
 				encounter.ActivationIdentity{Ref: selected.declaration.Ability.Ref, Name: selected.declaration.Ability.Name},
-				activated.Effects, out.Ended, told, thingGiving, activated.StartedOver)
+				activated.Effects, out.Ended, told, thingGiving, activated.StartedOver, check)
 		},
 		RecordTellsEnded: true,
 		DueFrom:          dueFrom,
@@ -482,6 +488,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	return &ActivateOutput{
 		Ability:         activated.Ability,
 		GrantedCapacity: activated.GrantedCapacity,
+		Check:           activateCheckOf(check),
 		Saved:           result.Saved,
 		Delivery:        result.Delivery,
 	}, nil
@@ -508,11 +515,12 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 // same sight ([tellEnded]); one that started over (startedOver) is told with
 // that detail. Who sees what is the encounter's, never widened
 // here: a member behind a wall is not handed another's giving through the
-// activation's beat.
+// activation's beat. The check the use made before it landed (check, nil for
+// none) rides the beat as its `checked`, to the audience it names.
 func recordActivation(
 	enc *encounter.Encounter, actor, target encounter.MemberID, ability encounter.ActivationIdentity,
 	effects []resolution.ActivationEffect, ended []encounter.ActivationResult, told concentration, thingApplication string,
-	startedOver bool,
+	startedOver bool, check *encounter.ActivationCheck,
 ) error {
 	results := activationResults(effects)
 	var given, givenEnded []encounter.ActivationResult
@@ -534,7 +542,9 @@ func recordActivation(
 			})
 		})
 	}
-	if _, err := enc.RecordActivation(activationInput(actor, target, ability, results, ended, told)); err != nil {
+	record := activationInput(actor, target, ability, results, ended, told)
+	record.Check = check
+	if _, err := enc.RecordActivation(record); err != nil {
 		return err
 	}
 	if len(given) == 0 {

@@ -127,7 +127,7 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 		Record: func(enc *encounter.Encounter, told concentration) error {
 			return recordActivation(enc,
 				member, "", encounter.ActivationIdentity{Ref: definition.Ref.String(), Name: definition.Name},
-				activated.Effects, out.Ended, told, "", false)
+				activated.Effects, out.Ended, told, "", false, activationCheckRecord(activated.Check))
 		},
 		RecordTellsEnded: true,
 	}); err != nil {
