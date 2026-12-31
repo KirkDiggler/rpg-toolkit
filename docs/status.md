@@ -1220,10 +1220,14 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   (`AssembleBonusMeleeAttack`). Resolution's courier carries a grant step to
   `GrantFromStatus` and tells a sheet's refusal on `Refused`. The
   three bonus-action attack capacities (off-hand, Martial Arts, bonus melee) are
-  three keys, each spent on its own assembly; a table keyed by capacity (price,
-  static check, assembly) is rpg-project#2017 G7, and Polearm Master's bonus
-  attack with the weapon's other end (its own d4 assembly) would be a fourth
-  key, the evidence for that table. The legacy v1alpha1
+  three keys, each spent on its own assembly. They are the three entries of one
+  table (`attackCapacities`, rpg-project#2058): each entry is its capacity's
+  static check, price and assembly, and `Character.AttackCapacityRows` answers
+  every row the character can make now, in table order, so a host names no
+  capacity. A capacity is one entry. The flurry strike has no entry (Flurry of
+  Blows has no trio). A capacity with a choice inside it (Polearm Master's other
+  end), and a reaction-timed one, are written down, not built. Session still
+  names the capacities one `if` at a time until its next pin. The legacy v1alpha1
   `ActionEconomy` proto has no field for the new capacity (#2012 G2).
 
 - **Exhaustion applies levels 1, 3 and 5 only** (`status/rulebook_exhaustion.go`,
