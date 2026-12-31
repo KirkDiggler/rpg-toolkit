@@ -15,6 +15,14 @@ This run is slice [rpg-project#2056](https://github.com/KirkDiggler/rpg-project/
 
   11 of 11 mutants were killed. ([rpg-project#2056](https://github.com/KirkDiggler/rpg-project/issues/2056))
 
+- **Fix round (review 6571466065): the words say what is not in play.**
+  - Open Hand Technique's detail, Flurry of Blows' description and Deflect Missiles' description now open with "Not yet implemented." followed by one sentence on what each will do. This is Blessing of the Trickster's convention. The sentence is deleted when the effects land.
+  - `TestEveryMarkSaysWhetherItPlays` checks every rulebook status with no effect and no ending. Each must say it is not in play, unless it is named with its reader. Only `nimble_escape` is named today.
+  - The features' empty-card list (`undescribedFeatures`) became `notInPlayFeatures`. Each entry must say it is not in play and names what lifts it: Deflect Missiles (toolkit#1992), Flurry of Blows (rpg-project#2060), and Blessing of the Trickster (the Stealth workflow).
+
+  10 of 10 mutants were killed. ([rpg-toolkit#3226](https://github.com/KirkDiggler/rpg-toolkit/pull/3226))
+- **Deflect Missiles is granted at monk 3**, from the class row, whatever the tradition. It is words only: its activation publishes events nothing consumes (toolkit#1992). ([rpg-toolkit#3226](https://github.com/KirkDiggler/rpg-toolkit/pull/3226))
+
 ## Decided
 
 - **Open Hand Technique is a mark, not a special case.** Statuses are read live from the rulebook, so its effects join this same status once the fact they are heard on exists. A monk created now gains them with nothing to migrate. ([rpg-project#2056](https://github.com/KirkDiggler/rpg-project/issues/2056))
@@ -29,10 +37,13 @@ This run is slice [rpg-project#2056](https://github.com/KirkDiggler/rpg-project/
 
   Open Hand Technique's effects would be heard on that fact. ([rpg-project#2056](https://github.com/KirkDiggler/rpg-project/issues/2056))
 - **Also missing for the technique:** a ki save DC number (8 + proficiency + Wisdom), and a "cannot take reactions" answer, since `Cannot.What` has no react. A push is a `Move` away from the giver, prone is `Apply`, and the save is `AskSave`. Those already exist. ([rpg-project#2056](https://github.com/KirkDiggler/rpg-project/issues/2056))
-- **The empty-level-3 test moved to the warlock.** `TestALevelThatGrantsNothingIsStillALevel` searched for a class with nothing at level 3, and found monk 3. The monk now asks for a tradition, so the warlock is the candidate. ([rpg-project#2056](https://github.com/KirkDiggler/rpg-project/issues/2056))
+- **The empty-level test now builds its own class.** `TestALevelThatGrantsNothingIsStillALevel` used to search for a real class with nothing at level 3. It found monk 3, then the warlock, and both were gaps: in 2014 every class gains something at every level. The test now registers a class in `classes.ClassData` with no rows and advances it from 1 to 2. The entry is removed on cleanup. ([rpg-toolkit#3226](https://github.com/KirkDiggler/rpg-toolkit/pull/3226))
 
 - **Main moved under this branch.** The martial arts die ([rpg-toolkit#3219](https://github.com/KirkDiggler/rpg-toolkit/pull/3219)) merged with a test that advanced a monk to 3 with no choice. Its `monkAt` now takes the Open Hand when level 3 asks for a tradition. ([rpg-project#2056](https://github.com/KirkDiggler/rpg-project/issues/2056))
 
 ## Mistaken
+
+- **I moved the empty-level test to the warlock**, onto a second gap (Pact Boon), instead of asking whether any real class has an empty level. None does in 2014. The review caught it. ([rpg-toolkit#3226](https://github.com/KirkDiggler/rpg-toolkit/pull/3226))
+- **I wrote Open Hand Technique's detail as a working feature.** "A mark is not inert" held for the engine, but the sheet's words read as a benefit the monk does not get. The review caught it, and the mark test now fails on that wording. ([rpg-toolkit#3226](https://github.com/KirkDiggler/rpg-toolkit/pull/3226))
 
 - I first wrote a `monkAtTwo` helper. One already existed in `advance_test.go`, and the compiler caught the duplicate. The test file now builds on it. ([rpg-project#2056](https://github.com/KirkDiggler/rpg-project/issues/2056))

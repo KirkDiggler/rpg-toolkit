@@ -65,11 +65,17 @@ func (d *DeflectMissiles) Status(*StatusInput) (*StatusOutput, error) {
 // Name returns the display name for the Deflect Missiles feature.
 func (d *DeflectMissiles) Name() string { return d.name }
 
-// Description returns "" on purpose. Activation spends the reaction and
-// publishes the reduction and throw events, but nothing consumes them, so no
-// damage is reduced (toolkit#1992). The card shows missing information rather
-// than a benefit the code does not deliver. The prose lands with that repair.
-func (d *DeflectMissiles) Description() string { return "" }
+// Description says the feature is not in play. Activation spends the
+// reaction and publishes the reduction and throw events, but nothing
+// consumes them, so no damage is reduced (toolkit#1992). The card says so,
+// in the rulebook's one convention for it, rather than show a benefit the
+// code does not deliver; the "Not yet implemented." sentence goes with that
+// repair.
+func (d *DeflectMissiles) Description() string {
+	return "Not yet implemented. Will let you use your reaction to reduce the damage of a ranged weapon attack " +
+		"that hits you by 1d10 + your Dexterity modifier + your monk level, and catch and throw the missile " +
+		"for 1 ki point when that reduces it to 0; today it spends the reaction and reduces nothing."
+}
 
 // GetID implements core.Entity
 func (d *DeflectMissiles) GetID() string {

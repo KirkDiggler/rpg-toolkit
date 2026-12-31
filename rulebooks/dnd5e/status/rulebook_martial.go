@@ -309,12 +309,14 @@ var martialImprovedCritical = Status{
 // nothing on an attack says yet that a strike came from a flurry, the fact
 // its effects would be heard on. Statuses are read live from the rulebook,
 // so its effects join this same status when that fact exists; a monk who
-// holds it then holds them, with nothing to migrate.
+// holds it then holds them, with nothing to migrate. Until then its detail
+// says it is not in play, the rulebook's one convention for a status that
+// plays nothing; the "Not yet implemented." sentence goes with the effects.
 var martialOpenHandTechnique = Status{
 	Name:  "open_hand_technique",
 	Title: "Open Hand Technique",
-	Detail: "When you hit a creature with an attack from your Flurry of Blows, you can impose one effect: " +
-		"it makes a Dexterity saving throw or is knocked prone; it makes a Strength saving throw or is pushed up to 15 feet away from you; " +
+	Detail: "Not yet implemented. Will let you impose one effect when you hit a creature with an attack from your Flurry of Blows: " +
+		"it makes a Dexterity saving throw or is knocked prone, it makes a Strength saving throw or is pushed up to 15 feet away from you, " +
 		"or it cannot take reactions until the end of your next turn.",
 	Again: effects.Ignore,
 }

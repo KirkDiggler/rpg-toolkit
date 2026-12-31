@@ -46,9 +46,13 @@ func (f *FlurryOfBlows) Status(in *StatusInput) (*StatusOutput, error) {
 // Name returns the display name for the Flurry of Blows feature.
 func (f *FlurryOfBlows) Name() string { return f.name }
 
-// Description returns what activating this feature does, in the player's voice.
+// Description returns what activating this feature does, in the player's
+// voice. Activation spends the ki and banks two flurry strikes, but no
+// action can spend them yet (rpg-project#2060), so the words say it is not
+// in play; the "Not yet implemented." sentence goes with that tool.
 func (f *FlurryOfBlows) Description() string {
-	return "Spend 1 ki point to gain two Flurry of Blows strikes you can make as bonus attacks."
+	return "Not yet implemented. Will let you spend 1 ki point to make two unarmed strikes as bonus attacks; " +
+		"today it spends the ki and no attack can use the strikes."
 }
 
 // GetID implements core.Entity

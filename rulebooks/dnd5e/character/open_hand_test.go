@@ -5,6 +5,7 @@ package character
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
@@ -77,6 +78,26 @@ func (s *AdvanceTestSuite) TestAMonkTakesLevelThreeAsOpenHand() {
 	s.Contains(out.Gained.Statuses, refs.Statuses.OpenHandTechnique().ID)
 }
 
+// Doors: Advance, then save and load. Monk 3 gives Deflect Missiles from
+// the class's own row, whatever the tradition. It is words only: activating
+// it publishes events nothing consumes (toolkit#1992), so its card says it
+// is not in play yet.
+func (s *AdvanceTestSuite) TestAMonkGainsDeflectMissilesAtThree() {
+	char, out := s.openHandMonk()
+
+	s.Contains(out.Gained.Features, *refs.Features.DeflectMissiles())
+	raw, err := json.Marshal(mustToData(s.T(), char))
+	s.Require().NoError(err)
+	var data Data
+	s.Require().NoError(json.Unmarshal(raw, &data))
+	loaded, err := LoadFromData(s.ctx, &data, events.NewEventBus())
+	s.Require().NoError(err)
+	deflect := loaded.GetFeature(refs.Features.DeflectMissiles().ID)
+	s.Require().NotNil(deflect, "the reloaded monk holds Deflect Missiles")
+	s.True(strings.HasPrefix(deflect.Description(), "Not yet implemented. "),
+		"its card says it is not in play yet: %q", deflect.Description())
+}
+
 // Door: Advance. The tradition is required at 3.
 func (s *AdvanceTestSuite) TestAMonkIsRefusedLevelThreeWithoutATradition() {
 	char := s.monkReadyForThree()
@@ -135,6 +156,8 @@ func (s *AdvanceTestSuite) TestAnOpenHandMonkSurvivesSaveAndLoad() {
 	s.Require().NotNil(row, "the reloaded sheet shows Open Hand Technique")
 	s.Equal("Open Hand Technique", row.Title)
 	s.Contains(row.Detail, "Flurry of Blows")
+	s.True(strings.HasPrefix(row.Detail, "Not yet implemented. "),
+		"the sheet says it is not in play yet: %q", row.Detail)
 	s.Empty(row.Does, "it plays nothing until a strike can say it came from a flurry")
 	s.Empty(row.Inert)
 }
