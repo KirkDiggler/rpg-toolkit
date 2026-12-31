@@ -143,10 +143,12 @@ func (c *courier) activationGiven(mark givingMark, holder, id string) activation
 // address (member, ref, link) and its giver beside the address.
 func givenEffects(c *courier, mark int) []ActivationEffect {
 	var out []ActivationEffect
-	for _, g := range c.given[mark:] {
+	for i := mark; i < len(c.given); i++ {
+		g := c.given[i]
 		if g.untold() {
 			continue
 		}
+		c.given[i].Told = true
 		ref := status.RefOf(g.Status).String()
 		out = append(out, ActivationEffect{
 			Kind: EffectStatusGiven, TargetID: g.Holder, Ref: ref,
@@ -156,6 +158,8 @@ func givenEffects(c *courier, mark int) []ActivationEffect {
 			GiverID:  g.Giver,
 			Given:    g.Given,
 			Deepened: g.Deepened,
+			From:     g.From,
+			FromLink: g.FromLink,
 		})
 	}
 	return out

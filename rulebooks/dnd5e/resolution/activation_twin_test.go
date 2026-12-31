@@ -240,6 +240,7 @@ func (s *ActivationTwinTestSuite) TestADrivenMonsterDisengageLandsDisengagingOnI
 	s.Equal(EffectStatusGiven, got.Effects[0].Kind)
 	s.Equal(goblinID, got.Effects[0].TargetID)
 	s.Equal(status.RefOf("disengaging").String(), got.Effects[0].Ref)
+	s.Empty(out.Given, "told on the activation's effects, never again on the call's (rpg-project#2015)")
 }
 
 // TestASecondDrivenDisengageReplacesTheFirst twins

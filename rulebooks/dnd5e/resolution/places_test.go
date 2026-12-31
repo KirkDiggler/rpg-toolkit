@@ -378,6 +378,11 @@ func (s *PlacesTestSuite) TestSteppingInDealsTheFailedSaveDice() {
 	s.Equal(floorLink, scorched.Link)
 	s.Equal(status.OriginOfPlace(floorID).String(), scorched.With[status.FromHole], "what a place gives records the place")
 	s.Equal(onTheEdge, s.moved(out).To, "the step lands")
+	// No door tells what a place gives its occupant on entry: the call
+	// does (rpg-project#2015).
+	told := givenOf(out.Given, heroID, "scorched")
+	s.Require().NotNil(told, "the marker is told")
+	s.Equal(floorLink, told.Address.Link)
 }
 
 // moved is out's movement outcome.
