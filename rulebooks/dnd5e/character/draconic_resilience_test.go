@@ -65,12 +65,14 @@ func (s *LevelOneRowsSuite) TestASorcererMustChooseAnOriginAtCreation() {
 	none := s.sorcererWith("")
 	s.False(none.IsClassComplete(), "no origin: the class step is not done")
 	_, err := none.ToCharacter(s.ctx, "sorcerer-none", s.bus)
-	s.Error(err, "a sorcerer with no origin is refused")
+	s.Require().Error(err, "a sorcerer with no origin is refused")
+	s.Contains(err.Error(), "Sorcerous Origin required", "in words the player reads")
 
 	wild := s.sorcererWith(classes.WildMagic)
 	s.False(wild.IsClassComplete(), "Wild Magic is not offered")
 	_, err = wild.ToCharacter(s.ctx, "sorcerer-wild", s.bus)
-	s.Error(err, "Wild Magic is not built")
+	s.Require().Error(err, "Wild Magic is not built")
+	s.Contains(err.Error(), "wild-magic", "the refusal names the pick")
 
 	draconic := s.sorcererWith(classes.DraconicBloodline)
 	s.True(draconic.IsClassComplete())

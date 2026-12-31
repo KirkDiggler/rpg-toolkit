@@ -162,8 +162,9 @@ its Draconic language and its Charisma bonus with dragons have nothing to
 read yet). Departure: Draconic Resilience would stack with another unarmored
 formula (Unarmored Defense) where 5e uses one; no character can hold both
 today, since multiclassing cannot be built. rpg-api maps no Draconic
-Bloodline subclass either way, so until it does, a server-made sorcerer is
-offered no origin and refused (rpg-project#2004 finding).
+Bloodline subclass either way: the server's pin of this rulebook version and
+both Draconic converter cases must land in the same change, or every sorcerer
+creation fails, from the web and from the sandbox seed (rpg-project#2009).
 
 **Cleric creation (rpg-project#406, merged #1585, D&D v0.150.0, 2026-09-08).**
 Cleric base proficiencies and fixed shield compile; Life's heavy-armor grant
