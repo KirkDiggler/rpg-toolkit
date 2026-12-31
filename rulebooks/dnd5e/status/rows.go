@@ -623,6 +623,8 @@ func SayDo(do Do) string {
 		return fmt.Sprintf("heals %d", do.Amount)
 	case Pass:
 		return fmt.Sprintf("%d rounds pass", do.Rounds)
+	case Grant:
+		return "grants " + do.Words()
 	case Relocate:
 		return "moves to " + do.To
 	case Compelled:

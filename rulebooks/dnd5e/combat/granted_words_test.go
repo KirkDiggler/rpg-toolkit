@@ -65,6 +65,7 @@ func TestEveryCapacityHasGrantedWords(t *testing.T) {
 		combat.CapacityFlurryStrike:           {"1 flurry strike", "2 flurry strikes"},
 		combat.CapacityDeathSave:              {"1 death save", "2 death saves"},
 		combat.CapacityObjectInteraction:      {"1 object interaction", "2 object interactions"},
+		combat.CapacityBonusMeleeAttack:       {"1 bonus melee attack", "2 bonus melee attacks"},
 	}
 	require.Len(t, words, len(combat.CapacityTypes()))
 	for _, key := range combat.CapacityTypes() {

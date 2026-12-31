@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
 )
 
 // DosSuite holds EncodeDos and DecodeDos to every kind the registry has:
@@ -51,6 +52,7 @@ var everyDo = []Do{
 	Count{Name: "rage", Rounds: 10, RoundsFrom: "rounds"},
 	Obscures{Veil: VeilHeavy},
 	SeesThrough{Veil: VeilAny, Feet: 60},
+	Grant{Capacity: map[capacity.Type]int{capacity.BonusMeleeAttack: 1}},
 }
 
 func (s *DosSuite) TestEveryKindIsSampled() {
