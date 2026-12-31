@@ -1266,16 +1266,17 @@ func restedPieces(payload []byte) ([]piece, error) {
 // of a rest's `concentration_ended`).
 func concentrationState(payload []byte) (StateChange, error) {
 	var p struct {
-		Caster string   `json:"caster"`
-		Spell  SpellRef `json:"spell"`
-		Reason string   `json:"reason"`
+		Caster      string   `json:"caster"`
+		Spell       SpellRef `json:"spell"`
+		Reason      string   `json:"reason"`
+		Description string   `json:"description"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return StateChange{}, err
 	}
 	return StateChange{
 		Party: member(p.Caster), Change: StateConcentrationEnded,
-		Concentration: &ConcentrationEnded{Spell: p.Spell, Reason: p.Reason},
+		Concentration: &ConcentrationEnded{Spell: p.Spell, Reason: p.Reason, Description: p.Description},
 	}, nil
 }
 

@@ -52,9 +52,11 @@ func (s *writeScope) landPlaces(dirty []resolution.Place) {
 
 // areaEnd is one source whose sight areas end and the reason its members
 // are told: a place's ending's reason ([resolution.PlaceEnded]), or empty
-// for an area the legacy path opened under a caster, told "area ended".
+// for an area the legacy path opened under a caster, told "area ended";
+// words is that ending in the rules' words ([resolution.PlaceEnded].
+// Description), carried as given, empty with no ending.
 type areaEnd struct {
-	source, reason string
+	source, reason, words string
 }
 
 // endedPlaces is every place whose ending the courier told
@@ -74,21 +76,28 @@ func endedPlaces(ended []resolution.PlaceEnded, dirty []resolution.Place) []area
 	for _, e := range ended {
 		if empty[e.Place] {
 			empty[e.Place] = false
-			out = append(out, areaEnd{source: e.Place, reason: e.Reason})
+			out = append(out, areaEnd{source: e.Place, reason: e.Reason, words: e.Description})
 		}
 	}
 	return out
 }
 
-// placeEndReason is the reason the first told ending of place gives
-// ([resolution.PlaceEnded]), or empty when none of ended is the place's.
-func placeEndReason(ended []resolution.PlaceEnded, place string) string {
+// placeEnding is the area end of place as the first told ending of place
+// gives it ([resolution.PlaceEnded]): its reason and its words. Both empty
+// when none of ended is the place's.
+func placeEnding(ended []resolution.PlaceEnded, place string) areaEnd {
 	for _, e := range ended {
 		if e.Place == place {
-			return e.Reason
+			return areaEnd{source: place, reason: e.Reason, words: e.Description}
 		}
 	}
-	return ""
+	return areaEnd{source: place}
+}
+
+// removal is the encounter's verb input that ends a's areas, told with its
+// reason and its words.
+func (a areaEnd) removal() *encounter.RemoveSightAreaInput {
+	return &encounter.RemoveSightAreaInput{SourceID: a.source, Reason: a.reason, Description: a.words}
 }
 
 // closePlaceAreas ends the areas of each source in ends, through the
@@ -101,14 +110,16 @@ func closePlaceAreas(scope *writeScope, ends []areaEnd) error {
 	closed := false
 	for _, end := range ends {
 		// AN AUTHOR'S PLACE is the encounter's to close, by its own verb
-		// ([endPlace]); a cast's area ends under its caster's id.
+		// ([endPlace]); a cast's area ends under its caster's id. The
+		// encounter's ClosePlace takes no words yet, so an authored place's
+		// ending is told by its reason alone.
 		if _, authored := scope.enc.Place(end.source); authored {
 			if err := endPlace(scope, end.source, end.reason); err != nil {
 				return err
 			}
 			continue
 		}
-		removed, err := scope.enc.RemoveSightArea(&encounter.RemoveSightAreaInput{SourceID: end.source, Reason: end.reason})
+		removed, err := scope.enc.RemoveSightArea(end.removal())
 		if err != nil {
 			return translate(err)
 		}

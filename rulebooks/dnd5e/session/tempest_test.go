@@ -259,7 +259,17 @@ func (s *CastSuite) areaEndedFor(target string) func(witnessed) bool {
 	}
 	return func(beat witnessed) bool {
 		removed := resultOf(s.T(), beat)
-		return removed.Kind == encounter.ResultStatusEnded && removed.Target == target && removed.Reason == reason
+		if removed.Kind != encounter.ResultStatusEnded || removed.Target != target || removed.Reason != reason {
+			return false
+		}
+		if s.areaEnd != "" {
+			// A place's ending is told in the rules' words too
+			// ([resolution.PlaceEnded].Description), carried onto the
+			// membership beat encounter writes.
+			s.Equal(placeEndedWords(s.T(), fogCloudID, s.areaEnd), removed.Description,
+				"the area's end carries its place ending's words")
+		}
+		return true
 	}
 }
 

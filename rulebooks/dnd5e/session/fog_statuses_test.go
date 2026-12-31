@@ -5,7 +5,12 @@ package session_test
 
 import (
 	"context"
+	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
+
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -27,6 +32,17 @@ import (
 
 // fogCloudID is the rulebook's status a cast Fog Cloud's place holds.
 const fogCloudID = "fog_cloud"
+
+// placeEndedWords is why the rulebook says a place's status ended for why
+// ([status.Game.EndedWords]): what resolution words a [resolution.PlaceEnded]
+// with, and so what the area's end is told with.
+func placeEndedWords(t testing.TB, statusID, why string) string {
+	t.Helper()
+	out, err := status.RulebookGame().EndedWords(&status.EndedWordsInput{Status: statusID, Why: generic.Value(why)})
+	require.NoError(t, err)
+	require.NotEmpty(t, out.Words)
+	return out.Words
+}
 
 // liveFromLaunch has the cloud's area end told its place ending's reason
 // ([CastSuite.areaEnd]): a broken concentration, as most twins end it; a
@@ -142,6 +158,8 @@ func (s *CastSuite) TestFogCloudExpiresAndRestoresSightAfterReloadOnStatuses() {
 		}
 	}
 	s.Require().Len(ended, 1, "the cloud's end is told to the cleric it held, once, as expired")
+	s.Equal(placeEndedWords(s.T(), fogCloudID, string(status.ReasonExpired)), resultOf(s.T(), ended[0]).Description,
+		"in its place ending's words")
 	broken := s.beats(encounter.BeatConcentrationEnded)
 	s.Require().Len(broken, 1, "her concentration's end is told")
 	s.Less(broken[0].Seq, ended[0].Seq, "the cause is told before the area's end")

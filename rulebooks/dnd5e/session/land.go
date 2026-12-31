@@ -708,10 +708,9 @@ func (m *Manager) landAreas(enc *encounter.Encounter, scope *writeScope, out *re
 		return nil
 	}
 	for _, source := range out.ClosedAreas {
-		// A place's area is told its ending's reason; a caster's (the
-		// legacy path's) is told "area ended".
-		end := &encounter.RemoveSightAreaInput{SourceID: source, Reason: placeEndReason(out.PlacesEnded, source)}
-		if _, err := enc.RemoveSightArea(end); err != nil {
+		// A place's area is told its ending's reason and words; a
+		// caster's (the legacy path's) is told "area ended".
+		if _, err := enc.RemoveSightArea(placeEnding(out.PlacesEnded, source).removal()); err != nil {
 			return translate(err)
 		}
 	}

@@ -255,3 +255,30 @@ func TestACastThatEndsAStatusIsToldAndNotRefused(t *testing.T) {
 	assert.Equal(t, []statusTell{{Holder: "alice", Name: "Blade Ward"}}, s.storyTellsAfter("alice", again),
 		"alice's story: the new ward, and no ending for the one it replaced")
 }
+
+// A cast's ending is told in the rules' words beside its reason
+// (rpg-project#2071): Warded, ended by the second Blade Ward, carries the
+// words resolution wrote on its status-ended row, as given ([tellEnded]
+// passes resolution's rows through). A contest removal
+// ([resolution.ImposedStatusEnded]) is not worded this way: its
+// Description is "<name> ends", a sentence of its own and not the clause
+// read after "<Title> ended: ", so it is not copied; no door sets one.
+func TestACastsEndingIsToldInTheRulesWords(t *testing.T) {
+	s := newWardedScene(t, castingBard("alice", spells.BladeWard), fighter("bob", 40))
+	s.say("alice", "guard-1", "warded-me")
+	require.Equal(t, 1, s.holds("alice", "Warded"), "alice holds Warded")
+	mark := s.storyMark("bob")
+
+	require.NoError(t, s.castBladeWard("alice"), "the cast succeeds")
+
+	var words []string
+	for _, b := range beatsNamed(storyBeatsAfter(t, s.mgr, s.run, "bob", mark), encounter.BeatActivationResult) {
+		result := resultOf(t, b)
+		if result.Kind == encounter.ResultStatusEnded && result.Name == "Warded" {
+			words = append(words, result.Description)
+		}
+	}
+	require.Len(t, words, 1, "bob is told Warded ended, once")
+	assert.NotEmpty(t, words[0], "in the rules' words")
+	assert.NotEqual(t, givenEnding("blade_ward").reason(t, s.mgr, s.run, "alice"), words[0], "words, not the reason id")
+}

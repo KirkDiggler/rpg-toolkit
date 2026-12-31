@@ -1070,3 +1070,34 @@ func (s *ActFoldSuite) TestAResultsCauseAndAnEndingsWordsReachTheReader() {
 	s.Require().NotNil(change.Status)
 	s.Equal("Her rage fades: she neither struck nor was struck.", change.Status.Description)
 }
+
+// TestAConcentrationsEndCarriesItsWords: a break's words ride the
+// concentration-ended beat (encounter's ConcentrationBreak.Description) and
+// the act carries them as given, on the beat of its own and on a rest's.
+// The break speaks why the hold ended; each status it took off is its own
+// removal row, worded by its own ending, and the caster's concentrating
+// status is never among them (resolution's removedUnder), so one ending is
+// told once (rpg-project#2071).
+func (s *ActFoldSuite) TestAConcentrationsEndCarriesItsWords() {
+	const words = "its holder failed to keep concentrating"
+	broke := s.beat("cast:01HZZZZZZZZZZZZZZZZZZZBROKE", map[string]any{
+		"beat": encounter.BeatConcentrationEnded, "caster": "cleric",
+		"spell": map[string]string{"ref": "dnd5e:spells:bless", "name": "Bless"}, "reason": "damage", "description": words,
+	})
+	rested := s.beat("rest:01HZZZZZZZZZZZZZZZZZZZREST", map[string]any{
+		"beat": encounter.BeatRested, "member": "cleric", "kind": "short",
+		"hit_points_restored": 0, "hit_points": 10, "hit_dice_spent": 0, "hit_dice_returned": 0, "hit_dice_remaining": 2,
+		"concentration_ended": []map[string]any{{
+			"caster": "cleric", "spell": map[string]string{"ref": "dnd5e:spells:bless", "name": "Bless"},
+			"reason": "rested", "description": "its holder rested",
+		}},
+	})
+
+	var told []string
+	for _, act := range foldActs("sess", "cleric", ownStory([]record.Entry{broke, rested})) {
+		if change, ok := act.Body.(StateChange); ok && change.Change == StateConcentrationEnded {
+			told = append(told, change.Concentration.Description)
+		}
+	}
+	s.Equal([]string{words, "its holder rested"}, told)
+}

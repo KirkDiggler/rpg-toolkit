@@ -708,6 +708,12 @@ type ConcentrationEnded struct {
 	Spell SpellRef
 	// Reason is why it ended (`reason`).
 	Reason string
+	// Description is why it ended in the rules' words (`description`), a
+	// clause that reads after "<Spell> ended: ", shown as given and never
+	// branched on; empty when the break was not worded. It speaks for the
+	// hold alone: each status the break took off is its own removal,
+	// worded by its own ending.
+	Description string
 }
 
 // StateChange is a change of standing, under the act that caused it.

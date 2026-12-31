@@ -101,6 +101,8 @@ type restRemoval struct {
 	Target string `json:"target"`
 	Ref    string `json:"ref"`
 	Reason string `json:"reason"`
+	// Description is the ending's words.
+	Description string `json:"description"`
 }
 
 // restedBeat is a rested beat's payload, the fields these tests read.
@@ -395,7 +397,15 @@ func (s *RestSuite) TestAnAreaClosesAfterTheRestIsTold() {
 	aliceSawTheRest, aliceLeft := false, false
 	for _, beat := range s.toldSince("alice") {
 		aliceSawTheRest = aliceSawTheRest || beat.Beat == encounter.BeatRested
-		aliceLeft = aliceLeft || (beat.Beat == encounter.BeatActivationResult && removedFrom(beat) == "alice")
+		if beat.Beat == encounter.BeatActivationResult && removedFrom(beat) == "alice" {
+			aliceLeft = true
+			var body struct {
+				Result restRemoval `json:"result"`
+			}
+			beat.decode(s.T(), &body)
+			s.Equal(placeEndedWords(s.T(), fogCloudID, body.Result.Reason), body.Result.Description,
+				"the area's end is told in its place ending's words")
+		}
 	}
 	s.Require().NotZero(rested, "bob is told his own rest")
 	s.Require().NotZero(left, "bob is told he left the area his rest closed")
