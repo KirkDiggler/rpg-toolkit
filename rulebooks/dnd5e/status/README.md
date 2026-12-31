@@ -276,6 +276,7 @@ built from [`words.go`](words.go)), and the test holds this page to it.
 | again | `again` | one of: `refused`, `starts over`, `stacks`, `one applies` | what a second giving does |
 | status | `when_refused` | text | a refused second giving is told: {value} |
 | status | `kept_by` | one of: `giver` | who keeps it up |
+| status | `told` | one of: `never` | whether players are told of it |
 | status | `occupants` | entries | what the place does to whoever is in it |
 | status | `obscures` | one of: `heavy`, `light` | the place {value} |
 | change | `advantage` | one of: `checks`, `saves`, `attacks`, `attacks against you` | advantage on {value} |
@@ -290,6 +291,7 @@ built from [`words.go`](words.go)), and the test holds this page to it.
 | change | `when` | entries | narrows the change it sits beside |
 | when | `ability` | one of: `strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma`, `no ability` | only when the ability is {value} |
 | when | `attack` | one of: `melee` | only for {value} attacks |
+| when | `target_holds` | text | only against a target under {value} |
 | maintenance rule | `ends_on` | one of: `run`, `rest`, `fight starts`, `fight ends`, `relocated`, `next turn`, `dropped to zero`, `damaged`, `doused` | ends when {value} |
 | maintenance rule | `ends_when_given` | text | ends when its holder is given {value} |
 | maintenance rule | `rounds_halve_when_given` | text | each time its holder is given {value}, the rounds it has left are halved, an odd number rounding down, and with one left it ends |

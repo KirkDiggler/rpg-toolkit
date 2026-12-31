@@ -69,7 +69,7 @@ func (s *ConcentratingSpellSuite) TestViewShowsTheSpellsName() {
 	s.Require().NoError(err)
 	blessed, err := status.RulebookGame().Give(&status.GiveInput{ID: "blessed", With: map[string]any{status.GiverHole: "cleric-1"}})
 	s.Require().NoError(err)
-	rows := status.View(status.Held{out.Status, blessed.Status})
+	rows := status.RulebookGame().View(status.Held{out.Status, blessed.Status})
 	s.Require().Len(rows, 2)
 	s.Equal("Concentrating", rows[0].Title)
 	s.Equal("Bless", rows[0].Spell)

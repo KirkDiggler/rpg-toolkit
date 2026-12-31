@@ -91,7 +91,7 @@ func (s *statusSuite) TestDisadvantageIsSaidAndPublished() {
 	s.Equal([]string{
 		"checks | disadvantage on checks | ability",
 		"saves | disadvantage on saving throws | ability",
-		"attacks | disadvantage on attacks | ability,attack",
+		"attacks | disadvantage on attacks | ability,attack,target_holds",
 		"attacks against you | attacks against the holder have disadvantage | ability,attack",
 	}, got)
 	// The advantage row beside it is as it was.

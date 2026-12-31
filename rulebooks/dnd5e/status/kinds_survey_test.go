@@ -36,10 +36,10 @@ func (s *SurveySuite) TestArmorClass() {
 func (s *SurveySuite) TestFactsAboutTheTarget() {
 	ranger := holdingFrom(s.T(), benchSurvey, "hunters-mark", "colossus-slayer")
 	_, dice := s.plus(ranger, event(status.Damage, facts{status.FacetWeapon: status.Yes,
-		status.FacetTargetMarked: status.Yes, status.FacetTargetHurt: status.Yes}))
+		status.TargetHolds("hunted"): status.Yes, status.FacetTargetHurt: status.Yes}))
 	s.Equal([]string{"1d6", "1d8"}, dice, "marked and hurt")
 	amount, dice := s.plus(ranger, event(status.Damage, facts{status.FacetWeapon: status.Yes,
-		status.FacetTargetMarked: status.No, status.FacetTargetHurt: status.No}))
+		status.TargetHolds("hunted"): status.No, status.FacetTargetHurt: status.No}))
 	s.Equal(0, amount, "neither")
 	s.Equal([]string{}, dice, "neither")
 }

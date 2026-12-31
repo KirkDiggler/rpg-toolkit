@@ -126,6 +126,26 @@
    "Label": "who keeps it up"
   },
   {
+   "Word": "told",
+   "Place": "status",
+   "WrittenIn": "status",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "never",
+     "Label": "never listed or told; others may ask whether a target holds it",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "whether players are told of it"
+  },
+  {
    "Word": "occupants",
    "Place": "status",
    "WrittenIn": "status",
@@ -189,7 +209,8 @@
      "Label": "advantage on attacks",
      "When": [
       "ability",
-      "attack"
+      "attack",
+      "target_holds"
      ]
     },
     {
@@ -234,7 +255,8 @@
      "Label": "disadvantage on attacks",
      "When": [
       "ability",
-      "attack"
+      "attack",
+      "target_holds"
      ]
     },
     {
@@ -346,7 +368,8 @@
    "Narrows": false,
    "When": [
     "ability",
-    "attack"
+    "attack",
+    "target_holds"
    ],
    "Bounds": {
     "Min": -1000,
@@ -542,6 +565,20 @@
    "When": null,
    "Bounds": null,
    "Label": "only for {value} attacks"
+  },
+  {
+   "Word": "target_holds",
+   "Place": "when",
+   "WrittenIn": "when",
+   "Shape": "text",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "only against a target under {value}"
   },
   {
    "Word": "ends_on",

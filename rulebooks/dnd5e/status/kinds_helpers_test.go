@@ -23,7 +23,7 @@ func event(subject effects.Subject, f facts) effects.Event {
 
 // rowsAt is who's rows for held at the moment of es: each event
 // previewed, its subject asked, and the answers and gones given to
-// [status.Rows].
+// [status.Game.Rows].
 func rowsAt(who string, held status.Held, es ...effects.Event) []status.Row {
 	in := &status.RowsInput{Who: who, Held: held}
 	for _, e := range es {
@@ -32,7 +32,7 @@ func rowsAt(who string, held status.Held, es ...effects.Event) []status.Row {
 		in.Answers = append(in.Answers, said...)
 		in.Gone = append(in.Gone, gone...)
 	}
-	return status.Rows(in)
+	return status.RulebookGame().Rows(in)
 }
 
 // asked is what held does on e, with what it would spend thrown away.
