@@ -100,8 +100,12 @@ type GiveStatusInput struct {
 	// nothing; any other id is a new giving, which deepens the held copy and
 	// is answered [GiveStatusReceiverOutcome.Deepened] at that copy's
 	// address. The copy keeps the first giving's id as its link. Nothing
-	// remembers an id that already deepened once: a retried giving under a
-	// fresh id deepens again, so the caller mints one id per occurrence.
+	// remembers a giving: only an id equal to the held copy's link is
+	// recognised, so any other id deepens it again, including one that
+	// already deepened it once. A retry under the same id as an earlier
+	// deepening deepens again (dose-0, dose-1, dose-1, dose-1 reads 1, 2, 3,
+	// 4; TestARetryUnderAnIDThatDeepenedOnceDeepensAgain). Whether a caller
+	// mints one id per occurrence is rpg-project#2000's call.
 	// That is not an answer to each giving's share of a deepened count: ending
 	// the first giving's link ends the whole status, and ending a later
 	// giving's link takes nothing back (rpg-project#1999 names the gap).

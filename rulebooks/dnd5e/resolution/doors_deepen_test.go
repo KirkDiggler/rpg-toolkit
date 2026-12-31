@@ -151,6 +151,86 @@ func (s *GiveStatusStatusesTestSuite) TestGiveStatusRepeatedApplicationIsTheSame
 	}
 }
 
+// Door: GiveStatus. Today's behaviour, pinned for rpg-project#2000's
+// per-occurrence call: nothing remembers a giving. Only an id equal to the
+// held copy's link is recognised, so a retry under an id that already
+// deepened the copy once deepens it again. Ids dose-0, dose-1, dose-1,
+// dose-1, dose-0 read 1, 2, 3, 4, then 4 already held.
+func (s *GiveStatusStatusesTestSuite) TestARetryUnderAnIDThatDeepenedOnceDeepensAgain() {
+	var held []status.Data
+	for i, step := range []struct {
+		app         string
+		level       int
+		alreadyHeld bool
+	}{
+		{"dose-0", 1, false},
+		{"dose-1", 2, false},
+		{"dose-1", 3, false},
+		{"dose-1", 4, false},
+		{"dose-0", 4, true},
+	} {
+		out := s.exhaust(step.app, held...)
+		held = heldAfter(out.Resolved, heroID, held)
+		s.Equal([]int{step.level}, exhaustionLevels(held), "giving %d under %s", i+1, step.app)
+		s.Equal(step.alreadyHeld, out.Receivers[0].AlreadyHeld, "giving %d under %s", i+1, step.app)
+		if i > 0 && !step.alreadyHeld {
+			s.Equal(deepened("dose-0", step.level-1, step.level), out.Deepened, "giving %d deepens again", i+1)
+		}
+	}
+}
+
+// Door: GiveStatus, two givers. The first dose from the ally, the second
+// from the cleric: the telling names the cleric as its giver and the held
+// copy's given key, which carries the ally (the sighting row the address
+// names), never a key from the second giving that nothing holds.
+func (s *GiveStatusStatusesTestSuite) TestADeepeningFromAnotherGiverIsToldWithTheHeldCopysKey() {
+	first, err := s.give(GiveStatusInput{Member: heroID, StatusID: exhaustionID, ApplicationID: "dose-0", SourceID: allyID}, s.heroHolding()...)
+	s.Require().NoError(err)
+	held := heldAfter(first.Resolved, heroID, nil)
+
+	out := s.exhaust("dose-1", held...)
+	held = heldAfter(out.Resolved, heroID, held)
+
+	s.Equal([]int{2}, exhaustionLevels(held))
+	s.Require().Len(out.Effects, 1)
+	told := out.Effects[0]
+	s.Equal(courierClericID, told.GiverID, "this giving's giver")
+	key, err := status.GivenKey(held[0].With)
+	s.Require().NoError(err)
+	s.Equal(key, told.Given, "the held copy's key")
+	s.Contains(told.Given, allyID, "the key carries the first giver")
+	s.NotContains(told.Given, courierClericID, "never the second giving's key")
+}
+
+// dreadShape is a site status that deepens and says a compelled word: its
+// level rises by one each giving, up to 3, and it compels its holder to
+// flee.
+const dreadShape = `{"title": "Dread", "again": "deepen", "deepens": {"resource": "level", "by": 1},` +
+	` "resources": {"level": {"max": 3, "start": 1}},` +
+	` "effects": [{"on": ["sheet"], "do": [{"kind": "compelled", "word": "flee"}]}]}`
+
+// Door: GiveStatus. A deepening status that says a compelled word is told
+// with it: the word is read of the held copy, at its link, never the
+// giving's link nothing holds.
+func (s *GiveStatusStatusesTestSuite) TestADeepeningSiteStatusIsToldWithItsCompelledWord() {
+	game, err := s.scenes.game.WithShapes(map[string]json.RawMessage{"dread": json.RawMessage(dreadShape)})
+	s.Require().NoError(err)
+	s.scenes.game = game
+
+	var held []status.Data
+	for i, app := range []string{"d-0", "d-1"} {
+		out, err := s.give(GiveStatusInput{Member: heroID, StatusID: "dread", ApplicationID: app}, s.heroHolding(held...)...)
+		s.Require().NoError(err)
+		held = heldAfter(out.Resolved, heroID, held)
+		s.Require().Len(out.Effects, 1, "giving %d is told", i+1)
+		s.Equal("flee", out.Effects[0].Detail, "giving %d says its word", i+1)
+		if i == 1 {
+			s.Require().NotNil(out.Effects[0].Deepened, "the second giving deepens")
+			s.Equal(2, out.Effects[0].Deepened.After)
+		}
+	}
+}
+
 // Door: GiveStatus, after a save and a load. A level saved at 4 is loaded
 // at 4 and one more giving makes it 5.
 func (s *GiveStatusStatusesTestSuite) TestExhaustionSavedAtFourLoadsAndDeepensToFive() {

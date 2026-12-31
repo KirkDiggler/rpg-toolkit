@@ -224,7 +224,8 @@ type ImposedEffect struct {
 	// Read [generic.Deepened.Unchanged] for a giving at Max, which changed
 	// nothing, and [generic.Deepened.Reached] for one that brought it to
 	// Max. Address then names the held copy, whose link is the first
-	// giving's; GiverID and Given are this giving's. Nil for every giving
+	// giving's, and Given is the held copy's key (the sighting row the
+	// address names); GiverID is this giving's. Nil for every giving
 	// that put a copy on its recipient, and for every other kind.
 	Deepened *generic.Deepened
 
