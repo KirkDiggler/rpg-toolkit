@@ -437,7 +437,8 @@ func (s *RetentionTestSuite) TestVerbBeatsSurviveTheVerb() {
 
 	entries, err := enc.Story(&encounter.StoryInput{Audience: "watcher", AfterSeq: 0})
 	s.Require().NoError(err)
-	s.Len(entries, 4, "scene-opened, tick, pick, movement: the table is told to nobody (rpg-project#933)")
+	s.Len(entries, 3, "scene-opened, tick, pick: the table is told to nobody (rpg-project#933), and the "+
+		"movement to who sees it land (rpg-project#2076), which the sealed watcher does not")
 	all, err := enc.ReadRecord(&encounter.ReadRecordInput{})
 	s.Require().NoError(err)
 	s.Require().Len(all.Entries, 10, "the private records survive too (scene_content, two joined_at, configuration, decision); audience gaps are not trimming")

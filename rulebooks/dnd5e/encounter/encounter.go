@@ -1932,6 +1932,50 @@ func (e *Encounter) cellsOf(ids ...MemberID) []spatial.Position {
 	return out
 }
 
+// stepWitnesses is audience narrowed to who witnessed a step land
+// (rpg-project#2076): the mover, who always hears its own beat, and every
+// member whose sight reaches the mover where it now stands. It is asked of
+// the sight reach a pass builds ([Encounter.placedSightReach]), the one
+// sight answer every witness set here reads ([Encounter.audienceOf]'s deeds,
+// [Encounter.relocationWitnesses], [Encounter.subjectSeers]), so a watcher a
+// sneaker beat witnesses no step of it, a member with no sight witnesses
+// none, and a sight area screens a step as it screens a sighting.
+//
+// A SNEAKER'S CROSSING IS NOT YET SEEN. The step that carries a sneaking
+// mover into a watcher's zone is rolled by the pass this beat precedes
+// ([Encounter.undecidedWatchers]); until it is, that watcher is no witness.
+// Won, it never was; lost, its own sighted beat tells it where the mover
+// stands. Either way no cell is told before the roll that decides it.
+//
+// TAKEN AT THE DESTINATION, NOT BEFORE THE STEP. A member who saw the mover
+// only leave is not told where it went: the cell it vanished into is
+// exactly what that member did not see. Its own sighted beat and its ghost,
+// which holds the last cell it saw, carry the leaving. A member who saw
+// neither end is told nothing; a sound is hearing's to tell, not this
+// beat's. This is [Encounter.relocationWitnesses]' arriving end, asked once
+// per step.
+//
+// Only the beat's audience is decided here. What any member holds of the
+// mover is its testimony, written by the pass that follows the beat
+// ([Encounter.refreshSight]); a monster's decider reads that, never a beat.
+func (e *Encounter) stepWitnesses(mover MemberID, audience []MemberID) ([]MemberID, error) {
+	reach, err := e.placedSightReach()
+	if err != nil {
+		return nil, fmt.Errorf("step witnesses: %w", err)
+	}
+	undecided, err := e.undecidedWatchers(&reach, mover, audience)
+	if err != nil {
+		return nil, fmt.Errorf("step witnesses: %w", err)
+	}
+	out := make([]MemberID, 0, len(audience))
+	for _, id := range audience {
+		if id == mover || (!undecided[id] && reach.Reaches(perception.Sight, id, mover)) {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 // frontierAudience is THE FRONTIER STOP (ruled on rpg-project#351, second
 // round): a step whose destination lies on floor a concealment hides is
 // delivered only to the members that concealment has been revealed to — the
@@ -1941,9 +1985,10 @@ func (e *Encounter) cellsOf(ids ...MemberID) []spatial.Position {
 // beat precedes the sweep by the beat-order law, so the fold cannot answer
 // for them yet).
 //
-// DELIBERATELY THE CONCEALMENT-FORCED MINIMUM. Steps on visible floor stay
-// full-data to the whole roster — sight-scoped movement with last-known
-// ghosts is the ruling's own named follow-up, not this. A recipient who
+// THE CONCEALMENT-FORCED MINIMUM, AFTER SIGHT. The audience it narrows is
+// already the step's witnesses ([Encounter.stepWitnesses], rpg-project#2076):
+// sight scopes every step, and this stop keeps a step on hidden floor from
+// those of them the concealment was never revealed to. A recipient who
 // gains the region reveal later simply starts receiving ordinary position
 // updates from then on; the hidden trail is never backfilled. Applied in
 // the ONE movement-beat writer, so a player's walk and a monster's pump
@@ -2043,8 +2088,14 @@ func (e *Encounter) audienceFor(class beatClass, subjects ...MemberID) []MemberI
 // audience is computed by the CALLER, via audienceFor(subjectBeat, mover) —
 // not here, because Pump needs its pre-Phase-1 snapshot reused across every
 // movement beat in one tick rather than a fresh roster read per action (see
-// Pump's own comment on why).
+// Pump's own comment on why). It is the upper bound: the beat goes to those
+// of it who witnessed the step ([Encounter.stepWitnesses]), and of those to
+// the ones the frontier stop allows ([Encounter.frontierAudience]).
 func (e *Encounter) appendMovementBeat(action executedAction, audience []MemberID, at uint64) (*record.AppendOutput, error) {
+	audience, err := e.stepWitnesses(action.member.ID, audience)
+	if err != nil {
+		return nil, fmt.Errorf("moved beat: %w", err)
+	}
 	audience = e.frontierAudience(action, audience)
 	// Both ends of a step are cells the next look is asked of
 	// ([Encounter.pendingCells]), whoever's look that is.
