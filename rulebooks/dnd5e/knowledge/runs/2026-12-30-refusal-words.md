@@ -4,7 +4,7 @@ Slice [rpg-project#2019](https://github.com/KirkDiggler/rpg-project/issues/2019)
 
 ## Shipped
 
-- One refusal, `choices.notOffered`, now serves every answer a choice did not offer: subclass, cantrip, spell, fighting style, skill, tool, language, and equipment from a category. It replaces eight id-showing sentences. See [rpg-project#2019 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2019#issuecomment-8240649693).
+- One refusal, `choices.notOffered`, now serves every answer a choice did not offer: subclass, cantrip, spell, fighting style, skill, tool, language, and equipment from a category. It replaces eight id-showing sentences. See [rpg-toolkit#3199](https://github.com/KirkDiggler/rpg-toolkit/pull/3199).
 
 ## Decided
 
@@ -18,4 +18,4 @@ Slice [rpg-project#2019](https://github.com/KirkDiggler/rpg-project/issues/2019)
 
 ## Mistaken
 
-- Nothing this run. See [rpg-project#2019](https://github.com/KirkDiggler/rpg-project/issues/2019).
+- Nothing this run. See [rpg-toolkit#3199](https://github.com/KirkDiggler/rpg-toolkit/pull/3199).
