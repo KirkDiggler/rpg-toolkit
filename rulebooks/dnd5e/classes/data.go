@@ -321,6 +321,14 @@ var ClassData = map[Class]*Data{
 			skills.Religion,
 			skills.Stealth,
 		},
+		SubclassLevel:    3,
+		SubclassLabel:    "Monastic Tradition",
+		SubclassChoiceID: "monk-tradition",
+		Subclasses: []Subclass{
+			OpenHand,
+			Shadow,
+			FourElements,
+		},
 	},
 
 	Paladin: {

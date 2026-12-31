@@ -24,6 +24,7 @@ var (
 	martialImprovedCriticalID = refs.Statuses.ImprovedCritical().ID
 	martialMartialArtsID      = refs.Statuses.MartialArts().ID
 	martialSneakAttackID      = refs.Statuses.SneakAttack().ID
+	martialOpenHandID         = refs.Statuses.OpenHandTechnique().ID
 )
 
 // martialGame is a game whose statuses are the martial family and the
@@ -104,6 +105,7 @@ func (s *MartialSetSuite) TestEachIsNamedTitledAndIgnoresASecondGiving() {
 		martialImprovedCriticalID: "Improved Critical",
 		martialMartialArtsID:      "Martial Arts",
 		martialSneakAttackID:      "Sneak Attack",
+		martialOpenHandID:         "Open Hand Technique",
 	}, titles)
 }
 

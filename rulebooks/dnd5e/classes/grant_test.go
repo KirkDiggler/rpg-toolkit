@@ -330,6 +330,16 @@ func (s *GrantTestSuite) TestGetGrants_Monk_ReturnsGrants() {
 	s.Equal(2, s.grantAtLevel(grants, 2).Level, "and a level 2 row, which brings ki")
 }
 
+// Monk 3 (2014) gives Deflect Missiles from the class's own row, whatever
+// the tradition. It is words only until toolkit#1992; its card says so.
+func (s *GrantTestSuite) TestGetGrants_Monk_Level3DeflectMissiles() {
+	row := s.grantAtLevel(GetGrants(Monk), 3)
+
+	s.Equal([]FeatureRef{{Ref: refs.Features.DeflectMissiles().String()}}, row.Features)
+	s.Empty(row.Statuses)
+	s.Empty(row.Pools)
+}
+
 func (s *GrantTestSuite) TestGetGrants_Monk_Level1Proficiencies() {
 	grants := GetGrants(Monk)
 	s.Require().NotNil(grants)

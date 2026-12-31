@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -36,14 +37,18 @@ func TestMartialArtsDieSuite(t *testing.T) { suite.Run(t, new(MartialArtsDieSuit
 
 func (s *MartialArtsDieSuite) SetupTest() { s.ctx = context.Background() }
 
-// monkAt is a monk created through the draft and advanced to level (the
-// monk's level 3 asks nothing yet).
+// monkAt is a monk created through the draft and advanced to level, taking
+// the Way of the Open Hand when level 3 asks for a tradition.
 func (s *MartialArtsDieSuite) monkAt(level int) *Character {
 	char, err := levelOneDraftOf(s.T(), classes.Monk).ToCharacter(s.ctx, "monk-1", events.NewEventBus())
 	s.Require().NoError(err)
 	char.experience = ExperienceThresholdForLevel(level)
 	for char.GetLevel() < level {
-		_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Monk, HitPointMethod: HitPointMethodAverage})
+		var answers []choices.ChoiceData
+		if char.NextLevelRequirements().Subclass != nil {
+			answers = append(answers, monasticTradition(classes.OpenHand))
+		}
+		_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Monk, HitPointMethod: HitPointMethodAverage, Choices: answers})
 		s.Require().NoError(err, "level %d", char.GetLevel()+1)
 	}
 	return char
