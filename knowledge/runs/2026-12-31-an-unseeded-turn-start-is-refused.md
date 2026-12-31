@@ -18,7 +18,7 @@ Issues [rpg-project#2039](https://github.com/KirkDiggler/rpg-project/issues/2039
 
 ## Found
 
-- Nine places tests started the turn of a hero holding an economy without seeding `CombatTurns`. All rested on the trap. Seeded the way a host seeds, each passes with its assertions unchanged.
+- Seven places tests (through three boundary sites: the suite's `turnStart` helper and two inline) started the turn of a hero holding an economy without seeding `CombatTurns`. All rested on the trap. Seeded the way a host seeds, each passes with its assertions unchanged.
 - Session at #3211's head passes with a local replace onto this resolution. Session seeds correctly today. The replace also moves session's `rulebooks/dnd5e` to v0.337.22.
 - A sentence that names the number in words ("needs a monk level") waits on the rulebook giving the number's name as a field, as a typed missing-number error.
 
