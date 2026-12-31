@@ -100,16 +100,6 @@ func describedActor(m Machine) (string, bool) {
 	return "", false
 }
 
-// characterIn is id's sheet among cast, or nil.
-func characterIn(cast []Participant, id string) *character.Data {
-	for _, p := range cast {
-		if p.Character != nil && p.Character.ID == id {
-			return p.Character
-		}
-	}
-	return nil
-}
-
 // TestPaidHonestlyPaysOnlyAPriceNobodyPaid: the fixture adds a cost only
 // where the door would refuse the call for carrying none, and the cost it
 // adds is the price exactly, paid by the actor. It writes nothing into the
