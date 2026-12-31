@@ -21,15 +21,22 @@ import (
 // Nothing a held status gives is in it: those are the status's own given
 // numbers. Each call returns a new map.
 func (c *Character) Numbers() map[string]int {
-	levels, _ := c.ClassLevels().Get()
-	out := make(map[string]int, len(levels)+2+6)
-	for _, level := range levels {
+	return c.numbersAt(c.levels)
+}
+
+// numbersAt is [Character.Numbers] as they would be with levels as the
+// level record: what a level's numbers will be is read before the level is
+// committed ([Character.Advance]).
+func (c *Character) numbersAt(levels []LevelEntry) map[string]int {
+	held, _ := classLevelsOf(levels).Get()
+	out := make(map[string]int, len(held)+2+6)
+	for _, level := range held {
 		out[string(level.Class)+"_level"] = level.Levels
 	}
-	out["level"] = c.GetLevel()
+	out["level"] = len(levels)
 	for _, ability := range abilities.AllAbilities() {
 		out[string(ability)+"_mod"] = c.abilityScores.Modifier(ability)
 	}
-	out["proficiency"] = c.ProficiencyBonus()
+	out["proficiency"] = proficiencyBonusForLevel(len(levels))
 	return out
 }

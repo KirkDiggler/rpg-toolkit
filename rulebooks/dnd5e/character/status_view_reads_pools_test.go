@@ -33,6 +33,19 @@ import (
 // requirements ask with the first options it offers. Nothing is seeded.
 func levelOneDraftOf(t *testing.T, class classes.Class) *Draft {
 	t.Helper()
+	return levelOneDraftAs(t, class, func(offered []classes.Subclass) classes.Subclass {
+		if len(offered) == 0 {
+			return ""
+		}
+		return offered[0]
+	})
+}
+
+// levelOneDraftAs is levelOneDraftOf with the subclass named by pick, given
+// the options the class's level-1 requirement offers (none when it asks for
+// no subclass). pick may name one not offered, or return "" to choose none.
+func levelOneDraftAs(t *testing.T, class classes.Class, pick func(offered []classes.Subclass) classes.Subclass) *Draft {
+	t.Helper()
 	draft, err := NewDraft(&DraftConfig{ID: string(class) + "-draft", PlayerID: "player-1"})
 	require.NoError(t, err)
 	require.NoError(t, draft.SetName(&SetNameInput{Name: "Pat"}))
@@ -46,8 +59,12 @@ func levelOneDraftOf(t *testing.T, class classes.Class) *Draft {
 	require.NotNil(t, reqs, "%s has level-1 requirements", class)
 
 	input := &SetClassInput{ClassID: class}
-	if reqs.Subclass != nil && len(reqs.Subclass.Options) > 0 {
-		input.SubclassID = reqs.Subclass.Options[0]
+	var offered []classes.Subclass
+	if reqs.Subclass != nil {
+		offered = reqs.Subclass.Options
+	}
+	input.SubclassID = pick(offered)
+	if input.SubclassID != "" && reqs.Subclass != nil {
 		reqs = choices.GetClassRequirementsWithSubclass(class, 1, input.SubclassID)
 	}
 	answer := &input.Choices

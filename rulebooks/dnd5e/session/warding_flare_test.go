@@ -21,8 +21,8 @@ func (s *CastSuite) flareSheet() *character.Data {
 	raw, err := json.Marshal(features.WardingFlareData{Ref: refs.Features.WardingFlare(), ID: "warding_flare", Name: "Warding Flare", CharacterID: sheet.ID})
 	s.Require().NoError(err)
 	sheet.Features = append(sheet.Features, raw)
-	sheet.Statuses = append(sheet.Statuses, domainReaction(s.T(), classes.LightDomain, 16)...)
-	return sheet
+	sheet.Statuses = append(sheet.Statuses, domainReaction(s.T(), classes.LightDomain)...)
+	return withDomainPool(s.T(), sheet, classes.LightDomain)
 }
 
 // swung is the beat words for one weapon swing's outcome.
@@ -82,7 +82,7 @@ func (s *CastSuite) TestFlareMonsterTurnReloadResumesWithoutRepeatingAttack() {
 			if spend {
 				expected = 2
 			}
-			s.Equal(expected, s.usesLeft("cleric", "warding_flare"), "a take spends one of the status's uses")
+			s.Equal(expected, s.usesLeft("cleric", "warding_flare"), "a take spends one use of the sheet's pool")
 			s.Equal(2, s.characters.byID["cleric"].Resources[resources.SpellSlotLevel1].Current)
 			live := s.flareBeats(swung...)
 			s.Require().Len(live, 1)
@@ -127,7 +127,7 @@ func (s *CastSuite) TestFlareLethalResumeCommitsDefeatAndClosesWindow() {
 			if spend {
 				expected = 2
 			}
-			s.Equal(expected, s.usesLeft("cleric", "warding_flare"), "a take spends one of the status's uses")
+			s.Equal(expected, s.usesLeft("cleric", "warding_flare"), "a take spends one use of the sheet's pool")
 			s.reloadHealingScene()
 			_, err = s.mgr.LoadWorldForTest(ctx, "sess")
 			s.Require().NoError(err, "closed world reloads")

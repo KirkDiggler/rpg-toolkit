@@ -4,9 +4,11 @@
 package character
 
 import (
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 )
 
@@ -167,4 +169,27 @@ func (s *LevelOneRowsSuite) TestAPickOfALanguageTheRaceGivesIsRefused() {
 			s.Contains(err.Error(), "You already speak "+languages.Display(given))
 		})
 	}
+}
+
+// TestADoubledAnswerIsRefusedAtCreation: a draft whose record answers one
+// choice twice (a stale or hand-edited save; the Draft's own setters keep
+// one answer per choice) is refused by creation, naming the choice, as the
+// validator refuses it (rpg-toolkit#3157).
+func (s *LevelOneRowsSuite) TestADoubledAnswerIsRefusedAtCreation() {
+	draft := levelOneDraftOf(s.T(), classes.Fighter)
+	var skillsAnswer *choices.ChoiceData
+	for i := range draft.choices {
+		if draft.choices[i].Category == shared.ChoiceSkills && draft.choices[i].Source == shared.SourceClass {
+			skillsAnswer = &draft.choices[i]
+		}
+	}
+	s.Require().NotNil(skillsAnswer, "the fighter answered its skills")
+	second := *skillsAnswer
+	draft.choices = append(draft.choices, second)
+
+	_, err := draft.ToCharacter(s.ctx, "doubled-1", s.bus)
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), "more than once")
+	s.Contains(err.Error(), string(skillsAnswer.ChoiceID))
 }

@@ -5,8 +5,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
-	"os"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -16,25 +14,25 @@ import (
 )
 
 // draftedTempestCleric is a level-1 Tempest cleric with WIS 16 made the
-// real way, stored as the draft wrote it: testdata/drafted_tempest_cleric.json
-// is character.Draft.ToCharacter(...).ToData() at the rulebook this module
-// pins (48f7f158), the draft set through name (Mercy), race (human, Dwarvish),
-// class (cleric, Tempest Domain; Medicine and Religion; Sacred Flame,
-// Guidance, Light; Bane, Command, Healing Word, Sanctuary; mace, chain mail,
-// shortbow, explorer's pack, amulet), background (hermit) and point-buy
-// scores (STR 14, DEX 10, CON 13, INT 12, WIS 16, CHA 12). It is stored
-// rather than drafted here because finalizing a draft takes a bus, and no
-// file in this module imports one (TestNoBusLivesInThisModule). Nothing on
-// the sheet is written by hand but the turn's economy the scene starts from.
+// real way, stored as the draft wrote it (testdata/drafted_clerics.md says
+// how): its uses are the sheet's wrath_of_the_storm pool, 3 of 3, and the
+// status it holds carries no count. It is stored rather than drafted here
+// because finalizing a draft takes a bus, and no file in this module imports
+// one (TestNoBusLivesInThisModule). Nothing on the sheet is written by hand
+// but the turn's economy the scene starts from.
 func (s *CastSuite) draftedTempestCleric() *character.Data {
 	s.T().Helper()
-	encoded, err := os.ReadFile("testdata/drafted_tempest_cleric.json")
-	s.Require().NoError(err)
-	var sheet character.Data
-	s.Require().NoError(json.Unmarshal(encoded, &sheet))
-	s.Require().Equal(classes.TempestDomain, sheet.SubclassID, "the stored draft is the Tempest cleric")
+	return s.draftedCleric(classes.TempestDomain, "testdata/drafted_tempest_cleric.json")
+}
+
+// draftedCleric is the drafted cleric stored at path, of the domain named,
+// with a turn's economy to start a scene from.
+func (s *CastSuite) draftedCleric(domain classes.Subclass, path string) *character.Data {
+	s.T().Helper()
+	sheet := draftedSheet(s.T(), path)
+	s.Require().Equal(domain, sheet.SubclassID, "the stored draft is the %s cleric", domain)
 	sheet.ActionEconomy = &character.ActionEconomyData{ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1}
-	return &sheet
+	return sheet
 }
 
 // TestADraftedTempestClericIsOfferedWrathAtTheSheetsDC: the lead's ask on

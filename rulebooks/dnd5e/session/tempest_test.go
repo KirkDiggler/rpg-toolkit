@@ -27,8 +27,8 @@ func (s *CastSuite) tempestSheet() *character.Data {
 	raw, err := json.Marshal(features.WrathOfTheStormData{Ref: refs.Features.WrathOfTheStorm(), ID: "wrath", Name: "Wrath of the Storm", CharacterID: sheet.ID})
 	s.Require().NoError(err)
 	sheet.Features = append(sheet.Features, raw)
-	sheet.Statuses = append(sheet.Statuses, domainReaction(s.T(), classes.TempestDomain, 16)...)
-	return sheet
+	sheet.Statuses = append(sheet.Statuses, domainReaction(s.T(), classes.TempestDomain)...)
+	return withDomainPool(s.T(), sheet, classes.TempestDomain)
 }
 
 func (s *CastSuite) TestFogCloudPublicCastPersistsWithoutDamageOrDice() {
@@ -335,7 +335,8 @@ func (s *CastSuite) flareFogScene(wrath bool) {
 		raw, err := json.Marshal(features.WrathOfTheStormData{Ref: refs.Features.WrathOfTheStorm(), ID: "wrath", Name: "Wrath of the Storm", CharacterID: sheet.ID})
 		s.Require().NoError(err)
 		sheet.Features = append(sheet.Features, raw)
-		sheet.Statuses = append(sheet.Statuses, domainReaction(s.T(), classes.TempestDomain, 16)...)
+		sheet.Statuses = append(sheet.Statuses, domainReaction(s.T(), classes.TempestDomain)...)
+		withDomainPool(s.T(), sheet, classes.TempestDomain)
 	}
 	// The skeleton's attack 15 and damage 2, then the cleric's concentration
 	// save 1.
@@ -409,13 +410,12 @@ func (s *CastSuite) sceneWithSecondSkeleton(sheet *character.Data, cells int, ro
 	s.from = lastSeq(storyBeats(s.T(), mgr, "sess", sheet.ID))
 }
 
-// spendWrath empties a sheet's Wrath of the Storm pool: the held status's
-// uses, the one count there is.
+// spendWrath empties a sheet's Wrath of the Storm pool: the sheet's
+// wrath_of_the_storm resource, the one count there is (rpg-project#1964).
 func spendWrath(sheet *character.Data) {
-	for i := range sheet.Statuses {
-		if sheet.Statuses[i].ID == "wrath_of_the_storm" && sheet.Statuses[i].Have != nil {
-			sheet.Statuses[i].Have["uses"] = 0
-		}
+	if pool, ok := sheet.Resources[resources.WrathOfTheStorm]; ok {
+		pool.Current = 0
+		sheet.Resources[resources.WrathOfTheStorm] = pool
 	}
 }
 
