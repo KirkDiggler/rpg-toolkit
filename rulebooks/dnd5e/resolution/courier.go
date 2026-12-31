@@ -877,18 +877,24 @@ func (g goneRecord) untold() bool {
 //     is told once, under the break and nowhere else.
 //
 // A nil courier ended nothing.
-func (c *courier) endedResults() []encounter.ActivationResult {
+//
+// Errors: [courier.removal]'s, an ending no one can word.
+func (c *courier) endedResults() ([]encounter.ActivationResult, error) {
 	if c == nil {
-		return nil
+		return nil, nil
 	}
-	out := make([]encounter.ActivationResult, 0, len(c.gone))
+	var out []encounter.ActivationResult
 	for _, g := range c.gone {
 		if g.untold() || g.place || c.toldAsBreak(g) || c.underBreak(g) {
 			continue
 		}
-		out = append(out, g.removal())
+		removed, err := c.removal(g)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, removed)
 	}
-	return out
+	return out, nil
 }
 
 // PlaceEnded is a status a place held that ended in the call: the place
@@ -897,42 +903,57 @@ func (c *courier) endedResults() []encounter.ActivationResult {
 // rested, a broken concentration's concentration_broken). A place is no
 // participant, so its endings are never in a member-addressed list (an
 // output's Ended, a concentration break's Removed); a host reads them here
-// and tells the place's area ending with the reason.
+// and tells the place's area ending with the reason. Description is why it
+// ended in the rulebook's words ([status.Game.EndedWords]), shown as given
+// beside the reason id.
 type PlaceEnded struct {
-	Place  string
-	Status string
-	Link   string
-	Name   string
-	Reason string
+	Place       string
+	Status      string
+	Link        string
+	Name        string
+	Reason      string
+	Description string
 }
 
 // placesEnded is every status a place held that ended in this call, in
 // the order they ended, less what no one is told ([goneRecord.untold]). A
 // nil courier ended none.
-func (c *courier) placesEnded() []PlaceEnded {
+//
+// Errors: [courier.endedWords]'s, an ending no one can word.
+func (c *courier) placesEnded() ([]PlaceEnded, error) {
 	if c == nil {
-		return nil
+		return nil, nil
 	}
 	var out []PlaceEnded
 	for _, g := range c.gone {
 		if !g.place || g.untold() {
 			continue
 		}
+		words, err := c.endedWords(g)
+		if err != nil {
+			return nil, err
+		}
 		out = append(out, PlaceEnded{Place: g.Holder, Status: status.RefOf(g.Gone.Status).String(), Link: g.Gone.Link,
-			Name: g.Title, Reason: endedReason(g)})
+			Name: g.Title, Reason: endedReason(g), Description: words})
 	}
-	return out
+	return out, nil
 }
 
 // removal is g as the encounter records a removed condition: the member,
 // the status's ref and its link, its title and why it ended
-// ([endedReason]), and beside the address who gave it and what it was
+// ([endedReason], and in words, [courier.endedWords]), and beside the address who gave it and what it was
 // given with, read from the status as it was saved when it ended
 // ([goneRecord.removedGiving]), so of two copies at one address the
 // removal says which ended. It is the one row an ending is told by, in every list
 // of one call ([courier.endedResults], a hold's break's Removed
-// [removedUnder]), so one ending is told with one reason.
-func (g goneRecord) removal() encounter.ActivationResult {
+// [courier.removedUnder]), so one ending is told with one reason.
+//
+// Errors: [courier.endedWords]'s, an ending no one can word.
+func (c *courier) removal(g goneRecord) (encounter.ActivationResult, error) {
+	words, err := c.endedWords(g)
+	if err != nil {
+		return encounter.ActivationResult{}, err
+	}
 	giver, given := g.removedGiving()
 	return encounter.ActivationResult{
 		Kind: encounter.ResultStatusEnded,
@@ -942,11 +963,34 @@ func (g goneRecord) removal() encounter.ActivationResult {
 				StatusRef: status.RefOf(g.Gone.Status).String(), Link: g.Gone.Link,
 			},
 		},
-		Name:   g.Title,
-		Reason: endedReason(g),
-		Giver:  giver,
-		Given:  given,
+		Name:        g.Title,
+		Reason:      endedReason(g),
+		Description: words,
+		Giver:       giver,
+		Given:       given,
+	}, nil
+}
+
+// endedWords is why g ended in the rulebook's words
+// ([status.Game.EndedWords]): its status's own line for its reason, the
+// reason's line, or for one a giving ended ([status.ReasonGiven]) the given
+// status's title: GivenBy names the giving every status that ended while it
+// was heard, and only one that ended by it is worded by it. Words
+// are the rulebook's alone: resolution never builds them, from an id or
+// otherwise.
+//
+// Errors: an ending the game cannot word, refused loudly with the holder
+// named, never told with no words.
+func (c *courier) endedWords(g goneRecord) (string, error) {
+	in := &status.EndedWordsInput{Status: g.Gone.Status, Why: g.Gone.Why}
+	if g.Gone.Why == status.ReasonGiven {
+		in.GivenBy = g.GivenBy
 	}
+	out, err := c.game.EndedWords(in)
+	if err != nil {
+		return "", fmt.Errorf("%w: %q's ending cannot be told: %w", ErrBadStep, g.Holder, err)
+	}
+	return out.Words, nil
 }
 
 // removedGiving is who gave the status g ended and what it was given

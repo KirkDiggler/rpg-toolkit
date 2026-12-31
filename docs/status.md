@@ -80,8 +80,9 @@ link of the ending that gave it) and how deep the held copy now runs
 (`Deepened`: resource, before, after); a status-ended result can carry words
 for why it ended (`Description`, allowed, not yet required). All are opaque
 to encounter and ride only their own beat (rpg-project#2057 and #2059,
-encounter half). Nothing sends them yet: resolution words endings and session
-copies the fields, each its own PR.
+encounter half). Resolution words every ending (rpg-project#2059, resolution
+half); nothing sends `Origin` or `Deepened` yet, and session copies the
+fields, each its own PR.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. It pins rulebooks/dnd5e v0.337.4 with resolution
@@ -1217,8 +1218,10 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   every reason the leaf reports has a line, and a sweep fails on a new reason
   without one. A status a giving ended is worded from the given status's
   title. The words read after "<Title> ended: " for holder and observer
-  alike. Nothing reads them yet: resolution copies them onto its endings
-  next, and the record carries them since rpg-toolkit#3232.
+  alike. Resolution tells every ending in them: each `Ended` row's and each
+  concentration break's removal's `Description`, and `PlaceEnded`'s. An
+  ending it cannot word is refused, never told blank (resolution half).
+  Session copies them next.
 - **The rulebook says who handles each status do, and whether a status
   reads its link; resolution asks it.** `status.RoleOf(d)` answers
   `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or
