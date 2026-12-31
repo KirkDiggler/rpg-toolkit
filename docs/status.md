@@ -59,8 +59,8 @@ Cunning Action option, is not built: a description cannot carry a check
 yet (the described check, rpg-project#2001).
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
-option and paid at the door. It pins rulebooks/dnd5e v0.337.3 with resolution
-v0.117.3, which carries rpg-project#1986. A level 2 monk's bonus slot shows
+option and paid at the door. It pins rulebooks/dnd5e v0.337.4 with resolution
+v0.117.4, which carries rpg-project#1986. A level 2 monk's bonus slot shows
 "Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
 Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
 Dash" and "Cunning Action: Disengage", with no pool spent. A player does not
