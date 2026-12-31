@@ -402,6 +402,9 @@ func (m *strikeMachine) statusAbsorb(ctx context.Context, bus events.EventBus, a
 				return nil, err
 			}
 		}
+		if st.phase == strikeAttack {
+			answers = m.fromTheWield(status.Attack, answers)
+		}
 		if err := st.pending.join(answers, phaseBeforeDie); err != nil {
 			return nil, err
 		}
@@ -581,12 +584,20 @@ func savingThrowOf(t *pendingTest) *saves.SavingThrowResult {
 // Errors: the event's; [ErrStatusCannotAnswer]; an offered ability the
 // attacker's numbers do not have ([ErrBadStep]).
 func (m *strikeMachine) statusWield(cast *Participants) error {
-	attack, err := wieldedAttack(cast, m.in.AttackerID, m.in.Definition)
+	w, err := wieldedAttack(cast, m.in.AttackerID, m.in.Definition)
 	if err != nil {
 		return err
 	}
-	m.attack = attack
+	m.attack, m.held = w.attack, w.held
 	return nil
+}
+
+// wielded is one attack as its wielder's statuses wield it: the attack,
+// its die and ability changed, and what the wielder's own statuses add at
+// its rolls whatever the target ([heldBonuses]).
+type wielded struct {
+	attack *combatActions.AttackProfile
+	held   []heldBonus
 }
 
 // wieldedAttack is definition's attack as wielder's statuses wield it:
@@ -609,7 +620,23 @@ func (m *strikeMachine) statusWield(cast *Participants) error {
 // the player's words: [unreadableStatus]); a Use naming an ability the
 // wielder has no modifier for, or dice the rulebook cannot read
 // ([ErrBadStep]).
-func wieldedAttack(cast *Participants, wielder string, definition combatActions.Definition) (*combatActions.AttackProfile, error) {
+func wieldedAttack(cast *Participants, wielder string, definition combatActions.Definition) (wielded, error) {
+	attack, err := wieldedProfile(cast, wielder, definition)
+	if err != nil {
+		return wielded{}, err
+	}
+	held, err := heldBonuses(cast, wielder, attack)
+	if err != nil {
+		return wielded{}, err
+	}
+	return wielded{attack: attack, held: held}, nil
+}
+
+// wieldedProfile is definition's attack with what the wielder's statuses
+// answer to Wield worked in: [wieldedAttack]'s die and ability.
+//
+// Errors: [wieldedAttack]'s, but those of [heldBonuses].
+func wieldedProfile(cast *Participants, wielder string, definition combatActions.Definition) (*combatActions.AttackProfile, error) {
 	e, err := statusWieldEvent(cast, wielder, definition.Attack)
 	if err != nil {
 		return nil, err

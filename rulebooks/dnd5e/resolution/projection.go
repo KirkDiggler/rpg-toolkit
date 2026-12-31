@@ -384,15 +384,15 @@ func wieldAll(
 	kept := make([]combatActions.Definition, 0, len(actions))
 	var refused []ActionRefusal
 	for i, action := range actions {
-		wielded, why, err := wieldOne(cast, wielder, action)
+		w, err := wieldOne(cast, wielder, action)
 		if err != nil {
 			return nil, nil, err
 		}
-		if why != nil {
-			refused = append(refused, ActionRefusal{Slot: slots[i], Action: action.Ref, Reason: why})
+		if w.Refused != nil {
+			refused = append(refused, ActionRefusal{Slot: slots[i], Action: action.Ref, Reason: w.Refused})
 			continue
 		}
-		kept = append(kept, wielded)
+		kept = append(kept, w.Definition)
 	}
 	return kept, refused, nil
 }

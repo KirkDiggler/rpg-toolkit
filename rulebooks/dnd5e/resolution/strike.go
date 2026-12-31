@@ -191,6 +191,10 @@ type strikeMachine struct {
 
 	attack    *combatActions.AttackProfile
 	sourceRef *core.Ref
+	// held is what the attacker's own statuses add at the roll, decided
+	// with the wield ([heldBonuses]); the strike's hearings take those
+	// bonuses from here ([strikeMachine.fromTheWield]).
+	held []heldBonus
 
 	// target and longRange are what preflight found, kept because the first
 	// step is built after it rather than inside it.
