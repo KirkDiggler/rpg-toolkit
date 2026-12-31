@@ -215,7 +215,7 @@ var subclassModifications = map[classes.Subclass]*SubclassModifications{
 				skills.Nature,
 				skills.Religion,
 			},
-			Label: "Choose 2 Knowledge Domain skills",
+			Label: "Choose 2 Knowledge Domain skills (your proficiency bonus is doubled for them)",
 		},
 		AdditionalLanguages: []*LanguageRequirement{
 			{

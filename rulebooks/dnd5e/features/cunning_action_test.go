@@ -121,8 +121,9 @@ func (s *CunningActionSuite) TestCunningActionDashIsHerSpeedInMovementForABonusA
 
 		s.Require().NoError(dash.Definition.Validate())
 		s.True(dash.Definition.OnlyItsPrice(), "no profile: it is its price")
-		s.Equal(map[combat.CapacityType]int{combat.CapacityMovement: speed}, dash.Definition.Cost.Grants,
-			"her speed, never a fixed 30")
+		s.Equal(map[combat.CapacityType]int{combat.CapacityMovement: 1}, dash.Definition.Cost.GrantsInSpeeds,
+			"one of her speed, measured when she pays, never a fixed 30")
+		s.Empty(dash.Definition.Cost.Grants)
 	}
 }
 
@@ -152,15 +153,19 @@ func (s *CunningActionSuite) TestEachOptionDescribesItselfAndTheFeatureNamesAllT
 	s.Equal("Dash, Disengage or Hide as a bonus action.", s.feature.Description())
 }
 
-func (s *CunningActionSuite) TestCunningActionRefusesAnOwnerWithNoSpeed() {
+// An owner with no speed is described all the same, Hide with the pair:
+// the description reads no speed.
+func (s *CunningActionSuite) TestCunningActionDescribesAnOwnerWithNoSpeed() {
 	for name, owner := range map[string]core.Entity{"speed 0": rogue{speed: 0}, "no owner": nil} {
 		options, err := s.optionsFor(owner)
 
-		s.Nil(options, name)
-		s.Require().Error(err, name)
+		s.Require().NoError(err, name)
+		var keys []string
+		for _, option := range options {
+			keys = append(keys, option.Key)
+		}
+		s.Equal([]string{"dash", "disengage", "hide"}, keys, name)
 	}
-	_, err := s.optionsFor(rogue{speed: 0})
-	s.Equal("cunning action: dash needs its owner's speed, and test-rogue has none", err.Error())
 }
 
 func (s *CunningActionSuite) TestCunningActionActivateRefusesAsDescribed() {

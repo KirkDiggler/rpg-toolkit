@@ -2472,7 +2472,7 @@
           {
             "kind": "choice",
             "ref": "cleric-knowledge-skills",
-            "title": "Choose 2 Knowledge Domain skills",
+            "title": "Choose 2 Knowledge Domain skills (your proficiency bonus is doubled for them)",
             "plays": true
           },
           {
@@ -2483,6 +2483,12 @@
           }
         ],
         "life-domain": [
+          {
+            "kind": "status",
+            "ref": "disciple_of_life",
+            "title": "Disciple of Life",
+            "plays": true
+          },
           {
             "kind": "proficiency",
             "ref": "heavy",
@@ -2625,6 +2631,12 @@
           }
         ],
         "war-domain": [
+          {
+            "kind": "status",
+            "ref": "war_priest",
+            "title": "War Priest",
+            "plays": false
+          },
           {
             "kind": "proficiency",
             "ref": "heavy",
@@ -8626,6 +8638,12 @@
             "ref": "draconic_resilience",
             "title": "Draconic Resilience",
             "plays": true
+          },
+          {
+            "kind": "status",
+            "ref": "dragon_ancestor",
+            "title": "Dragon Ancestor",
+            "plays": false
           }
         ]
       }

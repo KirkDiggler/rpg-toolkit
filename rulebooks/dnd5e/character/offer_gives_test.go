@@ -185,7 +185,7 @@ func (s *OfferGivesSuite) TestTheSheetSaysEachLevelsPartsOnce() {
 		refs = append(refs, g.Ref)
 	}
 	s.Equal([]string{
-		"heavy", "martial", "divine-favor", "shield-of-faith",
+		"war_priest", "heavy", "martial", "divine-favor", "shield-of-faith",
 		"magic-weapon", "spiritual-weapon",
 	}, refs)
 }

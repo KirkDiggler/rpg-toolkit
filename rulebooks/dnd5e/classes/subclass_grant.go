@@ -24,9 +24,11 @@ import (
 // feature, and the pool it spends, [GetPoolsForClassAndSubclass]), the
 // Trickery domain's Blessing of the Trickster, and the heavy armour and
 // martial weapons of the Life, Nature, Tempest and War domains (and the
-// Death domain's martial weapons, a domain not offered) (rpg-project#2083);
-// the Draconic Bloodline's level 1 row, giving draconic_resilience, which
-// creation gives from the row; and the Way of the Open Hand's
+// Death domain's martial weapons, a domain not offered) (rpg-project#2083),
+// with the Life domain's Disciple of Life and the War domain's War Priest
+// (rpg-project#2084); the Draconic Bloodline's level 1 row, giving
+// draconic_resilience and the dragon_ancestor mark, which creation gives
+// from the row; and the Way of the Open Hand's
 // open_hand_technique at monk level 3, a mark until an attack can say it
 // came from Flurry of Blows (rpg-project#2056); and the Assassin's row at
 // rogue level 3: Bonus Proficiencies as the disguise kit and the poisoner's
@@ -40,11 +42,17 @@ func GetSubclassGrants(sub Subclass) []Grant {
 		// Frenzy takes no config: its charges are the rage charges and its
 		// bonus is read from the barbarian's level, as Rage's are.
 		return []Grant{{Level: 3, Features: []FeatureRef{{Ref: refs.Features.Frenzy().String()}}}}
-	case LifeDomain, NatureDomain:
+	case LifeDomain:
+		// Disciple of Life, a mark a cast reads by its id.
+		return []Grant{{Level: 1, ArmorProficiencies: []proficiencies.Armor{proficiencies.ArmorHeavy},
+			Statuses: []StatusRef{{ID: refs.Statuses.DiscipleOfLife().ID}}}}
+	case NatureDomain:
 		return []Grant{{Level: 1, ArmorProficiencies: []proficiencies.Armor{proficiencies.ArmorHeavy}}}
 	case WarDomain:
+		// War Priest, a mark that says it does not play yet.
 		return []Grant{{Level: 1, ArmorProficiencies: []proficiencies.Armor{proficiencies.ArmorHeavy},
-			WeaponProficiencies: []proficiencies.Weapon{proficiencies.WeaponMartial}}}
+			WeaponProficiencies: []proficiencies.Weapon{proficiencies.WeaponMartial},
+			Statuses:            []StatusRef{{ID: refs.Statuses.WarPriest().ID}}}}
 	case DeathDomain:
 		return []Grant{{Level: 1, WeaponProficiencies: []proficiencies.Weapon{proficiencies.WeaponMartial}}}
 	case LightDomain:
@@ -69,9 +77,11 @@ func GetSubclassGrants(sub Subclass) []Grant {
 		// Blessing of the Trickster, said and not yet in play.
 		return []Grant{{Level: 1, Features: []FeatureRef{{Ref: refs.Features.BlessingOfTheTrickster().String()}}}}
 	case DraconicBloodline:
-		// Draconic Resilience. Dragon Ancestor, the origin's other level 1
-		// feature, is not built: it asks for a dragon type.
-		return []Grant{{Level: 1, Statuses: []StatusRef{{ID: refs.Statuses.DraconicResilience().ID}}}}
+		// Draconic Resilience, and Dragon Ancestor, a mark that says it does
+		// not play yet: its pick is a dragon type.
+		return []Grant{{Level: 1, Statuses: []StatusRef{
+			{ID: refs.Statuses.DraconicResilience().ID}, {ID: refs.Statuses.DragonAncestor().ID},
+		}}}
 	case OpenHand:
 		// Open Hand Technique, a mark with no effects: what it does rides
 		// the hits of Flurry of Blows, and no attack says yet that it is one.

@@ -14,20 +14,32 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/stretchr/testify/require"
 )
 
+// Door: CastDefinition's healing. A healing spell adds the caster's
+// spellcasting modifier, and Disciple of Life's 2 + the spell's level when
+// the sheet holds the disciple_of_life mark the Life Domain's row gives: the
+// cast reads the mark, never the subclass id, so a Life cleric's sheet
+// without it adds nothing more.
 func TestHealingSpellsUseLoadedClassAbilityAndLifeDomain(t *testing.T) {
+	disciple := []status.Data{{ID: refs.Statuses.DiscipleOfLife().ID}}
 	for _, spell := range []spells.Spell{spells.CureWounds, spells.HealingWord} {
 		for _, tc := range []struct {
 			class    classes.Class
 			subclass classes.Subclass
+			held     []status.Data
 			amounts  []int
 		}{
-			{classes.Cleric, "", []int{3}}, {classes.Cleric, classes.LifeDomain, []int{3, 3}}, {classes.Bard, "", []int{-1}},
+			{classes.Cleric, "", nil, []int{3}},
+			{classes.Cleric, classes.LifeDomain, disciple, []int{3, 3}},
+			{classes.Cleric, classes.LifeDomain, nil, []int{3}},
+			{classes.Bard, "", nil, []int{-1}},
 		} {
 			data := &Data{RaceID: "human", ID: "caster", Name: "Caster", Level: 1, ClassID: tc.class, SubclassID: tc.subclass,
-				AbilityScores: shared.AbilityScores{abilities.WIS: 16, abilities.CHA: 8}, HitPoints: 10, MaxHitPoints: 10}
+				AbilityScores: shared.AbilityScores{abilities.WIS: 16, abilities.CHA: 8}, HitPoints: 10, MaxHitPoints: 10,
+				Statuses: tc.held}
 			ch, err := Load(context.Background(), data)
 			require.NoError(t, err)
 			definition := ch.CastDefinition(spell)
