@@ -66,6 +66,11 @@ const (
 	// action, which is the action slot. The equip price says so by charging the
 	// action once this is spent (see character.Character.PriceEquipment).
 	CapacityObjectInteraction = capacity.ObjectInteraction
+
+	// CapacityBonusMeleeAttack means the action consumes one melee weapon
+	// attack made as a bonus action, which a held status's step grants
+	// (Frenzy; Great Weapon Master's attack after a critical hit or a kill).
+	CapacityBonusMeleeAttack = capacity.BonusMeleeAttack
 )
 
 // CapacityTypes returns every capacity a profile may name and every capacity a

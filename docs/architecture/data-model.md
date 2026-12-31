@@ -249,13 +249,15 @@ type ActionEconomyData struct {
 
 Two-level model:
 - **Action economy** — what you spend (action, bonus action, reaction)
-- **Capacity** — what you get to do (attacks, movement, off-hand attacks, Martial Arts bonus attacks, flurry strikes)
+- **Capacity** — what you get to do (attacks, movement, off-hand attacks, Martial Arts bonus attacks, flurry strikes, bonus melee attacks). The vocabulary is package `capacity`, beneath both `combat` (whose `CapacityType` aliases it) and `status`, so a price's `Grants` and a held status's `grant` step name the same capacities in the same words.
 
 The rulebook compiles these currencies into inert `combat.SpendProfile` data.
 A qualifying Attack spends the action and grants attack capacity; it may also
 bank one mutually selected bonus-attack capacity (Martial Arts takes precedence
-over two-weapon fighting). Each resulting attack definition carries the exact
-capacity and slot cost that resolution pays.
+over two-weapon fighting). A held status's `grant` step banks capacity too, on
+its holder's turn (`Character.GrantFromStatus`): Frenzy's bonus melee attack.
+Each resulting attack definition carries the exact capacity and slot cost that
+resolution pays.
 
 ---
 

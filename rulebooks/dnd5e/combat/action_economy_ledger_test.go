@@ -163,3 +163,13 @@ func (s *ActionEconomyLedgerTestSuite) TestResetRestoresTheObjectInteraction() {
 	economy.Reset()
 	s.Equal(1, economy.CapacityLeft(combat.CapacityObjectInteraction))
 }
+
+// Door: Reset, a monster's or a legacy economy's turn refresh. A bonus melee
+// attack banked last turn is not this turn's to spend.
+func (s *ActionEconomyLedgerTestSuite) TestResetEmptiesTheBonusMeleeAttack() {
+	economy := combat.NewActionEconomy()
+	economy.BankCapacity(combat.CapacityBonusMeleeAttack, 1)
+	s.Require().Equal(1, economy.CapacityLeft(combat.CapacityBonusMeleeAttack))
+	economy.Reset()
+	s.Equal(0, economy.CapacityLeft(combat.CapacityBonusMeleeAttack))
+}

@@ -75,6 +75,7 @@ var types = []Type{
 	FlurryStrike,
 	DeathSave,
 	ObjectInteraction,
+	BonusMeleeAttack,
 }
 
 // words is each capacity's singular and plural. Movement is counted in
@@ -87,6 +88,7 @@ var words = map[Type][2]string{
 	FlurryStrike:           {"flurry strike", "flurry strikes"},
 	DeathSave:              {"death save", "death saves"},
 	ObjectInteraction:      {"object interaction", "object interactions"},
+	BonusMeleeAttack:       {"bonus melee attack", "bonus melee attacks"},
 }
 
 // Types returns every capacity, in the order a person reads them. Callers
@@ -111,7 +113,7 @@ func Is(t Type) bool {
 // turn's own, seeded with it, and are not.
 func IsActionBanked(t Type) bool {
 	switch t {
-	case Attack, OffHandAttack, MartialArtsBonusAttack, FlurryStrike:
+	case Attack, OffHandAttack, MartialArtsBonusAttack, FlurryStrike, BonusMeleeAttack:
 		return true
 	default:
 		return false

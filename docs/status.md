@@ -1004,6 +1004,22 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
 
 ### dnd5e rulebook
 
+- **A held status grants turn capacity, but nothing carries the grant yet.**
+  The `grant` step (`status.Grant`, kind `"grant"`) names capacities from
+  package `capacity` and a count; Decode refuses what only a turn's seed gives
+  (movement, the object interaction, the death save), an unknown capacity and a
+  count below one. `Character.GrantFromStatus` banks it on its holder's turn and
+  refuses a sheet with no turn; a monster's sheet refuses it in words (a
+  monster's turn holds no granted capacity: nothing seeds or spends it). The
+  bonus melee attack (`capacity.BonusMeleeAttack`) is priced at one bonus action
+  and one banked (`CostOfBonusMeleeAttack`), assembled from the main hand
+  (`AssembleBonusMeleeAttack`). Until rpg-project#2013, resolution's courier
+  does not carry a grant step: a status that grants does nothing in play. The
+  three bonus-action attack capacities (off-hand, Martial Arts, bonus melee) are
+  three keys, each spent on its own assembly; a table keyed by capacity (price,
+  static check, assembly) is rpg-project#2017 G7. The legacy v1alpha1
+  `ActionEconomy` proto has no field for the new capacity (#2012 G2).
+
 - **Exhaustion applies levels 1, 3 and 5 only** (`status/rulebook_exhaustion.go`,
   the 2014 rule). One status carries its level (1–6) in its own pool, with
   `Again: deepen`: a second giving through the leaf (`Held.Take`) raises the
