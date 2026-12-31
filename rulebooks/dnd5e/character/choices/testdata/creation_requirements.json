@@ -2498,7 +2498,7 @@
           {
             "kind": "proficiency",
             "ref": "heavy",
-            "title": "heavy armor",
+            "title": "Heavy Armor",
             "plays": true
           }
         ],
@@ -2538,7 +2538,7 @@
           {
             "kind": "proficiency",
             "ref": "heavy",
-            "title": "heavy armor",
+            "title": "Heavy Armor",
             "plays": true
           },
           {
@@ -2570,13 +2570,13 @@
           {
             "kind": "proficiency",
             "ref": "heavy",
-            "title": "heavy armor",
+            "title": "Heavy Armor",
             "plays": true
           },
           {
             "kind": "proficiency",
             "ref": "martial",
-            "title": "martial weapons",
+            "title": "Martial Weapons",
             "plays": true
           }
         ],
@@ -2610,13 +2610,13 @@
           {
             "kind": "proficiency",
             "ref": "heavy",
-            "title": "heavy armor",
+            "title": "Heavy Armor",
             "plays": true
           },
           {
             "kind": "proficiency",
             "ref": "martial",
-            "title": "martial weapons",
+            "title": "Martial Weapons",
             "plays": true
           }
         ]

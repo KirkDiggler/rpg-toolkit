@@ -57,6 +57,24 @@ func TestEveryGrantedKeyIsItsCapacitysKey(t *testing.T) {
 		}
 	}
 	require.Contains(t, capacities, "GrantedFlurryStrikes", "the walk read the package's Granted keys")
+	for name, capacity := range capacities {
+		said, named := grantedNames[name]
+		require.True(t, named, "%s is a new Granted key: say here which capacity its name says", name)
+		require.Equal(t, said, capacity, "%s converts the capacity its name says", name)
+	}
+}
+
+// grantedNames is the capacity each Granted key's NAME says: a key that
+// converts another capacity (off-hand and flurry swapped) passes every
+// ledger round trip and files the bridge's count in the wrong drawer
+// (rpg-toolkit#3261's review).
+var grantedNames = map[string]string{
+	"GrantedAttacks":            "CapacityAttack",
+	"GrantedOffHandStrikes":     "CapacityOffHandAttack",
+	"GrantedFlurryStrikes":      "CapacityFlurryStrike",
+	"GrantedMartialArtsBonus":   "CapacityMartialArtsBonusAttack",
+	"GrantedDeathSaves":         "CapacityDeathSave",
+	"GrantedObjectInteractions": "CapacityObjectInteraction",
 }
 
 // keyedAsGranted reports whether the i-th name in spec is a GrantedActionKey
