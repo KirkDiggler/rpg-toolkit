@@ -15,7 +15,7 @@ Slice [rpg-project#2012](https://github.com/KirkDiggler/rpg-project/issues/2012)
   - Decode asks it.
   - `SayDo` says "grants 1 bonus melee attack".
 - `Character.GrantFromStatus(grant)` is the one door a grant reaches a character's sheet by. It refuses a nil sheet, a grant `Check` refuses, and a sheet with no turn, all in words.
-- `monster.Monster.GrantFromStatus(grant)` refuses in words and banks nothing (#2012 G1).
+- `monster.Monster.GrantFromStatus(grant)` refuses in words and banks nothing (#2012 G1). The monster's ledger could hold the key (its TurnStart empties it); what is missing is a monster attack that spends it, and the words say so.
 - `CostOfBonusMeleeAttack` (one bonus action and one banked) and `AssembleBonusMeleeAttack` (the main hand, as an ordinary attack). Both refuse a main hand that cannot make a melee weapon attack. An empty hand is an unarmed strike.
 
 ## Decided
@@ -24,7 +24,9 @@ Slice [rpg-project#2012](https://github.com/KirkDiggler/rpg-project/issues/2012)
 - **The step's word is "grant"**, after the price's `Grants` field, and its shape is the same map, capacity → count.
 - **The grant is a method on each sheet, not a function over a ledger.** `combat.TestNothingWidensACastMember` refuses turning a `combat.Ledger` back into a `*Character`. A first draft that type-switched a ledger failed it. So the character banks it, the monster refuses it, and the courier asks whichever sheet the holder has.
 - **The bonus melee attack is a third key, not a qualifier on one bonus-attack capacity.** Each of the three keys is spent on its own assembly: the off-hand light weapon, the unarmed strike with the Martial Arts die, or the main hand. A creature may hold two at once (a frenzied two-weapon fighter), and spends the one it uses. A qualifier would still need a count per qualifier, which is a key under another name.
-- `rpg-project#2017` G7 (a table keyed by capacity: price, static check, assembly) is the shape that makes the next one data. It is recommended when Great Weapon Master lands.
+- `rpg-project#2017` G7 (a table keyed by capacity: price, static check, assembly) is the shape that makes the next one data. It is recommended when Great Weapon Master lands. Polearm Master's bonus attack with the weapon's other end, its own d4 assembly, would be a fourth key and is the evidence for that table.
+- **A grant of the turn's own capacities is not built, not impossible.** Dash's price already banks movement through Grants. The first wording ("a status grants only what an action banks") gave a false reason, and the review caught it. The grant now has its own predicate, `grantBuilt`, which answers exactly what `IsActionBanked` answers today (no behavior change), and the refusal names a haste-like status as the use case that would bring it.
+- **Not built: a grant heard when an action is taken.** Dread Ambusher's extra attack comes only as part of the Attack action; a TurnStart grant of `attack` would let `CostOfStrike` be paid with the action unspent. The first draft named it as a fitting user, and the review caught that too. Great Weapon Master (the bonus melee attack on a critical hit or a kill) is the example that fits.
 
 ## Found
 

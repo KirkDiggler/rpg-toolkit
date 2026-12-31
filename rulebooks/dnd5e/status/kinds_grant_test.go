@@ -53,19 +53,20 @@ func (s *GrantSuite) TestAGrantStepRoundTrips() {
 	s.Equal(st.Effects, again.Effects, "Encode keeps the grant: %s", text)
 }
 
-// Door: Decode. A grant names only a capacity an action or a status banks,
-// each a whole number above zero; the turn's own capacities, which a seed
-// gives, an unknown capacity and an empty grant are refused, in words.
-func (s *GrantSuite) TestAGrantIsRefusedWhatOnlyASeedGivesAndWhatIsNoCapacity() {
+// Door: Decode. A grant names a capacity spent as part of an action, each a
+// whole number above zero. A grant of the turn's own capacities is not built
+// (a haste-like status would bring it) and is refused in words that say so,
+// as are an unknown capacity and an empty grant.
+func (s *GrantSuite) TestAGrantIsRefusedWhatIsNotBuiltAndWhatIsNoCapacity() {
 	for _, bad := range []struct{ grant, err string }{
 		{`{"bonus_melee_atack": 1}`,
 			`effect 0, do 0 ("grant"): "bonus_melee_atack" is no capacity`},
 		{`{"movement": 30}`,
-			`effect 0, do 0 ("grant"): "movement" is the turn's own, seeded with it: a status grants only what an action banks`},
+			`effect 0, do 0 ("grant"): "movement" is not built as a grant: no status grants the turn's own capacity (movement, the object interaction, a death save) yet, as a status giving movement each turn, like Haste's doubled speed, would`},
 		{`{"object_interaction": 1}`,
-			`effect 0, do 0 ("grant"): "object_interaction" is the turn's own, seeded with it: a status grants only what an action banks`},
+			`effect 0, do 0 ("grant"): "object_interaction" is not built as a grant: no status grants the turn's own capacity (movement, the object interaction, a death save) yet, as a status giving movement each turn, like Haste's doubled speed, would`},
 		{`{"death_save": 1}`,
-			`effect 0, do 0 ("grant"): "death_save" is the turn's own, seeded with it: a status grants only what an action banks`},
+			`effect 0, do 0 ("grant"): "death_save" is not built as a grant: no status grants the turn's own capacity (movement, the object interaction, a death save) yet, as a status giving movement each turn, like Haste's doubled speed, would`},
 		{`{"bonus_melee_attack": 0}`,
 			`effect 0, do 0 ("grant"): grants 0 of "bonus_melee_attack": a grant is a whole number above zero`},
 		{`{"attack": -1}`,
@@ -79,9 +80,10 @@ func (s *GrantSuite) TestAGrantIsRefusedWhatOnlyASeedGivesAndWhatIsNoCapacity() 
 	}
 }
 
-// Door: Decode. An attack is a capacity a status may grant (Dread Ambusher's
-// one more weapon attack on a fight's first turn), as the off-hand, Martial
-// Arts and flurry ones are.
+// Door: Decode. Every capacity spent as part of an action may be granted:
+// the bonus melee attack Great Weapon Master grants on a critical hit or a
+// kill, as well as an attack, an off-hand or Martial Arts attack and a
+// flurry strike.
 func (s *GrantSuite) TestAGrantMayNameEveryCapacityAnActionBanks() {
 	for _, key := range capacity.Types() {
 		if !capacity.IsActionBanked(key) {

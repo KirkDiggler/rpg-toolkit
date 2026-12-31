@@ -148,16 +148,16 @@ func (s *GrantTestSuite) TestAGrantToNoHolderIsRefused() {
 	s.EqualError(none.GrantFromStatus(oneBonusMeleeAttack), "no holder to grant 1 bonus melee attack to")
 }
 
-// Door: GrantFromStatus with a grant written in Go, past Decode's check. What
-// only a seed gives, what is no capacity and a grant of nothing are refused
-// here too, and nothing is banked.
-func (s *GrantTestSuite) TestAGrantOfWhatOnlyASeedGivesIsRefusedAtTheSheet() {
+// Door: GrantFromStatus with a grant written in Go, past Decode's check. A
+// grant that is not built (movement), what is no capacity and a grant of
+// nothing are refused here too, and nothing is banked.
+func (s *GrantTestSuite) TestAGrantNotBuiltIsRefusedAtTheSheet() {
 	for _, bad := range []struct {
 		grant status.Grant
 		err   string
 	}{
 		{status.Grant{Capacity: map[capacity.Type]int{capacity.Movement: 30}},
-			`"movement" is the turn's own, seeded with it: a status grants only what an action banks`},
+			`"movement" is not built as a grant: no status grants the turn's own capacity (movement, the object interaction, a death save) yet, as a status giving movement each turn, like Haste's doubled speed, would`},
 		{status.Grant{Capacity: map[capacity.Type]int{"superiority_die": 1}}, `"superiority_die" is no capacity`},
 		{status.Grant{Capacity: map[capacity.Type]int{capacity.Attack: 0}},
 			`grants 0 of "attack": a grant is a whole number above zero`},

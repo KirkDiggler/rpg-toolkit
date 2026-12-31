@@ -608,18 +608,27 @@ type SeesThrough struct {
 // grant on that event. Grants add: two statuses that each grant one leave
 // two.
 //
-// It names only a capacity spent as part of an action or a bonus action
-// ([capacity.IsActionBanked]: an attack, an off-hand, Martial Arts or bonus
-// melee attack, a flurry strike); the turn's own capacities, which its seed
-// gives (movement, the object interaction, the death save), are refused, as
-// are an unknown capacity and a count below one ([Grant.Check]).
+// It names a capacity spent as part of an action or a bonus action (an
+// attack, an off-hand, Martial Arts or bonus melee attack, a flurry
+// strike). A grant of the turn's own capacities (movement, the object
+// interaction, the death save) is not built, not impossible: a price
+// already banks movement (Dash), and a status that gives movement each turn
+// (a haste-like speed boost) would grant it, once a use case brings it. Until
+// then it is refused, as are an unknown capacity and a count below one
+// ([Grant.Check]).
 //
 // A grant lasts the turn it is made in: the next turn's seed empties it. So
 // it belongs on [TurnStart], heard after that turn's seed, or on an event in
 // the holder's own turn; heard on another creature's turn, it is gone before
 // the holder can spend it. On [TurnStart] it also gives "on each of your
 // turns after this one" for free: a status taken mid-turn first hears
-// TurnStart on its holder's next turn. Its kind is "grant".
+// TurnStart on its holder's next turn.
+//
+// Not built: a grant heard when an action is taken. Dread Ambusher's one
+// more weapon attack comes only as part of the Attack action; granted on
+// TurnStart, it could be spent with the action still unspent. It needs a
+// grant on the event of taking the Attack action, which no subject names
+// yet. Its kind is "grant".
 type Grant struct {
 	Capacity map[capacity.Type]int `json:"capacity,omitempty"`
 }
@@ -636,13 +645,23 @@ func (g Grant) Check() error {
 		switch n := g.Capacity[key]; {
 		case !capacity.Is(key):
 			return fmt.Errorf("%q is no capacity", key)
-		case !capacity.IsActionBanked(key):
-			return fmt.Errorf("%q is the turn's own, seeded with it: a status grants only what an action banks", key)
+		case !grantBuilt(key):
+			return fmt.Errorf("%q is not built as a grant: no status grants the turn's own capacity (movement, the object interaction, a death save) yet, as a status giving movement each turn, like Haste's doubled speed, would", key)
 		case n < 1:
 			return fmt.Errorf("grants %d of %q: a grant is a whole number above zero", n, key)
 		}
 	}
 	return nil
+}
+
+// grantBuilt reports whether a grant of key is built: today exactly the
+// capacities spent as part of an action ([capacity.IsActionBanked]). It is
+// its own predicate because the reasons differ: IsActionBanked says whether
+// a holder who cannot act loses the capacity, and this says what a status
+// may grant. A grant of movement or the object interaction is not built, not
+// impossible ([Grant]), and joins here when a use case brings it.
+func grantBuilt(key capacity.Type) bool {
+	return capacity.IsActionBanked(key)
 }
 
 // Words is what g gives, as a person reads it: "1 bonus melee attack",

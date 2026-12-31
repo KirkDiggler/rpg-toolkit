@@ -20,13 +20,13 @@ type MonsterGrantSuite struct{ suite.Suite }
 
 func TestMonsterGrantSuite(t *testing.T) { suite.Run(t, new(MonsterGrantSuite)) }
 
-// Door: GrantFromStatus on a monster. A monster's turn holds no capacity a
-// status grants yet (rpg-project#2012 G1), so it is refused in words and
-// nothing is banked.
+// Door: GrantFromStatus on a monster. Its ledger could hold the capacity, but
+// no monster attack spends capacity a status grants yet (rpg-project#2012
+// G1), so it is refused in words and nothing is banked.
 func (s *MonsterGrantSuite) TestAGrantToAMonsterIsRefusedInWords() {
 	m := monster.New(monster.Config{ID: "goblin-1", Name: "Goblin", HP: 7, AC: 15})
 	err := m.GrantFromStatus(status.Grant{Capacity: map[capacity.Type]int{capacity.BonusMeleeAttack: 1}})
-	s.EqualError(err, "Goblin's turn holds no capacity a status grants: only a character's does, so 1 bonus melee attack is not banked")
+	s.EqualError(err, "Goblin has no attack that spends 1 bonus melee attack: no monster attack spends capacity a status grants yet, so it is not banked")
 	s.Equal(0, m.CapacityLeft(combat.CapacityBonusMeleeAttack))
 	s.False(m.IsDirty())
 }
