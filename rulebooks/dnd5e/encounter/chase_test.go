@@ -261,10 +261,11 @@ func TestVaultChase(t *testing.T) {
 		// its own table (`answered`) and walks the whole of its speed after
 		// her, a cell and a beat at a time, through the gate. Its first
 		// answer is preceded by the table it indexes (`table`,
-		// rpg-project#674), once.
+		// rpg-project#674), once. She, in the vault, is told the two steps
+		// that land where she sees it: a step is told to who sees it land
+		// (rpg-project#2076), and the record below holds all ten.
 		"tick", "answered",
-		"moved", "moved", "moved", "moved", "moved",
-		"moved", "moved", "moved", "moved", "moved",
+		"moved", "moved",
 		// beat 5: she reaches sanctuary. Her own step pays no round — she is
 		// not fast enough to have walked a pace — but the goblin rolled again
 		// on the round beat 4 raised, because a turn's worth of doing is asked
@@ -277,4 +278,17 @@ func TestVaultChase(t *testing.T) {
 		// Every close speaks now (closeWith, rpg-project#268).
 		"ended",
 	}, kinds, "beat 7: the story IS the chase, told in order")
+
+	// What happened, whoever saw it: alice's four steps and the goblin's ten.
+	all, err := enc.ReadRecord(&encounter.ReadRecordInput{})
+	require.NoError(t, err)
+	movers := map[string]int{}
+	for _, e := range all.Entries {
+		var beat map[string]any
+		require.NoError(t, json.Unmarshal(e.Payload, &beat))
+		if beat["beat"] == encounter.BeatMoved {
+			movers[beat["member"].(string)]++
+		}
+	}
+	require.Equal(t, map[string]int{string(alice): 4, string(goblin): 10}, movers, "beat 7: the record holds every step")
 }

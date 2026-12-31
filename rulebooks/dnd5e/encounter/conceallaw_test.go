@@ -614,11 +614,17 @@ func (s *ConcealLawSuite) TestAStepInsideAHiddenRoomStopsAtTheFrontier() {
 // crossing happens through an open door, the watcher perceives it open, so
 // the existing sweep has already handed them the door and the region — and
 // the mover's steps inside keep arriving on the watcher's story.
+//
+// A STEP IS TOLD TO WHO SEES IT LAND (rpg-project#2076), so both watchers
+// first walk into the annex, where their sight reaches the vault door: the
+// frontier is then the only thing between the loner and the steps inside.
 func (s *ConcealLawSuite) TestAWitnessedCrossingKeepsTheWatcherReceiving() {
 	enc := s.open(findsNothing{}, false)
 
 	err := encounter.ExportedFind(enc, buddy, veilConceal, vaultConceal)
 	s.Require().NoError(err)
+	s.walkInto(enc, seeker, cellAt(6, concealRow))
+	s.walkInto(enc, loner, cellAt(6, concealRow+2))
 	// Up to the door first (rpg-toolkit#1856), stopping one short of the
 	// seam so the crossing below is still a crossing.
 	_, err = enc.Step(&encounter.StepInput{Member: buddy, To: cellAt(7, concealRow)})
@@ -635,10 +641,22 @@ func (s *ConcealLawSuite) TestAWitnessedCrossingKeepsTheWatcherReceiving() {
 	inside := cellAt(9, concealRow)
 	_, err = enc.Step(&encounter.StepInput{Member: buddy, To: inside})
 	s.Require().NoError(err, "the open vault-door is crossable")
+	seen, _ := enc.SeesWithin(loner, buddy, 10000)
+	s.Require().True(seen, "control: the loner's sight reaches the mover inside")
 
 	s.Equal(1, s.movedBeatsAt(enc, seeker, inside), "the watcher keeps receiving the mover's steps inside")
 	s.Zero(s.movedBeatsAt(enc, loner, inside), "a non-perceiver's trail of them stops at the frontier")
 	s.Equal(1, s.movedBeatsAt(enc, loner, cellAt(8, concealRow)), "having carried every visible step before it")
+}
+
+// walkInto walks a member along the pathfinder's route to a cell.
+func (s *ConcealLawSuite) walkInto(enc *encounter.Encounter, member encounter.MemberID, to spatial.Position) {
+	route, err := enc.Route(encounter.RouteInput{Mover: member, Policy: encounter.MoveToward, Anchor: to, Budget: 80})
+	s.Require().NoError(err)
+	for _, cell := range route.Path {
+		_, err := enc.Step(&encounter.StepInput{Member: member, To: cell})
+		s.Require().NoError(err, "%s steps to %v", member, cell)
+	}
 }
 
 // TestClosingReConcealsForStrangersAndNeverForKnowers — ruled: state is
