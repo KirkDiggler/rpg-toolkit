@@ -59,7 +59,10 @@ Cunning Action option, is not built: a description cannot carry a check
 yet (the described check, rpg-project#2001). Encounter can already record
 one: `RecordActivationInput.Check` tells a `checked` beat to the audience
 the caller states (the checker alone, or the table), telling a watcher's
-verdict only to a checker who holds it live (rpg-project#2028). Nothing sends one yet:
+verdict only to a checker who holds it live (rpg-project#2028). A place the host says it has no say about (`encounter.PlaceVeil.Unsaid`, or a
+Sight with no `Veils`) still hides most from what an observer is shown, but
+`Encounter.SeesWithin` answers unknown where that place decides a rule
+(rpg-project#2050, encounter half; session's answer is the other half). Nothing sends one yet:
 resolution's outcome and session's mapping are rpg-project#2025 and #2029.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
