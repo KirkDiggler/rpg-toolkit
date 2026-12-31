@@ -101,6 +101,30 @@ func (s *OfferGivesSuite) TestAStatusGivenInCodeFromAHeldFeatureIsSeen() {
 	}
 }
 
+// At level 1 a status given in code is seen whatever it records: from the
+// class, from nothing, or from the race. Only a class row's own status
+// (the pair of its id and the class), a race's senses (and the race) and
+// the free reactions (recording nothing) are not the subclass's
+// (review 6577378076's disguises).
+func (s *OfferGivesSuite) TestAStatusGivenInCodeAtLevelOneIsSeenWhateverItRecords() {
+	dodging := refs.Statuses.Dodging().ID
+	for name, with := range map[string]map[string]any{
+		"from the class": {status.FromHole: status.OriginOfRef(classRef(classes.Cleric)).String()},
+		"from nothing":   nil,
+		"from the race": {status.FromHole: status.OriginOfRef(
+			&core.Ref{Module: refs.Module, Type: refs.TypeRaces, ID: core.ID(races.Human)}).String()},
+	} {
+		char := s.levelOne(classes.Cleric, classes.LightDomain)
+		data, err := char.ToData()
+		s.Require().NoError(err)
+		data.Statuses = append(data.Statuses, status.Data{ID: dodging, With: with})
+		given, err := LoadFromData(s.ctx, data, events.NewEventBus())
+		s.Require().NoError(err)
+		s.Contains(gainedParts(nil, given, 1), "status "+dodging,
+			"dodging given in code %s is a part the Light domain's offer must say", name)
+	}
+}
+
 // siblingBase is, for a class whose subclass is chosen at 1, the skills,
 // languages and spells every offered subclass's sheet holds: what the class
 // gives, whichever subclass is taken. Nil for a class chosen later (its
@@ -448,24 +472,38 @@ func statusIDs(c *Character) []string {
 	return out
 }
 
-// subclassStatusIDs are the statuses c holds that no class row, race or
-// free reaction gave: recorded from its subclass, or from a feature.
+// subclassStatusIDs are the statuses c holds that nothing but its subclass
+// gave at level 1. A held status is excused only by the pair of its id and
+// what it records: a class level-1 row's status recording the class (or
+// the feature the row names), a sense the race's traits list recording the
+// race ([raceSenses]), or a free reaction recording nothing
+// ([status.FreeReactions]). A status recording the class, the race or
+// nothing that is none of those is the subclass's, said or not.
 func subclassStatusIDs(c *Character) []string {
-	class := status.OriginOfRef(classRef(c.classID)).String()
+	excused := map[string]bool{}
+	pair := func(id string, with map[string]any) string {
+		from, _ := with[status.FromHole].(string)
+		return id + " " + from
+	}
+	for _, grant := range classes.GetGrantsForLevel(c.classID, 1) {
+		for _, giving := range grant.Statuses {
+			given := givenFrom(giving, classRef(c.classID))
+			excused[pair(given.ID, given.With)] = true
+		}
+	}
+	for _, sense := range raceSenses(c.raceID, c.subraceID) {
+		excused[pair(sense.ID, sense.With)] = true
+	}
+	for _, free := range status.FreeReactions() {
+		excused[pair(free.ID, nil)] = true
+	}
 	var out []string
 	for _, held := range c.Statuses() {
-		from, _ := held.With[status.FromHole].(string)
-		if from == "" || from == class || isRaceOrigin(from) {
-			continue
+		if !excused[pair(held.ID, held.With)] {
+			out = append(out, held.ID)
 		}
-		out = append(out, held.ID)
 	}
 	return out
-}
-
-// isRaceOrigin reports whether from records a race.
-func isRaceOrigin(from string) bool {
-	return len(from) > len("ref:dnd5e:races:") && from[:len("ref:dnd5e:races:")] == "ref:dnd5e:races:"
 }
 
 // featureRefs are the features c holds, by ref.

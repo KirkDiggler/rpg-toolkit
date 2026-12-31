@@ -654,6 +654,10 @@ func offerHeld(reqs *choices.Requirements, held heldNow) {
 // Bard pick)"). An option a held tool leaves with less to choose than it
 // asks is not offered, and a question left with fewer options than it
 // asks is not asked, as a tool question whose every tool is held is not.
+// What either removes is the ITEM as well as the proficiency: the pick is
+// both, so a held tool leaves the pack too. Whether 2014's "keep the item,
+// choose another proficiency" is wanted instead is Kirk's open question
+// (rpg-project#2077).
 // A question it changes is a copy, its options and their lists too, and
 // so is the list of questions.
 func offerToolEquipment(equipment []*choices.EquipmentRequirement, held heldNow) []*choices.EquipmentRequirement {
