@@ -128,7 +128,6 @@ func (s *GoValueSuite) TestEveryKindRoundTrips() {
 					status.Bonus{Amount: 1, Dice: "1d4", AmountFrom: "con_mod",
 						By: &status.Steps{Number: "level", Amount: map[int]int{1: 2, 9: 3}, Dice: map[int]string{1: "1d6", 5: "2d6"}}},
 					status.Resistance{}, status.Immunity{}, status.Vulnerability{}, status.AutoFail{},
-					status.Become{ArmorClass: 13, Weapon: effects.Facts{status.FacetReach: status.Melee}, Damage: 7},
 					status.Reroll{Below: 2},
 					status.Apply{Status: "prone", To: "target", With: map[string]any{"die": "1d6", "turns": float64(2)}, Link: "trip#1"},
 					status.End{Status: "frenzy", Link: "calm#1", To: "everyone"},

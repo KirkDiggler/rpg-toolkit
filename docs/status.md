@@ -111,10 +111,28 @@ subclass is answered with a `ChoiceSubclass` choice, and `Character.Advance`
 gives what the chosen subclass's rows (`classes.GetSubclassGrants`) give at
 that class level, records the subclass as each status's origin, and saves it as
 `Data.SubclassID` (`Character.Subclass`). Only subclasses with rows are offered.
-The Champion is the one with rows: a fighter takes level 3 as a Champion and
+The Champion has rows: a fighter takes level 3 as a Champion and
 holds `improved_critical` with `crit_from` 19
-(`TestAFighterTakesChampionAtLevelThree`). Every other subclass has no rows, so
-a level whose subclasses all lack them — rogue 3, wizard 2 — is refused.
+(`TestAFighterTakesChampionAtLevelThree`). So does the Berserker
+(rpg-project#2014): a barbarian takes level 3 as a Berserker and holds Frenzy
+(`TestABarbarianTakesLevelThreeAsABerserker`). Subclasses with no rows are not
+offered, so a level whose subclasses all lack them — rogue 3, wizard 2 — is
+refused.
+
+**Frenzy and `frenzied` (rpg-project#2014).** Frenzy is its own button beside
+Rage (`features/frenzy.go`), priced as Rage is, and its press is the rage and
+the frenzy together: its description gives `frenzied`, which is all data
+(`status/rulebook_martial.go`). As it is taken it applies `raging` with the
+rage bonus under its own link; at each of its holder's turn starts it grants
+one bonus melee attack; it ends when its link empties (the raging ended, for
+any of raging's reasons); and however it ends it gives one level of
+exhaustion, unlinked, so a second deepens. Proven here at the rulebook's own
+doors; the chain through resolution's doors (the link fill, the grant carried,
+the exhaustion told, rage damage and Reckless on the bonus attack) is
+rpg-project#2016's. A long rest taken frenzied with no exhaustion ends at 1,
+not the rules' 0: the rest's own hearing drains exhaustion before frenzied's
+level arrives (rpg-project#2048, pinned by
+`TestTheRestDrainsExhaustionInItsOwnHearingAndFrenziedWaitsForItsRage`).
 
 **A fighting style chosen at a level (rpg-project#1966).** A level whose
 requirement row asks for a fighting style is answered with a
@@ -734,6 +752,7 @@ See "Paused / on hold" below.
 
 ## Recently landed (last 30 days, highlights)
 
+- **A monk weapon takes the Martial Arts die when it is higher (rpg-project#2036, dnd5e half).** `status.Use` gains an at-least die (`DiceAtLeast`, stepped by `DiceAtLeastBy`), and `Use.DamageDice(own)` decides in one place the dice a weapon rolls under a Use, in two stages: a replacement `Dice` is the weapon's normal damage, then the at-least die is rolled instead when higher (by average; a tie keeps the normal damage), so a monk's Shillelagh club is held to the Martial Arts die. `UseOf` keeps the two side by side, folds two at-least dice to the higher, and keeps two different replacements a conflict. A missing number is `status.ErrNoNumber`. Martial Arts says it in one effect for the unarmed strike and every monk weapon. The higher die is the default; the rule's choice is the player's (rpg-project#2041). Nothing changes at levels 1–3. Resolution's `wieldedAttack` honours it at its next dnd5e bump; until then it ignores the new field, so nothing is replaced that should stay. At that bump, resolution's `wieldAll` refuses one attack (not the sheet) on `status.ErrNoNumber`.
 - **One judge of a category pick, and the creation review's smaller findings (rpg-project#2046).** The top-level category requirement (`choices.EquipmentCategoryRequirement`, `Requirements.EquipmentCategories`) is deleted: no content produced one, and a bundle option's `CategoryChoices` says the same thing. `choices.BundlePicksRefusal` judges a bundle's picks (the count, then each category choice through `CategoryPickRefusal`) for an answer as set and a bundle as saved, so a saved bundle reads "Club is not offered" instead of its ids. Expertise in a skill the character lacks reads "Expertise needs a skill you are proficient in: Intimidation is not one", still at finalize. A half-elf's open skill pick is held to the skill catalogue (`There is no skill called ""`). An empty answer nothing asks reads as unasked. Session's next dnd5e bump drops its loop over `EquipmentCategories` (`session/next_level.go`).
 - **The sheet says what its own worn gear imposes on a check (rpg-project#2043).** `Character.CheckImposed(checks.Check)` names the worn armour as a disadvantage source when its own `StealthDisadvantage` is set and the check is Stealth; `Monster.CheckImposed` answers nothing (a stat block's gear is inside its numbers). `Character.SkillChecks()` gives each skill its modifier, training and imposed sources, the provider answer for a skill row. Resolution joins it on the check door and the gate (`checkSheet` gains the method). Named, not built: armour worn without proficiency (it will answer on the same `checks.Check`); `skill` as a status when-word.
 - **Creation refuses a subrace of another race and an answer with nothing chosen (rpg-project#2038).** `SetRace` and creation refuse a subrace whose `ParentRace` is not the race ("Wood Elf is not a subrace of Dragonborn"). `choices.NothingChosen` refuses an answer that selects nothing, at creation and at a level ("Your race's choice of a language has nothing chosen"), so none is written into the level record. `races.Race.Name` names the nine subraces. The class-answer refusals through `SetClass` (an unknown equipment choice or option, the wrong number of bundle picks, a subclass choice not declared or answered twice) speak player words, and a category pick is judged in one place, `choices.CategoryPickRefusal`. Known: the race data has no Dark Elf entry under the Elf.
@@ -1151,8 +1170,10 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   heard (`Kind.HeardOnly`), and `Game.Check` refuses it on a question in
   those words. A `show` is an answer with `does` or `drawn` and a step with
   `what`, `screen` or `words`; one with both is refused at decode
-  (`Show.Check`). `become` has no reader anywhere and no status writes it
-  (its deletion is rpg-project#2045). `Game.ReadsLink(id)` answers from
+  (`Show.Check`). There is no `become`: a kind no sheet read and no status
+  wrote is deleted (rpg-project#2045), and a status written with it is an
+  unknown kind. A use case that sets a sheet (Wild Shape, Polymorph) brings
+  it back with its reader. `Game.ReadsLink(id)` answers from
   the text's holes whether a status reads `$link`. Resolution's courier files
   dos by `RoleOf` and keeps no list of kinds. It refuses a `what`-only `show`
   (`ErrStepNotHere`), because nothing in resolution draws a scene yet. Its

@@ -349,8 +349,8 @@ func (s *CheckGateTestSuite) TestAGateRefusedBeforeTheChargeSpendsNothing() {
 	s.off[heroID] = true
 	cast = s.watched()
 	out, err = s.use(hideAgainst(againstWatchers()), allyID, []int{15}, nil, cast...)
-	s.Require().ErrorIs(err, ErrBadAction, "a member who cannot be asked refuses the use")
-	s.Contains(err.Error(), "cannot be told")
+	s.Require().ErrorIs(err, ErrBadWorld, "a member the world cannot be asked about refuses the use")
+	s.Contains(err.Error(), "the world cannot tell whether")
 	s.Nil(out)
 	s.Equal(1, cast[0].Character.ActionEconomy.BonusActionsRemaining, "nothing is charged")
 }
@@ -663,5 +663,51 @@ func TestTheRunnerSwitchesOnTheArmAndTheWordAndRefusesTheRest(t *testing.T) {
 	_, err := watchersOf(nil, nil, "target", allyID, "example:features:hide")
 	if !errors.Is(err, ErrBadAction) || !strings.Contains(err.Error(), `"target", which this runner does not read`) {
 		t.Fatalf("an Of word the runner does not read is refused by name: %v", err)
+	}
+}
+
+// blindHost is a host whose sight cannot be asked: the world cannot say
+// who sees whom.
+type blindHost struct{}
+
+// Sight refuses every question.
+func (blindHost) Sight([]encounter.MemberID) (map[encounter.MemberID]int, error) {
+	return nil, errors.New("the host cannot say how far anyone sees")
+}
+
+// TestAWorldThatCannotSayWhoSeesRefusesBeforeTheCharge: the hero watches
+// the ally (off its side), and the host cannot say whether he sees her.
+// The Hide is refused as the world's (ErrBadWorld, naming the pair), not as
+// a bad definition, with the bonus action kept and nothing given. Catches:
+// an unknown sight read as unseen, which gives hidden with nobody to beat
+// (rpg-project#2050 makes this the refusal that carries the load).
+func (s *CheckGateTestSuite) TestAWorldThatCannotSayWhoSeesRefusesBeforeTheCharge() {
+	s.sight = blindHost{}
+	cast := s.watched()
+	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{20}, nil, cast...)
+	s.Require().ErrorIs(err, ErrBadWorld)
+	s.NotErrorIs(err, ErrBadAction, "the definition is fine")
+	s.Contains(err.Error(), "the world cannot tell whether")
+	s.Nil(out)
+	s.Equal(1, cast[0].Character.ActionEconomy.BonusActionsRemaining, "nothing is charged")
+}
+
+// TestBothActivationReadersOfAGivingAskItsParts: the old activation path
+// reads a giving twice, before the price ([activationMachine.givingFirst])
+// and at the giving ([activationMachine.statusGive]); each refuses a
+// tested giving by name before anything else. No ability the rulebook
+// hands out gives a tested status on this path (its givings are fixed
+// profiles), so the two readers are asked directly rather than through a
+// door (review of rpg-toolkit#3214). Catches: either reader dropping the
+// guard.
+func TestBothActivationReadersOfAGivingAskItsParts(t *testing.T) {
+	m := &activationMachine{ability: refs.Features.SecondWind(), member: heroID}
+	tested := combatActions.EffectProfile{Status: &combatActions.StatusGiving{ID: "hidden"},
+		Test: &combatActions.EffectTest{Check: &combatActions.CheckGate{Skill: skills.Stealth, Against: combatActions.CheckAgainst{DC: 10}}}}
+	if err := m.givingFirst(nil, tested); !errors.Is(err, ErrBadActivation) || !strings.Contains(err.Error(), string(combatActions.EffectPartTest)) {
+		t.Fatalf("before the price: %v", err)
+	}
+	if _, err := m.statusGive(context.Background(), tested); !errors.Is(err, ErrBadActivation) || !strings.Contains(err.Error(), string(combatActions.EffectPartTest)) {
+		t.Fatalf("at the giving: %v", err)
 	}
 }

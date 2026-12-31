@@ -15,8 +15,10 @@ import (
 // subclass with no rows returns nil: what a subclass brings comes only from
 // its rows, and one with none brings nothing advancement can apply.
 //
-// Four subclasses have rows today: the Champion's Improved Critical at
+// Five subclasses have rows today: the Champion's Improved Critical at
 // fighter level 3, given as the improved_critical status with crit_from 19;
+// the Berserker's Frenzy at barbarian level 3, a feature whose description
+// gives the frenzied status (rpg-project#2014);
 // the Light and Tempest domains' level 1 rows, each bringing the pool its
 // domain reaction spends ([GetPoolsForClassAndSubclass]), the domain
 // reactions' statuses being given at creation, not by these rows; and the
@@ -26,6 +28,10 @@ func GetSubclassGrants(sub Subclass) []Grant {
 	switch sub {
 	case Champion:
 		return getChampionGrants()
+	case Berserker:
+		// Frenzy takes no config: its charges are the rage charges and its
+		// bonus is read from the barbarian's level, as Rage's are.
+		return []Grant{{Level: 3, Features: []FeatureRef{{Ref: refs.Features.Frenzy().String()}}}}
 	case LightDomain:
 		return []Grant{{Level: 1, Pools: []PoolRef{domainReactionUses("warding_flare")}}}
 	case TempestDomain:

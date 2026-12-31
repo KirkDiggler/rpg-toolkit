@@ -118,7 +118,8 @@ type gateWatcher struct {
 // watches the user, each with the DC it sets; against a DC, nobody.
 // Preflight, before the door charges. Who watches is [watchersOf].
 //
-// Errors, all [ErrBadAction] or the reads' own: an arm that cannot be read
+// Errors, all [ErrBadAction] but the world's ([watchersOf]'s
+// [ErrBadWorld]) or the reads' own: an arm that cannot be read
 // (against nothing, or more than one) or that this runner does not read,
 // by name; a passive score other than Perception (not read yet); no world
 // lent; [watchersOf]'s; a watcher whose sheet, position, statuses or places
@@ -172,8 +173,10 @@ func (m *effectMachine) watchers(ctx context.Context, cast *Participants) (comba
 // sees user ([LiveWorld.SeesWithin]), in the cast's sorted order (R4).
 // Places are never watchers.
 //
-// Errors: [ErrBadAction], naming ref: a word this runner does not read, by
-// name; a participant whose side or whose sight of user cannot be told.
+// Errors: [ErrBadAction], naming ref, for a word this runner does not read,
+// by name; [ErrBadWorld], naming ref and the pair, for a participant whose
+// side or whose sight of user the world cannot tell (the definition is
+// fine; the world cannot answer).
 func watchersOf(cast *Participants, live LiveWorld, word combatActions.CheckOf, user, ref string) ([]string, error) {
 	switch word {
 	case combatActions.CheckOfWatchers:
@@ -188,14 +191,14 @@ func watchersOf(cast *Participants, live LiveWorld, word combatActions.CheckOf, 
 		}
 		allied, known := live.IsAllied(encounter.MemberID(id), of)
 		if !known {
-			return nil, fmt.Errorf("%w: %s: whether %q is on %q's side cannot be told", ErrBadAction, ref, id, user)
+			return nil, fmt.Errorf("%w: %s: the world cannot tell whether %q is on %q's side", ErrBadWorld, ref, id, user)
 		}
 		if allied {
 			continue
 		}
 		sees, known := live.SeesWithin(encounter.MemberID(id), of, math.MaxInt)
 		if !known {
-			return nil, fmt.Errorf("%w: %s: whether %q sees %q cannot be told", ErrBadAction, ref, id, user)
+			return nil, fmt.Errorf("%w: %s: the world cannot tell whether %q sees %q", ErrBadWorld, ref, id, user)
 		}
 		if sees {
 			out = append(out, id)

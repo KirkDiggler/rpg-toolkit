@@ -23,6 +23,7 @@ func statusRef(id core.ID) *core.Ref { return &core.Ref{Module: Module, Type: Ty
 
 var (
 	statusRaging                           = statusRef("raging")
+	statusFrenzied                         = statusRef("frenzied")
 	statusBrutalCritical                   = statusRef("brutal_critical")
 	statusRecklessAttack                   = statusRef("reckless_attack")
 	statusDangerSense                      = statusRef("danger_sense")
@@ -71,6 +72,10 @@ var (
 
 // Raging is the ref of the raging status: the barbarian's rage.
 func (n statusesNS) Raging() *core.Ref { return statusRaging }
+
+// Frenzied is the ref of the frenzied status: the Berserker's frenzy,
+// held with the rage it gave.
+func (n statusesNS) Frenzied() *core.Ref { return statusFrenzied }
 
 // BrutalCritical is the ref of the brutal_critical status: the barbarian's extra critical die.
 func (n statusesNS) BrutalCritical() *core.Ref { return statusBrutalCritical }

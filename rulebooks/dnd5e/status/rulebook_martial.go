@@ -5,6 +5,7 @@ package status
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
 )
 
 // The barbarian, monk, rogue and champion features, written as data: what
@@ -104,6 +105,47 @@ var martialRaging = Status{
 			Name: "shrugs it off", On: []effects.Subject{Damaged},
 			When: []effects.When{{FacetType: {Bludgeoning, Piercing, Slashing}}},
 			Do:   []Do{Resistance{}},
+		},
+	},
+}
+
+// martialFrenzied is the Berserker's frenzy (Path of the Berserker, level 3,
+// rpg-project#2014), given by Frenzy's use under its activation's link. It
+// is the rage and the frenzy together: as it is taken it gives its holder
+// raging with the rage bonus it was given, under its own link, so everything
+// that asks whether she rages (Rage's refusal, a "from raging" resource)
+// reads raging as it is. At each of its holder's turn starts it grants one
+// bonus melee attack: a status taken mid-turn first hears the next turn
+// start, which is the rule's "each of your turns after this one". It has no
+// ending of its own: it ends when its link empties, that is when the raging
+// it gave ends, for any of raging's reasons, and however it ends it gives
+// its holder one level of exhaustion, unlinked, so a second frenzy's deepens
+// the first's.
+//
+// Departures, named on rpg-project#2014: its holder departing the run ends
+// it, with its exhaustion (5e is silent; the rage would end too). A long
+// rest's own hearing drains exhaustion before frenzied's level arrives, so
+// a rest taken frenzied with no exhaustion ends at 1, not 0
+// (rpg-project#2048).
+var martialFrenzied = Status{
+	Name:   "frenzied",
+	Title:  "Frenzied",
+	Detail: "You can make one melee weapon attack as a bonus action on each of your turns. When your rage ends, you suffer one level of exhaustion.",
+	Again:  effects.Ignore,
+	Ends:   []effects.Ending{linkEmptied()},
+	Effects: []Effect{
+		{
+			Name: "rages", On: []effects.Subject{effects.Taken},
+			Do: []Do{Apply{Status: "raging", To: "holder", Link: "$" + LinkHole,
+				With: map[string]any{NumberDamageBonus: "$" + NumberDamageBonus}}},
+		},
+		{
+			Name: "strikes again", On: []effects.Subject{TurnStart},
+			Do: []Do{Grant{Capacity: map[capacity.Type]int{capacity.BonusMeleeAttack: 1}}},
+		},
+		{
+			Name: "spent", On: []effects.Subject{effects.Ends},
+			Do: []Do{Apply{Status: "exhaustion", To: "holder"}},
 		},
 	},
 }
@@ -259,34 +301,32 @@ var martialImprovedCritical = Status{
 	}},
 }
 
-// martialMartialArts is martial arts as the old code has it
-// (conditions/martial_arts.go): while its holder's weapon attack is
-// assembled, an unarmed strike may use Dexterity and deals the Martial Arts
-// die for the holder's monk level (1d4, 1d6 from 5th, 1d8 from 11th, 1d10
-// from 17th), and a monk weapon may use Dexterity and keeps its own die. A
-// holder with no monk level cannot fill the unarmed die, and is refused, as
-// the old assembly was; zero is never read as level one.
+// martialMartialArts is martial arts (2014): while its holder's weapon
+// attack is assembled, an unarmed strike or a monk weapon may use
+// Dexterity and rolls the Martial Arts die for the holder's monk level
+// (1d4, 1d6 from 5th, 1d8 from 11th, 1d10 from 17th) or its own damage die,
+// whichever is higher ([Use.DamageDice]; rpg-project#2036). One effect
+// says it for both, as the rule does. An unarmed strike's own die is 1d1,
+// so it always takes the Martial Arts die. A holder with no monk level
+// cannot fill the die, and is refused; zero is never read as level one.
 //
-// The bench's fixture (kinds_conditions_as_go_test.go) writes the same two
-// effects; this one adds the old name, title and detail.
+// THE HIGHER DIE IS THE DEFAULT, NOT THE RULE: the rule says the monk "can"
+// roll the die in place of the weapon's, so the choice is the player's.
+// Nothing asks for the smaller die today; rpg-project#2041's wield
+// preference is where that choice would be said. A monk weapon is the
+// weapon's own data ([weapons.IsMonkWeapon]), read into FacetMonkWeapon by
+// whoever asks.
 var martialMartialArts = Status{
 	Name:   "martial_arts",
 	Title:  "Martial Arts",
-	Detail: "Unarmed strikes and monk weapons can use Dexterity, and unarmed strikes deal your Martial Arts die.",
+	Detail: "Unarmed strikes and monk weapons can use Dexterity, and deal your Martial Arts die when it is higher than their own.",
 	Again:  effects.Ignore,
-	Effects: []Effect{
-		{
-			Name: "unarmed", On: []effects.Subject{Wield},
-			When: []effects.When{{FacetUnarmed: {Yes}}},
-			Do: []Do{Use{Ability: []effects.Value{Dex},
-				DiceBy: &Steps{Number: "monk_level", Dice: map[int]string{1: "1d4", 5: "1d6", 11: "1d8", 17: "1d10"}}}},
-		},
-		{
-			Name: "monk weapon", On: []effects.Subject{Wield},
-			When: []effects.When{{FacetMonkWeapon: {Yes}}},
-			Do:   []Do{Use{Ability: []effects.Value{Dex}}},
-		},
-	},
+	Effects: []Effect{{
+		Name: "unarmed strike or monk weapon", On: []effects.Subject{Wield},
+		When: []effects.When{{FacetUnarmed: {Yes}}, {FacetMonkWeapon: {Yes}}},
+		Do: []Do{Use{Ability: []effects.Value{Dex},
+			DiceAtLeastBy: &Steps{Number: "monk_level", Dice: map[int]string{1: "1d4", 5: "1d6", 11: "1d8", 17: "1d10"}}}},
+	}},
 }
 
 // martialSneakAttack is sneak attack as the old code has it
@@ -330,7 +370,7 @@ var martialSneakAttack = Status{
 }
 
 // martialStatuses is the barbarian, monk, rogue and champion features as the
-// rulebook's statuses: raging, brutal critical, reckless attack, danger
+// rulebook's statuses: raging, the Berserker's frenzied, brutal critical, reckless attack, danger
 // sense, unarmored defense, improved critical, martial arts and sneak
 // attack (the inventory's order, with danger sense, which the inventory
 // does not list, after reckless attack). Each is a fresh copy of its Go value's top level;
@@ -338,6 +378,7 @@ var martialSneakAttack = Status{
 func martialStatuses() []Status {
 	return []Status{
 		martialRaging,
+		martialFrenzied,
 		martialBrutalCritical,
 		martialRecklessAttack,
 		martialDangerSense,

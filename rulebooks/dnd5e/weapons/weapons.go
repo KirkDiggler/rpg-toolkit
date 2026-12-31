@@ -472,6 +472,8 @@ func GetMartialWeapons() []Weapon {
 func IsMonkWeapon(id WeaponID) bool {
 	switch id {
 	case Shortsword:
+		// A name, not a property: the rule itself names this one weapon
+		// ("shortswords and any simple melee weapons...").
 		return true
 	case UnarmedStrike:
 		return false

@@ -107,12 +107,12 @@ func (in *Input) validateOnlyItsPrice() error {
 	if !chargesSomething(in.Cost.Profile) {
 		return fmt.Errorf("%w: %s is only its price and its price charges nothing", ErrBadAction, m.ref)
 	}
-	if in.Cost.PayerID != m.actorID {
-		return fmt.Errorf("%w: %s is paid by the one who uses it: %q uses it, %q was named to pay",
-			ErrBadAction, m.ref, m.actorID, in.Cost.PayerID)
-	}
 	return nil
 }
+
+// describedUser is the gift's ref and its user, who pays for it
+// ([Input.validateDescribedPayer]).
+func (m *giftMachine) describedUser() (string, string) { return m.ref, m.actorID }
 
 // describedPrice is the price a gift is held to: its description's cost.
 func (m *giftMachine) describedPrice() (string, *combat.SpendProfile, bool) {

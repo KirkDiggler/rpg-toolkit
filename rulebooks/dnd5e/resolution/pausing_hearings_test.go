@@ -238,9 +238,10 @@ func (s *CastStatusTestSuite) TestAConcentrationSaveOnACastsDamagePausesAndResum
 	cleric := append(statusesOf(bless, courierClericID), status.Data{ID: "resistance"})
 	party := func(out *Output) []Participant {
 		p := s.party(bless)
-		p[2] = s.scenes.member(courierClericID, cleric...)
+		p[0] = caster(p[0]) // the hero casts Toll the Dead, in its turn
+		p[2] = caster(s.scenes.member(courierClericID, cleric...))
 		if out != nil {
-			p[2] = s.scenes.member(courierClericID, heldOr(out, courierClericID, cleric)...)
+			p[2] = caster(s.scenes.member(courierClericID, heldOr(out, courierClericID, cleric)...))
 			if hp := hitPointsOf(out, courierClericID); hp >= 0 {
 				p[2].Character.HitPoints = hp
 			}
