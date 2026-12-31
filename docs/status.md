@@ -220,8 +220,11 @@ slot or reaction; its menu row says it cannot be used. The commit that makes a
 feature work takes it off the list, and its words, press and row flip
 together. Subclasses with no rows are not offered; a level whose
 subclasses all lack them (druid 2, wizard 2) is taken without one and the
-sheet says the choice is not available yet; bard 3 would be too, but is
-refused first for its 2nd-level spell (this build has none). An offered subclass
+sheet says the choice is not available yet. Bard 3 asks Expertise (applied
+by the rule creation uses) and offers the College of Lore, whose Bonus
+Proficiencies and Cutting Words are marks, as are bard 2's Jack of All
+Trades and Song of Rest; the level is still refused for its 2nd-level spell
+(this build has none, rpg-project#1951). An offered subclass
 says what it gives and which parts do not play, before the pick
 (`SubclassRequirement.Gives`, derived from the same rows the level gives;
 `Character.SubclassGives` reads it for the held subclass, rpg-project#2081).
