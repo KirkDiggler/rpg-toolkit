@@ -20,6 +20,8 @@ import (
 const (
 	optionDash      = "dash"
 	optionDisengage = "disengage"
+	// optionHide is the Hide action as an option (Cunning Action's).
+	optionHide = "hide"
 )
 
 // hasSpeed is an owner that knows its speed in feet: the character sheet.
@@ -60,9 +62,9 @@ type dashAndDisengage struct {
 // refused (CodeInvalidArgument). Dash never banks 0 feet, and Disengage is
 // not listed without it. A description that does not validate is an error.
 // The refusal takes the WHOLE feature: the pair needs speed, but an option
-// that needs none (Cunning Action's Hide, once it can be described,
-// rpg-project#2001) must not be lost with it, so the feature that gains such
-// an option lists it apart from this pair.
+// that needs none (Cunning Action's Hide) is built apart from this pair.
+// Cunning Action still refuses every option when the pair refuses, Hide
+// with them, a departure its own doc names.
 func (d dashAndDisengage) options(owner core.Entity) ([]Option, error) {
 	speed := 0
 	if walker, ok := owner.(hasSpeed); ok {

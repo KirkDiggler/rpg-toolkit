@@ -215,7 +215,7 @@ func (s *CheckGateSuite) TestAnEffectRefusesAnUnknownFieldAtDecode() {
 
 // Door: CheckGate.Words. The gate reads in a player's words.
 func (s *CheckGateSuite) TestTheGateReadsInPlayerWords() {
-	s.Equal("Stealth against the passive Perception of everyone watching", s.watchers().Words())
+	s.Equal("Stealth against the passive Perception of everyone not on your side who can see you", s.watchers().Words())
 	s.Equal("Medicine against DC 10", s.medicine().Effect.Test.Check.Words())
 	s.Equal("Sleight of Hand against DC 15",
 		actions.CheckGate{Skill: skills.SleightOfHand, Against: actions.CheckAgainst{DC: 15}}.Words())

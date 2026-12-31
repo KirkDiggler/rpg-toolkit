@@ -31,6 +31,13 @@ import (
 // computes the observer set via perception.CanSeeAt and calls each
 // observer's Combatant.PassivePerception() — Hide only does the "beat the
 // highest" comparison, never the position/LOS work).
+//
+// That roll is the old Hide's, and no caller gathers the DC (it is 0,
+// rpg-project#2034). What a Hide gives is [HideGiving], which carries
+// Hide's one check ([HideCheck]) for a runner that reads it: resolution's
+// activation path refuses it before the price (v0.117.11 and later), so
+// this roll is not reached through resolution. It is deleted with
+// rpg-project#2032.
 type Hide struct {
 	*BaseCombatAbility
 }

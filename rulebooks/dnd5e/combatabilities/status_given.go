@@ -57,10 +57,10 @@ func (h *Help) StatusGiven() actions.EffectProfile {
 	return actions.EffectProfile{To: actions.EffectOther, Status: &actions.StatusGiving{ID: helpedStatus}}
 }
 
-// StatusGiven is the status the Hide action gives its user when the Stealth
-// check succeeds: hidden. A failed check gives nothing.
+// StatusGiven is what the Hide action gives: [HideGiving], hidden on its
+// user only through [HideCheck]. A failed check gives nothing.
 func (h *Hide) StatusGiven() actions.EffectProfile {
-	return selfStatus(hiddenStatus)
+	return HideGiving()
 }
 
 // selfStatus is the rulebook status id given to the ability's user.
