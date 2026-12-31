@@ -82,22 +82,21 @@ func (s *LevelRequirementsTestSuite) TestChoiceIDsNamesEveryKindOfRequirement() 
 	// the method and no single class level carries all eleven kinds. A kind
 	// this method forgets is a choice a level-up would never ask for.
 	reqs := &Requirements{
-		Skills:              &SkillRequirement{ID: "a-skills"},
-		AdditionalSkills:    []*SkillRequirement{{ID: "a-additional-skills"}},
-		Equipment:           []*EquipmentRequirement{{ID: "a-equipment"}},
-		EquipmentCategories: []*EquipmentCategoryRequirement{{ID: "a-equipment-categories"}},
-		Languages:           []*LanguageRequirement{{ID: "a-languages"}},
-		Tools:               &ToolRequirement{ID: "a-tools"},
-		FightingStyle:       &FightingStyleRequirement{ID: "a-fighting-style"},
-		Expertise:           &ExpertiseRequirement{ID: "a-expertise"},
-		Subclass:            &SubclassRequirement{ID: "a-subclass"},
-		Cantrips:            &CantripRequirement{ID: "a-cantrips"},
-		AdditionalCantrips:  []*CantripRequirement{{ID: "a-bonus-cantrip"}},
-		Spellbook:           &SpellbookRequirement{ID: "a-spellbook"},
+		Skills:             &SkillRequirement{ID: "a-skills"},
+		AdditionalSkills:   []*SkillRequirement{{ID: "a-additional-skills"}},
+		Equipment:          []*EquipmentRequirement{{ID: "a-equipment"}},
+		Languages:          []*LanguageRequirement{{ID: "a-languages"}},
+		Tools:              &ToolRequirement{ID: "a-tools"},
+		FightingStyle:      &FightingStyleRequirement{ID: "a-fighting-style"},
+		Expertise:          &ExpertiseRequirement{ID: "a-expertise"},
+		Subclass:           &SubclassRequirement{ID: "a-subclass"},
+		Cantrips:           &CantripRequirement{ID: "a-cantrips"},
+		AdditionalCantrips: []*CantripRequirement{{ID: "a-bonus-cantrip"}},
+		Spellbook:          &SpellbookRequirement{ID: "a-spellbook"},
 	}
 
 	s.ElementsMatch([]ChoiceID{
-		"a-skills", "a-additional-skills", "a-equipment", "a-equipment-categories",
+		"a-skills", "a-additional-skills", "a-equipment",
 		"a-languages", "a-tools", "a-fighting-style", "a-expertise", "a-subclass",
 		"a-cantrips", "a-bonus-cantrip", "a-spellbook",
 	}, reqs.ChoiceIDs())

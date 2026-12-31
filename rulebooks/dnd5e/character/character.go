@@ -366,12 +366,12 @@ func (c *Character) ProficiencyBonus() int {
 // [shared.NotProficient], [shared.Proficient] or [shared.Expert].
 //
 // A FACT ABOUT THE SHEET, AND ONLY THAT. It states the character's training
-// and applies no rule to it — what untrained COSTS at the table is a rules
-// question, and it is answered one layer up in
-// rulebooks/dnd5e/resolution where the check chain lives
-// (rpg-project#457 R2, ideas/shenanigans/front-room-goblin.md). A sheet that
-// decided its own disadvantage would be the rule spread across the sheet,
-// the check and the offer, which is exactly the build the ruling forbids.
+// and applies no rule to it. Rules stay in resolution, where the check
+// chain lives (rulebooks/dnd5e/resolution); the sheet answers only
+// questions about itself. What training means at the table (today: an
+// untrained check adds no bonus, and nothing more) is the check's to apply.
+// A sheet that decided a rule from its training would spread the rule
+// across the sheet, the check and the offer.
 //
 // THE ZERO VALUE IS THE ANSWER for a skill the character never took:
 // [shared.NotProficient] is what untrained means, so an absent entry needs
