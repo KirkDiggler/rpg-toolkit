@@ -379,6 +379,16 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		}
 	}
 
+	// 3b. THE PLACES THAT STAND FROM LAUNCH hold their statuses, given
+	// through the courier ([Manager.giveLaunchPlaces]) after the encounter
+	// stood them up at Setup and BEFORE the board is placed (rpg-project#2050):
+	// the one look and the formation pass read them, and a fight that forms
+	// at launch begins a turn whose start hears them. Standing in one from
+	// launch is no step in.
+	if err := m.giveLaunchPlaces(ctx, scope, in.Dungeon.Field.Places); err != nil {
+		return nil, fmt.Errorf("launch: %w", saveErrorAfterWrites(scope, "", err))
+	}
+
 	// 4. One placement, one look, one formation pass: every fight that forms
 	// holds everyone it should.
 	placed, err := scope.enc.Board(&encounter.BoardInput{Members: board})
@@ -390,13 +400,6 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		if !joined.Reserved {
 			members = append(members, projectMember(joined.Member))
 		}
-	}
-
-	// 4b. THE PLACES THAT STAND FROM LAUNCH hold their statuses, given
-	// through the courier once everyone is placed ([Manager.giveLaunchPlaces]);
-	// the encounter stood them up at Setup.
-	if err := m.giveLaunchPlaces(ctx, scope, in.Dungeon.Field.Places); err != nil {
-		return nil, fmt.Errorf("launch: %w", saveErrorAfterWrites(scope, "", err))
 	}
 
 	// 4c. WHAT THE FIRST RESTS' SHEETS REFUSED is told now the party stands

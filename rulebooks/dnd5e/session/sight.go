@@ -102,12 +102,16 @@ var _ encounter.Veils = sheetSeam{}
 // ([SessionData.Places]); whether they veil sight, and what in a member's
 // statuses counters which veil and how far, is the rules' answer.
 //
-// A PLACE THE SESSION HOLDS NO STATUSES FOR VEILS EVERYONE ENTIRELY: an area
-// the legacy path opened (it gives its place no status), or any verb run
-// while statuses are not live. That is the encounter's own answer for a host
-// with no say, kept so the legacy path sees exactly as before. A member read
-// from its conditions holds no status that counters a veil, and sees nothing
-// through one.
+// EVERY PLACE THE SESSION KNOWS, IT SPEAKS FOR (rpg-project#2050). A place it
+// holds statuses for is read over them; one that holds nothing veils
+// nothing. A place standing from launch is given its status before the
+// launch's one look ([Manager.giveLaunchPlaces]), so it is read like any
+// other. A place it cannot read is UNSAID ([encounter.PlaceVeil.Unsaid]): an area the legacy
+// path opened (it gives its place no status and authors no hold), or any
+// place while statuses are not live. The encounter reads an unsaid place as
+// veiling everyone for what an observer is shown, and as unknown for a rule.
+// A member read from its conditions holds no status that counters a veil,
+// and sees nothing through one.
 //
 // Errors: the game cannot be built; a member's sheet cannot be read
 // ([sheetSeam.sheetOf]'s refusals); a status the rules cannot load or read
@@ -122,7 +126,7 @@ func (s sheetSeam) Veils(members []encounter.MemberID, places []string) (map[str
 	for _, id := range places {
 		saved, ok := s.placeStatuses(id)
 		if game == nil || !ok {
-			out[id] = encounter.PlaceVeil{Veiled: true}
+			out[id] = encounter.PlaceVeil{Unsaid: true}
 			continue
 		}
 		loaded, loadErr := game.LoadHeld(saved)

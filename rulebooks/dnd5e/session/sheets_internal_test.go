@@ -418,6 +418,9 @@ type sneakingSet map[encounter.MemberID]bool
 
 func (s sneakingSet) Sneaking(member encounter.MemberID) bool { return s[member] }
 
+// Place: a sneaking set knows no authored place.
+func (sneakingSet) Place(string) (encounter.PlaceInput, bool) { return encounter.PlaceInput{}, false }
+
 // TestAPushRunsASneakerAtFullSpeed: sneaking halves the sneaker's own walking
 // (design R8), and a move imposed on it is not its walking (lead ruling on
 // rpg-toolkit#2079). So the composition's speed answer for sneaking alice is
@@ -432,4 +435,38 @@ func (s *SheetSeamSuite) TestAPushRunsASneakerAtFullSpeed() {
 	s.Equal(30, speeds["alice"], "a push runs her at her full speed")
 	s.Equal(s.data.NPCs[0].Speed.Walk, speeds["skel-1"], "and nobody else's answer changes")
 	s.Equal(15, s.sheetOf("alice").SpeedFeet, "the push budget did not clear the shared slot")
+}
+
+// TestVeilsSpeaksForEveryPlaceItKnows is the session half of
+// rpg-project#2050, one kind of place at a time: a place it cannot read (an
+// area the legacy path opened: no place status) is unsaid and names no feet;
+// a place it holds statuses for that holds nothing veils nothing; one that
+// holds natural darkness veils, and the skeleton sees 60 feet through it.
+// (A place standing from launch is given its status before the launch's one
+// look: launch_place_sight_test.go.) Mutant: the unreadable place answered
+// veiled (the old answer).
+func (s *SheetSeamSuite) TestVeilsSpeaksForEveryPlaceItKnows() {
+	game, err := status.RulebookGame().WithShapes(map[string]json.RawMessage{naturalDarkness: json.RawMessage(naturalDarknessShape)})
+	s.Require().NoError(err)
+	s.seam.facts = newSheetFactsMemo(func(context.Context, *SessionData) (*status.Game, error) { return game, nil })
+	s.data.Places = map[string][]status.Data{"swept": {}, "pit": {{ID: naturalDarkness}}}
+
+	veils, err := s.seam.Veils([]encounter.MemberID{"skel-1", "alice"}, []string{"cast-fog", "swept", "pit"})
+	s.Require().NoError(err)
+	s.Equal(encounter.PlaceVeil{Unsaid: true}, veils["cast-fog"], "a place it cannot read is unsaid")
+	s.False(veils["swept"].Veiled, "a place it knows that holds nothing veils nothing")
+	s.False(veils["swept"].Unsaid)
+	s.False(veils["pit"].Unsaid)
+	s.True(veils["pit"].Veiled, "natural darkness veils")
+	s.Equal(map[encounter.MemberID]int{"skel-1": 60}, veils["pit"].Feet, "the skeleton sees 60 feet through it")
+}
+
+// TestVeilsWithStatusesNotLiveIsUnsaid: a verb with no game reads no place:
+// every place is unsaid. Mutant: answered veiled.
+func (s *SheetSeamSuite) TestVeilsWithStatusesNotLiveIsUnsaid() {
+	s.seam.facts = newSheetFactsMemo(func(context.Context, *SessionData) (*status.Game, error) { return nil, nil })
+	s.data.Places = map[string][]status.Data{"swept": {}}
+	veils, err := s.seam.Veils([]encounter.MemberID{"alice"}, []string{"swept"})
+	s.Require().NoError(err)
+	s.Equal(encounter.PlaceVeil{Unsaid: true}, veils["swept"])
 }
