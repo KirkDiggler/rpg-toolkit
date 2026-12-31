@@ -25,7 +25,6 @@ var everyDo = []Do{
 		Dice: map[int]string{1: "1d6"}, Count: map[int]int{9: 1}}, AtLeast: new(0), DieFrom: "weapon_die", Count: 1,
 		Subtract: true, Type: Radiant, NoCrit: true},
 	Resistance{}, Immunity{}, Vulnerability{}, AutoFail{},
-	Become{ArmorClass: 13, Weapon: effects.Facts{FacetReach: Melee}, Damage: 4},
 	Reroll{Below: 2, Weapon: true},
 	Apply{Status: "prone", To: "target", With: map[string]any{"link": "$link"}, Link: "trip#1"},
 	End{Status: "blessed", Link: "bless#1", To: "everyone"},

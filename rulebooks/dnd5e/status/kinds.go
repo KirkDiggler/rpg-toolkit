@@ -148,15 +148,6 @@ type AutoFail struct {
 	Label string `json:"label,omitempty"`
 }
 
-// Become is an answer to [Sheet]: while the status is held, the holder's
-// armor class, weapon and damage are these, not its own. Its kind is
-// "become".
-type Become struct {
-	ArmorClass int           `json:"armor_class,omitempty"`
-	Weapon     effects.Facts `json:"weapon,omitempty"`
-	Damage     int           `json:"damage,omitempty"`
-}
-
 // Reroll is an answer to [Damage]: a damage die that shows Below or less is
 // rolled again, once, and the new face kept. The dice are the courier's to
 // roll. Its kind is "reroll".
@@ -740,7 +731,6 @@ func (Resistance) do()    {}
 func (Immunity) do()      {}
 func (Vulnerability) do() {}
 func (AutoFail) do()      {}
-func (Become) do()        {}
 func (Reroll) do()        {}
 func (Apply) do()         {}
 func (End) do()           {}
@@ -804,7 +794,6 @@ var kinds = []kind{
 	kindOf[Immunity]("immunity", RoleAnswer),
 	kindOf[Vulnerability]("vulnerability", RoleAnswer),
 	kindOf[AutoFail]("auto_fail", RoleAnswer),
-	kindOf[Become]("become", RoleAnswer),
 	kindOf[Reroll]("reroll", RoleAnswer),
 	kindOf[Apply]("apply", RoleStep),
 	kindOf[End]("end", RoleStep),

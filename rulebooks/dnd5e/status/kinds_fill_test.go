@@ -76,7 +76,6 @@ func (s *FillSuite) TestSayDo() {
 		{status.Reroll{Below: 2}, "rerolls damage dice of 2 or less"},
 		{status.AutoFail{}, "fails"},
 		{status.Stop{}, "stops it"},
-		{status.Become{ArmorClass: 13}, "armor class 13"},
 		{status.Apply{Status: "prone", To: "saver"}, "gives prone to saver"},
 		{status.End{Link: "bless#1", To: "everyone"}, "ends bless#1 on everyone"},
 		{status.AskSave{To: "target", Ability: status.Str, DC: 13}, "target saves with str against 13"},
