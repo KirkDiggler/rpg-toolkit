@@ -20,6 +20,8 @@ Issue [rpg-project#2061](https://github.com/KirkDiggler/rpg-project/issues/2061)
   - Each attack goes through `WieldAttacks` and a real strike at a wolf, compared on die, type, ability modifier, attack bonus and damage bonus.
   - Result: 7,554 rows, 0 mismatches, 55 refused alike, 910 carrying a status bonus.
 
+- From rpg-toolkit#3238's review: the short rest's order (hear, then recover) is pinned by `TestAMaximumLoweredUntilTheShortRestIsWholeBeforeHitDiceHeal`, the twin of the long rest's. A world status lowers the maximum by 5 until a short rest. A level-1 wizard at 1 HP spends one hit die that rolls 3 and ends at 6. The surviving mutant from #3238 (the short rest alone recovering first) now dies on it at 3. The #3238 run record's "changed no number" is corrected: it holds only for the rulebook's own statuses.
+
 ## Found
 
 - **On main, the same instrument fails.**
