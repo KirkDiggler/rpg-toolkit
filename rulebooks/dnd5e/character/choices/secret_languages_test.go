@@ -73,7 +73,7 @@ func (s *SecretLanguagesSuite) TestAPickWhoseOptionsListASecretLanguageStillRefu
 func (s *SecretLanguagesSuite) TestNoRequirementOffersASecretLanguage() {
 	var all []*Requirements
 	subclasses := map[classes.Subclass]classes.Class{}
-	for _, class := range classes.All {
+	for class := range classes.ClassData {
 		all = append(all, GetClassRequirements(class))
 		for level := 1; level <= 20; level++ {
 			reqs := GetClassRequirementsGainedAtLevel(class, level)
@@ -94,7 +94,7 @@ func (s *SecretLanguagesSuite) TestNoRequirementOffersASecretLanguage() {
 	for _, race := range races.AllIncludingSubraces {
 		all = append(all, GetRaceRequirements(race))
 	}
-	for _, bg := range backgrounds.All {
+	for bg := range backgrounds.BackgroundData {
 		all = append(all, GetBackgroundRequirements(bg))
 	}
 
