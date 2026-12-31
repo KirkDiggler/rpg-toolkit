@@ -34,9 +34,11 @@ const (
 	Undercommon Language = "undercommon"
 )
 
-// Secret languages known only to specific classes or groups
+// Secret languages known only to specific classes or groups. Only a grant
+// gives one (a class row); no language pick may choose it (see Pickable).
 const (
 	ThievesCant Language = "thieves-cant" // Secret rogue language of signs, symbols, and slang
+	Druidic     Language = "druidic"      // Secret druid language, known from the druid's level 1 row
 )
 
 // All contains all languages mapped by ID for O(1) lookup
@@ -58,6 +60,7 @@ var All = map[string]Language{
 	"sylvan":       Sylvan,
 	"undercommon":  Undercommon,
 	"thieves-cant": ThievesCant,
+	"druidic":      Druidic,
 }
 
 // StandardLanguages returns all standard languages
@@ -86,6 +89,19 @@ func ExoticLanguages() []Language {
 		Sylvan,
 		Undercommon,
 	}
+}
+
+// Pickable returns every language a language pick may choose: the standard
+// languages, then the exotic ones. A secret language (Thieves' Cant,
+// Druidic) is not among them: only a grant gives it, never a pick.
+func Pickable() []Language {
+	return append(StandardLanguages(), ExoticLanguages()...)
+}
+
+// IsPickable reports whether a language pick may choose lang: true for a
+// standard or exotic language, false for a secret one or an unknown id.
+func IsPickable(lang Language) bool {
+	return IsStandard(lang) || IsExotic(lang)
 }
 
 // GetByID returns a language by its ID
@@ -160,6 +176,8 @@ func Display(l Language) string {
 		return "Undercommon"
 	case ThievesCant:
 		return "Thieves' Cant"
+	case Druidic:
+		return "Druidic"
 	default:
 		return l
 	}

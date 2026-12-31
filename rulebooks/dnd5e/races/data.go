@@ -55,7 +55,7 @@ type Trait struct {
 type Choice struct {
 	Type        string   // "skill", "language", "tool", "ability"
 	Count       int      // Number to choose
-	Options     []string // Available options (empty means "any")
+	Options     []string // Available options; empty means "any" (for a language, any languages.Pickable, never a secret one)
 	Description string
 }
 
