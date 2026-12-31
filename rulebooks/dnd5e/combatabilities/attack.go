@@ -10,6 +10,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
@@ -62,6 +63,10 @@ func (a *Attack) Activate(ctx context.Context, owner core.Entity, input CombatAb
 	// Set attacks remaining: 1 base + ExtraAttacks from features
 	attackCount := 1 + input.ExtraAttacks
 	input.ActionEconomy.SetAttacks(attackCount)
+	// The record that the Attack action was taken this turn, as
+	// character.CostOfAttack banks it: what "when you take the Attack
+	// action" features read (Flurry of Blows).
+	input.ActionEconomy.BankCapacity(combat.CapacityAttackActionTaken, 1)
 
 	// Resolution pays one attack capacity for each shared attack definition it runs.
 

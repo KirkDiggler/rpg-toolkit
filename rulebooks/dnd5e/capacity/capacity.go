@@ -66,13 +66,21 @@ const (
 	BonusMeleeAttack Type = "bonus_melee_attack"
 
 	// AttackActionTaken is the record that the Attack action was taken this
-	// turn (rpg-project#2060): the Attack action's price banks one, nothing
-	// spends it, and the turn's end empties it with the rest of the bank. A
+	// turn (rpg-project#2060): the Attack action's price and the Attack
+	// ability bank one, no cost may spend it (a profile costing it does not
+	// validate), and the turn's end empties it with the rest of the bank. A
 	// rule keyed on "when you take the Attack action" reads it (Flurry of
 	// Blows; in time two-weapon fighting, the Martial Arts bonus attack,
 	// Polearm Master and War Priest). It is a record ([IsRecord]), not
 	// capacity to spend, and is not action-banked: a creature that cannot
 	// act still took the action it took.
+	//
+	// It is the wrong home for a fact that outlives its holder's own turn.
+	// Sneak Attack's once per turn counts every creature's turn, but the
+	// bank is replaced at the holder's turn start, so a record banked on one
+	// enemy's turn would refuse a legal Sneak Attack on the next enemy's.
+	// "Has not taken a turn in this fight" (rpg-project#2069) lasts the
+	// fight, and every turn's end empties the bank.
 	AttackActionTaken Type = "attack_action_taken"
 )
 
@@ -133,7 +141,8 @@ func IsActionBanked(t Type) bool {
 }
 
 // IsRecord reports whether t is a record of something done this turn
-// rather than capacity to spend: banked by a price, spent by nothing, read
+// rather than capacity to spend: banked by a price, never a cost (a spend
+// profile costing it does not validate), read
 // by a later price or check, emptied with the turn. A price's words do not
 // say it ([combat.GrantedWords]): it is not something the player is given.
 // The Attack action taken is the one record.
