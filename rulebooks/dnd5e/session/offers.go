@@ -486,71 +486,30 @@ func (m *Manager) compileOffersFor(
 	}
 	attacks := []compiledOffer{mainAttack}
 
-	// A GRANTED BONUS ATTACK IS A ROW OF ITS OWN, compiled the one way every
-	// granted attack capacity is: the capacity left is the evidence, the
-	// rulebook's own check says the sheet can make it, and the rulebook prices
-	// and assembles the definition ([grantedAttack]). G7 (rpg-project#2017):
-	// each capacity is still one `if` here; a rulebook table keyed by
-	// capacity would make the next one data. This seam only wires the
-	// inert cost and definition through the same Attack declaration path.
-	granted := func(a grantedAttack) error {
-		cost, err := a.cost(sheet)
-		if err != nil {
-			return fmt.Errorf("%w: %v", ErrBadCost, err)
-		}
-		definition, err := a.assemble(sheet, cost)
-		if err != nil {
-			return fmt.Errorf("member %q: %w: %v", member, ErrBadAttack, err)
-		}
+	// EVERY GRANTED ATTACK IS A ROW OF ITS OWN, one per row of the
+	// rulebook's capacity table ([character.Character.AttackCapacityRows]):
+	// the capacity left is the evidence, the rulebook's own check says the
+	// sheet can make it, and the rulebook prices and assembles it (the
+	// Martial Arts bonus strike, the off-hand attack, the bonus melee attack
+	// a held status banks). The next capacity is the table's, never another
+	// branch here. The rulebook revalidates the current sheet before each, so
+	// a changed weapon makes an old selector stale instead of executing
+	// against a declaration that is no longer true. This seam only wires the
+	// inert cost and definition through the one Attack declaration path.
+	capacityRows, err := sheet.AttackCapacityRows()
+	if err != nil {
+		return nil, fmt.Errorf("member %q: %w: %v", member, ErrBadAttack, err)
+	}
+	for _, row := range capacityRows {
 		offer, err := compileAttackOffer(&compileAttackOfferInput{
 			SessionID: sessionID, Member: member, Sheet: sheet,
-			Definition: definition, Price: grantedSwingPrice(price, definition), Candidates: candidates,
+			Definition: row.Definition, Price: grantedSwingPrice(price, row.Definition), Candidates: candidates,
 			Cast: cast, DependencyFailures: dependencyFailures, Game: game,
 		})
 		if err != nil {
-			return err
+			return nil, err
 		}
 		attacks = append(attacks, offer)
-		return nil
-	}
-
-	// Martial Arts' Unarmed Strike OR the two-weapon off-hand attack: the
-	// rulebook revalidates the current sheet before compiling either, and
-	// equipment is rechecked before an off-hand definition is projected, so
-	// changing either weapon makes an old selector stale instead of executing
-	// against a declaration that is no longer true.
-	if sheet.CapacityLeft(combat.CapacityMartialArtsBonusAttack) > 0 &&
-		character.CanMakeMartialArtsBonusAttack(sheet) {
-		if err := granted(grantedAttack{
-			cost: character.CostOfMartialArtsBonusAttack,
-			assemble: func(c *character.Character, cost *combat.SpendProfile) (combatActions.Definition, error) {
-				return character.AssembleMartialArtsBonusAttack(c, &character.AssembleMartialArtsBonusAttackInput{Cost: cost})
-			},
-		}); err != nil {
-			return nil, err
-		}
-	} else if sheet.CapacityLeft(combat.CapacityOffHandAttack) > 0 && character.CanMakeOffHandAttack(sheet) {
-		if err := granted(grantedAttack{
-			cost: character.CostOfOffHandAttack,
-			assemble: func(c *character.Character, cost *combat.SpendProfile) (combatActions.Definition, error) {
-				return character.AssembleOffHandAttack(c, &character.AssembleOffHandAttackInput{Cost: cost})
-			},
-		}); err != nil {
-			return nil, err
-		}
-	}
-	// THE BONUS MELEE ATTACK a held status banked (rpg-project#2017) is its
-	// own `if`, never a link of the chain above: a two-weapon fighter who
-	// also holds one sees both rows.
-	if sheet.CapacityLeft(combat.CapacityBonusMeleeAttack) > 0 && character.CanMakeBonusMeleeAttack(sheet) {
-		if err := granted(grantedAttack{
-			cost: character.CostOfBonusMeleeAttack,
-			assemble: func(c *character.Character, cost *combat.SpendProfile) (combatActions.Definition, error) {
-				return character.AssembleBonusMeleeAttack(c, &character.AssembleBonusMeleeAttackInput{Cost: cost})
-			},
-		}); err != nil {
-			return nil, err
-		}
 	}
 
 	offers := append(attacks, move, deathSave, endTurn)
@@ -1640,14 +1599,6 @@ func cannotSpeakOf(sheet *character.Character, game *status.Game) ([]string, err
 		return nil, err
 	}
 	return read.heldReads().cannotSpeak, nil
-}
-
-// grantedAttack is how the rulebook prices and assembles one granted attack
-// capacity's definition. Errors from either are the rulebook's refusal:
-// [ErrBadCost] for the price, [ErrBadAttack] for the definition.
-type grantedAttack struct {
-	cost     func(*character.Character) (*combat.SpendProfile, error)
-	assemble func(*character.Character, *combat.SpendProfile) (combatActions.Definition, error)
 }
 
 // grantedSwingPrice is a granted attack's price: the main swing's payer and
