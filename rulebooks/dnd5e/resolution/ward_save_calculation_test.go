@@ -41,7 +41,7 @@ func (s *CastStatusTestSuite) TestAStoppedCastsWardSaveCarriesItsCalculation() {
 	s.scenes.game = s.scenes.gameOf(wardingSite())
 	party := s.party(nil)
 	party[0] = s.scenes.member(heroID, status.Data{ID: "warding"})
-	party[2] = s.scenes.member(courierClericID, status.Data{ID: "marker"}, status.Data{ID: "resistance"})
+	party[2] = caster(s.scenes.member(courierClericID, status.Data{ID: "marker"}, status.Data{ID: "resistance"}))
 	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.TollTheDead, SpellSaveDC: castStatusDC, SpellAttackBonus: 5})
 	s.Require().NotNil(d)
 	machine, err := NewAction(&ActionInput{

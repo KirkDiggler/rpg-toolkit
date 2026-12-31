@@ -31,6 +31,14 @@ import (
 // computes the observer set via perception.CanSeeAt and calls each
 // observer's Combatant.PassivePerception() — Hide only does the "beat the
 // highest" comparison, never the position/LOS work).
+//
+// That roll is the old Hide's, and no caller gathers the DC (it is 0,
+// rpg-project#2034). What a Hide gives is [HideGiving], which carries
+// Hide's one check ([HideCheck]) for a runner that reads it: resolution's
+// activation path refuses it before the price (v0.117.11 and later), so
+// this roll is not reached through resolution. The Hide action is used from
+// its description ([Hide.Definition]), and this roll is deleted with
+// rpg-project#2032.
 type Hide struct {
 	*BaseCombatAbility
 }
@@ -48,6 +56,11 @@ type HideData struct {
 	ID  string    `json:"id"`
 }
 
+// hideWords is the Hide action's prose: what follows a pass. Whom the check
+// is against is the check's own words ([HideCheck], read from the
+// description's facts), never repeated here where it could disagree.
+const hideWords = "Make a Stealth check: if it succeeds, you are hidden."
+
 // NewHide creates a new Hide combat ability that uses a standard action.
 // This is the default Hide action available to all characters.
 func NewHide(id string) *Hide {
@@ -55,7 +68,7 @@ func NewHide(id string) *Hide {
 		BaseCombatAbility: NewBaseCombatAbility(BaseCombatAbilityConfig{
 			ID:          id,
 			Name:        "Hide",
-			Description: "Make a Stealth check to become hidden from creatures that can't see you.",
+			Description: hideWords,
 			ActionType:  coreCombat.ActionStandard,
 			Ref:         refs.CombatAbilities.Hide(),
 		}),
@@ -168,7 +181,7 @@ func (h *Hide) loadJSON(data json.RawMessage) error {
 	h.BaseCombatAbility = NewBaseCombatAbility(BaseCombatAbilityConfig{
 		ID:          hideData.ID,
 		Name:        "Hide",
-		Description: "Make a Stealth check to become hidden from creatures that can't see you.",
+		Description: hideWords,
 		ActionType:  coreCombat.ActionStandard,
 		Ref:         refs.CombatAbilities.Hide(),
 	})

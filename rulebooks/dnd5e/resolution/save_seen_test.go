@@ -145,7 +145,7 @@ func (s *SaveSeenTestSuite) baneOn(held ...status.Data) bool {
 	})
 	s.Require().NoError(err)
 	out := s.resolveSeen(machine, roller,
-		s.member(heroID, held...), s.member(allyID), s.member(courierClericID, status.Data{ID: "marker"}))
+		s.member(heroID, held...), s.member(allyID), caster(s.member(courierClericID, status.Data{ID: "marker"})))
 	cast, ok := out.Outcome.(CastOutcome)
 	s.Require().True(ok, "a cast outcome, not %T", out.Outcome)
 	s.Require().Len(cast.Targets, 1)

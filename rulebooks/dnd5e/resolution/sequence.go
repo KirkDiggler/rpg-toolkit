@@ -245,6 +245,10 @@ type sequenceMachine struct {
 	outcome SequenceOutcome
 }
 
+// actor is the action and its attacker, who pays for it
+// ([Input.validatePayer]).
+func (m *sequenceMachine) actor() (string, string) { return m.action.String(), m.attackerID }
+
 // Start preflights EVERY component before returning an executable step.
 //
 // Construction-only, [castMachine.Start]'s own contract and for its reason: a

@@ -486,9 +486,10 @@ func (s *ContestDamageTestSuite) TestDamageTakenAtZeroIsADeathSaveFailure() {
 }
 
 // A contest entered from the door: the price is charged before anything moves,
-// and the machine is never told there was one.
+// and the machine is never told there was one. The bard acts (a bare
+// contest names no actor; the cast that raises it does), so the bard pays.
 func (s *ContestDamageTestSuite) TestACastPricedAtTheDoorIsChargedAndStillResolves() {
-	out, err := s.resolve(s.saver(14), mock(psychic(), prone(), straightRoll), &Cost{
+	out, err := s.resolve(s.saver(14), actedBy{mock(psychic(), prone(), straightRoll), bardID}, &Cost{
 		PayerID: bardID,
 		Profile: &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1}},
 		Turn:    &Turn{Number: mockeryTurn, Speed: mockerySpeed},
@@ -506,7 +507,7 @@ func (s *ContestDamageTestSuite) TestACastPricedAtTheDoorIsChargedAndStillResolv
 // And the refusal that makes the charge mean something: an empty budget is
 // refused before the save is rolled or anything is delivered.
 func (s *ContestDamageTestSuite) TestACastWithNoActionLeftIsRefusedAndChargesNothing() {
-	out, err := s.resolve(s.saver(14), mock(psychic(), prone(), straightRoll), &Cost{
+	out, err := s.resolve(s.saver(14), actedBy{mock(psychic(), prone(), straightRoll), bardID}, &Cost{
 		PayerID: bardID,
 		Profile: &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1}},
 		Turn:    &Turn{Number: mockeryTurn, Speed: mockerySpeed},
@@ -536,15 +537,16 @@ func (s *ContestDamageTestSuite) TestAContestDeclaringNeitherHalfIsRefused() {
 // Malformed damage is refused during pure preflight, so a priced cast whose
 // content is broken charges nobody.
 func (s *ContestDamageTestSuite) TestMalformedDamageIsRefusedBeforeThePriceIsCharged() {
-	out, err := s.resolve(s.saver(14), mock(
+	out, err := s.resolve(s.saver(14), actedBy{mock(
 		[]damage.Damage{{Dice: "not-dice", Type: damage.Psychic}}, prone(), straightRoll,
-	), &Cost{
+	), bardID}, &Cost{
 		PayerID: bardID,
 		Profile: &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1}},
 		Turn:    &Turn{Number: mockeryTurn, Speed: mockerySpeed},
 	}, s.bard(1))
 
 	s.Require().ErrorIs(err, ErrBadAction)
+	s.Require().Contains(err.Error(), "not-dice", "refused for its damage, not its payer")
 	s.Require().Nil(out)
 }
 

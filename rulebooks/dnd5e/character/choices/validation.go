@@ -395,6 +395,7 @@ func (v *Validator) validateTools(req *ToolRequirement, submissions *Submissions
 
 	totalChosen := 0
 	chosenTools := make(map[shared.SelectionID]bool)
+	var inOrder []shared.SelectionID
 	found := false
 
 	for _, sub := range toolSubs {
@@ -403,6 +404,7 @@ func (v *Validator) validateTools(req *ToolRequirement, submissions *Submissions
 			totalChosen += len(sub.Values)
 			for _, toolID := range sub.Values {
 				chosenTools[toolID] = true
+				inOrder = append(inOrder, toolID)
 			}
 		}
 	}
@@ -436,7 +438,9 @@ func (v *Validator) validateTools(req *ToolRequirement, submissions *Submissions
 		for _, option := range req.Options {
 			allowed[option] = true
 		}
-		for toolID := range chosenTools {
+		// In the order chosen, so the refusal names the first one every
+		// time (rpg-project#2052).
+		for _, toolID := range inOrder {
 			if !allowed[toolID] {
 				return &ValidationError{
 					Category: shared.ChoiceToolProficiency,

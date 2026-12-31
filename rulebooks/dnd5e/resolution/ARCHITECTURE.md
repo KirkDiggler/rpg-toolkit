@@ -172,10 +172,12 @@ bookkeeping are never told.
 Each outcome that has its own list carries the rest instead:
 - a boundary moves the list onto `BoundaryOutcome.Given` (as it moves
   `Ended`);
-- a long rest and a short rest carry `Given` on their outputs.
+- a long rest, a short rest and a departure carry `Given` on their
+  outputs (a departure's: the exhaustion frenzied gives as the leaver's
+  rage ends), and each its sheets' refusals on `Refused`.
 
-Death saves, departure and a check are not covered yet: each becomes its own
-line when a use case lands.
+Death saves are not covered yet: they become their own line when a use
+case lands. A check tells its givings on `CheckOutput.Given` (below).
 
 **Every telling of a giving carries its own cause.** `ImposedEffect.From` and
 `ActivationEffect.From` are typed (`status.Origin`):
@@ -204,14 +206,20 @@ cause.
 **The law, and what it holds today.** A test-only witness
 (`told_once_law_test.go`, set by the package's `TestMain` through the nil
 hook `tellingWitness` at the returns of `resolveOn`, `longRestOn` and
-`restAnHour`) holds every call in the suite to the law:
+`restAnHour`, and the nil hook `checkWitness` at the returns of the check
+door and its resume) holds every call in the suite to the law:
 - every giving the courier recorded is told exactly once in what the call
   returns, and a telling of a giving the call does not owe is caught;
 - a paused call is told at most once, because a door's telling froze with
   the outcome and the resumed call tells it. What it leaves untold is owed
   under its frozen bytes; `Resume` shows the witness which pause a machine
   takes up (the nil hook `resumeWitness`), and the resumed call owes what it
-  made plus what its pause left, exactly once.
+  made plus what its pause left, exactly once. A resumed check owes what
+  the pause it took up left, by those bytes.
+
+The check door tells what a held status's step gave during the check
+(`CheckOutput.Given`, as a boundary's `Given`): told by the call that gave
+it, a pause included, because the frozen courier carries no givings.
 
 Not counted:
 - a cast's keepers, which are told as its concentration;
@@ -315,6 +323,12 @@ to a sheet.
   reseeds before its statuses hear it, so a grant on `turn_start` lasts the
   turn. The cost door's same-turn refresh keeps it. The next seed empties
   what was not spent.
+- The reseed reads the subject's round from `BoundaryInput.CombatTurns`. A
+  `TurnStarted` for a character holding an economy with no round there is
+  a host that did not seed the turn: refused `ErrBadBoundary` at the
+  boundary's Start, before anything is published or granted
+  (`TestATurnStartTheHostDidNotSeedIsRefused`). Run, the grant would bank
+  on the last turn's economy and the next cost door would lose it.
 - A sheet's refusal is told, never an error, on `Output.Refused` and on a
   rest's `Refused` (`RefusedStep`: the holder, the status, the step and the
   sheet's words). The turn, the giving or the hearing still happens. Sheets
@@ -478,17 +492,101 @@ a free description still runs with none (`TestAFreeDescriptionRunsWithNoCost`).
 Every session door that runs a described machine sends the description's cost,
 and this is what holds a host to it.
 
-An effect is paid by the one who uses it, as a gift and a cast are
-(`Input.validateEffectPayer`, `TestADescribedAbilityPaidByAnotherIsRefused`).
+Who pays is who acts. One check holds every machine that charges
+(`Input.validatePayer`, over the machines that answer `actingMachine`): a
+cast, a gift, an effect (and so a thing's activation and a reaction's
+effect), an activation, a strike (an opportunity attack's attacker is the one
+who reacts) and a sequence. Paid by another, each is refused in preflight as
+`ErrBadAction`, naming both (`TestTheOneWhoUsesADescriptionPaysForIt`,
+`TestTheOneWhoActsPaysForEveryMachineThatCharges`,
+`TestAMultiattackIsPaidByTheOneWhoMakesIt`,
+`TestADescribedAbilityPaidByAnotherIsRefused`). Every other machine is
+not priced at this door yet, and a cost sent with one is refused the same
+way. Each names what lifts it: a boundary, a save, a contest, a giving, an
+obeying and a place closing need an actor to name first; a resumed machine is
+paid at its resume from `Pause.Cost`; a movement step and standing up are one
+`actor()` away (no caller prices them today); a commanded creature (a Beast
+Master's companion, Commander's Strike's ally) acts for a payer who is not
+the actor, and Commander's Strike has two, which a `Cost`'s single `PayerID`
+cannot say yet. `ErrNoPayer` is
+unchanged: it refuses a payer (now the actor) the cast cannot charge.
 
 A scene that runs a priced description to test something else pays its price
 through one fixture, `paidHonestly` (`honest_cost_test.go`): its actor pays the
-description's own price, and its sheet is made able to pay and no more. A scene
-that tests the payment builds its cost by hand.
+description's own price. The fixture writes nothing into a sheet: what a scene
+pays with (the slot, the turn) is its casting fixture's (`caster`), so a scene
+missing it is refused with `ErrCannotPay`. A scene that tests the payment
+builds its cost by hand.
 
 Not built, named: a price that varies by choice (a cast at a higher slot, a
 smite's slot level) needs the reference to take the choice. No price varies
 today.
+
+## An effect that waits on a check
+
+A described effect may carry a test (`EffectProfile.Test`, rpg-project#2025).
+The effect machine asks the effect's parts (`EffectProfile.Parts`) when it is
+built and refuses, by name, a part it does not read. A part the rulebook adds
+later therefore fails closed, and so does a test whose kind it does not read.
+Every description reaches this runner through `NewAction`, including a thing's
+named ability (`features.DescribeFromRef`). A test is therefore never run
+without its check.
+
+The check is the rulebook's, thrown once on the courier's test road
+(`throwTest`):
+- the user's sheet gives the skill modifier, and what its worn gear imposes
+  (`CheckImposed`: plate's disadvantage on Stealth) joins the roll;
+- the die is named as the check door names it;
+- the user's statuses hear a check event, so Guidance answers it as it
+  answers any check.
+
+An offer nobody answers is passed over and told. Pausing there is
+rpg-project#2026. A pass lands the body (a status or a heal) and a fail lands
+nothing; the door has already charged. `ActivationOutcome.Check` (`CheckMade`)
+tells the check whole: the skill, the die, the total, the arithmetic, and the
+DC or one verdict per watcher.
+
+**Where watchers come from.** Against `passive: perception of watchers`, the
+watchers are every other participant not on the user's side
+(`LiveWorld.IsAllied`, watcher toward user: a neutral guard watches, an ally
+does not; rpg-project#2051) that sees the user (`LiveWorld.SeesWithin`), read
+from the world the call is lent. One resolver (`watchersOf`) turns the word
+into ids. Who watches is a rule, so it lives here; the encounter answers
+stance and sight and nothing more. A pair whose side or sight the world
+cannot tell refuses the use before the charge, as the world's (`ErrBadWorld`:
+the definition is fine), so an unknown sight is never read as unseen. Watchers are worked out
+in preflight, in the cast's sorted order.
+
+**The arm and the word are switched on, never guessed.** Preflight reads
+the gate's arm from the rulebook (`CheckAgainst.Arm`, rpg-project#2049) and
+switches on it: a DC, or passive scores. Any other arm, or a gate against
+nothing or both, is refused by name before the charge; a gate with no
+passive score is not, by that alone, a DC. Inside the passive arm,
+`watchersOf` is the one resolver from the `Of` word (the rulebook's closed
+list, `CheckOfs`) to ids, and it refuses a word it does not read by name.
+The rulebook's own validation refuses an unknown arm or word at the door
+first; these switches are what keep a runner that predates a new word from
+reading it as another. A place the host says nothing about is answered as
+veiling every observer, which a Hide reads as unseen (rpg-project#2050).
+
+Each watcher's DC is its sheet's passive Perception, which the sheet reads as
+its statuses leave it. That DC is shifted by what the places the user stands
+in do to that watcher's notice at its distance (`noticeDimmed`, the sneak's
+rule). One total is compared with every watcher. A watcher is beaten when the
+total meets its DC, and the check passes when every watcher is beaten; with
+nobody watching, it passes.
+
+**What worn gear imposes.** The sheet names it (`CheckImposed`,
+rpg-project#2043): plate on Stealth is disadvantage, the armour named. The
+plain check door joins it beside the situation's disadvantage, building the
+check from the route (a bare ability route has no skill), and its route pick
+ranks a route the gear hinders below one with an equal margin
+(`bestApproach`). The gate's road joins it before the throw. A watcher's
+dimmed notice shifts that watcher's DC, never the user's roll.
+
+**The old activation path reads only a status.** `activationReadsParts`
+refuses any other part of the effect an ability gives, by name, at preflight
+and at the giving, so a tested giving is never landed there unchecked.
 
 ## Extension rule
 

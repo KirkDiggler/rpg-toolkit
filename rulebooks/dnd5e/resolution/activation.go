@@ -228,6 +228,11 @@ type ActivationOutcome struct {
 	// root compiled them. Empty when the status has none, when nothing
 	// was given, and on the legacy path.
 	WhenGiven []WhenGivenDone
+
+	// Check is the check a gated effect made before it landed
+	// ([combatActions.EffectProfile.Test]), told whole; nil for an
+	// activation with no gate.
+	Check *CheckMade
 }
 
 func (ActivationOutcome) isOutcome() {}
@@ -486,6 +491,10 @@ type activationMachine struct {
 	// holders call the statuses they carry.
 	world *Participants
 }
+
+// actor is the ability and the member who uses it, who pays for it
+// ([Input.validatePayer]).
+func (m *activationMachine) actor() (string, string) { return m.ability.String(), m.member }
 
 // Start is pure preflight and runs before payment: it finds the actor and the
 // target in the cast and yields the step that does the work, without touching

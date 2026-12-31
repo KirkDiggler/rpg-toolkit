@@ -40,8 +40,8 @@ and `classes.GetGrantsGainedAtLevel` answers "what does level N add?" beside
 2: the fighter's row gives Action Surge; the monk's gives Flurry of Blows,
 Patient Defense and Step of the Wind with the ki pool they spend; the
 barbarian's gives Reckless Attack and Danger Sense (see below); the
-rogue's gives Cunning Action (Dash or Disengage as a bonus action, no
-pool, rpg-project#1987). A feature may describe options
+rogue's gives Cunning Action (Dash, Disengage or Hide as a bonus action, no
+pool, rpg-project#1987, #2027). A feature may describe options
 (`features.DescribesOptions`), a row per option under the one feature ref:
 Step of the Wind is used from its two options, Dash (a price that banks
 her speed in movement, rpg-project#1985) and Disengage. Two parts of the
@@ -55,8 +55,18 @@ movement". No current caller sends such a payment, but resolution must
 not re-pin to this rulebook without rpg-project#1986 in the same PR.
 Cunning Action's Dash shares the same base-speed gap: a rogue banks her
 base speed, not her speed after modifiers. Hide, the rule's third
-Cunning Action option, is not built: a description cannot carry a check
-yet (the described check, rpg-project#2001). Encounter can already record
+Cunning Action option, is "Cunning Action: Hide" (rpg-project#2027): a bonus
+action whose body is the Hide action's own giving,
+`combatabilities.HideGiving()`, hidden on the rogue only through
+`combatabilities.HideCheck()` (Stealth against the passive Perception of
+everyone not on her side who can see her). That check is defined once, and the
+Hide action's `StatusGiven` is the same giving. A player reads the check from
+the description's facts (`Describe` → `Facts.Test`, `EffectTest.Words`), never
+from words a feature writes. A rogue with no speed loses Hide with the Dash and
+Disengage pair, which refuses the whole feature. Session takes this rulebook
+only together with resolution v0.117.11 or later: an older resolution's effect
+machine reads no test and would give `hidden` unchecked, and its activation
+path would still give the base Hide at DC 0. Encounter can already record
 one: `RecordActivationInput.Check` tells a `checked` beat to the audience
 the caller states (the checker alone, or the table), telling a watcher's
 verdict only to a checker who holds it live (rpg-project#2028). A place the host says it has no say about (`encounter.PlaceVeil.Unsaid`, or a
@@ -69,10 +79,18 @@ board is placed, so the one look, the formation pass and a launch fight's
 first turn start read them. The session folds a `checked` beat into the
 checker's activation (`ActivateAct.Check`), as told. Nothing sends one yet:
 resolution's outcome and session's Hide row are rpg-project#2025 and #2029.
+A status-given result on the record can name what gave it
+(`encounter.ActivationResult.Origin`: the rules' origin kind and id, and the
+link of the ending that gave it) and how deep the held copy now runs
+(`Deepened`: resource, before, after); a status-ended result can carry words
+for why it ended (`Description`, allowed, not yet required). All are opaque
+to encounter and ride only their own beat (rpg-project#2057 and #2059,
+encounter half). Nothing sends them yet: resolution words endings and session
+copies the fields, each its own PR.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. The integration branch (rpg-toolkit#3211) pins
-rulebooks/dnd5e v0.337.22, resolution v0.117.14 and encounter v0.349.3. A
+rulebooks/dnd5e v0.337.26, resolution v0.117.16 and encounter v0.349.4. A
 party launched in sight of a hostile is in a fight at launch, and a launch
 place acts on that fight's first turn start. A status a held status's step
 gives that no door's outcome tells (`Output.Given`, `BoundaryOutcome.Given`,
@@ -95,7 +113,8 @@ compile in session (`grantedAttack`) until the rulebook's table of attack
 capacities (rpg-project#2058) replaces all three. A level 2 monk's bonus slot shows
 "Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
 Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
-Dash" and "Cunning Action: Disengage", with no pool spent. A player does not
+Dash" and "Cunning Action: Disengage", with no pool spent (the session's
+"Cunning Action: Hide" row is rpg-project#2029). A player does not
 have them yet: rpg-api and the web still pin an older session, and take this
 one in the integration sprint.
 Rung 1 cannot be walked — there is no level field on the wire and no level-up
@@ -125,10 +144,54 @@ subclass is answered with a `ChoiceSubclass` choice, and `Character.Advance`
 gives what the chosen subclass's rows (`classes.GetSubclassGrants`) give at
 that class level, records the subclass as each status's origin, and saves it as
 `Data.SubclassID` (`Character.Subclass`). Only subclasses with rows are offered.
-The Champion is the one with rows: a fighter takes level 3 as a Champion and
+The Champion has rows: a fighter takes level 3 as a Champion and
 holds `improved_critical` with `crit_from` 19
-(`TestAFighterTakesChampionAtLevelThree`). Every other subclass has no rows, so
-a level whose subclasses all lack them — rogue 3, wizard 2 — is refused.
+(`TestAFighterTakesChampionAtLevelThree`). So does the Berserker
+(rpg-project#2014): a barbarian takes level 3 as a Berserker and holds Frenzy
+(`TestABarbarianTakesLevelThreeAsABerserker`). So does the Way of the Open
+Hand (rpg-project#2056): a monk is asked for a Monastic Tradition at 3 and holds
+`open_hand_technique` (`TestAMonkTakesLevelThreeAsOpenHand`). That status is a
+mark, words with no effect, because what it does rides the hits of Flurry of
+Blows, and Flurry of Blows has no offer, no action, and no attack fact naming a
+flurry strike (rpg-project#2060). A ki save DC number and a "cannot take
+reactions" answer are missing too. Monk 3 also gives Deflect Missiles from the
+class row, words only until toolkit#1992. A status or feature that plays
+nothing says so in its words: "Not yet implemented." and then what it will do
+(Open Hand Technique, Flurry of Blows, Deflect Missiles, Blessing of the
+Trickster). `TestEveryMarkSaysWhetherItPlays` holds every effect-less status to
+that, unless a named reader plays it (`nimble_escape`), and
+`notInPlayFeatures` holds the features. Subclasses with no rows are not
+offered, so a level whose subclasses all lack them — rogue 3, wizard 2 — is
+refused.
+
+**Frenzy and `frenzied` (rpg-project#2014).** Frenzy is its own button beside
+Rage (`features/frenzy.go`), priced as Rage is, and its press is the rage and
+the frenzy together: its description gives `frenzied`, which is all data
+(`status/rulebook_martial.go`). As it is taken it applies `raging` with the
+rage bonus under its own link; at each of its holder's turn starts it grants
+one bonus melee attack; it ends when its link empties (the raging ended, for
+any of raging's reasons); and however it ends it gives one level of
+exhaustion, unlinked, so a second deepens. Proven here at the rulebook's own
+doors; the chain through resolution's doors (the link fill, the grant carried,
+the exhaustion told, rage damage and Reckless on the bonus attack) is
+rpg-project#2016's.
+
+**A long rest has two moments (rpg-project#2048).** `long_rest` is the rest
+passing ("during a long rest"): every rest ending is on it, and so is every
+count a rest clears (Sneak Attack's once-per).
+`long_rest_finished` is finishing it: exhaustion's drain and its `rested`
+ending are on it. So a level that a rest ending causes (frenzied's, when its
+rage ends) arrives before the finish takes one, and a long rest taken frenzied
+with no exhaustion ends at 0
+(`TestTheRestPassingEndsTheRageAndOnlyItsFinishTakesExhaustion`). Hearing the
+two in that order, with what the first caused carried between them, is
+resolution's `LongRest`: it hears the passing, then the finish, each with
+its consequences carried, and only then recovers the sheet, so hit points
+fill to the maximum the statuses left (`LongRestOrderTestSuite`). It
+leaves the fight before it hears anything, so a grant heard at the rest is
+refused and told rather than banked into an economy the rest clears. A
+resolution older than that pins a rulebook that drains no exhaustion on a
+long rest. A short rest is one moment, unchanged.
 
 **A fighting style chosen at a level (rpg-project#1966).** A level whose
 requirement row asks for a fighting style is answered with a
@@ -748,8 +811,10 @@ See "Paused / on hold" below.
 
 ## Recently landed (last 30 days, highlights)
 
+- **A monk weapon takes the Martial Arts die when it is higher (rpg-project#2036, dnd5e half).** `status.Use` gains an at-least die (`DiceAtLeast`, stepped by `DiceAtLeastBy`), and `Use.DamageDice(own)` decides in one place the dice a weapon rolls under a Use, in two stages: a replacement `Dice` is the weapon's normal damage, then the at-least die is rolled instead when higher (by average; a tie keeps the normal damage), so a monk's Shillelagh club is held to the Martial Arts die. `UseOf` keeps the two side by side, folds two at-least dice to the higher, and keeps two different replacements a conflict. A missing number is `status.ErrNoNumber`. Martial Arts says it in one effect for the unarmed strike and every monk weapon. The higher die is the default; the rule's choice is the player's (rpg-project#2041). Nothing changes at levels 1–3. Resolution's `wieldedAttack` honours it at its next dnd5e bump; until then it ignores the new field, so nothing is replaced that should stay. At that bump, resolution's `wieldAll` refuses one attack (not the sheet) on `status.ErrNoNumber`.
 - **One judge of a category pick, and the creation review's smaller findings (rpg-project#2046).** The top-level category requirement (`choices.EquipmentCategoryRequirement`, `Requirements.EquipmentCategories`) is deleted: no content produced one, and a bundle option's `CategoryChoices` says the same thing. `choices.BundlePicksRefusal` judges a bundle's picks (the count, then each category choice through `CategoryPickRefusal`) for an answer as set and a bundle as saved, so a saved bundle reads "Club is not offered" instead of its ids. Expertise in a skill the character lacks reads "Expertise needs a skill you are proficient in: Intimidation is not one", still at finalize. A half-elf's open skill pick is held to the skill catalogue (`There is no skill called ""`). An empty answer nothing asks reads as unasked. Session's next dnd5e bump drops its loop over `EquipmentCategories` (`session/next_level.go`).
-- **The sheet says what its own worn gear imposes on a check (rpg-project#2043).** `Character.CheckImposed(checks.Check)` names the worn armour as a disadvantage source when its own `StealthDisadvantage` is set and the check is Stealth; `Monster.CheckImposed` answers nothing (a stat block's gear is inside its numbers). `Character.SkillChecks()` gives each skill its modifier, training and imposed sources, the provider answer for a skill row. Resolution's half is one append on the check door and the gate (`checkSheet` gains the method); until it lands, plate still rolls Stealth plainly. Named, not built: armour worn without proficiency (it will answer on the same `checks.Check`); `skill` as a status when-word.
+- **A saved equipment record is judged whole (rpg-project#2052).** `choices.BundleRecordRefusal` is the one judge of a bundle's record, answered or saved: the option's items exactly, in order, then its picks (through `BundlePicksRefusal`). A record short of its kit, with an item swapped, or with ids after a kit that takes no picks is refused as "Chain mail is Chain Mail, and this choice holds Chain Mail, Plate Armor, Plate Armor"; picks sent with such a kit as it is answered are refused the same way, not dropped. `compileInventory` judges each record itself and returns the refusal, so no saved record panics `ToCharacter` (the unknown option, the short record and the unknown id panics are gone; the panics left are on rules data). A tool refusal names the first pick given, as a skill refusal does. A recorded answer must be asked by its OWN source (`choices.NotAskedBySource`, replacing the cross-source `Unasked` at creation). The class asks its level-1 ids, the subclass the ids it adds, the race and subrace their ids together, and the background its own. So a class record saved under the background, or a background's under the class, is refused as "Your background does not ask you to choose equipment: Chain Mail" at both doors. `compileInventory` returns that refusal rather than dropping the record. Before this, the items vanished and a Knowledge cleric's domain skills lost their expertise. Not walked: a record whose category contradicts its requirement in other ways, and the level record (`Data.Levels`), which is not re-judged on load. `refs.Rules.Untrained` is deleted. Four loops pick a refusal's words in map order outside creation: `feature_options.go`, `status_view.go`, `load.go` and `equip_price.go`. None needs an issue, because none can be reached with two bad things in one request.
+- **The sheet says what its own worn gear imposes on a check (rpg-project#2043).** `Character.CheckImposed(checks.Check)` names the worn armour as a disadvantage source when its own `StealthDisadvantage` is set and the check is Stealth; `Monster.CheckImposed` answers nothing (a stat block's gear is inside its numbers). `Character.SkillChecks()` gives each skill its modifier, training and imposed sources, the provider answer for a skill row. Resolution joins it on the check door and the gate (`checkSheet` gains the method). Named, not built: armour worn without proficiency (it will answer on the same `checks.Check`); `skill` as a status when-word.
 - **Creation refuses a subrace of another race and an answer with nothing chosen (rpg-project#2038).** `SetRace` and creation refuse a subrace whose `ParentRace` is not the race ("Wood Elf is not a subrace of Dragonborn"). `choices.NothingChosen` refuses an answer that selects nothing, at creation and at a level ("Your race's choice of a language has nothing chosen"), so none is written into the level record. `races.Race.Name` names the nine subraces. The class-answer refusals through `SetClass` (an unknown equipment choice or option, the wrong number of bundle picks, a subclass choice not declared or answered twice) speak player words, and a category pick is judged in one place, `choices.CategoryPickRefusal`. Known: the race data has no Dark Elf entry under the Elf.
 - **A versatile weapon with the other hand empty rolls its versatile die by default (rpg-project#2023).** The attack assembly decides the grip from the character package's one reading of the other hand (`character.otherHand`): a versatile weapon beside an empty hand (no weapon, no shield, nothing held) is wielded in two hands, so a longsword rolls 1d10; anything there keeps it in one hand at 1d8. This is the default, not the rule: the rules give the grip to the wielder, and the default costs a Dueling fighter with a versatile weapon and no shield their +2 (1d8 + 2 became 1d10). The wielder's choice is rpg-project#2041, not built. `AssembleAttackInput.TwoHanded`, a flag no caller set, is gone. The sheet's main-hand damage reads the pools the attack rolls, so the two cannot disagree. Great Weapon Fighting (hands: two) applies to a versatile weapon in two hands. Resolution's `statusOtherHand` still reads the other slot itself (on rpg-project#2041). Integration sprint, at the re-pin of this module: resolution fails 3 tests (the Shillelagh precondition; `other_hand: empty` left out under a two-handed grip; a longsword's d8 now 10) and session 20 (seven healing scenes whose setup blow is a longsword; the attack story; the conceal fight; the warhammer facts; nine react-window tests; one offer-window test). Gap: rpg-project#2036 (a monk weapon never takes the higher Martial Arts die).
 - **The last refusals that showed an id speak player words (rpg-project#2022).** An item picked inside an equipment bundle that the bundle does not offer now reads "Club is not offered" (or `There is no equipment called "x"`) through `choices.EquipmentNotOffered`, the same sentence as every other refused answer. An answer given more than once reads "Fire Bolt is chosen more than once" (`choices.chosenTwice`), for a cantrip or a spell repeated in one choice and for a bonus cantrip that repeats another choice's.
@@ -1123,14 +1188,62 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   does not read, and inside the gate `CheckAgainst.Arm` names its one arm
   and `CheckOfs` the closed list of `Of` words, so a runner switches on both
   with a refusing default (rpg-project#2049). A passive score is a DC: meeting
-  it beats it. But resolution's effect machine does not ask yet, and would
-  land a tested effect unchecked. So
-  `features.TestNoDescriptionTheRulebookHandsOutWaitsOnATestYet` refuses a
-  test on every option, described definition and status given, until
-  rpg-project#2025 (rpg-project#2027 deletes it). Not built: an opposed check,
-  the save arm, the facts `skill` and `proficient` on a check event (heavy
-  armour's Stealth disadvantage needs `skill`), and a status step that asks a
-  check.
+  it beats it. Resolution's effect machine asks the parts and refuses a part it
+  does not read, and runs the check (rpg-project#2025, from the resolution
+  pin of rulebooks/dnd5e v0.337.19): it switches on the gate's arm and its
+  `Of` word, each refusing by name what it does not read; one throw on the courier's test road,
+  against a DC or against the passive Perception of everyone not on the
+  user's side who sees it (a neutral guard included; rpg-project#2051), worked
+  out from the lent world. A fail lands nothing and the price
+  is still spent. The rulebook hands out one check, Hide's
+  (`combatabilities.HideCheck`), on the Hide action's giving and Cunning
+  Action's Hide option; `features.TestEveryTestTheRulebookHandsOutIsHidesCheck`
+  fails if any other description carries a test, or another copy of the check
+  (rpg-project#2027). The rulebook cannot ask what resolution reads (it would
+  import the module that imports it): a resolution test that sweeps the
+  rulebook's descriptions through its own preflight is the guard from the side
+  that knows, not built.
+  Not built: an opposed check, the save arm, the facts `skill` and
+  `proficient` on a check event, and a status step that asks a check.
+  What the user's worn gear imposes (`CheckImposed`: plate on Stealth) joins
+  the disadvantage at the check door and on the gate's road, and the check
+  door's route pick ranks a route the gear hinders below an equal one.
+  Waiting: seen plainly, no roll gets past a watcher (rpg-project#2051
+  item 2, on rpg-project#2050); `EffectTest` names no arm until its second
+  kind, and `CheckGate` and `PassiveScore` have no field guard
+  (rpg-project#2026).
+  **The base Hide is refused on the activation path, not rolled at DC 0.**
+  The Hide action's giving carries Hide's check (rpg-project#2027), and from
+  resolution v0.117.11 the activation path refuses a giving with a test before
+  its price. So a session at that resolution refuses the base Hide by name
+  rather than rolling it against DC 0 (rpg-project#2034, from
+  `ActivationInput.ObserverPassivePerceptions`, which no session code sets).
+  A session on an older resolution still rolls it at DC 0.
+  **The base Hide describes itself (rpg-project#2033).** A base combat action
+  may answer `actions.Described` (`Definition(owner)`), the one question a
+  described feature answers too (`features.Described` embeds it), and
+  `Character.AbilityDefinition` asks the features first, then the combat
+  abilities. Hide is the first: one action, giving `HideGiving()`, the same
+  body as "Cunning Action: Hide" at a bonus action. Its prose says only what
+  follows a pass; whom the check is against is the check's own words, so the
+  two cannot disagree. Every sheet lists the rows
+  it listed, and Hide is the one more that is described. Resolution's effect
+  machine runs that description's check. A session takes the described branch
+  wherever the sheet describes a row's ability (rpg-project#2030 proves it for
+  Hide). The old `Hide.Activate` remains until #2032. The other base actions
+  are undescribed. Dodge and Disengage join through `describedAs`, the one
+  builder, with only their `Definition` method. Dash does not yet: it is a
+  price with no body, and `describedAs` always sets an Effect, so the builder
+  must widen to describe a body-less action before Dash can join.
+- **An ending has words for why it ended (rpg-project#2059, rulebook
+  half).** `status.Game.EndedWords` answers them: a status's own line for the
+  reason where the rulebook has one (Frenzied ending with its rage: "the rage
+  it came with ended"), else the reason's line. Every rulebook reason and
+  every reason the leaf reports has a line, and a sweep fails on a new reason
+  without one. A status a giving ended is worded from the given status's
+  title. The words read after "<Title> ended: " for holder and observer
+  alike. Nothing reads them yet: resolution copies them onto its endings
+  next, and the record carries them since rpg-toolkit#3232.
 - **The rulebook says who handles each status do, and whether a status
   reads its link; resolution asks it.** `status.RoleOf(d)` answers
   `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or
@@ -1140,8 +1253,10 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   heard (`Kind.HeardOnly`), and `Game.Check` refuses it on a question in
   those words. A `show` is an answer with `does` or `drawn` and a step with
   `what`, `screen` or `words`; one with both is refused at decode
-  (`Show.Check`). `become` has no reader anywhere and no status writes it
-  (its deletion is rpg-project#2045). `Game.ReadsLink(id)` answers from
+  (`Show.Check`). There is no `become`: a kind no sheet read and no status
+  wrote is deleted (rpg-project#2045), and a status written with it is an
+  unknown kind. A use case that sets a sheet (Wild Shape, Polymorph) brings
+  it back with its reader. `Game.ReadsLink(id)` answers from
   the text's holes whether a status reads `$link`. Resolution's courier files
   dos by `RoleOf` and keeps no list of kinds. It refuses a `what`-only `show`
   (`ErrStepNotHere`), because nothing in resolution draws a scene yet. Its
@@ -1169,17 +1284,21 @@ a host holds that grants; the session offers what it banks as an Attack row
 by the capacity's CanMake/CostOf/Assemble, its own branch beside the
 off-hand / Martial Arts one (rpg-project#2017). The
   three bonus-action attack capacities (off-hand, Martial Arts, bonus melee) are
-  three keys, each spent on its own assembly; a table keyed by capacity (price,
-  static check, assembly) is rpg-project#2017 G7, and Polearm Master's bonus
-  attack with the weapon's other end (its own d4 assembly) would be a fourth
-  key, the evidence for that table. The legacy v1alpha1
+  three keys, each spent on its own assembly. They are the three entries of one
+  table (`attackCapacities`, rpg-project#2058): each entry is its capacity's
+  static check, price and assembly, and `Character.AttackCapacityRows` answers
+  every row the character can make now, in table order, so a host names no
+  capacity. A capacity is one entry. The flurry strike has no entry (Flurry of
+  Blows has no trio). A capacity with a choice inside it (Polearm Master's other
+  end), and a reaction-timed one, are written down, not built. Session still
+  names the capacities one `if` at a time until its next pin. The legacy v1alpha1
   `ActionEconomy` proto has no field for the new capacity (#2012 G2).
 
 - **Exhaustion applies levels 1, 3 and 5 only** (`status/rulebook_exhaustion.go`,
   the 2014 rule). One status carries its level (1–6) in its own pool, with
   `Again: deepen`: a second giving through the leaf (`Held.Take`) raises the
-  held level by one up to 6, and `RefusesGiving` does not refuse it. A long rest
-  takes one off and ends it at level 1. Level 1 gives disadvantage on ability
+  held level by one up to 6, and `RefusesGiving` does not refuse it. Finishing a
+  long rest (`long_rest_finished`) takes one off and ends it at level 1. Level 1 gives disadvantage on ability
   checks, level 3 disadvantage on attack rolls and saving throws, and level 5
   "cannot move". Not applied, because nothing in the vocabulary can say them
   yet: level 2's speed halved (no status answers `Speed`, and a turn seeds base

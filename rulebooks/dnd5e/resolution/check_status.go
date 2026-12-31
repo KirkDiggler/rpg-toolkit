@@ -37,6 +37,9 @@ import (
 // [courier.throwTest]'s; a status that cannot be written back.
 func makeStatusCheck(ctx context.Context, in *CheckInput, checker *checker, surf *surface) (*CheckOutput, error) {
 	out, err := statusCheck(ctx, in, checker)
+	if err == nil {
+		witnessCheck(checker.cast.courier, nil, out)
+	}
 	if tearErr := surf.teardown(ctx); tearErr != nil {
 		return nil, errors.Join(err, fmt.Errorf("resolution: teardown: %w", tearErr))
 	}
@@ -87,10 +90,11 @@ func (f *frozenCheckStatus) door(cast *Participants, roller dice.Roller, chooser
 // chooser answers, pauses it ([CheckOutput.Posed], [PauseStatusOffer]).
 func statusCheck(ctx context.Context, in *CheckInput, checker *checker) (*CheckOutput, error) {
 	cast, id := checker.cast, checker.one.ID()
-	applied, modifier, skill, err := bestApproach(checker.sheet, in.Approaches)
+	applied, modifier, check, err := bestApproach(checker.sheet, in.Approaches)
 	if err != nil {
 		return nil, err
 	}
+	skill := check.Skill
 	var dimmed *CheckDimmed
 	read, isDimmed, err := noticeDimmed(cast.courier, id, in, skill)
 	if err != nil {
@@ -115,6 +119,7 @@ func statusCheck(ctx context.Context, in *CheckInput, checker *checker) (*CheckO
 	if dimmed != nil && dimmed.Disadvantage {
 		door.Imposed = append(door.Imposed, dimmed.Source)
 	}
+	door.Imposed = append(door.Imposed, checker.sheet.CheckImposed(check)...)
 	f.Open = newOpenTest(door)
 	c := cast.courier
 	if err := c.carryTest(ctx, door, f.Open, nil); err != nil {
@@ -149,6 +154,7 @@ func statusCheckDone(cast *Participants, f *frozenCheckStatus) (*CheckOutput, er
 	}
 	out.PlacesEnded = cast.courier.placesEnded()
 	out.ReachDropped = cast.courier.reachDrops()
+	out.Given = cast.courier.untoldGivings()
 	return out, nil
 }
 
@@ -191,6 +197,7 @@ func statusCheckPose(cast *Participants, f *frozenCheckStatus, err error) (*Chec
 	}
 	out.PlacesEnded = cast.courier.placesEnded()
 	out.ReachDropped = cast.courier.reachDrops()
+	out.Given = cast.courier.untoldGivings()
 	return out, nil
 }
 
@@ -243,6 +250,9 @@ func resumeStatusCheck(
 		}
 		return statusCheckDone(cast, f)
 	}()
+	if err == nil {
+		witnessCheck(cast.courier, in.Pause.Frozen, out)
+	}
 	if tearErr := surf.teardown(ctx); tearErr != nil {
 		return nil, errors.Join(err, fmt.Errorf("resolution: teardown: %w", tearErr))
 	}

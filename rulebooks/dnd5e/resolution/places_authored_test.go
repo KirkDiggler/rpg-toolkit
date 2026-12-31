@@ -530,7 +530,8 @@ func (s *PlacesTestSuite) TestAConcentratingHeroBurnedByThePitIsToldOnTheAct() {
 	}{
 		{"stepping in", outside, func(r dice.Roller) Machine { return s.step(outside, onTheEdge, r, nil) }},
 		{"her turn's start", floorCentre, func(r dice.Roller) Machine {
-			m, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)}, Roller: r})
+			m, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)},
+				CombatTurns: map[string]int{heroID: 1}, Roller: r})
 			s.Require().NoError(err)
 			return m
 		}},

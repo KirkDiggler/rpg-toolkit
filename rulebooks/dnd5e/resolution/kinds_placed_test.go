@@ -26,7 +26,6 @@ var oneOfEachKind = map[string][]status.Do{
 	"immunity":      {status.Immunity{}},
 	"vulnerability": {status.Vulnerability{}},
 	"auto_fail":     {status.AutoFail{}},
-	"become":        {status.Become{}},
 	"reroll":        {status.Reroll{}},
 	"apply":         {status.Apply{}},
 	"end":           {status.End{}},
@@ -57,9 +56,12 @@ var oneOfEachKind = map[string][]status.Do{
 // has a sample, the courier files each sample as the rulebook's role for
 // it says ([isStep]), and every step reaches a carrier in [courier.step]
 // rather than falling out as "no step". Catches: a kind added to the
-// rulebook that the courier drops silently, as an answer nobody reads or a
-// step nothing carries; a hand list in resolution that disagrees with the
-// rulebook's role.
+// rulebook that is a step nothing carries; a hand list in resolution that
+// disagrees with the rulebook's role. It does not show that a door reads
+// an answer kind: an answer needs only its sample here, and one heard where
+// no door joins it (a turn's start, say) does nothing, silently. Which
+// answers each door joins is not declared anywhere a test can walk
+// (rpg-project#2039).
 func (s *FailClosedStepTestSuite) TestEveryKindTheRulebookListsIsPlaced() {
 	s.courier.roller, s.courier.bus = dice.NewRoller(), events.NewEventBus()
 	listed := map[string]bool{}

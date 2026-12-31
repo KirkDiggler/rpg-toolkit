@@ -31,6 +31,8 @@ type BoundaryInput struct {
 	// CombatTurns names the participants currently on a fight clock and its round.
 	// The caller supplies clock facts; this interaction initializes cold sheets
 	// and refreshes an existing economy only at its owner's TurnStarted boundary.
+	// A TurnStarted for a character holding an economy with no round here is
+	// a host that did not seed the turn, and is refused ([ErrBadBoundary]).
 	CombatTurns map[string]int
 	// Lapses are the applications whose rounds are up, as the session's timers
 	// name them. They are published after every crossing. May be the only
@@ -300,6 +302,9 @@ func (m *boundaryMachine) Start(_ context.Context, cast *Participants) (Step, er
 	if m.resumed != nil {
 		return m.resume(cast)
 	}
+	if err := m.seeded(cast); err != nil {
+		return nil, err
+	}
 	return Gather{
 		name: "initialize combat economies",
 		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
@@ -317,6 +322,35 @@ func (m *boundaryMachine) Start(_ context.Context, cast *Participants) (Step, er
 			return m.at(0), nil
 		},
 	}, nil
+}
+
+// seeded refuses a turn start the host did not seed (rpg-project#2039): a
+// TurnStarted whose subject is a character holding an action economy (in a
+// fight) with no round in CombatTurns. Run, its economy would not refresh
+// for the turn ([character.Character.RefreshForTurn] reads the round from
+// CombatTurns), a turn-start grant would bank on the last turn's economy,
+// and the next cost door would reseed that economy and lose the bank: the
+// player would be refused a turn later, in words about a spent capacity
+// that are not true. Refused here, at Start, before anything is published,
+// refreshed or granted. A character with no economy is not in a fight, and
+// its turn start needs no round. A resumed boundary was checked when it
+// first started.
+//
+// Errors: [ErrBadBoundary], naming the subject and the round.
+func (m *boundaryMachine) seeded(cast *Participants) error {
+	for _, b := range m.crossed {
+		if b.Kind != encounter.TurnStarted {
+			continue
+		}
+		if _, ok := m.combatTurns[string(b.Subject)]; ok {
+			continue
+		}
+		if sheet, ok := cast.Character(string(b.Subject)); ok && sheet.InCombat() {
+			return fmt.Errorf("%w: %s's turn starts in round %d, and %s is in a fight (it holds an action economy) "+
+				"with no round in CombatTurns: the host did not seed this turn", ErrBadBoundary, b.Subject, b.Round, b.Subject)
+		}
+	}
+	return nil
 }
 
 // at yields the step that publishes crossing i, or Done when they are exhausted.

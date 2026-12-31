@@ -513,8 +513,6 @@ func SayDo(do Do) string {
 		return "fails"
 	case Stop:
 		return "stops it"
-	case Become:
-		return fmt.Sprintf("armor class %d", do.ArmorClass)
 	case Apply:
 		return fmt.Sprintf("gives %s to %s", do.Status, do.To)
 	case End:
@@ -593,6 +591,10 @@ func SayDo(do Do) string {
 			parts = append(parts, "damage die "+do.Dice)
 		case do.DiceBy != nil:
 			parts = append(parts, "a different damage die")
+		case do.DiceAtLeast != "":
+			parts = append(parts, "damage die "+do.DiceAtLeast+" or the weapon's own, whichever is higher")
+		case do.DiceAtLeastBy != nil:
+			parts = append(parts, "a damage die or the weapon's own, whichever is higher")
 		}
 		if do.Magical {
 			parts = append(parts, "magical")

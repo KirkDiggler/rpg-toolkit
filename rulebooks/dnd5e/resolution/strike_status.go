@@ -595,14 +595,20 @@ func (m *strikeMachine) statusWield(cast *Participants) error {
 // attack's own ability and the abilities the one offering status lets it
 // swing with (two statuses offering differently are refused, never
 // chosen between here), the bonus following the modifier, and the
-// primary damage's dice. With no Use answered it is definition's attack
+// primary damage's dice, as the rulebook decides them from the weapon's
+// own ([status.Use.DamageDice]: a replacement die, then an at-least die
+// such as Martial Arts' if it is higher). With no Use answered it is definition's attack
 // as it is. A strike swings it ([strikeMachine.statusWield]) and a
 // character's projection shows it ([projectCharacterOn]), so the two
 // cannot disagree.
 //
 // Errors: the Wield question's; two statuses offering different abilities
-// or dice ([status.ErrUseConflict], its Error the player's words); a Use naming an
-// ability the wielder has no modifier for ([ErrBadStep]).
+// or dice ([status.ErrUseConflict], its Error the player's words); a status
+// whose answer reads a number the wielder does not have, such as Martial
+// Arts' monk level on a creature with none ([status.ErrNoNumber], its Error
+// the player's words: [unreadableStatus]); a Use naming an ability the
+// wielder has no modifier for, or dice the rulebook cannot read
+// ([ErrBadStep]).
 func wieldedAttack(cast *Participants, wielder string, definition combatActions.Definition) (*combatActions.AttackProfile, error) {
 	e, err := statusWieldEvent(cast, wielder, definition.Attack)
 	if err != nil {
@@ -646,12 +652,14 @@ func wieldedAttack(cast *Participants, wielder string, definition combatActions.
 		attack.AttackBonus += best.Modifier - attack.Ability.Modifier
 		attack.Ability = &best
 	}
-	if use.Dice != "" {
-		for i := range attack.Damage {
-			if attack.Damage[i].HasProperty(primaryDamageProperty) {
-				attack.Damage[i].Dice = use.Dice
-				break
+	for i := range attack.Damage {
+		if attack.Damage[i].HasProperty(primaryDamageProperty) {
+			dice, err := use.DamageDice(attack.Damage[i].Dice)
+			if err != nil {
+				return nil, fmt.Errorf("%w: %s wields %s: %w", ErrBadStep, wielder, definition.Ref.String(), err)
 			}
+			attack.Damage[i].Dice = dice
+			break
 		}
 	}
 	return attack, nil

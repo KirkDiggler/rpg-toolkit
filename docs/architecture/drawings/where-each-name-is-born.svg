@@ -88,7 +88,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <line class="sep" x1="650" y1="168" x2="1230" y2="168"/>
 <text class="fn" x="662" y="182">races</text><text class="ft" x="812" y="182">refs.Races · Human()</text>
 <line class="sep" x1="650" y1="188" x2="1230" y2="188"/>
-<text class="fn" x="662" y="202">rules</text><text class="ft" x="812" y="202">refs.Rules · Untrained()</text>
+<text class="fn" x="662" y="202">rules</text><text class="ft" x="812" y="202">refs.Rules · Initiative()</text>
 <line class="sep" x1="650" y1="208" x2="1230" y2="208"/>
 <text class="fn" x="662" y="222">skills</text><text class="ft" x="812" y="222">refs.Skills · Athletics()</text>
 <line class="sep" x1="650" y1="228" x2="1230" y2="228"/>

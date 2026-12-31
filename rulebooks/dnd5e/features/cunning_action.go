@@ -10,23 +10,30 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
+	dnd5eCombat "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
-// CunningAction is the rogue's level-2 feature (rpg-project#1987): Dash or
-// Disengage as a bonus action. It describes its options
+// CunningAction is the rogue's level-2 feature (rpg-project#1987): Dash,
+// Disengage or Hide as a bonus action. It describes its options
 // ([CunningAction.Options]) and is used from one of them; its own Activate
 // refuses. It spends no pool and counts no uses: the bonus action is its
 // only limit.
 //
-// Left out of the 2014 rule, named so a reader finds them:
+// Its Hide is the Hide action's own giving ([combatabilities.HideGiving]):
+// hidden only through Hide's check, the one definition every Hide shares
+// (rpg-project#2027). It is never a copy of that check, nor a call to the
+// old Hide's roll.
 //
-//   - Hide, the rule's third option. A description cannot carry a check yet
-//     (the described check, rpg-project#2001), so Hide is not an option; the
-//     description says it joins later. It is never an option that runs
-//     nothing, nor a call to the old Hide.
+// Departures from the 2014 rule, named so a reader finds them:
+//
 //   - Dash banks the rogue's BASE speed, not her speed after modifiers (see
 //     [dashAndDisengage]).
+//   - A rogue with no speed is refused every option, Hide with them: the
+//     Dash and Disengage pair refuses the whole feature, and Hide needs no
+//     speed in the rules. No character has 0 speed today.
 type CunningAction struct {
 	id          string
 	name        string
@@ -45,6 +52,9 @@ type CunningActionData struct {
 const (
 	cunningActionDashWords      = "Dash as a bonus action: you gain extra movement equal to your speed this turn."
 	cunningActionDisengageWords = "Disengage as a bonus action, so your movement does not provoke opportunity attacks."
+	// cunningActionHideWords say what follows a pass, never the check: the
+	// check's words are the description's facts ([actions.EffectTest.Words]).
+	cunningActionHideWords = "Hide as a bonus action: if your check succeeds, you are hidden."
 )
 
 // Ref returns the unique ref for the Cunning Action feature.
@@ -53,11 +63,10 @@ func (c *CunningAction) Ref() *core.Ref { return refs.Features.CunningAction() }
 // Name returns the display name for the Cunning Action feature.
 func (c *CunningAction) Name() string { return c.name }
 
-// Description returns what this feature does, in the player's voice: its two
-// options, and that Hide is not one yet. Each option says its own in its
-// description.
+// Description returns what this feature does, in the player's voice: its
+// three options. Each option says its own in its description.
 func (c *CunningAction) Description() string {
-	return "Dash or Disengage as a bonus action. Hiding as a bonus action is not available yet."
+	return "Dash, Disengage or Hide as a bonus action."
 }
 
 // Status reports the feature's non-mutating status surface. Cunning Action
@@ -89,20 +98,41 @@ func (c *CunningAction) Activate(_ context.Context, _ core.Entity, _ FeatureInpu
 	return ErrUsedFromItsDescription
 }
 
-// Options describes Cunning Action's two options, "dash" then "disengage",
-// each a bonus action and nothing more: Dash banks its owner's speed in
-// movement and Disengage gives disengaging. The pair is built by
-// [dashAndDisengage], which Step of the Wind shares.
+// Options describes Cunning Action's three options, "dash", "disengage" and
+// "hide", each a bonus action and nothing more: Dash banks its owner's speed
+// in movement, Disengage gives disengaging, and Hide gives hidden through
+// Hide's check ([combatabilities.HideGiving]). The pair is built by
+// [dashAndDisengage], which Step of the Wind shares; Hide is listed apart
+// from it, as its doc asks.
 //
 // Errors: as [dashAndDisengage], "cunning action: dash needs its owner's
-// speed, and <id> has none".
+// speed, and <id> has none". The Hide option is a fixed description, held
+// valid by its own test.
 func (c *CunningAction) Options(owner core.Entity) ([]Option, error) {
-	return dashAndDisengage{
+	options, err := dashAndDisengage{
 		ref:            refs.Features.CunningAction(),
 		title:          "Cunning Action",
 		dashWords:      cunningActionDashWords,
 		disengageWords: cunningActionDisengageWords,
 	}.options(owner)
+	if err != nil {
+		return nil, err
+	}
+	return append(options, hideAsABonusAction(refs.Features.CunningAction(), "Cunning Action: Hide")), nil
+}
+
+// hideAsABonusAction is the Hide action taken as a bonus action, offered by
+// the feature ref under name: one bonus slot, and the Hide action's own
+// giving as its body ([combatabilities.HideGiving]).
+func hideAsABonusAction(ref *core.Ref, name string) Option {
+	effect := combatabilities.HideGiving()
+	return Option{Key: optionHide, Name: name, Definition: &actions.Definition{
+		Ref:         *ref,
+		Name:        name,
+		Description: cunningActionHideWords,
+		Cost:        &dnd5eCombat.SpendProfile{Slots: map[combat.ActionType]int{combat.ActionBonus: 1}},
+		Effect:      &effect,
+	}}
 }
 
 // loadJSON loads Cunning Action from JSON.

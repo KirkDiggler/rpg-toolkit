@@ -1,0 +1,51 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package status_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// notInPlay opens the words of a status that is held but plays nothing yet,
+// the rulebook's one convention for it (Blessing of the Trickster's "Not yet
+// implemented. Will grant …"). The sentence after it says what the status
+// will do, and the whole of it is deleted when the effects land.
+const notInPlay = "Not yet implemented. "
+
+// marksReadByName are the rulebook's marks (no effects, no endings) that do
+// play: something outside the status reads it by its id. Each entry names
+// that reader. A mark that is in neither this list nor says it is not in
+// play would read as a working feature on the sheet.
+var marksReadByName = map[string]string{
+	refs.Statuses.NimbleEscape().ID: "monster/spend_profile.go gives Disengage as a bonus action to a holder",
+}
+
+// TestEveryMarkSaysWhetherItPlays holds the sheet's words honest: a status
+// with no effect and no ending does nothing on its own, so its detail says
+// it is not in play yet unless a reader named above plays it.
+func TestEveryMarkSaysWhetherItPlays(t *testing.T) {
+	marks := 0
+	for _, st := range status.Rulebook() {
+		if len(st.Effects) > 0 || len(st.Ends) > 0 {
+			continue
+		}
+		marks++
+		t.Run(st.Name, func(t *testing.T) {
+			if reader, ok := marksReadByName[st.Name]; ok {
+				require.NotContains(t, st.Detail, notInPlay, "%s plays through %s", st.Name, reader)
+				return
+			}
+			require.True(t, strings.HasPrefix(st.Detail, notInPlay),
+				"%s has no effect and no ending, and its detail reads as working: %q", st.Name, st.Detail)
+			require.Greater(t, len(st.Detail), len(notInPlay), "%s says what it will do", st.Name)
+		})
+	}
+	require.NotZero(t, marks, "the rulebook holds marks to judge")
+}

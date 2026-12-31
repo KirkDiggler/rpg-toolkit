@@ -128,11 +128,12 @@ func (s *PlacesTestSuite) run(machine Machine, roller dice.Roller, world encount
 }
 
 // party is the hero holding hero, the ally holding ally, and the cleric
-// holding a marker beside cleric, so the call is on the statuses path.
+// holding a marker beside cleric, so the call is on the statuses path;
+// each is a [caster], since each casts Fog Cloud in some scene.
 func (s *PlacesTestSuite) party(hero, ally, cleric []status.Data) []Participant {
 	return []Participant{
-		s.member(heroID, hero...), s.member(allyID, ally...),
-		s.member(courierClericID, append([]status.Data{{ID: "marker"}}, cleric...)...),
+		caster(s.member(heroID, hero...)), caster(s.member(allyID, ally...)),
+		caster(s.member(courierClericID, append([]status.Data{{ID: "marker"}}, cleric...)...)),
 	}
 }
 
@@ -434,9 +435,12 @@ func (s *PlacesTestSuite) TestOutAndInAgainOnTheSameTurnDealsNothing() {
 	s.Equal(onTheEdge, s.moved(out).To)
 }
 
-// turnStart is the hero's turn starting, rolled with roller.
+// turnStart is the hero's turn starting, rolled with roller, seeded as a
+// host seeds it: the hero holds an economy, so her round is in CombatTurns
+// ([boundaryMachine.seeded]).
 func (s *PlacesTestSuite) turnStart(roller dice.Roller) Machine {
-	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)}, Roller: roller})
+	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)},
+		CombatTurns: map[string]int{heroID: 1}, Roller: roller})
 	s.Require().NoError(err)
 	return machine
 }
@@ -499,7 +503,7 @@ func (s *PlacesTestSuite) TestAnOfferOnTheTurnStartSaveIsTakenOrPauses() {
 
 	roller = &facesRoller{faces: []int{2}}
 	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)},
-		Roller: roller, Chooser: silentChooser{}})
+		CombatTurns: map[string]int{heroID: 1}, Roller: roller, Chooser: silentChooser{}})
 	s.Require().NoError(err)
 	out, err = s.run(machine, roller, world, places, party(resistance)...)
 	s.Require().NoError(err)

@@ -17,18 +17,22 @@ import (
 // The martial family's ids: the bare ids of the old conditions' refs.
 var (
 	martialRagingID           = refs.Statuses.Raging().ID
+	martialFrenziedID         = refs.Statuses.Frenzied().ID
 	martialBrutalCriticalID   = refs.Statuses.BrutalCritical().ID
 	martialRecklessAttackID   = refs.Statuses.RecklessAttack().ID
 	martialUnarmoredDefenseID = refs.Statuses.UnarmoredDefense().ID
 	martialImprovedCriticalID = refs.Statuses.ImprovedCritical().ID
 	martialMartialArtsID      = refs.Statuses.MartialArts().ID
 	martialSneakAttackID      = refs.Statuses.SneakAttack().ID
+	martialOpenHandID         = refs.Statuses.OpenHandTechnique().ID
 )
 
-// martialGame is a game whose statuses are the martial family alone.
+// martialGame is a game whose statuses are the martial family and the
+// exhaustion it gives (frenzied's "spent").
 func martialGame(t *testing.T) *status.Game {
 	t.Helper()
-	g, err := status.NewGame(&status.GameInput{Rulebook: rulebookFamily(t, rulebookMartial)})
+	g, err := status.NewGame(&status.GameInput{Rulebook: append(rulebookFamily(t, rulebookMartial),
+		rulebookFamily(t, rulebookExhaustion)...)})
 	require.NoError(t, err)
 	return g
 }
@@ -93,6 +97,7 @@ func (s *MartialSetSuite) TestEachIsNamedTitledAndIgnoresASecondGiving() {
 	}
 	s.Equal(map[string]string{
 		martialRagingID:           "Raging",
+		martialFrenziedID:         "Frenzied",
 		martialBrutalCriticalID:   "Brutal Critical",
 		martialRecklessAttackID:   "Reckless Attack",
 		martialDangerSenseID:      "Danger Sense",
@@ -100,15 +105,17 @@ func (s *MartialSetSuite) TestEachIsNamedTitledAndIgnoresASecondGiving() {
 		martialImprovedCriticalID: "Improved Critical",
 		martialMartialArtsID:      "Martial Arts",
 		martialSneakAttackID:      "Sneak Attack",
+		martialOpenHandID:         "Open Hand Technique",
 	}, titles)
 }
 
-// Every status but three is given with nothing: unarmored defense needs
-// both of its holes, raging its damage_bonus and improved critical its
-// crit_from (numbers only a giving supplies).
+// Every status but four is given with nothing: unarmored defense needs
+// both of its holes, raging its damage_bonus, frenzied its damage_bonus and
+// link, and improved critical its crit_from (numbers only a giving
+// supplies).
 func (s *MartialSetSuite) TestGivenWithNothingButUnarmoredDefense() {
 	g := martialGame(s.T())
-	needs := map[string]bool{martialUnarmoredDefenseID: true, martialRagingID: true, martialImprovedCriticalID: true}
+	needs := map[string]bool{martialUnarmoredDefenseID: true, martialRagingID: true, martialFrenziedID: true, martialImprovedCriticalID: true}
 	for _, st := range rulebookFamily(s.T(), rulebookMartial) {
 		_, err := g.Give(&status.GiveInput{ID: st.Name})
 		if needs[st.Name] {

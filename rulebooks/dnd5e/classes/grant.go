@@ -459,6 +459,15 @@ func getMonkGrants() []Grant {
 				},
 			}},
 		},
+		{
+			// Deflect Missiles (2014 monk 3), whatever the tradition. Words
+			// only: its activation publishes events nothing consumes
+			// (toolkit#1992), and its card says it is not in play.
+			Level: 3,
+			Features: []FeatureRef{
+				{Ref: refs.Features.DeflectMissiles().String()},
+			},
+		},
 	}
 }
 
@@ -550,9 +559,8 @@ func getRogueGrants() []Grant {
 		},
 		{
 			Level: 2,
-			// Cunning Action: Dash or Disengage as a bonus action, no pool.
-			// Hide, its third option, waits on the described check
-			// (rpg-project#2001).
+			// Cunning Action: Dash, Disengage or Hide as a bonus action, no
+			// pool. Hide is the Hide action's check (rpg-project#2027).
 			Features: []FeatureRef{{Ref: refs.Features.CunningAction().String()}},
 		},
 	}

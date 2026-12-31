@@ -55,7 +55,7 @@ func (s *CastStatusTestSuite) TestACastsSaveAndAWardsSaveRollWithTheCastsRoller(
 	})
 	s.Require().NoError(err)
 	out, err := s.scenes.resolveWith(machine, callsDice{},
-		s.scenes.member(heroID, ward), s.scenes.member(allyID), s.scenes.member(courierClericID, status.Data{ID: "marker"}))
+		s.scenes.member(heroID, ward), s.scenes.member(allyID), caster(s.scenes.member(courierClericID, status.Data{ID: "marker"})))
 	s.Require().NoError(err)
 	cast := s.castOf(out)
 	s.Require().Len(cast.Targets, 1)

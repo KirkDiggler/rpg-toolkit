@@ -14,6 +14,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
@@ -62,7 +63,9 @@ func (s *CunningActionSuite) option(key string) features.Option {
 	return features.Option{}
 }
 
-func (s *CunningActionSuite) TestCunningActionOffersDashAndDisengage() {
+// Door: CunningAction.Options. Three options, in the rule's order, each a
+// bonus action and nothing more.
+func (s *CunningActionSuite) TestCunningActionOffersDashDisengageAndHide() {
 	options, err := s.optionsFor(rogue{speed: 30})
 	s.Require().NoError(err)
 
@@ -74,9 +77,40 @@ func (s *CunningActionSuite) TestCunningActionOffersDashAndDisengage() {
 		s.Equal(*refs.Features.CunningAction(), option.Definition.Ref)
 		s.Equal(option.Name, option.Definition.Name)
 	}
-	s.Equal([]string{"dash", "disengage"}, keys)
+	s.Equal([]string{"dash", "disengage", "hide"}, keys)
 	s.Equal("Cunning Action: Dash", options[0].Name)
 	s.Equal("Cunning Action: Disengage", options[1].Name)
+	s.Equal("Cunning Action: Hide", options[2].Name)
+}
+
+// Door: CunningAction.Options. Hide is exactly one bonus action, and its
+// body is the Hide action's own giving: hidden on the rogue, only through
+// Hide's check (combatabilities.HideGiving, never a copy).
+func (s *CunningActionSuite) TestCunningActionHideCostsABonusActionAndGivesHiddenThroughHidesCheck() {
+	hide := s.option("hide")
+
+	s.Require().NoError(hide.Definition.Validate())
+	s.Equal(&combat.SpendProfile{Slots: map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1}}, hide.Definition.Cost,
+		"exactly one bonus slot")
+	status, onUser := hide.Definition.StatusOnUser()
+	s.True(onUser)
+	s.Equal("hidden", status)
+	s.Require().NotNil(hide.Definition.Effect)
+	s.Equal(combatabilities.HideGiving(), *hide.Definition.Effect)
+}
+
+// Door: actions.Describe. A player reads Hide's check from the
+// description's facts, in the rulebook's words, never from words the option
+// writes itself.
+func (s *CunningActionSuite) TestCunningActionHideTellsItsCheckByItsFacts() {
+	hide := s.option("hide")
+
+	described, err := actions.Describe(&actions.DescribeInput{Definition: *hide.Definition})
+	s.Require().NoError(err)
+	s.Require().NotNil(described.Facts.Test)
+	s.Equal("Stealth against the passive Perception of everyone not on your side who can see you",
+		described.Facts.Test.Words())
+	s.NotContains(hide.Definition.Description, "Stealth", "the check's words are the facts', not the prose's")
 }
 
 func (s *CunningActionSuite) TestCunningActionDashIsHerSpeedInMovementForABonusAction() {
@@ -105,16 +139,17 @@ func (s *CunningActionSuite) TestCunningActionDisengageGivesDisengaging() {
 	s.Equal("disengaging", status)
 }
 
-// Each option says its own words; the feature names both and says Hide
-// waits.
-func (s *CunningActionSuite) TestEachOptionDescribesItselfAndTheFeatureNamesBothAndHide() {
+// Each option says its own words; the feature names all three.
+func (s *CunningActionSuite) TestEachOptionDescribesItselfAndTheFeatureNamesAllThree() {
 	s.Equal("Dash as a bonus action: you gain extra movement equal to your speed this turn.",
 		s.option("dash").Definition.Description)
 	s.Equal("Disengage as a bonus action, so your movement does not provoke opportunity attacks.",
 		s.option("disengage").Definition.Description)
+	s.Equal("Hide as a bonus action: if your check succeeds, you are hidden.",
+		s.option("hide").Definition.Description)
 	s.NotContains(s.option("dash").Definition.Description, "Disengage")
 	s.NotContains(s.option("disengage").Definition.Description, "Dash")
-	s.Equal("Dash or Disengage as a bonus action. Hiding as a bonus action is not available yet.", s.feature.Description())
+	s.Equal("Dash, Disengage or Hide as a bonus action.", s.feature.Description())
 }
 
 func (s *CunningActionSuite) TestCunningActionRefusesAnOwnerWithNoSpeed() {

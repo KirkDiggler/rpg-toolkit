@@ -215,6 +215,12 @@ type strikeMachine struct {
 	status *statusStrike
 }
 
+// actor is the attack and its attacker, who pays for it (an opportunity
+// attack's attacker is the one who reacts) ([Input.validatePayer]).
+func (m *strikeMachine) actor() (string, string) {
+	return m.in.Definition.Ref.String(), m.in.AttackerID
+}
+
 // Start validates the profile and produces the first post-payment resolution step.
 //
 // A RESUMED machine takes the same preflight and a different first step: the

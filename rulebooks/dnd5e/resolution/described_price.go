@@ -62,20 +62,59 @@ func (in *Input) validateDescribedPrice() error {
 	return nil
 }
 
-// validateEffectPayer refuses an effect's cost named to anyone but the one
-// who uses it, as a gift ([Input.validateOnlyItsPrice]) and a cast
-// ([payForMachine]) refuse theirs: another's sheet paying would leave the
-// user's untouched while the user acts. A nil cost names no payer and is
-// held, or not, by [Input.validateDescribedPrice]. The refusal is
-// [ErrBadAction] and comes before anything loads or is paid.
-func (in *Input) validateEffectPayer() error {
-	m, ok := in.Machine.(*effectMachine)
-	if !ok || in.Cost == nil {
+// actingMachine is a machine run for the one member who acts in it: a
+// cast, an effect, a gift (and so a thing's activation and a reaction's
+// effect), an activation, a strike (an opportunity attack's attacker is the
+// one who reacts) and a sequence. Who acts is who pays
+// ([Input.validatePayer]). Every other machine is not priced at this door
+// yet, and each says what lifts it:
+//   - a boundary, a save, a contest, a giving, an obeying and a place
+//     closing are run for no one who acts; a price for one would first need
+//     an actor to name;
+//   - a resumed machine is paid from its pause's own price ([Pause.Cost]);
+//   - a movement step and standing up are one actor() away: no caller
+//     prices them here today (a reaction during a move is charged as it is
+//     taken), and a forced move's mover did not choose it;
+//   - a commanded creature (a Beast Master's companion, the ally of a
+//     Commander's Strike) acts for a payer who is not the actor, and
+//     Commander's Strike has two payers: a [Cost] names one PayerID, the
+//     older limit this check keeps until a cost can name who commands.
+type actingMachine interface {
+	// actor is what is done, as a reader is told it, and the member who
+	// does it.
+	actor() (what, who string)
+}
+
+// validatePayer is the one check of who pays (rpg-project#2039): a
+// payment's payer is the one who acts in its machine ([actingMachine]).
+// Another's sheet paying would leave the actor's untouched while the actor
+// acts. A machine that names no one who acts is not priced at this door
+// yet ([actingMachine] names what lifts each); until then a payment would
+// be charged to whoever a caller named, for nothing they did. A nil cost
+// names no payer and is held, or not, by the machine's own price rule
+// ([Input.validateDescribedPrice], [Input.validateOnlyItsPrice]). A
+// malformed cost is left to the checks after this one, which refuse it in
+// its own words ([Cost.validate]). The payer refusals are [ErrBadAction]
+// and come before anything loads or is paid.
+//
+// A resumed machine is paid at its resume from the pause's own price
+// ([Pause.Cost]), by the one the pause asked, never through [Input.Cost].
+func (in *Input) validatePayer() error {
+	if in.Cost == nil {
 		return nil
 	}
-	if in.Cost.PayerID != m.actorID {
-		return fmt.Errorf("%w: %s is paid by the one who uses it: %q uses it, %q was named to pay",
-			ErrBadAction, m.definition.Ref.String(), m.actorID, in.Cost.PayerID)
+	if in.Cost.validate() != nil {
+		return nil // a malformed cost is refused in its own words, by the checks after this one
+	}
+	m, ok := in.Machine.(actingMachine)
+	if !ok {
+		return fmt.Errorf("%w: this interaction names no one who acts and is not priced at this door yet: %q was named to pay",
+			ErrBadAction, in.Cost.PayerID)
+	}
+	what, who := m.actor()
+	if in.Cost.PayerID != who {
+		return fmt.Errorf("%w: %s is paid by the one who acts: %q acts, %q was named to pay",
+			ErrBadAction, what, who, in.Cost.PayerID)
 	}
 	return nil
 }

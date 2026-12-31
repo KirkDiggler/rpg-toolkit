@@ -75,7 +75,7 @@ const (
 	Speed effects.Subject = "speed"
 	// ArmorClass is the holder's armor class being worked out.
 	ArmorClass effects.Subject = "armor_class"
-	// Sheet is the holder's sheet being read: what [Become] answers.
+	// Sheet is the holder's sheet being read: what [Compelled] answers.
 	Sheet effects.Subject = "sheet"
 
 	// TurnStart is the holder's turn starting.
@@ -88,8 +88,17 @@ const (
 	OtherTurnEnd effects.Subject = "other_turn_end"
 	// ShortRest is the holder finishing a short rest.
 	ShortRest effects.Subject = "short_rest"
-	// LongRest is the holder finishing a long rest.
+	// LongRest is the holder's long rest passing: whatever lasts less than
+	// it is over, so every rest ending is on it, and so is every count
+	// that a rest clears (Sneak Attack's once per turn end or long rest).
+	// What finishing the rest gives back is [LongRestFinished], heard after
+	// what this ending caused has been carried (rpg-project#2048).
 	LongRest effects.Subject = "long_rest"
+	// LongRestFinished is the holder finishing a long rest: what finishing
+	// it gives back (a level of exhaustion). It is heard after [LongRest]
+	// and after everything that hearing caused, so a level a rage's ending
+	// gives (frenzied) is one the finish can take.
+	LongRestFinished effects.Subject = "long_rest_finished"
 
 	// Cast is the holder casting a spell.
 	Cast effects.Subject = "cast"
@@ -542,7 +551,7 @@ const (
 var (
 	subjects = wordSet(Attack, Attacked, AttackProceeds, Damage, Damaged, Save, Check, Hit,
 		AbilityScore, Speed, ArmorClass, Sheet,
-		TurnStart, TurnEnd, OtherTurnStart, OtherTurnEnd, ShortRest, LongRest,
+		TurnStart, TurnEnd, OtherTurnStart, OtherTurnEnd, ShortRest, LongRest, LongRestFinished,
 		Cast, CastSeen, Inspire, Doused, StoodUp, LeftReach, Given, LinkEnded,
 		SaveResult, RollResult, Choice, effects.Ends,
 		FightStart, FightEnd, RunEnd, Relocated, Lapsed, DroppedToZero, Initiative, MaxHitPoints,

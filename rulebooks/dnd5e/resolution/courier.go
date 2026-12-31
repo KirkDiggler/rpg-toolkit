@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -67,6 +68,53 @@ type sourced struct {
 func (c *courier) heldSourced(holder string, st status.Status, d status.Do) sourced {
 	return sourced{Holder: holder, Status: st.Name, Link: st.Link, Do: d, From: c.originOf(holder, st.Name), Title: copyTitle(st)}
 }
+
+// unfilled is why holder's status st could not be filled with the numbers
+// asked on subject ([status.FillFor]). A number the holder does not have
+// ([status.ErrNoNumber]: Martial Arts given to a creature with no monk
+// level) is a fact about this holder, not a broken rulebook, and is said
+// in the player's words ([unreadableStatus]); anything else is a step this
+// build cannot read, said in the engine's.
+func unfilled(holder string, st status.Status, subject string, err error) error {
+	if errors.Is(err, status.ErrNoNumber) {
+		return &unreadableStatus{Holder: holder, Title: copyTitle(st), Subject: subject, Err: err}
+	}
+	return fmt.Errorf("%w: %s's %s on %q: %w", ErrBadStep, holder, st.Name, subject, err)
+}
+
+// unreadableStatus is a held status whose answer reads a number its holder
+// does not have: a fighter given Martial Arts has no monk level, so
+// Martial Arts cannot say what die the fighter's dagger rolls. Error is the
+// player's words, in the voice of a [status.UseConflict]: the copy's title
+// alone ("Martial Arts cannot be used by this creature"). No id is in it:
+// not the holder's, the status's, the question's, nor the number's
+// ("monk_level"), which stays on Err for logs. A sentence that names the
+// number in words ("needs a monk level") waits on the rulebook giving the
+// number's name as a field (a typed missing-number error); this package
+// does not parse another module's text for it. It is [ErrBadStep] and
+// [status.ErrNoNumber] to errors.Is, so
+// a caller that refuses the whole interaction on a bad step still does,
+// and the projection can refuse only the one attack that needed the number
+// ([wieldAll]).
+type unreadableStatus struct {
+	// Holder is the id of the creature holding the status.
+	Holder string
+	// Title is the held copy's title, as a player is shown it ([copyTitle]).
+	Title string
+	// Subject is the question the status was answering ("weapon").
+	Subject string
+	// Err is the rulebook's: it names the number ("no number called
+	// \"monk_level\"").
+	Err error
+}
+
+func (u *unreadableStatus) Error() string {
+	return u.Title + " cannot be used by this creature"
+}
+
+// Unwrap is [ErrBadStep] and the rulebook's error, so errors.Is finds both
+// and [status.ErrNoNumber] through it.
+func (u *unreadableStatus) Unwrap() []error { return []error{ErrBadStep, u.Err} }
 
 // copyTitle is what a player is shown for the one copy st: its own Title
 // (typed at its giving, "Poison Immunity"), or its name when it has none.
@@ -288,7 +336,7 @@ func (c *courier) ask(at courierEvent) ([]sourced, error) {
 	for _, sp := range spoke {
 		filled, err := status.FillFor(sp.status, sp.dos, e.Numbers)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s's %s on %q: %w", ErrBadStep, at.Holder, sp.status.Name, e.Subject, err)
+			return nil, unfilled(at.Holder, sp.status, string(e.Subject), err)
 		}
 		for _, d := range filled {
 			out = append(out, c.heldSourced(at.Holder, sp.status, d))
@@ -422,7 +470,7 @@ func (c *courier) fillSpoken(holder string, e generic.Event, spoke []spoken) (an
 	for _, sp := range spoke {
 		filled, err := status.FillFor(sp.status, sp.dos, e.Numbers)
 		if err != nil {
-			return nil, nil, fmt.Errorf("%w: %s's %s on %q: %w", ErrBadStep, holder, sp.status.Name, e.Subject, err)
+			return nil, nil, unfilled(holder, sp.status, string(e.Subject), err)
 		}
 		for _, d := range filled {
 			one := c.heldSourced(holder, sp.status, d)

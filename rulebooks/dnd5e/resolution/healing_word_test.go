@@ -169,7 +169,11 @@ func (s *CastActionTestSuite) TestCostedCastRequiresCompleteDeclaration() {
 			}
 			roll := &countingCastRoller{facedRoller: facedRoller{other: 4}}
 			out, err := s.spellAttempt(caster, d, cost, roll)
-			s.ErrorIs(err, ErrBadCost)
+			want := ErrBadCost
+			if missing == "payer" {
+				want = ErrBadAction // the one payer check, in preflight ([Input.validatePayer])
+			}
+			s.ErrorIs(err, want)
 			s.Nil(out)
 			s.Zero(roll.calls)
 			s.Equal(2, caster.Resources[resources.SpellSlotLevel1].Current)

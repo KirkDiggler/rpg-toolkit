@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -482,23 +483,24 @@ func (s *FeatureOptionsSuite) TestCunningActionCanBeUsedOncePerTurnBecauseTheBon
 	s.payCunningAction(char, "dash")
 
 	rows := rowsFor(char.AvailableAbilities(), refs.Features.CunningAction())
-	s.Require().Equal([]string{"dash", "disengage"}, optionKeys(rows))
+	s.Require().Equal([]string{"dash", "disengage", "hide"}, optionKeys(rows))
 	for _, row := range rows {
 		s.False(row.CanUse, row.Name)
 		s.Equal("no bonus action remaining", row.Reason, "the bonus slot's reason, not a feature's")
 	}
 }
 
-// The two rows as a player reads them: each names its own option.
-func (s *FeatureOptionsSuite) TestCunningActionListsItsDashAndDisengageRows() {
+// The three rows as a player reads them: each names its own option.
+func (s *FeatureOptionsSuite) TestCunningActionListsItsDashDisengageAndHideRows() {
 	char := s.rogueAtTwoOnATurn()
 
 	rows := rowsFor(char.AvailableAbilities(), refs.Features.CunningAction())
 
-	s.Require().Equal([]string{"dash", "disengage"}, optionKeys(rows))
+	s.Require().Equal([]string{"dash", "disengage", "hide"}, optionKeys(rows))
 	for i, want := range []struct{ name, says, never string }{
 		{"Cunning Action: Dash", "Dash", "Disengage"},
 		{"Cunning Action: Disengage", "Disengage", "Dash"},
+		{"Cunning Action: Hide", "Hide", "Dash"},
 	} {
 		row := rows[i]
 		s.Equal(want.name, row.Name)
@@ -507,6 +509,24 @@ func (s *FeatureOptionsSuite) TestCunningActionListsItsDashAndDisengageRows() {
 		s.Contains(row.Description, want.says)
 		s.NotContains(row.Description, want.never)
 	}
+}
+
+// Door: Character.AbilityOptionDefinition, on a rogue taken to level 2 the
+// way a player does. Her Hide is a bonus action that gives hidden only
+// through Hide's check, the Hide action's own (rpg-project#2027).
+func (s *FeatureOptionsSuite) TestCunningActionHideIsHidesCheckForABonusAction() {
+	char := s.rogueAtTwoOnATurn()
+
+	out, err := char.AbilityOptionDefinition(&AbilityOptionInput{Ref: *refs.Features.CunningAction(), Option: "hide"})
+	s.Require().NoError(err)
+
+	s.Equal("Cunning Action: Hide", out.Definition.Name)
+	s.Equal(map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1}, out.Definition.Cost.Slots)
+	s.Require().NotNil(out.Definition.Effect)
+	s.Equal(combatabilities.HideGiving(), *out.Definition.Effect)
+	s.Require().NoError(combat.Pay(char, out.Definition.Cost))
+	s.Equal(0, char.actionEconomy.BonusActionsRemaining, "the bonus slot is spent")
+	s.Equal(1, char.actionEconomy.ActionsRemaining, "the action is left")
 }
 
 func (s *FeatureOptionsSuite) TestCunningActionSurvivesSaveAndLoad() {

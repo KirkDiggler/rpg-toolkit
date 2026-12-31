@@ -310,6 +310,7 @@ func targetKindForRef(ref *core.Ref) TargetKind {
 	// both mean "do not prompt", and only Self also says whose sheet the effect
 	// lands on — which is the half a caller other than a prompt cares about.
 	case refs.Features.Rage().ID,
+		refs.Features.Frenzy().ID,
 		refs.Features.SecondWind().ID,
 		refs.Actions.Heal().ID,
 		refs.Actions.Status().ID:
@@ -708,7 +709,9 @@ func (c *Character) featureResourceInfo(f features.Feature) (current, max int) {
 	var key *core.Ref
 
 	switch ref.ID {
-	case refs.Features.Rage().ID:
+	// Frenzy spends the rage charges and does not own them, as the Ki
+	// features spend Ki: its row shows the pool its price names.
+	case refs.Features.Rage().ID, refs.Features.Frenzy().ID:
 		current, max, _ := c.ResourceStatus(resources.RageCharges)
 		return current, max
 	case refs.Features.SecondWind().ID:

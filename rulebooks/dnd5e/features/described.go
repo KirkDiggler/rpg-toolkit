@@ -11,10 +11,11 @@ import (
 )
 
 // Described is a feature that can say what it does as an action description,
-// compiled with its owner's numbers. A feature without it carries no
+// compiled with its owner's numbers: [actions.Described], the one question a
+// base combat action answers too. A feature without it carries no
 // description yet, which is not a fault.
 type Described interface {
-	Definition(owner core.Entity) (*actions.Definition, error)
+	actions.Described
 }
 
 // DescribesOptions is a feature that can say what it does as several
@@ -47,4 +48,5 @@ var ErrUsedFromItsDescription = errors.New(
 var _ Described = (*SecondWind)(nil)
 var _ Described = (*ActionSurge)(nil)
 var _ Described = (*Rage)(nil)
+var _ Described = (*Frenzy)(nil)
 var _ DescribesOptions = (*StepOfTheWind)(nil)

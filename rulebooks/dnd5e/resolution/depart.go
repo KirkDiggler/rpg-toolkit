@@ -80,6 +80,17 @@ type DepartOutput struct {
 	// hold that ended is in that break's Removed, once.
 	Ended []encounter.ActivationResult
 
+	// Refused is every held status's step a sheet refused during the
+	// departure ([Output.Refused]), as [LongRestOutput.Refused]. Empty is
+	// the ordinary case.
+	Refused []RefusedStep
+
+	// Given is every status a held status's step gave during the departure
+	// (a status that gives another as the departure ends it), told as
+	// [LongRestOutput.Given] tells a rest's: the leaver's sheet in
+	// Character already holds it. Empty is the ordinary case.
+	Given []ImposedEffect
+
 	// ConcentrationBreaks are the holds the departure ended — the leaver's
 	// own, and another's whose last target was the leaver — each with reason
 	// [DepartedReason], the caster to tell, and every effect that came off
@@ -184,7 +195,9 @@ func departOn(
 
 	out = &DepartOutput{
 		Character: left, ConcentrationBreaks: breaks,
-		Ended: append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
+		Ended:   append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
+		Refused: cast.courier.refusedSteps(),
+		Given:   cast.courier.untoldGivings(),
 	}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {
@@ -201,6 +214,7 @@ func departOn(
 	}
 	out.PlacesEnded = cast.courier.placesEnded()
 	out.ReachDropped = cast.courier.reachDrops()
+	witness(cast.courier, nil, out)
 
 	return out, nil
 }

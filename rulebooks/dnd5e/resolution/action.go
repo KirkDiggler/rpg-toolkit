@@ -549,6 +549,10 @@ func newAttackCast(
 		Roller:     roller, Chooser: chooser})
 }
 
+// actor is the cast's spell and its caster, who pays for it
+// ([Input.validatePayer]).
+func (m *castMachine) actor() (string, string) { return m.spell.String(), m.casterID }
+
 // describedPrice is the price a cast is held to: its spell description's
 // cost, when NewAction built it.
 func (m *castMachine) describedPrice() (string, *combat.SpendProfile, bool) {

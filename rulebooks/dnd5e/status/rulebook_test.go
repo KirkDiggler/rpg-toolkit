@@ -116,8 +116,8 @@ func (s *RulebookSuite) TestEveryEffectSaysWhatItDoes() {
 // member_widening_test.go) reads status_test without the internal test
 // files, and must still type-check it.
 var (
-	rulebookMartial = []string{"raging", "brutal_critical", "reckless_attack", "danger_sense", "unarmored_defense",
-		"improved_critical", "martial_arts", "sneak_attack"}
+	rulebookMartial = []string{"raging", "frenzied", "brutal_critical", "reckless_attack", "danger_sense", "unarmored_defense",
+		"improved_critical", "martial_arts", "sneak_attack", "open_hand_technique"}
 	rulebookSpellsclocks = []string{"blade_ward", "true_strike", "vicious_mockery", "guiding_bolt", "shillelagh",
 		"sanctuary", "sanctuary_immune", "commanded"}
 	rulebookSpellscreature = []string{"blessed", "baned", "shield_of_faith", "faerie_fire", "divine_favor",

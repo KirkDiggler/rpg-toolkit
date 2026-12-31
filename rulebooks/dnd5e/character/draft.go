@@ -738,6 +738,11 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 		return nil, rpgerr.Wrapf(err, "failed to compile statuses")
 	}
 
+	inventory, err := d.compileInventory(bgGrant)
+	if err != nil {
+		return nil, err
+	}
+
 	// Create the character
 	char := &Character{
 		statuses:   initialStatuses,
@@ -772,7 +777,7 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 		weaponProficiencies: weaponProfs,
 		toolProficiencies:   toolProfs,
 		languages:           d.compileLanguages(raceData),
-		inventory:           d.compileInventory(bgGrant),
+		inventory:           inventory,
 		wallet:              compileWallet(bgGrant),
 		knownCantrips:       knownCantrips,
 		knownSpells:         knownSpells,
@@ -827,18 +832,28 @@ func (d *Draft) ValidateChoices() error {
 		if choice.Category != shared.ChoiceEquipment || len(choice.EquipmentSelection) == 0 {
 			continue
 		}
-		choiceRequirements := requirements
-		if choice.Source == shared.SourceBackground {
-			choiceRequirements = backgroundRequirements
+		// The whole record, judged as an answered bundle is
+		// (rpg-project#2052). A record no equipment requirement of its own
+		// source asks for is refused in the words NotAskedBySource gives,
+		// below: an id its source asks for some other kind of answer is
+		// one too, and nothing else would read it.
+		req := d.equipmentRequirementOf(choice)
+		if req == nil {
+			// An id this build cannot resolve is still the broken record
+			// it was before anything asked whose record it is.
+			if err := equipmentResolves(choice); err != nil {
+				return err
+			}
+			return rpgerr.New(rpgerr.CodeInvalidArgument, choices.NotAskedWords(choice),
+				rpgerr.WithMeta("category", string(choice.Category)),
+				rpgerr.WithMeta("source", string(choice.Source)),
+				rpgerr.WithMeta("choice_id", string(choice.ChoiceID)))
 		}
-		if err := d.validatePersistedCategoryEquipmentChoice(choice, choiceRequirements); err != nil {
+		if _, err := judgedEquipmentRecord(choice, req); err != nil {
 			return err
 		}
-		for _, equipID := range choice.EquipmentSelection {
-			if _, err := equipment.GetByID(equipID); err != nil {
-				return rpgerr.Newf(rpgerr.CodeNotFound,
-					"invalid equipment ID in stored choices: %s", equipID)
-			}
+		if err := equipmentResolves(choice); err != nil {
+			return err
 		}
 	}
 
@@ -860,13 +875,14 @@ func (d *Draft) ValidateChoices() error {
 	if err := subraceOf(d.race, d.subrace); err != nil {
 		return err
 	}
-	// An answer no requirement asks for is refused before any requirement
-	// is read: each Validate sees only its own source's requirements, so
-	// only all of them together can tell that an answer matches none
-	// (rpg-project#2008). Every answer is read, an empty one included, so
+	// An answer its own source does not ask for is refused before any
+	// requirement is read (rpg-project#2008): an id another source asks is
+	// no answer of this one's, because each requirement is found by its own
+	// source and a re-sourced record would be read by nothing
+	// (rpg-project#2052). Every answer is read, an empty one included, so
 	// an empty answer nothing asks reads as unasked rather than as if the
 	// choice existed (rpg-project#2046).
-	if unasked := choices.Unasked(choices.AnswersFrom(d.choices), sources...); unasked != nil {
+	if unasked := choices.NotAskedBySource(d.choices, d.askedBySource()); unasked != nil {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, unasked.Message,
 			rpgerr.WithMeta("category", string(unasked.Category)),
 			rpgerr.WithMeta("source", string(unasked.Source)),
@@ -932,43 +948,92 @@ func (d *Draft) ValidateChoices() error {
 	return nil
 }
 
-// validatePersistedCategoryEquipmentChoice verifies the nested selections in a
-// serialized bundle choice before that choice is reduced to its option ID for
-// the general requirements validator: judged by [choices.BundlePicksRefusal],
-// as the bundle was when it was set.
-func (d *Draft) validatePersistedCategoryEquipmentChoice(
-	choice choices.ChoiceData,
-	requirements *choices.Requirements,
-) error {
-	if choice.OptionID == "" {
+// equipmentResolves is nil when every equipment id choice records is one
+// this build knows, and a not-found error naming the first that is not.
+func equipmentResolves(choice choices.ChoiceData) error {
+	for _, equipID := range choice.EquipmentSelection {
+		if _, err := equipment.GetByID(equipID); err != nil {
+			return rpgerr.Newf(rpgerr.CodeNotFound, "invalid equipment ID in stored choices: %s", equipID)
+		}
+	}
+	return nil
+}
+
+// askedBySource is the choice ids each source asks this draft for, the
+// ones a recorded answer under that source may carry:
+//   - the class, its level-1 requirements;
+//   - the subclass, the ids its subclass adds to them (a Knowledge cleric's
+//     skills, which double only as the subclass's record);
+//   - the race and the subrace, the race's and subrace's ids together, since
+//     a subrace's answer is recorded under the race (the High Elf's
+//     language);
+//   - the background, its requirements.
+//
+// Any other source asks nothing.
+func (d *Draft) askedBySource() map[shared.ChoiceSource][]choices.ChoiceID {
+	classIDs := choices.GetClassRequirementsWithSubclass(d.class, 1, "").ChoiceIDs()
+	var subclassIDs []choices.ChoiceID
+	for _, id := range choices.GetClassRequirementsWithSubclass(d.class, 1, d.subclass).ChoiceIDs() {
+		if !slices.Contains(classIDs, id) {
+			subclassIDs = append(subclassIDs, id)
+		}
+	}
+	var raceIDs []choices.ChoiceID
+	for _, reqs := range choices.RaceRequirementsFor(d.race, d.subrace) {
+		raceIDs = append(raceIDs, reqs.ChoiceIDs()...)
+	}
+	return map[shared.ChoiceSource][]choices.ChoiceID{
+		shared.SourceClass:      classIDs,
+		shared.SourceSubclass:   subclassIDs,
+		shared.SourceRace:       raceIDs,
+		shared.SourceSubrace:    raceIDs,
+		shared.SourceBackground: choices.GetBackgroundRequirements(d.background).ChoiceIDs(),
+	}
+}
+
+// equipmentRequirementOf is the equipment requirement a recorded choice
+// answers: its id among its source's requirements (the class's at level 1
+// with the draft's subclass, or the background's), nil when that source
+// asks no such choice. ValidateChoices and compileInventory both find a
+// record's requirement here, so the record judged is the record
+// materialized.
+func (d *Draft) equipmentRequirementOf(choice choices.ChoiceData) *choices.EquipmentRequirement {
+	requirements := choices.GetClassRequirementsWithSubclass(d.class, 1, d.subclass)
+	if choice.Source == shared.SourceBackground {
+		requirements = choices.GetBackgroundRequirements(d.background)
+	}
+	if requirements == nil {
 		return nil
 	}
+	return d.findEquipmentRequirement(choice.ChoiceID, requirements)
+}
 
-	requirement := d.findEquipmentRequirement(choice.ChoiceID, requirements)
-	if requirement == nil {
-		return nil
+// judgedEquipmentRecord is the option a recorded equipment choice took,
+// once its whole record has met [choices.BundleRecordRefusal]: the judge
+// an answered bundle meets (rpg-project#2052).
+//
+// Errors: invalid argument for an option req does not hold or a record
+// the judge refuses, in its words.
+func judgedEquipmentRecord(choice choices.ChoiceData, req *choices.EquipmentRequirement) (*choices.EquipmentOption, error) {
+	var option *choices.EquipmentOption
+	for i := range req.Options {
+		if req.Options[i].ID == choice.OptionID {
+			option = &req.Options[i]
+		}
 	}
-
-	option := d.findEquipmentOption(choice.OptionID, requirement)
-	if option == nil || len(option.CategoryChoices) == 0 {
-		return nil
+	if option == nil {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, choices.OptionNotInChoice(choice.OptionID))
 	}
-
-	// A saved bundle is the option's own items, then its category picks.
-	var picks []shared.EquipmentID
-	if len(choice.EquipmentSelection) > len(option.Items) {
-		picks = choice.EquipmentSelection[len(option.Items):]
-	}
-	refusal, err := choices.BundlePicksRefusal(option, picks)
+	refusal, err := choices.BundleRecordRefusal(option, choice.EquipmentSelection)
 	if err != nil {
-		return rpgerr.Newf(rpgerr.CodeInvalidArgument,
-			"failed to resolve persisted equipment categories for choice '%s' option '%s': %v",
+		return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
+			"failed to resolve equipment categories for choice '%s' option '%s': %v",
 			choice.ChoiceID, choice.OptionID, err)
 	}
 	if refusal != "" {
-		return rpgerr.New(rpgerr.CodeInvalidArgument, refusal)
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, refusal)
 	}
-	return nil
+	return option, nil
 }
 
 // clearChoicesBySource removes all choices from the specified source.
@@ -1286,7 +1351,7 @@ func (d *Draft) compileLanguages(raceData *races.Data) []languages.Language {
 }
 
 // compileInventory builds the inventory from equipment choices and grants
-func (d *Draft) compileInventory(bgGrant *backgrounds.Grant) []InventoryItem {
+func (d *Draft) compileInventory(bgGrant *backgrounds.Grant) ([]InventoryItem, error) {
 	inventory := make([]InventoryItem, 0)
 
 	// Add starting equipment from class grants (new Grant system)
@@ -1312,33 +1377,31 @@ func (d *Draft) compileInventory(bgGrant *backgrounds.Grant) []InventoryItem {
 		}
 	}
 
-	// Add equipment from choices (user selections)
-	reqs := choices.GetClassRequirementsWithSubclass(d.class, 1, d.subclass)
-	bgReqs := choices.GetBackgroundRequirements(d.background)
+	// Add equipment from choices (user selections). Each record is judged
+	// here as ValidateChoices judges it, so a record that never met
+	// ValidateChoices is refused rather than materialized or panicked on.
 	for _, choice := range d.choices {
 		if choice.Category != shared.ChoiceEquipment {
 			continue
 		}
-
-		req := d.equipmentRequirementFor(choice.ChoiceID, reqs)
+		req := d.equipmentRequirementOf(choice)
 		if req == nil {
-			// Choice IDs are unique across sources, so trying background
-			// requirements when the class lookup misses is safe.
-			req = d.equipmentRequirementFor(choice.ChoiceID, bgReqs)
+			// ValidateChoices' refusal, returned: a record no equipment
+			// requirement of its source asks for is never dropped.
+			return nil, rpgerr.New(rpgerr.CodeInvalidArgument, choices.NotAskedWords(choice))
 		}
-		if req == nil {
-			continue
+		option, err := judgedEquipmentRecord(choice, req)
+		if err != nil {
+			return nil, err
 		}
-
-		option := d.findEquipmentOption(choice.OptionID, req)
-		if option == nil {
-			panic(fmt.Sprintf("BUG: Invalid equipment option %s for choice %s", choice.OptionID, choice.ChoiceID))
+		items, err := materializeEquipmentOption(option, choice.EquipmentSelection[len(option.Items):])
+		if err != nil {
+			return nil, err
 		}
-
-		inventory = append(inventory, d.materializeEquipmentOption(option, choice.EquipmentSelection)...)
+		inventory = append(inventory, items...)
 	}
 
-	return stackInventory(inventory)
+	return stackInventory(inventory), nil
 }
 
 func stackInventory(items []InventoryItem) []InventoryItem {
@@ -1405,28 +1468,13 @@ func materializeItem(equip equipment.Equipment, quantity int) []InventoryItem {
 	return items
 }
 
-func (d *Draft) equipmentRequirementFor(
-	choiceID choices.ChoiceID,
-	reqs *choices.Requirements,
-) *choices.EquipmentRequirement {
-	if reqs == nil {
-		return nil
-	}
-
-	return d.findEquipmentRequirement(choiceID, reqs)
-}
-
-func (d *Draft) materializeEquipmentOption(
-	option *choices.EquipmentOption,
-	selected []shared.SelectionID,
-) []InventoryItem {
-	items := make([]InventoryItem, 0, len(option.Items)+len(selected))
-
-	fixedCount := len(option.Items)
-	if len(selected) < fixedCount {
-		panic(fmt.Sprintf("BUG: equipment selection for %s lost fixed items", option.ID))
-	}
-
+// materializeEquipmentOption is the inventory a judged record of option
+// produces: the option's items at their quantities, then each pick once.
+//
+// Errors: not found for a pick no catalogue resolves. A judged record's
+// picks all resolve, so this answers a record that skipped the judge.
+func materializeEquipmentOption(option *choices.EquipmentOption, picks []shared.EquipmentID) ([]InventoryItem, error) {
+	items := make([]InventoryItem, 0, len(option.Items)+len(picks))
 	for _, item := range option.Items {
 		equip, err := equipment.GetByID(item.ID)
 		if err != nil {
@@ -1434,16 +1482,14 @@ func (d *Draft) materializeEquipmentOption(
 		}
 		items = append(items, materializeItem(equip, item.Quantity)...)
 	}
-
-	for _, equipID := range selected[fixedCount:] {
+	for _, equipID := range picks {
 		equip, err := equipment.GetByID(equipID)
 		if err != nil {
-			panic(fmt.Sprintf("BUG: Invalid equipment ID in draft choices: %s - %v", equipID, err))
+			return nil, rpgerr.Newf(rpgerr.CodeNotFound, "invalid equipment ID in stored choices: %s", equipID)
 		}
 		items = append(items, materializeItem(equip, 1)...)
 	}
-
-	return items
+	return items, nil
 }
 
 // compileFeatures returns the character's class features using the unified grant system.
@@ -1787,14 +1833,18 @@ func (d *Draft) findEquipmentOption(
 	return nil
 }
 
-// buildEquipmentList builds the final equipment list from fixed items and category selections
+// buildEquipmentList is the record an answered bundle keeps: the option's
+// fixed items, then the category picks sent with it, judged whole by
+// [choices.BundleRecordRefusal] as a saved record is (rpg-project#2052),
+// so picks sent with an option that takes none are refused, not dropped.
+//
+// Errors: not found for an option item no catalogue resolves; invalid
+// argument for a record the judge refuses, in its words.
 func (d *Draft) buildEquipmentList(
 	selection EquipmentChoiceSelection,
 	option *choices.EquipmentOption,
 ) ([]shared.SelectionID, error) {
-	equipmentIDs := make([]shared.SelectionID, 0)
-
-	// Add fixed items
+	equipmentIDs := make([]shared.SelectionID, 0, len(option.Items)+len(selection.CategorySelections))
 	for _, item := range option.Items {
 		if _, err := equipment.GetByID(item.ID); err != nil {
 			return nil, rpgerr.Newf(rpgerr.CodeNotFound,
@@ -1802,25 +1852,9 @@ func (d *Draft) buildEquipmentList(
 		}
 		equipmentIDs = append(equipmentIDs, item.ID)
 	}
+	equipmentIDs = append(equipmentIDs, selection.CategorySelections...)
 
-	// Add category selections if option has category choices
-	if len(option.CategoryChoices) > 0 {
-		categoryIDs, err := d.validateCategorySelections(selection, option)
-		if err != nil {
-			return nil, err
-		}
-		equipmentIDs = append(equipmentIDs, categoryIDs...)
-	}
-
-	return equipmentIDs, nil
-}
-
-// validateCategorySelections validates category selections and returns the equipment IDs
-func (d *Draft) validateCategorySelections(
-	selection EquipmentChoiceSelection,
-	option *choices.EquipmentOption,
-) ([]shared.SelectionID, error) {
-	refusal, err := choices.BundlePicksRefusal(option, selection.CategorySelections)
+	refusal, err := choices.BundleRecordRefusal(option, equipmentIDs)
 	if err != nil {
 		return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
 			"failed to resolve equipment categories for option '%s': %v", selection.OptionID, err)
@@ -1828,8 +1862,7 @@ func (d *Draft) validateCategorySelections(
 	if refusal != "" {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, refusal)
 	}
-
-	return selection.CategorySelections, nil
+	return equipmentIDs, nil
 }
 
 // initializeClassResources adds class-specific resources to the character.

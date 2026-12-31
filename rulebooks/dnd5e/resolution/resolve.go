@@ -223,7 +223,7 @@ func (in *Input) Validate() error {
 	if err := in.validateOnlyItsPrice(); err != nil {
 		return err
 	}
-	if err := in.validateEffectPayer(); err != nil {
+	if err := in.validatePayer(); err != nil {
 		return err
 	}
 	if err := in.validateDescribedPrice(); err != nil {
