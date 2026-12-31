@@ -80,6 +80,8 @@ func CreateFromRef(input *CreateFromRefInput) (*CreateFromRefOutput, error) {
 		feature, err = createPatientDefense(input.Config, input.CharacterID)
 	case refs.Features.StepOfTheWind().ID:
 		feature, err = createStepOfTheWind(input.Config, input.CharacterID)
+	case refs.Features.CunningAction().ID:
+		feature = &CunningAction{id: refs.Features.CunningAction().ID, name: "Cunning Action", characterID: input.CharacterID}
 	case refs.Features.RecklessAttack().ID:
 		feature, err = createRecklessAttack(input.Config, input.CharacterID)
 	case refs.Features.DeflectMissiles().ID:

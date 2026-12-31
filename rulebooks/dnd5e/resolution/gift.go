@@ -14,8 +14,9 @@ import (
 )
 
 // giftMachine runs an ability that is only its price: a description with no
-// profile whose cost gives a turn slot (OnlyItsPrice on the description),
-// Action Surge's shape.
+// profile whose cost gives a turn slot or banks capacity (OnlyItsPrice on the
+// description). Action Surge gives a slot; Step of the Wind's Dash banks
+// movement.
 //
 // # It lands nothing
 //
@@ -34,8 +35,10 @@ import (
 type giftMachine struct {
 	ref     string
 	actorID string
-	// gives is the description's own gift, cloned, which the payment must equal.
+	// gives is the description's own gift of slots, and banks the capacity
+	// it banks, each cloned; the payment must equal both.
 	gives map[coreCombat.ActionType]int
+	banks map[combat.CapacityType]int
 	words string
 }
 
@@ -59,6 +62,7 @@ func newGift(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		ref:     ref,
 		actorID: in.AttackerID,
 		gives:   maps.Clone(definition.Cost.GrantSlots),
+		banks:   maps.Clone(definition.Cost.Grants),
 		words:   combat.GrantedWords(definition.Cost),
 	}, nil
 }
@@ -88,8 +92,9 @@ func (m *giftMachine) Start(_ context.Context, cast *Participants) (Step, error)
 
 // validateOnlyItsPrice refuses a payment that is not exactly the gift the
 // description states. The gift IS the cost, so a call that carried no cost, a
-// cost that charges nothing, another payer's, or a different gift would report
-// a gift that was never given. It runs in Validate, before the world is loaded
+// cost that charges nothing, another payer's, or a different gift (other
+// slots given, or other capacity banked) would report a gift that was never
+// given, since the words are the description's. It runs in Validate, before the world is loaded
 // and before anything is charged, because Start never sees the cost.
 func (in *Input) validateOnlyItsPrice() error {
 	m, ok := in.Machine.(*giftMachine)
@@ -106,7 +111,7 @@ func (in *Input) validateOnlyItsPrice() error {
 		return fmt.Errorf("%w: %s is paid by the one who uses it: %q uses it, %q was named to pay",
 			ErrBadAction, m.ref, m.actorID, in.Cost.PayerID)
 	}
-	if !maps.Equal(in.Cost.Profile.GrantSlots, m.gives) {
+	if !maps.Equal(in.Cost.Profile.GrantSlots, m.gives) || !maps.Equal(in.Cost.Profile.Grants, m.banks) {
 		return fmt.Errorf("%w: %s gives %s and its payment gives %s", ErrBadAction, m.ref,
 			givenOrNothing(m.words), givenOrNothing(combat.GrantedWords(in.Cost.Profile)))
 	}
