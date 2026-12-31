@@ -81,8 +81,9 @@ link of the ending that gave it) and how deep the held copy now runs
 (`Deepened`: resource, before, after); a status-ended result can carry words
 for why it ended (`Description`, allowed, not yet required). All are opaque
 to encounter and ride only their own beat (rpg-project#2057 and #2059,
-encounter half). Nothing sends them yet: resolution words endings and session
-copies the fields, each its own PR.
+encounter half). Resolution words every ending (rpg-project#2059, resolution
+half); nothing sends `Origin` or `Deepened` yet, and session copies the
+fields, each its own PR.
 An area membership that ends is told with words (rpg-project#2071, encounter
 half). Walking out of an area ("its holder walked out of it") and an area
 removed for no stated reason ("its area went away") are encounter's own
@@ -1268,8 +1269,10 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   targets. A status held inert (its world entry gone, changed, broken or
   clashed) still ends over its link and reads the reason's line when the
   caller says it is inert; a status neither in the game nor held inert, and
-  a giver with no title, are refused. Nothing reads them yet: resolution copies them onto its endings
-  next, and the record carries them since rpg-toolkit#3232.
+  a giver with no title, are refused. Resolution tells every ending in them:
+  each `Ended` row's and each concentration break's removal's
+  `Description`, and `PlaceEnded`'s. An ending it cannot word is refused,
+  never told blank (resolution half). Session copies them next.
 - **The rulebook says who handles each status do, and whether a status
   reads its link; resolution asks it.** `status.RoleOf(d)` answers
   `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or

@@ -72,7 +72,3 @@ func admitStatusReceiver(cast *Participants, member string) error {
 	}
 	return fmt.Errorf("%w: %q is not in the run", ErrBadParticipant, member)
 }
-
-// statusRestarted ends the old bindings to remake the same giving, not to
-// break the keeper's concentration. Only the benefits not remade are told as ended.
-const statusRestarted = "restarted"
