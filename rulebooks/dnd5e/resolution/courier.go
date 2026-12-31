@@ -178,6 +178,11 @@ type goneRecord struct {
 	// Saved is the status as it was held when it ended, saved; nil when it
 	// could not be saved. A concentration break reads its spell from it.
 	Saved *status.Data
+	// Inert is why the status was held inert when it ended ([status.InertOf]):
+	// a world status whose entry left the list, changed, broke or clashed
+	// keeps its link and still truly ends, and is worded by its reason
+	// alone ([courier.endedWords]). Empty for a status that played.
+	Inert status.InertReason
 	// Renewed is whether a giving that starts over replaced this status
 	// with its own remade one ([giveStatusMachine.renew]): the giving
 	// tells it, so it is no ending of its own ([courier.endedResults]).
@@ -689,6 +694,7 @@ func (c *courier) recordGone(holder string, before status.Held, gone []generic.G
 		if match >= 0 {
 			left[match] = false
 			record.Title = copyTitle(before[match])
+			record.Inert, _ = status.InertOf(before[match])
 			if d, err := status.ToData(before[match]); err == nil {
 				record.Saved = &d
 			}
@@ -975,14 +981,16 @@ func (c *courier) removal(g goneRecord) (encounter.ActivationResult, error) {
 // ([status.Game.EndedWords]): its status's own line for its reason, the
 // reason's line, or for one a giving ended ([status.ReasonGiven]) the given
 // status's title: GivenBy names the giving every status that ended while it
-// was heard, and only one that ended by it is worded by it. Words
+// was heard, and only one that ended by it is worded by it. A status held
+// inert is said to be ([goneRecord.Inert]), so its true ending is worded,
+// not refused as a status the game no longer has. Words
 // are the rulebook's alone: resolution never builds them, from an id or
 // otherwise.
 //
 // Errors: an ending the game cannot word, refused loudly with the holder
 // named, never told with no words.
 func (c *courier) endedWords(g goneRecord) (string, error) {
-	in := &status.EndedWordsInput{Status: g.Gone.Status, Why: g.Gone.Why}
+	in := &status.EndedWordsInput{Status: g.Gone.Status, Why: g.Gone.Why, Inert: g.Inert}
 	if g.Gone.Why == status.ReasonGiven {
 		in.GivenBy = g.GivenBy
 	}

@@ -26,6 +26,7 @@ Slice [rpg-project#2059](https://github.com/KirkDiggler/rpg-project/issues/2059)
   - a concentration break's removals;
   - a giving ending another status ("Lifted was given to its holder", by the world author's name);
   - a giving remade without a receiver;
+  - a status held inert, ended by a departure;
   - a place closed;
   - a place whose count ran out;
   - the refusal.
@@ -34,6 +35,8 @@ Slice [rpg-project#2059](https://github.com/KirkDiggler/rpg-project/issues/2059)
   - the Fog Cloud fixture's host says the fog veils no one. A host with no `Veils` leaves a place unsaid, and a rule across an unsaid place cannot answer (rpg-project#2050).
 
 ## Found
+
+- **An inert status still ends, and is told** (rpg-toolkit#3237's second review). A world status whose entry left the list loads inert and keeps its link, so a departure or a keeper's end over its link still ends it. `goneRecord.Inert` (from `status.InertOf` on the copy that left) is passed to `EndedWords`, which words it by the reason's line. The row carries the title the inert load gives it, its id. Pinned red first by `TestAnInertStatusEndedByADepartureIsToldInWords`. Mutant killed: inert not recorded.
 
 - **`given_<status>` stays, and is named.** A plain `given` with a typed giver needs a giver field on status-ended in encounter, and then session, api, protos and web reading it. That is not small. The words already name the giver for a reader, so the reason id is left as it is, a follow-up.
 - **An empty `Ended` stays nil.** The doors used to copy `endedResults` with `append(nil, …)`, which turned an empty list into nil. `endedResults` now returns nil when nothing ended (`TestACastHoldingNoStatusesCrossesQuietly` holds it).

@@ -61,3 +61,17 @@ func (s *ContestDamageTestSuite) TestARemovalWithAReasonNoOneCanWordIsRefused() 
 	s.Require().NoError(err, "a rulebook reason is worded")
 	s.Equal([]string{heroID + " Dodging: its holder took damage"}, endingWords(out.Ended))
 }
+
+// Door: Depart, over a status held inert. A world status whose entry left
+// the list loads inert and keeps its link; her departure still ends it,
+// and it is told in the reason's words, under the title the inert load
+// gives it (its id), never refused for being a status the game no longer
+// has.
+func (s *BerserkerDoorsTestSuite) TestAnInertStatusEndedByADepartureIsToldInWords() {
+	hero := s.frenzied()
+	hero.Statuses = append(hero.Statuses, status.Data{ID: "feasted", Link: "feast-1"})
+
+	out, err := Depart(s.ctx, &DepartInput{Character: hero, Game: s.scenes.game})
+	s.Require().NoError(err, "an inert status's true ending is told, not refused")
+	s.Contains(endingWords(out), heroID+" feasted: the one holding or keeping it left the run")
+}
