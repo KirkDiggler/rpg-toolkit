@@ -251,9 +251,9 @@ var subclassModifications = map[classes.Subclass]*SubclassModifications{
 	// Death Domain (DMG)
 	classes.DeathDomain: {
 		GrantedProficiencies: GrantedProficiencies{
-			Weapons: []shared.EquipmentCategory{
-				weapons.CategoryMartialMelee,
-			},
+			// The proficiency the sheet would hold is "martial", as for the
+			// War and Tempest domains (rpg-project#2081).
+			Weapons: []shared.EquipmentCategory{shared.EquipmentCategory(proficiencies.WeaponMartial)},
 		},
 		GrantedSpells: []SpellGrant{
 			{Level: 1, Spells: []spells.Spell{spells.FalseLife, spells.RayOfSickness}},

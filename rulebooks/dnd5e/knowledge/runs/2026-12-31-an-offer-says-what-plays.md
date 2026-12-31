@@ -20,7 +20,7 @@ This run is part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-projec
 - **This level only, not through 3.** No subclass has a row past the level it is chosen at; only domain spells come at 3 and 5, and they arrive as those levels are taken. A list "through 3" would show nothing more and would read as complete. Later features become honest once they are rows. ([rpg-project#2084](https://github.com/KirkDiggler/rpg-project/issues/2084))
 - **One primitive, at the offer's home.** "An offer says what it gives and what of it plays" is `Gives` over grants. It serves:
   - a class offered at creation;
-  - the level a sheet is about to take (monk 2: Flurry of Blows and Deflect Missiles, neither in play);
+  - the level a sheet is about to take (monk 2: Flurry of Blows, not in play; **corrected:** Deflect Missiles is a monk 3 row, beside the tradition);
   - a feature's options.
 
   Only the subclass offer and the sheet use it now; the other uses are named. ([rpg-project#2081](https://github.com/KirkDiggler/rpg-project/issues/2081))

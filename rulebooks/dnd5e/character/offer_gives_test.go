@@ -7,6 +7,7 @@ import (
 	"context"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -21,6 +22,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -31,22 +33,53 @@ import (
 type OfferGivesSuite struct {
 	suite.Suite
 	ctx context.Context
+	// answered is each subclass's answers to the questions its
+	// modifications add, as levelOne gave them.
+	answered map[classes.Subclass][]string
 }
 
 func TestOfferGivesSuite(t *testing.T) { suite.Run(t, new(OfferGivesSuite)) }
 
-func (s *OfferGivesSuite) SetupTest() { s.ctx = context.Background() }
+func (s *OfferGivesSuite) SetupTest() {
+	s.ctx = context.Background()
+	s.answered = map[classes.Subclass][]string{}
+}
 
 // givenByCode is what a subclass gives that its rows do not say: the parts
 // the creation path gives in code (bornHolding's cleric switch and the
 // draft's domain features). The offer cannot derive them, so this list is
 // what the sweep allows beyond the offer, and it may only shrink: the next
-// step moves each into its subclass's row (rpg-project#2081), and an entry
-// left here after its part moved fails the sweep.
+// step moves each into its subclass's row (rpg-project#2083), an entry
+// left here after its part moved fails the sweep, and one added fails
+// TestGivenByCodeOnlyShrinks.
+//
+// Not on it: the domains' heavy armour and martial weapons, given by a
+// switch in draft.go's compileProficiencies. The offer says them from the
+// modifications, and the sweep holds the sheet to it, so the offer is true;
+// the switch is a second hand that gives the same thing (rpg-project#2083).
 var givenByCode = map[classes.Subclass][]string{
 	classes.LightDomain:    {"status warding_flare", "feature " + refs.Features.WardingFlare().String()},
 	classes.TempestDomain:  {"status wrath_of_the_storm", "feature " + refs.Features.WrathOfTheStorm().String()},
 	classes.TrickeryDomain: {"feature " + refs.Features.BlessingOfTheTrickster().String()},
+}
+
+// givenByCodeCeiling is every part givenByCode may name: the list may lose
+// any of them and gain none.
+var givenByCodeCeiling = []string{
+	"status warding_flare", "feature " + refs.Features.WardingFlare().String(),
+	"status wrath_of_the_storm", "feature " + refs.Features.WrathOfTheStorm().String(),
+	"feature " + refs.Features.BlessingOfTheTrickster().String(),
+}
+
+// The list of code-given parts only shrinks: an entry not on the ceiling
+// fails, so a new subclass cannot be given in code and pass the sweep by a
+// line added here.
+func (s *OfferGivesSuite) TestGivenByCodeOnlyShrinks() {
+	for sub, parts := range givenByCode {
+		for _, part := range parts {
+			s.Contains(givenByCodeCeiling, part, "%s gives %q in code: move it into its row, never onto this list", sub, part)
+		}
+	}
 }
 
 // Every subclass every class offers, taken: the statuses, features and
@@ -72,9 +105,94 @@ func (s *OfferGivesSuite) TestEveryOfferSaysWhatTheLevelGives() {
 					s.True(holdsSpell(after, g.Ref), "%s %s: the offered spell %s is held", class, sub, g.Ref)
 				}
 			}
+			s.Empty(heldNotOffered(before, after, s.siblingBase(class, req.Options), req.Gives[sub], s.answered[sub], data.SubclassLevel),
+				"%s %s: the sheet holds no skill, language or spell the offer does not say", class, sub)
 		}
 	}
 	s.Equal(12, swept, "every offered subclass is swept")
+}
+
+// siblingBase is, for a class whose subclass is chosen at 1, the skills,
+// languages and spells every offered subclass's sheet holds: what the class
+// gives, whichever subclass is taken. Nil for a class chosen later (its
+// sheet before the level is the base).
+func (s *OfferGivesSuite) siblingBase(class classes.Class, offered []classes.Subclass) []string {
+	if classes.ClassData[class].SubclassLevel != 1 {
+		return nil
+	}
+	var base []string
+	for i, sub := range offered {
+		held := skillsLanguagesSpells(s.levelOne(class, sub))
+		if i == 0 {
+			base = held
+			continue
+		}
+		base = slices.DeleteFunc(base, func(part string) bool { return !slices.Contains(held, part) })
+	}
+	return base
+}
+
+// heldNotOffered is each skill, language and spell after holds that the
+// level gave beyond its base (the sheet before, and the class's rows at
+// the level; or, at 1, what every sibling holds) that the offer does not
+// say and no answer to the subclass's questions chose.
+func heldNotOffered(before, after *Character, siblings []string, gives []choices.Given, answers []string, level int) []string {
+	base := siblings
+	if before != nil {
+		base = skillsLanguagesSpells(before)
+		for _, grant := range classes.GetGrantsGainedAtLevel(after.classID, level) {
+			for _, sk := range grant.SkillProficiencies {
+				base = append(base, "skill "+string(sk))
+			}
+			for _, l := range grant.Languages {
+				base = append(base, "language "+string(l))
+			}
+		}
+	}
+	said := map[string]bool{}
+	for _, g := range gives {
+		switch g.Kind {
+		case choices.GivenSpell:
+			said["spell "+g.Ref] = true
+		case choices.GivenLanguage:
+			said["language "+g.Ref] = true
+		case choices.GivenProficiency:
+			said["skill "+g.Ref] = true
+		case choices.GivenFeature, choices.GivenStatus, choices.GivenChoice:
+		}
+	}
+	for _, a := range answers {
+		said[a] = true
+	}
+	var out []string
+	for _, part := range skillsLanguagesSpells(after) {
+		if !slices.Contains(base, part) && !said[part] {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+// skillsLanguagesSpells is c's proficient skills, languages and known
+// spells and cantrips, each said "skill x", "language x", "spell x".
+func skillsLanguagesSpells(c *Character) []string {
+	var out []string
+	for sk, rank := range c.skills {
+		if rank > 0 {
+			out = append(out, "skill "+string(sk))
+		}
+	}
+	for _, l := range c.languages {
+		out = append(out, "language "+string(l))
+	}
+	data, err := c.ToData()
+	if err == nil {
+		for _, sp := range append(append([]string(nil), data.KnownCantrips...), data.KnownSpells...) {
+			out = append(out, "spell "+sp[strings.LastIndex(sp, ":")+1:])
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // An Assassin's sheet says what its subclass gave, in the offer's words:
@@ -146,6 +264,17 @@ func (s *OfferGivesSuite) levelOne(class classes.Class, sub classes.Subclass) *C
 	s.Require().NoError(draft.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.Hermit}))
 	input := levelOneClassInput(t, class, func([]classes.Subclass) classes.Subclass { return sub })
 	input.Choices.SubclassChoices = subclassAnswers(sub, append([]skills.Skill{skills.Medicine, skills.Religion}, input.Choices.Skills...))
+	// The class's own picks count as answers too: a domain spell taken out
+	// of the prepare list moves the first options a pick takes.
+	for _, sp := range append(append([]spells.Spell(nil), input.Choices.Cantrips...), input.Choices.Spells...) {
+		s.answered[sub] = append(s.answered[sub], "spell "+string(sp))
+	}
+	for _, answer := range input.Choices.SubclassChoices {
+		for _, value := range answer.Values {
+			kind := map[shared.ChoiceCategory]string{shared.ChoiceSkills: "skill ", shared.ChoiceLanguages: "language ", shared.ChoiceCantrips: "spell "}[answer.Category]
+			s.answered[sub] = append(s.answered[sub], kind+string(value))
+		}
+	}
 	s.Require().NoError(draft.SetClass(input), "%s as %q", class, sub)
 	s.Require().NoError(draft.SetAbilityScores(&SetAbilityScoresInput{
 		Scores: shared.AbilityScores{
