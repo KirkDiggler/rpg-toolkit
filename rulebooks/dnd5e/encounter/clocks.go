@@ -524,23 +524,7 @@ func (e *Encounter) autoPassTurn(bubble *clock.Turn, member MemberID) (uint64, b
 	if err != nil {
 		return 0, false, nil, err
 	}
-	order, err := bubble.Order()
-	if err != nil {
-		return 0, false, nil, err
-	}
-	seq, err := e.appendClockBeat(map[string]interface{}{
-		"beat":   BeatTurnEnded,
-		"member": string(member),
-		"next":   out.Next,
-	}, order...)
-	if err != nil {
-		return 0, false, nil, err
-	}
-	looked, err := e.closeTurnBoundary(bubble, member, out.Milestones)
-	if err != nil {
-		return 0, false, nil, err
-	}
-	return seq, out.RoundWrapped, looked, nil
+	return e.closeTurnBoundary(bubble, member, out)
 }
 
 // driveOneMonsterTurn runs ONE unplayed member's whole turn: build view →
@@ -958,31 +942,17 @@ func (e *Encounter) endDrivenTurn(bubble *clock.Turn, active core.EntityID) (uin
 		return 0, false, nil, fmt.Errorf("end: %w", eerr)
 	}
 
-	order, oerr := bubble.Order()
-	if oerr != nil {
-		return 0, false, nil, fmt.Errorf("order: %w", oerr)
-	}
-
-	seq, berr := e.appendClockBeat(map[string]interface{}{
-		"beat":   BeatTurnEnded,
-		"member": string(activeID),
-		"next":   out.Next,
-	}, order...)
-	if berr != nil {
-		return 0, false, nil, fmt.Errorf("append beat: %w", berr)
-	}
-
 	// ANNOUNCE HERE, not from the caller once the whole drive is done. This
 	// call has just ended one driven member's turn and the clock has already
 	// named the next; the loop above will drive that member NEXT. Announcing
 	// from out there would publish this member's turn-end and the next one's
 	// turn-start after the next one had already swung — the exact ordering
 	// [Announcer]'s own doc exists to explain.
-	looked, aerr := e.closeTurnBoundary(bubble, activeID, out.Milestones)
+	seq, wrapped, looked, aerr := e.closeTurnBoundary(bubble, activeID, out)
 	if aerr != nil {
-		return 0, false, nil, fmt.Errorf("announce: %w", aerr)
+		return 0, false, nil, fmt.Errorf("end: %w", aerr)
 	}
-	return seq, out.RoundWrapped, looked, nil
+	return seq, wrapped, looked, nil
 }
 
 // boundariesFrom translates the leaf's milestones into this composition's own
@@ -3789,29 +3759,14 @@ func (e *Encounter) EndTurn(in *EndTurnInput) (*EndTurnOutput, error) {
 		return nil, fmt.Errorf("end turn %q: %w", in.Member, err)
 	}
 
-	order, oerr := bubble.Order()
-	if oerr != nil {
-		return nil, fmt.Errorf("end turn %q: %w", in.Member, oerr)
-	}
-
-	seq, err := e.appendClockBeat(map[string]interface{}{
-		"beat":   BeatTurnEnded,
-		"member": string(in.Member),
-		"next":   out.Next,
-	}, order...)
-	if err != nil {
-		return nil, fmt.Errorf("end turn append beat: %w", err)
-	}
-
 	// The caller's own turn end, announced BEFORE any unplayed member is
 	// driven below — same ordering rule as driveOneMonsterTurn's.
-	looked, aerr := e.closeTurnBoundary(bubble, in.Member, out.Milestones)
+	seq, wrapped, looked, aerr := e.closeTurnBoundary(bubble, in.Member, out)
 	if aerr != nil {
-		return nil, fmt.Errorf("end turn %q: announce: %w", in.Member, aerr)
+		return nil, fmt.Errorf("end turn %q: %w", in.Member, aerr)
 	}
 
 	var next MemberID
-	wrapped := out.RoundWrapped
 	lastSeq := seq
 	intelDeltas := looked
 	var settle []*clock.Turn
