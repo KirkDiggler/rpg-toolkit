@@ -18,6 +18,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // payment_price_test.go: a described ability's payment is held to its
@@ -124,18 +125,63 @@ func (s *ActivateStatusTestSuite) TestADescribedAbilityPaidWithNothingIsRefused(
 	s.Equal(2, hero.Resources[resources.RageCharges].Current, "no use is spent")
 }
 
-// TestADescribedAbilityRunWithNoCostIsNotHeld: today's contract, pinned.
-// A nil Input.Cost is the door's free action: Rage run with none is not
-// held to its price and charges nothing. Every session door sends the
-// description's cost; the PR names this as the one payment not held.
-func (s *ActivateStatusTestSuite) TestADescribedAbilityRunWithNoCostIsNotHeld() {
+// TestADescribedAbilityRunWithNoCostIsRefused: Rage's description charges
+// a bonus action and a use. Run with no cost at all, it is refused as a
+// bad action before anything loads or is paid: a nil cost is free only
+// for a description whose price charges nothing (rpg-project#2035).
+func (s *ActivateStatusTestSuite) TestADescribedAbilityRunWithNoCostIsRefused() {
 	hero := s.fixtures.barbarian(2)
 	rage := s.fixtures.herRageDescription(hero)
 	machine, err := NewAction(&ActionInput{Definition: *rage, AttackerID: heroID, StatusApplicationID: useLink})
 	s.Require().NoError(err)
 	out, err := s.resolve(machine, dice.NewRoller(), nil, s.scene(hero)...)
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.Contains(err.Error(), "no payment")
+	s.Nil(out, "nothing comes back to save")
+	s.Equal(2, hero.Resources[resources.RageCharges].Current, "no use is spent")
+	s.Equal(1, hero.ActionEconomy.BonusActionsRemaining, "nor the bonus action")
+}
+
+// TestAFreeDescriptionRunsWithNoCost: a description whose price charges
+// nothing (Rage's effect written with no cost) runs with a nil cost, and
+// still gives its status: a nil cost is the door's free action for it.
+func (s *ActivateStatusTestSuite) TestAFreeDescriptionRunsWithNoCost() {
+	hero := s.fixtures.barbarian(2)
+	free := *s.fixtures.herRageDescription(hero)
+	free.Cost = nil
+	machine, err := NewAction(&ActionInput{Definition: free, AttackerID: heroID, StatusApplicationID: useLink})
 	s.Require().NoError(err)
-	s.Equal(2, dirty(out, heroID).Resources[resources.RageCharges].Current, "nothing is charged")
+	out, err := s.resolve(machine, dice.NewRoller(), nil, s.scene(hero)...)
+	s.Require().NoError(err, "a free description runs with no cost")
+	saved := dirty(out, heroID)
+	s.Require().NotNil(saved)
+	s.Equal(2, saved.Resources[resources.RageCharges].Current, "nothing is charged")
+	s.Equal(1, saved.ActionEconomy.BonusActionsRemaining, "nor the bonus action")
+	s.Contains(heldIDs(out, heroID), "raging", "the effect still gives its status")
+}
+
+// TestADescribedAbilityPaidByAnotherIsRefused: the hero runs Rage and the
+// ally, another barbarian in the fight with uses and a bonus action of her
+// own, is named to pay its exact price. An effect is paid by the one who
+// uses it, as a gift and a cast are: refused as a bad action before
+// anything is paid, on either sheet.
+func (s *ActivateStatusTestSuite) TestADescribedAbilityPaidByAnotherIsRefused() {
+	hero := s.fixtures.barbarian(2)
+	ally := s.fixtures.barbarian(2)
+	ally.ID, ally.Name = allyID, "Brann"
+	rage := s.fixtures.herRageDescription(hero)
+	machine, err := NewAction(&ActionInput{Definition: *rage, AttackerID: heroID, StatusApplicationID: useLink})
+	s.Require().NoError(err)
+	cost := &Cost{PayerID: allyID, Profile: combatActions.CloneSpendProfile(rage.Cost), Turn: &Turn{Number: 1, Speed: 30}}
+	hero.Statuses = nil
+	out, err := s.resolve(machine, dice.NewRoller(), cost,
+		Participant{Character: hero}, Participant{Character: ally}, s.scenes.member(courierClericID, status.Data{ID: "marker"}))
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.Contains(err.Error(), allyID)
+	s.Nil(out, "nothing comes back to save")
+	s.Equal(2, ally.Resources[resources.RageCharges].Current, "the ally spends no use")
+	s.Equal(1, ally.ActionEconomy.BonusActionsRemaining, "nor her bonus action")
+	s.Equal(2, hero.Resources[resources.RageCharges].Current, "nor the hero")
 }
 
 // TestEveryClassesDescribedAbilitiesArePaidWithTheirOwnPrice: every
@@ -209,6 +255,31 @@ func (s *CastActionTestSuite) TestACastPaidWithoutItsSlotIsRefused() {
 	out, err = s.spellAttempt(caster, d, &Cost{PayerID: bardID, Profile: combatActions.CloneSpendProfile(d.Cost), SpellTurn: "run/1/bard"}, roll)
 	s.Require().NoError(err, "paid with its own price")
 	s.NotNil(out)
+}
+
+// TestACastPaidWithAnotherSlotLevelIsRefused: Healing Word, whose
+// description charges a bonus action and a level-1 slot, paid with the
+// bonus action and a level-2 slot, is refused before anything is paid or
+// rolled: a slot of another level is another price.
+func (s *CastActionTestSuite) TestACastPaidWithAnotherSlotLevelIsRefused() {
+	caster := baneCaster(1)
+	caster.ActionEconomy.BonusActionsRemaining = 1
+	caster.Resources[resources.SpellSlotLevel2] = character.RecoverableResourceData{Current: 1, Maximum: 1}
+	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.HealingWord})
+	s.Require().Equal(map[coreResources.ResourceKey]int{resources.SpellSlotLevel1: 1}, d.Cost.Pools,
+		"Healing Word charges one level-1 slot")
+	roll := &countingCastRoller{facedRoller: facedRoller{other: 4}}
+	payment := paidWith(d.Cost, maps.Clone(d.Cost.Slots), map[coreResources.ResourceKey]int{resources.SpellSlotLevel2: 1})
+
+	out, err := s.spellAttempt(caster, d, &Cost{PayerID: bardID, Profile: payment, SpellTurn: "run/1/bard"}, roll)
+
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.Contains(err.Error(), "spell_slot_level_")
+	s.Nil(out)
+	s.Zero(roll.calls, "nothing is rolled")
+	s.Equal(2, caster.Resources[resources.SpellSlotLevel1].Current, "no level-1 slot is spent")
+	s.Equal(1, caster.Resources[resources.SpellSlotLevel2].Current, "nor the level-2 slot")
+	s.Equal(1, caster.ActionEconomy.BonusActionsRemaining, "nor the bonus action")
 }
 
 // TestADescribedPaymentWithAZeroEntryIsRefusedInTheCostsWords: Rage paid

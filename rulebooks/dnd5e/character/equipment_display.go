@@ -121,14 +121,13 @@ func (c *Character) EquipmentView() *EquipmentView {
 	items = append(items, c.ownedItemRows()...)
 
 	breakdown := c.SheetAC()
-	mainHand := c.GetEquippedSlot(SlotMainHand)
 	return &EquipmentView{
 		Items:          items,
 		Equipped:       maps.Clone(c.equipmentSlots),
 		Slots:          append(cloneSlotTaxonomy(), c.wornSlotDefs()...),
 		ACTotal:        breakdown.Total,
 		ACNote:         ACNote(breakdown),
-		MainHandDamage: MainHandDamage(mainHand.AsWeapon(), c.GetEquippedSlot(SlotOffHand)),
+		MainHandDamage: c.mainHandDamage(),
 	}
 }
 
@@ -146,28 +145,27 @@ func slotKeys(slots []InventorySlot) []string {
 	return keys
 }
 
-// MainHandDamage composes the resolved main-hand damage display for the
-// given equipped state (rpg-toolkit#811, contract §5): occupancy changes
-// the die. A versatile weapon grips two-handed — its die steps up one
-// notch (e.g. "1d8" -> "1d10") — only when offHand is nil (the off hand
-// is completely empty, not merely holding a shield). Whenever offHand
-// holds a weapon, its damage folds in as a dual-wield fragment, e.g.
-// "1d4 piercing damage · off-hand 1d4 piercing damage". Returns "" if
-// mainWeapon is nil.
-func MainHandDamage(mainWeapon *weapons.Weapon, offHand *EquippedItem) string {
-	if mainWeapon == nil {
+// mainHandDamage composes the resolved main-hand damage display
+// (rpg-toolkit#811, contract §5) from the pools the main-hand attack rolls
+// ([AssembleAttack]), so the sheet cannot show a die the swing does not
+// roll: a versatile weapon with the other hand empty shows its versatile die
+// (rpg-project#2023). Whenever the off hand holds a weapon, the damage its
+// attack rolls folds in as a dual-wield fragment, e.g.
+// "1d4 piercing damage · off-hand 1d4 piercing damage". Returns "" when the
+// main hand holds no weapon, or holds one the assembly cannot compile.
+func (c *Character) mainHandDamage() string {
+	if c.GetEquippedSlot(SlotMainHand).AsWeapon() == nil {
 		return ""
 	}
-
-	pools, err := mainWeapon.DamageForGrip(offHand == nil)
+	definition, err := AssembleAttack(c, &AssembleAttackInput{Slot: SlotMainHand})
 	if err != nil {
 		return ""
 	}
-	line := damagePoolLine(pools)
-	if offWeapon := offHand.AsWeapon(); offWeapon != nil {
-		offHandPools, err := offWeapon.DamageForGrip(false)
+	line := damagePoolLine(definition.Attack.Damage)
+	if c.GetEquippedSlot(SlotOffHand).AsWeapon() != nil {
+		offHand, err := AssembleAttack(c, &AssembleAttackInput{Slot: SlotOffHand})
 		if err == nil {
-			line += fmt.Sprintf(" · off-hand %s", damagePoolLine(offHandPools))
+			line += fmt.Sprintf(" · off-hand %s", damagePoolLine(offHand.Attack.Damage))
 		}
 	}
 	return line

@@ -110,8 +110,9 @@ func (s *CharacterAttackTestSuite) TestAssembleAttack_LongswordCarriesStaticEvid
 	s.Equal(5, definition.Attack.AttackBonus)
 	s.Equal(&combatActions.AbilityContribution{Ability: abilities.STR, Modifier: 3}, definition.Attack.Ability)
 	s.Equal(refs.Weapons.Longsword(), definition.Attack.Weapon.Ref)
+	// The off hand is empty, so the versatile longsword is in two hands.
 	s.Equal([]damage.Damage{{
-		Dice:       "1d8",
+		Dice:       "1d10",
 		Type:       damage.Slashing,
 		Properties: []damage.Property{damage.AddsAttackAbilityModifier},
 	}}, definition.Attack.Damage)
@@ -191,8 +192,8 @@ func (s *CharacterAttackTestSuite) TestAssembleAttack_ProficiencyChangesAccuracy
 }
 
 func (s *CharacterAttackTestSuite) TestAssembleAttack_VersatileGripChangesOnlyTheDie() {
-	oneHanded := s.assemble(s.martialHero(), s.mainHand())
-	twoHanded := s.assemble(s.martialHero(), &AssembleAttackInput{Slot: SlotMainHand, TwoHanded: true})
+	oneHanded := s.assemble(s.armedWith(string(weapons.Longsword), string(armor.Shield)), s.mainHand())
+	twoHanded := s.assemble(s.martialHero(), s.mainHand())
 
 	s.Equal("1d8", oneHanded.Attack.Damage[0].Dice)
 	s.Equal("1d10", twoHanded.Attack.Damage[0].Dice)
@@ -303,7 +304,8 @@ func (s *CharacterAttackTestSuite) TestAssembleAttack_PreservesEveryDamagePool()
 	weapons.All[weapons.Longsword] = modified
 	s.T().Cleanup(func() { weapons.All[weapons.Longsword] = original })
 
-	definition := s.assemble(s.martialHero(), s.mainHand())
+	// A shield keeps the longsword in one hand, so no pool steps.
+	definition := s.assemble(s.armedWith(string(weapons.Longsword), string(armor.Shield)), s.mainHand())
 
 	s.Equal(modified.Damage, definition.Attack.Damage)
 }

@@ -148,6 +148,82 @@ rest and a departure keep their own collectors and lists. For a sequence,
 `Output.Ended` is the whole interaction's list and is not moved onto the
 steps.
 
+**Every giving is told once (rpg-project#2015).** The giving's twin of
+`Output.Ended` is `Output.Given`: every status given in the call that no
+teller already told, in the shape a door tells one (`ImposedEffect`, with a
+deepening's `Deepened` and a replaced copy ahead of it).
+- The door tellers, `appliedStatuses` and `givenEffects`, mark each giving
+  they read as told (`givenRecord.Told`).
+- A cast marks its own keepers (`concentrating`, `spell_lasting`) as told,
+  because its outcome tells them as its concentration.
+- `courier.untoldGivings` tells the rest.
+
+What lands in `Output.Given`:
+- a status an ending gave inside a blow's damage (rage over at 0, then its
+  frenzy's exhaustion);
+- a place's occupant marker on entry;
+- a status a hit gives through a held status's step;
+- the givings made before a pause.
+
+A giving to a place is never there: it is the place's area to tell, as its
+endings are never on `Output.Ended`. A stopped giving and the rules'
+bookkeeping are never told.
+
+Each outcome that has its own list carries the rest instead:
+- a boundary moves the list onto `BoundaryOutcome.Given` (as it moves
+  `Ended`);
+- a long rest and a short rest carry `Given` on their outputs.
+
+Death saves, departure and a check are not covered yet: each becomes its own
+line when a use case lands.
+
+**Every telling of a giving carries its own cause.** `ImposedEffect.From` and
+`ActivationEffect.From` are typed (`status.Origin`):
+- the status whose step gave it (or the place holding that status);
+- the spell, the thing or the feature.
+
+It is this giving's cause even for a deepening, whose `Given` is the held
+copy's key and so names the first giving's source. `FromLink` is the link of
+the held copy whose step made the giving; it is empty for a door's. A reader
+never parses `Given` for a cause.
+
+**What a reader can recover from `Ended` and `Given`, and what it cannot.**
+- *The cause is recoverable.* When the giving was made by a status's step
+  as it ended, `From` and `FromLink` match that ending's entry on `Ended`
+  (its `Address.StatusRef` and `Address.Link`).
+- *A chain is recoverable too.* Frenzy's exhaustion names frenzied under
+  the rage's link, and frenzied's ending names the same link as raging's.
+  So "raging ended, frenzied ended with it, exhaustion given because of
+  that" is read by matching ref and link.
+- *The order between two lists is not recoverable.* `Ended` and `Given`
+  share no sequence, so a reader cannot tell which of two unrelated
+  endings and givings came first. That is a gap, named for
+  rpg-project#2017, and no sequence is built.
+
+**The law, and what it holds today.** A test-only witness
+(`told_once_law_test.go`, set by the package's `TestMain` through the nil
+hook `tellingWitness` at the returns of `resolveOn`, `longRestOn` and
+`restAnHour`) holds every call in the suite to the law:
+- every giving the courier recorded is told exactly once in what the call
+  returns;
+- a paused call is told at most once, because a door's telling froze with
+  the outcome and the resumed call tells it.
+
+Not counted:
+- a cast's keepers, which are told as its concentration;
+- givings to places.
+
+Three older tellings repeat a giving in a nested view. They are named as
+the witness's known exceptions, so a new one fails:
+- a cast's failed save, in both `Targets[].Save.Imposed` and
+  `Targets[].Applied`;
+- a strike's on-hit giving, in both `Statuses[].Imposed` and
+  `Statuses[].Contest.Imposed`;
+- `GiveStatusOutcome.Effects`, which tells a place's giving and a kept
+  status's keeper.
+
+They are filed as rpg-project#2039.
+
 `resolveOn` returns two separate lists
 in publication order on the shared `Output`, including for a boundary:
 `StatusRoundCountChanges` for rounds that begin or scale, and `NextTurnsAwaited`
@@ -336,8 +412,8 @@ cost's own words.
 | machine | reference price | where it comes from | held |
 |---|---|---|---|
 | gift (`gift.go`), only its price | the description's cost | `Definition.Cost` at `NewAction` | yes; a nil cost is also refused, as before |
-| ability with an effect (`effect.go`) | the description's cost | `Definition.Cost` at `NewAction` | yes |
-| cast (`action.go`, `newCast`) | the spell description's cost | `Definition.Cost` at `NewAction` | yes |
+| ability with an effect (`effect.go`) | the description's cost | `Definition.Cost` at `NewAction` | yes; paid by its user only |
+| cast (`action.go`, `newCast`) | the spell description's cost | `Definition.Cost` at `NewAction` | yes; paid by its caster only |
 | cast rebuilt from a pause (`pose_cast_status.go`) | the frozen price | the pause (`samePrice`) | already: paid at its first door |
 | a character's swing (strike from an Attack profile) | the sheet's price | `character.CostOfSwing`: one banked attack, or the Attack action netted in | no, named: `Definition.Cost` is not its price |
 | a monster's action (strike or sequence) | one action when it states no cost | `monster.CostOfAction` | no, named |
@@ -345,10 +421,20 @@ cost's own words.
 | activations (`activation.go`): a combat ability, a thing's use, a driven Dash | the feature's own or the stat block's | `monster.CostOfDash`, the feature path | no description to hold to |
 | movement, boundary, contest, save, give status, obey, stand up, close place | none from a description | the caller's own | not applicable |
 
-A nil `Input.Cost` is still the door's free action ("only a caller that
-compiled a price passes one"): a described machine run with none is not held
-and charges nothing (`TestADescribedAbilityRunWithNoCostIsNotHeld`). Every
-session door that runs a described machine sends the description's cost.
+A nil `Input.Cost` is the door's free action only for a description whose
+price charges nothing. A held machine whose price charges something, sent no
+cost, is refused (`ErrBadAction`, `TestADescribedAbilityRunWithNoCostIsRefused`);
+a free description still runs with none (`TestAFreeDescriptionRunsWithNoCost`).
+Every session door that runs a described machine sends the description's cost,
+and this is what holds a host to it.
+
+An effect is paid by the one who uses it, as a gift and a cast are
+(`Input.validateEffectPayer`, `TestADescribedAbilityPaidByAnotherIsRefused`).
+
+A scene that runs a priced description to test something else pays its price
+through one fixture, `paidHonestly` (`honest_cost_test.go`): its actor pays the
+description's own price, and its sheet is made able to pay and no more. A scene
+that tests the payment builds its cost by hand.
 
 Not built, named: a price that varies by choice (a cast at a higher slot, a
 smite's slot level) needs the reference to take the choice. No price varies

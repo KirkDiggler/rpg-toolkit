@@ -806,6 +806,14 @@ func kindsOnSubjects(on []string, dos []map[string]any) []string {
 			answer = does != "" || drawn != ""
 			home, homed = []effects.Subject{Appearance}, answer
 		}
+		// A step, and an answer read only where an event is heard, are both
+		// refused on a question, each in its own words.
+		notAsked := fmt.Sprintf("a %s is a step", kind)
+		hears := "carries out none"
+		if heardOnly(kind) {
+			notAsked = fmt.Sprintf("a %s is read only where an event is heard", kind)
+			hears = "hears none"
+		}
 		for _, word := range on {
 			subject := effects.Subject(word)
 			switch {
@@ -820,9 +828,9 @@ func kindsOnSubjects(on []string, dos []map[string]any) []string {
 				}
 				problems = append(problems, fmt.Sprintf("%s answers only %s, not %q", what, strings.Join(quoted, " or "), subject))
 			case !answer && subject == Damaged:
-				problems = append(problems, fmt.Sprintf("a %s is a step, and %q is asked per damage component and carries out none; fire it on %q", kind, subject, Hurt))
+				problems = append(problems, fmt.Sprintf("%s, and %q is asked per damage component and %s; fire it on %q", notAsked, subject, hears, Hurt))
 			case !answer && questions[subject]:
-				problems = append(problems, fmt.Sprintf("a %s is a step, and %q is a question that carries out none", kind, subject))
+				problems = append(problems, fmt.Sprintf("%s, and %q is a question that %s", notAsked, subject, hears))
 			case answer && subject == effects.Ends:
 				problems = append(problems, fmt.Sprintf("a %s is an answer, and %q asks nothing", kind, subject))
 			}

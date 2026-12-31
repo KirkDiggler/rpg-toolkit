@@ -79,6 +79,12 @@ type LongRestOutput struct {
 	// not here, as with [ShortRestOutput.Ended].
 	Ended []encounter.ActivationResult
 
+	// Given is every status a held status's step gave during the rest (a
+	// status that gives another as the rest ends it), told as
+	// [BoundaryOutcome.Given] tells a boundary's. Empty is the ordinary
+	// case.
+	Given []ImposedEffect
+
 	// Character is an independently owned snapshot of the attached sheet after
 	// its long rest completed.
 	Character *character.Data
@@ -181,6 +187,7 @@ func longRestOn(
 		DirtyMonsters:       dirtyMonsters(cast),
 		ConcentrationBreaks: breaks,
 		Ended:               append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
+		Given:               cast.courier.untoldGivings(),
 	}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {
@@ -196,6 +203,7 @@ func longRestOn(
 	}
 	out.PlacesEnded = cast.courier.placesEnded()
 	out.ReachDropped = cast.courier.reachDrops()
+	witness(cast.courier, out)
 	return out, nil
 }
 

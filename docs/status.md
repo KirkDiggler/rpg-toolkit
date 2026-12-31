@@ -57,12 +57,15 @@ Cunning Action's Dash shares the same base-speed gap: a rogue banks her
 base speed, not her speed after modifiers. Hide, the rule's third
 Cunning Action option, is not built: a description cannot carry a check
 yet (the described check, rpg-project#2001).
-A session pin bump alone gives a level 2 rogue two Cunning Action rows
-that refuse when used, with nothing spent: the session cannot yet offer or
-run a row per option. The order is rpg-project#1984 (the session offers a
-row per option and runs the option it compiled) and rpg-project#1986 (the
-gift machine carries and reports banked movement) first, then the
-session's pin bump. Step of the Wind sits in the same gap.
+The session offers and runs a row per option (rpg-project#1984): one Activate
+row per option, the option's key part of the row's id, compiled from the
+option and paid at the door. It pins rulebooks/dnd5e v0.337.4 with resolution
+v0.117.4, which carries rpg-project#1986. A level 2 monk's bonus slot shows
+"Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
+Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
+Dash" and "Cunning Action: Disengage", with no pool spent. A player does not
+have them yet: rpg-api and the web still pin an older session, and take this
+one in the integration sprint.
 Rung 1 cannot be walked — there is no level field on the wire and no level-up
 RPC — so its evidence is the toolkit suite.
 
@@ -713,6 +716,8 @@ See "Paused / on hold" below.
 
 ## Recently landed (last 30 days, highlights)
 
+- **A versatile weapon with the other hand empty rolls its versatile die by default (rpg-project#2023).** The attack assembly decides the grip from the character package's one reading of the other hand (`character.otherHand`): a versatile weapon beside an empty hand (no weapon, no shield, nothing held) is wielded in two hands, so a longsword rolls 1d10; anything there keeps it in one hand at 1d8. This is the default, not the rule: the rules give the grip to the wielder, and the default costs a Dueling fighter with a versatile weapon and no shield their +2 (1d8 + 2 became 1d10). The wielder's choice is rpg-project#2041, not built. `AssembleAttackInput.TwoHanded`, a flag no caller set, is gone. The sheet's main-hand damage reads the pools the attack rolls, so the two cannot disagree. Great Weapon Fighting (hands: two) applies to a versatile weapon in two hands. Resolution's `statusOtherHand` still reads the other slot itself (on rpg-project#2041). Integration sprint, at the re-pin of this module: resolution fails 3 tests (the Shillelagh precondition; `other_hand: empty` left out under a two-handed grip; a longsword's d8 now 10) and session 20 (seven healing scenes whose setup blow is a longsword; the attack story; the conceal fight; the warhammer facts; nine react-window tests; one offer-window test). Gap: rpg-project#2036 (a monk weapon never takes the higher Martial Arts die).
+- **The last refusals that showed an id speak player words (rpg-project#2022).** An item picked inside an equipment bundle that the bundle does not offer now reads "Club is not offered" (or `There is no equipment called "x"`) through `choices.EquipmentNotOffered`, the same sentence as every other refused answer. An answer given more than once reads "Fire Bolt is chosen more than once" (`choices.chosenTwice`), for a cantrip or a spell repeated in one choice and for a bonus cantrip that repeats another choice's.
 - **A death save says it rolls no ability (rpg-project#1994).** The death save's `save` event states `ability: none` (`status.NoAbility`) beside `seen: no`. A held status whose When reads `ability` is refused by it rather than left depending on a missing fact. Fixed here: a dying creature holding dodging could not make a death save (`resolution: death save for "death-save-hero": resolution: a held status cannot answer: death-save-hero's dodging cannot answer "save": ability is missing`), and the same was true of raging (`{ability: str}`; `…raging cannot answer "save": ability is missing`). Both now resolve (`TestADyingCreatureHoldingDodgingMakesADeathSave`, `TestADyingCreatureHoldingRagingMakesADeathSave`). In play, dodging ends at its holder's turn start and raging at 0 HP, so the change a player sees is for an authored status that reads a save's ability and outlasts a turn. A When may name `none` (an author writes `no ability`); only an event built outside the save door states it, since the door states one of the six. Every other save or check event states its ability: the door's saves and checks, and a contest's carrier.
 - **Barbarian 2 gives Danger Sense (rpg-project#1989).** The barbarian's level 2 row gives the Reckless Attack feature and the `danger_sense` status: advantage on a Dexterity saving throw when she sees the creature the save came from (the save's `seen` fact, rpg-project#1988). Three departures from 5e: a trap or an authored place is no creature, so its save says `seen: no` and Danger Sense does not apply; deafened is not checked (no deafened status exists); incapacitated is not checked (no such subject or facet, rpg-toolkit#1963). Blinded needs no check: a blinded barbarian's saves say `seen: no`. The refusal when the sight cannot say is under Known rough edges.
 - **A saving throw says whether the saver sees its source (rpg-project#1988).** The `save` event a held status hears carries `seen`, defined as whether the saver sees the creature the save came from: the caster of a spell, the attacker of an on-hit save, whoever gave the status that asks the save (a turn-end save on a status another creature gave her), the holder of an ungiven status that asks someone else (Wrath of the Storm's cleric, asking her attacker), or the maker of a place a spell opened. It is yes when the saver can see that creature and no when she cannot (a blinded saver, a wall between them). It is also no when no creature but the saver is behind the save (a host-raised `NewSave`, a bare `RollSave`, her own ungiven status asking her, a death save) and when a place is (a trap or a place an author put in the room; a place is no creature). The answer comes from the call's sight (`gamectx.Visibility`), the same answer an attack frame reads. See the rough edges below.
@@ -1068,15 +1073,37 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
 
 ### dnd5e rulebook
 
+- **A description's effect can wait on a test, but nothing runs it yet.**
+  `actions.EffectProfile.Test` (`EffectTest`) is a one-of: the d20 test the
+  user must win before a heal or a status lands. Its one built arm is the
+  check (`CheckGate`): a skill, against a DC of at least 1 or the passive score
+  of the creatures a `CheckOf` names (only `watchers` is built; resolution
+  decides who they are). The save arm, `saves.SaveGate`, comes with Stunning
+  Strike, Trip Attack or Turn Undead as descriptions. `Definition.Validate`
+  refuses an empty test, a check with no skill or an unknown one, against both
+  or neither, a DC below 1, or an unknown `Of`. An effect refuses an unknown
+  field at decode, all the way down. `Describe` states the test as a fact
+  (`BaseFacts.Test`), and `EffectTest.Words` reads it as a player does.
+  `EffectProfile.Parts` lists an effect's parts so a runner can refuse one it
+  does not read, but resolution's effect machine does not ask yet, and would
+  land a tested effect unchecked. So
+  `features.TestNoDescriptionTheRulebookHandsOutWaitsOnATestYet` refuses a
+  test on every option, described definition and status given, until
+  rpg-project#2025 (rpg-project#2027 deletes it). Not built: an opposed check,
+  the save arm, the facts `skill` and `proficient` on a check event (heavy
+  armour's Stealth disadvantage needs `skill`), and a status step that asks a
+  check.
 - **The rulebook says who handles each status do, and whether a status
   reads its link; resolution does not ask yet.** `status.RoleOf(d)` answers
   `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or
   heard the event reads it). It fails on a do of no kind. `status.Kinds()`
   lists every kind with its roles, and a kind cannot be added to the table
   without its role. A `cancel` is an answer read only where an event is
-  heard, and `Game.Check` still never places it on a question. A `show` is
-  an answer with `does` or `drawn` and a step otherwise. `become` has no
-  reader anywhere and no status writes it. `Game.ReadsLink(id)` answers from
+  heard (`Kind.HeardOnly`), and `Game.Check` refuses it on a question in
+  those words. A `show` is an answer with `does` or `drawn` and a step with
+  `what`, `screen` or `words`; one with both is refused at decode
+  (`Show.Check`). `become` has no reader anywhere and no status writes it
+  (its deletion is rpg-project#2045). `Game.ReadsLink(id)` answers from
   the text's holes whether a status reads `$link`. Resolution's `isStep` is
   still its own hand list, which files `grant` and a `what`-only `show` as
   answers. Its link fills are still trials that always answer yes, because a

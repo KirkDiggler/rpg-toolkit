@@ -117,7 +117,7 @@ func (s *PlacesTestSuite) placesWorld(hero spatial.Position, areas ...encounter.
 // run resolves machine over cast in world, with places standing.
 func (s *PlacesTestSuite) run(machine Machine, roller dice.Roller, world encounter.EncounterData, places []Place, cast ...Participant) (*Output, error) {
 	s.Empty(unknownHeld(s.game, cast, places), "a scene holds an id the game does not have")
-	return s.addressed(cast)(Resolve(s.ctx, &Input{
+	return s.addressed(cast)(resolvePaid(s.ctx, &Input{
 		World: world, Participants: cast, Places: places, Machine: machine, Game: s.game,
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
@@ -378,6 +378,11 @@ func (s *PlacesTestSuite) TestSteppingInDealsTheFailedSaveDice() {
 	s.Equal(floorLink, scorched.Link)
 	s.Equal(status.OriginOfPlace(floorID).String(), scorched.With[status.FromHole], "what a place gives records the place")
 	s.Equal(onTheEdge, s.moved(out).To, "the step lands")
+	// No door tells what a place gives its occupant on entry: the call
+	// does (rpg-project#2015).
+	told := givenOf(out.Given, heroID, "scorched")
+	s.Require().NotNil(told, "the marker is told")
+	s.Equal(floorLink, told.Address.Link)
 }
 
 // moved is out's movement outcome.

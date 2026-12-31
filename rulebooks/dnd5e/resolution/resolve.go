@@ -138,7 +138,9 @@ type Input struct {
 
 	// Cost is what this interaction costs the actor who declared it. NIL IS A
 	// FREE ACTION and is the common case today — only a caller that compiled a
-	// price passes one.
+	// price passes one. A machine built from a description whose price charges
+	// something has compiled one: sent nil, it is refused
+	// ([Input.validateDescribedPrice]).
 	//
 	// It is paid HERE, after pure machine preflight and before execution, and the machine is never told:
 	// it cannot tell a swing that cost an action from one that cost nothing,
@@ -219,6 +221,9 @@ func (in *Input) Validate() error {
 		return err
 	}
 	if err := in.validateOnlyItsPrice(); err != nil {
+		return err
+	}
+	if err := in.validateEffectPayer(); err != nil {
 		return err
 	}
 	if err := in.validateDescribedPrice(); err != nil {
@@ -390,6 +395,17 @@ type Output struct {
 	// own list on [BoundaryOutcome.Ended] and leaves this one empty. Empty is
 	// the ordinary case.
 	Ended []encounter.ActivationResult
+
+	// Given is every status given during this interaction that the
+	// machine's own outcome does not already tell, the twin of Ended: a
+	// status an ending gave inside a blow's damage (rage over at 0, its
+	// frenzy's exhaustion), or one a held status's step gave on an event
+	// no door marks. Each is told as [appliedStatuses] tells a door's,
+	// with its deepening. A giving is told once, by the first teller that
+	// reads it ([courier.untoldGivings]). A boundary tells its own list on
+	// [BoundaryOutcome.Given] and leaves this one empty. Empty is the
+	// ordinary case.
+	Given []ImposedEffect
 
 	// Acts is every act a held status's step asked for, in order: a fade,
 	// words, rounds passing, a relocation or a move for the host to carry
@@ -619,10 +635,12 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 
 	saved := cast.saved
 	courierEnded := append([]encounter.ActivationResult(nil), cast.courier.endedResults()...)
+	courierGiven := cast.courier.untoldGivings()
 	if boundary, ok := outcome.(BoundaryOutcome); ok {
 		boundary.Saved = saved
 		boundary.Ended = courierEnded
-		outcome, saved, courierEnded = boundary, nil, nil
+		boundary.Given = courierGiven
+		outcome, saved, courierEnded, courierGiven = boundary, nil, nil, nil
 	}
 
 	statusKept, statusEnded, err := cast.courier.concentrationRecord()
@@ -659,7 +677,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		return nil, err
 	}
 
-	return &Output{
+	out := &Output{
 		World:                   stored(),
 		OpenedAreas:             opened,
 		ClosedAreas:             closed,
@@ -676,12 +694,15 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		ConcentrationChecks:     kept,
 		ConcentrationBreaks:     ended,
 		Ended:                   courierEnded,
+		Given:                   courierGiven,
 		Acts:                    cast.courier.statusActs(),
 		Passed:                  cast.courier.passedOffers(),
 		Saved:                   saved,
 		StatusRoundCountChanges: append(counts, cast.counts...),
 		NextTurnsAwaited:        nextTurns,
-	}, nil
+	}
+	witness(cast.courier, out)
+	return out, nil
 }
 
 // DueStatus is one status a use owes its user: everything the session needs to
@@ -1145,6 +1166,9 @@ func (in *Input) validateDrivenDash() error {
 // gives a turn slot, [combat.SpendProfile.GrantSlots]). Validate has run first and
 // refused a negative or non-slot amount, so a positive amount is a charge.
 func chargesSomething(p *combat.SpendProfile) bool {
+	if p == nil {
+		return false
+	}
 	for _, n := range p.Slots {
 		if n > 0 {
 			return true

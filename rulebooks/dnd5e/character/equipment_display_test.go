@@ -416,28 +416,45 @@ func (s *EquipmentDisplayTestSuite) TestEquipmentView_DualWield() {
 	s.Assert().Equal("1d4 piercing damage · off-hand 1d4 piercing damage", view.MainHandDamage)
 }
 
-func (s *EquipmentDisplayTestSuite) TestMainHandDamage() {
+// TestEquipmentView_MainHandDamage: the shown main-hand damage follows what
+// the hands hold, read from the attack the main hand rolls.
+func (s *EquipmentDisplayTestSuite) TestEquipmentView_MainHandDamage() {
 	longsword := weapons.All[weapons.Longsword]
 	greatsword := weapons.All[weapons.Greatsword]
 	dagger := weapons.All[weapons.Dagger]
 	shield := armor.All[armor.Shield]
 
 	testCases := []struct {
-		name       string
-		mainWeapon *weapons.Weapon
-		offHand    *EquippedItem
-		expected   string
+		name      string
+		inventory []InventoryItem
+		slots     EquipmentSlots
+		expected  string
 	}{
-		{"no main-hand weapon", nil, nil, ""},
-		{"versatile, off hand free", &longsword, nil, "1d10 slashing damage"},
-		{"versatile, shield in off hand", &longsword, &EquippedItem{Item: &shield}, "1d8 slashing damage"},
-		{"two-handed weapon, off hand free", &greatsword, nil, "2d6 slashing damage"},
-		{"dual-wield, non-versatile", &dagger, &EquippedItem{Item: &dagger}, "1d4 piercing damage · off-hand 1d4 piercing damage"},
+		{"no main-hand weapon", nil, EquipmentSlots{}, ""},
+		{"versatile, off hand free",
+			[]InventoryItem{{Equipment: &longsword, Quantity: 1}},
+			EquipmentSlots{SlotMainHand: weapons.Longsword}, "1d10 slashing damage"},
+		{"versatile, shield in off hand",
+			[]InventoryItem{{Equipment: &longsword, Quantity: 1}, {Equipment: &shield, Quantity: 1}},
+			EquipmentSlots{SlotMainHand: weapons.Longsword, SlotOffHand: armor.Shield}, "1d8 slashing damage"},
+		{"two-handed weapon, off hand free",
+			[]InventoryItem{{Equipment: &greatsword, Quantity: 1}},
+			EquipmentSlots{SlotMainHand: weapons.Greatsword}, "2d6 slashing damage"},
+		{"dual-wield, non-versatile",
+			[]InventoryItem{{Equipment: &dagger, Quantity: 2}},
+			EquipmentSlots{SlotMainHand: weapons.Dagger, SlotOffHand: weapons.Dagger},
+			"1d4 piercing damage · off-hand 1d4 piercing damage"},
 	}
 
 	for _, tc := range testCases {
 		s.Run(tc.name, func() {
-			s.Assert().Equal(tc.expected, MainHandDamage(tc.mainWeapon, tc.offHand))
+			char := &Character{
+				id: "char-main-hand", bus: s.bus,
+				abilityScores:  shared.AbilityScores{abilities.DEX: 10},
+				inventory:      tc.inventory,
+				equipmentSlots: tc.slots,
+			}
+			s.Assert().Equal(tc.expected, char.EquipmentView().MainHandDamage)
 		})
 	}
 }

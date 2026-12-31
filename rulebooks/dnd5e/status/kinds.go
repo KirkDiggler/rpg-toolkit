@@ -395,6 +395,19 @@ type Show struct {
 	Drawn  string `json:"drawn,omitempty"`
 }
 
+// Check is what is wrong with s, in words, or nil: a show is how its holder
+// is seen (Does, Drawn) or a step (What, Screen, Words), never both. One
+// with both would be an answer to [RoleOf] and a step to a reader that
+// files steps by its step fields, so it is refused at decode.
+func (s Show) Check() error {
+	look := s.Does != "" || s.Drawn != ""
+	step := s.What != "" || s.Screen != "" || s.Words != ""
+	if look && step {
+		return fmt.Errorf("a show is how its holder is seen (does, drawn) or a step (what, screen, words), never both")
+	}
+	return nil
+}
+
 // Screen is an act on the holder's own screen, a [Show] step's Screen.
 type Screen string
 
@@ -764,10 +777,8 @@ type kind struct {
 	role func(Do) Role
 	// roles is every role a do of this kind can play, for [Kinds].
 	roles []Role
-	// heardOnly marks an answer read only where an event is heard, never
-	// on a question: a cancel stops an attack, a giving or a move as it
-	// happens, and a question has nothing happening to stop.
-	// [Game.Check] places it as it places a step.
+	// heardOnly marks an answer read only where an event is heard
+	// ([Kind.HeardOnly]).
 	heardOnly bool
 }
 
@@ -867,6 +878,13 @@ type Kind struct {
 	// Roles is every role a do of the kind can play: one, or for "show"
 	// both, a step first.
 	Roles []Role
+	// HeardOnly is true for an answer read only where an event is heard,
+	// never on a question: a cancel stops an attack, a giving or a move as
+	// it happens, and a question has nothing happening to stop. It is not a
+	// third role: whoever reads a cancel reads it as it reads any answer.
+	// It says where the answer may be written, the same axis as an answer's
+	// home, and [Game.Check] refuses it on a question.
+	HeardOnly bool
 }
 
 // Kinds is every kind a do can be, in the order the rulebook lists them,
@@ -874,9 +892,20 @@ type Kind struct {
 func Kinds() []Kind {
 	out := make([]Kind, len(kinds))
 	for i, k := range kinds {
-		out[i] = Kind{Name: k.name, Roles: slices.Clone(k.roles)}
+		out[i] = Kind{Name: k.name, Roles: slices.Clone(k.roles), HeardOnly: k.heardOnly}
 	}
 	return out
+}
+
+// heardOnly reports whether the kind called name is an answer read only
+// where an event is heard ([Kind.HeardOnly]).
+func heardOnly(name string) bool {
+	for _, k := range kinds {
+		if k.name == name {
+			return k.heardOnly
+		}
+	}
+	return false
 }
 
 // answersQuestions reports whether a do of the kind called name may answer

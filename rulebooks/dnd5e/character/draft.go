@@ -1857,11 +1857,10 @@ func (d *Draft) validateCategorySelections(
 		selected := selection.CategorySelections[selectionOffset : selectionOffset+categoryChoice.Choose]
 		for _, equipID := range selected {
 			if _, err := equipment.GetByID(equipID); err != nil {
-				return nil, rpgerr.Newf(rpgerr.CodeNotFound, "invalid equipment ID '%s'", equipID)
+				return nil, rpgerr.New(rpgerr.CodeNotFound, choices.EquipmentNotOffered(equipID))
 			}
 			if _, valid := validIDs[equipID]; !valid {
-				return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
-					"Invalid equipment choice '%s' - must be from specified categories", equipID)
+				return nil, rpgerr.New(rpgerr.CodeInvalidArgument, choices.EquipmentNotOffered(equipID))
 			}
 		}
 		selectionOffset += categoryChoice.Choose
@@ -1880,7 +1879,7 @@ func (d *Draft) recordCategoryEquipment(selection EquipmentChoiceSelection, sour
 	// Validate equipment IDs
 	for _, equipID := range selection.CategorySelections {
 		if _, err := equipment.GetByID(equipID); err != nil {
-			return rpgerr.Newf(rpgerr.CodeNotFound, "invalid equipment ID '%s'", equipID)
+			return rpgerr.New(rpgerr.CodeNotFound, choices.EquipmentNotOffered(equipID))
 		}
 	}
 

@@ -39,6 +39,13 @@ Slice [rpg-project#2040](https://github.com/KirkDiggler/rpg-project/issues/2040)
   - holes not collected;
   - placement ignoring the heard-only mark.
 
+## Review round 1 (MERGE-READY with minors)
+
+- **A show with both a look and a step act was a fourth disagreement** (the rulebook said answer, resolution's `isStep` said step), and the PR did not list it. `Show.Check` now refuses it at decode. None of the 36 show literals in the rulebook's Go fixtures has both, and authored statuses compile looks and screen acts into separate shows, so no status changes.
+- **Cancel's heard-only mark was private**, and `Game.Check` still said "a cancel is a step". Exported as `Kind.HeardOnly`, a property of the kind, not a third role: whoever reads a cancel reads it as any answer, and the mark says where it may be written, the same axis as an answer's home. The check now says "a cancel is read only where an event is heard, and \"weapon\" is a question that hears none".
+- **The link test could not fail**: it compared `ReadsLink` with the field `ReadsLink` returns. It now compares against the status's text.
+- `become` (no reader, no writer) is filed for deletion: rpg-project#2045.
+
 ## Mistaken
 
-- Nothing so far.
+- The first round's list of disagreements missed the both-fields show: I classified show by `does`/`drawn` without asking what a show with both is.

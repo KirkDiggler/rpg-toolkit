@@ -164,6 +164,11 @@ type ActivationEffect struct {
 	// giving that put a copy on.
 	Deepened *generic.Deepened
 
+	// From and FromLink are this giving's cause, as [ImposedEffect.From]
+	// and [ImposedEffect.FromLink] say.
+	From     status.Origin
+	FromLink string
+
 	// Detail is the given status's own detail for EffectStatusGiven.
 	Detail string
 

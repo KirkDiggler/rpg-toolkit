@@ -4,6 +4,7 @@
 package status
 
 import (
+	"bytes"
 	"encoding/json"
 	"testing"
 
@@ -91,6 +92,44 @@ func (s *RolesSuite) TestAShowIsAStepOrAnAnswerByWhatItHas() {
 	}
 }
 
+// Door: Kinds. A cancel is the one kind read only where an event is heard:
+// an answer like any other to whoever reads it, never placed on a question.
+func (s *RolesSuite) TestOnlyACancelIsReadOnlyWhereAnEventIsHeard() {
+	var heard []string
+	for _, k := range Kinds() {
+		if k.HeardOnly {
+			heard = append(heard, k.Name)
+		}
+	}
+	s.Equal([]string{"cancel"}, heard)
+}
+
+// Door: Decode. A show is how its holder is seen (does, drawn) or a step
+// (what, screen, words), never both: RoleOf would call one with both an
+// answer, and a reader that asks for steps would call it a step.
+func (s *RolesSuite) TestAShowIsALookOrAStepNeverBoth() {
+	for _, show := range []string{
+		`"does": "dnd5e:activities:sleeping", "what": "flames"`,
+		`"drawn": "dnd5e:visuals:flames", "screen": "fade_out"`,
+		`"does": "dnd5e:activities:sleeping", "screen": "words", "words": "Later."`,
+		`"drawn": "dnd5e:visuals:flames", "words": "Later."`,
+	} {
+		_, err := Decode("both", []byte(`{"again": "replace", "effects": [{"on": ["appearance"], "do": [{"kind": "show", `+show+`}]}]}`))
+		s.EqualError(err, `effect 0, do 0 ("show"): a show is how its holder is seen (does, drawn) or a step (what, screen, words), never both`, show)
+	}
+	for _, show := range []string{
+		`"does": "dnd5e:activities:sleeping", "drawn": "dnd5e:visuals:flames"`,
+		`"screen": "words", "words": "Later."`,
+	} {
+		on := "appearance"
+		if !bytes.Contains([]byte(show), []byte("does")) {
+			on = "ends"
+		}
+		_, err := Decode("one", []byte(`{"again": "replace", "effects": [{"on": ["`+on+`"], "do": [{"kind": "show", `+show+`}]}]}`))
+		s.NoError(err, show)
+	}
+}
+
 // Door: RoleOf. Nothing is no kind, and is refused: a reader fails closed
 // rather than file it as either.
 func (s *RolesSuite) TestNothingIsNoKindAndIsRefused() {
@@ -150,7 +189,7 @@ func (s *RolesSuite) TestEveryRulebookStatusAnswersFromItsHoles() {
 		if reads {
 			reading++
 		}
-		s.Equal(t.holes[LinkHole], reads, name)
+		s.Equal(bytes.Contains(t.text, []byte(`"$link"`)), reads, "%s: the text names the hole \"$link\"", name)
 	}
 	s.NotZero(reading, "some rulebook status reads its link")
 }
