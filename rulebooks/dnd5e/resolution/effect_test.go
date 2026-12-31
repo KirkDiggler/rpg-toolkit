@@ -285,12 +285,13 @@ func (s *ActivationTestSuite) TestAnEffectIsRefusedBeforePaymentWhenItCannotLand
 	})
 }
 
-// A MONSTER CANNOT PAY IT: a monster has no count to pay Second Wind's use
-// from, so the gate refuses the whole price as ErrCannotPay. This is what step
-// 2 of rpg-project#1131 changes: a monster's counts are not on its sheet yet.
-// The wolf uses it, since an effect is paid by the one who uses it
-// (rpg-project#2035).
-func (s *ActivationTestSuite) TestAMonsterAsPayerOfAnEffectsCostIsRefused() {
+// A MONSTER'S SHEET CANNOT PAY A POOL PRICE: a monster has no count to pay
+// Second Wind's use from, so the gate refuses the whole price as
+// ErrCannotPay. This is what step 2 of rpg-project#1131 changes: a monster's
+// counts are not on its sheet yet. The wolf both uses it and pays, so the
+// payer check passes; this pins the sheet, not the payer
+// ([TestTheOneWhoUsesADescriptionPaysForIt] pins that).
+func (s *ActivationTestSuite) TestAMonsterSheetCannotPayAPoolPrice() {
 	data := s.fighterAt(1, 4, 12)
 	definition := s.secondWindDescription(data)
 	machine, err := NewAction(&ActionInput{

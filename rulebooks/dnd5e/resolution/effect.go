@@ -178,6 +178,12 @@ func effectFrom(from *core.Ref, own core.Ref) status.Origin {
 	return status.OriginOfRef(&own)
 }
 
+// describedUser is the effect's ref and its user, who pays for it
+// ([Input.validateDescribedPayer]).
+func (m *effectMachine) describedUser() (string, string) {
+	return m.definition.Ref.String(), m.actorID
+}
+
 // describedPrice is the price an ability with an effect is held to: its
 // description's cost, when NewAction built it.
 func (m *effectMachine) describedPrice() (string, *combat.SpendProfile, bool) {

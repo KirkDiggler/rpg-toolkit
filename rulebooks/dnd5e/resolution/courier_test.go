@@ -100,6 +100,9 @@ type courierScenes struct {
 	// notHandedIn is what a scene's Resolve names as not handed in
 	// ([Input.NotHandedIn]); nil names none.
 	notHandedIn []HolderNotHandedIn
+	// cost is the payment a scene's Resolve carries; nil lets
+	// [paidHonestly] pay the description's price as its actor.
+	cost *Cost
 }
 
 // CourierTestSuite is the courier's own tests over its scenes.
@@ -185,6 +188,7 @@ func (s *courierScenes) resolveWith(machine Machine, roller dice.Roller, cast ..
 		Participants: cast,
 		Machine:      machine,
 		Game:         s.game,
+		Cost:         s.cost,
 		NotHandedIn:  s.notHandedIn,
 		Capabilities: encounter.Capabilities{
 			Initiative:    orderAsGiven{},

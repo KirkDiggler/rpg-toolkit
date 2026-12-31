@@ -478,13 +478,19 @@ a free description still runs with none (`TestAFreeDescriptionRunsWithNoCost`).
 Every session door that runs a described machine sends the description's cost,
 and this is what holds a host to it.
 
-An effect is paid by the one who uses it, as a gift and a cast are
-(`Input.validateEffectPayer`, `TestADescribedAbilityPaidByAnotherIsRefused`).
+A machine built for one user from a description (a cast, a gift, an effect,
+and so a thing's activation and a reaction's effect) is paid by that user. One
+check holds them all (`Input.validateDescribedPayer`, over the machines that
+answer `describedUser`), in preflight, as `ErrBadAction`
+(`TestTheOneWhoUsesADescriptionPaysForIt`,
+`TestADescribedAbilityPaidByAnotherIsRefused`).
 
 A scene that runs a priced description to test something else pays its price
 through one fixture, `paidHonestly` (`honest_cost_test.go`): its actor pays the
-description's own price, and its sheet is made able to pay and no more. A scene
-that tests the payment builds its cost by hand.
+description's own price. The fixture writes nothing into a sheet: what a scene
+pays with (the slot, the turn) is its casting fixture's (`caster`), so a scene
+missing it is refused with `ErrCannotPay`. A scene that tests the payment
+builds its cost by hand.
 
 Not built, named: a price that varies by choice (a cast at a higher slot, a
 smite's slot level) needs the reference to take the choice. No price varies
