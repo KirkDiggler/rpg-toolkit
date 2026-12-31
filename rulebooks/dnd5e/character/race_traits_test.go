@@ -69,7 +69,7 @@ var raceTraits2014 = map[races.Race][]raceTrait{
 			why: "advantage on saves against poison and resistance to poison damage: no status gives it"},
 		{name: "Dwarven Combat Training", state: plays, built: wields(proficiencies.WeaponBattleaxe,
 			proficiencies.WeaponHandaxe, proficiencies.WeaponLightHammer, proficiencies.WeaponWarhammer)},
-		{name: "Tool Proficiency", state: plays, built: asksTools},
+		{name: "Tool Proficiency", state: plays, built: picksTool},
 		{name: "Stonecunning", state: described, row: "stonecunning",
 			why: "double proficiency on History checks about stonework: no check reads it"},
 		{name: "Languages", state: plays, built: speaks(languages.Common, languages.Dwarvish)},
@@ -102,7 +102,7 @@ var raceTraits2014 = map[races.Race][]raceTrait{
 			proficiencies.WeaponShortsword, proficiencies.WeaponShortbow, proficiencies.WeaponLongbow)},
 		{name: "Cantrip (one wizard cantrip)", state: notBuilt, built: asksCantrip,
 			why: "no question asks it (choices.HighElfCantrip is an id nothing reads)"},
-		{name: "Extra Language", state: plays, built: asksLanguage},
+		{name: "Extra Language", state: plays, built: picksLanguage},
 	},
 	races.WoodElf: {
 		{name: "Ability Score Increase (Wis +1)", state: notBuilt, built: raised(abilities.WIS, 1),
@@ -151,7 +151,7 @@ var raceTraits2014 = map[races.Race][]raceTrait{
 		{name: "Ability Score Increase (+1 each)", state: plays, built: raisedAll(1)},
 		{name: "Speed 30", state: plays, built: speed(30)},
 		{name: "Languages (Common and one extra)", state: plays, built: func(t *traitSheet) bool {
-			return speaks(languages.Common)(t) && asksLanguage(t)
+			return speaks(languages.Common)(t) && picksLanguage(t)
 		}},
 	},
 	races.Dragonborn: {
@@ -191,15 +191,15 @@ var raceTraits2014 = map[races.Race][]raceTrait{
 	},
 	races.HalfElf: {
 		{name: "Ability Score Increase (Cha +2)", state: plays, built: raised(abilities.CHA, 2)},
-		{name: "Ability Score Increase (two others +1)", state: notBuilt, built: func(*traitSheet) bool { return false },
+		{name: "Ability Score Increase (two others +1)", state: notBuilt, built: raisedTwoOthers,
 			why: "races.Data.AbilityChoice is data no question asks"},
 		{name: "Speed 30", state: plays, built: speed(30)},
 		{name: "Darkvision", state: plays, row: "darkvision", built: holdsStatus("darkvision")},
 		{name: "Fey Ancestry", state: described, row: "fey-ancestry",
 			why: "advantage against being charmed and no magical sleep: no status gives it"},
-		{name: "Skill Versatility", state: plays, built: asksSkills},
+		{name: "Skill Versatility", state: plays, built: picksSkills},
 		{name: "Languages (Common, Elvish and one extra)", state: plays, built: func(t *traitSheet) bool {
-			return speaks(languages.Common, languages.Elvish)(t) && asksLanguage(t)
+			return speaks(languages.Common, languages.Elvish)(t) && picksLanguage(t)
 		}},
 	},
 	races.HalfOrc: {
@@ -291,6 +291,8 @@ type traitSheet struct {
 	char         *Character
 	data         *Data
 	reqs         []*choices.Requirements
+	// answer is the race's answer the sheet was made with, from its offer.
+	answer RaceChoices
 }
 
 // baseScores are the scores every surveyed sheet is made from.
@@ -310,8 +312,8 @@ func raceTraitSheet(s *RaceTraitsSuite, race races.Race) *traitSheet {
 	p := &RaceProficienciesSuite{}
 	p.SetT(s.T())
 	p.SetupTest()
-	char := p.sheet(parent, subrace, classes.Wizard)
-	return &traitSheet{race: race, parent: parent, subrace: subrace, char: char,
+	char, answer := p.sheetAnswered(parent, subrace, classes.Wizard)
+	return &traitSheet{race: race, parent: parent, subrace: subrace, char: char, answer: answer,
 		data: mustToData(s.T(), char), reqs: choices.RaceRequirementsFor(parent, subrace)}
 }
 
@@ -378,8 +380,15 @@ func wears(armor ...proficiencies.Armor) func(*traitSheet) bool {
 	}
 }
 
-func trained(skill skills.Skill) func(*traitSheet) bool {
-	return func(t *traitSheet) bool { _, ok := t.data.Skills[skill]; return ok }
+func trained(want ...skills.Skill) func(*traitSheet) bool {
+	return func(t *traitSheet) bool {
+		for _, skill := range want {
+			if _, ok := t.data.Skills[skill]; !ok {
+				return false
+			}
+		}
+		return true
+	}
 }
 
 func speaks(langs ...languages.Language) func(*traitSheet) bool {
@@ -393,16 +402,55 @@ func speaks(langs ...languages.Language) func(*traitSheet) bool {
 	}
 }
 
-func asksTools(t *traitSheet) bool {
-	return slices.ContainsFunc(t.reqs, func(r *choices.Requirements) bool { return r != nil && r.Tools != nil })
+// picksTool: the race's offer asks a tool, and the tool answered is on
+// the sheet.
+func picksTool(t *traitSheet) bool {
+	if !slices.ContainsFunc(t.reqs, func(r *choices.Requirements) bool { return r != nil && r.Tools != nil }) ||
+		len(t.answer.Tools) == 0 {
+		return false
+	}
+	for _, tool := range t.answer.Tools {
+		if !slices.Contains(t.data.ToolProficiencies, proficiencies.Tool(tool)) {
+			return false
+		}
+	}
+	return true
 }
 
-func asksSkills(t *traitSheet) bool {
-	return slices.ContainsFunc(t.reqs, func(r *choices.Requirements) bool { return r != nil && r.Skills != nil })
+// picksSkills: the race's offer asks skills, and as many skills as it asks
+// are answered and on the sheet.
+func picksSkills(t *traitSheet) bool {
+	count := 0
+	for _, r := range t.reqs {
+		if r != nil && r.Skills != nil {
+			count += r.Skills.Count
+		}
+	}
+	if count == 0 || len(t.answer.Skills) != count {
+		return false
+	}
+	return trained(t.answer.Skills...)(t)
 }
 
-func asksLanguage(t *traitSheet) bool {
-	return slices.ContainsFunc(t.reqs, func(r *choices.Requirements) bool { return r != nil && len(r.Languages) > 0 })
+// picksLanguage: the race's offer asks a language, and the language
+// answered is on the sheet.
+func picksLanguage(t *traitSheet) bool {
+	if !slices.ContainsFunc(t.reqs, func(r *choices.Requirements) bool { return r != nil && len(r.Languages) > 0 }) ||
+		len(t.answer.Languages) == 0 {
+		return false
+	}
+	return speaks(t.answer.Languages...)(t)
+}
+
+// raisedTwoOthers: two abilities besides Charisma are each raised by one.
+func raisedTwoOthers(t *traitSheet) bool {
+	raised := 0
+	for ability, base := range baseScores {
+		if ability != abilities.CHA && t.data.AbilityScores[ability] >= base+1 {
+			raised++
+		}
+	}
+	return raised >= 2
 }
 
 func asksCantrip(t *traitSheet) bool {

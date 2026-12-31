@@ -67,6 +67,11 @@ type EquipmentRequirement struct {
 	Choose  int               `json:"choose"` // How many options to pick (usually 1)
 	Options []EquipmentOption `json:"options"`
 	Label   string            `json:"label"` // e.g., "Choose your armor"
+	// GivesToolProficiency says the tool picked is also a tool proficiency
+	// (the Entertainer's instrument, the Folk Hero's and the Guild
+	// Artisan's tools). It is the one place that says so: the offer, the
+	// duplicate judge and the sheet all read it.
+	GivesToolProficiency bool `json:"gives_tool_proficiency,omitempty"`
 }
 
 // EquipmentOption represents one equipment choice option
@@ -938,7 +943,7 @@ func gamingSetToolOptions() []shared.SelectionID {
 // based Equipment requirement for "a musical instrument, one of your
 // choice" — same shape as Bard's BardInstrument, minus the named Lute
 // alternative (no PHB text singles out one instrument as the default
-// here).
+// here). The instrument picked is also its proficiency (the Entertainer).
 func musicalInstrumentEquipmentRequirement(reqID ChoiceID, optionID OptionID) *EquipmentRequirement {
 	return &EquipmentRequirement{
 		ID:     reqID,
@@ -957,13 +962,15 @@ func musicalInstrumentEquipmentRequirement(reqID ChoiceID, optionID OptionID) *E
 				},
 			},
 		},
-		Label: "Choose your musical instrument",
+		Label:                "Choose your musical instrument",
+		GivesToolProficiency: true,
 	}
 }
 
 // artisanToolsEquipmentRequirement builds a single-option, category-based
 // Equipment requirement for "a set of artisan's tools, one of your
-// choice" (Folk Hero, Guild Artisan/Merchant).
+// choice" (Folk Hero, Guild Artisan/Merchant). The tools picked are also
+// their proficiency.
 func artisanToolsEquipmentRequirement(reqID ChoiceID, optionID OptionID) *EquipmentRequirement {
 	return &EquipmentRequirement{
 		ID:     reqID,
@@ -982,7 +989,8 @@ func artisanToolsEquipmentRequirement(reqID ChoiceID, optionID OptionID) *Equipm
 				},
 			},
 		},
-		Label: "Choose your artisan's tools",
+		Label:                "Choose your artisan's tools",
+		GivesToolProficiency: true,
 	}
 }
 

@@ -73,7 +73,9 @@ type GivesInput struct {
 // Gives is what in is said to give, part by part, in the order a player
 // reads it: each row's features, statuses, spells and proficiencies, then
 // what the modifications give at the level (spells and cantrips) and the
-// choices they add. A pool is not a part:
+// choices they add. A status that belongs to a feature the level lists
+// (classes.StatusRef.From) is that feature's and is not said again. A pool
+// is not a part:
 // it is what a feature or status spends, and it has no title yet
 // (rpg-project#2079).
 //
@@ -85,12 +87,21 @@ func Gives(in *GivesInput) []Given {
 	if in == nil {
 		return nil
 	}
+	listed := map[string]bool{}
+	for _, grant := range in.Grants {
+		for _, f := range grant.Features {
+			listed[f.Ref] = true
+		}
+	}
 	var out []Given
 	for _, grant := range in.Grants {
 		for _, f := range grant.Features {
 			out = append(out, givenFeature(f.Ref))
 		}
 		for _, st := range grant.Statuses {
+			if st.From != nil && listed[st.From.String()] {
+				continue
+			}
 			out = append(out, givenStatus(st.ID))
 		}
 		for _, sp := range grant.Spells {
