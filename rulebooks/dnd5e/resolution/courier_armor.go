@@ -26,7 +26,7 @@ import (
 //
 // The question carries armored (left out for a monster, whose stat block
 // names a number, not what it wears) and shield, and the holder's own
-// numbers ([statusArmorClassEvent]). A status whose when reads a fact the
+// numbers ([sheetQuestion]). A status whose when reads a fact the
 // question leaves out refuses the read: unarmored defense or defense held
 // by a monster is [ErrStatusCannotAnswer], naming the monster and the
 // status, never "no".
@@ -47,7 +47,7 @@ func (p *Participants) armorClass(holder string) (*combat.ACBreakdown, error) {
 	} else {
 		return nil, fmt.Errorf("%w: %q is not in the cast, so it has no armor class", ErrBadParticipant, holder)
 	}
-	said, err := p.courier.ask(courierEvent{Holder: holder, Event: statusArmorClassEvent(p, holder)})
+	said, err := p.courier.ask(courierEvent{Holder: holder, Event: sheetQuestion(p, status.ArmorClass, holder)})
 	if err != nil {
 		return nil, err
 	}

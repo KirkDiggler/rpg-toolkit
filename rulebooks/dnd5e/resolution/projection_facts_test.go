@@ -38,7 +38,7 @@ func (s *ProjectionTestSuite) TestTheFactsComeOffTheLoadedSheet() {
 	s.Equal(14, out.Sheet.MaxHitPoints)
 	s.Equal(2, out.Sheet.ProficiencyBonus)
 
-	s.Equal(30, out.Sheet.SpeedFeet,
+	s.Equal(30, out.Sheet.Speed.Feet,
 		"a Human walks 30 feet, and that number is on no record — only a loaded sheet knows it")
 }
 

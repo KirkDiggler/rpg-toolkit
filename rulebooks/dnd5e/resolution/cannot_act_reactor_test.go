@@ -30,7 +30,7 @@ func (s *MoveStatusTestSuite) TestAReactorWhoCannotActIsPassedOver() {
 	s.withAsleep()
 	asleep := func() []Participant {
 		cast := s.cast()
-		cast[1] = s.fighting(allyID, 1, status.Data{ID: "asleep"})
+		cast[1] = s.fighting(allyID, 1, status.Data{ID: "asleep", Title: "Asleep"})
 		return cast
 	}
 

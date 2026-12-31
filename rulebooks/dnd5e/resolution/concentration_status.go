@@ -22,11 +22,12 @@ import (
 // check is a concentration save the keeper made, its spell read from the
 // status still held (or, when it ended later in the call, from its ending).
 // A break is a `concentrating` that ended: its root cause's rulebook reason
-// ([breakCause]) and that reason in the rulebook's words ([courier.breakWords])
-// (rpg-project#2071), the failed save that ended it when it was damaged, and
-// every other status that ended under its link as a removal, less the
-// status it kept up when that is its keeper's own: the break names it as
-// its spell and tells its ending, so it is told once.
+// ([breakCause]) and that status's ending in the rulebook's words
+// ([courier.breakWords]) (rpg-project#2071), the failed save that ended it
+// when it was damaged, and every other status that ended under its link as
+// a removal. That includes the status it kept up when that is its keeper's
+// own, which the break also names as its spell: told twice on an ordinary
+// break, because the row is what a departure, an End and a rest tell.
 // A concentration save is told on its check or its break, not on
 // [Output.Saved] as well ([courier.recordSave]).
 

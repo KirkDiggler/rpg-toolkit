@@ -173,6 +173,13 @@ type Turn struct {
 
 	// Speed is the movement a fresh turn seeds, in feet — the payer's speed
 	// after whatever conditions have to say about it, which the caller computes.
+	//
+	// The turns this package seeds itself (a turn start and a fight's
+	// entrant, [NewBoundary]) read the speed the statuses give
+	// ([Participants.speed]). A turn seeded through Speed takes the caller's
+	// number, and the session supplies the race's: the two disagree for an
+	// exhausted or unarmored-moving sheet until Speed is filled at the door
+	// from the same read (rpg-project#2072).
 	Speed int
 }
 
