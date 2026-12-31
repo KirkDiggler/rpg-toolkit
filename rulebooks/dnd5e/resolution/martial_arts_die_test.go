@@ -461,20 +461,33 @@ func (s *MartialArtsDieTestSuite) TestMartialArtsWithNoMonkLevelCostsTheAttackNo
 	s.Require().Len(out.Unavailable, 2, "the dagger and the club are both monk weapons")
 	s.Empty(out.Actions)
 	for _, refused := range out.Unavailable {
-		s.ErrorIs(refused.Reason, status.ErrNoNumber)
-		s.ErrorIs(refused.Reason, ErrBadStep, "a strike that cannot read a step is still a bad step")
-		s.Equal("Martial Arts cannot be used by this creature", refused.Reason.Error(),
-			"player words: the status's title, no number id, holder id, status id or question")
-		var unread *unreadableStatus
-		s.Require().ErrorAs(refused.Reason, &unread)
-		s.ErrorContains(unread.Err, `no number called "monk_level"`, "the number stays on the error, for logs")
+		s.Require().Len(refused.Refused, 1, "one copy refuses it")
+		step := refused.Refused[0]
+		s.Equal("martial_arts", step.Status)
+		s.Equal("Martial Arts", step.Name, "named by the copy's title")
+		s.Equal(martialArtsStep, step.Step, "what it would have done, in words")
+		s.Equal("cannot be used by this creature", step.Why,
+			"player words: no number id, holder id, status id or question")
 	}
-	s.Equal("main hand unavailable: Martial Arts cannot be used by this creature · off-hand unavailable: Martial Arts cannot be used by this creature",
+	said := "Martial Arts " + martialArtsStep + ": cannot be used by this creature"
+	s.Equal("main hand unavailable: "+said+" · off-hand unavailable: "+said,
 		out.Equipment.MainHandDamage, "a refused hand rolls nothing, so the line says why in its place")
 
 	strikeErr := s.strikeRefused(game, record, s.assembled(record))
-	s.Equal(out.Unavailable[0].Reason.Error(), strikeErr.Error(), "the strike is refused in the same words")
+	s.ErrorIs(strikeErr, status.ErrNoNumber)
+	s.ErrorIs(strikeErr, ErrBadStep, "a strike that cannot read a step is still a bad step")
+	s.Equal("Martial Arts cannot be used by this creature", strikeErr.Error())
+	var unread *unreadableStatus
+	s.Require().ErrorAs(strikeErr, &unread)
+	s.ErrorContains(unread.Err, `no number called "monk_level"`, "the number stays on the error, for logs")
+	steps, ok := refusedStepsOf(strikeErr)
+	s.Require().True(ok)
+	s.Equal(out.Unavailable[0].Refused, steps, "the strike is refused in the same steps")
 }
+
+// martialArtsStep is Martial Arts' answer to a weapon, in words
+// ([status.SayDo]): what a refused row names it doing.
+const martialArtsStep = "may use dex, a damage die or the weapon's own, whichever is higher"
 
 // strikeRefused is the error a strike with definition is refused with,
 // before any die: it must be [status.ErrNoNumber].
@@ -505,7 +518,7 @@ func (s *MartialArtsDieTestSuite) TestANonMonkWeaponBesideItStillProjects() {
 	s.Equal(character.SlotOffHand, out.Unavailable[0].Slot)
 	s.Require().Len(out.Actions, 1)
 	s.Equal(weapons.Longsword, out.Actions[0].Ref.ID)
-	s.Equal("1d8 slashing damage · off-hand unavailable: Martial Arts cannot be used by this creature",
+	s.Equal("1d8 slashing damage · off-hand unavailable: Martial Arts "+martialArtsStep+": cannot be used by this creature",
 		out.Equipment.MainHandDamage, "the off hand's refused dagger says why in its place")
 }
 
@@ -576,7 +589,7 @@ func (s *MartialArtsDieTestSuite) TestARefusedMainHandSaysWhyAndTheOffHandStays(
 	s.Equal(character.SlotMainHand, out.Unavailable[0].Slot)
 	s.Require().Len(out.Actions, 1)
 	s.Equal(weapons.Dagger, out.Actions[0].Ref.ID)
-	s.Equal("main hand unavailable: "+out.Unavailable[0].Reason.Error()+" · off-hand 1d4 piercing damage", out.Equipment.MainHandDamage)
+	s.Equal("main hand unavailable: "+refusedWords(out.Unavailable[0].Refused)+" · off-hand 1d4 piercing damage", out.Equipment.MainHandDamage)
 	s.Contains(out.Equipment.MainHandDamage, "the choice is yours", "precondition: the reason is the conflict's words")
 }
 

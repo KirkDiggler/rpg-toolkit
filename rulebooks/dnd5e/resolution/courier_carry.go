@@ -479,7 +479,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	heardBy := append(slices.Clone(kept), givenMarked)
 	taken := generic.Event{Subject: generic.Taken}
 	said := heardBy.AskAt(newest, taken)
-	if err := answerable(to, generic.Taken, said); err != nil {
+	if err := answerable(to, heardBy, generic.Taken, said); err != nil {
 		return nil, err
 	}
 	dos, after, gone, err := takeStatus(input, givenMarked)

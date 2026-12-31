@@ -98,7 +98,7 @@ func (s *MartialArtsDieTestSuite) TestTheDoorWieldsEveryAttackTheWayTheStrikeRol
 			given := c.definition
 			s.Require().NotNil(given.Attack, "level %d, %s", level, name)
 			answer := s.wielded(game, c.record, given)[0]
-			s.Require().NoError(answer.Refused, "level %d, %s", level, name)
+			s.Require().Empty(answer.Refused, "level %d, %s", level, name)
 			attack := answer.Definition.Attack
 			s.Equal(c.die, s.primaryDice(attack), "level %d, %s: the door's die", level, name)
 			s.Require().NotNil(attack.Ability, "level %d, %s", level, name)
@@ -128,7 +128,7 @@ func (s *MartialArtsDieTestSuite) TestTheDoorWieldsAShillelaghClub() {
 	given := s.slotAttack(record, character.SlotMainHand)
 	s.Equal("1d4", s.primaryDice(given.Attack), "precondition: the sheet's own club is 1d4")
 	answer := s.wielded(game, record, given)[0]
-	s.Require().NoError(answer.Refused)
+	s.Require().Empty(answer.Refused)
 	s.Equal("1d8", s.primaryDice(answer.Definition.Attack))
 	s.Equal(abilities.WIS, answer.Definition.Attack.Ability.Ability)
 	s.Equal(s.mainHand(s.projected(game, record)).Attack, answer.Definition.Attack)
@@ -148,14 +148,17 @@ func (s *MartialArtsDieTestSuite) TestARefusedAttackComesBackWithItsReasonNotAnE
 	longsword := s.slotAttack(record, character.SlotMainHand)
 	answers := s.wielded(game, record, dagger, longsword)
 
-	s.Require().Error(answers[0].Refused)
-	s.ErrorIs(answers[0].Refused, status.ErrNoNumber)
-	s.Equal("Martial Arts cannot be used by this creature", answers[0].Refused.Error())
+	s.Require().Len(answers[0].Refused, 1)
+	s.Equal("Martial Arts", answers[0].Refused[0].Name)
+	s.Equal("cannot be used by this creature", answers[0].Refused[0].Why)
 	s.Equal(dagger, answers[0].Definition, "handed back unchanged")
 	strikeErr := s.strikeRefused(game, record, dagger)
-	s.Equal(answers[0].Refused.Error(), strikeErr.Error(), "the strike is refused in the same words")
+	s.ErrorIs(strikeErr, status.ErrNoNumber)
+	steps, ok := refusedStepsOf(strikeErr)
+	s.Require().True(ok)
+	s.Equal(answers[0].Refused, steps, "the strike is refused in the same steps")
 
-	s.NoError(answers[1].Refused)
+	s.Empty(answers[1].Refused)
 	s.Equal("1d8", s.primaryDice(answers[1].Definition.Attack), "the other row stands")
 }
 
@@ -164,7 +167,7 @@ func (s *MartialArtsDieTestSuite) TestARefusedAttackComesBackWithItsReasonNotAnE
 func (s *MartialArtsDieTestSuite) TestADefinitionWithNoAttackComesBackAsItCame() {
 	plain := combatActions.Definition{Name: "Dash"}
 	answer := s.wielded(s.game(), holding(s.monkAt(1), "", ""), plain)[0]
-	s.NoError(answer.Refused)
+	s.Empty(answer.Refused)
 	s.Equal(plain, answer.Definition)
 }
 

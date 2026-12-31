@@ -71,24 +71,30 @@ type ProjectCharacterOutput struct {
 	Equipment *character.EquipmentView
 
 	// Unavailable is every attack the sheet compiled but cannot swing as
-	// its statuses stand, left out of Actions with the reason, so one
-	// weapon's refusal does not refuse the sheet. Two refusals land here: a
-	// conflict between statuses setting the swing ([status.ErrUseConflict]:
-	// two statuses offering different abilities or dice for one club, the
-	// player's choice with none made), and a status that reads a number the
+	// its statuses stand, left out of Actions with why, so one weapon's
+	// refusal does not refuse the sheet. The refusals are a
+	// [WieldedAttack.Refused]'s, in its shape ([RefusedStep]): a conflict
+	// between statuses setting the swing ([status.ErrUseConflict]: two
+	// statuses offering different abilities or dice for one club, the
+	// player's choice with none made), a status that reads a number the
 	// holder does not have ([status.ErrNoNumber]: Martial Arts on a creature
-	// with no monk level), both in the player's words. Any other refusal
-	// still refuses the projection whole. Empty when every attack projects.
+	// with no monk level), and a status that cannot answer the attack
+	// ([ErrStatusCannotAnswer]). Any other refusal still refuses the
+	// projection whole. Empty when every attack projects.
 	Unavailable []ActionRefusal
 }
 
 // ActionRefusal is one attack a projection could not offer: the hand it is
-// swung from, the attack's ref, and why — the same error a strike with it
-// is refused with ([wieldedAttack]), its Error the player's words.
+// swung from, the attack's ref, and why, in the shape every refused step
+// is told in ([WieldedAttack.Refused]).
 type ActionRefusal struct {
-	Slot   character.InventorySlot
+	// Slot is the hand the attack is swung from.
+	Slot character.InventorySlot
+	// Action is the attack's ref.
 	Action core.Ref
-	Reason error
+	// Refused is why, one step per held copy that refuses the swing; a
+	// host shows [RefusedStep.Words].
+	Refused []RefusedStep
 }
 
 // CharacterFacts is the static half of a character, read off the reconstituted
@@ -370,12 +376,10 @@ func factsOf(ch *character.Character) (CharacterFacts, []combatActions.Definitio
 
 // wieldAll is each of actions (swung from the slot at its index) as the
 // sheet's statuses wield it ([wieldedAttack]), the way a strike swings it.
-// An attack whose statuses conflict over the swing ([status.ErrUseConflict]),
-// or whose status reads a number the wielder does not have
-// ([status.ErrNoNumber]: Martial Arts on a fighter's dagger), is left out
-// and returned refused, with that error; the rest are kept. The decision
-// that it costs one attack and not the sheet is this one: the error only
-// names the fact.
+// An attack its statuses refuse ([wieldOne]: two conflicting over the swing,
+// one reading a number the wielder does not have, one that cannot answer
+// it) is left out and returned refused, with its steps
+// ([WieldedAttack.Refused]); the rest are kept.
 //
 // Errors: any other refusal [wieldedAttack] makes.
 func wieldAll(
@@ -388,8 +392,8 @@ func wieldAll(
 		if err != nil {
 			return nil, nil, err
 		}
-		if w.Refused != nil {
-			refused = append(refused, ActionRefusal{Slot: slots[i], Action: action.Ref, Reason: w.Refused})
+		if len(w.Refused) > 0 {
+			refused = append(refused, ActionRefusal{Slot: slots[i], Action: action.Ref, Refused: w.Refused})
 			continue
 		}
 		kept = append(kept, w.Definition)
@@ -406,9 +410,10 @@ func wieldAll(
 // seam; the words are the sheet's ("1d8 bludgeoning damage · off-hand 1d4
 // piercing damage"), and with no status changing a weapon the two lines
 // are equal. A hand whose attack is refused ([ActionRefusal]) rolls
-// nothing, so its part says why in the refusal's words, labelled with its
-// hand ("main hand unavailable: Martial Arts cannot be used by this
-// creature", "off-hand unavailable: …"), and the other hand's
+// nothing, so its part says why in the refusal's words
+// ([RefusedStep.Words]), labelled with its hand ("main hand unavailable:
+// Martial Arts may use dex, …: cannot be used by this creature",
+// "off-hand unavailable: …"), and the other hand's
 // part stays: a refused club never empties the line over a dagger that
 // rolls, and never shows the dagger's damage under the club's name.
 //
@@ -419,7 +424,7 @@ func wieldedDamageLine(actions []combatActions.Definition, slots []character.Inv
 	next := 0
 	for _, slot := range slots {
 		if r, ok := refusedIn(refused, slot); ok {
-			part[slot] = "unavailable: " + r.Reason.Error()
+			part[slot] = "unavailable: " + refusedWords(r.Refused)
 			continue
 		}
 		if next < len(actions) {
@@ -437,6 +442,16 @@ func wieldedDamageLine(actions []combatActions.Definition, slots []character.Inv
 		line += " · off-hand " + off
 	}
 	return line
+}
+
+// refusedWords is steps as a player reads them, each its
+// [RefusedStep.Words], joined by "; ".
+func refusedWords(steps []RefusedStep) string {
+	words := make([]string, len(steps))
+	for i, step := range steps {
+		words[i] = step.Words()
+	}
+	return strings.Join(words, "; ")
 }
 
 // refusedIn is the refusal of slot's attack in refused, if there is one.

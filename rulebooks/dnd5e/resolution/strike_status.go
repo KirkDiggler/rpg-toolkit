@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -644,6 +645,7 @@ func wieldedProfile(cast *Participants, wielder string, definition combatActions
 	}
 	held := cast.courier.heldBy(wielder)
 	var uses []status.SourcedUse
+	var links []string
 	for _, s := range said {
 		if u, ok := s.Do.(status.Use); ok {
 			title := s.Title
@@ -651,12 +653,17 @@ func wieldedProfile(cast *Participants, wielder string, definition combatActions
 				title = status.TitleOf(held, s.Status)
 			}
 			uses = append(uses, status.SourcedUse{Status: s.Status, Title: title, Use: u})
+			links = append(links, s.Link)
 		}
 	}
 	if len(uses) == 0 {
 		return definition.Attack, nil
 	}
 	use, err := status.UseOf(uses)
+	var conflict *status.UseConflict
+	if errors.As(err, &conflict) {
+		return nil, newUseRefused(wielder, conflict, uses, links)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -688,6 +695,52 @@ func wieldedProfile(cast *Participants, wielder string, definition combatActions
 	}
 	return attack, nil
 }
+
+// useRefused is a [*status.UseConflict] over one wielder's swing, with the
+// copies that compete as a player reads them ([useRefused.refusedSteps]).
+// Its Error is the conflict's own words and it unwraps to the conflict, so
+// errors.Is and errors.As find [status.ErrUseConflict] and the
+// [*status.UseConflict] as before.
+type useRefused struct {
+	conflict *status.UseConflict
+	steps    []RefusedStep
+}
+
+// newUseRefused is conflict over wielder's swing, told as one step per
+// competing copy (a status's own answers that disagree are one copy): its
+// title, what it offers in words ([status.SayDo]), and the conflict as why.
+// uses are what was weighed and links each one's copy's link, by index.
+func newUseRefused(wielder string, conflict *status.UseConflict, uses []status.SourcedUse, links []string) *useRefused {
+	r := &useRefused{conflict: conflict}
+	why := conflict.Error()
+	for _, side := range []status.SourcedUse{conflict.First, conflict.Second} {
+		link := ""
+		if i := slices.IndexFunc(uses, func(u status.SourcedUse) bool {
+			return u.Status == side.Status && u.Title == side.Title && status.SayDo(u.Use) == status.SayDo(side.Use)
+		}); i >= 0 {
+			link = links[i]
+		}
+		if slices.ContainsFunc(r.steps, func(s RefusedStep) bool { return s.Status == side.Status && s.Link == link }) {
+			continue
+		}
+		name := side.Title
+		if name == "" {
+			name = side.Status
+		}
+		r.steps = append(r.steps, RefusedStep{
+			Holder: wielder, Status: side.Status, Name: name, Link: link, Step: status.SayDo(side.Use), Why: why,
+		})
+	}
+	return r
+}
+
+func (r *useRefused) Error() string { return r.conflict.Error() }
+
+// Unwrap is the conflict.
+func (r *useRefused) Unwrap() error { return r.conflict }
+
+// refusedSteps is the refusal as a player reads it.
+func (r *useRefused) refusedSteps() []RefusedStep { return r.steps }
 
 // statusPaused freezes the strike when err is the courier stopping for an
 // offer, and returns every other error as it is.

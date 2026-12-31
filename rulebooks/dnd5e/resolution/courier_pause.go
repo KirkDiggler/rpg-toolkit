@@ -1135,6 +1135,37 @@ type RefusedStep struct {
 	Why string
 }
 
+// Words is the refusal as a player reads it: "<Name> <Step>: <Why>"
+// ("Shillelagh may use wis, damage die 1d8, magical: weapon_slot is
+// missing"), or "<Name>: <Why>" when there is no step to say. A host shows
+// these words and builds none of its own.
+func (r RefusedStep) Words() string {
+	if r.Step == "" {
+		return r.Name + ": " + r.Why
+	}
+	return r.Name + " " + r.Step + ": " + r.Why
+}
+
+// stepsRefusal is an error that carries how a player reads it: a refused
+// row's copies, steps and whys ([refusedStepsOf]).
+type stepsRefusal interface {
+	error
+	refusedSteps() []RefusedStep
+}
+
+// refusedStepsOf is err as a player reads it, when err is one of the
+// refusals that cost a swing and not the caller: two statuses competing
+// over it ([useRefused]), a status reading a number its holder does not
+// have ([unreadableStatus]), or a status that cannot answer the attack
+// ([cannotAnswer]). ok is false for any other error.
+func refusedStepsOf(err error) (steps []RefusedStep, ok bool) {
+	var r stepsRefusal
+	if !errors.As(err, &r) {
+		return nil, false
+	}
+	return slices.Clone(r.refusedSteps()), true
+}
+
 // refusedSteps is every step a sheet refused in this call; a nil courier
 // refused none.
 func (c *courier) refusedSteps() []RefusedStep {
