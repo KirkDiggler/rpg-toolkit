@@ -47,6 +47,27 @@ func notOffered(kind optionKind, id shared.SelectionID) string {
 	return fmt.Sprintf("There is no %s called %q", kind, id)
 }
 
+// chosenTwice is the one refusal for an answer given more than once
+// (rpg-project#2022): twice in one choice, or a bonus pick that repeats
+// what another choice took. A known thing is named as a player reads it
+// ([displayName]): "Fire Bolt is chosen more than once". A thing no
+// catalogue of kind knows is quoted as sent.
+func chosenTwice(kind optionKind, id shared.SelectionID) string {
+	if name, ok := displayName(kind, id); ok {
+		return name + " is chosen more than once"
+	}
+	return fmt.Sprintf("%q is chosen more than once", id)
+}
+
+// EquipmentNotOffered is the refusal for an equipment item a choice does
+// not offer, in the words every refused answer uses ([notOffered]): a
+// known item named ("Club is not offered"), an id that is no item quoted
+// (`There is no equipment called "x"`). It is for the draft, which checks
+// an item picked inside a starting-kit bundle as the answer is recorded.
+func EquipmentNotOffered(id shared.EquipmentID) string {
+	return notOffered(kindEquipment, id)
+}
+
 // notInThisChoice is the refusal for an equipment option (a starting-kit
 // bundle) the choice does not hold. A bundle exists only inside the choice
 // that offers it, where its label is; there is no catalogue to find
