@@ -9,6 +9,7 @@ Slice [rpg-project#2008](https://github.com/KirkDiggler/rpg-project/issues/2008)
 - From the #3195 closure review: a level commits the same sheet value it read its hit point growth from, and an unreadable maximum is coded internal. See [rpg-toolkit#3195](https://github.com/KirkDiggler/rpg-toolkit/pull/3195).
 - `SetBackground` takes a language pick's id from a requirement and invents none. No background asks for a language, so a pick is refused. See [rpg-project#2008 settled](https://github.com/KirkDiggler/rpg-project/issues/2008#issuecomment-8241384410).
 - Exhaustion's comment now says that resolution deepens it through every door (rpg-toolkit#3197). See [rpg-toolkit#3201](https://github.com/KirkDiggler/rpg-toolkit/pull/3201).
+- The refusal names the answer as a player reads it, using #3199's `displayName`. An answer that is no such thing, or an equipment bundle, is quoted as sent. See [rpg-toolkit#3201](https://github.com/KirkDiggler/rpg-toolkit/pull/3201).
 
 ## Decided
 

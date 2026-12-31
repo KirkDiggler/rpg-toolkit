@@ -4,6 +4,9 @@
 package choices
 
 import (
+	"fmt"
+	"strings"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
 
@@ -19,8 +22,9 @@ import (
 // answer nothing asked for would otherwise be kept: a Wood Elf created
 // speaking a language it was never offered.
 //
-// The refusal says what the submission's source did not ask for, in a
-// player's words: "Your race does not ask you to choose a language".
+// The refusal says what the submission's source did not ask for, and the
+// answer, in a player's words: "Your race does not ask you to choose a
+// language: Draconic".
 func Unasked(submissions *Submissions, asked ...*Requirements) *ValidationError {
 	if submissions == nil {
 		return nil
@@ -39,7 +43,7 @@ func Unasked(submissions *Submissions, asked ...*Requirements) *ValidationError 
 			Source:   sub.Source,
 			Category: sub.Category,
 			ChoiceID: sub.ChoiceID,
-			Message:  sourceWords(sub.Source) + " does not ask you to choose " + categoryWords(sub.Category),
+			Message:  sourceWords(sub.Source) + " does not ask you to choose " + categoryWords(sub.Category) + answerWords(sub),
 		}
 	}
 	return nil
@@ -86,5 +90,54 @@ func categoryWords(category shared.ChoiceCategory) string {
 		return "expertise"
 	default:
 		return string(category)
+	}
+}
+
+// answerWords is the answer a submission gave, after a colon: each value
+// named as a player reads it ([displayName]), and one that is no such
+// thing, or of a kind with no catalogue (an equipment bundle), quoted as
+// sent. It is empty for a submission that gave no value.
+func answerWords(sub Submission) string {
+	if len(sub.Values) == 0 {
+		return ""
+	}
+	kind, named := answerKind(sub)
+	words := make([]string, 0, len(sub.Values))
+	for _, value := range sub.Values {
+		if named {
+			if name, ok := displayName(kind, value); ok {
+				words = append(words, name)
+				continue
+			}
+		}
+		words = append(words, fmt.Sprintf("%q", value))
+	}
+	return ": " + strings.Join(words, ", ")
+}
+
+// answerKind is the kind of option a submission's values name, and false
+// when they have no catalogue to be named from: an equipment answer that
+// names a bundle (OptionID set) is named only inside its choice, while one
+// that names items (a category choice) names equipment.
+func answerKind(sub Submission) (optionKind, bool) {
+	switch sub.Category {
+	case shared.ChoiceSkills, shared.ChoiceExpertise:
+		return kindSkill, true
+	case shared.ChoiceLanguages:
+		return kindLanguage, true
+	case shared.ChoiceCantrips:
+		return kindCantrip, true
+	case shared.ChoiceSpells:
+		return kindSpell, true
+	case shared.ChoiceToolProficiency:
+		return kindTool, true
+	case shared.ChoiceSubclass:
+		return kindSubclass, true
+	case shared.ChoiceFightingStyle:
+		return kindFightingStyle, true
+	case shared.ChoiceEquipment:
+		return kindEquipment, sub.OptionID == ""
+	default:
+		return "", false
 	}
 }

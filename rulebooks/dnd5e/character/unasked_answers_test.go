@@ -31,7 +31,7 @@ func (s *LevelOneRowsSuite) TestAWoodElfIsRefusedALanguageAndASkillItWasNotAsked
 	s.False(draft.IsRaceComplete(), "the race step is not done while it holds an unasked answer")
 	_, err := draft.ToCharacter(s.ctx, "wood-elf-1", s.bus)
 	s.Require().Error(err)
-	s.Contains(err.Error(), "Your race does not ask you to choose a language")
+	s.Contains(err.Error(), "Your race does not ask you to choose a language: Draconic")
 }
 
 func (s *LevelOneRowsSuite) TestADragonbornIsRefusedADraconicPick() {
@@ -52,7 +52,7 @@ func (s *LevelOneRowsSuite) TestAHighElfIsRefusedACantripNothingAsksFor() {
 
 	_, err := draft.ToCharacter(s.ctx, "high-elf-1", s.bus)
 	s.Require().Error(err)
-	s.Contains(err.Error(), "Your race does not ask you to choose a cantrip")
+	s.Contains(err.Error(), "Your race does not ask you to choose a cantrip: Fire Bolt")
 }
 
 func (s *LevelOneRowsSuite) TestARaceAnswerIsRecordedUnderTheChoiceThatAsks() {
@@ -93,5 +93,5 @@ func (s *LevelOneRowsSuite) TestABackgroundIsRefusedALanguageItDoesNotAskFor() {
 
 	_, err := draft.ToCharacter(s.ctx, "acolyte-1", s.bus)
 	s.Require().Error(err, "no background asks for a language yet: an Acolyte's two are not built")
-	s.Contains(err.Error(), "Your background does not ask you to choose a language")
+	s.Contains(err.Error(), "Your background does not ask you to choose a language: Celestial, Infernal")
 }

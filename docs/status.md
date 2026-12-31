@@ -193,7 +193,8 @@ An answer whose choice id is not among the requirements that apply, the
 empty id included, is refused by one check (`choices.Unasked`), which
 creation reads across the class, the race and subrace, and the background,
 and which `Draft.IsRaceComplete` reads for the race. It refuses in a
-player's words ("Your race does not ask you to choose a language").
+player's words, naming the answer ("Your race does not ask you to choose
+a language: Draconic").
 `SetRace` and `SetBackground` record each answer under the id of the
 requirement that asks for it and invent none. So a Wood Elf is no longer
 created with a picked language or skill, a Dragonborn speaking Draconic

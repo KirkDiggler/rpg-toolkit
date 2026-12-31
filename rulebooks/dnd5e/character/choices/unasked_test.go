@@ -52,7 +52,7 @@ func (s *UnaskedSuite) TestAnAnswerWithNoChoiceIdIsRefused() {
 	}), woodElf...)
 
 	s.Require().NotNil(refused)
-	s.Equal("Your race does not ask you to choose a language", refused.Message)
+	s.Equal("Your race does not ask you to choose a language: Draconic", refused.Message)
 	s.Equal(shared.ChoiceLanguages, refused.Category)
 	s.Equal(shared.SourceRace, refused.Source)
 }
@@ -64,7 +64,7 @@ func (s *UnaskedSuite) TestAnAnswerToAChoiceNobodyOffersIsRefused() {
 	}), GetClassRequirements("fighter"))
 
 	s.Require().NotNil(refused)
-	s.Equal("Your class does not ask you to choose a cantrip", refused.Message)
+	s.Equal("Your class does not ask you to choose a cantrip: Fire Bolt", refused.Message)
 	s.Equal(ChoiceID("fighter-cantrips"), refused.ChoiceID)
 }
 
@@ -89,10 +89,28 @@ func (s *UnaskedSuite) TestEveryKindIsSaidInWords() {
 func (s *UnaskedSuite) TestTheFirstUnaskedAnswerIsTheOneRefused() {
 	refused := Unasked(s.answers(
 		Submission{Category: shared.ChoiceLanguages, Source: shared.SourceRace, ChoiceID: HumanLanguage},
-		Submission{Category: shared.ChoiceSkills, Source: shared.SourceRace},
+		Submission{Category: shared.ChoiceSkills, Source: shared.SourceRace, Values: []shared.SelectionID{"arcana", "not-a-thing"}},
 		Submission{Category: shared.ChoiceCantrips, Source: shared.SourceRace},
 	), RaceRequirementsFor(races.Human, "")...)
 
 	s.Require().NotNil(refused)
-	s.Equal("Your race does not ask you to choose a skill", refused.Message)
+	s.Equal(`Your race does not ask you to choose a skill: Arcana, "not-a-thing"`, refused.Message,
+		"each answer named as a player reads it; one that is no such thing quoted as sent")
+}
+
+// Equipment named as items is named from the equipment catalogue; a bundle
+// (an option id) has no catalogue outside its choice and is quoted.
+func (s *UnaskedSuite) TestEquipmentIsNamedAsItemsAndQuotedAsABundle() {
+	items := Unasked(s.answers(Submission{
+		Category: shared.ChoiceEquipment, Source: shared.SourceBackground, Values: []shared.SelectionID{"longsword"},
+	}))
+	s.Require().NotNil(items)
+	s.Equal("Your background does not ask you to choose equipment: Longsword", items.Message)
+
+	bundle := Unasked(s.answers(Submission{
+		Category: shared.ChoiceEquipment, Source: shared.SourceBackground,
+		OptionID: "soldier-kit-a", Values: []shared.SelectionID{"soldier-kit-a"},
+	}))
+	s.Require().NotNil(bundle)
+	s.Equal(`Your background does not ask you to choose equipment: "soldier-kit-a"`, bundle.Message)
 }
