@@ -753,51 +753,138 @@ func (Obscures) do()      {}
 func (SeesThrough) do()   {}
 func (Grant) do()         {}
 
-// kind is one kind's name in data, its reader, and how to tell a do is one.
+// kind is one kind's name in data, its reader, how to tell a do is one, and
+// who handles a do of it ([Role]).
 type kind struct {
 	name string
 	read func([]byte) (Do, error)
 	is   func(Do) bool
+	// role is who handles d, a do of this kind. Most kinds play one role;
+	// a show's is by what it has ([showRole]).
+	role func(Do) Role
+	// roles is every role a do of this kind can play, for [Kinds].
+	roles []Role
+	// heardOnly marks an answer read only where an event is heard, never
+	// on a question: a cancel stops an attack, a giving or a move as it
+	// happens, and a question has nothing happening to stop.
+	// [Game.Check] places it as it places a step.
+	heardOnly bool
 }
 
-// kindOf makes the kind called name, for dos of type E.
-func kindOf[E Do](name string) kind {
-	return kind{name: name, read: readKind[E], is: func(d Do) bool { _, ok := d.(E); return ok }}
+// kindOf makes the kind called name, for dos of type E, every one of which
+// plays role. A kind cannot be made without its role, so none is added
+// unclassified.
+func kindOf[E Do](name string, role Role) kind {
+	return kind{name: name, read: readKind[E], is: func(d Do) bool { _, ok := d.(E); return ok },
+		role: func(Do) Role { return role }, roles: []Role{role}}
 }
 
-// kinds is every kind a do can be.
+// heard is k marked as an answer read only where an event is heard.
+func (k kind) heard() kind {
+	k.heardOnly = true
+	return k
+}
+
+// kinds is every kind a do can be, each with who handles it.
 var kinds = []kind{
-	kindOf[Mode]("mode"),
-	kindOf[Bonus]("bonus"),
-	kindOf[Resistance]("resistance"),
-	kindOf[Immunity]("immunity"),
-	kindOf[Vulnerability]("vulnerability"),
-	kindOf[AutoFail]("auto_fail"),
-	kindOf[Become]("become"),
-	kindOf[Reroll]("reroll"),
-	kindOf[Apply]("apply"),
-	kindOf[End]("end"),
-	kindOf[AskSave]("save"),
-	kindOf[AskRoll]("roll"),
-	kindOf[Offer]("offer"),
-	kindOf[MakeAttack]("strike"),
-	kindOf[DealDamage]("damage"),
-	kindOf[Stop]("cancel"),
-	kindOf[Move]("move"),
-	kindOf[Show]("show"),
-	kindOf[Cannot]("cannot"),
-	kindOf[Base]("base"),
-	kindOf[Use]("use"),
-	kindOf[CritRange]("crit_range"),
-	kindOf[LeaveAt]("leave_at"),
-	kindOf[Heal]("heal"),
-	kindOf[Pass]("pass"),
-	kindOf[Relocate]("relocate"),
-	kindOf[Compelled]("compelled"),
-	kindOf[Count]("count"),
-	kindOf[Obscures]("obscures"),
-	kindOf[SeesThrough]("sees_through"),
-	kindOf[Grant]("grant"),
+	kindOf[Mode]("mode", RoleAnswer),
+	kindOf[Bonus]("bonus", RoleAnswer),
+	kindOf[Resistance]("resistance", RoleAnswer),
+	kindOf[Immunity]("immunity", RoleAnswer),
+	kindOf[Vulnerability]("vulnerability", RoleAnswer),
+	kindOf[AutoFail]("auto_fail", RoleAnswer),
+	kindOf[Become]("become", RoleAnswer),
+	kindOf[Reroll]("reroll", RoleAnswer),
+	kindOf[Apply]("apply", RoleStep),
+	kindOf[End]("end", RoleStep),
+	kindOf[AskSave]("save", RoleStep),
+	kindOf[AskRoll]("roll", RoleStep),
+	kindOf[Offer]("offer", RoleStep),
+	kindOf[MakeAttack]("strike", RoleStep),
+	kindOf[DealDamage]("damage", RoleStep),
+	kindOf[Stop]("cancel", RoleAnswer).heard(),
+	kindOf[Move]("move", RoleStep),
+	{name: "show", read: readKind[Show], is: func(d Do) bool { _, ok := d.(Show); return ok },
+		role: showRole, roles: []Role{RoleStep, RoleAnswer}},
+	kindOf[Cannot]("cannot", RoleAnswer),
+	kindOf[Base]("base", RoleAnswer),
+	kindOf[Use]("use", RoleAnswer),
+	kindOf[CritRange]("crit_range", RoleAnswer),
+	kindOf[LeaveAt]("leave_at", RoleAnswer),
+	kindOf[Heal]("heal", RoleStep),
+	kindOf[Pass]("pass", RoleStep),
+	kindOf[Relocate]("relocate", RoleStep),
+	kindOf[Compelled]("compelled", RoleAnswer),
+	kindOf[Count]("count", RoleStep),
+	kindOf[Obscures]("obscures", RoleAnswer),
+	kindOf[SeesThrough]("sees_through", RoleAnswer),
+	kindOf[Grant]("grant", RoleStep),
+}
+
+// Role is who handles a do. It is the rulebook's own answer, so whoever
+// carries statuses out asks here ([RoleOf]) rather than keep a list of its
+// own.
+type Role string
+
+const (
+	// RoleStep is a do the courier carries out: give a status, roll a
+	// save, deal damage, bank capacity. Nobody reads it as an answer.
+	RoleStep Role = "step"
+	// RoleAnswer is a do whoever asked or heard the event reads: a mode or
+	// a bonus on a roll, a resistance to damage, a cancel that stops what
+	// is happening. The courier carries nothing out for it.
+	RoleAnswer Role = "answer"
+)
+
+// RoleOf is who handles d: [RoleStep] or [RoleAnswer]. Every kind has a
+// role (a kind cannot be made without one), and a [Show] plays both: an
+// answer when it is how the holder is seen (Does or Drawn) and a step
+// otherwise. It fails on a do of no kind, such as nil, so a reader fails
+// closed rather than file it as either.
+func RoleOf(d Do) (Role, error) {
+	for _, k := range kinds {
+		if k.is(d) {
+			return k.role(d), nil
+		}
+	}
+	return "", fmt.Errorf("status: %v is not a kind, so it is neither a step nor an answer", d)
+}
+
+// showRole is a show's role: an answer when it has Does or Drawn, a step
+// otherwise.
+func showRole(d Do) Role {
+	if show, ok := d.(Show); ok && (show.Does != "" || show.Drawn != "") {
+		return RoleAnswer
+	}
+	return RoleStep
+}
+
+// Kind is one kind a do can be: its name in data and every role a do of it
+// can play ([RoleOf] says which for one do).
+type Kind struct {
+	// Name is the kind's name in data ("grant").
+	Name string
+	// Roles is every role a do of the kind can play: one, or for "show"
+	// both, a step first.
+	Roles []Role
+}
+
+// Kinds is every kind a do can be, in the order the rulebook lists them,
+// for a reader that walks them all (a test that every kind is placed).
+func Kinds() []Kind {
+	out := make([]Kind, len(kinds))
+	for i, k := range kinds {
+		out[i] = Kind{Name: k.name, Roles: slices.Clone(k.roles)}
+	}
+	return out
+}
+
+// answersQuestions reports whether a do of the kind called name may answer
+// a question: an answer that is not read only where an event is heard. A
+// show is placed by its own fields, not here. [Game.Check] places by it.
+func answersQuestions(name string) bool {
+	k, ok := kindNamed(name)
+	return ok && name != "show" && !k.heardOnly && k.roles[0] == RoleAnswer
 }
 
 // LabelOf is the words a player is shown for the source of the answer d,
