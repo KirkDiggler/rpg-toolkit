@@ -828,9 +828,11 @@ func (RefusingMover) Move(context.Context, *Encounter, MoveStep) error {
 
 // BoundaryKind names a temporal boundary a clock verb crossed.
 //
-// SIX KINDS: a turn's two edges ([TurnStarted], [TurnEnded]) and a fight's two
-// edges ([CombatEnded], [CombatStarted]), which a clock verb crosses, and two
-// that are not clock boundaries at all ([StatusLapsed], [MemberRelocated]).
+// EIGHT KINDS: a turn's two edges ([TurnStarted], [TurnEnded]), a fight's two
+// edges ([CombatEnded], [CombatStarted]) and a member's leaving a fight that
+// goes on ([LeftFight]), which a clock verb crosses, the world's round
+// ([WorldRoundPassed]), and two that are not clock boundaries at all
+// ([StatusLapsed], [MemberRelocated]).
 // play/clock also
 // reports RoundStarted, and this composition translates it to nothing — losing nothing,
 // because clock.Turn.End increments the round BEFORE stamping the TurnStarted
@@ -877,6 +879,16 @@ const (
 	// holder's fight starts is gone before anybody acts (rpg-project#990).
 	// Round is the fight's round at that moment.
 	CombatStarted BoundaryKind = "combat_started"
+
+	// LeftFight marks Subject leaving a fight that goes on: moved to the
+	// world clock by the host's [Encounter.Transfer], dropped out of it when
+	// down, or stepped out of it when opposed to nobody any more — every way
+	// a [MemberLeftFight] is told (rpg-project#2066). ONE PER LEAVING, about
+	// the leaver alone. A fight that ends is [CombatEnded] for each member,
+	// never this, including the last member whose leaving emptied it. Round
+	// is the round of the fight left. Announced once the leaver is on the
+	// world clock, before the fight hands its turn on.
+	LeftFight BoundaryKind = "left_fight"
 
 	// StatusLapsed marks one status timer coming due, either by the world
 	// reaching its deadline or by [Encounter.ScaleStatusLapse] leaving no

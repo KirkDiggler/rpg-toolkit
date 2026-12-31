@@ -3588,6 +3588,21 @@ func (e *Encounter) transfer(in *TransferInput, driveAfterRemove bool, emptied D
 		if derr := e.dropBubbleIfIdle(bubble); derr != nil {
 			return nil, fmt.Errorf("transfer %q prune bubble: %w", in.Member, derr)
 		}
+		// The fight goes on without the leaver, and its leaving is told
+		// ([LeftFight], rpg-project#2066): once it is on the world clock,
+		// before the fight hands on a turn the leaver held.
+		//
+		// A leaving whose hearing asks somebody pauses here, naming the
+		// leaver, who is in no fight now; a leaving told while a pause is
+		// already open waits in it. Either way the drive below is held back,
+		// and the resume goes on with the fight left ([boundaryPause]'s
+		// fightLeft).
+		if aerr := e.announceBoundaries([]Boundary{{Kind: LeftFight, Subject: in.Member, Round: leftRound}}); aerr != nil {
+			return nil, fmt.Errorf("transfer %q announce leaving: %w", in.Member, aerr)
+		}
+		if paused := e.boundaryPaused(); paused != nil {
+			paused.fightLeft = true
+		}
 		// The departing member may have been active; whoever inherited the
 		// slot is driven forward if they have no player (rpg-toolkit#1162) —
 		// this is how noticeDown's splice of a fallen body stays safe, since

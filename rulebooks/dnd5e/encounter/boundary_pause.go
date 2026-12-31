@@ -30,14 +30,22 @@ import (
 //   - wake is a world pass stopped before its creatures were asked
 //     ([Encounter.wakePassInto]); wakeWorld is whether that pass was the
 //     world clock's own (it lands `clock: world`).
+//   - fightLeft is a leaving that paused ([LeftFight]): the member the
+//     pause names is in no fight now, and the fight it left is the one to go
+//     on with, owed the drive the pause held back when the leaver held its
+//     turn ([Encounter.driveIfStillRunning]), and whose turn it is is that
+//     fight's.
 //
 // The member the pause names is the first subject of the paused
-// announcement, so [Encounter.Resume] can find the fight to drive on.
+// announcement, so [Encounter.Resume] can find the fight to drive on: the
+// fight that member is in, or, for fightLeft, the fight running, which the
+// member left (one fight runs at a time, rpg-toolkit#963).
 type boundaryPause struct {
 	rest      [][]Boundary
 	rounds    *roundsLeft
 	wake      bool
 	wakeWorld bool
+	fightLeft bool
 }
 
 // roundsLeft is the world's rounds still owed members when a boundary
@@ -62,6 +70,10 @@ type BoundaryPauseData struct {
 	// and WakeWorld when that pass was the world clock's own.
 	Wake      bool `json:"wake,omitempty"`
 	WakeWorld bool `json:"wake_world,omitempty"`
+
+	// FightLeft is true when the paused announcement was a member's leaving
+	// of a fight, so the resume goes on with the fight it left.
+	FightLeft bool `json:"fight_left,omitempty"`
 }
 
 // RoundsLeftData is the persistent representation of the world's rounds
@@ -93,7 +105,7 @@ func boundaryPauseDataFrom(b *boundaryPause) *BoundaryPauseData {
 	if b == nil {
 		return nil
 	}
-	d := &BoundaryPauseData{Wake: b.wake, WakeWorld: b.wakeWorld}
+	d := &BoundaryPauseData{Wake: b.wake, WakeWorld: b.wakeWorld, FightLeft: b.fightLeft}
 	for _, batch := range b.rest {
 		rendered := make([]CrossingData, len(batch))
 		for i, c := range batch {
@@ -112,7 +124,7 @@ func boundaryPauseFrom(d *BoundaryPauseData) *boundaryPause {
 	if d == nil {
 		return nil
 	}
-	b := &boundaryPause{wake: d.Wake, wakeWorld: d.WakeWorld}
+	b := &boundaryPause{wake: d.Wake, wakeWorld: d.WakeWorld, fightLeft: d.FightLeft}
 	for _, batch := range d.Rest {
 		rebuilt := make([]Boundary, len(batch))
 		for i, c := range batch {
@@ -219,8 +231,9 @@ func (e *Encounter) stopWake(world bool) bool {
 // resumeBoundary goes on from a [PauseBoundary] once the host has answered
 // the paused hearing (and heard the rest of the crossings its [Announcer]
 // was handed): the later announcements, in order; the world pass the pause
-// stopped; the rounds still owed; then the fight the paused member is in,
-// driven on exactly as [Encounter.EndTurn] drives it. Any of them may pause
+// stopped; the rounds still owed; then the fight the paused member is in
+// (or the one it left, [boundaryPause]'s fightLeft), driven on exactly as
+// [Encounter.EndTurn] drives it. Any of them may pause
 // again, and then the rest waits on the new pause.
 //
 // Errors: whatever an announcement, the world pass, a round or the drive
@@ -260,6 +273,9 @@ func (e *Encounter) resumeBoundary(_ context.Context) (*ResumeOutput, error) {
 	bubble, err := e.bubbleFor(p.member)
 	if err != nil && !errors.Is(err, errNotInBubble) {
 		return nil, fmt.Errorf("resume boundary %q: %w", p.member, err)
+	}
+	if bubble == nil && b.fightLeft && len(e.bubbles) > 0 {
+		bubble = e.bubbles[0]
 	}
 	if bubble == nil || e.outcome != nil {
 		out.Paused = e.Paused()

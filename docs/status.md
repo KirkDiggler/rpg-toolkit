@@ -106,6 +106,14 @@ words (`RemoveSightAreaInput.Description`), and words with no reason are
 refused. A concentration break may carry words too
 (`ConcentrationBreak.Description`). All are allowed, not yet required: the
 resolution and session halves send them next.
+A member leaving a fight that goes on is announced (rpg-project#2066,
+encounter half): one `left_fight` crossing about the leaver, on the round of
+the fight left, whichever door moved it (the host's Transfer, a fallen member
+dropped out, a member opposed to nobody stepped out); a fight that ends is
+`combat_ended` for each member, never this. A leaving whose hearing pauses
+resumes with the fight it left (`BoundaryPauseData.FightLeft`). A host whose
+resolution does not know the kind refuses every leaving: resolution
+rpg-toolkit#3279 comes first.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. It pins rulebooks/dnd5e v0.337.4 with resolution
