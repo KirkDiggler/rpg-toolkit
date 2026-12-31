@@ -355,9 +355,9 @@ func (v *Validator) validateEquipmentCategory(
 				}
 			}
 
-			// Get all valid equipment IDs through the same membership path used
-			// to expand category choices for clients.
-			validEquipment, err := EligibleEquipment(req.Type, req.Categories)
+			// Each chosen item must be from the allowed categories, judged in
+			// the one place a category pick is judged.
+			refusal, err := CategoryPickRefusal(req.Type, req.Categories, sub.Values)
 			if err != nil {
 				return &ValidationError{
 					Category: shared.ChoiceEquipment,
@@ -365,21 +365,11 @@ func (v *Validator) validateEquipmentCategory(
 					Message:  fmt.Sprintf("Failed to validate equipment categories: %v", err),
 				}
 			}
-
-			// Create a set of valid IDs for quick lookup
-			validIDs := make(map[string]bool)
-			for _, equip := range validEquipment {
-				validIDs[equip.EquipmentID()] = true
-			}
-
-			// Validate each chosen item is from the allowed categories
-			for _, chosenID := range sub.Values {
-				if !validIDs[chosenID] {
-					return &ValidationError{
-						Category: shared.ChoiceEquipment,
-						ChoiceID: req.ID,
-						Message:  notOffered(kindEquipment, chosenID),
-					}
+			if refusal != "" {
+				return &ValidationError{
+					Category: shared.ChoiceEquipment,
+					ChoiceID: req.ID,
+					Message:  refusal,
 				}
 			}
 		}

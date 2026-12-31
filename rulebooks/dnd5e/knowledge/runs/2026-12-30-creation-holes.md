@@ -8,6 +8,9 @@ Slice [rpg-project#2038](https://github.com/KirkDiggler/rpg-project/issues/2038)
 - `choices.NothingChosen` refuses an answer that selects nothing, at creation and at a level, so none is written into the level record. `SubmissionsFrom` and it read `ChoiceData` through one function, `answerValues`. See [rpg-project#2038 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2038#issuecomment-8242435967).
 - `races.Race.Name` names the nine subraces; it said "Unknown". See [rpg-project#2038 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2038#issuecomment-8242435967).
 
+- The five class-answer refusals the review of rpg-toolkit#3207 found reaching a player through `SetClass` now speak in player words: an equipment choice nothing asks, an option the bundle does not hold, a bundle with no pick or the wrong number of picks, and a choice the subclass does not declare or answers twice. The top-level category pick with no picks gets the same words. See [rpg-project#2038 rests-on, part 2](https://github.com/KirkDiggler/rpg-project/issues/2038#issuecomment-8242743613).
+- A category pick is judged in one place, `choices.CategoryPickRefusal`, which the validator and the draft both call. See [rpg-project#2038 rests-on, part 2](https://github.com/KirkDiggler/rpg-project/issues/2038#issuecomment-8242743613).
+
 ## Decided
 
 - Which race a subrace belongs to is `ParentRace`, not the race data's `Subraces` map: that map lacks the Dark Elf, which would have refused a Dark Elf Elf. See [rpg-project#2038 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2038#issuecomment-8242435967).
@@ -17,6 +20,8 @@ Slice [rpg-project#2038](https://github.com/KirkDiggler/rpg-project/issues/2038)
 
 - The race data has no Dark Elf entry under the Elf. It is a subrace by `ParentRace` and gives no modifications. Not built here. See [rpg-project#2038 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2038#issuecomment-8242435967).
 - The exhaustion comment cited closed rpg-project#1999. It now names resolution's ARCHITECTURE.md and its pinning test. See [rpg-project#2038 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2038#issuecomment-8242435967).
+
+- Still showing an id at `SetRace`, `SetClass` and `SetBackground`: `unknown race/class/background: <id>`, `expertise skill <id> must be from a proficient skill`, and `chosen <role> "<id>" is not a spell this build knows`. They are not in this issue's list and are named for the lead. See [rpg-project#2038 rests-on, part 2](https://github.com/KirkDiggler/rpg-project/issues/2038#issuecomment-8242743613).
 
 ## Mistaken
 

@@ -1749,10 +1749,10 @@ func (d *Draft) recordEquipmentChoice(
 
 	// Try to find as a category requirement
 	if catReq := d.findCategoryRequirement(selection.ChoiceID, requirements); catReq != nil {
-		return d.recordCategoryEquipment(selection, source)
+		return d.recordCategoryEquipment(selection, catReq, source)
 	}
 
-	return rpgerr.Newf(rpgerr.CodeNotFound, "unknown equipment choice '%s'", selection.ChoiceID)
+	return rpgerr.New(rpgerr.CodeNotFound, choices.NoEquipmentChoice(selection.ChoiceID))
 }
 
 // findEquipmentRequirement finds a bundle equipment requirement by ID
@@ -1790,9 +1790,7 @@ func (d *Draft) recordBundleEquipment(
 	// Find the selected option
 	selectedOption := d.findEquipmentOption(selection.OptionID, req)
 	if selectedOption == nil {
-		return rpgerr.Newf(rpgerr.CodeNotFound,
-			"unknown equipment option '%s' for choice '%s'",
-			selection.OptionID, selection.ChoiceID)
+		return rpgerr.New(rpgerr.CodeNotFound, choices.OptionNotInChoice(selection.OptionID))
 	}
 
 	// Build equipment list from fixed items and category selections
@@ -1858,43 +1856,25 @@ func (d *Draft) validateCategorySelections(
 	selection EquipmentChoiceSelection,
 	option *choices.EquipmentOption,
 ) ([]shared.SelectionID, error) {
-	if len(selection.CategorySelections) == 0 {
-		return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
-			"option '%s' requires category selections", selection.OptionID)
-	}
-
-	// Validate count matches
 	totalRequired := 0
 	for _, catChoice := range option.CategoryChoices {
 		totalRequired += catChoice.Choose
 	}
 	if len(selection.CategorySelections) != totalRequired {
-		return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
-			"option '%s' requires %d category selections, got %d",
-			selection.OptionID, totalRequired, len(selection.CategorySelections))
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument,
+			choices.WrongPickCount(option.Label, totalRequired, len(selection.CategorySelections)))
 	}
 
 	selectionOffset := 0
 	for _, categoryChoice := range option.CategoryChoices {
-		validEquipment, err := choices.EligibleEquipment(categoryChoice.Type, categoryChoice.Categories)
+		selected := selection.CategorySelections[selectionOffset : selectionOffset+categoryChoice.Choose]
+		refusal, err := choices.CategoryPickRefusal(categoryChoice.Type, categoryChoice.Categories, selected)
 		if err != nil {
 			return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
 				"failed to resolve equipment categories for option '%s': %v", selection.OptionID, err)
 		}
-
-		validIDs := make(map[shared.EquipmentID]struct{}, len(validEquipment))
-		for _, eligible := range validEquipment {
-			validIDs[eligible.EquipmentID()] = struct{}{}
-		}
-
-		selected := selection.CategorySelections[selectionOffset : selectionOffset+categoryChoice.Choose]
-		for _, equipID := range selected {
-			if _, err := equipment.GetByID(equipID); err != nil {
-				return nil, rpgerr.New(rpgerr.CodeNotFound, choices.EquipmentNotOffered(equipID))
-			}
-			if _, valid := validIDs[equipID]; !valid {
-				return nil, rpgerr.New(rpgerr.CodeInvalidArgument, choices.EquipmentNotOffered(equipID))
-			}
+		if refusal != "" {
+			return nil, rpgerr.New(rpgerr.CodeInvalidArgument, refusal)
 		}
 		selectionOffset += categoryChoice.Choose
 	}
@@ -1903,10 +1883,11 @@ func (d *Draft) validateCategorySelections(
 }
 
 // recordCategoryEquipment processes a top-level category equipment choice
-func (d *Draft) recordCategoryEquipment(selection EquipmentChoiceSelection, source shared.ChoiceSource) error {
+func (d *Draft) recordCategoryEquipment(
+	selection EquipmentChoiceSelection, req *choices.EquipmentCategoryRequirement, source shared.ChoiceSource,
+) error {
 	if len(selection.CategorySelections) == 0 {
-		return rpgerr.Newf(rpgerr.CodeInvalidArgument,
-			"category choice '%s' requires category selections", selection.ChoiceID)
+		return rpgerr.New(rpgerr.CodeInvalidArgument, choices.WrongPickCount(req.Label, req.Choose, 0))
 	}
 
 	// Validate equipment IDs
