@@ -155,11 +155,15 @@ subclasses all lack them — rogue 3, wizard 2 — is refused.
 press is 1 ki and the bonus action and banks two flurry strikes for the turn
 (the turn's end empties the bank). It is refused before the Attack action this
 turn ("Flurry of Blows comes right after you take the Attack action this
-turn"), read from the Martial Arts bonus attack `CostOfAttack` banks. That
-falls short of 2014 for a monk who attacks with a weapon that is not a monk
-weapon, or in armour or with a shield: no Martial Arts bonus attack is banked,
-so the flurry is refused though the rule allows it; the Attack action
-recording itself (the bank side as data) closes it. The strikes are the
+turn"), read from the Attack action's own record: `CostOfAttack` banks one
+`capacity.AttackActionTaken` with every Attack action, nothing spends it, the
+turn's end empties it, and a price's words do not say it (`capacity.IsRecord`).
+A monk with darts, in armour or with a shield, who banks no Martial Arts bonus
+attack, may flurry. A third strike is refused "no flurry strike left": every
+capacity shortfall at the gate is said from the capacity's own nouns. With
+Flurry taken off the list for the test only (`internal/notinplay`), a monk's
+whole turn plays at levels 2 and 3 (`TestAMonksWholeFlurryTurn`), so the flip
+is proven before it is made. The strikes are the
 capacity table's flurry strike entry: one flurry strike and no slot
 (`CostOfFlurryStrike`), the unarmed strike (`AssembleFlurryStrike`), so the
 Martial Arts die applies as to any unarmed strike. Flurry stays on the list
@@ -1296,8 +1300,8 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   The table owns spending only: a capacity a status or a press banks is one
   entry, but one the Attack action banks also needs its branch in
   `CostOfAttack`. Which capacity an attack spends is read from its price
-  (`Definition.SpentCapacity`, the one action-banked key of `Cost.Capacity`),
-  not a field beside it; `status.FacetSpends` is that fact's vocabulary (each
+  (`Definition.SpentCapacity`, the one action-banked key of `Cost.Capacity`;
+  none is none, and two is an error, never none), not a field beside it; `status.FacetSpends` is that fact's vocabulary (each
   action-banked capacity, or `none`), which resolution sets and a when reads.
   A monk with two light weapons is not offered the two-weapon attack:
   `CostOfAttack` picks Martial Arts (rpg-project#2063). A capacity with a choice inside it (Polearm Master's other

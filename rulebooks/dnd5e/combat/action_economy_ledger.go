@@ -103,6 +103,8 @@ func (ae *ActionEconomy) CapacityLeft(key CapacityType) int {
 		return ae.ObjectInteractionsRemaining
 	case CapacityBonusMeleeAttack:
 		return ae.BonusMeleeAttacksRemaining
+	case CapacityAttackActionTaken:
+		return ae.AttackActionsTaken
 	case CapacityNone:
 		return 0
 	default:
@@ -142,6 +144,8 @@ func (ae *ActionEconomy) BankCapacity(key CapacityType, n int) {
 		ae.ObjectInteractionsRemaining += n
 	case CapacityBonusMeleeAttack:
 		ae.BonusMeleeAttacksRemaining += n
+	case CapacityAttackActionTaken:
+		ae.AttackActionsTaken += n
 	case CapacityNone:
 	default:
 	}

@@ -260,6 +260,8 @@ func (s *CostCompilerTestSuite) TestMartialArtsBonusRequiresItsFeatureAndLegalEq
 
 			profile, err := CostOfAttack(monk)
 			s.Require().NoError(err)
+			s.Equal(1, profile.Grants[combat.CapacityAttackActionTaken],
+				"every Attack action records that it was taken, whatever the monk holds")
 			s.Equal(tc.wantMartialGrant, profile.Grants[capacity] == 1)
 		})
 	}
@@ -324,6 +326,21 @@ func (s *CostCompilerTestSuite) TestQualifyingFirstSwingCarriesTheOffHandGrantTh
 	s.Equal(1, profile.Grants[combat.CapacityOffHandAttack])
 	s.NotContains(profile.Grants, combat.CapacityAttack)
 	s.NotContains(profile.Capacity, combat.CapacityAttack)
+}
+
+// Every Attack action records that it was taken this turn (rpg-project#2060),
+// one of it, for any class: Flurry of Blows reads it, and so may any rule
+// keyed on "when you take the Attack action".
+func (s *CostCompilerTestSuite) TestEveryAttackActionRecordsThatItWasTaken() {
+	for _, class := range []classes.Class{classes.Fighter, classes.Rogue, classes.Monk} {
+		profile, err := CostOfAttack(s.sheetOf(class, 5))
+		s.Require().NoError(err)
+		s.Equal(1, profile.Grants[combat.CapacityAttackActionTaken], class)
+		s.Require().NoError(profile.Validate())
+	}
+	strike, err := CostOfStrike(s.sheetOf(classes.Fighter, 5))
+	s.Require().NoError(err)
+	s.NotContains(strike.Grants, combat.CapacityAttackActionTaken, "a swing from the bank is not another Attack action")
 }
 
 // The Attack action costs the action slot and banks capacity rather than
