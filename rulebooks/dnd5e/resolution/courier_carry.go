@@ -482,7 +482,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	if err := answerable(to, heardBy, generic.Taken, said); err != nil {
 		return nil, err
 	}
-	dos, after, gone, err := takeStatus(input, givenMarked)
+	dos, after, gone, err := c.takeStatus(to, input, givenMarked)
 	if err != nil {
 		return nil, fmt.Errorf("%s takes %s: %w", to, step.Status, err)
 	}
@@ -521,7 +521,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 }
 
 // deepen is a landing of give that deepens the copy of st to already
-// holds (Again [generic.Deepen]): the leaf takes st ([takeStatus]), which
+// holds (Again [generic.Deepen]): the leaf takes st ([courier.takeStatus]), which
 // adds no copy, fills the held copy's count up to its Max and fires
 // nothing, so there is no Taken to ask or hear, nothing that ended and no
 // reach to land. The giving is recorded with report, the leaf's own
@@ -542,7 +542,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 // do, an ending, or a count other than report's).
 func (c *courier) deepen(to string, step status.Apply, giver string, st status.Status, report generic.Deepened, fromLink string) error {
 	before := c.heldBy(to)
-	dos, after, gone, err := takeStatus(before, st)
+	dos, after, gone, err := c.takeStatus(to, before, st)
 	if err != nil {
 		return fmt.Errorf("%s takes %s: %w", to, step.Status, err)
 	}
@@ -882,13 +882,26 @@ func dosOf(answers []sourced) []status.Do {
 	return out
 }
 
-// takeStatus gives st to what held holds ([status.Held.Take]): what the
+// takeStatus gives st to to, who holds held ([status.Held.Take]): what the
 // statuses it replaced and st itself did, what is held after, and what
-// ended. It is the one call site of Take.
+// ended. It is the one landing of a status on a holder in this package,
+// held to that by TestEveryLandingAsksWhetherItsHolderCanHoldIt, and it
+// asks first whether to can hold st at all ([status.Holdable] over its own
+// sheet): a creature given a status it cannot answer would refuse every
+// read of that question for as long as it holds it (a speed: every turn
+// crossing of its fight), so the giving is refused here, in words, instead
+// (rpg-project#2072). A place holds what it is given: it is asked no sheet
+// question.
 //
-// Errors: a status with a resource whose size its giver did not fill
-// ([ErrBadStep]); held is unchanged then.
-func takeStatus(held status.Held, st status.Status) ([]status.Do, status.Held, []generic.Gone, error) {
+// Errors: a status to cannot hold ([ErrGivingRefused] and
+// [status.ErrCannotHold], naming to); a status with a resource whose size
+// its giver did not fill ([ErrBadStep]); held is unchanged either way.
+func (c *courier) takeStatus(to string, held status.Held, st status.Status) ([]status.Do, status.Held, []generic.Gone, error) {
+	if facts, creature := sheetFactsOf(c.cast, to); creature {
+		if err := status.Holdable(st, facts); err != nil {
+			return nil, held, nil, fmt.Errorf("%w: %s cannot hold it: %w", ErrGivingRefused, c.cast.nameOf(to), err)
+		}
+	}
 	dos, after, gone, err := held.Take(st)
 	if err != nil {
 		return nil, held, nil, fmt.Errorf("%w: %s cannot be taken: %w", ErrBadStep, st.Name, err)

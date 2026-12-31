@@ -40,9 +40,9 @@ func (s *WieldRowsTestSuite) TestARowAStatusCannotAnswerNamesItByTitle() {
 	s.Equal(RefusedCannotAnswer, out.Attacks[0].RefusedFor, "a host branches on the kind, never the words")
 	s.Equal([]RefusedStep{{
 		Holder: record.ID, Status: "shillelagh", Name: "Shillelagh", Link: "spell-1",
-		Step: "may use wis, damage die 1d8, magical", Why: "Depends on which hand holds the weapon",
+		Step: "may use Wisdom, damage die 1d8, magical", Why: "Depends on which hand holds the weapon",
 	}}, out.Attacks[0].Refused)
-	s.Equal("Shillelagh may use wis, damage die 1d8, magical: Depends on which hand holds the weapon", out.Attacks[0].Refused[0].Words())
+	s.Equal("Shillelagh may use Wisdom, damage die 1d8, magical: Depends on which hand holds the weapon", out.Attacks[0].Refused[0].Words())
 }
 
 // TestARowTwoStatusesCompeteOverNamesEachCopy: the same monk's club is
@@ -61,11 +61,11 @@ func (s *WieldRowsTestSuite) TestARowTwoStatusesCompeteOverNamesEachCopy() {
 	why := "Martial Arts and Shillelagh both change how this weapon attacks; the choice is yours and none was made"
 	s.Equal(RefusedConflict, row.RefusedFor)
 	s.Equal([]RefusedStep{
-		{Holder: record.ID, Status: "martial_arts", Name: "Martial Arts", Step: "may use dex, damage die 1d4 or the weapon's own, whichever is higher", Why: why},
-		{Holder: record.ID, Status: "shillelagh", Name: "Shillelagh", Step: "may use wis, damage die 1d8, magical", Why: why},
+		{Holder: record.ID, Status: "martial_arts", Name: "Martial Arts", Step: "may use Dexterity, damage die 1d4 or the weapon's own, whichever is higher", Why: why},
+		{Holder: record.ID, Status: "shillelagh", Name: "Shillelagh", Step: "may use Wisdom, damage die 1d8, magical", Why: why},
 	}, row.Refused)
-	s.Equal("Martial Arts may use dex, damage die 1d4 or the weapon's own, whichever is higher and "+
-		"Shillelagh may use wis, damage die 1d8, magical: "+why, RefusalWords(row.Refused), "the conflict is said once")
+	s.Equal("Martial Arts may use Dexterity, damage die 1d4 or the weapon's own, whichever is higher and "+
+		"Shillelagh may use Wisdom, damage die 1d8, magical: "+why, RefusalWords(row.Refused), "the conflict is said once")
 }
 
 // TestARowANumberIsMissingForSaysItInWords: a fighter given Martial Arts

@@ -1169,6 +1169,13 @@ const (
 	RefusedCannotAnswer RefusalKind = "cannot_answer"
 )
 
+// RefusalKinds is every [RefusalKind], in the order declared: the closed
+// set a host's own list of refusals is pinned against. Each call returns a
+// new slice.
+func RefusalKinds() []RefusalKind {
+	return []RefusalKind{RefusedConflict, RefusedNoNumber, RefusedCannotAnswer}
+}
+
 // RefusalWords is a refused row as a player reads it: each step's
 // [RefusedStep.Words], and steps that share a why said with it once
 // ("Martial Arts may use dex, … and Shillelagh may use wis, …: Martial

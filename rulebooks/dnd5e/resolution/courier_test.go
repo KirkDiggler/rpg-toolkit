@@ -6,6 +6,7 @@ package resolution
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -391,6 +392,28 @@ func (s *CourierTestSuite) TestTheHoldersSpellSaveDCIsANumber() {
 	numbers := statusHolderNumbers(probe.courier.cast, courierClericID)
 	s.Positive(numbers[statusNumberSaveDC], "a cleric's sheet casts, so save_dc is known")
 	s.NotContains(statusHolderNumbers(probe.courier.cast, courierClericID+"-absent"), statusNumberSaveDC)
+}
+
+// Door: statusHolderNumbers, the numbers resolution fills a holder's steps
+// from. They are its sheet's own numbers, the one list status.Holdable and
+// status.ReadSheet read (proficiency among them), with save_dc beside them
+// for a sheet that casts: a status given because its holder could read it
+// is never refused by resolution for a number missing from another list.
+func (s *CourierTestSuite) TestTheHoldersNumbersAreItsSheetsNumbers() {
+	cleric := s.scene()
+	cleric.ClassID = "cleric"
+	cleric.ID = courierClericID
+	probe := &askProbe{at: doused(courierClericID), got: new([]sourced)}
+	_, err := s.resolve(probe, Participant{Character: cleric})
+	s.Require().NoError(err)
+	facts, creature := sheetFactsOf(probe.courier.cast, courierClericID)
+	s.Require().True(creature)
+	s.Require().Contains(facts.Numbers, "proficiency")
+	numbers := statusHolderNumbers(probe.courier.cast, courierClericID)
+	s.Require().Contains(numbers, statusNumberSaveDC)
+	sheet := maps.Clone(numbers)
+	delete(sheet, statusNumberSaveDC)
+	s.Equal(facts.Numbers, sheet)
 }
 
 func (s *CourierTestSuite) TestTheDefaultChooserTakesAPayableOffer() {

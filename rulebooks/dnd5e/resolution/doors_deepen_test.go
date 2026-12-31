@@ -247,7 +247,7 @@ func (s *GiveStatusStatusesTestSuite) TestAnImmunityStillStopsADeepeningGiving()
 	s.Require().NoError(err)
 	s.scenes.game = game
 
-	out := s.exhaust("dose-1", exhaustedAt(2, "dose-0"), status.Data{ID: "tireless"})
+	out := s.exhaust("dose-1", exhaustedAt(2, "dose-0"), status.Data{ID: "tireless", Title: "Tireless"})
 
 	s.True(out.Receivers[0].AlreadyHeld, "refused, as a held status's Stop refuses")
 	s.Nil(out.Receivers[0].Deepened)

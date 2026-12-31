@@ -1186,11 +1186,13 @@ func (d *Draft) compileProficiencies(
 	weaponProfs = append(weaponProfs, rows.weapons...)
 	toolProfs = append(toolProfs, rows.tools...)
 
-	// Collect from race grants
+	// Collect from the race: its and its subrace's weapon and armour
+	// training ([races.Training]), and the tools it grants.
 	if d.race != "" {
+		weapons, armor := races.Training(d.race, d.subrace)
+		weaponProfs = append(weaponProfs, weapons...)
+		armorProfs = append(armorProfs, armor...)
 		if grant := races.GetGrants(d.race); grant != nil {
-			armorProfs = append(armorProfs, grant.ArmorProficiencies...)
-			weaponProfs = append(weaponProfs, grant.WeaponProficiencies...)
 			toolProfs = append(toolProfs, grant.ToolProficiencies...)
 		}
 	}
@@ -1227,7 +1229,20 @@ func (d *Draft) compileProficiencies(
 		}
 	}
 
-	return armorProfs, weaponProfs, dedupeToolProficiencies(toolProfs)
+	return dedupeProficiencies(armorProfs), dedupeProficiencies(weaponProfs), dedupeToolProficiencies(toolProfs)
+}
+
+// dedupeProficiencies is profs with each held once, in first-held order: a
+// race and a class can both give one (a Mountain Dwarf barbarian's light
+// and medium armour), which is allowed, and the sheet says it once.
+func dedupeProficiencies[P ~string](profs []P) []P {
+	out := make([]P, 0, len(profs))
+	for _, p := range profs {
+		if !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // dedupeToolProficiencies removes duplicate entries from a compiled tool

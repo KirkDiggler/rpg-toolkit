@@ -38,6 +38,8 @@ var specificWeaponGrants = map[proficiencies.Weapon]WeaponID{
 	proficiencies.WeaponSickle:        Sickle,
 	proficiencies.WeaponSling:         Sling,
 	proficiencies.WeaponSpear:         Spear,
+	proficiencies.WeaponHandaxe:       Handaxe,
+	proficiencies.WeaponLightHammer:   LightHammer,
 
 	proficiencies.WeaponHandCrossbow: HandCrossbow,
 	proficiencies.WeaponLongbow:      Longbow,
@@ -45,6 +47,8 @@ var specificWeaponGrants = map[proficiencies.Weapon]WeaponID{
 	proficiencies.WeaponRapier:       Rapier,
 	proficiencies.WeaponScimitar:     Scimitar,
 	proficiencies.WeaponShortsword:   Shortsword,
+	proficiencies.WeaponBattleaxe:    Battleaxe,
+	proficiencies.WeaponWarhammer:    Warhammer,
 }
 
 // CoveredBy reports whether a single weapon-proficiency grant covers this

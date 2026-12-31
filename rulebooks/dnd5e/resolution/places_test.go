@@ -349,7 +349,7 @@ func (s *PlacesTestSuite) TestTheFogsLastingCountClosesIt() {
 // under the fireball's link, and its area.
 func (s *PlacesTestSuite) floor() ([]Place, encounter.SightAreaData) {
 	return []Place{{ID: floorID, Statuses: []status.Data{{
-			ID: "burning_floor", Link: floorLink,
+			ID: "burning_floor", Link: floorLink, Title: "Burning floor",
 			With: map[string]any{"dice": "2d6", "dc": 13, "rounds": 3, status.LinkHole: floorLink},
 		}}}},
 		circleArea(encounter.SightAreaInput{

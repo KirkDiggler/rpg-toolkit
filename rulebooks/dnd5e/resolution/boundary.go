@@ -315,7 +315,11 @@ func (m *boundaryMachine) Start(_ context.Context, cast *Participants) (Step, er
 				}
 				// An entrant has a reaction before their first turn. Stamp the previous
 				// round so their first actual turn can refresh a reaction already spent.
-				if _, err := sheet.StartTurn(ctx, &character.StartTurnInput{TurnNumber: m.combatTurns[id] - 1, Speed: sheet.GetSpeed()}); err != nil {
+				speed, err := cast.speed(id)
+				if err != nil {
+					return nil, err
+				}
+				if _, err := sheet.StartTurn(ctx, &character.StartTurnInput{TurnNumber: m.combatTurns[id] - 1, Speed: speed.Feet}); err != nil {
 					return nil, err
 				}
 			}
@@ -375,7 +379,11 @@ func (m *boundaryMachine) at(i int) Step {
 		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
 			if _, fighting := m.combatTurns[string(b.Subject)]; fighting && b.Kind == encounter.TurnStarted {
 				if sheet, ok := m.cast.Character(string(b.Subject)); ok {
-					if _, err := sheet.RefreshForTurn(ctx, &character.RefreshForTurnInput{TurnNumber: b.Round, Speed: sheet.GetSpeed()}); err != nil {
+					speed, err := m.cast.speed(sheet.GetID())
+					if err != nil {
+						return nil, err
+					}
+					if _, err := sheet.RefreshForTurn(ctx, &character.RefreshForTurnInput{TurnNumber: b.Round, Speed: speed.Feet}); err != nil {
 						return nil, err
 					}
 				}
