@@ -150,8 +150,10 @@ func (s *RogueExpertiseSuite) TestRogueExpertiseCanUseRacialSkill() {
 	err = draft.SetRace(&SetRaceInput{
 		RaceID:    races.Elf,
 		SubraceID: races.HighElf,
-		Choices:   RaceChoices{
-			// High Elf gets a cantrip choice, but we'll skip that for this test
+		Choices: RaceChoices{
+			// A High Elf picks one extra language, checked since
+			// rpg-project#2003; the cantrip is not asked for here.
+			Languages: []languages.Language{languages.Dwarvish},
 		},
 	})
 	s.Require().NoError(err)
@@ -334,7 +336,7 @@ func (s *RogueExpertiseSuite) TestExpertiseValidAfterRaceSetLater() {
 	s.Require().NoError(draft.SetRace(&SetRaceInput{
 		RaceID: races.HalfElf,
 		Choices: RaceChoices{
-			Languages: []languages.Language{languages.Elvish},
+			Languages: []languages.Language{languages.Dwarvish},
 			Skills:    []skills.Skill{skills.Arcana, skills.Persuasion},
 		},
 	}))
@@ -375,7 +377,7 @@ func (s *RogueExpertiseSuite) TestExpertiseInvalidatedByLaterRaceChange() {
 	s.Require().NoError(draft.SetRace(&SetRaceInput{
 		RaceID: races.HalfElf,
 		Choices: RaceChoices{
-			Languages: []languages.Language{languages.Elvish},
+			Languages: []languages.Language{languages.Dwarvish},
 			Skills:    []skills.Skill{skills.Arcana, skills.Persuasion},
 		},
 	}))

@@ -3,6 +3,7 @@ package choices
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/ammunition"
@@ -137,8 +138,12 @@ type EquipmentCategoryRequirement struct {
 type LanguageRequirement struct {
 	ID      ChoiceID             `json:"id"` // Unique identifier
 	Count   int                  `json:"count"`
-	Options []languages.Language `json:"options,omitempty"` // nil means any language
-	Label   string               `json:"label"`
+	Options []languages.Language `json:"options,omitempty"` // nil means any language a pick may choose (languages.Pickable), never a secret one
+	// Known is the languages the character already speaks from the source
+	// that asks (a race's own languages); a pick of one is refused. Filled
+	// by RaceRequirementsFor; nil refuses nothing.
+	Known []languages.Language `json:"known,omitempty"`
+	Label string               `json:"label"`
 }
 
 // ToolRequirement defines tool proficiency choice requirements
@@ -631,7 +636,40 @@ func getSkillChoiceID(classID classes.Class) ChoiceID {
 	}
 }
 
-// GetRaceRequirements returns the requirements for a specific race
+// RaceRequirementsFor is the one answer to which race requirements apply to
+// a character: its race's, then its subrace's when it has one (the High
+// Elf's language). Creation's validation and the draft's race progress check
+// both read it, and a host offering race choices should too, so nothing is
+// refused that was never asked. Each language requirement carries Known, the
+// languages the race already speaks, so a pick of one is refused.
+//
+// The race's requirements come first, as GetRaceRequirements gives them
+// (empty for a race that asks nothing). A subrace's follow only when it asks
+// something; an empty subrace, races.SubraceNone, or a subrace that asks
+// nothing adds no entry.
+func RaceRequirementsFor(race races.Race, subrace races.Subrace) []*Requirements {
+	out := []*Requirements{GetRaceRequirements(race)}
+	if subrace != "" && subrace != races.SubraceNone {
+		if sub := GetRaceRequirements(subrace); !reflect.DeepEqual(sub, &Requirements{}) {
+			out = append(out, sub)
+		}
+	}
+	var known []languages.Language
+	if data := races.GetData(race); data != nil {
+		known = data.Languages
+	}
+	for _, reqs := range out {
+		for _, lang := range reqs.Languages {
+			lang.Known = append([]languages.Language(nil), known...)
+		}
+	}
+	return out
+}
+
+// GetRaceRequirements returns the requirements one race or subrace id asks
+// for on its own. A character's requirements are its race's and its
+// subrace's together: read [RaceRequirementsFor], which also says which
+// languages are already known.
 func GetRaceRequirements(raceID races.Race) *Requirements {
 	switch raceID {
 	case races.Dwarf:
@@ -662,7 +700,7 @@ func GetRaceRequirements(raceID races.Race) *Requirements {
 				{
 					ID:      HalfElfLanguage,
 					Count:   1,
-					Options: nil, // Any language
+					Options: nil, // Any language a pick may choose
 					Label:   "Choose 1 language",
 				},
 			},
@@ -703,7 +741,7 @@ func GetRaceRequirements(raceID races.Race) *Requirements {
 				{
 					ID:      HighElfLanguage,
 					Count:   1,
-					Options: nil, // Any language
+					Options: nil, // Any language a pick may choose
 					Label:   "Choose 1 language",
 				},
 			},

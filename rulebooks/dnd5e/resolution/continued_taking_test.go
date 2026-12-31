@@ -57,9 +57,9 @@ func (s *StrikeCourierTestSuite) TestAStormLandingAtAResumeNamesTheTakingItConti
 // storm itself (the taking is the resume's).
 func (s *StrikeCourierTestSuite) TestAStormLandingInTheCallItWasTakenContinuesNothing() {
 	s.Run("answered at once", func() {
-		wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}}
+		wrath := status.Data{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13}}
 		s.roll(15, 3, 5, 4, 6)
-		_, out := s.strikeAt(s.strike(), s.member(heroID), s.reacting(allyID, wrath), s.member(courierClericID))
+		_, out := s.strikeAt(s.strike(), s.member(heroID), pooled(s.reacting(allyID, wrath), stormUses, 1), s.member(courierClericID))
 		s.Nil(s.stormDamage(out).Continues)
 	})
 	s.Run("taken on the resume of the storm's own pause", func() {

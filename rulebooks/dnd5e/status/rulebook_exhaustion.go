@@ -1,0 +1,100 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package status
+
+import (
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
+)
+
+// ExhaustionLevel is the name of exhaustion's own resource: its level, 1
+// to [ExhaustionMaxLevel]. Its effects ask it as a fact ("3+").
+const ExhaustionLevel = "level"
+
+// ExhaustionMaxLevel is the highest level exhaustion reaches; a giving at
+// it changes nothing.
+const ExhaustionMaxLevel = 6
+
+// rulebookExhaustion is exhaustion, the 2014 rule: one status that carries
+// its level in its own pool, never six statuses and never stacked copies.
+//
+// The first giving holds it at level 1. Its Again is [effects.Deepen] on
+// its level by 1: a second giving taken by the leaf ([Held.Take]) adds no
+// copy and raises the held level by one, up to 6, and [Game.RefusesGiving]
+// does not refuse it for being held. Those are this module's doors. The
+// doors that give a status in play (resolution's GiveStatus, casts, failed
+// saves, activations and its courier's apply step; the session) deepen it
+// only once they handle the word, which is rpg-project#1999 and #2000.
+// Until then a second giving through them makes the whole call fail
+// (resolution's ErrAskHearDisagree: "exhaustion ended and nothing says
+// why") and writes nothing; under the same application id it is already
+// held and gives nothing. The held copy keeps the first giving's link:
+// ending by that link ends every level, and ending by a later giving's link
+// takes none back (each link's share of the count is a later opt-in,
+// rpg-project#1999, so Sickening Radiance's "levels caused by this spell go
+// away" is not yet sayable).
+//
+// A long rest lowers it by one, and a long rest at level 1 ends it,
+// rested. Another status's drain on its level (the shape Greater
+// Restoration takes) that empties it ends it Emptied. A short rest leaves
+// it.
+//
+// The levels it applies, each including those before it:
+//
+//   - 1: disadvantage on ability checks.
+//   - 3: disadvantage on attack rolls and saving throws.
+//   - 5: the holder cannot move ([CanMove]).
+//
+// Not applied, because the vocabulary has no word for them yet: level 2's
+// speed halved (nothing answers [Speed] and a turn seeds base speed;
+// rpg-toolkit#3175), level 4's hit point maximum halved ([MaxHitPoints]
+// takes only Bonus amounts; rpg-toolkit#3176), and level 6's death (no kind
+// kills its holder; rpg-toolkit#3177). Nor is level 1 applied to
+// initiative, which is a Dexterity check in 2014: the engine does not ask
+// initiative as a check, so no Check answer reaches it (rpg-toolkit#3189).
+// Nor does level 5 keep its holder prone: at speed 0 a creature cannot
+// stand up, but standing up asks no movement question yet, so a level 5
+// creature can still stand (rpg-toolkit#3175).
+// The level still counts through them, and its Detail says only what it
+// applies.
+//
+// 2024's "-2 per level to d20 tests" is not taken: that is an edition pick.
+var rulebookExhaustion = Status{
+	Name:  "exhaustion",
+	Title: "Exhaustion",
+	Detail: "Disadvantage on ability checks. From the third level, disadvantage on attack rolls and saving throws. " +
+		"From the fifth, you cannot move. A long rest removes one level.",
+	Again:         effects.Deepen,
+	Deepens:       effects.Deepening{Resource: ExhaustionLevel, By: pools.Amount{N: 1}},
+	Resources:     pools.Pool{ExhaustionLevel: {Max: ExhaustionMaxLevel, Have: 1}},
+	EndsWhenEmpty: []string{ExhaustionLevel},
+	Ends: []effects.Ending{
+		{
+			Name: "rested", On: []effects.Subject{LongRest},
+			When: []effects.When{{ExhaustionLevel: {"1"}}}, Why: ReasonRested,
+		},
+	},
+	Effects: []Effect{
+		{Name: "weary", On: []effects.Subject{Check}, Do: []Do{Mode{Toward: ModeDisadvantage}}},
+		{
+			Name: "worn down", On: []effects.Subject{Attack, Save},
+			When: []effects.When{{ExhaustionLevel: {"3+"}}},
+			Do:   []Do{Mode{Toward: ModeDisadvantage}},
+		},
+		{
+			Name: "spent", On: []effects.Subject{Can},
+			When: []effects.When{{FacetWhat: {CanMove}, ExhaustionLevel: {"5+"}}},
+			Do:   []Do{Cannot{What: []effects.Value{CanMove}}},
+		},
+		{
+			Name: "rests", On: []effects.Subject{LongRest},
+			Change: pools.Change{Drain: map[string]pools.Amount{ExhaustionLevel: {N: 1}}},
+		},
+	},
+}
+
+// exhaustionStatuses is exhaustion as the rulebook's statuses.
+func exhaustionStatuses() []Status {
+	return []Status{rulebookExhaustion}
+}

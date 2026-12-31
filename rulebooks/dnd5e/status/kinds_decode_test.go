@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -38,7 +40,7 @@ func (s *DecodeSuite) TestBadData() {
 // What the leaf forces on the data: again written, a name on a mark.
 func (s *DecodeSuite) TestTheLeafsRefusals() {
 	for _, bad := range []struct{ data, err string }{
-		{`{"effects": [{"on": ["attack"]}]}`, `again is not set: write "replace", "stack", "overlap" or "ignore"`},
+		{`{"effects": [{"on": ["attack"]}]}`, `again is not set: write "replace", "stack", "overlap", "ignore" or "deepen"`},
 		{`{"again": "stack", "effects": [{"on": ["damage"], "once_per": "turn_start"}]}`,
 			`effect 0 is once per turn_start and has no name to keep its mark under`},
 		{`{"again": "stack", "ends": [{"on": ["turn_end"], "unless": ["attack"]}]}`, `ending 0 has unless and no name to keep its mark under`},
@@ -57,4 +59,35 @@ func (s *DecodeSuite) TestOwnPoolIsAFact() {
 	s.EqualError(err, `effect 0: unknown fact "dise"`)
 	_, err = status.Decode("decoded", []byte(`{"again": "replace", "resources": {"dice": {"max": 1}}, "effects": [{"on": ["damage"], "when": [{"dice": ["some"]}]}]}`))
 	s.Require().NoError(err)
+}
+
+// A deepening status is written with "again": "deepen" and "deepens" (the
+// resource it fills and by how much), and Encode writes both back, so a
+// status written in Go keeps them through NewGame.
+func (s *DecodeSuite) TestADeepeningReadsAndWritesBack() {
+	st, err := status.Decode("worsening", []byte(`{"again": "deepen", "resources": {"level": {"max": 6, "start": 1}}, "deepens": {"resource": "level", "by": 1}}`))
+	s.Require().NoError(err)
+	s.Equal(effects.Deepen, st.Again)
+	s.Equal(effects.Deepening{Resource: "level", By: pools.Amount{N: 1}}, st.Deepens)
+
+	text, err := status.Encode(st)
+	s.Require().NoError(err)
+	again, err := status.Decode("worsening", text)
+	s.Require().NoError(err)
+	s.Equal(st.Deepens, again.Deepens, "the deepening survives Encode: %s", text)
+}
+
+// The leaf's refusals of a deepening reach the data in its own words.
+func (s *DecodeSuite) TestADeepeningIsRefusedInTheLeafsWords() {
+	for _, bad := range []struct{ data, err string }{
+		{`{"again": "deepen", "resources": {"level": {"max": 6, "start": 1}}}`,
+			`again is "deepen" and deepens nothing: name the resource it fills and by how much`},
+		{`{"again": "deepen", "resources": {"level": {"max": 6, "start": 1}}, "deepens": {"resource": "level", "by": "all"}}`,
+			`deepens "level" by all of it: a deepening fills by a fixed number`},
+		{`{"again": "stack", "resources": {"level": {"max": 6, "start": 1}}, "deepens": {"resource": "level", "by": 1}}`,
+			`deepens "level", which only again "deepen" does: a "stack" giving never deepens`},
+	} {
+		_, err := status.Decode("decoded", []byte(bad.data))
+		s.EqualError(err, bad.err, bad.data)
+	}
 }

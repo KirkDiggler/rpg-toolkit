@@ -114,9 +114,33 @@ its proficiency bonus to a greatsword (`TestAPaladinIsCreatedProficientWithItsGr
 `classes.Data` and the rows both still hold proficiencies;
 `TestEveryClassLevelOneRowGivesItsClassDataProficiencies` holds them equal until
 one is retired. The six rows have no features, statuses or pools. Not given: the
-ranger's quiver and the druid's Druidic language, neither of which is in the
-catalog. Level-up at 2 and 3 for these six refuses and accepts exactly what it did
-before.
+ranger's quiver, which is not in the catalog. Level-up at 2 and 3 for these six
+refuses and accepts exactly what it did before.
+
+**Class rows' languages reach a created character (rpg-project#2003).**
+Creation reads the languages of the class's level 1 rows, through the same
+`classes.GetGrantsForLevel` read as their proficiencies and kit, after the
+race's and the picked languages. A rogue is created speaking Thieves' Cant and
+a druid speaking Druidic (`languages.Druidic`, a secret language like Thieves'
+Cant: in `languages.All`, in neither the standard nor the exotic list). A class
+row's language the character already holds is listed once. Both are kept across
+a save and a load. A secret language is one only a grant gives: no language
+pick may choose it. `languages.Pickable` is the standard and exotic
+languages; an open pick (`Options` nil, the Half-Elf's and the High Elf's)
+accepts those, and a pick naming a secret language is refused, open or
+listed ("A secret language is given, never picked: Thieves' Cant"). A pick
+of a language the race already speaks is refused ("You already speak Elvish:
+choose a language you do not know"), as a Knowledge Domain pick of a known
+language is. `choices.RaceRequirementsFor(race, subrace)` is the one answer
+to which race requirements apply, the race's then the subrace's; creation's
+validation and `Draft.IsRaceComplete` both read it, so the High Elf's
+language pick, never checked before (it accepted any string), is asked and
+checked in both. One 2014 level 1 class language is not given: the ranger's
+Favored Enemy language, because Favored Enemy is not built. Creation still
+accepts answers to choices nobody asked (a Wood Elf keeps a picked language,
+rpg-project#2008). The wire has no value for either secret language, so
+rpg-api sends `LANGUAGE_UNSPECIFIED` for them, and it neither sends a High
+Elf nor offers its pick, until the integration follow-on (rpg-project#2006).
 
 **Cleric creation (rpg-project#406, merged #1585, D&D v0.150.0, 2026-09-08).**
 Cleric base proficiencies and fixed shield compile; Life's heavy-armor grant
@@ -980,6 +1004,32 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
 
 ### dnd5e rulebook
 
+- **Exhaustion applies levels 1, 3 and 5 only** (`status/rulebook_exhaustion.go`,
+  the 2014 rule). One status carries its level (1–6) in its own pool, with
+  `Again: deepen`: a second giving through the leaf (`Held.Take`) raises the
+  held level by one up to 6, and `RefusesGiving` does not refuse it. A long rest
+  takes one off and ends it at level 1. Level 1 gives disadvantage on ability
+  checks, level 3 disadvantage on attack rolls and saving throws, and level 5
+  "cannot move". Not applied, because nothing in the vocabulary can say them
+  yet: level 2's speed halved (no status answers `Speed`, and a turn seeds base
+  speed; #3175), level 4's hit point maximum halved (`MaxHitPoints` takes only
+  `Bonus` amounts; #3176), level 6's death (no kind kills its holder; #3177),
+  and level 1 on initiative (the engine does not ask initiative as a check;
+  #3189). Each link's share of a deepened count is not kept: ending the first
+  giving's link ends every level, and ending a later one's takes none back
+  (rpg-project#1999). Nor does level 5 keep its holder prone: at speed 0 a
+  creature cannot stand up, but standing up asks no movement question yet, so a
+  level 5 creature can still stand (#3175). The status's Detail names only what
+  it applies.
+- **Release rule: exhaustion deepens at the leaf, but resolution does not yet.**
+  A rulebook tag carrying `Again: deepen` on exhaustion exists before
+  resolution's doors handle the word. At today's resolution, a second
+  exhaustion through `GiveStatus` under a new application id fails with
+  `ErrAskHearDisagree` ("exhaustion ended and nothing says why"), and under the
+  same id it answers `AlreadyHeld`. Resolution, session and the server pin a
+  rulebook tag with deepening exhaustion only together with rpg-project#1999.
+  The rule names a second giving that fails and writes nothing; nothing in the
+  game gives exhaustion yet.
 - **A save from a trap or an authored place says `seen: no`.** A trap or a place an author put in the room names itself as its save's source, and a place is no creature, so a status reading "an effect you can see" off such a save does not apply. Danger Sense does not cover traps yet (rpg-project#1988 G1).
 - **A save whose sight cannot be answered leaves `seen` out.** That happens when there is a real other creature but the sight cannot say: a source off the map, or a call with no world. An attack frame does the same. A held status whose When reads `seen` then answers Depends, and the courier refuses the whole firing (`ErrStatusCannotAnswer`, law 9) instead of passing the save over. A save from another creature asked with no visibility installed is refused as `ErrBadWorld`, as the attack frame and the reactor's sight refuse it; every entry installs one.
 
