@@ -25,10 +25,12 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
   - A step a sheet refused (`Output.Refused`, `ShortRestOutput.Refused`, `LongRestOutput.Refused`) is shown to its holder alone, after what it was part of; a first admission's refusals once the rester stands.
   - rpg-project#2050: `Veils` answers unsaid only for a place it cannot read; Launch gives its places their statuses before the board is placed.
 - **Batch 2 re-pinned**, together: rulebooks/dnd5e v0.337.20 (Frenzy), resolution v0.117.12, encounter v0.349.3. Nothing went red. v0.337.22 stays out: it moves the Martial Arts die into a field resolution v0.117.12 does not read.
+- **Resolution v0.117.13**, alone (rulebook stays v0.337.20): the suite was green unchanged, so every door still sends a cost only to the machine that acts, and only the actor pays.
 - **rpg-project#2017.**
   - A status a held status's step gave that no door's outcome told (`Output.Given`, `BoundaryOutcome.Given`, the rests' `Given`) is told through `TellGiven` (`tellGivings`), after the endings; a first rest's once the rester stands (`restTold`, beside the refused steps).
   - The bonus melee attack a held status banks is an Attack row of its own, by the capacity's CanMake/CostOf/Assemble, outside the Martial Arts / off-hand chain. The three capacities share one compile (`grantedAttack`).
-  - Proven on a Berserker levelled 2 to 3 through LevelUp: Frenzy's row (bonus, self, rage charges), its press told as Frenzied and Raging, no bonus row on the frenzy turn and one after, its use spending the bonus action and the bank, both rows for a two-weapon fighter, and the exhaustion told at a turn's end, at a blow that drops her, at the fight's end, and at a first rest at Launch and at Join.
+  - A departure's `Given` and `Refused` are told as a rest's, just before the encounter takes the leaver off the board. A refused step is shown by `RefusedStep.Name`, and a refusal naming nothing is refused.
+  - Proven on a Berserker levelled 2 to 3 through LevelUp: Frenzy's row (bonus, self, rage charges), its press told as Frenzied and Raging, no bonus row on the frenzy turn and one after, its use spending the bonus action and the bank, both rows for a two-weapon fighter, and the exhaustion told at a turn's end, at a blow that drops her, at the fight's end, and at a first rest at Launch and at Join, and as she leaves the run.
 
 ## Decided
 
@@ -39,7 +41,9 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
 
 - **A checked beat's audience is the encounter's.** The fold carries what its recipient was told and derives no audience, verdict or pass.
 - **Launch gives its places before the first look** (rpg-project#2050's first option), not an answer from the authored hold: the hold would have mended sight and left the first turn's start wrong.
-- **The bonus melee row is the per-capacity method**, the one off-hand and Martial Arts use, not a new one; a table keyed by capacity is G7.
+- **The bonus melee row stays** (lead's ruling): it names the capacity, never Frenzy, and shares one compile with the other two. All three go at the pin that brings rpg-project#2058, the rulebook's table of attack capacities.
+- **A departure's givings are told before the leave.** After it, the leaver is no member to tell, so the exhaustion is told just ahead of the leave that carries the frenzy's ending.
+- **A refused step with no name is refused**, as a giving with no name is: its id is never shown.
 - **Hide's row waits for batch 3.** At dnd5e v0.337.20 no content carries a CheckGate (Cunning Action leaves Hide out; the goblin has no Hide), so nothing presses a gated Hide; the base Hide needs rpg-project#2033 and rpg-toolkit#3224. rpg-project#2034's DC 0 stays until then.
 
 ## Found
@@ -56,7 +60,9 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
 - **Every priced door already paid honestly** under rpg-toolkit#3210; nothing changed.
 - **No status a host can hold grants yet**, so no verb produces a refused step end to end before Frenzy. (Frenzy now grants, but only at a turn start, which never refuses.)
 - **No launch place stands between a party and a hostile in any content.** The castle and rpg-api's sandbox seeds author no `opens: launch` area; only session tests and one local walk file do, so the launch-fight change shows in no shipped site.
-- **An ending's reason is an id.** frenzied ends as `members_empty`, with no words a player could read.
+- **An ending's reason is an id.** frenzied ends as `members_empty`, with no words a player could read (rpg-project#2059).
+- **A turn-start grant needs the turn's seed.** It survives into that turn's payment only because the boundary is handed the combat turns (`combatTurnsOf`); the bonus-row tests fail without it.
+- **A payer who is not the actor** is resolution's `ErrBadAction`, which `translateResolution` passes through unmapped (it maps only `ErrNoPayer` to `ErrBadCost`). Unreachable today; a client would get a raw resolution error, no session sentinel.
 - **A refusal names its status by id.** `RefusedStep` carries no title.
 - **The typed cause has no beat to ride.** `encounter.ActivationResult` has no cause field; the givings `FromLink` pairs arrive on the `Given` lists, which are berserker-6's (rpg-project#2015).
 
@@ -67,8 +73,7 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
 - Hide's row (rpg-project#2029): batch 3, as above.
 - A giving's typed cause (`From`, `FromLink`) on the told beat: rpg-project#2057 (encounter first).
 - The count on a told deepening (G5): encounter's result carries no level.
-- `CheckOutput.Given`: no status gives on a check roll today, and the check's beat is recorded after its staged outcome.
-- `DepartOutput.Given`: waits for its tag.
+- `CheckOutput.Given`: no status gives on a check roll today, and it must be carried through the stage: batch 3, with Hide's row.
 - The long rest's order (rpg-project#2048): a frenzied rest leaves 1 where the rules give 0.
 
 ## Mutants
@@ -84,7 +89,9 @@ Killed:
 - `land` not telling `Refused`, a place's refusal failing the landing, Why dropped, a first rest's refusals dropped;
 - the launch places given after the board, an unreadable place answered veiled;
 - givings: `land` not telling, the boundary's `Given` not read, `Output.Given` not read, Launch's and Join's first rest dropping theirs;
-- the bonus row chained as an `else if` (the two-weapon test), the bonus row removed.
+- the bonus row chained as an `else if` (the two-weapon test), the bonus row removed, the turn's seed dropped;
+- a departure's `Given` dropped, Exit not telling it, a refused step shown by id, the no-name refusal dropped;
+- rechecked with the land suite in the filter: land not telling `Refused`, Why dropped, a first rest's refusals dropped.
 
 Survived, and named:
 - **The seat ignored in `levelGame`.** World words make only a flat `max_hit_points` amount (`changes: [{max_hit_points: N}]` compiles to `Bonus{Amount: N}`; no `amount_from`), and a flat raise reads the same before and after a level in either game. Only a level-scaled raise (draconic resilience's `sorcerer_level`) could tell them apart, and that is the rulebook's, in every game. It dies the day world words learn a level-scaled amount.
@@ -94,6 +101,7 @@ Survived, and named:
 - **The short rest's, Join's and Launch's telling of refused steps.** Frenzy grants only at a turn start, which never refuses.
 - **The short rest's givings.** A frenzied sheet entering a run is first-admission rested, so no short rest reaches a held frenzy through the doors.
 - **The Max filter on a told giving.** No test reaches exhaustion 6.
+- **A leaver marked changed by a giving alone.** frenzied's own ending already marks her changed.
 
 ## Mistaken
 

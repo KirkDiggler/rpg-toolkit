@@ -72,18 +72,24 @@ resolution's outcome and session's Hide row are rpg-project#2025 and #2029.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. The integration branch (rpg-toolkit#3211) pins
-rulebooks/dnd5e v0.337.20, resolution v0.117.12 and encounter v0.349.3. A
+rulebooks/dnd5e v0.337.20, resolution v0.117.13 and encounter v0.349.3. A
 party launched in sight of a hostile is in a fight at launch, and a launch
 place acts on that fight's first turn start. A status a held status's step
 gives that no door's outcome tells (`Output.Given`, `BoundaryOutcome.Given`,
-the rests' `Given`) is told as any giving is, through `TellGiven`, without
-its typed cause until rpg-project#2057. A level 3 Berserker (taken through
+the rests' and a departure's `Given`) is told as any giving is, through
+`TellGiven`, without its typed cause until rpg-project#2057; a departure's
+just before the leave, while the leaver is still a member. A refused step is
+shown by the held copy's name (`RefusedStep.Name`). A level 3 Berserker (taken through
 the LevelUp door's subclass choice) has a Frenzy row beside Rage (bonus
 action, on herself, priced in rage charges); the press tells Frenzied and
 Raging; the bonus melee attack frenzied banks is an Attack row of its own on
 her later turns, beside an off-hand or Martial Arts row; and the exhaustion
 given as the rage ends is told (rpg-project#2017). The told exhaustion
-carries no level (G5): the sheet row's `have` shows it. A level 2 monk's bonus slot shows
+carries no level (G5, on rpg-project#2057): the sheet row's `have` shows it.
+An ending's reason reaches the table as an id (`members_empty`) until an
+ending carries words (rpg-project#2059). The three bonus attack rows share one
+compile in session (`grantedAttack`) until the rulebook's table of attack
+capacities (rpg-project#2058) replaces all three. A level 2 monk's bonus slot shows
 "Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
 Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
 Dash" and "Cunning Action: Disengage", with no pool spent. A player does not
