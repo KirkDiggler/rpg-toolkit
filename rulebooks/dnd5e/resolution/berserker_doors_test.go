@@ -452,7 +452,7 @@ func (s *BerserkerDoorsTestSuite) TestTheBonusAttackIsRefusedWhenItIsNotThere() 
 	s.Require().Equal(1, plain.ActionEconomy.BonusActionsRemaining)
 	_, err := s.bonusStrike(plain, 2, 15, 6)
 	s.Require().ErrorIs(err, ErrCannotPay, "none banked")
-	s.Contains(err.Error(), "bonus_melee_attack: 1 needed, 0 left")
+	s.Contains(err.Error(), "no bonus melee attack left")
 
 	archer := s.berserker(string(weapons.Shortbow))
 	_, err = s.use(archer, refs.Features.Frenzy(), frenzyLink, 1)

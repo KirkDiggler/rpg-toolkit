@@ -17,7 +17,7 @@ import (
 // the rulebook's one convention for it (Blessing of the Trickster's "Not yet
 // implemented. Will grant …"). The sentence after it says what the status
 // will do, and the whole of it is deleted when the effects land.
-const notInPlay = "Not yet implemented. "
+const notInPlay = status.NotInPlayWords + " "
 
 // marksReadByName are the rulebook's marks (no effects, no endings) that do
 // play: something outside the status reads it by its id. Each entry names
@@ -46,6 +46,7 @@ func TestEveryMarkSaysWhetherItPlays(t *testing.T) {
 			}
 			require.True(t, strings.HasPrefix(st.Detail, notInPlay),
 				"%s has no effect and no ending, and its detail reads as working: %q", st.Name, st.Detail)
+			require.True(t, status.SaysNotInPlay(st), "%s: an offer reads the same words (rpg-project#2081)", st.Name)
 			require.Greater(t, len(st.Detail), len(notInPlay), "%s says what it will do", st.Name)
 		})
 	}

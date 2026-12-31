@@ -57,7 +57,7 @@ func (s *SequencePerSwingTestSuite) TestABreakOnTheFirstSwingIsToldOnTheFirstSwi
 	s.Require().True(ok, "%T", out.Outcome)
 	s.Require().Len(seq.Steps, 2)
 	s.Require().Len(seq.Steps[0].ConcentrationBreaks, 1, "the first blow broke it")
-	s.Equal("damage", seq.Steps[0].ConcentrationBreaks[0].Reason)
+	s.Equal("damaged", seq.Steps[0].ConcentrationBreaks[0].Reason)
 	s.Empty(seq.Steps[1].ConcentrationChecks)
 	s.Empty(seq.Steps[1].ConcentrationBreaks, "the second blow broke nothing")
 	s.Empty(out.ConcentrationBreaks)

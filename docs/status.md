@@ -165,7 +165,21 @@ feature work takes it off the list, and its words, press and row flip
 together. Subclasses with no rows are not offered; a level whose
 subclasses all lack them (druid 2, wizard 2) is taken without one and the
 sheet says the choice is not available yet; bard 3 would be too, but is
-refused first for its 2nd-level spell (this build has none).
+refused first for its 2nd-level spell (this build has none). An offered subclass
+says what it gives and which parts do not play, before the pick
+(`SubclassRequirement.Gives`, derived from the same rows the level gives;
+`Character.SubclassGives` reads it for the held subclass, rpg-project#2081);
+three cleric domains' code-given parts are not in it yet (rpg-project#2083),
+nor are 2014 features with no row (rpg-project#2084).
+
+**The gate says why a price cannot be paid, without paying (rpg-project#2082).**
+`combat.Shortfall` is the gate's one check: the first entry a price cannot pay,
+typed (`ShortTurn`, `ShortSlot`, `ShortCapacity`, `ShortPool`,
+`ShortRequirement`), counted and in words, in a fixed order. `Pay` refuses with
+the same words under a code by kind; `CanPay` is false exactly when there is
+one. Pools are said by their key (`SaidAsKey`) until the pool lane gives them a
+title (rpg-project#2079). Session still writes its own offer text
+(`session/afford.go` `shortfallForPay`) until it reads this answer.
 
 **Flurry of Blows (rpg-project#2060), the rulebook half.** Behind the list, the
 press is 1 ki and the bonus action and banks two flurry strikes for the turn

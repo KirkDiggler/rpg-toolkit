@@ -23,16 +23,22 @@ const importPath = "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/internal/
 // production may, so an unlisting cannot be wired outside a test.
 var allowed = map[string]bool{"features/not_in_play.go": true}
 
-// The fence that fails before anything runs: no non-test file anywhere
+// The fence read from the files themselves: no non-test file anywhere
 // under rulebooks/dnd5e (resolution, session and encounter included,
 // though they are modules of their own: Go's internal rule is by path)
-// imports this package, except the not-in-play list. Unlist's panic is
-// the fence at run time; this is the one at build time, read from the
-// files themselves.
+// imports this package, except the not-in-play list.
+//
+// What it does not do: it runs only when this module's tests run, and CI
+// tests only the modules a PR touches (scripts/ci-modules.sh). A
+// resolution-only or session-only PR that imports this package outside a
+// test merges green, and the NEXT rulebook PR fails here. Unlist's panic
+// does not cover that either: a nested module's tests run inside a test
+// binary.
 func TestOnlyTheListImportsThisPackageOutsideTests(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	require.NoError(t, err)
 	var found []string
+	walked := map[string]bool{}
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -45,6 +51,9 @@ func TestOnlyTheListImportsThisPackageOutsideTests(t *testing.T) {
 		}
 		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
+		}
+		if rel, err := filepath.Rel(root, path); err == nil {
+			walked[strings.SplitN(filepath.ToSlash(rel), "/", 2)[0]] = true
 		}
 		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
 		if err != nil {
@@ -64,6 +73,9 @@ func TestOnlyTheListImportsThisPackageOutsideTests(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NotEmpty(t, found, "the not-in-play list imports this package: the walk saw it")
+	for _, nested := range []string{"resolution", "session", "encounter"} {
+		require.True(t, walked[nested], "the walk reads %s, a module of its own", nested)
+	}
 	for _, rel := range found {
 		require.True(t, allowed[rel], "%s imports internal/notinplay outside a test: only a test may unlist a feature", rel)
 	}

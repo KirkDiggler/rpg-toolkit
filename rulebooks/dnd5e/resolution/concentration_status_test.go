@@ -54,7 +54,8 @@ func (s *CastStatusTestSuite) TestAFailedConcentrationSaveIsABreakInTheRecord() 
 	broke := out.ConcentrationBreaks[0]
 	s.Equal(encounter.MemberID(courierClericID), broke.Caster)
 	s.Equal(blessIdentity(), broke.Spell)
-	s.Equal("damage", broke.Reason)
+	s.Equal(string(status.ReasonDamaged), broke.Reason, "the rulebook's reason, no vocabulary of the break's own")
+	s.Equal("its holder failed to keep concentrating", broke.Description, "concentrating's own line for it")
 	s.Require().NotNil(broke.Save, "the failed save rides the break")
 	s.Equal(encounter.MemberID(courierClericID), broke.Save.Saver)
 	s.False(broke.Save.Succeeded)
@@ -97,6 +98,7 @@ func (s *CastStatusTestSuite) TestARestEndsTheHoldWithTheRestsWord() {
 	broke := out.ConcentrationBreaks[0]
 	s.Equal(blessIdentity(), broke.Spell)
 	s.Equal("rested", broke.Reason, "the word the statuses it ended are told")
+	s.Equal("a rest ended it", broke.Description)
 	s.Nil(broke.Save)
 	s.Require().Len(broke.Removed, 1)
 	s.Equal(encounter.MemberID(heroID), broke.Removed[0].Address.MemberID)
@@ -115,6 +117,7 @@ func (s *CastStatusTestSuite) TestADepartureEndsTheHoldWithTheDepartureWord() {
 	s.Require().Len(out.ConcentrationBreaks, 1)
 	s.Equal(blessIdentity(), out.ConcentrationBreaks[0].Spell)
 	s.Equal(DepartedReason, out.ConcentrationBreaks[0].Reason)
+	s.Equal("the one holding or keeping it left the run", out.ConcentrationBreaks[0].Description)
 	s.Nil(out.ConcentrationBreaks[0].Save)
 }
 
@@ -147,9 +150,12 @@ func (s *ConcentrationWordsTestSuite) TestEveryReasonConcentratingCanEndWithHasA
 	for _, why := range whys {
 		s.Run(string(why), func() {
 			s.NotEmpty(why, "every ending names its reason")
-			word, err := concentrationBreakWord(goneRecord{Holder: "c", Gone: generic.Gone{Status: status.ConcentratingID, Link: "l", Why: why}}, nil)
+			cause, err := breakCause(goneRecord{Holder: "c", Gone: generic.Gone{Status: status.ConcentratingID, Link: "l", Why: why}}, nil)
 			s.Require().NoError(err)
-			s.NotEmpty(word)
+			s.NotEmpty(cause.reason())
+			words, err := status.RulebookGame().EndedWords(&status.EndedWordsInput{Status: status.ConcentratingID, Why: cause.why})
+			s.Require().NoError(err, "every reason a break is told with is worded for concentrating")
+			s.NotEmpty(words.Words)
 		})
 	}
 }
@@ -162,10 +168,32 @@ func (s *ConcentrationWordsTestSuite) TestAHoldEndedThroughItsLinkTakesWhatEnded
 		{Holder: "c", Gone: generic.Gone{Status: status.SpellLastingID, Link: "l", Why: status.ReasonExpired}},
 		hold,
 	}
-	word, err := concentrationBreakWord(hold, all)
+	cause, err := breakCause(hold, all)
 	s.Require().NoError(err)
-	s.Equal("duration", word)
+	s.Equal(status.ReasonExpired, cause.why, "the rulebook's reason for what ended the link")
 
-	_, err = concentrationBreakWord(goneRecord{Gone: generic.Gone{Status: status.ConcentratingID, Why: "nonsense"}}, nil)
+	_, err = breakCause(goneRecord{Gone: generic.Gone{Status: status.ConcentratingID, Why: "nonsense"}}, nil)
 	s.ErrorIs(err, ErrBadStep, "a reason with no word is refused")
+}
+
+// TestAHoldEmptiedByItsKeepersRestIsToldAsTheRest: a rest reaches the
+// spell's lasting before the hold, and the link it empties ends the hold
+// members_empty. The hold was still ended by the rest, so its break says
+// rested, not members_empty. A target's status ending under the link is not
+// its keeper's, and the hold keeps members_empty.
+func (s *ConcentrationWordsTestSuite) TestAHoldEmptiedByItsKeepersRestIsToldAsTheRest() {
+	hold := goneRecord{Holder: "c", Gone: generic.Gone{Status: status.ConcentratingID, Link: "l", Why: status.ReasonMembersEmpty}}
+	cause, err := breakCause(hold, []goneRecord{
+		{Holder: "c", Gone: generic.Gone{Status: status.SpellLastingID, Link: "l", Why: status.ReasonRested}},
+		hold,
+	})
+	s.Require().NoError(err)
+	s.Equal(status.ReasonRested, cause.why)
+
+	cause, err = breakCause(hold, []goneRecord{
+		{Holder: "target", Gone: generic.Gone{Status: "blessed", Link: "l", Why: status.ReasonDeparted}},
+		hold,
+	})
+	s.Require().NoError(err)
+	s.Equal(status.ReasonMembersEmpty, cause.why, "a target's ending is not its keeper's")
 }
