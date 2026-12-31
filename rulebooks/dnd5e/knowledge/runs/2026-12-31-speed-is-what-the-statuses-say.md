@@ -23,3 +23,13 @@ Base: `main` at `080bfc878`. Issue [rpg-project#2072](https://github.com/KirkDig
 ## Mistaken
 
 - None.
+
+## Follow-up (review of #3244, its own PR)
+
+- **Exhaustion 5+ is speed 0** (2014), a `Scale{0, 1}` beside "cannot move". Before, it read 15, and a Dash would have banked 15 feet for a creature that cannot move. `TestExhaustionLeavesSpeedZeroFromTheFifthLevel` covers it, an Unarmored Movement monk 18 included.
+- **The sheet words for a scale are pinned:** "speed halved to its speed" at level 2, and that line plus "speed 0 to its speed" at level 5 (`TestExhaustionSaysWhatItDoesToSpeed`). Four mutants were killed: no halved words, no zero words, stopped at 6+, a quarter instead of 0.
+- **Named in the doc:**
+  - `SpeedOf` rounds down to the foot, so 35 halved is 17.
+  - A monster's speed is its walk only.
+  - `raceSpeed`'s silent 0 stays silent. Making it loud would mean failing `SheetFacts`, a cannot-fail read that session uses for every sheet question. Only a sheet built in place can reach it, because Load and Finalize both refuse an unknown race.
+- `docs/status.md`: Dash's base-speed line and exhaustion's applied levels are corrected.

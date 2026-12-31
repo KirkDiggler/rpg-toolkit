@@ -8,6 +8,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/internal/notinplay"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
@@ -26,9 +27,14 @@ var notInPlay = map[string]string{
 }
 
 // NotInPlay reports whether the feature ref names is held but not in play
-// yet, and what lifts it. A feature not listed, and a nil ref, is in play.
+// yet, and what lifts it. A feature not listed, and a nil ref, is in play;
+// so is one a test has taken off the list ([notinplay.Unlist]), which is
+// how the flip is proven before it is made.
 func NotInPlay(ref *core.Ref) (string, bool) {
 	if ref == nil {
+		return "", false
+	}
+	if notinplay.Unlisted(ref.ID) {
 		return "", false
 	}
 	lifts, listed := notInPlay[ref.ID]

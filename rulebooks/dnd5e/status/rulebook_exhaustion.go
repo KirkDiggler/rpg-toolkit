@@ -47,7 +47,8 @@ const ExhaustionMaxLevel = 6
 //   - 2: speed halved ([Scale] on [Speed]; [SpeedOf] halves after every
 //     addition).
 //   - 3: disadvantage on attack rolls and saving throws.
-//   - 5: the holder cannot move ([CanMove]).
+//   - 5: speed 0 (a [Scale] of 0 on [Speed], so no addition outlasts it
+//     and a Dash banks nothing), and the holder cannot move ([CanMove]).
 //
 // Not applied, because the vocabulary has no word for them yet: level 4's
 // hit point maximum halved ([MaxHitPoints]
@@ -66,7 +67,7 @@ var rulebookExhaustion = Status{
 	Name:  "exhaustion",
 	Title: "Exhaustion",
 	Detail: "Disadvantage on ability checks. From the second level, your speed is halved. From the third level, disadvantage on attack rolls and saving throws. " +
-		"From the fifth, you cannot move. A long rest removes one level.",
+		"From the fifth, your speed is 0 and you cannot move. A long rest removes one level.",
 	Again:         effects.Deepen,
 	Deepens:       effects.Deepening{Resource: ExhaustionLevel, By: pools.Amount{N: 1}},
 	Resources:     pools.Pool{ExhaustionLevel: {Max: ExhaustionMaxLevel, Have: 1}},
@@ -83,6 +84,11 @@ var rulebookExhaustion = Status{
 			Name: "slowed", On: []effects.Subject{Speed},
 			When: []effects.When{{ExhaustionLevel: {"2+"}}},
 			Do:   []Do{Scale{Num: 1, Den: 2}},
+		},
+		{
+			Name: "stopped", On: []effects.Subject{Speed},
+			When: []effects.When{{ExhaustionLevel: {"5+"}}},
+			Do:   []Do{Scale{Num: 0, Den: 1}},
 		},
 		{
 			Name: "worn down", On: []effects.Subject{Attack, Save},

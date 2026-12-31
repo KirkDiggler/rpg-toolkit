@@ -46,8 +46,9 @@ pool, rpg-project#1987, #2027). A feature may describe options
 Step of the Wind is used from its two options, Dash (a price that banks
 her speed in movement, rpg-project#1985) and Disengage. Two parts of the
 2014 rule are left out: the doubled jump distance (there is no jump), and
-Dash banks her base speed, not her speed after modifiers (Unarmored
-Movement is not built, so a monk 2 banks 30 feet where the rule gives 40).
+Dash banks her base speed, not her speed after modifiers. Unarmored
+Movement is a status whose speed `SheetRead.Speed` reads as 40 at monk 2,
+but Dash and the turn bank `GetSpeed`, the race's 30 (rpg-project#2072).
 Handoff to rpg-project#1986: resolution checks only the turn slots a
 payment gives, not the movement it banks, so a payment with the movement
 removed would spend ki, bank nothing, and still report "30 feet of
@@ -169,11 +170,15 @@ refused first for its 2nd-level spell (this build has none).
 press is 1 ki and the bonus action and banks two flurry strikes for the turn
 (the turn's end empties the bank). It is refused before the Attack action this
 turn ("Flurry of Blows comes right after you take the Attack action this
-turn"), read from the Martial Arts bonus attack `CostOfAttack` banks. That
-falls short of 2014 for a monk who attacks with a weapon that is not a monk
-weapon, or in armour or with a shield: no Martial Arts bonus attack is banked,
-so the flurry is refused though the rule allows it; the Attack action
-recording itself (the bank side as data) closes it. The strikes are the
+turn"), read from the Attack action's own record: `CostOfAttack` banks one
+`capacity.AttackActionTaken` with every Attack action, nothing spends it, the
+turn's end empties it, and a price's words do not say it (`capacity.IsRecord`).
+A monk with darts, in armour or with a shield, who banks no Martial Arts bonus
+attack, may flurry. A third strike is refused "no flurry strike left": every
+capacity shortfall at the gate is said from the capacity's own nouns. With
+Flurry taken off the list for the test only (`internal/notinplay`), a monk's
+whole turn plays at levels 2 and 3 (`TestAMonksWholeFlurryTurn`), so the flip
+is proven before it is made. The strikes are the
 capacity table's flurry strike entry: one flurry strike and no slot
 (`CostOfFlurryStrike`), the unarmed strike (`AssembleFlurryStrike`), so the
 Martial Arts die applies as to any unarmed strike. Flurry stays on the list
@@ -1310,8 +1315,8 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   The table owns spending only: a capacity a status or a press banks is one
   entry, but one the Attack action banks also needs its branch in
   `CostOfAttack`. Which capacity an attack spends is read from its price
-  (`Definition.SpentCapacity`, the one action-banked key of `Cost.Capacity`),
-  not a field beside it; `status.FacetSpends` is that fact's vocabulary (each
+  (`Definition.SpentCapacity`, the one action-banked key of `Cost.Capacity`;
+  none is none, and two is an error, never none), not a field beside it; `status.FacetSpends` is that fact's vocabulary (each
   action-banked capacity, or `none`), which resolution sets and a when reads.
   A monk with two light weapons is not offered the two-weapon attack:
   `CostOfAttack` picks Martial Arts (rpg-project#2063). A capacity with a choice inside it (Polearm Master's other
@@ -1319,15 +1324,16 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   names the capacities one `if` at a time until its next pin. The legacy v1alpha1
   `ActionEconomy` proto has no field for the new capacity (#2012 G2).
 
-- **Exhaustion applies levels 1, 3 and 5 only** (`status/rulebook_exhaustion.go`,
+- **Exhaustion applies levels 1, 2, 3 and 5** (`status/rulebook_exhaustion.go`,
   the 2014 rule). One status carries its level (1–6) in its own pool, with
   `Again: deepen`: a second giving through the leaf (`Held.Take`) raises the
   held level by one up to 6, and `RefusesGiving` does not refuse it. Finishing a
   long rest (`long_rest_finished`) takes one off and ends it at level 1. Level 1 gives disadvantage on ability
-  checks, level 3 disadvantage on attack rolls and saving throws, and level 5
-  "cannot move". Not applied, because nothing in the vocabulary can say them
-  yet: level 2's speed halved (no status answers `Speed`, and a turn seeds base
-  speed; #3175), level 4's hit point maximum halved (`MaxHitPoints` takes only
+  checks, level 2 speed halved, level 3 disadvantage on attack rolls and saving
+  throws, and level 5 speed 0 and "cannot move". The speed is a `scale` answer
+  that `SheetRead.Speed` reads; a turn still seeds the base speed
+  (rpg-project#2072). Not applied, because nothing in the vocabulary can say
+  them yet: level 4's hit point maximum halved (`MaxHitPoints` takes only
   `Bonus` amounts; #3176), level 6's death (no kind kills its holder; #3177),
   and level 1 on initiative (the engine does not ask initiative as a check;
   #3189). Each link's share of a deepened count is not kept: ending the first
