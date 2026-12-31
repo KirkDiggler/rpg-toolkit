@@ -4,9 +4,7 @@
 package monster
 
 import (
-	"maps"
 	"reflect"
-	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -16,7 +14,7 @@ import (
 // write a changed list back with [Monster.SetStatuses]. A monster that holds
 // none returns nil.
 func (m *Monster) Statuses() []status.Data {
-	return cloneStatuses(m.statuses)
+	return status.CloneAll(m.statuses)
 }
 
 // SetStatuses replaces the statuses this monster holds with a copy of
@@ -38,7 +36,7 @@ func (m *Monster) Statuses() []status.Data {
 // capped either way. A load never caps: a saved sheet keeps its hit
 // points until its statuses are set.
 func (m *Monster) SetStatuses(statuses []status.Data) {
-	next := cloneStatuses(statuses)
+	next := status.CloneAll(statuses)
 	if !reflect.DeepEqual(m.statuses, next) {
 		m.statuses = next
 		m.dirty = true
@@ -46,52 +44,4 @@ func (m *Monster) SetStatuses(statuses []status.Data) {
 	// The cap is skipped when the maximum cannot be read, on purpose: see
 	// the godoc. Its error is that reason, not a failure of the write.
 	_ = m.capHPAtMaximum()
-}
-
-// cloneStatuses deep-copies saved statuses, so a sheet and its callers never
-// share a map or slice. An empty list comes back nil, which [Data.Statuses]
-// leaves out of the JSON.
-func cloneStatuses(in []status.Data) []status.Data {
-	if len(in) == 0 {
-		return nil
-	}
-	out := make([]status.Data, len(in))
-	for i, d := range in {
-		out[i] = status.Data{
-			ID:    d.ID,
-			Link:  d.Link,
-			With:  cloneWith(d.With),
-			Have:  maps.Clone(d.Have),
-			Marks: slices.Clone(d.Marks),
-		}
-	}
-	return out
-}
-
-// cloneWith deep-copies what filled a status's holes. The values are what
-// JSON decodes into, so maps and lists are copied all the way down.
-func cloneWith(in map[string]any) map[string]any {
-	if in == nil {
-		return nil
-	}
-	out := make(map[string]any, len(in))
-	for k, v := range in {
-		out[k] = cloneValue(v)
-	}
-	return out
-}
-
-func cloneValue(v any) any {
-	switch t := v.(type) {
-	case map[string]any:
-		return cloneWith(t)
-	case []any:
-		out := make([]any, len(t))
-		for i, e := range t {
-			out[i] = cloneValue(e)
-		}
-		return out
-	default:
-		return v
-	}
 }

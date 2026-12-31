@@ -67,6 +67,8 @@ func (s *GrantSuite) TestAGrantIsRefusedWhatIsNotBuiltAndWhatIsNoCapacity() {
 			`effect 0, do 0 ("grant"): "object_interaction" is not built as a grant: no status grants the turn's own capacity (movement, the object interaction, a death save) yet, as a status giving movement each turn, like Haste's doubled speed, would`},
 		{`{"death_save": 1}`,
 			`effect 0, do 0 ("grant"): "death_save" is not built as a grant: no status grants the turn's own capacity (movement, the object interaction, a death save) yet, as a status giving movement each turn, like Haste's doubled speed, would`},
+		{`{"attack_action_taken": 1}`,
+			`effect 0, do 0 ("grant"): "attack_action_taken" is a record, never a grant: it says what was done this turn, and only doing it banks one`},
 		{`{"bonus_melee_attack": 0}`,
 			`effect 0, do 0 ("grant"): grants 0 of "bonus_melee_attack": a grant is a whole number above zero`},
 		{`{"attack": -1}`,

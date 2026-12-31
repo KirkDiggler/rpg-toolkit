@@ -175,8 +175,7 @@ func check(l Ledger, p *SpendProfile) error {
 
 	for slot, amount := range p.Slots {
 		if l.SlotsLeft(slot) < amount {
-			return rpgerr.ResourceExhaustedf("%s: %d needed, %d left",
-				slot, amount, l.SlotsLeft(slot))
+			return rpgerr.New(rpgerr.CodeResourceExhausted, slotShortfall(slot, amount, l.SlotsLeft(slot)))
 		}
 	}
 	for key, amount := range p.Capacity {
@@ -202,6 +201,33 @@ func check(l Ledger, p *SpendProfile) error {
 	}
 
 	return nil
+}
+
+// slotShortfall is a turn slot running short, in a player's words from the
+// slot's own nouns ([slotWords]): "no bonus action left" when one is owed
+// and none is held, else the count owed and the count left ("2 actions
+// needed, 1 left"). A slot with no words is said as itself; validation
+// admits only the three that have them.
+func slotShortfall(slot coreCombat.ActionType, owed, left int) string {
+	words, ok := slotWords[slot]
+	if !ok {
+		return fmt.Sprintf("%s: %d needed, %d left", slot, owed, left)
+	}
+	return shortfallWords(words, owed, left)
+}
+
+// shortfallWords is the shortfall sentence from a singular and a plural:
+// "no <one> left" when one is owed and none is held, else "<n> <many>
+// needed, <left> left".
+func shortfallWords(words [2]string, owed, left int) string {
+	if owed == 1 && left <= 0 {
+		return "no " + words[0] + " left"
+	}
+	noun := words[1]
+	if owed == 1 {
+		noun = words[0]
+	}
+	return fmt.Sprintf("%d %s needed, %d left", owed, noun, left)
 }
 
 // capacityShortfall is a capacity running short, in a player's words from

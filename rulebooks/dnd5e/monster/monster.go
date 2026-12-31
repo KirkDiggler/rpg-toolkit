@@ -621,7 +621,7 @@ func (m *Monster) AddAction(definition combatActions.Definition) error {
 // holdings of "immunity". A status whose giving recorded nothing it came from
 // ([status.FromHole]) records the monster's own ref: its stat block gave it.
 func (m *Monster) AddStatus(held status.Data) {
-	added := cloneStatuses([]status.Data{held})
+	added := status.CloneAll([]status.Data{held})
 	if _, said := added[0].With[status.FromHole]; !said && m.ref != nil {
 		if added[0].With == nil {
 			added[0].With = map[string]any{}
@@ -771,7 +771,7 @@ func (m *Monster) ToData() *Data {
 		Wallet:           m.wallet,
 		Speed:            m.speed,
 		Senses:           m.senses,
-		Statuses:         cloneStatuses(m.statuses),
+		Statuses:         status.CloneAll(m.statuses),
 		Targeting:        m.targeting,
 		Economy:          copyEconomy(m.economy),
 		Actions:          make([]combatActions.Definition, len(m.actions)),
