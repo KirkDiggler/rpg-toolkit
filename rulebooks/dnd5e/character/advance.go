@@ -259,22 +259,23 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 	// How much the hit point maximum grows with this level, read from the
 	// sheet as it is and as the level will make it. A maximum that cannot be
 	// read refuses the level here, before anything is committed.
+	// The commit writes this same sheet, so the growth read is the growth
+	// written.
+	made := maximumSheet{
+		base:   c.maxHitPoints + hitPointGain,
+		levels: append(slices.Clone(c.levels), entry),
+		held:   slices.Concat(c.statuses, newStatuses),
+	}
 	grew, err := c.maximumGrowth(
-		maximumSheet{base: c.maxHitPoints, levels: c.levels, held: c.statuses},
-		maximumSheet{
-			base:   c.maxHitPoints + hitPointGain,
-			levels: append(slices.Clone(c.levels), entry),
-			held:   slices.Concat(c.statuses, newStatuses),
-		},
-	)
+		maximumSheet{base: c.maxHitPoints, levels: c.levels, held: c.statuses}, made)
 	if err != nil {
 		return nil, rpgerr.Wrapf(err, "%s level %d", input.ClassID, classLevel)
 	}
 
 	resourceChanges := c.commitLevel(commitLevelInput{
 		entry:          entry,
+		made:           made,
 		newFeatures:    newFeatures,
-		newStatuses:    newStatuses,
 		subclass:       chosen,
 		knownCantrips:  chosenCantrips,
 		knownSpells:    chosenSpells,
@@ -799,9 +800,14 @@ func grantedStatusIDs(given []status.Data) []string {
 // rather than positional because eight parameters of which three are ints is a
 // signature two of them can be swapped in silently.
 type commitLevelInput struct {
-	entry       LevelEntry
+	entry LevelEntry
+
+	// made is the base maximum, level record and held statuses the level
+	// makes, the value Advance read the maximum's growth from; the commit
+	// writes it as it is.
+	made maximumSheet
+
 	newFeatures []features.Feature
-	newStatuses []status.Data
 
 	// subclass is the subclass this level chose, or empty for a level that
 	// asked for none.
@@ -827,11 +833,11 @@ type commitLevelInput struct {
 // It returns the pools whose maximum moved, because that is knowable only here
 // — the sizing happens against the pools as they were a statement earlier.
 func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
-	c.levels = append(c.levels, input.entry)
+	c.levels = input.made.levels
 
 	c.features = append(c.features, input.newFeatures...)
 
-	c.statuses = append(c.statuses, input.newStatuses...)
+	c.statuses = input.made.held
 
 	if input.subclass != "" {
 		c.subclassID = input.subclass
@@ -845,7 +851,7 @@ func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
 
 	changes := c.resizeClassResources(input.entry.ClassID, input.classLevel, input.characterLevel)
 
-	c.maxHitPoints += input.entry.HitPointGain
+	c.maxHitPoints = input.made.base
 
 	// A level raises the pool, and raises what is in it by as much as the
 	// effective maximum grew: the level's gain, plus any raise that grew with

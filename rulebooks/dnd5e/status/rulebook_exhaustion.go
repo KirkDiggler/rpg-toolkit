@@ -22,14 +22,11 @@ const ExhaustionMaxLevel = 6
 // The first giving holds it at level 1. Its Again is [effects.Deepen] on
 // its level by 1: a second giving taken by the leaf ([Held.Take]) adds no
 // copy and raises the held level by one, up to 6, and [Game.RefusesGiving]
-// does not refuse it for being held. Those are this module's doors. The
-// doors that give a status in play (resolution's GiveStatus, casts, failed
-// saves, activations and its courier's apply step; the session) deepen it
-// only once they handle the word, which is rpg-project#1999 and #2000.
-// Until then a second giving through them makes the whole call fail
-// (resolution's ErrAskHearDisagree: "exhaustion ended and nothing says
-// why") and writes nothing; under the same application id it is already
-// held and gives nothing. The held copy keeps the first giving's link:
+// does not refuse it for being held. Those are this module's doors.
+// Resolution deepens it through every door that gives a status in play
+// (GiveStatus, casts, failed saves, activations and its courier's apply
+// step, rpg-toolkit#3197); the table is told the level with
+// rpg-project#2000. The held copy keeps the first giving's link:
 // ending by that link ends every level, and ending by a later giving's link
 // takes none back (each link's share of the count is a later opt-in,
 // rpg-project#1999, so Sickening Radiance's "levels caused by this spell go
