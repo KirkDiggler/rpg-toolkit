@@ -36,9 +36,9 @@ func quarterstaffMonk(t *testing.T, id string) *character.Data {
 	monk.EquipmentSlots = character.EquipmentSlots{
 		character.SlotMainHand: string(weapons.Quarterstaff),
 	}
-	// Held as a finalized monk holds it: the martial_arts status, no
-	// condition blob.
-	monk.Statuses = append(monk.Statuses, status.Data{ID: refs.Statuses.MartialArts().ID})
+	// Held as a finalized monk holds it: what creation gives a monk at 1,
+	// the martial_arts status among it.
+	monk.Statuses = session.CreatedStatusesForTest(classes.Monk, 1)
 	return monk
 }
 

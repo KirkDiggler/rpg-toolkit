@@ -406,7 +406,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		cost = &resolution.Cost{
 			PayerID: in.Member,
 			Profile: combatActions.CloneSpendProfile(definition.Cost),
-			Turn:    &resolution.Turn{Number: round, Speed: selected.sheet.GetSpeed()},
+			Turn:    &resolution.Turn{Number: round, Speed: actor.speed},
 		}
 	} else {
 		machine, err = m.newActivation(scope, &resolution.ActivationInput{

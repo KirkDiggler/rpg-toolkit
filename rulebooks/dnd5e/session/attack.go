@@ -899,7 +899,7 @@ func recordDamageComponents(in []dnd5eEvents.DamageComponent) []encounter.Damage
 	return out
 }
 
-// loadAttackSheet reconstitutes the attacker's stored sheet for assembly and pricing.
+// loadAttackRecord reconstitutes the attacker's stored sheet for assembly and pricing.
 //
 // The sheet is loaded here as well as inside Resolve, and that is not a
 // duplicate to be optimised away: character.Load is bus-free, so this
@@ -921,13 +921,9 @@ func recordDamageComponents(in []dnd5eEvents.DamageComponent) []encounter.Damage
 // read ([ErrBadCharacter]), so Afford blocks every action but ending the turn
 // with that reason, rather than failing the panel at the first read that
 // meets it (a target's participation, an effect row).
-func (m *Manager) loadAttackSheet(ctx context.Context, attacker string, game *status.Game) (*character.Character, error) {
-	_, sheet, err := m.loadAttackRecord(ctx, attacker, game)
-	return sheet, err
-}
-
-// loadAttackRecord is [Manager.loadAttackSheet] with the stored record the
-// sheet was played from, for a caller that projects the same record.
+//
+// The stored record the sheet was played from comes back beside it, for a
+// caller that projects the same record.
 func (m *Manager) loadAttackRecord(
 	ctx context.Context, attacker string, game *status.Game,
 ) (*character.Data, *character.Character, error) {

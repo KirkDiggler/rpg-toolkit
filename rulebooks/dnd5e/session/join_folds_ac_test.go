@@ -16,7 +16,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // JoinFoldsACTestSuite is the base-AC-barbarian pin: the case the whole
@@ -90,7 +89,8 @@ func barbarianCharacter(id string) *character.Data {
 			abilities.WIS: 12,
 			abilities.CHA: 8,
 		},
-		Statuses: []status.Data{{ID: "unarmored_defense", With: map[string]any{"mod": "con_mod", "with_shield": "yes"}}},
+		// What creation gives a barbarian at 3, Unarmored Defense among it.
+		Statuses: session.CreatedStatusesForTest(classes.Barbarian, 3),
 	}
 }
 

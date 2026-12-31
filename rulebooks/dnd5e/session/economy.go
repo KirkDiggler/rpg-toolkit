@@ -42,7 +42,8 @@ type swingPrice struct {
 }
 
 // priceSwing works out what this swing costs its attacker, and readies the
-// sheet the door will charge for it.
+// sheet the door will charge for it. speed is what a turn it seeds banks:
+// the attacker's speed as her statuses give it ([turnSpeed]).
 //
 // # Free roam charges one lent round, and that is R1 (rpg-project#785)
 //
@@ -91,7 +92,7 @@ type swingPrice struct {
 //
 // Returns ErrBadCharacter or ErrBadCost.
 func (m *Manager) priceSwing(
-	ctx context.Context, clock *encounter.ClockOfOutput, attacker string, sheet *character.Character,
+	ctx context.Context, clock *encounter.ClockOfOutput, attacker string, sheet *character.Character, speed int,
 ) (*swingPrice, error) {
 	round := clock.Round
 	if ClockKind(clock.Kind) != ClockTurn {
@@ -101,7 +102,7 @@ func (m *Manager) priceSwing(
 	// has already lent the round with [readyForClock], and putting it out
 	// again here would be a second, silent reset of the bank the price is
 	// read from.
-	if err := resolution.ReadyForTurn(ctx, sheet, resolution.Turn{Number: round, Speed: sheet.GetSpeed()}); err != nil {
+	if err := resolution.ReadyForTurn(ctx, sheet, resolution.Turn{Number: round, Speed: speed}); err != nil {
 		return nil, fmt.Errorf("attacker %q: %w: %v", attacker, ErrBadCost, err)
 	}
 
@@ -130,7 +131,7 @@ func (m *Manager) priceSwing(
 			// ready.
 			Turn: &resolution.Turn{
 				Number: round,
-				Speed:  sheet.GetSpeed(),
+				Speed:  speed,
 			},
 		},
 		payer: ready,

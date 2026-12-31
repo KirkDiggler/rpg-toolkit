@@ -499,11 +499,17 @@ func (m *Manager) spendOnSocial(
 	if err != nil {
 		return err
 	}
-	sheet, err := m.loadAttackSheet(ctx, member, game)
+	record, sheet, err := m.loadAttackRecord(ctx, member, game)
 	if err != nil {
 		return err
 	}
-	if err := resolution.ReadyForTurn(ctx, sheet, resolution.Turn{Number: round, Speed: sheet.GetSpeed()}); err != nil {
+	// The line may be her first act of the turn: a turn seeded here banks her
+	// speed as her statuses give it ([turnSpeed]).
+	speed, err := turnSpeed(ctx, member, record, game)
+	if err != nil {
+		return err
+	}
+	if err := resolution.ReadyForTurn(ctx, sheet, resolution.Turn{Number: round, Speed: speed}); err != nil {
 		return fmt.Errorf("member %q: %w: %v", member, ErrBadCost, err)
 	}
 

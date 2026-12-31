@@ -265,8 +265,9 @@ func (s *AttackTestSuite) unarmoredBarbarian(id string) *character.Data {
 	sheet.Inventory = nil
 	sheet.EquipmentSlots = character.EquipmentSlots{}
 
-	// The barbarian's variant: Constitution added, kept with a shield.
-	sheet.Statuses = append(sheet.Statuses, status.Data{ID: "unarmored_defense", With: map[string]any{"mod": "con_mod", "with_shield": "yes"}})
+	// What creation gives a barbarian at her level: Unarmored Defense, the
+	// barbarian's variant (Constitution added, kept with a shield), among it.
+	sheet.Statuses = session.CreatedStatusesForTest(classes.Barbarian, sheet.Level)
 
 	return sheet
 }
@@ -911,7 +912,9 @@ func competingOffersMonk(s *AttackTestSuite, id string) *character.Data {
 	sheet.WeaponProficiencies = []proficiencies.Weapon{proficiencies.WeaponSimple}
 	sheet.Inventory = []character.InventoryItemData{{Type: shared.EquipmentTypeWeapon, ID: string(weapons.Club), Quantity: 1}}
 	sheet.EquipmentSlots = character.EquipmentSlots{character.SlotMainHand: string(weapons.Club)}
-	sheet.Statuses = append(sheet.Statuses, status.Data{ID: "martial_arts"},
+	// What creation gives a monk at 3 (Martial Arts among it), and the
+	// Shillelagh a cast gave her club.
+	sheet.Statuses = append(session.CreatedStatusesForTest(classes.Monk, 3),
 		status.Data{ID: "shillelagh", With: map[string]any{
 			"slot": string(character.SlotMainHand), "item": string(weapons.Club), "ability": "wis",
 			status.GiverHole: id,

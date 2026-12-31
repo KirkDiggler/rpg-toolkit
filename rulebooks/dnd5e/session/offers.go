@@ -250,7 +250,7 @@ func (m *Manager) compileOffersFor(
 		// operation. Ready this ephemeral snapshot before asking eligibility;
 		// Afford never saves it, while execution hands this exact readied record
 		// to resolution for charge-and-save.
-		if err := readyForClock(ctx, sheet, clock); err != nil {
+		if err := readyForClock(ctx, sheet, clock, actor.speed); err != nil {
 			return nil, fmt.Errorf("%w: %v", ErrBadCost, err)
 		}
 	}
@@ -282,7 +282,7 @@ func (m *Manager) compileOffersFor(
 	// turn is one fresh round lent to this action (worldround.go,
 	// rpg-project#785 R1), so every verb prices exactly as it does in a fight
 	// and nothing of the round survives the action.
-	if err := readyForClock(ctx, sheet, clock); err != nil {
+	if err := readyForClock(ctx, sheet, clock, actor.speed); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrBadCost, err)
 	}
 
@@ -407,7 +407,7 @@ func (m *Manager) compileOffersFor(
 	// different executable prices hash to the same offer. AssembleAttack clones
 	// this actual profile into Definition.Cost; the resolution Cost receives a
 	// second clone so selector material and execution data cannot alias.
-	price, err := m.priceSwing(ctx, clock, member, sheet)
+	price, err := m.priceSwing(ctx, clock, member, sheet, actor.speed)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrBadCost, err)
 	}
@@ -681,6 +681,9 @@ type actorSheet struct {
 	// ([resolution.ProjectCharacterOutput.Unavailable]): two statuses
 	// competing over how a weapon attacks, the pick the player's.
 	unavailable []resolution.ActionRefusal
+	// speed is the speed a turn the offers seed banks ([turnSpeed]), read off
+	// the same projection.
+	speed int
 }
 
 // loadActorSheet performs the one strict actor load shared by the downed gate,
@@ -703,12 +706,16 @@ func (m *Manager) loadActorSheet(ctx context.Context, member string, game *statu
 	case errors.Is(err, ErrBadAttack):
 		// A weapon this build cannot compile blocks Attack alone, which the
 		// offer compiler finds for itself (ErrBadAttack); the rest of the
-		// sheet stands.
+		// sheet stands. No projection answered, so a turn seeded here banks
+		// the race's speed alone: a known lie, for a sheet whose weapon will
+		// not compile.
+		loaded.speed = sheet.GetSpeed()
 		return loaded
 	case err != nil:
 		return actorSheet{err: err}
 	}
 	loaded.unavailable = projected.Unavailable
+	loaded.speed = projected.Sheet.Speed.Feet
 	return loaded
 }
 

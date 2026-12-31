@@ -166,8 +166,11 @@ on the stored sheet, as a member of a fight that ended keeps none
 (`LeftFights`, `JoinedFights`), each member by its last move
 (rpg-project#2074). A player who leaves the run mid-fight (Exit, End, or an ending
 closing the run) keeps none either: those doors clear her through the same
-`exitCombatIfPlayer`. A turn banks the speed its statuses give (a monk 40 unarmored); a
-Dash banks its payer's speed (a monk's 40, rpg-toolkit#3275). A step is told only to its witnesses, and
+`exitCombatIfPlayer`. A turn banks the speed its statuses give (a monk 40 unarmored), whether
+resolution's crossing seeds it or a session door does (the offers, a checked line, an
+equip: one read, resolution's projection of the sheet). Known lie: a sheet whose
+weapon will not compile has no projection, and a turn its offers seed banks the
+race's speed alone. A Dash banks its payer's speed (a monk's 40, rpg-toolkit#3275). A step is told only to its witnesses, and
 a walk a witness lost and found again is two pieces, never a line through
 cells she did not see. A giving the rules refuse (a receiver that cannot
 hold the status) answers `ErrGivingRefused` at every door, with nothing written
@@ -184,7 +187,7 @@ capacity table, offered by the same loop when strikes are banked; Flurry of
 Blows is not in play, so nothing banks them, and its press is refused in the
 rulebook's words with nothing spent (a feature not in play refuses, it is
 never stale). A concentration break is told with its words. A level 2 monk's bonus slot shows
-"Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
+"Step of the Wind: Dash" (1 ki, banks her speed: 40 feet unarmored) and "Step of the
 Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
 Dash" and "Cunning Action: Disengage", with no pool spent (the session's
 "Cunning Action: Hide" row is rpg-project#2029). A player does not

@@ -315,7 +315,7 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 // stored record at this consult (rpg-project#569 R5).
 //
 // THE SHEET ANSWERS; THIS SEAM DOES NO ARITHMETIC. character.Load is
-// bus-free — the same reconstitution [Manager.loadAttackSheet] makes — so it
+// bus-free — the same reconstitution [Manager.loadAttackRecord] makes — so it
 // attaches nothing and subscribes nothing; it only turns the record into the
 // sheet that knows its own skills.
 //
