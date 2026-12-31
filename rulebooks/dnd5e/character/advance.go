@@ -651,8 +651,11 @@ func offerHeld(reqs *choices.Requirements, held heldNow) {
 // ([Draft.duplicate]), and its label says why and which of its tools a
 // later step already picked ("Choose your artisan's tools (Smith's Tools
 // is already yours)", "Choose your musical instrument (Bagpipes is your
-// Bard pick)"). A question it changes is a copy, its options and their
-// lists too, and so is the list of questions.
+// Bard pick)"). An option a held tool leaves with less to choose than it
+// asks is not offered, and a question left with fewer options than it
+// asks is not asked, as a tool question whose every tool is held is not.
+// A question it changes is a copy, its options and their lists too, and
+// so is the list of questions.
 func offerToolEquipment(equipment []*choices.EquipmentRequirement, held heldNow) []*choices.EquipmentRequirement {
 	has := func(id shared.EquipmentID) bool { return held.tool(string(id)) }
 	var out []*choices.EquipmentRequirement
@@ -687,13 +690,22 @@ func offerToolEquipment(equipment []*choices.EquipmentRequirement, held heldNow)
 					func(item choices.EquipmentItem) bool { return has(item.ID) })
 			}
 		}
+		offered.Options = slices.DeleteFunc(offered.Options, func(option choices.EquipmentOption) bool {
+			return slices.ContainsFunc(option.CategoryChoices, func(c choices.EquipmentCategoryChoice) bool {
+				return len(c.Options) < c.Choose
+			})
+		})
+		if len(offered.Options) < offered.Choose {
+			out[i] = nil
+			continue
+		}
 		_, offered.Label = offerAtMost(offered.Choose, eq.Label, len(left), "tool", heldNames, later)
 		out[i] = &offered
 	}
 	if out == nil {
 		return equipment
 	}
-	return out
+	return slices.DeleteFunc(out, func(eq *choices.EquipmentRequirement) bool { return eq == nil })
 }
 
 // offerSkills is req with what is held left out ([offerHeld]): a copy when

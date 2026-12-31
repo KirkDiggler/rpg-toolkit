@@ -21,6 +21,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
@@ -74,6 +75,30 @@ func (s *OfferGivesSuite) TestEveryOfferSaysWhatTheLevelGives() {
 		}
 	}
 	s.Equal(12, swept, "every offered subclass is swept")
+}
+
+// A status given in code and recorded from a feature the sheet holds is
+// still seen: only a status a ROW gives with From naming a feature the
+// level's rows list is that feature's and not said again (choices.Gives).
+// Review 6576512691's mutant: a Light cleric born holding dodging recorded
+// from Warding Flare, a Tempest cleric from Wrath of the Storm.
+func (s *OfferGivesSuite) TestAStatusGivenInCodeFromAHeldFeatureIsSeen() {
+	for sub, feature := range map[classes.Subclass]*core.Ref{
+		classes.LightDomain:   refs.Features.WardingFlare(),
+		classes.TempestDomain: refs.Features.WrathOfTheStorm(),
+	} {
+		char := s.levelOne(classes.Cleric, sub)
+		data, err := char.ToData()
+		s.Require().NoError(err)
+		data.Statuses = append(data.Statuses, status.Data{
+			ID:   refs.Statuses.Dodging().ID,
+			With: map[string]any{status.FromHole: status.OriginOfRef(feature).String()},
+		})
+		given, err := LoadFromData(s.ctx, data, events.NewEventBus())
+		s.Require().NoError(err)
+		s.Contains(gainedParts(nil, given, 1), "status "+refs.Statuses.Dodging().ID,
+			"%s: dodging given in code from %s is a part the offer must say", sub, feature)
+	}
 }
 
 // siblingBase is, for a class whose subclass is chosen at 1, the skills,
@@ -354,25 +379,36 @@ func gainedParts(before, after *Character, level int) []string {
 		add("feature ", featureRefs(after), classFeatureRefs(after.classID))
 		add("proficiency ", proficiencyIDs(after), classProficiencyIDs(after))
 	}
-	owned := featureOwnedStatuses(after)
+	owned := rowOwnedStatuses(after, level)
 	out = slices.DeleteFunc(out, func(part string) bool { return owned[part] })
 	sort.Strings(out)
 	return out
 }
 
-// featureOwnedStatuses are the statuses c holds that record a feature c
-// holds as their origin (classes.StatusRef.From): that feature's, said by
-// it and not again.
-func featureOwnedStatuses(c *Character) map[string]bool {
-	origins := map[string]bool{}
-	for _, ref := range featureRefs(c) {
-		if parsed, err := core.ParseString(ref); err == nil {
-			origins[status.OriginOfRef(parsed).String()] = true
+// rowOwnedStatuses are the statuses c holds that the level's rows (the
+// class's and its subclass's, gained at level) give with a From naming a
+// feature those rows list, recorded from it: that feature's, said by it and
+// not again, as [choices.Gives] reads it. A status given in code, even one
+// recording a feature c holds, is not among them.
+func rowOwnedStatuses(c *Character, level int) map[string]bool {
+	grants := append(classes.GetGrantsGainedAtLevel(c.classID, level), classes.GetSubclassGrantsGainedAtLevel(c.subclassID, level)...)
+	listed := map[string]bool{}
+	for _, grant := range grants {
+		for _, f := range grant.Features {
+			listed[f.Ref] = true
+		}
+	}
+	owned := map[string]bool{}
+	for _, grant := range grants {
+		for _, st := range grant.Statuses {
+			if st.From != nil && listed[st.From.String()] {
+				owned[st.ID+" "+status.OriginOfRef(st.From).String()] = true
+			}
 		}
 	}
 	out := map[string]bool{}
 	for _, held := range c.Statuses() {
-		if from, _ := held.With[status.FromHole].(string); origins[from] {
+		if from, _ := held.With[status.FromHole].(string); owned[held.ID+" "+from] {
 			out["status "+held.ID] = true
 		}
 	}

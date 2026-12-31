@@ -170,7 +170,9 @@ already has (`TestEveryCreationDoorAgreesOnADuplicateInEveryOrder`). That
 offer is what every door judges by, so a draft answered from its offers
 is accepted. `TestEveryOfferAnsweredFromItselfIsAccepted` sweeps that:
 a sample by default, and every draft with `-sweep.full`, each draft
-answered with its first options, its last, and what it already holds first.
+answered with its first options, its last, and what it already holds first,
+and beside the sample the drafts each bug it found stranded (`sweepPinned`),
+every way, every run.
 The background's artisan's tools and instrument are offered as a tool
 question is: a Dwarf's Smith's Tools are not offered again by the Guild
 Artisan ("Choose your artisan's tools (Smith's Tools is already yours)").

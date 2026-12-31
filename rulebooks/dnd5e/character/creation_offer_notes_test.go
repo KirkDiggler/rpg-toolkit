@@ -235,6 +235,41 @@ func (s *CreationOfferNotesSuite) TestABackgroundQuestionAGrantAnswersWholeIsNot
 	s.NoError(s.draft.ValidateChoices())
 }
 
+// TestABackgroundEquipmentQuestionAGrantAnswersWholeIsNotAskedAtAnyDoor is
+// the same for the Guild Artisan's tools, a question that is equipment and
+// gives the tool's proficiency: with every artisan's tool the Fighter's, it
+// is not asked (as the tool question is not), rather than asked as "Choose
+// 0 tools" with nothing to choose. No content reaches this today; the
+// Fighter's row is the test's.
+func (s *CreationOfferNotesSuite) TestABackgroundEquipmentQuestionAGrantAnswersWholeIsNotAskedAtAnyDoor() {
+	var artisan []string
+	for _, eq := range choices.GetBackgroundRequirements(backgrounds.GuildArtisan).Equipment {
+		if !eq.GivesToolProficiency {
+			continue
+		}
+		for _, o := range eq.Options {
+			for _, c := range o.CategoryChoices {
+				for _, item := range c.Options {
+					artisan = append(artisan, string(item.ID))
+				}
+			}
+		}
+	}
+	s.Require().NotEmpty(artisan)
+	s.fighterGrants(artisan)
+	s.Require().NoError(s.draft.SetName(&SetNameInput{Name: "Notes"}))
+	s.Require().NoError(s.draft.SetRace(&SetRaceInput{RaceID: races.Human,
+		Choices: RaceChoices{Languages: []languages.Language{languages.Dwarvish}}}))
+	s.Require().NoError(s.draft.SetClass(classFromOffer(s.draft, classes.Fighter, "")))
+	s.Require().NoError(s.draft.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.GuildArtisan}))
+
+	for _, eq := range s.draft.BackgroundRequirements().Equipment {
+		s.False(eq.GivesToolProficiency, "every artisan's tool is the Fighter's: %q is not asked", eq.Label)
+	}
+	s.True(s.draft.IsBackgroundComplete())
+	s.NoError(s.draft.ValidateChoices())
+}
+
 // TestALanguageQuestionSaysALaterStepsPick: a Human's extra language,
 // asked beside a Knowledge cleric who already chose Dwarvish and Elvish,
 // still offers them and says whose picks they are, with nothing held.
