@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -30,12 +31,14 @@ import (
 // offers, and never offers what is refused. For every class with each of
 // its level-1 subclasses, every race and subrace with each of its picks,
 // and every background, a draft answered from its own offers (the race's,
-// then the background's, then the class's, each its first options up to
-// its count) is accepted at every door: ValidateChoices, each step's
+// then the background's, then the class's) is accepted at every door,
+// answered three ways ([sweepAnswers]): each question's first options up
+// to its count, its last, and those the draft already holds first: ValidateChoices, each step's
 // completeness, Progress and ToCharacter. A race pick that a later grant
 // gives makes the race incomplete in words; the race's own offer then
 // answers it, and the steps after it re-answer from theirs, as a player
-// would. A draft no offer can complete is stranded, and none may be.
+// would. A draft no offer can complete is stranded, and none may be but a
+// known gap ([knownGaps]), each of which must still strand one.
 //
 // BY DEFAULT IT SAMPLES, DETERMINISTICALLY. Every combination is
 // enumerated in a fixed order, and one draft in [sweepStride] of each
@@ -66,9 +69,54 @@ func TestEveryOfferAnsweredFromItselfIsAccepted(t *testing.T) {
 			})
 		}
 	})
-	t.Logf("%d drafts swept of %d enumerated, %d stranded", swept, enumerated, len(stranded))
-	require.Empty(t, stranded[:min(len(stranded), 20)], "%d of %d drafts have a step no offer completes", len(stranded), swept)
+	t.Logf("%d answers tried on %d drafts enumerated, %d stranded", swept, enumerated, len(stranded))
+	unknown, known := strandedByGap(stranded)
+	require.Empty(t, unknown[:min(len(unknown), 20)], "%d of %d answers leave a step no offer completes", len(unknown), swept)
+	for _, gap := range knownGaps {
+		require.NotZero(t, known[gap.why], "%s no longer strands a draft: take it off knownGaps", gap.why)
+	}
 	require.Equal(t, sweepEnumerated, enumerated, "the sweep enumerates every combination, sampled or not")
+}
+
+// knownGap is a stranding the sweep found that is not yet fixed: the
+// answering, class and subclass it strands, and the refusal's words. Each
+// is a real offer that is refused, written on its issue; the list only
+// shrinks, for a gap that strands nothing fails the sweep until it is
+// taken off.
+type knownGap struct {
+	answering answering
+	class     classes.Class
+	subclass  classes.Subclass
+	why       string
+}
+
+// knownGaps are the strandings the widened sweep found (rpg-project#2083):
+//   - a Life cleric is offered "Warhammer (if proficient)" without the
+//     proficiency, and its creation check refuses it;
+//   - a Nature cleric's druid cantrip and its cleric cantrips are asked at
+//     one door and both list Resistance (and Guidance), and the judge
+//     refuses a cantrip chosen by both.
+var knownGaps = []knownGap{
+	{answerLast, classes.Cleric, classes.LifeDomain, "starting warhammer requires weapon proficiency"},
+	{answerLast, classes.Cleric, classes.NatureDomain, "is chosen more than once"},
+}
+
+// strandedByGap is stranded split into what no known gap names, and how
+// many each known gap strands, by its words.
+func strandedByGap(stranded []string) (unknown []string, known map[string]int) {
+	known = map[string]int{}
+	for _, line := range stranded {
+		gap := slices.IndexFunc(knownGaps, func(g knownGap) bool {
+			return strings.HasPrefix(line, fmt.Sprintf("%s %s/%s ", g.answering, g.class, g.subclass)) &&
+				strings.HasSuffix(line, g.why)
+		})
+		if gap < 0 {
+			unknown = append(unknown, line)
+			continue
+		}
+		known[knownGaps[gap].why]++
+	}
+	return unknown, known
 }
 
 // sweepFull runs [TestEveryOfferAnsweredFromItselfIsAccepted] on every
@@ -87,8 +135,69 @@ const sweepEnumerated = 25232
 // backgrounds or a race's picks.
 const sweepStride = 61
 
-// sweepClass is the sweep for one class, one draft in stride: the drafts it
-// built, the drafts it enumerated, and each one stranded, named.
+// answering is how a sweep answers a question from what its offer lists.
+type answering string
+
+const (
+	// answerFirst takes each question's first options.
+	answerFirst answering = "first"
+	// answerLast takes each question's last options.
+	answerLast answering = "last"
+	// answerHeldFirst takes first what the draft already holds or picked
+	// (a granted skill, a tool another step chose), so an offer that lists
+	// what the judge refuses as a duplicate is answered with it.
+	answerHeldFirst answering = "held-first"
+)
+
+// sweepAnswers is every way the sweep answers each draft it builds. First
+// and last options reach both ends of every list; held-first reaches what
+// neither end does but a duplicate needs: the one option a list shares
+// with what is already held.
+var sweepAnswers = []answering{answerFirst, answerLast, answerHeldFirst}
+
+// choose is n of options as a answers them, holds being what the draft
+// holds ([holdingsFor]): kind names what an option is a proficiency of,
+// for held-first ("" for none).
+func choose[T ~string](a answering, holds map[[2]string]bool, kind shared.ChoiceCategory, options []T, n int) []T {
+	n = min(n, len(options))
+	switch a {
+	case answerLast:
+		return slices.Clone(options[len(options)-n:])
+	case answerHeldFirst:
+		ordered := slices.Clone(options)
+		slices.SortStableFunc(ordered, func(x, y T) int {
+			return heldRank(holds, kind, string(x)) - heldRank(holds, kind, string(y))
+		})
+		return ordered[:n]
+	default:
+		return slices.Clone(options[:n])
+	}
+}
+
+// holdingsFor is every proficiency d holds, granted or chosen, by kind and
+// id, when a answers held-first; nil otherwise. A step's answer reads it
+// once: its own answers do not change it.
+func holdingsFor(a answering, d *Draft) map[[2]string]bool {
+	if a != answerHeldFirst {
+		return nil
+	}
+	out := map[[2]string]bool{}
+	for _, g := range append(d.granted(), d.chosen()...) {
+		out[[2]string{string(g.kind), g.id}] = true
+	}
+	return out
+}
+
+func heldRank(holds map[[2]string]bool, kind shared.ChoiceCategory, id string) int {
+	if kind != "" && holds[[2]string{string(kind), id}] {
+		return 0
+	}
+	return 1
+}
+
+// sweepClass is the sweep for one class, one draft in stride: the answers
+// it tried (each draft built once a way, [sweepAnswers]), the drafts it
+// enumerated, and each one stranded, named.
 func sweepClass(class classes.Class, stride int) (swept, seen int, stranded []string) {
 	ctx := context.Background()
 	for _, subclass := range levelOneSubclasses(class) {
@@ -103,9 +212,11 @@ func sweepClass(class classes.Class, stride int) (swept, seen int, stranded []st
 					if (seen-1)%stride != 0 {
 						continue
 					}
-					swept++
-					if why := answeredFromOffers(ctx, parent, subrace, picks, background, class, subclass); why != "" {
-						stranded = append(stranded, fmt.Sprintf("%s/%s %s/%s %v %s: %s", class, subclass, parent, subrace, picks, background, why))
+					for _, a := range sweepAnswers {
+						swept++
+						if why := answeredFromOffers(ctx, a, parent, subrace, picks, background, class, subclass); why != "" {
+							stranded = append(stranded, fmt.Sprintf("%s %s/%s %s/%s %v %s: %s", a, class, subclass, parent, subrace, picks, background, why))
+						}
 					}
 				}
 			}
@@ -116,7 +227,7 @@ func sweepClass(class classes.Class, stride int) (swept, seen int, stranded []st
 
 // answeredFromOffers builds the draft and answers it from its offers; it
 // is "" when every door accepts, else what refused.
-func answeredFromOffers(ctx context.Context, race races.Race, subrace races.Subrace, picks RaceChoices,
+func answeredFromOffers(ctx context.Context, a answering, race races.Race, subrace races.Subrace, picks RaceChoices,
 	background backgrounds.Background, class classes.Class, subclass classes.Subclass,
 ) string {
 	draft, err := NewDraft(&DraftConfig{ID: "sweep", PlayerID: "player-1"})
@@ -127,10 +238,10 @@ func answeredFromOffers(ctx context.Context, race races.Race, subrace races.Subr
 	if err := draft.SetRace(&SetRaceInput{RaceID: race, SubraceID: subrace, Choices: picks}); err != nil {
 		return "SetRace: " + err.Error()
 	}
-	if err := draft.SetBackground(backgroundFromOffer(draft, background)); err != nil {
+	if err := draft.SetBackground(backgroundAnswered(a, draft, background)); err != nil {
 		return "SetBackground: " + err.Error()
 	}
-	if err := draft.SetClass(classFromOffer(draft, class, subclass)); err != nil {
+	if err := draft.SetClass(classAnswered(a, draft, class, subclass)); err != nil {
 		return "SetClass: " + err.Error()
 	}
 	if err := draft.SetAbilityScores(&SetAbilityScoresInput{Scores: shared.AbilityScores{
@@ -140,17 +251,17 @@ func answeredFromOffers(ctx context.Context, race races.Race, subrace races.Subr
 	}
 	for range 3 {
 		if !draft.IsRaceComplete() {
-			if err := draft.SetRace(&SetRaceInput{RaceID: race, SubraceID: subrace, Choices: raceFromOffer(draft, picks)}); err != nil {
+			if err := draft.SetRace(&SetRaceInput{RaceID: race, SubraceID: subrace, Choices: raceAnswered(a, draft, picks)}); err != nil {
 				return "SetRace again: " + err.Error()
 			}
 		}
 		if !draft.IsBackgroundComplete() {
-			if err := draft.SetBackground(backgroundFromOffer(draft, background)); err != nil {
+			if err := draft.SetBackground(backgroundAnswered(a, draft, background)); err != nil {
 				return "SetBackground again: " + err.Error()
 			}
 		}
 		if !draft.IsClassComplete() {
-			if err := draft.SetClass(classFromOffer(draft, class, subclass)); err != nil {
+			if err := draft.SetClass(classAnswered(a, draft, class, subclass)); err != nil {
 				return "SetClass again: " + err.Error()
 			}
 		}
@@ -293,26 +404,34 @@ func representatives[T ~string](options []T, rel map[T]bool, n int) []T {
 	return out
 }
 
-// raceFromOffer is the race's answer from its offer as the draft stands,
-// keeping picks' cantrips.
-func raceFromOffer(d *Draft, picks RaceChoices) RaceChoices {
+// raceAnswered is the race's answer from its offer as the draft stands,
+// answered as a says, keeping picks' cantrips.
+func raceAnswered(a answering, d *Draft, picks RaceChoices) RaceChoices {
+	holds := holdingsFor(a, d)
 	out := RaceChoices{Cantrips: picks.Cantrips}
 	for _, r := range d.RaceRequirements() {
 		if r.Skills != nil {
-			out.Skills = firstOf(skillOptions(r.Skills), r.Skills.Count)
+			out.Skills = choose(a, holds, shared.ChoiceSkills, skillOptions(r.Skills), r.Skills.Count)
 		}
 		for _, l := range r.Languages {
-			out.Languages = append(out.Languages, firstOf(languageOptions(l), l.Count)...)
+			out.Languages = append(out.Languages, choose(a, holds, shared.ChoiceLanguages, languageOptions(l), l.Count)...)
 		}
 		if r.Tools != nil {
-			out.Tools = toolSelections(firstOf(r.Tools.Options, r.Tools.Count))
+			out.Tools = toolSelections(choose(a, holds, shared.ChoiceToolProficiency, r.Tools.Options, r.Tools.Count))
 		}
 	}
 	return out
 }
 
-// backgroundFromOffer is background answered from its offer as d stands.
+// backgroundFromOffer is background answered from its offer as d stands:
+// its first options.
 func backgroundFromOffer(d *Draft, background backgrounds.Background) *SetBackgroundInput {
+	return backgroundAnswered(answerFirst, d, background)
+}
+
+// backgroundAnswered is background answered from its offer as d stands, as
+// a says.
+func backgroundAnswered(a answering, d *Draft, background backgrounds.Background) *SetBackgroundInput {
 	probe := d.background
 	d.background = background
 	reqs := d.BackgroundRequirements()
@@ -321,59 +440,67 @@ func backgroundFromOffer(d *Draft, background backgrounds.Background) *SetBackgr
 	if reqs == nil {
 		return in
 	}
+	holds := holdingsFor(a, d)
 	if reqs.Tools != nil {
-		in.Choices.Tools = toolSelections(firstOf(reqs.Tools.Options, reqs.Tools.Count))
+		in.Choices.Tools = toolSelections(choose(a, holds, shared.ChoiceToolProficiency, reqs.Tools.Options, reqs.Tools.Count))
 	}
 	for _, l := range reqs.Languages {
-		in.Choices.Languages = append(in.Choices.Languages, firstOf(languageOptions(l), l.Count)...)
+		in.Choices.Languages = append(in.Choices.Languages, choose(a, holds, shared.ChoiceLanguages, languageOptions(l), l.Count)...)
 	}
-	in.Choices.Equipment = firstEquipment(reqs.Equipment)
+	in.Choices.Equipment = equipmentAnswered(a, holds, reqs.Equipment)
 	return in
 }
 
 // classFromOffer is class with subclass answered from its offer as d
-// stands ([Draft.classRequirementsFor]).
+// stands ([Draft.classRequirementsFor]): its first options.
 func classFromOffer(d *Draft, class classes.Class, subclass classes.Subclass) *SetClassInput {
+	return classAnswered(answerFirst, d, class, subclass)
+}
+
+// classAnswered is class with subclass answered from its offer as d stands,
+// as a says.
+func classAnswered(a answering, d *Draft, class classes.Class, subclass classes.Subclass) *SetClassInput {
 	reqs := d.classRequirementsFor(class, subclass)
+	holds := holdingsFor(a, d)
 	in := &SetClassInput{ClassID: class, SubclassID: subclass}
 	answer := &in.Choices
 	if reqs.Skills != nil {
-		answer.Skills = firstOf(skillOptions(reqs.Skills), reqs.Skills.Count)
+		answer.Skills = choose(a, holds, shared.ChoiceSkills, skillOptions(reqs.Skills), reqs.Skills.Count)
 	}
 	if reqs.Expertise != nil {
 		answer.Expertise = answer.Skills[:reqs.Expertise.Count]
 	}
 	if reqs.FightingStyle != nil {
-		answer.FightingStyle = reqs.FightingStyle.Options[0]
+		answer.FightingStyle = choose(a, holds, "", reqs.FightingStyle.Options, 1)[0]
 	}
 	if reqs.Tools != nil {
-		answer.Tools = toolSelections(firstOf(reqs.Tools.Options, reqs.Tools.Count))
+		answer.Tools = toolSelections(choose(a, holds, shared.ChoiceToolProficiency, reqs.Tools.Options, reqs.Tools.Count))
 	}
 	if reqs.Cantrips != nil {
-		answer.Cantrips = firstOf(reqs.Cantrips.Options, reqs.Cantrips.Count)
+		answer.Cantrips = choose(a, holds, "", reqs.Cantrips.Options, reqs.Cantrips.Count)
 	}
 	if reqs.Spellbook != nil {
-		answer.Spells = firstOf(reqs.Spellbook.Options, reqs.Spellbook.Count)
+		answer.Spells = choose(a, holds, "", reqs.Spellbook.Options, reqs.Spellbook.Count)
 	}
-	answer.Equipment = firstEquipment(reqs.Equipment)
+	answer.Equipment = equipmentAnswered(a, holds, reqs.Equipment)
 	mods := choices.GetSubclassModifications(subclass)
 	if mods == nil {
 		return in
 	}
 	for _, c := range mods.AdditionalCantrips {
 		answer.SubclassChoices = append(answer.SubclassChoices, choices.Submission{
-			Category: shared.ChoiceCantrips, ChoiceID: c.ID, Values: firstOf(c.Options, c.Count),
+			Category: shared.ChoiceCantrips, ChoiceID: c.ID, Values: choose(a, holds, "", c.Options, c.Count),
 		})
 	}
 	for _, s := range reqs.AdditionalSkills {
 		answer.SubclassChoices = append(answer.SubclassChoices, choices.Submission{
-			Category: shared.ChoiceSkills, ChoiceID: s.ID, Values: firstOf(skillOptions(s), s.Count),
+			Category: shared.ChoiceSkills, ChoiceID: s.ID, Values: choose(a, holds, shared.ChoiceSkills, skillOptions(s), s.Count),
 		})
 	}
 	for _, l := range reqs.Languages {
 		if slices.ContainsFunc(mods.AdditionalLanguages, func(m *choices.LanguageRequirement) bool { return m.ID == l.ID }) {
 			answer.SubclassChoices = append(answer.SubclassChoices, choices.Submission{
-				Category: shared.ChoiceLanguages, ChoiceID: l.ID, Values: firstOf(languageOptions(l), l.Count),
+				Category: shared.ChoiceLanguages, ChoiceID: l.ID, Values: choose(a, holds, shared.ChoiceLanguages, languageOptions(l), l.Count),
 			})
 		}
 	}
@@ -382,14 +509,39 @@ func classFromOffer(d *Draft, class classes.Class, subclass classes.Subclass) *S
 
 // firstEquipment answers each equipment question with its first option.
 func firstEquipment(reqs []*choices.EquipmentRequirement) []EquipmentChoiceSelection {
+	return equipmentAnswered(answerFirst, nil, reqs)
+}
+
+// equipmentAnswered answers each equipment question as a says: its first
+// option, its last, or the first listing a tool already held (holds,
+// [holdingsFor]); and each of that option's lists the same way.
+func equipmentAnswered(a answering, holds map[[2]string]bool, reqs []*choices.EquipmentRequirement) []EquipmentChoiceSelection {
 	var out []EquipmentChoiceSelection
 	for _, eq := range reqs {
 		option := eq.Options[0]
+		switch a {
+		case answerLast:
+			option = eq.Options[len(eq.Options)-1]
+		case answerHeldFirst:
+			for _, o := range eq.Options {
+				if slices.ContainsFunc(o.CategoryChoices, func(c choices.EquipmentCategoryChoice) bool {
+					return slices.ContainsFunc(c.Options, func(item choices.EquipmentItem) bool {
+						return heldRank(holds, shared.ChoiceToolProficiency, string(item.ID)) == 0
+					})
+				}) {
+					option = o
+					break
+				}
+			}
+		}
 		selection := EquipmentChoiceSelection{ChoiceID: eq.ID, OptionID: shared.SelectionID(option.ID)}
 		for _, category := range option.CategoryChoices {
-			for _, item := range category.Options[:category.Choose] {
-				selection.CategorySelections = append(selection.CategorySelections, item.ID)
+			ids := make([]shared.EquipmentID, len(category.Options))
+			for i, item := range category.Options {
+				ids[i] = item.ID
 			}
+			selection.CategorySelections = append(selection.CategorySelections,
+				choose(a, holds, shared.ChoiceToolProficiency, ids, category.Choose)...)
 		}
 		out = append(out, selection)
 	}

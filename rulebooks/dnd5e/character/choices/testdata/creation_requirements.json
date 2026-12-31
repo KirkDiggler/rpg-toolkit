@@ -2510,12 +2510,6 @@
             "plays": true
           },
           {
-            "kind": "status",
-            "ref": "warding_flare",
-            "title": "Warding Flare",
-            "plays": true
-          },
-          {
             "kind": "spell",
             "ref": "burning-hands",
             "title": "Burning Hands",
@@ -2570,12 +2564,6 @@
           {
             "kind": "feature",
             "ref": "dnd5e:features:wrath_of_the_storm",
-            "title": "Wrath of the Storm",
-            "plays": true
-          },
-          {
-            "kind": "status",
-            "ref": "wrath_of_the_storm",
             "title": "Wrath of the Storm",
             "plays": true
           },

@@ -138,10 +138,21 @@ func (s *CreationOfferNotesSuite) TestTheTrimChangesNoQuestionItWasHanded() {
 	lang := &choices.LanguageRequirement{ID: "l", Count: 1, Options: []languages.Language{languages.Elvish, languages.Dwarvish}, Label: "Choose a language"}
 	instrument := &choices.EquipmentRequirement{ID: choices.EntertainerInstrument, Choose: 1, Label: "Choose your musical instrument",
 		Options: []choices.EquipmentOption{{ID: "instrument", CategoryChoices: []choices.EquipmentCategoryChoice{{
-			Choose: 1, Options: []choices.EquipmentItem{{ID: "drum"}, {ID: "lute"}},
+			Choose: 1, Options: []choices.EquipmentItem{{ID: "bagpipes"}, {ID: "drum"}, {ID: "lute"}},
 		}}}}}
+	items := func(eq *choices.EquipmentRequirement) []shared.EquipmentID {
+		var out []shared.EquipmentID
+		for _, o := range eq.Options {
+			for _, c := range o.CategoryChoices {
+				for _, item := range c.Options {
+					out = append(out, item.ID)
+				}
+			}
+		}
+		return out
+	}
 	keep := func() []any {
-		return []any{*sk, *extra, *tool, *lang, *instrument, sk.Options[0], tool.Options[0], lang.Options[0]}
+		return []any{*sk, *extra, *tool, *lang, *instrument, sk.Options[0], tool.Options[0], lang.Options[0], items(instrument)}
 	}
 	before := keep()
 	reqs := &choices.Requirements{
@@ -166,7 +177,8 @@ func (s *CreationOfferNotesSuite) TestTheTrimChangesNoQuestionItWasHanded() {
 	s.NotSame(lang, reqs.Languages[0])
 	s.NotSame(instrument, reqs.Equipment[0])
 	s.Same(instrument, handed[0], "the handed list still holds the handed question")
-	s.Equal("Choose your musical instrument (Drum is your Bard pick)", reqs.Equipment[0].Label)
+	s.Equal("Choose your musical instrument (Bagpipes is already yours; Drum is your Bard pick)", reqs.Equipment[0].Label)
+	s.Equal([]shared.EquipmentID{"drum", "lute"}, items(reqs.Equipment[0]), "the held instrument is not offered")
 	s.Equal("Choose a tool (Bagpipes is already yours; Drum is your Bard pick)", reqs.Tools.Label)
 }
 
@@ -300,6 +312,49 @@ func (s *CreationOfferNotesSuite) TestABackgroundsInstrumentEquipmentSaysTheBard
 		" are your Bard picks)", label)
 	s.Equal("Choose your musical instrument",
 		choices.GetBackgroundRequirements(backgrounds.Entertainer).Equipment[0].Label, "the rulebook's question is untouched")
+}
+
+// TestABackgroundsArtisanToolsLeaveOutTheRacesPick: a Dwarf who picked
+// Smith's Tools is not offered them again by the Guild Artisan or the Folk
+// Hero, whose pick the judge would refuse ("chosen twice"); the question
+// says why, as a tool question does (rpg-project#2083).
+func (s *CreationOfferNotesSuite) TestABackgroundsArtisanToolsLeaveOutTheRacesPick() {
+	for _, c := range []struct {
+		background backgrounds.Background
+		question   choices.ChoiceID
+	}{{backgrounds.GuildArtisan, choices.GuildArtisanTools}, {backgrounds.FolkHero, choices.FolkHeroArtisanTools}} {
+		s.Run(string(c.background), func() {
+			s.SetupTest()
+			s.Require().NoError(s.draft.SetRace(&SetRaceInput{RaceID: races.Dwarf, SubraceID: races.HillDwarf,
+				Choices: RaceChoices{Tools: []shared.SelectionID{"smith-tools"}}}))
+			s.Require().NoError(s.draft.SetBackground(&SetBackgroundInput{BackgroundID: c.background}))
+
+			var asked *choices.EquipmentRequirement
+			for _, eq := range s.draft.BackgroundRequirements().Equipment {
+				if eq.ID == c.question {
+					asked = eq
+				}
+			}
+			s.Require().NotNil(asked)
+			s.Equal("Choose your artisan's tools (Smith's Tools is already yours)", asked.Label)
+			var offered []shared.EquipmentID
+			for _, item := range asked.Options[0].CategoryChoices[0].Options {
+				offered = append(offered, item.ID)
+			}
+			s.NotContains(offered, shared.EquipmentID("smith-tools"))
+			s.Contains(offered, shared.EquipmentID("mason-tools"), "the rest is still offered")
+
+			var rulebook []shared.EquipmentID
+			for _, eq := range choices.GetBackgroundRequirements(c.background).Equipment {
+				if eq.ID == c.question {
+					for _, item := range eq.Options[0].CategoryChoices[0].Options {
+						rulebook = append(rulebook, item.ID)
+					}
+				}
+			}
+			s.Contains(rulebook, shared.EquipmentID("smith-tools"), "the rulebook's question is untouched")
+		})
+	}
 }
 
 // rogue sets the Rogue with picked as its skills, the first two its

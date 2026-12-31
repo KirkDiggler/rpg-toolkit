@@ -160,7 +160,14 @@ Criminal; choose another"), and each creation offer leaves out what the draft
 already has (`TestEveryCreationDoorAgreesOnADuplicateInEveryOrder`). That
 offer is what every door judges by, so a draft answered from its offers
 is accepted. `TestEveryOfferAnsweredFromItselfIsAccepted` sweeps that:
-a sample by default, and every draft with `-sweep.full`. An option a
+a sample by default, and every draft with `-sweep.full`, each draft
+answered with its first options, its last, and what it already holds first.
+The background's artisan's tools and instrument are offered as a tool
+question is: a Dwarf's Smith's Tools are not offered again by the Guild
+Artisan ("Choose your artisan's tools (Smith's Tools is already yours)").
+Two strandings it finds are open, listed as known gaps: a Life cleric
+offered the warhammer without the proficiency, and a Nature cleric's druid
+and cleric cantrip questions both listing Resistance (rpg-project#2083). An option a
 later step already picked stays offered and is named ("Choose a musical
 instrument proficiency (Bagpipes is your Bard pick)"). This
 departs from 2014 on purpose: 2014 keeps a chosen duplicate and lets ANY skill

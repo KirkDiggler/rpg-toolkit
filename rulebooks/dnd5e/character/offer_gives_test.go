@@ -12,6 +12,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
+
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
@@ -190,6 +192,25 @@ func (s *OfferGivesSuite) TestTheSheetSaysEachLevelsPartsOnce() {
 	}, refs)
 }
 
+// A Draconic sorcerer taken to 2 is refused 3 in Advance's own words: the
+// level asks a 2nd-level spell and this build has none (rpg-project#2077).
+// The level is not taken.
+func (s *OfferGivesSuite) TestASorcererAtThreeIsRefusedForItsSecondLevelSpell() {
+	char := s.levelOne(classes.Sorcerer, classes.DraconicBloodline)
+	char.experience = ExperienceThresholdForLevel(3)
+	answers, ok := firstAnswers(char, char.NextLevelRequirements())
+	s.Require().True(ok, "level 2 is answered")
+	_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Sorcerer, HitPointMethod: HitPointMethodAverage, Choices: answers})
+	s.Require().NoError(err)
+
+	_, ok = firstAnswers(char, char.NextLevelRequirements())
+	s.False(ok, "no answer to 3 can be given")
+	out, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Sorcerer, HitPointMethod: HitPointMethodAverage})
+	s.Nil(out)
+	s.EqualError(err, "sorcerer level 3 requires choosing from the 2nd-level spells sorcerer knows, and this build has none")
+	s.Equal(2, char.GetLevel())
+}
+
 // takeAsSubclass is class made new and taken to level as sub: the sheet
 // before the level that chooses (nil when that level is the first) and
 // after it.
@@ -333,7 +354,28 @@ func gainedParts(before, after *Character, level int) []string {
 		add("feature ", featureRefs(after), classFeatureRefs(after.classID))
 		add("proficiency ", proficiencyIDs(after), classProficiencyIDs(after))
 	}
+	owned := featureOwnedStatuses(after)
+	out = slices.DeleteFunc(out, func(part string) bool { return owned[part] })
 	sort.Strings(out)
+	return out
+}
+
+// featureOwnedStatuses are the statuses c holds that record a feature c
+// holds as their origin (classes.StatusRef.From): that feature's, said by
+// it and not again.
+func featureOwnedStatuses(c *Character) map[string]bool {
+	origins := map[string]bool{}
+	for _, ref := range featureRefs(c) {
+		if parsed, err := core.ParseString(ref); err == nil {
+			origins[status.OriginOfRef(parsed).String()] = true
+		}
+	}
+	out := map[string]bool{}
+	for _, held := range c.Statuses() {
+		if from, _ := held.With[status.FromHole].(string); origins[from] {
+			out["status "+held.ID] = true
+		}
+	}
 	return out
 }
 
