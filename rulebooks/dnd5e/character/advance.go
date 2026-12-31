@@ -428,10 +428,16 @@ func (c *Character) checkLevelChoices(input *AdvanceInput, classLevel int) error
 	if input.ClassID == classes.Cleric {
 		choices.ExcludeGrantedSpellChoices(required, c.subclassID, classLevel)
 	}
-	keepSubclassesWithGrants(required)
 	ids := required.ChoiceIDs()
+	// What an answer may name: the asked ids and a subclass choice that is
+	// not asked (none of its subclasses plays), so an answer to it reaches
+	// the judge and is refused in its words ("… is not available yet").
+	answerable := ids
+	if required.Subclass != nil && len(required.Subclass.Options) == 0 {
+		answerable = append(slices.Clone(ids), required.Subclass.ID)
+	}
 
-	if len(ids) == 0 {
+	if len(answerable) == 0 {
 		if len(input.Choices) > 0 {
 			return rpgerr.NewfWithOpts(rpgerr.CodeInvalidArgument, []rpgerr.Option{
 				rpgerr.WithMeta("class", string(input.ClassID)),
@@ -449,7 +455,7 @@ func (c *Character) checkLevelChoices(input *AdvanceInput, classLevel int) error
 	if err := checkRequirementsAnswerable(required, input.ClassID, classLevel); err != nil {
 		return err
 	}
-	if err := checkNothingUnasked(input, ids, classLevel); err != nil {
+	if err := checkNothingUnasked(input, answerable, classLevel); err != nil {
 		return err
 	}
 	// An answer that selects nothing is left out of the submissions, so the
@@ -478,10 +484,10 @@ func (c *Character) checkLevelChoices(input *AdvanceInput, classLevel int) error
 
 // NextLevelRequirements returns what the level this character would take next
 // asks OF IT — the class's row for that level, with everything it already knows
-// removed from the spell and cantrip options, and a subclass requirement
-// narrowed to the subclasses whose rows give something
-// ([classes.SubclassHasGrants]); that list may be empty, and Advance refuses
-// such a level.
+// removed from the spell and cantrip options. Its subclass requirement
+// offers only the subclasses that play ([choices.SubclassPlays]); one that
+// offers none is not asked, and says so
+// ([choices.SubclassRequirement.NotAvailable]).
 //
 // [choices.GetClassRequirementsGainedAtLevel] answers for a CLASS at a level,
 // which is the right question at creation and an incomplete one afterwards: it
@@ -515,36 +521,7 @@ func (c *Character) NextLevelRequirements() *choices.Requirements {
 	if reqs.Spellbook != nil {
 		reqs.Spellbook.Options = withoutKnown(reqs.Spellbook.Options, c.knownSpells)
 	}
-	keepSubclassesWithGrants(reqs)
-
 	return reqs
-}
-
-// keepSubclassesWithGrants narrows a subclass requirement to the options
-// whose rows give something ([classes.SubclassHasGrants]): a subclass with
-// none would be recorded and change nothing on the sheet. The list may come
-// out empty, and [checkRequirementsApplicable] refuses a level whose
-// subclass requirement has no option left. The options are copied, never
-// written in place, so the class table is not edited.
-func keepSubclassesWithGrants(reqs *choices.Requirements) {
-	if reqs == nil || reqs.Subclass == nil {
-		return
-	}
-	kept := make([]classes.Subclass, 0, len(reqs.Subclass.Options))
-	for _, option := range reqs.Subclass.Options {
-		if classes.SubclassHasGrants(option) {
-			kept = append(kept, option)
-		}
-	}
-	narrowed := *reqs.Subclass
-	narrowed.Options = kept
-	reqs.Subclass = &narrowed
-}
-
-// anySubclassHasGrants reports whether any of options has rows that give
-// something.
-func anySubclassHasGrants(options []classes.Subclass) bool {
-	return slices.ContainsFunc(options, classes.SubclassHasGrants)
 }
 
 // chosenSubclass is the subclass a level's choices name, or empty when it
@@ -655,9 +632,9 @@ func refuseAlreadyKnown(characterID string, held, chosen []*core.Ref, role strin
 // checkRequirementsApplicable refuses a level whose question advancement could
 // take an answer to and then do nothing with.
 //
-// This wave applies spells, cantrips, a fighting style and a subclass whose
-// rows give something ([classes.SubclassHasGrants]). A subclass requirement
-// none of whose options has rows is refused, as is every other kind —
+// This wave applies spells, cantrips, a fighting style and a subclass (the
+// requirement offers only subclasses that play, [choices.SubclassPlays]).
+// Every other kind is refused —
 // expertise, skills — until a level that asks for it arrives with the compiler that
 // applies it (R4.4c). It is the shape [checkGrantsApplicable] already has
 // for the other half of a level, and for the same reason: failing closed and
@@ -667,10 +644,6 @@ func checkRequirementsApplicable(
 ) error {
 	var asks string
 	switch {
-	case required.Subclass != nil && !anySubclassHasGrants(required.Subclass.Options):
-		// A subclass is applied through its rows; a requirement none of
-		// whose options has any would be recorded and change nothing.
-		asks = "a subclass"
 	case required.Skills != nil || len(required.AdditionalSkills) > 0:
 		asks = "skills"
 	case required.Expertise != nil:

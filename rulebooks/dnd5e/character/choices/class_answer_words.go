@@ -45,7 +45,7 @@ func WrongPickCount(label string, want, got int) string {
 // does not declare, in the words [Unasked] gives: "Your subclass does not
 // ask you to choose a cantrip".
 func NotDeclared(source shared.ChoiceSource, category shared.ChoiceCategory) string {
-	return sourceWords(source) + " does not ask you to choose " + categoryWords(category)
+	return doesNotAsk(source) + " to choose " + categoryWords(category)
 }
 
 // AnsweredTwice is the refusal for one choice answered by two submissions:

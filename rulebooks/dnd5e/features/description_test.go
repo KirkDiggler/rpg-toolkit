@@ -12,22 +12,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
-// notInPlay opens the words of a feature that can be held, and even
-// activated, but does not deliver what it is for yet: the rulebook's one
-// convention for it (Blessing of the Trickster's "Not yet implemented. Will
-// grant …"). The sentence after it says what the feature will do and what
-// activating it does today; the whole of it is deleted with the repair.
-const notInPlay = "Not yet implemented. "
-
-// notInPlayFeatures are features that spend a resource without delivering
-// their benefit. Each entry names the defect that lifts it.
-var notInPlayFeatures = map[string]string{
-	refs.Features.DeflectMissiles().ID: "toolkit#1992: the reduction and throw events have no consumer",
-	refs.Features.FlurryOfBlows().ID:   "rpg-project#2060: no action spends the flurry strikes it banks",
-	// Its activation is refused; mechanics wait for the player-facing
-	// Stealth workflow, and no issue is filed for it.
-	refs.Features.BlessingOfTheTrickster().ID: "the Stealth workflow: activation is refused",
-}
+// notInPlayWords opens the words of a feature that can be held but does not
+// deliver what it is for yet, and whose press is refused ([NotInPlay]): the
+// rulebook's one convention for it (Blessing of the Trickster's "Not yet
+// implemented. Will grant …"). The sentence after it says what the feature
+// will do; the whole of it is deleted with the repair.
+const notInPlayWords = "Not yet implemented. "
 
 // loadableFeatureRefs reflects over the refs namespace and keeps every ref the
 // feature factory can build, so a feature added to refs and the factory without
@@ -60,9 +50,9 @@ func TestEveryLoadableFeatureDescribesItself(t *testing.T) {
 			require.NoError(t, err)
 			require.NotEmpty(t, loaded.Description())
 			require.Equal(t, out.Feature.Description(), loaded.Description())
-			_, listed := notInPlayFeatures[ref.ID]
-			require.Equal(t, listed, strings.HasPrefix(loaded.Description(), notInPlay),
-				"a feature says it is not in play exactly when it is listed in notInPlayFeatures: %q", loaded.Description())
+			_, listed := notInPlay[ref.ID]
+			require.Equal(t, listed, strings.HasPrefix(loaded.Description(), notInPlayWords),
+				"a feature says it is not in play exactly when it is listed in notInPlay: %q", loaded.Description())
 		})
 	}
 }
@@ -71,11 +61,11 @@ func TestEveryLoadableFeatureDescribesItself(t *testing.T) {
 // never empty and never reads as a working feature. Remove an entry with its
 // repair.
 func TestNotInPlayFeaturesSaySo(t *testing.T) {
-	for id, issue := range notInPlayFeatures {
+	for id, issue := range notInPlay {
 		out, err := CreateFromRef(&CreateFromRefInput{Ref: "dnd5e:features:" + id, Config: json.RawMessage(`{}`), CharacterID: "owner"})
 		require.NoError(t, err, issue)
 		words := out.Feature.Description()
-		require.True(t, strings.HasPrefix(words, notInPlay), "%s (%s) reads as working: %q", id, issue, words)
-		require.Greater(t, len(words), len(notInPlay), "%s says what it will do", id)
+		require.True(t, strings.HasPrefix(words, notInPlayWords), "%s (%s) reads as working: %q", id, issue, words)
+		require.Greater(t, len(words), len(notInPlayWords), "%s says what it will do", id)
 	}
 }

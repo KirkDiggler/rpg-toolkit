@@ -233,12 +233,16 @@ func shortRestOn(
 func restAnHour(
 	ctx context.Context, cast *Participants, ch *character.Character, in *ShortRestInput,
 ) (*ShortRestOutput, error) {
-	result, err := ch.ShortRest(ctx, &character.ShortRestInput{HitDice: in.HitDice, Roller: in.Roller})
-	if err != nil {
+	// The long rest's order ([restInOrder], rpg-project#2064): leave the
+	// fight, hear the rest pass ([status.ShortRest]), then recover. A short
+	// rest has no finish to hear; nothing stands in for one.
+	var result *character.ShortRestOutput
+	if err := restInOrder(ctx, cast, ch, func() error {
+		var err error
+		result, err = ch.ShortRest(ctx, &character.ShortRestInput{HitDice: in.HitDice, Roller: in.Roller})
+		return err
+	}, status.ShortRest); err != nil {
 		return nil, fmt.Errorf("resolution: short rest %q: %w", ch.GetID(), err)
-	}
-	if err := hearAtEntry(ctx, cast, ch.GetID(), status.ShortRest); err != nil {
-		return nil, err
 	}
 
 	// Snapshot before the deferred teardown. Cleanup is never called: it would
