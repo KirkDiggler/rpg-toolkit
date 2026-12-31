@@ -642,7 +642,14 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	}
 
 	saved := cast.saved
-	courierEnded := append([]encounter.ActivationResult(nil), cast.courier.endedResults()...)
+	courierEnded, err := cast.courier.endedResults()
+	if err != nil {
+		return nil, err
+	}
+	placesEnded, err := cast.courier.placesEnded()
+	if err != nil {
+		return nil, err
+	}
 	courierGiven := cast.courier.untoldGivings()
 	if boundary, ok := outcome.(BoundaryOutcome); ok {
 		boundary.Saved = saved
@@ -692,7 +699,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		DirtyCharacters:         dirty,
 		DirtyMonsters:           dirtyMonsters(cast),
 		DirtyPlaces:             places,
-		PlacesEnded:             cast.courier.placesEnded(),
+		PlacesEnded:             placesEnded,
 		ReachDropped:            cast.courier.reachDrops(),
 		UsedUp:                  usedUp,
 		DueStatuses:             dueStatuses(in.Machine),

@@ -423,13 +423,29 @@ func (s *CastStatusTestSuite) TestResistanceOnACastsSavePausesThenTakesOrDecline
 	s.Contains(links(statusesOf(declined, courierClericID)), status.ConcentratingID)
 }
 
+// everyoneSeesThroughEveryPlace is [everyoneSeesTheWholeMap] with a say
+// about every place: none veils anyone. A host with no say leaves a place
+// unsaid, and a rule across an unsaid place cannot answer
+// (rpg-project#2050), so a test about something else that stands an area
+// in the world says what its host would.
+type everyoneSeesThroughEveryPlace struct{ everyoneSeesTheWholeMap }
+
+func (everyoneSeesThroughEveryPlace) Veils(_ []encounter.MemberID, places []string) (map[string]encounter.PlaceVeil, error) {
+	out := make(map[string]encounter.PlaceVeil, len(places))
+	for _, place := range places {
+		out[place] = encounter.PlaceVeil{}
+	}
+	return out, nil
+}
+
 // TestABrokenConcentrationClosesItsCastersArea: an area the cleric's
 // concentration keeps up stands in the world (the statuses path opens none
 // yet, cast_status.go); the cleric keeps Bless up. A blow that fails the
 // concentration save ends concentrating, and the cleric's area is closed
 // with it ([Output.ClosedAreas]), as the legacy path closes it (the blessed
 // hero swings: d20, Bless's d4, the dagger's d4, the save). A made save
-// closes nothing.
+// closes nothing. Its host says the fog veils no one, so the blow is
+// rolled ([everyoneSeesThroughEveryPlace]).
 func (s *CastStatusTestSuite) TestABrokenConcentrationClosesItsCastersArea() {
 	cast, err := s.castIn(spells.Bless, "bless-1", []string{heroID}, "", dice.NewRoller(), s.party(nil)...)
 	s.Require().NoError(err)
@@ -446,7 +462,7 @@ func (s *CastStatusTestSuite) TestABrokenConcentrationClosesItsCastersArea() {
 			}),
 			Capabilities: encounter.Capabilities{
 				Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
-				Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
+				Sight: everyoneSeesThroughEveryPlace{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 				Sheets: noSheetsAsked{}, Roller: roller, Actors: Actors,
 			},
 		})

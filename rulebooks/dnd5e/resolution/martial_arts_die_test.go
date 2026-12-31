@@ -134,6 +134,7 @@ func (s *MartialArtsDieTestSuite) monkAt(level int) *character.Data {
 		s.Require().NoError(err)
 		_, err = loaded.Advance(s.ctx, &character.AdvanceInput{
 			ClassID: classes.Monk, HitPointMethod: character.HitPointMethodAverage,
+			Choices: s.monkAnswers(loaded),
 		})
 		s.Require().NoError(err, "level %d", data.Level+1)
 		data, err = loaded.ToData()
@@ -142,6 +143,23 @@ func (s *MartialArtsDieTestSuite) monkAt(level int) *character.Data {
 	s.Require().Equal(level, data.Level)
 	s.monks[level] = data
 	return cloneData(s, data)
+}
+
+// monkAnswers answers what the monk's next level asks: at level 3 its
+// Monastic Tradition, the Way of the Open Hand (rpg-toolkit#3226), and
+// nothing at a level that asks nothing. Any other question fails here,
+// by name, rather than being answered by a guess.
+func (s *MartialArtsDieTestSuite) monkAnswers(monk *character.Character) []choices.ChoiceData {
+	reqs := monk.NextLevelRequirements()
+	if reqs == nil || reqs.Subclass == nil {
+		return nil
+	}
+	tradition := classes.OpenHand
+	s.Require().Contains(reqs.Subclass.Options, tradition, "the Way of the Open Hand is a Monastic Tradition")
+	return []choices.ChoiceData{{
+		Category: shared.ChoiceSubclass, Source: shared.SourceClass, ChoiceID: reqs.Subclass.ID,
+		SubclassSelection: &tradition,
+	}}
 }
 
 // cloneData is a copy of d that shares nothing with it.

@@ -298,7 +298,7 @@ func (s *PlacesTestSuite) TestClosingAnAuthoredPlaceEndsItsStatusAndLeavesTheMar
 	s.True(closed.Closed)
 	s.Equal([]Place{{ID: pitID}}, closed.Resolved.DirtyPlaces, "handed back empty")
 	s.Equal([]PlaceEnded{{Place: pitID, Status: status.RefOf(authoredFloorID).String(), Link: pitLink, Name: "Burning floor",
-		Reason: string(ReasonClosed)}}, closed.Resolved.PlacesEnded)
+		Reason: string(ReasonClosed), Description: "its place was closed"}}, closed.Resolved.PlacesEnded, "closed, in words")
 	s.Nil(statusesOf(closed.Resolved, heroID), "the hero's marker is untouched by the closing")
 
 	ended, err := s.run(s.turnEnd(), dice.NewRoller(), world, nil, s.party(hero, nil, nil)...)
@@ -688,7 +688,7 @@ func (s *PlacesTestSuite) TestAPlaceWhoseCountRanOutIsToldExpired() {
 	s.Require().NoError(err)
 	s.True(closed.Closed)
 	s.Equal([]PlaceEnded{{Place: pitID, Status: status.RefOf(authoredFloorID).String(), Link: pitLink, Name: "Burning floor",
-		Reason: string(status.ReasonExpired)}}, closed.Resolved.PlacesEnded, "its count ran out: expired")
+		Reason: string(status.ReasonExpired), Description: "its time ran out"}}, closed.Resolved.PlacesEnded, "its count ran out: expired, in words")
 	s.Equal([]Place{{ID: pitID}}, closed.Resolved.DirtyPlaces)
 }
 

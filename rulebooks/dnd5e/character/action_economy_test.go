@@ -328,6 +328,22 @@ func (s *ActionEconomyTestSuite) TestToolkitEconomyBridgePreservesMartialArtsCap
 		"the fielded economy must write the same persisted grant back")
 }
 
+// The bridge carries the Attack action's record both ways, so an ability
+// run on the detached economy neither loses nor invents it.
+func (s *ActionEconomyTestSuite) TestToolkitEconomyBridgeCarriesTheAttackActionsRecord() {
+	char := createTestFighterCharacter(s.T(), s.bus)
+	char.actionEconomy = &ActionEconomyData{
+		Granted: map[GrantedActionKey]int{GrantedActionKey(combat.CapacityAttackActionTaken): 1},
+	}
+
+	toolkitEconomy := char.toToolkitActionEconomy()
+	s.Equal(1, toolkitEconomy.AttackActionsTaken)
+
+	toolkitEconomy.AttackActionsTaken = 2
+	char.fromToolkitActionEconomy(toolkitEconomy)
+	s.Equal(2, char.actionEconomy.Granted[GrantedActionKey(combat.CapacityAttackActionTaken)])
+}
+
 func (s *ActionEconomyTestSuite) TestToolkitEconomyBridgePreservesDeathSaveCapacity() {
 	char := createTestFighterCharacter(s.T(), s.bus)
 	char.actionEconomy = &ActionEconomyData{

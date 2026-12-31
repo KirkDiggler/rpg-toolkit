@@ -9,6 +9,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
 )
 
 // SpendProfile is what one action costs one actor: the price, compiled.
@@ -162,13 +163,13 @@ func (p *SpendProfile) Validate() error {
 		}
 	}
 
-	if err := validateCapacities("capacity cost", p.Capacity); err != nil {
+	if err := validateCapacities("capacity cost", p.Capacity, true); err != nil {
 		return err
 	}
-	if err := validateCapacities("grant", p.Grants); err != nil {
+	if err := validateCapacities("grant", p.Grants, false); err != nil {
 		return err
 	}
-	if err := validateCapacities("requirement", p.Requires); err != nil {
+	if err := validateCapacities("requirement", p.Requires, false); err != nil {
 		return err
 	}
 
@@ -186,13 +187,19 @@ func (p *SpendProfile) Validate() error {
 }
 
 // validateCapacities checks one of the three keyed-capacity maps. They have
-// identical rules and different names, and the name is what makes the error
-// say which map was wrong.
-func validateCapacities(name string, costs map[CapacityType]int) error {
+// the same rules but one: a map that spends (the capacity cost) may not name
+// a record ([capacity.IsRecord]), because spending the record of the Attack
+// action would erase the fact it keeps; a grant banks it and a requirement
+// reads it. The name is what makes the error say which map was wrong.
+func validateCapacities(name string, costs map[CapacityType]int, spends bool) error {
 	for key, amount := range costs {
 		if !IsCapacity(key) {
 			return rpgerr.Newf(rpgerr.CodeInvalidArgument,
 				"%s keyed to %q, which no ledger holds", name, key)
+		}
+		if spends && capacity.IsRecord(key) {
+			return rpgerr.Newf(rpgerr.CodeInvalidArgument,
+				"%s keyed to %q, a record: a record is banked and read, never spent", name, key)
 		}
 		if amount <= 0 {
 			return rpgerr.Newf(rpgerr.CodeInvalidArgument,

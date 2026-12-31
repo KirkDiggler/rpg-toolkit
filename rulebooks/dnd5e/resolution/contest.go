@@ -894,7 +894,7 @@ func (m *contestMachine) Start(_ context.Context, cast *Participants) (Step, err
 			"%w: a contest must declare a status, damage, or a removal", ErrBadAction)
 	}
 	if m.in.Removal != nil {
-		if err := validateRemoval(m.in.Removal); err != nil {
+		if err := validateRemoval(m.in.Removal, cast); err != nil {
 			return nil, err
 		}
 	}
@@ -1158,12 +1158,26 @@ func (m *contestMachine) resolve(ability abilities.Ability, dc int, save SaveOut
 // Fail closed: a contest whose failure strips an empty owner address would ask
 // somebody to roll and then quietly do nothing, which is exactly the
 // affordance-with-nothing-behind-it this stack keeps finding.
-func validateRemoval(removal *StatusEnding) error {
+//
+// The reason is the caller's, so a reason the rulebook cannot word is the
+// caller's mistake too: it is asked here, of the same [status.Game.EndedWords]
+// the ending will be told by, and refused as [ErrBadAction] before the save
+// is rolled — never left to fail as a broken step at the end of the call.
+// Everything the owner strips ends for the same reason, and a reason is worded
+// by the table every status shares, so asking for the owner answers for all.
+func validateRemoval(removal *StatusEnding, cast *Participants) error {
 	if removal.Owner.Holder == "" || removal.Owner.Status == "" {
 		return fmt.Errorf("%w: a contest removal must name the owner it ends", ErrBadAction)
 	}
 	if strings.TrimSpace(removal.Reason) == "" {
 		return fmt.Errorf("%w: a contest removal must say why", ErrBadAction)
+	}
+	if cast.courier != nil {
+		if _, err := cast.courier.game.EndedWords(&status.EndedWordsInput{
+			Status: removal.Owner.Status, Why: generic.Value(removal.Reason),
+		}); err != nil {
+			return fmt.Errorf("%w: a contest removal's reason cannot be told: %w", ErrBadAction, err)
+		}
 	}
 	return nil
 }

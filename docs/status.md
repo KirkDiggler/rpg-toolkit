@@ -81,8 +81,9 @@ link of the ending that gave it) and how deep the held copy now runs
 (`Deepened`: resource, before, after); a status-ended result can carry words
 for why it ended (`Description`, allowed, not yet required). All are opaque
 to encounter and ride only their own beat (rpg-project#2057 and #2059,
-encounter half). Nothing sends them yet: resolution words endings and session
-copies the fields, each its own PR.
+encounter half). Resolution words every ending (rpg-project#2059, resolution
+half); nothing sends `Origin` or `Deepened` yet, and session copies the
+fields, each its own PR.
 An area membership that ends is told with words (rpg-project#2071, encounter
 half). Walking out of an area ("its holder walked out of it") and an area
 removed for no stated reason ("its area went away") are encounter's own
@@ -171,12 +172,18 @@ press is 1 ki and the bonus action and banks two flurry strikes for the turn
 (the turn's end empties the bank). It is refused before the Attack action this
 turn ("Flurry of Blows comes right after you take the Attack action this
 turn"), read from the Attack action's own record: `CostOfAttack` banks one
-`capacity.AttackActionTaken` with every Attack action, nothing spends it, the
-turn's end empties it, and a price's words do not say it (`capacity.IsRecord`).
+`capacity.AttackActionTaken` with every Attack action (so does the Attack
+ability, and the character's bridge carries it both ways), a spend profile
+that costs it does not validate, the turn's end empties it, and a price's
+words do not say it (`capacity.IsRecord`). It is a record of this turn only:
+Sneak Attack's once per turn and "has not taken a turn in this fight"
+(rpg-project#2069) outlive the holder's turn and need another home.
 A monk with darts, in armour or with a shield, who banks no Martial Arts bonus
 attack, may flurry. A third strike is refused "no flurry strike left": every
 capacity shortfall at the gate is said from the capacity's own nouns. With
-Flurry taken off the list for the test only (`internal/notinplay`), a monk's
+Flurry taken off the list for the test only (`internal/notinplay`, whose
+`Unlist` panics outside a test binary: being internal does not keep the
+rulebook's other packages out), a monk's
 whole turn plays at levels 2 and 3 (`TestAMonksWholeFlurryTurn`), so the flip
 is proven before it is made. The strikes are the
 capacity table's flurry strike entry: one flurry strike and no slot
@@ -1268,8 +1275,10 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   targets. A status held inert (its world entry gone, changed, broken or
   clashed) still ends over its link and reads the reason's line when the
   caller says it is inert; a status neither in the game nor held inert, and
-  a giver with no title, are refused. Nothing reads them yet: resolution copies them onto its endings
-  next, and the record carries them since rpg-toolkit#3232.
+  a giver with no title, are refused. Resolution tells every ending in them:
+  each `Ended` row's and each concentration break's removal's
+  `Description`, and `PlaceEnded`'s. An ending it cannot word is refused,
+  never told blank (resolution half). Session copies them next.
 - **The rulebook says who handles each status do, and whether a status
   reads its link; resolution asks it.** `status.RoleOf(d)` answers
   `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or

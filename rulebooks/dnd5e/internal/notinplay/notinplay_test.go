@@ -28,3 +28,18 @@ func TestUnlistLastsUntilItsRestore(t *testing.T) {
 	second()
 	require.False(t, notinplay.Unlisted("flurry_of_blows"))
 }
+
+// Outside a test binary, Unlist panics: Go's internal rule is by path, so
+// any package under rulebooks/dnd5e (resolution, session) could import this
+// one, and an unlisting outside a test would put a feature in play that is
+// not.
+func TestUnlistOutsideATestPanics(t *testing.T) {
+	restore := notinplay.PretendNotTesting()
+	defer restore()
+
+	require.PanicsWithValue(t,
+		"notinplay.Unlist(\"flurry_of_blows\") called outside a test: only a test may unlist a feature",
+		func() { notinplay.Unlist("flurry_of_blows") })
+	restore()
+	require.False(t, notinplay.Unlisted("flurry_of_blows"), "a refused unlisting leaves the list as it was")
+}

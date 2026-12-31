@@ -21,6 +21,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
 // FlurryWholeTurnSuite plays a monk's whole Flurry of Blows turn with
@@ -132,7 +133,10 @@ func (s *FlurryWholeTurnSuite) TestAMonksWholeFlurryTurn() {
 				s.Require().NoError(err)
 				s.Equal(combat.CapacityFlurryStrike, spent)
 				s.Require().NoError(combat.Pay(char, row.Definition.Cost), "strike %d", strike)
-				s.Equal("1d4", s.martialArtsDie(char), "strike %d rolls the Martial Arts die", strike)
+				s.Require().NotNil(row.Definition.Attack)
+				s.Require().NotNil(row.Definition.Attack.Weapon)
+				s.Equal(string(weapons.UnarmedStrike), row.Definition.Attack.Weapon.Ref.ID, "strike %d is an unarmed strike", strike)
+				s.Equal("1d4", s.rowDamageDice(char, row), "strike %d rolls the Martial Arts die", strike)
 			}
 			s.Zero(char.CapacityLeft(combat.CapacityFlurryStrike))
 			price, err := CostOfFlurryStrike(char)
@@ -165,16 +169,40 @@ func (s *FlurryWholeTurnSuite) TestAnArmouredMonkFlurriesAfterTheAttackAction() 
 	s.Equal(2, char.CapacityLeft(combat.CapacityFlurryStrike))
 }
 
-// martialArtsDie is the dice a flurry strike rolls on its primary damage: the
-// unarmed strike read through the holder's statuses, as resolution reads it.
-func (s *FlurryWholeTurnSuite) martialArtsDie(char *Character) string {
+// rowDamageDice is the dice the paid row rolls on its primary damage: the
+// row's own weapon and damage, read through the holder's statuses as
+// resolution reads them. A row assembled with another weapon rolls that
+// weapon's dice, unless it is a monk weapon.
+func (s *FlurryWholeTurnSuite) rowDamageDice(char *Character, row AttackCapacityRow) string {
+	attack := row.Definition.Attack
+	s.Require().NotNil(attack, "the row is an attack")
+	s.Require().NotNil(attack.Weapon, "the row names its weapon")
+	s.Require().NotNil(attack.Weapon.Ref)
+	s.Require().NotEmpty(attack.Damage, "the row carries its damage")
+	id := weapons.WeaponID(attack.Weapon.Ref.ID)
+	facts := status.WieldFacts{Slot: attack.Weapon.Slot, Item: string(id),
+		Unarmed: id == weapons.UnarmedStrike, MonkWeapon: weapons.IsMonkWeapon(id)}
 	held, err := status.RulebookGame().LoadHeld(char.Statuses())
 	s.Require().NoError(err)
-	uses, err := status.ReadWield(held, status.WieldFacts{Slot: string(SlotMainHand), Unarmed: true}, char.Numbers())
+	uses, err := status.ReadWield(held, facts, char.Numbers())
 	s.Require().NoError(err)
 	use, err := status.UseOf(uses)
 	s.Require().NoError(err)
-	dice, err := use.DamageDice("1d1")
+	dice, err := use.DamageDice(attack.Damage[0].Dice)
 	s.Require().NoError(err)
 	return dice
+}
+
+// A monk taking the Attack action through its Attack ability, not a swing's
+// price, holds the record too, and Flurry may follow.
+func (s *FlurryWholeTurnSuite) TestTheAttackAbilityLeavesTheRecordFlurryReads() {
+	char := s.monkAt(2, false)
+
+	out, err := char.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.CombatAbilities.Attack()})
+	s.Require().NoError(err)
+	s.Require().True(out.Success, out.Error)
+
+	s.Equal(1, char.CapacityLeft(combat.CapacityAttackActionTaken))
+	pressed := s.press(char)
+	s.Require().True(pressed.Success, pressed.Error)
 }

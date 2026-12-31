@@ -53,6 +53,8 @@ func (s *GiveStatusStatusesTestSuite) TestAKeptGivingThatStartsOverRemakesItsCou
 	s.NotContains(links(savedAfter(first.Resolved, again.Resolved, allyID)), "held", "the ally, outside the new set, holds Held no more")
 	s.Equal([][3]string{{allyID, status.RefOf("held").String(), "restarted"}}, endedReasons(again.Resolved),
 		"the ally's Held is told ended once; the hero's started over and the keeper's record was remade")
+	s.Equal([]string{allyID + " Held: its giving was made again, leaving its holder out"}, endingWords(again.Resolved.Ended),
+		"and in the rulebook's words for a giving remade without it")
 	moved, err := s.give(GiveStatusInput{Members: []string{allyID}, SourceID: courierClericID, StatusID: "held", ApplicationID: "h-1"},
 		s.partyAfter(first.Resolved, again.Resolved)...)
 	s.Require().NoError(err)
