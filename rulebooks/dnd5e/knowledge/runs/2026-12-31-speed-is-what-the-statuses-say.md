@@ -24,7 +24,7 @@ Base: `main` at `080bfc878`. Issue [rpg-project#2072](https://github.com/KirkDig
 
 - None.
 
-## Follow-up (review of #3244, on rpg-toolkit#3246)
+## Follow-up (review of #3244, its own PR)
 
 - **Exhaustion 5+ is speed 0** (2014), a `Scale{0, 1}` beside "cannot move". Before, it read 15, and a Dash would have banked 15 feet for a creature that cannot move. `TestExhaustionLeavesSpeedZeroFromTheFifthLevel` covers it, an Unarmored Movement monk 18 included.
 - **The sheet words for a scale are pinned:** "speed halved to its speed" at level 2, and that line plus "speed 0 to its speed" at level 5 (`TestExhaustionSaysWhatItDoesToSpeed`). Four mutants were killed: no halved words, no zero words, stopped at 6+, a quarter instead of 0.
