@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
@@ -185,10 +186,6 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 	if err := c.checkNothingAlreadyKnown(chosenCantrips, chosenSpells); err != nil {
 		return nil, err
 	}
-	if err := c.checkNothingAlreadyProficient(input.Choices, input.ClassID, classLevel); err != nil {
-		return nil, err
-	}
-
 	if c.classID == classes.Cleric {
 		// Add only newly gained domain spells; existing grants remain on the sheet.
 		grants := choices.ClericSpellGrants(c.subclassID, classLevel)
@@ -477,6 +474,15 @@ func (c *Character) checkLevelChoices(input *AdvanceInput, classLevel int) error
 			rpgerr.WithMeta("choice_id", string(empty.ChoiceID)))
 	}
 
+	// A proficiency already held is refused in its own words first, then
+	// the answers are judged against what the level offers THIS character
+	// ([Character.offerProficiencies]), the view [Character.NextLevelRequirements]
+	// shows: a question whose count shrank to what is left is answered by
+	// what is left.
+	if err := c.checkNothingAlreadyProficient(input.Choices, input.ClassID, classLevel); err != nil {
+		return err
+	}
+	c.offerProficiencies(required)
 	result := choices.NewValidator().Validate(required, choices.SubmissionsFrom(input.Choices))
 	if !result.Valid && len(result.Errors) > 0 {
 		first := result.Errors[0]
@@ -530,31 +536,87 @@ func (c *Character) NextLevelRequirements() *choices.Requirements {
 	if reqs.Spellbook != nil {
 		reqs.Spellbook.Options = withoutKnown(reqs.Spellbook.Options, c.knownSpells)
 	}
+	c.offerProficiencies(reqs)
+	return reqs
+}
+
+// offerProficiencies is reqs's skill, tool and language questions as this
+// character is asked them, written into reqs: what the sheet already holds
+// taken out of each one's options. reqs must be the caller's own copy.
+func (c *Character) offerProficiencies(reqs *choices.Requirements) {
 	// A skill, tool or language the sheet already holds is not a choice: in
 	// 2014 a choice names something new ([Character.Advance] refuses one
 	// held). A list left nil ("any skill", "any pickable language") is
 	// written out whole first, so what is held can be taken out of it.
+	//
+	// An offer never asks for more than it offers: when what is left is
+	// fewer than the count, the count is what is left and the label says
+	// what is already held ([offerAtMost]). A level is never asked in a way
+	// no answer can meet.
 	if reqs.Skills != nil {
 		options := reqs.Skills.Options
 		if options == nil {
 			options = slices.Sorted(maps.Values(skills.All))
 		}
-		reqs.Skills.Options = slices.DeleteFunc(slices.Clone(options),
-			func(s skills.Skill) bool { _, held := c.skills[s]; return held })
+		held := func(s skills.Skill) bool { _, had := c.skills[s]; return had }
+		reqs.Skills.Options = slices.DeleteFunc(slices.Clone(options), held)
+		reqs.Skills.Count, reqs.Skills.Label = offerAtMost(reqs.Skills.Count, reqs.Skills.Label, len(reqs.Skills.Options),
+			namesOf(shared.ChoiceSkills, options, held))
 	}
 	if reqs.Tools != nil {
-		reqs.Tools.Options = slices.DeleteFunc(slices.Clone(reqs.Tools.Options),
-			func(t string) bool { return slices.Contains(c.toolProficiencies, proficiencies.Tool(t)) })
+		held := func(t string) bool { return slices.Contains(c.toolProficiencies, proficiencies.Tool(t)) }
+		options := reqs.Tools.Options
+		reqs.Tools.Options = slices.DeleteFunc(slices.Clone(options), held)
+		reqs.Tools.Count, reqs.Tools.Label = offerAtMost(reqs.Tools.Count, reqs.Tools.Label, len(reqs.Tools.Options),
+			namesOf(shared.ChoiceToolProficiency, options, held))
 	}
 	for _, lang := range reqs.Languages {
 		options := lang.Options
 		if options == nil {
 			options = languages.Pickable()
 		}
-		lang.Options = slices.DeleteFunc(slices.Clone(options),
-			func(l languages.Language) bool { return slices.Contains(c.languages, l) })
+		held := func(l languages.Language) bool { return slices.Contains(c.languages, l) }
+		lang.Options = slices.DeleteFunc(slices.Clone(options), held)
+		lang.Count, lang.Label = offerAtMost(lang.Count, lang.Label, len(lang.Options),
+			namesOf(shared.ChoiceLanguages, options, held))
 	}
-	return reqs
+}
+
+// offerAtMost is a question's count and label when left options remain of
+// what it offered: the count as it was when enough are left; otherwise the
+// count is left and the label adds what is already held ("Choose 2 skills
+// (History is already yours)"), so the level asks only what an answer can
+// give, and says why it asks fewer.
+func offerAtMost(count int, label string, left int, held []string) (int, string) {
+	if left >= count {
+		return count, label
+	}
+	verb := "is"
+	if len(held) > 1 {
+		verb = "are"
+	}
+	return left, fmt.Sprintf("%s (%s %s already yours)", label, joinAnd(held), verb)
+}
+
+// namesOf is each of options that held says the sheet holds, as a player
+// reads it, in the order offered.
+func namesOf[T ~string](kind shared.ChoiceCategory, options []T, held func(T) bool) []string {
+	var out []string
+	for _, o := range options {
+		if held(o) {
+			out = append(out, proficiencyName(kind, string(o)))
+		}
+	}
+	return out
+}
+
+// joinAnd is words joined as a sentence lists them: "A", "A and B", "A, B
+// and C".
+func joinAnd(words []string) string {
+	if len(words) < 2 {
+		return strings.Join(words, "")
+	}
+	return strings.Join(words[:len(words)-1], ", ") + " and " + words[len(words)-1]
 }
 
 // chosenSubclass is the subclass a level's choices name, or empty when it

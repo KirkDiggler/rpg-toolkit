@@ -62,10 +62,10 @@ func (s *RogueExpertiseSuite) TestRogueExpertiseDoublesSkillBonus() {
 		ClassID: classes.Rogue,
 		Choices: ClassChoices{
 			Skills: []skills.Skill{
-				skills.Stealth,
+				skills.Investigation,
 				skills.Perception,
 				skills.SleightOfHand,
-				skills.Deception,
+				skills.Insight,
 			},
 			Expertise: []skills.Skill{
 				skills.Stealth,       // Will have double proficiency
@@ -164,9 +164,9 @@ func (s *RogueExpertiseSuite) TestRogueExpertiseCanUseRacialSkill() {
 		ClassID: classes.Rogue,
 		Choices: ClassChoices{
 			Skills: []skills.Skill{
-				skills.Stealth,
+				skills.Investigation,
 				skills.SleightOfHand,
-				skills.Deception,
+				skills.Insight,
 				skills.Acrobatics,
 			},
 			Expertise: []skills.Skill{
@@ -254,10 +254,10 @@ func (s *RogueExpertiseSuite) TestRogueExpertiseMustBeFromProficientSkills() {
 		ClassID: classes.Rogue,
 		Choices: ClassChoices{
 			Skills: []skills.Skill{
-				skills.Stealth,
+				skills.Investigation,
 				skills.Perception,
 				skills.SleightOfHand,
-				skills.Deception,
+				skills.Insight,
 			},
 			Expertise: []skills.Skill{
 				skills.Stealth,
@@ -315,10 +315,10 @@ func (s *RogueExpertiseSuite) TestExpertiseValidAfterRaceSetLater() {
 		ClassID: classes.Rogue,
 		Choices: ClassChoices{
 			Skills: []skills.Skill{
-				skills.Stealth,
+				skills.Investigation,
 				skills.Perception,
 				skills.SleightOfHand,
-				skills.Deception,
+				skills.Insight,
 			},
 			Expertise: []skills.Skill{
 				skills.Stealth,
@@ -385,10 +385,10 @@ func (s *RogueExpertiseSuite) TestExpertiseInvalidatedByLaterRaceChange() {
 		ClassID: classes.Rogue,
 		Choices: ClassChoices{
 			Skills: []skills.Skill{
-				skills.Stealth,
+				skills.Investigation,
 				skills.Perception,
 				skills.SleightOfHand,
-				skills.Deception,
+				skills.Insight,
 			},
 			Expertise: []skills.Skill{
 				skills.Stealth,

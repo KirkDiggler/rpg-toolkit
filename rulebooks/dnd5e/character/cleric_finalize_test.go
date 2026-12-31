@@ -38,7 +38,7 @@ func (s *ClericFinalizeSuite) classInput() *SetClassInput {
 	return &SetClassInput{
 		ClassID: classes.Cleric, SubclassID: classes.LifeDomain,
 		Choices: ClassChoices{
-			Skills:   []skills.Skill{skills.Medicine, skills.Religion},
+			Skills:   []skills.Skill{skills.Insight, skills.Persuasion},
 			Cantrips: []spells.Spell{spells.SacredFlame, spells.Guidance, spells.Light},
 			Spells: []spells.Spell{
 				spells.Bane, spells.Command, spells.HealingWord, spells.Sanctuary,

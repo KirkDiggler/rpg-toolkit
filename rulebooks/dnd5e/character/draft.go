@@ -690,6 +690,9 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 	if err := d.validateSubclassLanguages(raceData.Languages); err != nil {
 		return nil, err
 	}
+	if err := d.checkNothingChosenTwice(); err != nil {
+		return nil, err
+	}
 	skillProfs := d.compileSkills(raceData, bgGrant)
 	if err := validateExpertiseSelections(d.choices, skillProfs); err != nil {
 		return nil, err
@@ -2028,5 +2031,5 @@ func (d *Draft) levelOneGrants() []classes.Grant {
 	if d.class == "" {
 		return nil
 	}
-	return slices.Concat(classes.GetGrantsForLevel(d.class, 1), classes.GetSubclassGrantsGainedAtLevel(d.subclass, 1))
+	return slices.Concat(levelRows.grants(d.class, 1), levelRows.subclassGrants(d.subclass, 1))
 }

@@ -42,8 +42,13 @@ func (s *BackgroundChoicesSuite) SetupTest() {
 }
 
 // newCompleteDraft returns a draft with name/race/class/ability scores
-// set, ready for the test to set its own background and finalize.
-func (s *BackgroundChoicesSuite) newCompleteDraft(id string) *character.Draft {
+// set, ready for the test to set its own background and finalize. The
+// fighter chooses picked, or Insight and Perception: a background that
+// grants one of them names the two it does not.
+func (s *BackgroundChoicesSuite) newCompleteDraft(id string, picked ...skills.Skill) *character.Draft {
+	if len(picked) == 0 {
+		picked = []skills.Skill{skills.Insight, skills.Perception}
+	}
 	draft := character.LoadDraftFromData(&character.DraftData{ID: id, PlayerID: "player-1"})
 	s.Require().NoError(draft.SetName(&character.SetNameInput{Name: "Test"}))
 	s.Require().NoError(draft.SetRace(&character.SetRaceInput{
@@ -55,7 +60,7 @@ func (s *BackgroundChoicesSuite) newCompleteDraft(id string) *character.Draft {
 	s.Require().NoError(draft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills:        []skills.Skill{skills.Athletics, skills.Perception},
+			Skills:        picked,
 			FightingStyle: "defense",
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.FighterArmor, OptionID: choices.FighterArmorLeather},
@@ -178,7 +183,7 @@ func (s *BackgroundChoicesSuite) TestFolkHeroArtisanToolsDerivesProficiency() {
 // TestGuildArtisanToolsDerivesProficiency covers the third derived-
 // proficiency background.
 func (s *BackgroundChoicesSuite) TestGuildArtisanToolsDerivesProficiency() {
-	draft := s.newCompleteDraft("guild-artisan-choice")
+	draft := s.newCompleteDraft("guild-artisan-choice", skills.Acrobatics, skills.Perception)
 	s.Require().NoError(draft.SetBackground(&character.SetBackgroundInput{
 		BackgroundID: backgrounds.GuildArtisan,
 		Choices: character.BackgroundChoices{
