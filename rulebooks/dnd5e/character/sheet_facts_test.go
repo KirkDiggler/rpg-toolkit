@@ -59,23 +59,13 @@ func (s *SheetFactsTestSuite) advance(char *Character, class classes.Class, coun
 	}
 }
 
-// levelThreeRogue is a rogue finalized at level 1, advanced to 2, and given
-// its third rogue level in the record. Advance refuses rogue 3 — its
-// Roguish Archetype has no subclass with rows ([classes.SubclassHasGrants]),
-// so the choice is one advancement cannot apply — so the third entry is
-// written to the saved record, which is exactly what a sheet advanced by a
-// later Advance holds.
+// levelThreeRogue is a rogue finalized at level 1 and advanced to 3. No
+// Roguish Archetype plays yet, so level 3 asks none (rpg-project#2062).
 func (s *SheetFactsTestSuite) levelThreeRogue() *Character {
 	char := s.finalize(newRogueDraft(s.T()), "advancing-rogue")
-	s.advance(char, classes.Rogue, 1)
-	data := mustToData(s.T(), char)
-	data.Levels = append(data.Levels, LevelEntry{Level: 3, ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
-	data.Level = 3
-	s.bus = events.NewEventBus()
-	loaded, err := LoadFromData(s.ctx, data, s.bus)
-	s.Require().NoError(err)
-	s.Require().Equal(3, loaded.ClassLevel(classes.Rogue))
-	return loaded
+	s.advance(char, classes.Rogue, 2)
+	s.Require().Equal(3, char.ClassLevel(classes.Rogue))
+	return char
 }
 
 // TestAFighterAdvancedToTwoHealsOneD10PlusTwo: Second Wind, granted at level
