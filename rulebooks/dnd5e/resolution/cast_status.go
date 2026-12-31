@@ -927,9 +927,10 @@ func appliedStatuses(c *courier, mark int) []ImposedEffect {
 			Kind: ImposedStatusGiven, Ref: ref, Description: c.givenTitle(g),
 			Detail:      c.instanceDetail(g),
 			RecipientID: g.Holder,
-			Address:     status.Address{Holder: g.Holder, Status: g.Status, Link: g.Link},
+			Address:     status.Address{Holder: g.Holder, Status: g.Status, Link: g.heldLink()},
 			GiverID:     g.Giver,
 			Given:       g.Given,
+			Deepened:    g.Deepened,
 		})
 	}
 	return applied

@@ -170,6 +170,40 @@ slice order, one `OnHitStatusOutcome` each:
 A cast's save-gated effect is the same shape: its status, given on a failed
 save as an entry of `ContestInput.Statuses`.
 
+## A second giving that deepens
+
+Every door that gives a status reaches the courier's `give`, then `take`
+(`courier_carry.go`). A status whose Again is `effects.Deepen` (exhaustion),
+given to a holder of it, is taken by `courier.deepen`: the leaf's report
+(`effects.Held.Deepens`) is read first, the leaf takes the status, which adds
+no copy and fires nothing, and the giving is recorded with that report.
+Nothing here works the count out again. The record keeps the giving's own
+link and giver. Every telling names the held copy, under the first giving's
+link, and carries the report as `Deepened`:
+
+| door | where it tells |
+|---|---|
+| `GiveStatus` | `GiveStatusReceiverOutcome.Deepened` (the third answer, beside a first giving and AlreadyHeld), the outcome's `Effects` |
+| a cast | `CastTargetOutcome.Applied` |
+| a failed save | `ContestOutcome.Imposed` |
+| a strike's hit | `OnHitStatusOutcome.Imposed` (`Given` is true) |
+| an activation (a thing's use, a feature's description) | `ActivationOutcome.Effects` |
+| `Obey`'s grovel | `ObeyOutcome.Effects` (it gives only prone, which does not deepen) |
+| a status's own apply step | the holder's written sheet; the step's own door tells no giving |
+
+At the count's Max a giving changes nothing and is told so
+(`Deepened.Unchanged`). A held status's Stop still stops it. The application
+id names the giving: the held copy's link is the same giving, answered
+AlreadyHeld; any other id deepens. Nothing remembers a retried id.
+
+**A known gap: each giving's share of a deepened count.** The held copy keeps
+the first giving's link, so ending that link (a concentration that breaks)
+ends the whole status, and ending a later giving's link takes nothing back
+(`TestEndingByLinkTakesBackNoShareOfADeepenedCount`). A spell whose levels end
+with it (Sickening Radiance) needs each link's share, which is neither built
+nor ruled out (rpg-project#1999). For the same reason a thing's giving for a
+count of rounds that deepens arms no count.
+
 ## Driven activations
 
 A monster's abilities are driven, not declared: whoever drives its turn decides
