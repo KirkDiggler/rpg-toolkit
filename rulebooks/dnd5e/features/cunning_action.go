@@ -10,7 +10,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/core/combat"
-	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	dnd5eCombat "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
@@ -107,7 +106,8 @@ func (c *CunningAction) Activate(_ context.Context, _ core.Entity, _ FeatureInpu
 // from it, as its doc asks.
 //
 // Errors: as [dashAndDisengage], "cunning action: dash needs its owner's
-// speed, and <id> has none"; a Hide description that does not validate.
+// speed, and <id> has none". The Hide option is a fixed description, held
+// valid by its own test.
 func (c *CunningAction) Options(owner core.Entity) ([]Option, error) {
 	options, err := dashAndDisengage{
 		ref:            refs.Features.CunningAction(),
@@ -118,11 +118,7 @@ func (c *CunningAction) Options(owner core.Entity) ([]Option, error) {
 	if err != nil {
 		return nil, err
 	}
-	hide := hideAsABonusAction(refs.Features.CunningAction(), "Cunning Action: Hide")
-	if err := hide.Definition.Validate(); err != nil {
-		return nil, rpgerr.Wrapf(err, "cunning action's hide description is invalid")
-	}
-	return append(options, hide), nil
+	return append(options, hideAsABonusAction(refs.Features.CunningAction(), "Cunning Action: Hide")), nil
 }
 
 // hideAsABonusAction is the Hide action taken as a bonus action, offered by

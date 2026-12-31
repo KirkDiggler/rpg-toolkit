@@ -89,8 +89,9 @@ const (
 	// ShortRest is the holder finishing a short rest.
 	ShortRest effects.Subject = "short_rest"
 	// LongRest is the holder's long rest passing: whatever lasts less than
-	// it is over, so every rest ending is on it. It gives nothing back;
-	// what finishing the rest gives is [LongRestFinished], heard after
+	// it is over, so every rest ending is on it, and so is every count
+	// that a rest clears (Sneak Attack's once per turn end or long rest).
+	// What finishing the rest gives back is [LongRestFinished], heard after
 	// what this ending caused has been carried (rpg-project#2048).
 	LongRest effects.Subject = "long_rest"
 	// LongRestFinished is the holder finishing a long rest: what finishing

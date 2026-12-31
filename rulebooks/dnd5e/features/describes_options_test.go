@@ -5,6 +5,7 @@ package features
 
 import (
 	"encoding/json"
+	"reflect"
 	"regexp"
 	"slices"
 	"testing"
@@ -66,9 +67,10 @@ func TestEveryOptionIsAValidDescriptionWithAnIDKey(t *testing.T) {
 }
 
 // TestEveryTestTheRulebookHandsOutIsHidesCheck holds every option, every
-// described feature's definition and every status a feature or a combat
-// ability gives: a test on any of them is Hide's check, the one definition
-// (combatabilities.HideCheck), on exactly the Hide action and Cunning
+// described feature's or combat ability's definition and every status a
+// feature or a combat ability gives: a test on any of them is Hide's check,
+// the one definition (combatabilities.HideCheck), on exactly the Hide
+// action (its giving and its description, rpg-project#2033) and Cunning
 // Action's hide option (rpg-project#2027).
 //
 // Resolution runs a description's test since its v0.117.11 (rpg-project#2025),
@@ -125,13 +127,16 @@ func TestEveryTestTheRulebookHandsOutIsHidesCheck(t *testing.T) {
 			seen++
 		}
 	}
-	for _, ability := range []combatabilities.CombatAbility{
-		combatabilities.NewAttack("a"), combatabilities.NewDash("a"), combatabilities.NewDisengage("a"),
-		combatabilities.NewDodge("a"), combatabilities.NewHelp("a"), combatabilities.NewHide("a"),
-	} {
+	for _, ability := range loadableCombatAbilities(t) {
 		if gives, ok := ability.(actions.GivesStatus); ok {
 			given := gives.StatusGiven()
 			tested(ability.Ref().ID+"'s status given", &given)
+			seen++
+		}
+		if described, ok := ability.(actions.Described); ok {
+			definition, err := described.Definition(owner)
+			require.NoError(t, err, ability.Ref().ID)
+			tested(ability.Ref().ID, definition.Effect)
 			seen++
 		}
 	}
@@ -139,7 +144,30 @@ func TestEveryTestTheRulebookHandsOutIsHidesCheck(t *testing.T) {
 	require.ElementsMatch(t, []string{
 		refs.Features.CunningAction().ID + " option hide",
 		refs.CombatAbilities.Hide().ID + "'s status given",
+		refs.CombatAbilities.Hide().ID,
 	}, carriers, "the descriptions that wait on a test are exactly Hide's")
+}
+
+// loadableCombatAbilities is every combat ability the namespace names that
+// the loader builds, by reflection over refs.CombatAbilities, so a new one
+// is swept the day its loader case is written (Ready is named and not built).
+func loadableCombatAbilities(t *testing.T) []combatabilities.CombatAbility {
+	t.Helper()
+	var loaded []combatabilities.CombatAbility
+	namespace := reflect.ValueOf(refs.CombatAbilities)
+	for i := 0; i < namespace.NumMethod(); i++ {
+		ref, ok := namespace.Method(i).Call(nil)[0].Interface().(*core.Ref)
+		if !ok || ref == nil {
+			continue
+		}
+		raw, err := json.Marshal(map[string]any{"ref": ref, "id": "a"})
+		require.NoError(t, err)
+		if ability, err := combatabilities.LoadJSON(raw); err == nil {
+			loaded = append(loaded, ability)
+		}
+	}
+	require.NotEmpty(t, loaded)
+	return loaded
 }
 
 // sweepOwner is a stub owner that also answers its speed, for the options

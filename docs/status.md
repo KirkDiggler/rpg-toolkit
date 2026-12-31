@@ -132,7 +132,8 @@ the exhaustion told, rage damage and Reckless on the bonus attack) is
 rpg-project#2016's.
 
 **A long rest has two moments (rpg-project#2048).** `long_rest` is the rest
-passing: every rest ending is on it, and it gives nothing back.
+passing ("during a long rest"): every rest ending is on it, and so is every
+count a rest clears (Sneak Attack's once-per).
 `long_rest_finished` is finishing it: exhaustion's drain and its `rested`
 ending are on it. So a level that a rest ending causes (frenzied's, when its
 rage ends) arrives before the finish takes one, and a long rest taken frenzied
@@ -1168,9 +1169,21 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   its price. So a session at that resolution refuses the base Hide by name
   rather than rolling it against DC 0 (rpg-project#2034, from
   `ActivationInput.ObserverPassivePerceptions`, which no session code sets).
-  A session on an older resolution still rolls it at DC 0. The base Hide is
-  used from its description with rpg-project#2033 and #2030, and the old roll
-  in `Hide.ActivateGiving` is deleted with #2032.
+  A session on an older resolution still rolls it at DC 0.
+  **The base Hide describes itself (rpg-project#2033).** A base combat action
+  may answer `actions.Described` (`Definition(owner)`), the one question a
+  described feature answers too (`features.Described` embeds it), and
+  `Character.AbilityDefinition` asks the features first, then the combat
+  abilities. Hide is the first: one action, giving `HideGiving()`, the same
+  body as "Cunning Action: Hide" at a bonus action. Its prose says only what
+  follows a pass; whom the check is against is the check's own words, so the
+  two cannot disagree. Every sheet lists the rows
+  it listed, and Hide is the one more that is described. Resolution's effect
+  machine runs that description's check. A session takes the described branch
+  wherever the sheet describes a row's ability (rpg-project#2030 proves it for
+  Hide). The old `Hide.Activate` remains until #2032. The other base actions
+  are undescribed; each joins through `describedAs`, the one builder, and
+  Dodge and Disengage need only their `Definition` method.
 - **The rulebook says who handles each status do, and whether a status
   reads its link; resolution asks it.** `status.RoleOf(d)` answers
   `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or
