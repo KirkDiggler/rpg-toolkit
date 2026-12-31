@@ -1376,33 +1376,3 @@ func (s *AdvanceTestSuite) TestStatusesAtLevelGivesAPaladinItsStyleAtTwo() {
 	s.True(holds(classes.Fighter, 1), "a level 1 fighter still holds it")
 	s.False(holds(classes.Bard, 2), "a class whose rows never ask for a style is given it at no level")
 }
-
-// TestARogueTakesLevelThreeWithNoArchetypeAndTheSheetSaysSo: no Roguish
-// Archetype plays yet (rpg-project#2062), so rogue 3 asks none and is
-// taken; the sheet says the choice is not available yet, and an answer
-// naming one is refused in its words. Before level 3 nothing is said.
-func (s *AdvanceTestSuite) TestARogueTakesLevelThreeWithNoArchetypeAndTheSheetSaysSo() {
-	char, err := newRogueDraft(s.T()).ToCharacter(s.ctx, "rogue-to-three", s.bus)
-	s.Require().NoError(err)
-	char.experience = ExperienceThresholdForLevel(MaxCharacterLevel)
-	_, err = char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
-	s.Require().NoError(err)
-	s.Empty(char.SubclassNotAvailable(), "level 2 has not reached the choice")
-
-	_, err = char.Advance(s.ctx, &AdvanceInput{
-		ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage,
-		Choices: []choices.ChoiceData{subclassChoice("rogue-archetype", classes.Thief)},
-	})
-	s.Require().Error(err)
-	s.ErrorContains(err, "Thief is not available yet")
-
-	_, err = char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
-	s.Require().NoError(err)
-	s.Equal(3, char.GetLevel())
-	s.Empty(char.Subclass())
-	s.Equal("Choosing your Roguish Archetype is not available yet.", char.SubclassNotAvailable())
-
-	champion, err := newFighterDraft(s.T()).ToCharacter(s.ctx, "fighter-sheet", s.bus)
-	s.Require().NoError(err)
-	s.Empty(champion.SubclassNotAvailable(), "a fighter's class offers an archetype")
-}

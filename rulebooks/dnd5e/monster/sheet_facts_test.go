@@ -19,12 +19,12 @@ type MonsterSheetFactsSuite struct{ suite.Suite }
 
 func TestMonsterSheetFactsSuite(t *testing.T) { suite.Run(t, new(MonsterSheetFactsSuite)) }
 
-// A skeleton: its written AC 13 and its stat block's numbers; whether
+// A skeleton: its written AC 13, its walking speed 30 and its stat block's numbers; whether
 // armor is inside the 13 is unsaid, and it holds no shield.
 func (s *MonsterSheetFactsSuite) TestASkeletonsFactsAreItsStatBlocks() {
 	skeleton := monsters.NewSkeleton("s-1")
 
-	s.Equal(status.SheetFacts{Armored: status.Unsaid, Shield: status.SaysNo, Sheet: 13, Numbers: skeleton.Numbers()}, skeleton.SheetFacts())
+	s.Equal(status.SheetFacts{Armored: status.Unsaid, Shield: status.SaysNo, Sheet: 13, Speed: 30, Numbers: skeleton.Numbers()}, skeleton.SheetFacts())
 }
 
 // A monster holding unarmored defense is refused by name: its stat block

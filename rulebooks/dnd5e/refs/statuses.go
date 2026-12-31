@@ -29,9 +29,11 @@ var (
 	statusDangerSense                      = statusRef("danger_sense")
 	statusDraconicResilience               = statusRef("draconic_resilience")
 	statusUnarmoredDefense                 = statusRef("unarmored_defense")
+	statusUnarmoredMovement                = statusRef("unarmored_movement")
 	statusImprovedCritical                 = statusRef("improved_critical")
 	statusMartialArts                      = statusRef("martial_arts")
 	statusOpenHandTechnique                = statusRef("open_hand_technique")
+	statusAssassinate                      = statusRef("assassinate")
 	statusSneakAttack                      = statusRef("sneak_attack")
 	statusFightingStyleArchery             = statusRef("fighting_style_archery")
 	statusFightingStyleDefense             = statusRef("fighting_style_defense")
@@ -93,6 +95,10 @@ func (n statusesNS) DraconicResilience() *core.Ref { return statusDraconicResili
 // UnarmoredDefense is the ref of the unarmored_defense status: Unarmored Defense's armor class.
 func (n statusesNS) UnarmoredDefense() *core.Ref { return statusUnarmoredDefense }
 
+// UnarmoredMovement is the ref of the unarmored_movement status: the monk's
+// added speed while unarmored.
+func (n statusesNS) UnarmoredMovement() *core.Ref { return statusUnarmoredMovement }
+
 // ImprovedCritical is the ref of the improved_critical status: the champion's widened critical range.
 func (n statusesNS) ImprovedCritical() *core.Ref { return statusImprovedCritical }
 
@@ -101,6 +107,10 @@ func (n statusesNS) MartialArts() *core.Ref { return statusMartialArts }
 
 // OpenHandTechnique is the ref of the open_hand_technique status: the Way of the Open Hand monk's technique on the hits of Flurry of Blows.
 func (n statusesNS) OpenHandTechnique() *core.Ref { return statusOpenHandTechnique }
+
+// Assassinate is the ref of the assassinate status: the Assassin rogue's
+// Assassinate, at rogue 3.
+func (n statusesNS) Assassinate() *core.Ref { return statusAssassinate }
 
 // SneakAttack is the ref of the sneak_attack status: the rogue's Sneak Attack.
 func (n statusesNS) SneakAttack() *core.Ref { return statusSneakAttack }

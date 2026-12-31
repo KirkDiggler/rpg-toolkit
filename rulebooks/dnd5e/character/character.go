@@ -308,9 +308,10 @@ func proficiencyBonusForLevel(level int) int {
 	return 2 + (level-1)/4
 }
 
-// GetSpeed returns the character's base walking speed in feet from their race.
-// This is the base speed before condition modifiers (e.g., Unarmored Movement).
-// Condition-based speed modifiers are applied through the MovementChain.
+// GetSpeed returns the character's base walking speed in feet from their race:
+// the speed before any status. The speed the character has now (Unarmored
+// Movement added, exhaustion's halving) is a question its statuses answer:
+// [status.SheetRead].Speed, read with [Character.SheetFacts].
 func (c *Character) GetSpeed() int {
 	// No default: a sheet is made by Load or Finalize, and both refuse a race
 	// the catalogue does not hold, so this lookup always resolves.

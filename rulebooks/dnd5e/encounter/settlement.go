@@ -46,6 +46,36 @@ type MemberFell struct {
 	Kind MemberKind
 }
 
+// MemberLeftFight is one member leaving a fight that goes on: dropped out
+// of it when down, stepped out of it when opposed to nobody any more, or
+// moved out of it by the host's [Encounter.Transfer]. A fight that ends is a
+// [FightEnded] and its members are named there, never here.
+//
+// Which fight: one fight runs at a time (rpg-toolkit#963), so the fight left
+// is the one running at Seq — between its [BeatFightStarted] and its
+// [BeatFightEnded].
+type MemberLeftFight struct {
+	// Seq is the sequence of the beat that told the move.
+	Seq uint64
+	// Member is who left.
+	Member MemberID
+}
+
+// MemberJoinedFight is one member joining a fight already running (a
+// straggler, or the host's [Encounter.Transfer]). Members in a fight as it
+// forms are told by the forming, never here.
+type MemberJoinedFight struct {
+	// Seq is the sequence of the beat that told the move.
+	Seq uint64
+	// Member is who joined.
+	Member MemberID
+	// Round is the fight's round when the member joined.
+	Round int
+	// FirstRound is the round of the member's first turn: Round, or the
+	// round after when its slot had already passed.
+	FirstRound int
+}
+
 // SettlementOutput is what a verb settled, as typed facts.
 type SettlementOutput struct {
 	// FightsEnded is every fight that ended at or after FromSeq, in order.
@@ -53,10 +83,18 @@ type SettlementOutput struct {
 	// Falls is every fall at or after FromSeq, in order. A member who fell,
 	// recovered and fell again inside the bound falls twice.
 	Falls []MemberFell
+	// LeftFights is every member who left a fight that went on, at or after
+	// FromSeq, in order. A member who left, joined and left again inside the
+	// bound is listed twice.
+	LeftFights []MemberLeftFight
+	// JoinedFights is every member who joined a fight already running, at or
+	// after FromSeq, in order.
+	JoinedFights []MemberJoinedFight
 }
 
-// Settlement reports what a verb settled — the fights that ended and the
-// members that fell — as typed facts read from this encounter's own record
+// Settlement reports what a verb settled — the fights that ended, the
+// members that fell, and the members who left or joined a fight that went on
+// (rpg-project#2074) — as typed facts read from this encounter's own record
 // (rpg-project#539, "What a verb settles").
 //
 // ACROSS EVERY AUDIENCE. A settlement is a fact about the world, not about
@@ -68,7 +106,7 @@ type SettlementOutput struct {
 // Errors: ErrNilInput; ErrTrimmed when a non-zero FromSeq names a sequence
 // already trimmed from the retained record (a short answer would be
 // indistinguishable from a complete one); ErrInvalidData for a fight or fall
-// beat that does not say what it must. A fall whose member has since exited
+// beat, or a transferred beat, that does not say what it must. A fall whose member has since exited
 // is still a fall.
 func (e *Encounter) Settlement(in *SettlementInput) (*SettlementOutput, error) {
 	if in == nil {
@@ -130,6 +168,29 @@ func (e *Encounter) Settlement(in *SettlementInput) (*SettlementOutput, error) {
 				}
 			}
 			out.Falls = append(out.Falls, MemberFell{Seq: entry.Seq, Member: beat.Member, Kind: beat.Kind})
+		case BeatTransferred:
+			var beat struct {
+				Member     MemberID  `json:"member"`
+				To         ClockKind `json:"to"`
+				Round      int       `json:"round"`
+				FirstRound int       `json:"first_round"`
+			}
+			if err := json.Unmarshal(entry.Payload, &beat); err != nil {
+				return nil, fmt.Errorf("settlement: transfer at %d: %w: %v", entry.Seq, ErrInvalidData, err)
+			}
+			if beat.Member == "" {
+				return nil, fmt.Errorf("settlement: transfer at %d: %w: %w", entry.Seq, ErrInvalidData, ErrNoMember)
+			}
+			switch beat.To {
+			case ClockWorld:
+				out.LeftFights = append(out.LeftFights, MemberLeftFight{Seq: entry.Seq, Member: beat.Member})
+			case ClockTurn:
+				out.JoinedFights = append(out.JoinedFights, MemberJoinedFight{
+					Seq: entry.Seq, Member: beat.Member, Round: beat.Round, FirstRound: beat.FirstRound,
+				})
+			default:
+				return nil, fmt.Errorf("settlement: transfer at %d: to %q: %w", entry.Seq, beat.To, ErrInvalidData)
+			}
 		}
 	}
 	return out, nil

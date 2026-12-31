@@ -206,7 +206,7 @@ func (e *Encounter) AddSightArea(in *SightAreaInput) error {
 	before := e.copySightAreas()
 	after := e.copySightAreas()
 	after[a.ID] = a
-	transitions, err := e.areaChangeTransitions(before, after, "")
+	transitions, err := e.areaChangeTransitions(before, after, areaEnding{})
 	if err != nil {
 		return err
 	}
@@ -225,8 +225,15 @@ type RemoveSightAreaInput struct {
 	// Reason is the word every member the ended area held is told it ended
 	// for: the ending's reason ("expired", "rested", "departed",
 	// "concentration_broken"), as the statuses it ended were told. Empty is
-	// told "area ended".
+	// told "area ended", in this module's own words for an area that went
+	// away for no stated reason ([areaWentAway]).
 	Reason string
+	// Description is Reason in the rules' words, a clause that reads after
+	// "<Told> ended: " ("its time ran out"), carried as given onto every
+	// ended membership beat and never read here (C1): the cause is the
+	// remover's, so the words are too. Optional while hosts adopt it;
+	// refused without a Reason, since words stand beside an id.
+	Description string
 }
 
 // RemoveSightArea ends every runtime area the source opened and tells its
@@ -236,12 +243,15 @@ type RemoveSightAreaInput struct {
 // after it records the outcome that ended it. removed is false when the
 // source opened no area, which is an answer rather than an error.
 //
-// Errors: [ErrNilInput]; any error reading the roster's placement or the
-// sight answer the audience is told by, with the area set and the story
-// untouched.
+// Errors: [ErrNilInput]; [ErrInvalidData] for a Description with no
+// Reason; any error reading the roster's placement or the sight answer the
+// audience is told by, with the area set and the story untouched.
 func (e *Encounter) RemoveSightArea(in *RemoveSightAreaInput) (removed bool, err error) {
 	if in == nil {
 		return false, fmt.Errorf("remove sight area: %w", ErrNilInput)
+	}
+	if in.Description != "" && in.Reason == "" {
+		return false, fmt.Errorf("remove sight area: description with no reason: %w", ErrInvalidData)
 	}
 	kind, ok := in.SourceKind.normal()
 	if !ok {
@@ -258,7 +268,7 @@ func (e *Encounter) RemoveSightArea(in *RemoveSightAreaInput) (removed bool, err
 	if !removed {
 		return false, nil
 	}
-	transitions, err := e.areaChangeTransitions(before, after, in.Reason)
+	transitions, err := e.areaChangeTransitions(before, after, areaEnding{reason: in.Reason, words: in.Description})
 	if err != nil {
 		return false, err
 	}

@@ -44,12 +44,14 @@ const ExhaustionMaxLevel = 6
 // The levels it applies, each including those before it:
 //
 //   - 1: disadvantage on ability checks.
+//   - 2: speed halved ([Scale] on [Speed]; [SpeedOf] halves after every
+//     addition).
 //   - 3: disadvantage on attack rolls and saving throws.
-//   - 5: the holder cannot move ([CanMove]).
+//   - 5: speed 0 (a [Scale] of 0 on [Speed], so no addition outlasts it
+//     and a Dash banks nothing), and the holder cannot move ([CanMove]).
 //
-// Not applied, because the vocabulary has no word for them yet: level 2's
-// speed halved (nothing answers [Speed] and a turn seeds base speed;
-// rpg-toolkit#3175), level 4's hit point maximum halved ([MaxHitPoints]
+// Not applied, because the vocabulary has no word for them yet: level 4's
+// hit point maximum halved ([MaxHitPoints]
 // takes only Bonus amounts; rpg-toolkit#3176), and level 6's death (no kind
 // kills its holder; rpg-toolkit#3177). Nor is level 1 applied to
 // initiative, which is a Dexterity check in 2014: the engine does not ask
@@ -64,8 +66,8 @@ const ExhaustionMaxLevel = 6
 var rulebookExhaustion = Status{
 	Name:  "exhaustion",
 	Title: "Exhaustion",
-	Detail: "Disadvantage on ability checks. From the third level, disadvantage on attack rolls and saving throws. " +
-		"From the fifth, you cannot move. A long rest removes one level.",
+	Detail: "Disadvantage on ability checks. From the second level, your speed is halved. From the third level, disadvantage on attack rolls and saving throws. " +
+		"From the fifth, your speed is 0 and you cannot move. A long rest removes one level.",
 	Again:         effects.Deepen,
 	Deepens:       effects.Deepening{Resource: ExhaustionLevel, By: pools.Amount{N: 1}},
 	Resources:     pools.Pool{ExhaustionLevel: {Max: ExhaustionMaxLevel, Have: 1}},
@@ -78,6 +80,16 @@ var rulebookExhaustion = Status{
 	},
 	Effects: []Effect{
 		{Name: "weary", On: []effects.Subject{Check}, Do: []Do{Mode{Toward: ModeDisadvantage}}},
+		{
+			Name: "slowed", On: []effects.Subject{Speed},
+			When: []effects.When{{ExhaustionLevel: {"2+"}}},
+			Do:   []Do{Scale{Num: 1, Den: 2}},
+		},
+		{
+			Name: "stopped", On: []effects.Subject{Speed},
+			When: []effects.When{{ExhaustionLevel: {"5+"}}},
+			Do:   []Do{Scale{Num: 0, Den: 1}},
+		},
 		{
 			Name: "worn down", On: []effects.Subject{Attack, Save},
 			When: []effects.When{{ExhaustionLevel: {"3+"}}},

@@ -10,6 +10,13 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -18,8 +25,12 @@ import (
 //
 //	drained  lowers its holder's hit point maximum by 5 until its holder
 //	         finishes a long rest: a wight's Life Drain's shape
+//	winded   lowers its holder's hit point maximum by 5 until its holder
+//	         takes a short rest: the short rest's twin (rpg-project#2064)
 const restOrderSite = `{
   "drained": {"again": "replace", "ends": [{"on": ["long_rest_finished"], "why": "rested"}],
+    "effects": [{"on": ["max_hit_points"], "do": [{"kind": "bonus", "amount": 5, "subtract": true}]}]},
+  "winded": {"again": "replace", "ends": [{"on": ["short_rest"], "why": "rested"}],
     "effects": [{"on": ["max_hit_points"], "do": [{"kind": "bonus", "amount": 5, "subtract": true}]}]}
 }`
 
@@ -63,6 +74,37 @@ func (s *LongRestOrderTestSuite) TestAMaximumLoweredUntilTheRestIsWholeBeforeHit
 	s.Empty(out.Character.Statuses, "the rest ends drained")
 	s.Equal(out.Character.MaxHitPoints, out.Character.HitPoints, "hit points fill to the whole maximum")
 	s.Equal(14, out.Character.HitPoints)
+}
+
+// Door: ShortRest. The short rest's twin of the long rest's order (one
+// order for both rests, rpg-project#2064): a level-1 wizard (CON 14, +2;
+// maximum 8) at 1 hit point, winded (maximum lowered to 3 until a short
+// rest), spends her one hit die and it rolls 3. The rest ends winded
+// first, so the 3 + 2 she regains fills toward her whole 8: 6. Recovered
+// first, against the lowered 3, she would stop at 3.
+func (s *LongRestOrderTestSuite) TestAMaximumLoweredUntilTheShortRestIsWholeBeforeHitDiceHeal() {
+	wizard := &character.Data{
+		ID: heroID, PlayerID: "rest-player", Name: "Winded Wizard",
+		Level: 1, ProficiencyBonus: 2, RaceID: races.Human, ClassID: classes.Wizard,
+		Levels: syntheticLevels(classes.Wizard, 1, 6, 4),
+		AbilityScores: shared.AbilityScores{
+			abilities.STR: 8, abilities.DEX: 14, abilities.CON: 14,
+			abilities.INT: 16, abilities.WIS: 12, abilities.CHA: 10,
+		},
+		HitPoints: 1, MaxHitPoints: 8,
+		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
+			resources.HitDice: {Current: 1, Maximum: 1},
+		},
+		Statuses: []status.Data{{ID: "winded", Link: "w-1"}},
+	}
+	out, err := ShortRest(s.ctx, &ShortRestInput{
+		Character: wizard, Game: s.scenes.game, HitDice: 1, Roller: &sequenceRoller{pair: []int{3}},
+	})
+	s.Require().NoError(err)
+
+	s.Empty(out.Character.Statuses, "the rest ends winded")
+	s.Equal(8, out.Character.MaxHitPoints)
+	s.Equal(6, out.Character.HitPoints, "1 + 3 + 2, toward the whole maximum, not stopped at the lowered 3")
 }
 
 // frenzying is a barbarian's Frenzy as held: raging and frenzied under one

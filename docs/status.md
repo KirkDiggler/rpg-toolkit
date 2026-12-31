@@ -46,8 +46,9 @@ pool, rpg-project#1987, #2027). A feature may describe options
 Step of the Wind is used from its two options, Dash (a price that banks
 her speed in movement, rpg-project#1985) and Disengage. Two parts of the
 2014 rule are left out: the doubled jump distance (there is no jump), and
-Dash banks her base speed, not her speed after modifiers (Unarmored
-Movement is not built, so a monk 2 banks 30 feet where the rule gives 40).
+Dash banks her base speed, not her speed after modifiers. Unarmored
+Movement is a status whose speed `SheetRead.Speed` reads as 40 at monk 2,
+but Dash and the turn bank `GetSpeed`, the race's 30 (rpg-project#2072).
 Handoff to rpg-project#1986: resolution checks only the turn slots a
 payment gives, not the movement it banks, so a payment with the movement
 removed would spend ki, bank nothing, and still report "30 feet of
@@ -82,6 +83,14 @@ for why it ended (`Description`, allowed, not yet required). All are opaque
 to encounter and ride only their own beat (rpg-project#2057 and #2059,
 encounter half). Nothing sends them yet: resolution words endings and session
 copies the fields, each its own PR.
+An area membership that ends is told with words (rpg-project#2071, encounter
+half). Walking out of an area ("its holder walked out of it") and an area
+removed for no stated reason ("its area went away") are encounter's own
+facts, worded by it. An area removed for a reason carries the remover's
+words (`RemoveSightAreaInput.Description`), and words with no reason are
+refused. A concentration break may carry words too
+(`ConcentrationBreak.Description`). All are allowed, not yet required: the
+resolution and session halves send them next.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. It pins rulebooks/dnd5e v0.337.4 with resolution
@@ -129,7 +138,20 @@ Hand (rpg-project#2056): a monk is asked for a Monastic Tradition at 3 and holds
 mark, words with no effect, because what it does rides the hits of Flurry of
 Blows, whose strikes cannot be made yet (rpg-project#2060). A ki save DC
 number and a "cannot take reactions" answer are missing too. Monk 3 also gives
-Deflect Missiles from the class row, words only until toolkit#1992. A status
+Deflect Missiles from the class row, words only until toolkit#1992. The
+Assassin has rows too (rpg-project#2065): a rogue is asked for a Roguish
+Archetype at 3, the Thief and the Arcane Trickster held back. The Assassin's
+row grants the disguise kit and the poisoner's kit, which Advance applies
+like any row's proficiencies (rpg-project#2068), and gives `assassinate`, a
+mark (`TestARogueTakesLevelThreeAsAnAssassin`). A kit already held is held
+once and the level is not refused: a Charlatan Assassin, whose background
+gave the disguise kit, gains only the poisoner's kit, and 2014's "choose
+another tool" is not offered (rpg-project#2077,
+`TestACharlatanAssassinHoldsTheDisguiseKitOnce`). Assassinate waits on a
+"has not taken a turn in this fight" fact (rpg-project#2069) and surprise
+kept through a creature's first turn (rpg-project#2066), with the critical
+itself a crit range from 2 under that condition (`crit_range` crits a hit
+whose face reaches it; only a natural 20 always hits). A status
 or feature that plays nothing says so in its words: "Not yet implemented." and
 then what it will do (Open Hand Technique, Flurry of Blows, Deflect Missiles,
 Blessing of the Trickster). `TestEveryMarkSaysWhetherItPlays` holds every
@@ -139,18 +161,24 @@ one list (`features.NotInPlay`) and REFUSES ITS PRESS in player words ("Flurry
 of Blows is not yet implemented, so using it spends nothing"), spending no ki,
 slot or reaction; its menu row says it cannot be used. The commit that makes a
 feature work takes it off the list, and its words, press and row flip
-together. Subclasses with no rows are not offered, so a level whose
-subclasses all lack them — rogue 3, wizard 2 — is refused.
+together. Subclasses with no rows are not offered; a level whose
+subclasses all lack them (druid 2, wizard 2) is taken without one and the
+sheet says the choice is not available yet; bard 3 would be too, but is
+refused first for its 2nd-level spell (this build has none).
 
 **Flurry of Blows (rpg-project#2060), the rulebook half.** Behind the list, the
 press is 1 ki and the bonus action and banks two flurry strikes for the turn
 (the turn's end empties the bank). It is refused before the Attack action this
 turn ("Flurry of Blows comes right after you take the Attack action this
-turn"), read from the Martial Arts bonus attack `CostOfAttack` banks. That
-falls short of 2014 for a monk who attacks with a weapon that is not a monk
-weapon, or in armour or with a shield: no Martial Arts bonus attack is banked,
-so the flurry is refused though the rule allows it; the Attack action
-recording itself (the bank side as data) closes it. The strikes are the
+turn"), read from the Attack action's own record: `CostOfAttack` banks one
+`capacity.AttackActionTaken` with every Attack action, nothing spends it, the
+turn's end empties it, and a price's words do not say it (`capacity.IsRecord`).
+A monk with darts, in armour or with a shield, who banks no Martial Arts bonus
+attack, may flurry. A third strike is refused "no flurry strike left": every
+capacity shortfall at the gate is said from the capacity's own nouns. With
+Flurry taken off the list for the test only (`internal/notinplay`), a monk's
+whole turn plays at levels 2 and 3 (`TestAMonksWholeFlurryTurn`), so the flip
+is proven before it is made. The strikes are the
 capacity table's flurry strike entry: one flurry strike and no slot
 (`CostOfFlurryStrike`), the unarmed strike (`AssembleFlurryStrike`), so the
 Martial Arts die applies as to any unarmed strike. Flurry stays on the list
@@ -1297,8 +1325,8 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   The table owns spending only: a capacity a status or a press banks is one
   entry, but one the Attack action banks also needs its branch in
   `CostOfAttack`. Which capacity an attack spends is read from its price
-  (`Definition.SpentCapacity`, the one action-banked key of `Cost.Capacity`),
-  not a field beside it; `status.FacetSpends` is that fact's vocabulary (each
+  (`Definition.SpentCapacity`, the one action-banked key of `Cost.Capacity`;
+  none is none, and two is an error, never none), not a field beside it; `status.FacetSpends` is that fact's vocabulary (each
   action-banked capacity, or `none`), which resolution sets and a when reads.
   A monk with two light weapons is not offered the two-weapon attack:
   `CostOfAttack` picks Martial Arts (rpg-project#2063). A capacity with a choice inside it (Polearm Master's other
@@ -1306,15 +1334,16 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   names the capacities one `if` at a time until its next pin. The legacy v1alpha1
   `ActionEconomy` proto has no field for the new capacity (#2012 G2).
 
-- **Exhaustion applies levels 1, 3 and 5 only** (`status/rulebook_exhaustion.go`,
+- **Exhaustion applies levels 1, 2, 3 and 5** (`status/rulebook_exhaustion.go`,
   the 2014 rule). One status carries its level (1–6) in its own pool, with
   `Again: deepen`: a second giving through the leaf (`Held.Take`) raises the
   held level by one up to 6, and `RefusesGiving` does not refuse it. Finishing a
   long rest (`long_rest_finished`) takes one off and ends it at level 1. Level 1 gives disadvantage on ability
-  checks, level 3 disadvantage on attack rolls and saving throws, and level 5
-  "cannot move". Not applied, because nothing in the vocabulary can say them
-  yet: level 2's speed halved (no status answers `Speed`, and a turn seeds base
-  speed; #3175), level 4's hit point maximum halved (`MaxHitPoints` takes only
+  checks, level 2 speed halved, level 3 disadvantage on attack rolls and saving
+  throws, and level 5 speed 0 and "cannot move". The speed is a `scale` answer
+  that `SheetRead.Speed` reads; a turn still seeds the base speed
+  (rpg-project#2072). Not applied, because nothing in the vocabulary can say
+  them yet: level 4's hit point maximum halved (`MaxHitPoints` takes only
   `Bonus` amounts; #3176), level 6's death (no kind kills its holder; #3177),
   and level 1 on initiative (the engine does not ask initiative as a check;
   #3189). Each link's share of a deepened count is not kept: ending the first

@@ -218,8 +218,8 @@ func (s *AttackCapacityRowsSuite) TestAFlurryStrikeIsTheUnarmedStrike() {
 	s.Equal(want, definition)
 	s.Equal(cost, definition.Cost)
 	s.NoError(definition.Validate())
-	spent, ok := definition.SpentCapacity()
-	s.True(ok)
+	spent, err := definition.SpentCapacity()
+	s.NoError(err)
 	s.Equal(combat.CapacityFlurryStrike, spent)
 }
 
@@ -245,8 +245,8 @@ func (s *AttackCapacityRowsSuite) TestEveryRowSaysWhichCapacityItSpends() {
 	rows := append(s.rows(dual), s.rows(monk)...)
 	s.Require().Len(rows, 4)
 	for _, row := range rows {
-		spent, ok := row.Definition.SpentCapacity()
-		s.True(ok, row.Capacity)
+		spent, err := row.Definition.SpentCapacity()
+		s.NoError(err, row.Capacity)
 		s.Equal(row.Capacity, spent)
 	}
 }

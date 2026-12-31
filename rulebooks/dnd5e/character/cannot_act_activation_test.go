@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/internal/notinplay"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -80,15 +81,20 @@ func TestCannotActRefusesSheetActivation(t *testing.T) {
 		ref     *core.Ref
 		slot    coreCombat.ActionType
 		feature bool
+		unlist  bool
 	}{
 		{name: "Dodge", ref: refs.CombatAbilities.Dodge(), slot: coreCombat.ActionStandard},
 		{name: "bonus Dash", ref: refs.CombatAbilities.Dash(), slot: coreCombat.ActionBonus},
 		{name: "Patient Defense", ref: refs.Features.PatientDefense(), slot: coreCombat.ActionBonus, feature: true},
-		// No reaction feature is in play: Deflect Missiles refuses its press
-		// until toolkit#1992 (features.NotInPlay), so it cannot be the control
-		// here. It returns to this table when it leaves that list.
+		// Deflect Missiles is not in play (toolkit#1992) and refuses its
+		// press; the row takes it off the list for the test only, so a
+		// reaction is still pinned refused while the holder cannot act.
+		{name: "Deflect Missiles", ref: refs.Features.DeflectMissiles(), slot: coreCombat.ActionReaction, feature: true, unlist: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			if tc.unlist {
+				t.Cleanup(notinplay.Unlist(tc.ref.ID))
+			}
 			var feature *core.Ref
 			if tc.feature {
 				feature = tc.ref
