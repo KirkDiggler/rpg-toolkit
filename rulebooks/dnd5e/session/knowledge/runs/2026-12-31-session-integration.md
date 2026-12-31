@@ -46,6 +46,11 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
   - A departure's `Given` and `Refused` are told as a rest's, just before the encounter takes the leaver off the board. A refused step is shown by `RefusedStep.Name`, and a refusal naming nothing is refused.
   - Proven on a Berserker levelled 2 to 3 through LevelUp: Frenzy's row (bonus, self, rage charges), its press told as Frenzied and Raging, no bonus row on the frenzy turn and one after, its use spending the bonus action and the bank, both rows for a two-weapon fighter, and the exhaustion told at a turn's end, at a blow that drops her, at the fight's end, and at a first rest at Launch and at Join, and as she leaves the run.
 
+- **The words pair**, together: rulebooks/dnd5e v0.339.4 with resolution v0.117.20, and encounter v0.349.6 (`1b6d1363a`). Not past v0.339.4: v0.339.5 carries `scale`, which resolution does not place yet. Red, rewritten to the new truth: Battle Master reads "not available yet"; a wizard takes level 2 with no Arcane Tradition, and NextLevel carries the rulebook's `NotAvailable` (next_level.go dropped it); a feature's prose is carried as written (no prose is no information, pinned internally). The monk level-3 fixture did not go red.
+- **rpg-project#2074** (`c0c364040`): who left a fight is read off the commit's one Settlement (`LeftFights`, `JoinedFights`), each member by its last move by seq; the clock snapshot is deleted. Out and back in within one verb keeps the economy (internal: no door does it today).
+- **rpg-project#2061 item 1** (`c357d62f3`): Afford keeps resolution's whole `WieldedAttack`; the row's information states "Attack bonus" (`AttackBonus()`) and, when a status adds to the blow, "Damage bonus" (`DamageBonus()`). A status's dice are listed beside the total by its title ("+5 plus 1d4 (Blessed)"), never counted. The effect rows already carried each status's own amount from InformAttack. A refused row is left as is.
+- **rpg-project#2071, session half** (`aae106ffa`): a place's ending carries `PlaceEnded.Description` into `RemoveSightAreaInput.Description` on both roads (landAreas; closePlaceAreas for a rest, a departure, a check). The concentration-ended act carries a break's words, on its own beat and a rest's. A status-ended row's words pass through as resolution wrote them (pinned on Warded).
+
 ## Decided
 
 - **The occurrence comes from the act**, as a cast's application does. It never comes from the record's sequence, which R30 keeps off the wire. A window's answer adds its window, because it reopens the act.
@@ -59,6 +64,9 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
 - **A departure's givings are told before the leave.** After it, the leaver is no member to tell, so the exhaustion is told just ahead of the leave that carries the frenzy's ending.
 - **A refused step with no name is refused**, as a giving with no name is: its id is never shown.
 - **Hide's row waits for batch 3.** At dnd5e v0.337.20 no content carries a CheckGate (Cunning Action leaves Hide out; the goblin has no Hide), so nothing presses a gated Hide; the base Hide needs rpg-project#2033 and rpg-toolkit#3224. rpg-project#2034's DC 0 stays until then.
+
+- **Which beat speaks for a break** (rpg-project#2071): the concentration-ended beat speaks for the hold; each status the break took off is its own removal row, worded by its own ending. The caster's concentrating row is never among them (resolution's `removedUnder`), so one ending is told once. Resolution does not word a break yet, so the act's words are empty until it does.
+- **A contest removal's Description is not copied.** `ImposedEffect.Description` is "<name> ends", a sentence of its own, not the clause read after "<Title> ended: ". No door sets a contest removal.
 
 ## Found
 
@@ -89,6 +97,7 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
 - The count on a told deepening (G5): encounter's result carries no level.
 - `CheckOutput.Given`: no status gives on a check roll today, and it must be carried through the stage: batch 3, with Hide's row.
 - The long rest's order (rpg-project#2048): a frenzied rest leaves 1 where the rules give 0.
+- **An authored place's ending words**: encounter's `ClosePlaceInput` takes no Description, so an authored place's area is told by its reason alone.
 
 ## Mutants
 
@@ -109,7 +118,11 @@ Killed:
 - the capacity loop: no rows, the first row only;
 - the departure clearing: no call, the clock read inverted, the snapshot inverted, no snapshot at open;
 - the door tellings, black-box: Rest's `told.tell` deleted, `tellRefused` nil, `restTold` skipping refusals, a departure's, Launch's, a first admission's and Rest's refusals dropped, Rest's givings dropped;
-- the checked fold, black-box: never absorbed, verdicts dropped, the check dropped, passed lost, a verdict's DC lost.
+- the checked fold, black-box: never absorbed, verdicts dropped, the check dropped, passed lost, a verdict's DC lost;
+- the settlement clearing: any leave clears, no call, joins ignored, not the last by seq;
+- the row's bonus: not carried, attack dice not listed, dice from either roll, damage row always, damage total lost, sign inverted;
+- the ending words: endedPlaces, placeEnding and the removal dropping words, the concentration act dropping words, tellEnded dropping a row's words;
+- the level words: NotAvailable not carried.
 
 Survived, and named:
 - **The seat ignored in `levelGame`.** World words make only a flat `max_hit_points` amount (`changes: [{max_hit_points: N}]` compiles to `Bonus{Amount: N}`; no `amount_from`), and a flat raise reads the same before and after a level in either game. Only a level-scaled raise (draconic resilience's `sorcerer_level`) could tell them apart, and that is the rulebook's, in every game. It dies the day world words learn a level-scaled amount.
@@ -120,7 +133,6 @@ Survived, and named:
 - **The short rest's givings.** A frenzied sheet entering a run is first-admission rested, so no short rest reaches a held frenzy through the doors.
 - **The Max filter on a told giving.** No test reaches exhaustion 6.
 - **A leaver marked changed by a giving alone.** frenzied's own ending already marks her changed.
-- **The re-snapshot after a pace commit** (`fightingAtCommit`). No test walks a member into and out of a fight inside one verb.
 
 ## Mistaken
 
