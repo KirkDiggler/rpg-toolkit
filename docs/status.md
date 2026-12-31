@@ -84,6 +84,12 @@ to encounter and ride only their own beat (rpg-project#2057 and #2059,
 encounter half). Resolution words every ending (rpg-project#2059, resolution
 half); nothing sends `Origin` or `Deepened` yet, and session copies the
 fields, each its own PR.
+The rulebook has `surprised` (cannot move or act until its holder's first
+turn ends; ends at that turn end and at the fight's end) and `yet_to_act`
+(ends at its holder's first turn start and at the fight's end), and the attack
+facets `target_surprised` and `target_yet_to_act` (rpg-project#2066, #2069,
+rulebook half). Nothing gives them or sets the facets yet; resolution gives
+them at a fight's start.
 An area membership that ends is told with words (rpg-project#2071, encounter
 half). Walking out of an area ("its holder walked out of it") and an area
 removed for no stated reason ("its area went away") are encounter's own
