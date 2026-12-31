@@ -176,8 +176,8 @@ Each outcome that has its own list carries the rest instead:
   outputs (a departure's: the exhaustion frenzied gives as the leaver's
   rage ends), and each its sheets' refusals on `Refused`.
 
-Death saves and a check are not covered yet: each becomes its own
-line when a use case lands.
+Death saves are not covered yet: they become their own line when a use
+case lands. A check tells its givings on `CheckOutput.Given` (below).
 
 **Every telling of a giving carries its own cause.** `ImposedEffect.From` and
 `ActivationEffect.From` are typed (`status.Origin`):
@@ -206,14 +206,20 @@ cause.
 **The law, and what it holds today.** A test-only witness
 (`told_once_law_test.go`, set by the package's `TestMain` through the nil
 hook `tellingWitness` at the returns of `resolveOn`, `longRestOn` and
-`restAnHour`) holds every call in the suite to the law:
+`restAnHour`, and the nil hook `checkWitness` at the returns of the check
+door and its resume) holds every call in the suite to the law:
 - every giving the courier recorded is told exactly once in what the call
   returns, and a telling of a giving the call does not owe is caught;
 - a paused call is told at most once, because a door's telling froze with
   the outcome and the resumed call tells it. What it leaves untold is owed
   under its frozen bytes; `Resume` shows the witness which pause a machine
   takes up (the nil hook `resumeWitness`), and the resumed call owes what it
-  made plus what its pause left, exactly once.
+  made plus what its pause left, exactly once. A resumed check owes what
+  the pause it took up left, by those bytes.
+
+The check door tells what a held status's step gave during the check
+(`CheckOutput.Given`, as a boundary's `Given`): told by the call that gave
+it, a pause included, because the frozen courier carries no givings.
 
 Not counted:
 - a cast's keepers, which are told as its concentration;
@@ -480,13 +486,19 @@ a free description still runs with none (`TestAFreeDescriptionRunsWithNoCost`).
 Every session door that runs a described machine sends the description's cost,
 and this is what holds a host to it.
 
-An effect is paid by the one who uses it, as a gift and a cast are
-(`Input.validateEffectPayer`, `TestADescribedAbilityPaidByAnotherIsRefused`).
+A machine built for one user from a description (a cast, a gift, an effect,
+and so a thing's activation and a reaction's effect) is paid by that user. One
+check holds them all (`Input.validateDescribedPayer`, over the machines that
+answer `describedUser`), in preflight, as `ErrBadAction`
+(`TestTheOneWhoUsesADescriptionPaysForIt`,
+`TestADescribedAbilityPaidByAnotherIsRefused`).
 
 A scene that runs a priced description to test something else pays its price
 through one fixture, `paidHonestly` (`honest_cost_test.go`): its actor pays the
-description's own price, and its sheet is made able to pay and no more. A scene
-that tests the payment builds its cost by hand.
+description's own price. The fixture writes nothing into a sheet: what a scene
+pays with (the slot, the turn) is its casting fixture's (`caster`), so a scene
+missing it is refused with `ErrCannotPay`. A scene that tests the payment
+builds its cost by hand.
 
 Not built, named: a price that varies by choice (a cast at a higher slot, a
 smite's slot level) needs the reference to take the choice. No price varies
@@ -522,8 +534,9 @@ watchers are every other participant not on the user's side
 does not; rpg-project#2051) that sees the user (`LiveWorld.SeesWithin`), read
 from the world the call is lent. One resolver (`watchersOf`) turns the word
 into ids. Who watches is a rule, so it lives here; the encounter answers
-stance and sight and nothing more. A pair whose side or sight cannot be told
-refuses the use before the charge (`ErrBadAction`). Watchers are worked out
+stance and sight and nothing more. A pair whose side or sight the world
+cannot tell refuses the use before the charge, as the world's (`ErrBadWorld`:
+the definition is fine), so an unknown sight is never read as unseen. Watchers are worked out
 in preflight, in the cast's sorted order.
 
 **The arm and the word are switched on, never guessed.** Preflight reads

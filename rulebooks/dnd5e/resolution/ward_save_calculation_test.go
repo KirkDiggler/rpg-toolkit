@@ -18,7 +18,7 @@ func (s *StrikeCourierTestSuite) TestAStoppedSwingsWardSaveCarriesItsCalculation
 	in := s.strike()
 	in.Chooser = answersOnly{audience: heroID}
 	s.roll(2, 1)
-	o, out := s.strikeAt(in, s.member(heroID, status.Data{ID: "resistance"}), s.member(allyID, ward), s.member(courierClericID))
+	o, out := s.strikeAt(in, s.member(heroID, status.Data{ID: "resistance"}), s.member(allyID, ward), caster(s.member(courierClericID)))
 	s.Empty(s.roller.faces)
 	s.Require().NotNil(o.Warded)
 	save := o.Warded.Save
@@ -41,7 +41,7 @@ func (s *CastStatusTestSuite) TestAStoppedCastsWardSaveCarriesItsCalculation() {
 	s.scenes.game = s.scenes.gameOf(wardingSite())
 	party := s.party(nil)
 	party[0] = s.scenes.member(heroID, status.Data{ID: "warding"})
-	party[2] = s.scenes.member(courierClericID, status.Data{ID: "marker"}, status.Data{ID: "resistance"})
+	party[2] = caster(s.scenes.member(courierClericID, status.Data{ID: "marker"}, status.Data{ID: "resistance"}))
 	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.TollTheDead, SpellSaveDC: castStatusDC, SpellAttackBonus: 5})
 	s.Require().NotNil(d)
 	machine, err := NewAction(&ActionInput{

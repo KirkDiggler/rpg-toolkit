@@ -62,20 +62,30 @@ func (in *Input) validateDescribedPrice() error {
 	return nil
 }
 
-// validateEffectPayer refuses an effect's cost named to anyone but the one
-// who uses it, as a gift ([Input.validateOnlyItsPrice]) and a cast
-// ([payForMachine]) refuse theirs: another's sheet paying would leave the
-// user's untouched while the user acts. A nil cost names no payer and is
-// held, or not, by [Input.validateDescribedPrice]. The refusal is
-// [ErrBadAction] and comes before anything loads or is paid.
-func (in *Input) validateEffectPayer() error {
-	m, ok := in.Machine.(*effectMachine)
+// describedUser is a machine built for one user from a description (a
+// cast, a gift, an effect, and so a thing's activation and a reaction's
+// effect): who uses it is who pays for it.
+type describedUser interface {
+	// describedUser is the description's ref and the member who uses it.
+	describedUser() (ref, user string)
+}
+
+// validateDescribedPayer is the one check that a machine built for one
+// user from a description ([describedUser]) is paid by that user: another's
+// sheet paying would leave the user's untouched while the user acts. A nil
+// cost names no payer and is held, or not, by the machine's own price rule
+// ([Input.validateDescribedPrice], [Input.validateOnlyItsPrice]). The
+// refusal is [ErrBadAction], naming both, and comes before anything loads
+// or is paid.
+func (in *Input) validateDescribedPayer() error {
+	m, ok := in.Machine.(describedUser)
 	if !ok || in.Cost == nil {
 		return nil
 	}
-	if in.Cost.PayerID != m.actorID {
+	ref, user := m.describedUser()
+	if in.Cost.PayerID != user {
 		return fmt.Errorf("%w: %s is paid by the one who uses it: %q uses it, %q was named to pay",
-			ErrBadAction, m.definition.Ref.String(), m.actorID, in.Cost.PayerID)
+			ErrBadAction, ref, user, in.Cost.PayerID)
 	}
 	return nil
 }
