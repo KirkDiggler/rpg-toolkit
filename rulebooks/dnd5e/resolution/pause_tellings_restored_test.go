@@ -41,14 +41,14 @@ func TestAPausedStrikeTellsWhatAnUnpausedOneTells(t *testing.T) {
 	strike := func() Machine {
 		return NewStrike(&StrikeInput{AttackerID: wolfID, TargetID: heroID, Definition: claw("1d6"), Roller: roll()})
 	}
-	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 2}, With: map[string]any{"uses": 2, "save_dc": 13}}
+	wrath := status.Data{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13}}
 
 	unpaused, err := wolfStrikesHero(t, concentratingHero(), strike())
 	require.NoError(t, err)
 	require.Nil(t, unpaused.Posed)
 	require.Len(t, unpaused.ConcentrationChecks, 1, "precondition: the hero made a check")
 
-	paused, err := wolfStrikesHero(t, concentratingHero(wrath), strike())
+	paused, err := wolfStrikesHero(t, withPool(concentratingHero(wrath), stormUses, 2), strike())
 	require.NoError(t, err)
 	require.NotNil(t, paused.Posed)
 
@@ -65,7 +65,7 @@ func TestAPausedStrikeTellsWhatAnUnpausedOneTells(t *testing.T) {
 		}
 	}
 	if after == nil {
-		after = concentratingHero(wrath)
+		after = withPool(concentratingHero(wrath), stormUses, 2)
 	}
 	resumed, err := wolfStrikesHero(t, after, machine)
 	require.NoError(t, err)
@@ -90,7 +90,7 @@ func TestAPausedSequenceTellsWhatAnUnpausedOneTells(t *testing.T) {
 		require.NoError(t, err)
 		return machine
 	}
-	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}}
+	wrath := status.Data{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13}}
 
 	// Two claws, two made checks.
 	unpaused, err := wolfStrikesHero(t, concentratingHero(), multiattack(&sequenceRoller{singles: []int{15, 15, 15, 15}, pair: []int{6, 6}}))
@@ -98,7 +98,7 @@ func TestAPausedSequenceTellsWhatAnUnpausedOneTells(t *testing.T) {
 	whole := unpaused.Outcome.(SequenceOutcome)
 	require.Len(t, whole.Steps, 2)
 
-	paused, err := wolfStrikesHero(t, concentratingHero(wrath), multiattack(&sequenceRoller{singles: []int{15, 15}, pair: []int{6}}))
+	paused, err := wolfStrikesHero(t, withPool(concentratingHero(wrath), stormUses, 1), multiattack(&sequenceRoller{singles: []int{15, 15}, pair: []int{6}}))
 	require.NoError(t, err)
 	require.NotNil(t, paused.Posed)
 	first, _ := paused.Outcome.(SequenceOutcome)
@@ -114,7 +114,7 @@ func TestAPausedSequenceTellsWhatAnUnpausedOneTells(t *testing.T) {
 		}
 	}
 	if after == nil {
-		after = concentratingHero(wrath)
+		after = withPool(concentratingHero(wrath), stormUses, 1)
 	}
 	resumed, err := wolfStrikesHero(t, after, machine)
 	require.NoError(t, err)

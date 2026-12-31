@@ -40,11 +40,9 @@ func (s *PreviewTestSuite) previewProtected(fighterHands *encounter.HeldEquipmen
 	}, hands)
 }
 
-// previewFlareSite is previewSite with flare, a warding flare a sighting can
-// give again by its id alone: on attack_proceeds within 30 feet it offers
-// its holder a choice. (The rulebook's warding_flare is sized by a number
-// its giving filled, which a sighting does not carry yet: the "sighting
-// carries With" ask.)
+// previewFlareSite is previewSite with flare, a warding flare with no
+// sight in its when: on attack_proceeds within 30 feet it offers its
+// holder a choice.
 const previewFlareSite = `{
   "flare": {"title": "Flare", "again": "replace", "effects": [
     {"on": ["attack_proceeds"], "when": [{"within_30ft": ["yes"]}], "do": [{"kind": "offer", "to": "holder", "for": "flare"}]}]}
@@ -55,7 +53,8 @@ const previewFlareSite = `{
 // offer shows its row under the target, and the actor's keen (which reads
 // the mode) depends, as it does beside a protector; seen holding nothing,
 // keen applies. The rulebook's own warding_flare, seen, is one depending row
-// naming why it cannot be given again, and leaves the mode unsettled too.
+// (it asks whether its holder sees the attacker, which the preview does not
+// know), and leaves the mode unsettled too.
 func (s *PreviewTestSuite) TestTheTargetsOfferLeavesTheModeUnsettled() {
 	var site map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal([]byte(previewSite), &site))
@@ -88,7 +87,7 @@ func (s *PreviewTestSuite) TestTheTargetsOfferLeavesTheModeUnsettled() {
 	ruled := seenHolding(previewSeenStatus("warding_flare", ""))
 	warding := s.rowOf(ruled.StatusRowsHeldByTarget[informGoblin1], "warding_flare")
 	s.Equal(generic.Depends, warding.State)
-	s.Contains(warding.Why, "given")
+	s.Equal("Depends on whether you can see it", warding.Why)
 	s.Equal(generic.Depends, s.rowOf(ruled.StatusRowsByTarget[informGoblin1], "keen").State)
 }
 

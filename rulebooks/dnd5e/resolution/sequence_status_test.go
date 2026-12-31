@@ -26,9 +26,9 @@ func twoDaggers() (combatActions.Definition, []combatActions.Definition) {
 // the sequence there; taken, the first swing rolls at the flare's
 // disadvantage, and the second swing follows without asking again.
 func (s *StrikeCourierTestSuite) TestASequencePausedOnAStatusesSwingResumes() {
-	flare := status.Data{ID: "warding_flare", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1}}
+	flare := status.Data{ID: "warding_flare"}
 	cast := func() []Participant {
-		return []Participant{s.member(heroID), s.reacting(allyID, flare), s.member(courierClericID)}
+		return []Participant{s.member(heroID), pooled(s.reacting(allyID, flare), flareUses, 1), s.member(courierClericID)}
 	}
 	seq, components := twoDaggers()
 	machine, err := NewAction(&ActionInput{Definition: seq, AttackerID: heroID, TargetID: allyID,

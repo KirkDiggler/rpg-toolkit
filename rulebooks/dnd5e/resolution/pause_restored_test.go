@@ -23,8 +23,9 @@ import (
 
 // Restored from adddf575 pause_test.go, information_preservation_test.go
 // and attack_roll_reaction_test.go, their fixtures ported to statuses: the
-// storm and the flare are the cleric's statuses with two uses, held by the
-// hero, and a use is read off the status's own pool.
+// storm and the flare are the cleric's statuses, held by the hero, with two
+// uses in the pool of the same name on the hero's sheet, and a use is read
+// off that pool.
 
 // postRollPause is a live post-roll pause: the inspired hero's swing, stopped
 // on its own die.
@@ -36,42 +37,35 @@ func postRollPause(t *testing.T) Pause {
 	return *out.Posed
 }
 
-// wrathHero holds Wrath of the Storm with two uses and one reaction.
+// wrathHero holds Wrath of the Storm, two uses of it on the sheet, and one
+// reaction.
 func wrathHero(t *testing.T) *character.Data {
 	t.Helper()
 	hero := actionHero()
-	hero.Statuses = []status.Data{{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 2}, With: map[string]any{"uses": 2, "save_dc": 13}}}
+	hero.Statuses = []status.Data{{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13}}}
 	hero.ActionEconomy = &character.ActionEconomyData{ReactionsRemaining: 1}
-	return hero
+	return withPool(hero, stormUses, 2)
 }
 
-// flareHero holds Warding Flare with two uses and one reaction.
+// flareHero holds Warding Flare, two uses of it on the sheet, and one
+// reaction.
 func flareHero(t *testing.T) *character.Data {
 	t.Helper()
 	hero := actionHero()
-	hero.Statuses = []status.Data{{ID: "warding_flare", Have: map[string]int{"uses": 2}, With: map[string]any{"uses": 2}}}
+	hero.Statuses = []status.Data{{ID: "warding_flare"}}
 	hero.ActionEconomy = &character.ActionEconomyData{ReactionsRemaining: 1}
-	return hero
-}
-
-// heroUses is what out wrote back of the hero's status id's uses, or -1.
-func heroUses(out *Output, id string) int {
-	for _, sheet := range out.DirtyCharacters {
-		if sheet.ID != heroID {
-			continue
-		}
-		for _, d := range sheet.Statuses {
-			if d.ID == id {
-				return d.Have["uses"]
-			}
-		}
-	}
-	return -1
+	return withPool(hero, flareUses, 2)
 }
 
 func wolfStrikesHero(t *testing.T, hero *character.Data, machine Machine) (*Output, error) {
 	t.Helper()
-	return resolveOn(context.Background(), &Input{Game: rulebookGame(),
+	return wolfStrikesHeroIn(t, rulebookGame(), hero, machine)
+}
+
+// wolfStrikesHeroIn is [wolfStrikesHero] under game's statuses.
+func wolfStrikesHeroIn(t *testing.T, game *status.Game, hero *character.Data, machine Machine) (*Output, error) {
+	t.Helper()
+	return resolveOn(context.Background(), &Input{Game: game,
 		World:        actionWorld(t, 2),
 		Participants: []Participant{{Monster: monsters.NewWolf(wolfID).ToData()}, {Character: hero}},
 		Machine:      machine,
@@ -157,12 +151,6 @@ func TestAStaleHeaderIsRefusedBeforeAnythingLoads(t *testing.T) {
 	}
 }
 
-// usesPrice is the price a pause on held's offer states for payer: one
-// reaction, and n of held's uses.
-func usesPrice(payer, held string, n int) *Cost {
-	return withUses(reactionCost(payer), payer, []StatusUse{{Holder: payer, Status: held, Resource: "uses", N: n}})
-}
-
 // TestTakingAPostHitReactionChargesTheFrozenPrice: the pause states one
 // reaction and one Wrath point; taking it spends exactly that, once, at the
 // resume. A price edited on the pause before resuming is a blob nobody should
@@ -175,7 +163,7 @@ func TestTakingAPostHitReactionChargesTheFrozenPrice(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, out.Posed)
 	assert.Equal(t, PausePostHit, out.Posed.Kind)
-	assert.Equal(t, usesPrice(heroID, "wrath_of_the_storm", 1), out.Posed.Cost, "one reaction, and one use of the storm stated beside it")
+	assert.Equal(t, price(heroID, stormUses), out.Posed.Cost, "one reaction, and one use of the storm from the sheet")
 	for _, sheet := range out.DirtyCharacters {
 		if sheet.ID == heroID && sheet.ActionEconomy != nil {
 			require.Equal(t, 1, sheet.ActionEconomy.ReactionsRemaining, "nothing is charged at the pause")
@@ -183,12 +171,14 @@ func TestTakingAPostHitReactionChargesTheFrozenPrice(t *testing.T) {
 	}
 
 	t.Run("an edited price is refused", func(t *testing.T) {
+		twoUses := price(heroID, stormUses)
+		twoUses.Profile.Pools[stormUses] = 2
 		for name, cost := range map[string]*Cost{
-			"free":           nil,
-			"cheaper":        usesPrice(heroID, "wrath_of_the_storm", 0),
-			"no use stated":  reactionCost(heroID),
-			"someone else":   usesPrice(wolfID, "wrath_of_the_storm", 1),
-			"another status": usesPrice(heroID, "warding_flare", 1),
+			"free":          nil,
+			"no use stated": reactionCost(heroID),
+			"dearer":        twoUses,
+			"someone else":  price(wolfID, stormUses),
+			"another pool":  price(heroID, flareUses),
 		} {
 			t.Run(name, func(t *testing.T) {
 				edited := *out.Posed
@@ -215,7 +205,7 @@ func TestTakingAPostHitReactionChargesTheFrozenPrice(t *testing.T) {
 	}
 	require.NotNil(t, paid, "the reactor's sheet was charged")
 	require.Equal(t, 0, paid.ActionEconomy.ReactionsRemaining, "one reaction")
-	require.Equal(t, 1, heroUses(resumed, "wrath_of_the_storm"), "one Wrath point, of two")
+	require.Equal(t, 1, poolLeft(resumed, heroID, stormUses), "one Wrath point, of two")
 
 	struck := resumed.Outcome.(StrikeOutcome)
 	require.True(t, struck.Continued, "the resume tells the retaliation, not the hit again")
@@ -345,7 +335,7 @@ func TestWardingFlarePausesBeforeDiceAndResumesOnlyOnce(t *testing.T) {
 			require.Nil(t, out.Outcome)
 			require.Zero(t, roller.calls)
 			require.Equal(t, heroID, out.Posed.Ask.Audience)
-			assert.Equal(t, usesPrice(heroID, "warding_flare", 1), out.Posed.Cost,
+			assert.Equal(t, price(heroID, flareUses), out.Posed.Cost,
 				"the price is stated on the pause: one reaction and one flare")
 			resumed, err := Resume(&ResumeInput{Pause: *out.Posed, Answer: answer, Roller: roller})
 			require.NoError(t, err)
@@ -360,13 +350,13 @@ func TestWardingFlarePausesBeforeDiceAndResumesOnlyOnce(t *testing.T) {
 				keep := struck.Calculation.Components[0].Dice.Keep
 				require.NotNil(t, keep)
 				require.Len(t, keep.Imposed, 1)
-				require.Equal(t, 1, heroUses(out, "warding_flare"))
+				require.Equal(t, 1, poolLeft(out, heroID, flareUses))
 				require.Zero(t, out.DirtyCharacters[0].ActionEconomy.ReactionsRemaining)
 			} else {
 				require.Equal(t, 15, struck.Roll)
 				require.True(t, struck.Hit)
 				require.Nil(t, struck.Calculation.Components[0].Dice.Keep)
-				if uses := heroUses(out, "warding_flare"); uses != -1 {
+				if uses := poolLeft(out, heroID, flareUses); uses != -1 {
 					require.Equal(t, 2, uses, "nothing of the flare was spent")
 				}
 				require.Equal(t, 1, out.DirtyCharacters[0].ActionEconomy.ReactionsRemaining)
@@ -407,5 +397,5 @@ func TestWardingFlareSequenceCanDeclineFirstAndSpendOnSecond(t *testing.T) {
 	require.Len(t, sequence.Steps, 1, "only the second swing settled after the pause")
 	require.Equal(t, 2, sequence.Steps[0].Strike.Roll)
 	require.Equal(t, 3, roller.calls, "first swing was not replayed")
-	require.Equal(t, 1, heroUses(out, "warding_flare"))
+	require.Equal(t, 1, poolLeft(out, heroID, flareUses))
 }

@@ -32,9 +32,9 @@ func TestOfferSettlesFirstSuite(t *testing.T) { suite.Run(t, new(OfferSettlesFir
 // before her concentration, so Wrath hears the hurt first.
 func (s *OfferSettlesFirstTestSuite) wrathFirst() *character.Data {
 	hero := concentratingHero()
-	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 2}, With: map[string]any{"uses": 2, "save_dc": 13}}
+	wrath := status.Data{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13}}
 	hero.Statuses = append([]status.Data{wrath}, hero.Statuses...)
-	return hero
+	return withPool(hero, stormUses, 2)
 }
 
 // TestTheBlowsCheckIsToldAtTheWrathPause: the wolf's claw hits; the

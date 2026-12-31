@@ -12,10 +12,11 @@ import (
 // Storm and a reaction to spend on it.
 func (s *CastStatusTestSuite) stormedBlessing() []Participant {
 	party := s.blessed()
-	wrath := status.Data{ID: "wrath_of_the_storm", Have: map[string]int{"uses": 1}, With: map[string]any{"uses": 1, "save_dc": 13}}
+	wrath := status.Data{ID: "wrath_of_the_storm", With: map[string]any{"save_dc": 13}}
 	for i := range party {
 		if ch := party[i].Character; ch != nil && ch.ID == heroID {
 			ch.Statuses = append(ch.Statuses, wrath)
+			withPool(ch, stormUses, 1)
 			ch.ActionEconomy = &character.ActionEconomyData{
 				TurnNumber: 1, ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1, MovementRemaining: 30,
 			}
