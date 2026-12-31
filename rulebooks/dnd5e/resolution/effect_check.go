@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -114,14 +113,13 @@ type gateWatcher struct {
 	dimmed *CheckDimmed
 }
 
-// watchers is who watches the user, for a check against the watchers'
-// passive Perception: nil for a check against a DC. Preflight, before the
-// door charges.
+// watchers is who watches the user, each with the DC it sets, for a check
+// against the watchers' passive Perception: nil for a check against a DC.
+// Preflight, before the door charges. Who watches is [watchersOf].
 //
 // Errors, all [ErrBadAction] or the reads' own: a passive score other than
-// Perception (not read yet); no world lent; a participant whose stance
-// toward the user or whose sight of the user cannot be told; a watcher
-// whose statuses or places cannot be read.
+// Perception (not read yet); no world lent; [watchersOf]'s; a watcher whose
+// sheet, position, statuses or places cannot be read.
 func (m *effectMachine) watchers(ctx context.Context, cast *Participants) ([]gateWatcher, error) {
 	passive := m.gate.Against.Passive
 	if passive == nil {
@@ -139,33 +137,51 @@ func (m *effectMachine) watchers(ctx context.Context, cast *Participants) ([]gat
 	if err != nil {
 		return nil, err
 	}
-	c, user := cast.courier, encounter.MemberID(m.actorID)
-	ids := slices.Clone(cast.order)
-	slices.Sort(ids)
-	var out []gateWatcher
+	ids, err := watchersOf(cast, live, m.actorID, ref)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]gateWatcher, 0, len(ids))
 	for _, id := range ids {
-		if id == m.actorID || c.isPlace(id) {
-			continue
-		}
-		hostile, known := live.IsHostile(encounter.MemberID(id), user)
-		if !known {
-			return nil, fmt.Errorf("%w: %s: whether %q is hostile to %q cannot be told", ErrBadAction, ref, id, m.actorID)
-		}
-		if !hostile {
-			continue
-		}
-		sees, known := live.SeesWithin(encounter.MemberID(id), user, math.MaxInt)
-		if !known {
-			return nil, fmt.Errorf("%w: %s: whether %q sees %q cannot be told", ErrBadAction, ref, id, m.actorID)
-		}
-		if !sees {
-			continue
-		}
 		w, err := m.watcher(cast, room, live, id)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, w)
+	}
+	return out, nil
+}
+
+// watchersOf is the one resolver from the watchers of user to their ids
+// (the rulebook's [combatActions.CheckOfWatchers]; the operator's ruling,
+// rpg-project#2051 item 1): every other participant not on user's side
+// ([LiveWorld.IsAllied]: a neutral guard watches, an ally does not) that
+// sees user ([LiveWorld.SeesWithin]), in the cast's sorted order (R4).
+// Places are never watchers.
+//
+// Errors: [ErrBadAction], naming ref, for a participant whose side or
+// whose sight of user cannot be told.
+func watchersOf(cast *Participants, live LiveWorld, user, ref string) ([]string, error) {
+	c, of := cast.courier, encounter.MemberID(user)
+	var out []string
+	for _, id := range cast.order {
+		if id == user || c.isPlace(id) {
+			continue
+		}
+		allied, known := live.IsAllied(encounter.MemberID(id), of)
+		if !known {
+			return nil, fmt.Errorf("%w: %s: whether %q is on %q's side cannot be told", ErrBadAction, ref, id, user)
+		}
+		if allied {
+			continue
+		}
+		sees, known := live.SeesWithin(encounter.MemberID(id), of, math.MaxInt)
+		if !known {
+			return nil, fmt.Errorf("%w: %s: whether %q sees %q cannot be told", ErrBadAction, ref, id, user)
+		}
+		if sees {
+			out = append(out, id)
+		}
 	}
 	return out, nil
 }

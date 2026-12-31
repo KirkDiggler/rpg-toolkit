@@ -5,6 +5,8 @@ package resolution
 
 import (
 	"encoding/json"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -20,6 +22,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -38,7 +41,8 @@ import (
 
 // gateSite holds a marker, so a call is on the statuses path.
 const gateSite = `{"marker": {"again": "stack"},
-  "sure": {"again": "replace", "effects": [{"on": ["check"], "do": [{"kind": "mode", "toward": "advantage"}]}]}}`
+  "sure": {"again": "replace", "effects": [{"on": ["check"], "do": [{"kind": "mode", "toward": "advantage"}]}]},
+  "doomed": {"again": "replace", "effects": [{"on": ["check"], "do": [{"kind": "auto_fail"}]}]}}`
 
 // asleepDoc is a world status that takes noticing away.
 const asleepDoc = `{"name":"Asleep","changes":[{"cannot":["move","act","notice","speak"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
@@ -150,7 +154,7 @@ func (s *CheckGateTestSuite) use(d *combatActions.Definition, actor string, face
 }
 
 // watched is the ally hiding from the hero (passive 12) and the cleric
-// (passive 15), both hostile and in sight.
+// (passive 15), both off its side (hostile) and in sight.
 func (s *CheckGateTestSuite) watched() []Participant {
 	s.pack = true
 	return []Participant{fighting(s.member(allyID, status.Data{ID: "marker"})), s.watcher(heroID, 14), s.watcher(courierClericID, 20)}
@@ -214,18 +218,19 @@ func (s *CheckGateTestSuite) TestAWatcherMeetingTheTotalIsBeaten() {
 	s.True(m.Passed)
 }
 
-// TestAWatcherIsHostileAndSeesTheUser: the hero hides, the cleric beside
-// her (her packmate, who sees her) and the ally (hostile). The ally in
-// sight is the one watcher; the cleric is no watcher, nor is the hero;
-// with a wall between the hero and the ally, nobody watches.
-func (s *CheckGateTestSuite) TestAWatcherIsHostileAndSeesTheUser() {
+// TestAWatcherIsOffTheUsersSideAndSeesTheUser: the hero hides, the cleric
+// beside her (her packmate, on her side, who sees her) and the ally (not on
+// her side). The ally in sight is the one watcher; the cleric is no
+// watcher, nor is the hero; with a wall between the hero and the ally,
+// nobody watches.
+func (s *CheckGateTestSuite) TestAWatcherIsOffTheUsersSideAndSeesTheUser() {
 	s.pack = true
 	cast := func() []Participant {
 		return []Participant{fighting(s.member(heroID, status.Data{ID: "marker"})), s.watcher(allyID, 14), s.watcher(courierClericID, 20)}
 	}
 	out, err := s.use(hideAgainst(againstWatchers()), heroID, []int{10}, nil, cast()...)
 	s.Require().NoError(err)
-	s.Equal([][3]any{{allyID, 12, true}}, verdicts(s.made(out)), "the hostile in sight, alone")
+	s.Equal([][3]any{{allyID, 12, true}}, verdicts(s.made(out)), "the one off her side in sight, alone")
 
 	s.wall = &encounter.BoundaryData{
 		From: encounter.PositionData{X: 1, Y: 1}, To: encounter.PositionData{X: 1, Y: 2},
@@ -238,7 +243,8 @@ func (s *CheckGateTestSuite) TestAWatcherIsHostileAndSeesTheUser() {
 	s.True(m.Passed)
 }
 
-// TestNoWatchersStillRollsAndPasses: nobody is hostile. The check is still
+// TestNoWatchersStillRollsAndPasses: everyone is on the ally's side (one
+// party), so nobody watches. The check is still
 // rolled and its total told (the record a later search reads), and hidden
 // is given.
 func (s *CheckGateTestSuite) TestNoWatchersStillRollsAndPasses() {
@@ -468,4 +474,144 @@ func (s *CheckGateTestSuite) TestAdvantageOnTheCheckCancelsThePlate() {
 	s.Equal(15, m.Roll, "advantage and disadvantage cancel: one die")
 	s.True(m.Passed)
 	s.Contains(heldIDs(out, allyID), "hidden")
+}
+
+// TestASecondOfferIsPutWhileTheHighestWatcherIsNotBeaten: the ally holds
+// Guidance and Bardic Inspiration, and a chooser takes every offer. 10 + 2
+// = 12; Guidance's 1 makes 13, short of the cleric's 15, so Inspiration is
+// still put and its 6 makes 19, beating both. Catches: the test's DC not
+// the highest watcher's, which reads 13 as past it and never puts the
+// second offer.
+func (s *CheckGateTestSuite) TestASecondOfferIsPutWhileTheHighestWatcherIsNotBeaten() {
+	cast := s.watched()
+	cast[0] = fighting(s.member(allyID, status.Data{ID: "marker"}, status.Data{ID: "guided"},
+		status.Data{ID: "inspired", With: map[string]any{"die": "1d6"}}))
+	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{10, 1, 6}, takeEveryOffer{}, cast...)
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Equal(19, m.Total, "both dice joined")
+	s.True(m.Passed)
+	s.Contains(heldIDs(out, allyID), "hidden")
+}
+
+// TestANeutralWhoSeesTheUserIsAWatcher: the operator's ruling
+// (rpg-project#2051, item 1): anyone not on the hider's side who sees it
+// watches, not only the hostile. The ally hides as one of the thieves; the
+// hero, of the watch (neutral to the thieves), sees it; the cleric, a
+// thief, is on its side and does not watch. Catches: watchers read as the
+// hostile only, which leaves nobody watching and passes on any roll.
+func (s *CheckGateTestSuite) TestANeutralWhoSeesTheUserIsAWatcher() {
+	s.faction = map[string]encounter.FactionID{allyID: "thieves", heroID: "watch", courierClericID: "thieves"}
+	cast := []Participant{fighting(s.member(allyID, status.Data{ID: "marker"})), s.watcher(heroID, 14), s.watcher(courierClericID, 20)}
+	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{9}, nil, cast...)
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Equal(11, m.Total)
+	s.Equal([][3]any{{heroID, 12, false}}, verdicts(m), "the neutral hero watches; the thief cleric does not")
+	s.False(m.Passed)
+}
+
+// TestAMonsterWatchersPassiveIsItsStatBlocks: a wolf (a real stat block,
+// passive Perception 13) watches the ally. 10 + 2 = 12 does not beat it;
+// 11 + 2 = 13 does. Catches: a monster watcher's sheet not read.
+func (s *CheckGateTestSuite) TestAMonsterWatchersPassiveIsItsStatBlocks() {
+	s.pack = true
+	s.off[courierClericID] = true
+	wolf := monsters.NewWolf(heroID)
+	s.Require().Equal(13, wolf.PassivePerception(), "precondition: the wolf's passive Perception")
+	for face, beaten := range map[int]bool{10: false, 11: true} {
+		out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{face}, nil,
+			fighting(s.member(allyID, status.Data{ID: "marker"})), Participant{Monster: wolf.ToData()})
+		s.Require().NoError(err)
+		m := s.made(out)
+		s.Equal([][3]any{{heroID, 13, beaten}}, verdicts(m), "face %d", face)
+		s.Equal(beaten, m.Passed)
+	}
+}
+
+// TestAnAutoFailFailsTheCheckOnEitherArm: the ally holds doomed (it fails
+// every check). A natural 20 (22) beats both watchers' passives and DC 10,
+// and still fails on both arms, beating nobody and giving nothing.
+// Catches: a status's auto fail ignored on either arm.
+func (s *CheckGateTestSuite) TestAnAutoFailFailsTheCheckOnEitherArm() {
+	doomed := func() []Participant {
+		c := s.watched()
+		c[0] = fighting(s.member(allyID, status.Data{ID: "marker"}, status.Data{ID: "doomed"}))
+		return c
+	}
+	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{20}, nil, doomed()...)
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Equal(22, m.Total)
+	s.Equal([][3]any{{courierClericID, 15, false}, {heroID, 12, false}}, verdicts(m))
+	s.False(m.Passed)
+	s.NotContains(heldIDs(out, allyID), "hidden")
+
+	out, err = s.use(hideAgainst(combatActions.CheckAgainst{DC: 10}), allyID, []int{20}, nil, doomed()...)
+	s.Require().NoError(err)
+	s.False(s.made(out).Passed, "against a DC too")
+	s.NotContains(heldIDs(out, allyID), "hidden")
+}
+
+// TestAGatedHealIsCheckedAgainstItsWatchers: a heal gated on Stealth
+// against the watchers: 12 + 2 = 14 misses the cleric's 15, so it heals
+// nothing. Catches: watchers worked out only for a status's gate, which
+// leaves a heal's check with nobody to beat.
+func (s *CheckGateTestSuite) TestAGatedHealIsCheckedAgainstItsWatchers() {
+	d, err := features.DescribeFromRef(&features.DescribeFromRefInput{
+		Ref: *refs.Features.SecondWind(), Parameters: json.RawMessage(`{"level": 1}`),
+		Giver: dnd5eEvents.RollSource{
+			Ref: &core.Ref{Module: "example", Type: "items", ID: "second_wind_ring"}, Name: "Second Wind ring", Label: "Ring level", SourceID: "ring-17",
+		},
+	})
+	s.Require().NoError(err)
+	d.Effect.Test = &combatActions.EffectTest{Check: &combatActions.CheckGate{Skill: skills.Stealth, Against: againstWatchers()}}
+	cost := combatActions.CloneSpendProfile(d.Cost)
+	cost.Pools = nil
+	free := *d
+	free.Cost = cost
+	cast := s.watched()
+	cast[0].Character.HitPoints = 5
+	cast[0].Character.Resources = nil
+	out, err := s.use(&free, allyID, []int{12}, nil, cast...)
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Equal([][3]any{{courierClericID, 15, false}, {heroID, 12, true}}, verdicts(m))
+	s.False(m.Passed)
+	s.Equal(5, sheetOf(out, allyID).HitPoints, "a fail heals nothing")
+}
+
+// TestTheActivationPathReadsOnlyAStatus: the old activation path gives a
+// status and runs no check, so a giving that waits on a test, or carries a
+// heal, is refused by name before anything is given (review Minor 4 on
+// rpg-toolkit#3214). Catches: a second reader of an effect that never asks
+// its parts, landing a tested status unchecked.
+func TestTheActivationPathReadsOnlyAStatus(t *testing.T) {
+	ref := refs.Features.SecondWind()
+	status := &combatActions.StatusGiving{ID: "hidden"}
+	if err := activationReadsParts(ref, combatActions.EffectProfile{Status: status}); err != nil {
+		t.Fatalf("a status alone is read: %v", err)
+	}
+	tested := combatActions.EffectProfile{Status: status,
+		Test: &combatActions.EffectTest{Check: &combatActions.CheckGate{Skill: skills.Stealth, Against: combatActions.CheckAgainst{DC: 10}}}}
+	err := activationReadsParts(ref, tested)
+	if !errors.Is(err, ErrBadActivation) || !strings.Contains(err.Error(), string(combatActions.EffectPartTest)) {
+		t.Fatalf("a tested giving is refused by its part: %v", err)
+	}
+}
+
+// TestAMonsterHidesWithItsStatBlocksStealth: a wolf (a real stat block)
+// hides from the ally: its die adds the stat block's Stealth. Catches: a
+// monster user's sheet not read for its check.
+func (s *CheckGateTestSuite) TestAMonsterHidesWithItsStatBlocksStealth() {
+	s.pack = true
+	s.off[courierClericID] = true
+	wolf := monsters.NewWolf(heroID)
+	stealth := wolf.GetSkillModifier(skills.Stealth)
+	s.Require().NotZero(stealth, "precondition: the wolf has a Stealth modifier")
+	out, err := s.use(hideAgainst(againstWatchers()), heroID, []int{10}, nil, Participant{Monster: wolf.ToData()}, s.watcher(allyID, 14))
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Equal(heroID, m.Checker)
+	s.Equal(10+stealth, m.Total)
 }
