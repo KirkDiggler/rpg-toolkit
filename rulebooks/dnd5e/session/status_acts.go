@@ -238,17 +238,29 @@ func (s *writeScope) holdTakes(told []statusTelling) {
 	s.heldTakes = append(s.heldTakes, told...)
 }
 
-// tellHeldTakes tells every telling [writeScope.holdTakes] kept, once, into
-// the verb's encounter ([recordTakes]).
+// holdGiven keeps the statuses a check's roll gave on the verb's scope until
+// the verb tells them with its takes ([writeScope.tellHeldTakes]).
+func (s *writeScope) holdGiven(given []resolution.ImposedEffect) {
+	s.heldGiven = append(s.heldGiven, given...)
+}
+
+// tellHeldTakes tells every telling [writeScope.holdTakes] kept, then every
+// giving [writeScope.holdGiven] kept, once each, into the verb's encounter
+// ([recordTakes], [tellGivings]).
 //
-// Errors: [recordTakes]'s.
+// Errors: [recordTakes]'s and [tellGivings]'.
 func (s *writeScope) tellHeldTakes() error {
-	if len(s.heldTakes) == 0 || s.enc == nil {
+	if s.enc == nil {
 		return nil
 	}
-	told := s.heldTakes
-	s.heldTakes = nil
-	return recordTakes(s.enc, told)
+	told, given := s.heldTakes, s.heldGiven
+	s.heldTakes, s.heldGiven = nil, nil
+	if len(told) > 0 {
+		if err := recordTakes(s.enc, told); err != nil {
+			return err
+		}
+	}
+	return tellGivings(s.enc, given)
 }
 
 // tellRefused tells each held status's step its holder's sheet refused in a

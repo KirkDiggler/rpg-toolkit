@@ -613,3 +613,55 @@ func (s *LandSuite) TestAFirstRestCarriesWhatItsSheetsRefused() {
 	s.Equal(restful, refused[0].Status)
 	s.NotEmpty(refused[0].Why)
 }
+
+// givenToldTo is the names of the status-given results told to who.
+func (s *LandSuite) givenToldTo(who string) []string {
+	entries, err := s.scope.enc.Story(&encounter.StoryInput{Audience: encounter.MemberID(who)})
+	s.Require().NoError(err)
+	var names []string
+	for _, e := range entries {
+		var p struct {
+			Beat   string
+			Result struct{ Kind, Name string }
+		}
+		s.Require().NoError(json.Unmarshal(e.Payload, &p))
+		if p.Beat == encounter.BeatActivationResult && p.Result.Kind == string(encounter.ResultStatusGiven) {
+			names = append(names, p.Result.Name)
+		}
+	}
+	return names
+}
+
+// TestAStatusGivenOnACheckRollIsHeldAndToldAtTheCommit: a check runs inside
+// an encounter call ([checkSeam]), so a status a held status's step gives
+// on its roll ([resolution.CheckOutput.Given]) is held on the verb's scope
+// and told when the verb tells its held takes, at its commit, to whoever
+// sees the holder. No rulebook status and no word a host can author gives
+// on a roll, so the status is joined to the verb's game in the rules' own
+// shape, and the check is resolved through the seam's one door
+// ([Manager.resolveStagedCheck]). Mutants: the check's Given not held; the
+// held givings not told.
+func (s *LandSuite) TestAStatusGivenOnACheckRollIsHeldAndToldAtTheCommit() {
+	const wearying = "wearying"
+	game, err := s.scope.game()
+	s.Require().NoError(err)
+	shaped, err := game.WithShapes(map[string]json.RawMessage{wearying: json.RawMessage(
+		`{"title":"Wearying","again":"stack","effects":[{"on":["rolled"],"do":[{"kind":"apply","status":"exhaustion","to":"holder"}]}]}`)})
+	s.Require().NoError(err)
+	s.scope.standing.facts.game = shaped
+	record, err := s.characters.GetCharacter(context.Background(), "fighter")
+	s.Require().NoError(err)
+	record.Statuses = append(record.Statuses, status.Data{ID: wearying})
+	s.Require().NoError(s.characters.SaveCharacter(context.Background(), record))
+	s.Require().NoError(s.mgr.stageCheck(context.Background(), s.scope, "member", "fighter"))
+
+	verdict, err := s.mgr.resolveStagedCheck(s.scope, "fighter", []encounter.CheckApproach{{Ability: "str", DC: 1}}, nil)
+	s.Require().NoError(err)
+	s.Require().True(verdict.Beaten)
+	s.Empty(s.givenToldTo("fighter"), "nothing is told inside the encounter's call")
+
+	s.Require().NoError(s.scope.tellHeldTakes())
+	s.Equal([]string{"Exhaustion"}, s.givenToldTo("fighter"), "the roll's exhaustion is told to its holder, once")
+	s.Require().NoError(s.scope.tellHeldTakes())
+	s.Equal([]string{"Exhaustion"}, s.givenToldTo("fighter"), "and not again")
+}

@@ -1176,6 +1176,9 @@ type writeScope struct {
 	// heldTakes are the offers a check took, kept until the verb tells them
 	// ahead of the beat the check lands ([writeScope.holdTakes]).
 	heldTakes []statusTelling
+	// heldGiven are the statuses a held status's step gave on a check's
+	// roll ([resolution.CheckOutput.Given]), kept and told with heldTakes.
+	heldGiven []resolution.ImposedEffect
 	// explorationSharing is each staged member's resolved discovery audience,
 	// written once by prepareExploration from the host's character
 	// configuration and read by joinInputFor. A missing entry is private.

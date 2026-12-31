@@ -301,8 +301,12 @@ func (m *Manager) checkOthers(
 
 // saveCheckDirty writes back every sheet a check changed, the checker's and
 // any other's, through the verb's store, and keeps the staged records and the
-// walker's own sheet current with what was saved (rpg-project#989).
+// walker's own sheet current with what was saved (rpg-project#989). What a
+// held status's step gave on the roll ([resolution.CheckOutput.Given]) is
+// held for the verb's commit ([writeScope.holdGiven]): every check crosses
+// here, and one inside an encounter call cannot append to that encounter.
 func (m *Manager) saveCheckDirty(ctx context.Context, scope *writeScope, out *resolution.CheckOutput) error {
+	scope.holdGiven(out.Given)
 	for _, data := range out.DirtyCharacters {
 		if data == nil {
 			continue
