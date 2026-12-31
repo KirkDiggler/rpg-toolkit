@@ -74,6 +74,14 @@ Sight with no `Veils`) still hides most from what an observer is shown, but
 `Encounter.SeesWithin` answers unknown where that place decides a rule
 (rpg-project#2050, encounter half; session's answer is the other half). Nothing sends one yet:
 resolution's outcome and session's mapping are rpg-project#2025 and #2029.
+A status-given result on the record can name what gave it
+(`encounter.ActivationResult.Origin`: the rules' origin kind and id, and the
+link of the ending that gave it) and how deep the held copy now runs
+(`Deepened`: resource, before, after); a status-ended result can carry words
+for why it ended (`Description`, allowed, not yet required). All are opaque
+to encounter and ride only their own beat (rpg-project#2057 and #2059,
+encounter half). Nothing sends them yet: resolution words endings and session
+copies the fields, each its own PR.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. It pins rulebooks/dnd5e v0.337.4 with resolution
