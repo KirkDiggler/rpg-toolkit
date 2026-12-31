@@ -751,7 +751,7 @@ func (w written) hears(on effects.Subject, what any, fact effects.Facet, value e
 // events. A leave_at may also come back from the result of a step that
 // damaged asked for (undead fortitude's save).
 var homes = map[string][]effects.Subject{
-	"base": {ArmorClass}, "cannot": {Can}, "use": {Wield}, "crit_range": {Attack},
+	"base": {ArmorClass}, "scale": {Speed}, "cannot": {Can}, "use": {Wield}, "crit_range": {Attack},
 	"leave_at": {Damaged, DroppedToZero, SaveResult, RollResult, Choice}, "compelled": {Sheet},
 	"resistance": {Damaged}, "immunity": {Damaged}, "vulnerability": {Damaged}, "reroll": {Damage},
 	"obscures": {Sight}, "sees_through": {Sight},

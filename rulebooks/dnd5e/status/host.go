@@ -139,10 +139,13 @@ func SaidOf(b bool) Said {
 // whether armor is in it), its armor class before any status (Sheet: the
 // armor's or 10 plus Dexterity, or the stat block's), and its own numbers
 // (ability modifiers such as "dex_mod", class levels, "proficiency"),
-// which fill what a status reads by name.
+// which fill what a status reads by name. Speed is its own speed in feet
+// before any status (a race's walking speed, a stat block's), asked on
+// [Speed] with the same armor facts.
 type SheetFacts struct {
 	Armored, Shield Said
 	Sheet           int
+	Speed           int
 	Numbers         map[string]int
 }
 
@@ -172,6 +175,10 @@ type SheetRead struct {
 	// sight: the most Feet of any [SeesThrough] on [Sight] whose Veil is
 	// [VeilAny] (blindsight), 0 when none.
 	WithoutSight int
+	// Speed is the creature's speed now, with its breakdown: [SpeedOf] over
+	// the facts' Speed and every answer to [Speed]. It is what the sheet's
+	// speed line, a turn's movement and a Dash's grant read.
+	Speed SpeedRead
 }
 
 // PassivePerception is the creature's passive Perception as its statuses
@@ -311,15 +318,17 @@ func readLimits(held Held, numbers map[string]int) (Limits, error) {
 
 // ReadSheet asks held the sheet's questions: [Can] for move, act, notice
 // and speak, [Appearance], [Sheet], [Initiative], [MaxHitPoints] and
-// [ArmorClass], each with no facts but FacetWhat on Can and FacetArmored
-// and FacetShield on ArmorClass, each left out when [Unsaid]. Each answer's steps are filled from the
+// [ArmorClass] and [Speed], each with no facts but FacetWhat on Can and
+// FacetArmored and FacetShield on ArmorClass and Speed, each left out when
+// [Unsaid]. Each answer's steps are filled from the
 // facts' Numbers with the numbers its own status was given over them
 // ([FillFor]). It fails
 // on an answer that Depends (law 9: a sheet question has no facts to give,
 // so a status that needs one cannot be read here), naming the status, the
 // question and the missing fact; on an answer that does not fill; and on a
 // bonus on initiative or maximum hit points with dice, which a sheet
-// cannot show as one number; and as [ArmorClassOf] does.
+// cannot show as one number; as [ArmorClassOf] does; and as [SpeedOf]
+// does.
 func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
 	limits, err := readLimits(held, facts.Numbers)
 	if err != nil {
@@ -356,6 +365,23 @@ func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
 	if out.ArmorClass, err = ArmorClassOf(facts.Sheet, said, facts.Numbers); err != nil {
 		return SheetRead{}, fmt.Errorf("status: armor class: %w", err)
 	}
+	if answers, err = ask(effects.Event{Subject: Speed, Facts: acFacts}); err != nil {
+		return SheetRead{}, err
+	}
+	var speedSaid []SpeedSaid
+	for _, a := range answers {
+		if a.State != effects.Applies {
+			continue
+		}
+		for _, d := range a.Do {
+			speedSaid = append(speedSaid, SpeedSaid{Status: a.Status, Title: answerTitle(held, a), Do: d})
+		}
+	}
+	speed, err := SpeedOf(&SpeedInput{Base: facts.Speed, Said: speedSaid})
+	if err != nil {
+		return SheetRead{}, err
+	}
+	out.Speed = *speed
 	sight, err := sightSays(held)
 	if err != nil {
 		return SheetRead{}, err

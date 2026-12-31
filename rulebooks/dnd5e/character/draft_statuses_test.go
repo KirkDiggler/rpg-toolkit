@@ -204,8 +204,8 @@ func (s *DraftStatusesSuite) TestARefusedGivingFailsTheCreationNamingTheID() {
 }
 
 // A level's grant statuses are given at level-up; one the character already
-// holds is not held twice. No class grants a status past level 1 today and
-// multiclassing does not exist, so the grants here are written for the test:
+// holds is not held twice. Multiclassing does not exist, so the grants here
+// are written for the test:
 // a barbarian offered the monk's level-1 statuses gains martial arts and keeps
 // the one unarmored defense it had, with the barbarian's fillings.
 func (s *DraftStatusesSuite) TestLevelUpGivesTheGrantsStatuses() {
@@ -220,7 +220,9 @@ func (s *DraftStatusesSuite) TestLevelUpGivesTheGrantsStatuses() {
 	s.Equal([]string{"martial_arts"}, grantedStatusIDs(given))
 }
 
-func (s *DraftStatusesSuite) TestALevelWithNoGrantStatusesGivesNone() {
+// Monk 2 gives Unarmored Movement: the level's one new status, given beside
+// what level 1 gave, which is not given twice.
+func (s *DraftStatusesSuite) TestMonkTwoGainsUnarmoredMovementAndKeepsOneMartialArts() {
 	char := s.finalize(newMonkDraft(s.T()))
 	char.experience = ExperienceThresholdForLevel(MaxCharacterLevel)
 	before := char.Statuses()
@@ -228,8 +230,11 @@ func (s *DraftStatusesSuite) TestALevelWithNoGrantStatusesGivesNone() {
 	out, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Monk, HitPointMethod: HitPointMethodAverage})
 	s.Require().NoError(err)
 
-	s.Empty(out.Gained.Statuses)
-	s.Equal(before, char.Statuses(), "monk 1 to 2 keeps one martial arts")
+	s.Equal([]string{"unarmored_movement"}, out.Gained.Statuses)
+	after := char.Statuses()
+	s.Require().Len(after, len(before)+1, "monk 1 to 2 adds one status")
+	s.Equal(before, after[:len(before)], "and keeps one martial arts")
+	s.Equal("unarmored_movement", after[len(before)].ID)
 }
 
 // No class is created, or advanced, holding a condition: Finalize and

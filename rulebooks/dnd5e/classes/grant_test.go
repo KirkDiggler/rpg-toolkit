@@ -439,7 +439,7 @@ func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_FighterTwoIsActionSurgeAlone
 	s.Empty(gained[0].Equipment)
 }
 
-func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_MonkTwoIsKiAndItsThreeFeatures() {
+func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_MonkTwoIsKiItsThreeFeaturesAndUnarmoredMovement() {
 	gained := GetGrantsGainedAtLevel(Monk, 2)
 
 	s.Require().Len(gained, 1, "exactly one grant belongs to level 2")
@@ -456,7 +456,8 @@ func (s *GrantTestSuite) TestGetGrantsGainedAtLevel_MonkTwoIsKiAndItsThreeFeatur
 	}, refsGained, "level 2 adds the three ki features and no other")
 	s.Require().Len(gained[0].Pools, 1, "and the ki pool they spend")
 	s.Equal("ki", string(gained[0].Pools[0].Key))
-	s.Empty(gained[0].Statuses)
+	s.Equal([]StatusRef{{ID: refs.Statuses.UnarmoredMovement().ID}}, gained[0].Statuses,
+		"and Unarmored Movement, read from the monk level when speed is asked")
 	s.Empty(gained[0].ArmorProficiencies, "and re-grants no proficiency it already has")
 	s.Empty(gained[0].WeaponProficiencies)
 	s.Empty(gained[0].Equipment)
