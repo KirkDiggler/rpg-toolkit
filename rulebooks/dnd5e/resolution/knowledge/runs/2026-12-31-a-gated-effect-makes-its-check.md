@@ -1,6 +1,6 @@
 # Run — 2026-12-31 — A gated effect makes its check
 
-[rpg-project#2025](https://github.com/KirkDiggler/rpg-project/issues/2025), part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949). Module `rulebooks/dnd5e/resolution`. The pin moves to `rulebooks/dnd5e` v0.337.14, the tag carrying the check gate (rpg-toolkit#3204).
+[rpg-project#2025](https://github.com/KirkDiggler/rpg-project/issues/2025), part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949). Module `rulebooks/dnd5e/resolution`. The pin moves to `rulebooks/dnd5e` v0.337.15, the newest tag; v0.337.14 carries the check gate (rpg-toolkit#3204).
 
 ## Shipped
 
