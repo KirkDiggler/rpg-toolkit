@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 )
 
@@ -50,11 +51,14 @@ func (s *GivesSuite) TestTheTrickeryDomainsSpellsDoNotPlay() {
 	}, SubclassGives(classes.TrickeryDomain, 1))
 }
 
-// The War Domain's armour and weapons, then its domain spells: all play.
+// The War Domain's War Priest, a mark that does not play yet
+// (rpg-project#2084), then its armour and weapons and its domain spells,
+// which all play.
 func (s *GivesSuite) TestTheWarDomainsProficienciesAndSpellsPlay() {
 	gives := SubclassGives(classes.WarDomain, 1)
 
 	s.Equal([]Given{
+		{Kind: GivenStatus, Ref: "war_priest", Title: "War Priest", Plays: false},
 		{Kind: GivenProficiency, Ref: "heavy", Title: "Heavy Armor", Plays: true},
 		{Kind: GivenProficiency, Ref: "martial", Title: "Martial Weapons", Plays: true},
 		{Kind: GivenSpell, Ref: "divine-favor", Title: "Divine Favor", Plays: true},
@@ -78,6 +82,24 @@ func (s *GivesSuite) TestAChoiceTheSubclassAddsIsSaidByItsLabel() {
 		s.True(c.Plays, c.Title)
 		s.NotEmpty(c.Title)
 	}
+}
+
+// Each level 1 subclass feature the 2014 text gives is said by its offer
+// (rpg-project#2084): the Life Domain's Disciple of Life plays, which a
+// cast reads; the Draconic Bloodline's Dragon Ancestor does not play yet;
+// the Knowledge Domain's skill choice says its bonus is doubled, as the
+// choice gives expertise.
+func (s *GivesSuite) TestEachLevelOneSubclassFeatureIsSaid() {
+	s.Contains(SubclassGives(classes.LifeDomain, 1),
+		Given{Kind: GivenStatus, Ref: "disciple_of_life", Title: "Disciple of Life", Plays: true})
+	s.Equal([]Given{
+		{Kind: GivenStatus, Ref: "draconic_resilience", Title: "Draconic Resilience", Plays: true},
+		{Kind: GivenStatus, Ref: "dragon_ancestor", Title: "Dragon Ancestor", Plays: false},
+	}, SubclassGives(classes.DraconicBloodline, 1))
+	s.Contains(SubclassGives(classes.KnowledgeDomain, 1), Given{Kind: GivenChoice, Ref: "cleric-knowledge-skills",
+		Title: "Choose 2 Knowledge Domain skills (your proficiency bonus is doubled for them)", Plays: true})
+	s.Equal(shared.Expert, GetSubclassModifications(classes.KnowledgeDomain).AdditionalSkills.Proficiency,
+		"the words say what the choice gives")
 }
 
 // A feature on the not-in-play list does not play, and a status the
