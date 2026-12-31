@@ -267,7 +267,7 @@ func (v *Validator) validateSkills(req *SkillRequirement, submissions *Submissio
 				return &ValidationError{
 					Category: shared.ChoiceSkills,
 					ChoiceID: req.ID,
-					Message:  fmt.Sprintf("Skill '%s' is not in the allowed options", skillID),
+					Message:  notOffered(kindSkill, skillID),
 				}
 			}
 		}
@@ -306,7 +306,7 @@ func (v *Validator) validateEquipment(req *EquipmentRequirement, submissions *Su
 					return &ValidationError{
 						Category: shared.ChoiceEquipment,
 						ChoiceID: req.ID,
-						Message:  fmt.Sprintf("Invalid equipment option '%s'", sub.OptionID),
+						Message:  notInThisChoice(sub.OptionID),
 					}
 				}
 			}
@@ -378,7 +378,7 @@ func (v *Validator) validateEquipmentCategory(
 					return &ValidationError{
 						Category: shared.ChoiceEquipment,
 						ChoiceID: req.ID,
-						Message:  fmt.Sprintf("Invalid equipment choice '%s' - must be from specified categories", chosenID),
+						Message:  notOffered(kindEquipment, chosenID),
 					}
 				}
 			}
@@ -421,7 +421,7 @@ func (v *Validator) validateLanguages(req *LanguageRequirement, submissions *Sub
 		}
 		seen[id] = true
 		if _, err := languages.GetByID(id); err != nil {
-			return fail("Unknown language: " + id)
+			return fail(notOffered(kindLanguage, id))
 		}
 		// A secret language is given by a grant, never picked: refused
 		// whether the pick is open or its options list it.
@@ -434,7 +434,7 @@ func (v *Validator) validateLanguages(req *LanguageRequirement, submissions *Sub
 		// Options nil is an open pick: any language a pick may choose
 		// (languages.Pickable), which the check above has already held.
 		if len(req.Options) > 0 && !slices.Contains(req.Options, id) {
-			return fail("Language is not in the allowed options: " + id)
+			return fail(notOffered(kindLanguage, id))
 		}
 	}
 	return nil
@@ -496,7 +496,7 @@ func (v *Validator) validateTools(req *ToolRequirement, submissions *Submissions
 				return &ValidationError{
 					Category: shared.ChoiceToolProficiency,
 					ChoiceID: req.ID,
-					Message:  fmt.Sprintf("Tool '%s' is not in the allowed options", toolID),
+					Message:  notOffered(kindTool, toolID),
 				}
 			}
 		}
@@ -511,7 +511,7 @@ type validateChoiceInput struct {
 	Options     []shared.SelectionID
 	Label       string
 	Category    shared.ChoiceCategory
-	ItemName    string
+	ItemName    optionKind
 	Count       int // Expected number of selections (1 for single choice, >1 for multiple)
 }
 
@@ -565,7 +565,7 @@ func (v *Validator) validateChoice(input validateChoiceInput) *ValidationError {
 						return &ValidationError{
 							Category: input.Category,
 							ChoiceID: input.ChoiceID,
-							Message:  fmt.Sprintf("Invalid %s choice '%s'", input.ItemName, chosen),
+							Message:  notOffered(input.ItemName, chosen),
 						}
 					}
 				}
@@ -592,7 +592,7 @@ func (v *Validator) validateSubclass(req *SubclassRequirement, submissions *Subm
 		Options:     req.Options,
 		Label:       req.Label,
 		Category:    shared.ChoiceSubclass,
-		ItemName:    "subclass",
+		ItemName:    kindSubclass,
 		Count:       1,
 	})
 }
@@ -604,7 +604,7 @@ func (v *Validator) validateCantrips(req *CantripRequirement, submissions *Submi
 		Options:     req.Options,
 		Label:       req.Label,
 		Category:    shared.ChoiceCantrips,
-		ItemName:    "cantrip",
+		ItemName:    kindCantrip,
 		Count:       req.Count, // Use the actual count from requirements
 	})
 }
@@ -616,7 +616,7 @@ func (v *Validator) validateFightingStyle(req *FightingStyleRequirement, submiss
 		Options:     req.Options,
 		Label:       req.Label,
 		Category:    shared.ChoiceFightingStyle,
-		ItemName:    "fighting style",
+		ItemName:    kindFightingStyle,
 		Count:       1,
 	})
 }
@@ -684,7 +684,7 @@ func (v *Validator) validateSpellbook(req *SpellbookRequirement, submissions *Su
 						return &ValidationError{
 							Category: shared.ChoiceSpells,
 							ChoiceID: req.ID,
-							Message:  fmt.Sprintf("Spell '%s' is not in the allowed options", chosenSpell),
+							Message:  notOffered(kindSpell, chosenSpell),
 						}
 					}
 				}

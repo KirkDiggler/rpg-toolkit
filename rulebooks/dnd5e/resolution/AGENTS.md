@@ -42,10 +42,12 @@ which part is [`../CLAUDE.md`](../CLAUDE.md).
   it refuses to apply a number the trace does not explain.
 - **A second giving at one address is the status's own Again.** When a
   holder already holds a status at the address a giving lands on, the status's
-  Again (`effects.Again`: replace, stack, overlap, ignore) decides, and the
-  courier carries it for every giving door — a cast, a strike's on-hit
-  statuses, a contest's statuses, `GiveStatus`, `Obey`'s word. Nothing here
-  keys a giving by ref.
+  Again (`effects.Again`: replace, stack, overlap, ignore, deepen) decides,
+  and the courier carries it for every giving door — a cast, a strike's on-hit
+  statuses, a contest's statuses, `GiveStatus`, an activation, `Obey`'s word, a
+  status's own apply step. Deepen adds no copy: the courier takes the leaf's
+  own report (`effects.Held.Deepens`) and every door tells it as
+  `Deepened` at the held copy's address. Nothing here keys a giving by ref.
 - **The door, and the door pays.** `Machine.Start` is pure preflight; the cost
   is charged after it and before the first step — [`resolve.go:452-459`](./resolve.go),
   `payAtTheDoor` at [`cost.go:148`](./cost.go). A resolution nobody can pay for

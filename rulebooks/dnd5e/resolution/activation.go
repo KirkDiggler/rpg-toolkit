@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -157,6 +158,11 @@ type ActivationEffect struct {
 	// Given is what the status an [EffectStatusGiven] names was given
 	// with, beside its Address, as [ImposedEffect.Given] says.
 	Given string
+
+	// Deepened is what an [EffectStatusGiven] did to the copy its
+	// recipient already held, as [ImposedEffect.Deepened] says; nil for a
+	// giving that put a copy on.
+	Deepened *generic.Deepened
 
 	// Detail is the given status's own detail for EffectStatusGiven.
 	Detail string

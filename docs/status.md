@@ -117,6 +117,19 @@ one is retired. The six rows have no features, statuses or pools. Not given: the
 ranger's quiver, which is not in the catalog. Level-up at 2 and 3 for these six
 refuses and accepts exactly what it did before.
 
+**A refused choice names the option in player words (rpg-project#2019).**
+Every answer a choice did not offer is refused by one function
+(`choices.notOffered`), for subclasses, cantrips, spells, fighting styles,
+skills, tools, languages and equipment from a category. A known thing is
+named and said to be not offered ("Wild Magic is not offered"); an answer
+that is no such thing at all is quoted as sent (`There is no subclass
+called "not-a-thing"`). A fighting style's name is its rulebook status's
+title, the word the sheet shows. An equipment bundle exists only inside the
+choice that offers it, so one the choice does not hold is quoted (`There is
+no option "x" in this choice`). `session` pins two of the old sentences
+(`session/level_up_test.go:303` and `:404`); they change when session
+re-pins this version.
+
 **Class rows' languages reach a created character (rpg-project#2003).**
 Creation reads the languages of the class's level 1 rows, through the same
 `classes.GetGrantsForLevel` read as their proficiencies and kit, after the
@@ -1070,15 +1083,31 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   creature cannot stand up, but standing up asks no movement question yet, so a
   level 5 creature can still stand (#3175). The status's Detail names only what
   it applies.
-- **Release rule: exhaustion deepens at the leaf, but resolution does not yet.**
-  A rulebook tag carrying `Again: deepen` on exhaustion exists before
-  resolution's doors handle the word. At today's resolution, a second
-  exhaustion through `GiveStatus` under a new application id fails with
-  `ErrAskHearDisagree` ("exhaustion ended and nothing says why"), and under the
-  same id it answers `AlreadyHeld`. Resolution, session and the server pin a
-  rulebook tag with deepening exhaustion only together with rpg-project#1999.
-  The rule names a second giving that fails and writes nothing; nothing in the
-  game gives exhaustion yet.
+- **Resolution deepens exhaustion through every door; the session does not
+  yet.** From rpg-project#1999, every resolution door that gives a status
+  (`GiveStatus`, a cast, a failed save, a strike's hit, an activation, a
+  status's own apply step) deepens held exhaustion and tells it as `Deepened`
+  (the leaf's report: before, after, Max) at the held copy's address. A second
+  giving under the held copy's application id is still the same giving,
+  answered `AlreadyHeld`. Any other id deepens it, including one that already
+  deepened it once: nothing remembers a giving.
+  - **Session (rpg-project#2000).** On its current reading, the session counts a
+    deepened answer as given, since `AlreadyHeld` is false. It lands the sheet
+    and tells the giving at the held copy's address, but tells no count. Its
+    application id is per giver, so a second dose from one giver is the same
+    giving.
+  - **Release rule.** No build may carry `rulebooks/dnd5e` v0.337.5 or later
+    beside a resolution older than this change's tag. In such a build a second
+    exhaustion fails loudly with `ErrAskHearDisagree` ("exhaustion ended and
+    nothing says why") and writes nothing. Session and the server take
+    dnd5e v0.337.5 or later only together with this resolution.
+  - **Order.** This resolution first. Then one session PR that carries this
+    resolution, dnd5e v0.337.5 or later, the pool lane's session half and
+    rpg-project#2000's reading together. Then the server's pins. Session
+    re-pinned onto this resolution alone builds, but 89 subtests fail loudly,
+    all from the pool lane's change (Wrath of the Storm, Warding Flare) and none
+    from exhaustion.
+  - Nothing in the game gives exhaustion yet.
 - **A save from a trap or an authored place says `seen: no`.** A trap or a place an author put in the room names itself as its save's source, and a place is no creature, so a status reading "an effect you can see" off such a save does not apply. Danger Sense does not cover traps yet (rpg-project#1988 G1).
 - **A save whose sight cannot be answered leaves `seen` out.** That happens when there is a real other creature but the sight cannot say: a source off the map, or a call with no world. An attack frame does the same. A held status whose When reads `seen` then answers Depends, and the courier refuses the whole firing (`ErrStatusCannotAnswer`, law 9) instead of passing the save over. A save from another creature asked with no visibility installed is refused as `ErrBadWorld`, as the attack frame and the reactor's sight refuse it; every entry installs one.
 
