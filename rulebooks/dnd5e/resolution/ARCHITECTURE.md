@@ -532,8 +532,9 @@ watchers are every other participant not on the user's side
 does not; rpg-project#2051) that sees the user (`LiveWorld.SeesWithin`), read
 from the world the call is lent. One resolver (`watchersOf`) turns the word
 into ids. Who watches is a rule, so it lives here; the encounter answers
-stance and sight and nothing more. A pair whose side or sight cannot be told
-refuses the use before the charge (`ErrBadAction`). Watchers are worked out
+stance and sight and nothing more. A pair whose side or sight the world
+cannot tell refuses the use before the charge, as the world's (`ErrBadWorld`:
+the definition is fine), so an unknown sight is never read as unseen. Watchers are worked out
 in preflight, in the cast's sorted order.
 
 **The arm and the word are switched on, never guessed.** Preflight reads
