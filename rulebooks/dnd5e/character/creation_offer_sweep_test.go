@@ -23,6 +23,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 )
 
 // TestEveryOfferAnsweredFromItselfIsAccepted holds rpg-project#2077's own
@@ -119,17 +120,13 @@ type knownGap struct {
 	full      int
 }
 
-// knownGaps are the strandings the widened sweep found (rpg-project#2083):
-//   - a Life cleric is offered "Warhammer (if proficient)" without the
-//     proficiency, and its creation check refuses it (1,024 answers until
-//     a Dwarf held warhammers, rpg-project#2088; 820 since);
-//   - a Nature cleric's druid cantrip and its cleric cantrips are asked at
-//     one door and both list Resistance (and Guidance), and the judge
-//     refuses a cantrip chosen by both.
-var knownGaps = []knownGap{
-	{answerLast, classes.Cleric, classes.LifeDomain, "ValidateChoices: starting warhammer requires weapon proficiency", 820},
-	{answerLast, classes.Cleric, classes.NatureDomain, "ValidateChoices: Resistance is chosen more than once", 1463},
-}
+// knownGaps are the strandings the sweep has found and not yet fixed. It is
+// empty: the two the widened sweep found (rpg-project#2083) are fixed
+// (rpg-project#2077). The Life cleric's warhammer without its proficiency
+// (820 answers in the full run) is now offered unavailable, with why, and
+// is not taken; the Nature cleric's two cantrip questions (1,463) each
+// note the other's pick, and are answered without it.
+var knownGaps = []knownGap{}
 
 // strandedByGap is stranded split into what no known gap names, said, and
 // how many each known gap strands, by its words: a gap names a stranding
@@ -206,11 +203,15 @@ var sweepPinned = []pinnedDraft{
 		"rpg-toolkit#3272: the background's artisan's tools offered the Dwarf's own tool pick (held-first)"},
 	{classes.Cleric, classes.LifeDomain, races.HalfElf, "", []skills.Skill{skills.History, skills.Medicine}, backgrounds.Acolyte,
 		"rpg-toolkit#3270: the offer asked for more skills than it offered; the judge read the class's raw rows; " +
-			"knownGaps: the Life domain's warhammer without its proficiency"},
+			"the Life domain's warhammer without its proficiency (rpg-project#2077)"},
 	{classes.Cleric, classes.NatureDomain, races.HalfElf, "", []skills.Skill{skills.History, skills.Medicine}, backgrounds.Acolyte,
-		"rpg-toolkit#3270: the same two, at the Nature domain; knownGaps: its two cantrip questions both list Resistance"},
+		"rpg-toolkit#3270: the same two, at the Nature domain; its two cantrip questions both list Resistance (rpg-project#2077)"},
 	{classes.Cleric, classes.NatureDomain, races.HalfElf, "", []skills.Skill{skills.Acrobatics, skills.AnimalHandling}, backgrounds.Acolyte,
 		"rpg-toolkit#3270: the Nature domain's skill question not trimmed of a skill the race gave"},
+	{classes.Cleric, classes.TrickeryDomain, races.Human, "", nil, backgrounds.Acolyte,
+		"rpg-project#2077: chain mail and the warhammer taken without their proficiencies, which nothing refused (last)"},
+	{classes.Cleric, classes.TrickeryDomain, races.Dwarf, races.HillDwarf, nil, backgrounds.Acolyte,
+		"rpg-project#2077: the warhammer is the Dwarf's by its training, asked of what the draft holds"},
 }
 
 // pinned reports whether the draft is one of [sweepPinned].
@@ -595,9 +596,13 @@ func classAnswered(a answering, d *Draft, class classes.Class, subclass classes.
 	if mods == nil {
 		return in
 	}
+	// A second cantrip question at the step says which of its cantrips the
+	// first took (offerCantrips), and is answered as a player reading it
+	// would: without them.
 	for _, c := range mods.AdditionalCantrips {
+		left := slices.DeleteFunc(slices.Clone(c.Options), func(sp spells.Spell) bool { return slices.Contains(answer.Cantrips, sp) })
 		answer.SubclassChoices = append(answer.SubclassChoices, choices.Submission{
-			Category: shared.ChoiceCantrips, ChoiceID: c.ID, Values: choose(a, holds, "", c.Options, c.Count),
+			Category: shared.ChoiceCantrips, ChoiceID: c.ID, Values: choose(a, holds, "", left, c.Count),
 		})
 	}
 	for _, s := range reqs.AdditionalSkills {
@@ -620,18 +625,20 @@ func firstEquipment(reqs []*choices.EquipmentRequirement) []EquipmentChoiceSelec
 	return equipmentAnswered(answerFirst, nil, reqs)
 }
 
-// equipmentAnswered answers each equipment question as a says: its first
-// option, its last, or the first listing a tool already held (holds,
-// [holdingsFor]); and each of that option's lists the same way.
+// equipmentAnswered answers each equipment question as a says, from the
+// options it may take (an option the offer marks unavailable is shown, not
+// takeable): its first, its last, or the first listing a tool already held
+// (holds, [holdingsFor]); and each of that option's lists the same way.
 func equipmentAnswered(a answering, holds map[[2]string]bool, reqs []*choices.EquipmentRequirement) []EquipmentChoiceSelection {
 	var out []EquipmentChoiceSelection
 	for _, eq := range reqs {
-		option := eq.Options[0]
+		takeable := slices.DeleteFunc(slices.Clone(eq.Options), func(o choices.EquipmentOption) bool { return o.Unavailable != "" })
+		option := takeable[0]
 		switch a {
 		case answerLast:
-			option = eq.Options[len(eq.Options)-1]
+			option = takeable[len(takeable)-1]
 		case answerHeldFirst:
-			for _, o := range eq.Options {
+			for _, o := range takeable {
 				if slices.ContainsFunc(o.CategoryChoices, func(c choices.EquipmentCategoryChoice) bool {
 					return slices.ContainsFunc(c.Options, func(item choices.EquipmentItem) bool {
 						return heldRank(holds, shared.ChoiceToolProficiency, string(item.ID)) == 0

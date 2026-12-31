@@ -306,6 +306,13 @@ func (v *Validator) validateEquipment(req *EquipmentRequirement, submissions *Su
 				for _, option := range req.Options {
 					if option.ID == sub.OptionID {
 						validOption = true
+						if option.Unavailable != "" {
+							return &ValidationError{
+								Category: shared.ChoiceEquipment,
+								ChoiceID: req.ID,
+								Message:  UnavailablePick(option),
+							}
+						}
 						break
 					}
 				}

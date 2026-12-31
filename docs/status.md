@@ -173,12 +173,19 @@ a sample by default, and every draft with `-sweep.full`, each draft
 answered with its first options, its last, and what it already holds first,
 and beside the sample the drafts each bug it found stranded (`sweepPinned`),
 every way, every run.
-The background's artisan's tools and instrument are offered as a tool
-question is: a Dwarf's Smith's Tools are not offered again by the Guild
-Artisan ("Choose your artisan's tools (Smith's Tools is already yours)").
-Two strandings it finds are open, listed as known gaps: a Life cleric
-offered the warhammer without the proficiency, and a Nature cleric's druid
-and cleric cantrip questions both listing Resistance (rpg-project#2083). An option a
+The background's artisan's tools and instrument are items as well as
+proficiencies, so a tool already held stays offered: she keeps the item,
+the proficiency is held once, and the question says so ("Choose your
+artisan's tools (you already have the Smith's Tools proficiency)"); a
+replacement proficiency pick is not built (rpg-project#2077). An equipment
+option that needs a proficiency (`if_proficient`: the cleric's warhammer
+and chain mail) is offered unavailable, with why ("needs Martial Weapons
+proficiency"), asked of what the draft holds whatever gave it (a Dwarf
+Trickery cleric's warhammer is hers by Dwarven Combat Training), and a pick
+of it is refused in the same words. Two questions of one kind at one step
+each say the other's recorded pick ("Choose 3 cantrips (Guidance is your
+Nature Domain cantrip pick)"); a pick in both is still refused. The sweep
+has no known gaps. An option a
 later step already picked stays offered and is named ("Choose a musical
 instrument proficiency (Bagpipes is your Bard pick)"). This
 departs from 2014 on purpose: 2014 keeps a chosen duplicate and lets ANY skill

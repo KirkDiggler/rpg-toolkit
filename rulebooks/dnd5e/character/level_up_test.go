@@ -112,7 +112,7 @@ func (s *LevelUpSuite) cleric() *Character {
 			},
 			Equipment: []EquipmentChoiceSelection{
 				{ChoiceID: choices.ClericWeapons, OptionID: choices.ClericWeaponMace},
-				{ChoiceID: choices.ClericArmor, OptionID: choices.ClericArmorChainMail},
+				{ChoiceID: choices.ClericArmor, OptionID: choices.ClericArmorScale},
 				{ChoiceID: choices.ClericSecondaryWeapon, OptionID: choices.ClericSecondaryShortbow},
 				{ChoiceID: choices.ClericPack, OptionID: choices.ClericPackExplorer},
 				{ChoiceID: choices.ClericHolySymbol, OptionID: choices.ClericHolyAmulet},

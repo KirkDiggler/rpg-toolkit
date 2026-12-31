@@ -80,6 +80,21 @@ type EquipmentOption struct {
 	Items           []EquipmentItem           `json:"items"`            // What you get if you choose this
 	Label           string                    `json:"label"`            // e.g., "Chain mail"
 	CategoryChoices []EquipmentCategoryChoice `json:"category_choices"` // Category-based selections this option grants
+	// IfProficient says the option may be taken only by a character
+	// proficient with each of its items (2014's "warhammer (if
+	// proficient)"). It is data on the option; whether the character is
+	// proficient is asked of what the draft holds at that step, whatever
+	// gave it ([ProficiencyNeeded]).
+	IfProficient bool `json:"if_proficient,omitempty"`
+	// Unavailable is why the option cannot be taken by this character, in
+	// a player's words ("needs Martial Weapons proficiency"), or empty
+	// when it can. The offer sets it ([ProficiencyNeeded]) and the option
+	// is still listed, to be shown unavailable with its reason; the judge
+	// refuses a pick of it in the same words. NO BOOLEAN BESIDE IT: the
+	// reason is the declaration, as a sequence step's disadvantage is
+	// (combat/actions.SequenceStep), so an option cannot be unavailable
+	// for no reason.
+	Unavailable string `json:"unavailable,omitempty"`
 }
 
 // EquipmentItem represents an item in an equipment option
@@ -1415,11 +1430,11 @@ func getClericEquipmentRequirements() []*EquipmentRequirement {
 				},
 				{
 					ID:    ClericWeaponWarhammer,
-					Label: "Warhammer (if proficient)",
+					Label: "Warhammer",
 					Items: []EquipmentItem{
 						{ID: weapons.Warhammer, Quantity: 1},
 					},
-					// Note: War Domain and some others grant martial weapon proficiency
+					IfProficient: true,
 				},
 			},
 			Label: "Choose your weapon",
@@ -1444,11 +1459,11 @@ func getClericEquipmentRequirements() []*EquipmentRequirement {
 				},
 				{
 					ID:    ClericArmorChainMail,
-					Label: "Chain mail (if proficient)",
+					Label: "Chain mail",
 					Items: []EquipmentItem{
 						{ID: armor.ChainMail, Quantity: 1},
 					},
-					// Note: Life, Nature, Tempest, and War domains grant heavy armor proficiency
+					IfProficient: true,
 				},
 			},
 			Label: "Choose your armor",
