@@ -130,10 +130,10 @@ func (s *ProficiencyTwiceSuite) TestTheRaceOfferLeavesOutWhatTheBackgroundGives(
 // TestTheBackgroundOfferLeavesOutGrantsNotALaterPick: an Outlander's
 // instrument, asked beside a class row that grants a lute, leaves the lute
 // out and says why. Asked of a bard who CHOSE a lute, a flute and a drum,
-// it offers all three: the class comes after the background, so a pick
-// they share is the class's to change, and the class is the step left
-// incomplete. A Criminal's gaming set, which nothing gives, is offered
-// whole.
+// it offers all three, and names them as the Bard's: the class comes
+// after the background, so a pick they share is the class's to change, and
+// the class is the step left incomplete. A Criminal's gaming set, which
+// nothing gives, is offered whole.
 func (s *ProficiencyTwiceSuite) TestTheBackgroundOfferLeavesOutGrantsNotALaterPick() {
 	real := s.real
 	levelRows.grants = func(class classes.Class, level int) []classes.Grant {
@@ -151,8 +151,11 @@ func (s *ProficiencyTwiceSuite) TestTheBackgroundOfferLeavesOutGrantsNotALaterPi
 	bard := newBardDraft(s.T(), 16)
 	s.Require().NoError(bard.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.Outlander,
 		Choices: BackgroundChoices{Tools: []shared.SelectionID{"lute"}}}))
-	s.Equal(choices.GetBackgroundRequirements(backgrounds.Outlander).Tools, bard.BackgroundRequirements().Tools,
+	offered := bard.BackgroundRequirements().Tools
+	s.Equal(choices.GetBackgroundRequirements(backgrounds.Outlander).Tools.Options, offered.Options,
 		"a later source's pick is not left out")
+	s.Equal("Choose a musical instrument proficiency (Drum, Flute and Lute are your Bard picks)", offered.Label,
+		"and is named as the later source's")
 	s.True(bard.IsBackgroundComplete(), "the background's lute is the earlier pick")
 	s.False(bard.IsClassComplete())
 	s.EqualError(bard.ValidateChoices(), "Lute is chosen twice (Outlander and Bard); choose another")
