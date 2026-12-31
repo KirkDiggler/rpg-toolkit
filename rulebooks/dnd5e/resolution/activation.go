@@ -492,6 +492,10 @@ type activationMachine struct {
 	world *Participants
 }
 
+// actor is the ability and the member who uses it, who pays for it
+// ([Input.validatePayer]).
+func (m *activationMachine) actor() (string, string) { return m.ability.String(), m.member }
+
 // Start is pure preflight and runs before payment: it finds the actor and the
 // target in the cast and yields the step that does the work, without touching
 // either.
@@ -501,10 +505,6 @@ type activationMachine struct {
 // discovering it after the door has been paid at would charge somebody for an
 // interaction that cannot run. It is the same preflight [strikeMachine] does
 // for a combatant it was never handed.
-// actor is the ability and the member who uses it, who pays for it
-// ([Input.validatePayer]).
-func (m *activationMachine) actor() (string, string) { return m.ability.String(), m.member }
-
 func (m *activationMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	m.world = cast
 	if m.cast != nil {

@@ -494,11 +494,15 @@ who reacts) and a sequence. Paid by another, each is refused in preflight as
 `ErrBadAction`, naming both (`TestTheOneWhoUsesADescriptionPaysForIt`,
 `TestTheOneWhoActsPaysForEveryMachineThatCharges`,
 `TestAMultiattackIsPaidByTheOneWhoMakesIt`,
-`TestADescribedAbilityPaidByAnotherIsRefused`). A machine that names no one
-who acts takes no payment, and a cost sent with one is refused the same way:
-a boundary, a save, a contest, a giving, an obeying, a place closing, a
-resumed machine (paid at its resume from `Pause.Cost`), a movement step (no
-declared action) and standing up (no caller prices it). `ErrNoPayer` is
+`TestADescribedAbilityPaidByAnotherIsRefused`). Every other machine is
+not priced at this door yet, and a cost sent with one is refused the same
+way. Each names what lifts it: a boundary, a save, a contest, a giving, an
+obeying and a place closing need an actor to name first; a resumed machine is
+paid at its resume from `Pause.Cost`; a movement step and standing up are one
+`actor()` away (no caller prices them today); a commanded creature (a Beast
+Master's companion, Commander's Strike's ally) acts for a payer who is not
+the actor, and Commander's Strike has two, which a `Cost`'s single `PayerID`
+cannot say yet. `ErrNoPayer` is
 unchanged: it refuses a payer (now the actor) the cast cannot charge.
 
 A scene that runs a priced description to test something else pays its price
