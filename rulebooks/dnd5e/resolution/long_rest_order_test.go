@@ -108,6 +108,18 @@ func (s *LongRestOrderTestSuite) TestAFrenziedLongRestEndsTheRageBeforeItTakesAL
 	}
 }
 
+// Door: LongRest. A plain long rest takes one level of exhaustion: 1 → 0,
+// 2 → 1, 6 → 5. The drain is on finishing the rest (long_rest_finished,
+// rpg-project#2048), so a resolution that never hears the finish drains
+// nothing; this row is what goes red then.
+func (s *LongRestOrderTestSuite) TestAPlainLongRestTakesOneLevel() {
+	for _, row := range []struct{ before, after int }{{1, 0}, {2, 1}, {6, 5}} {
+		out := s.rest(1, exhausted(row.before))
+
+		s.Equal(row.after, exhaustionOf(out.Character.Statuses), "%d before", row.before)
+	}
+}
+
 // Door: ShortRest. A short rest is one moment, unchanged: a status it
 // ends that gives exhaustion deepens it, and nothing takes a level back.
 func (s *LongRestOrderTestSuite) TestAShortRestTakesNoLevel() {

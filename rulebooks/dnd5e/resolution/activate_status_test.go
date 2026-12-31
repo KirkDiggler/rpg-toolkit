@@ -110,19 +110,24 @@ func (s *ActivateStatusTestSuite) TestDodgeAndDisengageGiveTheirStatusAndNoCondi
 
 // TestTheBaseHideIsRefusedOnTheActivationPath: the Hide action's giving
 // carries Hide's check (rpg-project#2027), a part this path does not read,
-// so the base Hide is refused by name rather than given unchecked; it is
-// used from its description, where the effect machine makes the check
-// (rpg-project#2033).
+// so the base Hide is refused by name before the charge, nothing spent,
+// rather than given unchecked; it is used from its description, where the
+// effect machine makes the check (rpg-project#2033).
 func (s *ActivateStatusTestSuite) TestTheBaseHideIsRefusedOnTheActivationPath() {
 	roller := facedRoller{d20: 20, other: 1}
 	machine, err := NewActivation(&ActivationInput{MemberID: heroID, Ability: refs.CombatAbilities.Hide(),
 		ObserverPassivePerceptions: []int{30}, Roller: roller})
 	s.Require().NoError(err)
 
-	_, err = s.resolve(machine, roller, nil, s.scene(s.fixtures.barbarian(2))...)
+	cast := s.scene(s.fixtures.barbarian(2))
+	before := *cast[0].Character.ActionEconomy
+
+	out, err := s.resolve(machine, roller, nil, cast...)
 
 	s.Require().ErrorIs(err, ErrBadActivation)
 	s.Contains(err.Error(), `the part "test", which the activation path does not read`)
+	s.Nil(out, "nothing is written")
+	s.Equal(before, *cast[0].Character.ActionEconomy, "nothing is charged")
 }
 
 func (s *ActivateStatusTestSuite) TestHelpLandsOnTheAllyTheHeroHelps() {
