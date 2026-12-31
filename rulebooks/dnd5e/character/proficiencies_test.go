@@ -55,7 +55,7 @@ func (s *ProficienciesSuite) TestFighterProficiencies() {
 		ClassID: classes.Fighter,
 		Choices: ClassChoices{
 			Skills: []skills.Skill{
-				skills.Athletics,
+				skills.Acrobatics,
 				skills.Perception,
 			},
 			Equipment: []EquipmentChoiceSelection{

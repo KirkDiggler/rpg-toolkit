@@ -166,7 +166,12 @@ func (s *LevelOneRowsSuite) TestAPickOfALanguageTheRaceGivesIsRefused() {
 			s.False(draft.IsRaceComplete())
 			_, err := draft.ToCharacter(s.ctx, "open-pick-1", s.bus)
 			s.Require().Error(err)
-			s.Contains(err.Error(), "You already speak "+languages.Display(given))
+			speaker := race
+			if race.IsSubrace() {
+				speaker = race.ParentRace()
+			}
+			s.EqualError(err, languages.Display(given)+" is already yours from "+speaker.Name()+"; choose another",
+				"the one judge of a pick already held speaks first (rpg-project#2077)")
 		})
 	}
 }

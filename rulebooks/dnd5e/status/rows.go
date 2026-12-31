@@ -214,7 +214,7 @@ func Rows(in *RowsInput) []Row {
 			if at >= 0 {
 				e := st.Effects[at]
 				row.ID = copyID + effectKey(at, e)
-				row.To = subjectsWords(slices.DeleteFunc(slices.Clone(e.On), func(on effects.Subject) bool { return !slices.Contains(in.Asked, on) }))
+				row.To = rowTo(e.Do, slices.DeleteFunc(slices.Clone(e.On), func(on effects.Subject) bool { return !slices.Contains(in.Asked, on) }))
 			}
 			rows = append(rows, row)
 		}
@@ -223,7 +223,7 @@ func Rows(in *RowsInput) []Row {
 				continue
 			}
 			row := head
-			row.ID, row.State, row.Does, row.To, row.Takes = copyID+effectKey(j, e), NotBearing, sayDos(fillEach(st, e.Do, in.Numbers)), subjectsWords(e.On), takes(e.Do)
+			row.ID, row.State, row.Does, row.To, row.Takes = copyID+effectKey(j, e), NotBearing, sayDos(fillEach(st, e.Do, in.Numbers)), rowTo(e.Do, e.On), takes(e.Do)
 			rows = append(rows, row)
 		}
 		if ending[i] {
@@ -364,6 +364,17 @@ func kindName(d Do) string {
 		}
 	}
 	return ""
+}
+
+// rowTo is a row's To: what its effect answers, in words
+// ([subjectsWords]), or nothing when every do is a [Scale], whose own
+// words already name what it scales ([sayScale]: "speed halved"), so the
+// row never reads "speed halved to its speed".
+func rowTo(dos []Do, on []effects.Subject) string {
+	if len(dos) > 0 && !slices.ContainsFunc(dos, func(d Do) bool { _, scale := d.(Scale); return !scale }) {
+		return ""
+	}
+	return subjectsWords(on)
 }
 
 // isAnswer reports whether d answers a question ([answersQuestions]; a

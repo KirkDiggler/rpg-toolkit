@@ -38,7 +38,7 @@ func (s *ClericFinalizeSuite) classInput() *SetClassInput {
 	return &SetClassInput{
 		ClassID: classes.Cleric, SubclassID: classes.LifeDomain,
 		Choices: ClassChoices{
-			Skills:   []skills.Skill{skills.Medicine, skills.Religion},
+			Skills:   []skills.Skill{skills.Insight, skills.Persuasion},
 			Cantrips: []spells.Spell{spells.SacredFlame, spells.Guidance, spells.Light},
 			Spells: []spells.Spell{
 				spells.Bane, spells.Command, spells.HealingWord, spells.Sanctuary,
@@ -814,7 +814,8 @@ func (s *ClericFinalizeSuite) TestKnowledgeRejectsAlreadyKnownLanguageAndForeign
 	in.Choices.SubclassChoices[1].Values[0] = languages.Dwarvish // human's existing choice
 	draft := s.draft(in)
 	_, err := draft.ToCharacter(context.Background(), "duplicate-language", events.NewEventBus())
-	s.ErrorContains(err, "already known")
+	s.EqualError(err, "Dwarvish is chosen twice (Human and Knowledge Domain); choose another",
+		"one judge names both sources (rpg-project#2077)")
 	in.Choices.SubclassChoices[0].ChoiceID = "cleric-skills"
 	s.Error(draft.SetClass(in))
 	in = s.classInput()
