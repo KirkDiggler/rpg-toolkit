@@ -1410,7 +1410,10 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   `asOnePayment` sums the action and the strike without netting, and the
   gate lets a price spend what the same price banks, netting the two when it
   pays, so the sheet ends byte for byte as before
-  (`TestTheFirstSwingLeavesTheSheetAsTheNettedPriceDid`).
+  (`TestTheFirstSwingLeavesTheSheetAsTheNettedPriceDid`). A price that pays a
+  spend wholly from its own grant and charges nothing else (no slot, no pool,
+  no capacity beyond its grant) is refused at `Validate`
+  (`TestAPriceThatSpendsOnlyWhatItBanksIsNotAPrice`).
   A monk with two light weapons is not offered the two-weapon attack:
   `CostOfAttack` picks Martial Arts (rpg-project#2063). A capacity with a choice inside it (Polearm Master's other
   end), and a reaction-timed one, are written down, not built. Session still

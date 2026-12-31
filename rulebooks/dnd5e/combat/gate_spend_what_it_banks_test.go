@@ -5,6 +5,7 @@ package combat_test
 
 import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 )
 
@@ -89,4 +90,62 @@ func (s *GateTestSuite) TestAGrantPaysOnlyForItsOwnKey() {
 	}
 
 	s.False(combat.CanPay(ledger, price))
+}
+
+// Catches a gate that credits one key's grant to every capacity (the
+// mutant that survived rpg-toolkit#3285's review): an off-hand attack
+// spent against a price that banks only an attack, from an empty bank, is
+// short; the attack grant pays for attacks alone.
+func (s *GateTestSuite) TestAnAttackGrantPaysForNoOtherCapacity() {
+	ledger := newSpyLedger()
+	ledger.slots[coreCombat.ActionStandard] = 1
+	price := &combat.SpendProfile{
+		Slots:    map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1},
+		Capacity: map[combat.CapacityType]int{combat.CapacityOffHandAttack: 1},
+		Grants:   map[combat.CapacityType]int{combat.CapacityAttack: 1},
+	}
+
+	s.False(combat.CanPay(ledger, price))
+	s.Require().EqualError(combat.Pay(ledger, price), "no off-hand attack left")
+	s.Zero(ledger.writes)
+}
+
+// Catches a price that pays a spend wholly from its own grant and charges
+// nothing else (rpg-toolkit#3285's review): payable from an empty bank, it
+// would write nothing and still say it spent. Such a price is refused as
+// malformed, at Validate, before anything is asked of a ledger; the first
+// swing, which also charges the action, is a price.
+func (s *GateTestSuite) TestAPriceThatSpendsOnlyWhatItBanksIsNotAPrice() {
+	for name, price := range map[string]*combat.SpendProfile{
+		"spends what it banks": {
+			Capacity: map[combat.CapacityType]int{combat.CapacityAttack: 1},
+			Grants:   map[combat.CapacityType]int{combat.CapacityAttack: 1},
+		},
+		"spends less than it banks": {
+			Capacity: map[combat.CapacityType]int{combat.CapacityAttack: 1},
+			Grants:   map[combat.CapacityType]int{combat.CapacityAttack: 2, combat.CapacityAttackActionTaken: 1},
+		},
+	} {
+		err := price.Validate()
+		s.Require().Error(err, name)
+		s.Contains(err.Error(), "charges nothing else", name)
+
+		ledger := newSpyLedger()
+		s.False(combat.CanPay(ledger, price), name)
+		s.Require().Error(combat.Pay(ledger, price), name)
+		s.Zero(ledger.writes, name)
+	}
+
+	s.Require().NoError(swingOnEmpty().Validate(), "the first swing charges the action beside it")
+	beyond := &combat.SpendProfile{
+		Capacity: map[combat.CapacityType]int{combat.CapacityAttack: 2},
+		Grants:   map[combat.CapacityType]int{combat.CapacityAttack: 1},
+	}
+	s.Require().NoError(beyond.Validate(), "a spend beyond its own grant charges the bank")
+	withPool := &combat.SpendProfile{
+		Capacity: map[combat.CapacityType]int{combat.CapacityAttack: 1},
+		Grants:   map[combat.CapacityType]int{combat.CapacityAttack: 1},
+		Pools:    map[coreResources.ResourceKey]int{"ki": 1},
+	}
+	s.Require().NoError(withPool.Validate(), "a pool is a charge")
 }
