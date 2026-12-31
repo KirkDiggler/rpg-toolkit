@@ -308,8 +308,9 @@ func proficiencyBonusForLevel(level int) int {
 	return 2 + (level-1)/4
 }
 
-// GetSpeed returns the character's base walking speed in feet from their race:
-// the speed before any status. The speed the character has now (Unarmored
+// GetSpeed returns the character's base walking speed in feet from their
+// race and subrace ([races.Speed]: a Wood Elf's 35): the speed before any
+// status. The speed the character has now (Unarmored
 // Movement added, exhaustion's halving) is a question its statuses answer:
 // [status.SheetRead].Speed, read with [Character.SheetFacts].
 //
@@ -320,11 +321,7 @@ func (c *Character) GetSpeed() int {
 	if c == nil {
 		return 0
 	}
-	data := races.GetData(c.raceID)
-	if data == nil {
-		return 0
-	}
-	return data.Speed
+	return races.Speed(c.raceID, c.subraceID)
 }
 
 // GetExtraAttacksCount returns the number of extra attacks granted by class features.

@@ -205,7 +205,38 @@ func (p *SpendProfile) Validate() error {
 		}
 	}
 
-	return nil
+	return p.validateOwnGrantSpends()
+}
+
+// validateOwnGrantSpends refuses a price that pays a spend wholly from what
+// it banks itself and charges nothing else (rpg-toolkit#3285's review). The
+// gate pays a capacity from the same price's grant first
+// ([Pay], rpg-project#2060: the Attack action's first swing spends an attack
+// its own action banks), which is honest only beside a real charge: the
+// first swing also spends the action. Alone, such a price would be payable
+// from an empty bank, write nothing of the key, and still say it spent.
+// A slot, a pool, or a capacity spent beyond its own grant is a charge.
+func (p *SpendProfile) validateOwnGrantSpends() error {
+	if len(p.Slots) > 0 || len(p.Pools) > 0 {
+		return nil
+	}
+	var covered []CapacityType
+	for _, key := range CapacityTypes() {
+		spent := p.Capacity[key]
+		if spent == 0 {
+			continue
+		}
+		if spent > p.Grants[key] {
+			return nil
+		}
+		covered = append(covered, key)
+	}
+	if len(covered) == 0 {
+		return nil
+	}
+	return rpgerr.Newf(rpgerr.CodeInvalidArgument,
+		"the price spends %s from what it banks itself and charges nothing else: "+
+			"a price may pay a spend from its own grant only beside a real charge", capacity.Words(covered[0], p.Capacity[covered[0]]))
 }
 
 // validateCapacities checks one of the three keyed-capacity maps. They have

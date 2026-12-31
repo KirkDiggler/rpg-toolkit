@@ -60,6 +60,9 @@ type targetStepInput struct {
 	// Read on the statuses path only, for the facts of the blow's events.
 	Attack *combatActions.AttackProfile
 	Mode   generic.Value
+	// Spends is what the attack spends ([statusAttackInput.Spends]); "" for
+	// damage no attack dealt, which spends none.
+	Spends generic.Value
 
 	// HearHurt, when set, is how the door hears the target's hurt itself,
 	// in a hearing that can pause, after the blow is received and before
