@@ -171,6 +171,11 @@ type givenRecord struct {
 	// Given is that copy's, and Title is empty (no copy of this giving is
 	// held). Nil for every other giving.
 	Deepened *generic.Deepened
+	// Told is whether a teller has told this giving: a door's own list
+	// ([appliedStatuses], [givenEffects]) sets it as it reads it, so what
+	// no door told is left for the call's own list
+	// ([courier.untoldGivings]). One teller per giving.
+	Told bool
 }
 
 // heldLink is the link of the copy g's giving left its holder holding:

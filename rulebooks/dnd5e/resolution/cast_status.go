@@ -896,7 +896,21 @@ func (m *castMachine) statusKeep(ctx context.Context, held *combatActions.Status
 		with = map[string]any{}
 	}
 	with[status.LinkHole] = m.statusLink
-	return m.statusGive(ctx, m.casterID, status.Apply{Status: id, To: m.casterID, With: with, Link: m.statusLink})
+	c := m.cast.courier
+	mark := len(c.given)
+	if err := m.statusGive(ctx, m.casterID, status.Apply{Status: id, To: m.casterID, With: with, Link: m.statusLink}); err != nil {
+		return err
+	}
+	// The keeper is the cast's to tell, as its concentration and its
+	// lasting, never as a status given: it is marked told so the call
+	// does not tell it again ([courier.untoldGivings]). Only the keeper's
+	// own giving: anything its giving set off is still the call's to tell.
+	for i := mark; i < len(c.given); i++ {
+		if g := c.given[i]; g.Holder == m.casterID && g.Status == id && g.Link == m.statusLink {
+			c.given[i].Told = true
+		}
+	}
+	return nil
 }
 
 // statusApplied is every giving that landed since mark, as the cast's
@@ -911,29 +925,71 @@ func (m *castMachine) statusApplied(mark int) []ImposedEffect {
 // replaced is told just ahead of it, as a removal with the reason
 // [generic.Replaced] ([givenRecord.Replaced]), as the record reads
 // the rules: the old copy came off, then the new one went on.
+//
+// It tells what it reads: each giving it reads is marked told
+// ([givenRecord.Told]), so the call does not tell it again.
 func appliedStatuses(c *courier, mark int) []ImposedEffect {
 	var applied []ImposedEffect
-	for _, g := range c.given[mark:] {
-		if g.untold() {
-			continue
-		}
-		ref := status.RefOf(g.Status)
-		for _, r := range g.Replaced {
-			address := status.Address{Holder: r.Holder, Status: g.Status, Link: r.Gone.Link}
-			applied = append(applied, removedEffect(address, r.Title, string(generic.Replaced),
-				fmt.Sprintf("%s replaced by a newer instance", r.Title)))
-		}
-		applied = append(applied, ImposedEffect{
-			Kind: ImposedStatusGiven, Ref: ref, Description: c.givenTitle(g),
-			Detail:      c.instanceDetail(g),
-			RecipientID: g.Holder,
-			Address:     status.Address{Holder: g.Holder, Status: g.Status, Link: g.heldLink()},
-			GiverID:     g.Giver,
-			Given:       g.Given,
-			Deepened:    g.Deepened,
-		})
+	for i := mark; i < len(c.given); i++ {
+		applied = append(applied, c.tell(i)...)
 	}
 	return applied
+}
+
+// untoldGivings is every giving of the call no teller has told yet
+// ([givenRecord.Told]), told as [appliedStatuses] tells them and marked
+// told: what the call itself tells on [Output.Given], a boundary's
+// [BoundaryOutcome.Given] or a rest's Given. A giving to a place is not
+// here. A nil courier gave nothing.
+func (c *courier) untoldGivings() []ImposedEffect {
+	if c == nil {
+		return nil
+	}
+	var out []ImposedEffect
+	for i := range c.given {
+		// A place is no participant: its givings are its area's to tell
+		// (a cast's opened area, a place's DirtyPlaces), never a member's,
+		// as its endings are never on Output.Ended ([goneRecord.place]).
+		if !c.given[i].Told && !c.isPlace(c.given[i].Holder) {
+			out = append(out, c.tell(i)...)
+		}
+	}
+	return out
+}
+
+// tell is giving i as applied effects ([courier.imposed]), marked told
+// when anything is told of it: a giving no one is told
+// ([givenRecord.untold]) is left as it was.
+func (c *courier) tell(i int) []ImposedEffect {
+	applied := c.imposed(c.given[i])
+	if len(applied) > 0 {
+		c.given[i].Told = true
+	}
+	return applied
+}
+
+// imposed is the giving g as applied effects: the copy it replaced, as a
+// removal, then the giving. Nothing for a giving no one is told
+// ([givenRecord.untold]).
+func (c *courier) imposed(g givenRecord) []ImposedEffect {
+	if g.untold() {
+		return nil
+	}
+	var applied []ImposedEffect
+	for _, r := range g.Replaced {
+		address := status.Address{Holder: r.Holder, Status: g.Status, Link: r.Gone.Link}
+		applied = append(applied, removedEffect(address, r.Title, string(generic.Replaced),
+			fmt.Sprintf("%s replaced by a newer instance", r.Title)))
+	}
+	return append(applied, ImposedEffect{
+		Kind: ImposedStatusGiven, Ref: status.RefOf(g.Status), Description: c.givenTitle(g),
+		Detail:      c.instanceDetail(g),
+		RecipientID: g.Holder,
+		Address:     status.Address{Holder: g.Holder, Status: g.Status, Link: g.heldLink()},
+		GiverID:     g.Giver,
+		Given:       g.Given,
+		Deepened:    g.Deepened,
+	})
 }
 
 // startedStatusMachine is [startedMachine] on the statuses path: an attack

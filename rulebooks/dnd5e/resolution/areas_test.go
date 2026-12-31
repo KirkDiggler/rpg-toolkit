@@ -94,6 +94,10 @@ func (s *ConcentrationTestSuite) TestAFogCloudReportsOneOpenedAreaAndWritesNoShe
 	s.Empty(out.ClosedAreas, "nothing was concentrating before")
 	s.Empty(out.World.SightAreas, "the host opens it through the encounter's verb; resolution does not")
 	s.noSheetHoldsTheFog(out)
+	// The fog's place and the caster's keepers are the cast's to tell, as
+	// its area and its concentration: never again on the call's givings
+	// (rpg-project#2015).
+	s.Empty(out.Given, "nothing the cast tells is told again")
 }
 
 // Known-creature targeting decides from the encounter's believed-aim answer

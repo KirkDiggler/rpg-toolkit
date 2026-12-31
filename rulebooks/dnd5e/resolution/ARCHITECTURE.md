@@ -148,6 +148,35 @@ rest and a departure keep their own collectors and lists. For a sequence,
 `Output.Ended` is the whole interaction's list and is not moved onto the
 steps.
 
+**Every giving is told once (rpg-project#2015).** The giving's twin of
+`Output.Ended` is `Output.Given`: every status given in the call that no
+teller already told, in the shape a door tells one (`ImposedEffect`, with a
+deepening's `Deepened` and a replaced copy ahead of it).
+- The door tellers, `appliedStatuses` and `givenEffects`, mark each giving
+  they read as told (`givenRecord.Told`).
+- A cast marks its own keepers (`concentrating`, `spell_lasting`) as told,
+  because its outcome tells them as its concentration.
+- `courier.untoldGivings` tells the rest.
+
+What lands in `Output.Given`:
+- a status an ending gave inside a blow's damage (rage over at 0, then its
+  frenzy's exhaustion);
+- a place's occupant marker on entry;
+- a status a hit gives through a held status's step;
+- the givings made before a pause.
+
+A giving to a place is never there: it is the place's area to tell, as its
+endings are never on `Output.Ended`. A stopped giving and the rules'
+bookkeeping are never told.
+
+Each outcome that has its own list carries the rest instead:
+- a boundary moves the list onto `BoundaryOutcome.Given` (as it moves
+  `Ended`);
+- a long rest and a short rest carry `Given` on their outputs.
+
+Death saves, departure and a check are not covered yet: each becomes its own
+line when a use case lands.
+
 `resolveOn` returns two separate lists
 in publication order on the shared `Output`, including for a boundary:
 `StatusRoundCountChanges` for rounds that begin or scale, and `NextTurnsAwaited`
