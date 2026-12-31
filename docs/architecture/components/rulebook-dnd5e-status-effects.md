@@ -182,17 +182,18 @@ one hearing are one question only at the same turn part and the same
 pools. What a status that keeps its own count spends is stated on the
 pause as `Cost.Uses` and paid by the taking, after the choice.
 
-<details><summary>Proof: 8 claims</summary>
+<details><summary>Proof: 9 claims</summary>
 
 | Claim | Proof |
 |---|---|
 | A drafted Light cleric attacked by a creature it sees is asked at a reaction and one `warding_flare` in `Profile.Pools`, nothing spent at the pause; a yes spends one use and the reaction and the attack rolls at disadvantage. | `TestOfferPoolCostSuite/TestALightClericIsAskedAndAYesPaysTheReactionAndAUseAtTheDoor` |
+| A chooser answering at the host's door, with no pause, pays one `warding_flare` and the reaction on a yes, and neither on a no. | `TestOfferPoolCostSuite/TestAChooserAtTheHostsDoorPaysThePoolAndTheReaction` |
 | A cleric with no use left, or no reaction left, is not asked and spends nothing. | `TestOfferPoolCostSuite/TestAClericWhoCannotPayIsNotAsked` |
 | A decline spends neither the use nor the reaction. | `TestOfferPoolCostSuite/TestADeclineSpendsNothing` |
 | A drafted Tempest cleric is asked once with two choices at one price; one yes spends one use and the other choice is not asked. | `TestOfferPoolCostSuite/TestATempestClericIsAskedOnceWithTwoChoicesAndOneYesSpendsOneUse` |
 | A pause saved as JSON charges the price it froze, pool included; the price with the pool edited off is refused. | `TestOfferPoolCostSuite/TestASavedPauseChargesTheFrozenPricePoolIncluded` |
 | A monster holding Warding Flare is not asked: `combat.CanPay` refuses a wolf a `warding_flare`. | `TestOfferPoolCostSuite/TestAMonsterHoldingTheStatusIsNotAsked` |
-| Two offers of one status at the same turn part and different pools are asked apart. | `TestOfferPoolCostSuite/TestOffersAtDifferentPoolsAreNotOneQuestion` |
+| Two offers of one status at the same turn part and different pools are asked apart: the first alone at its pool, then, declined, the second alone at its own. | `TestOfferPoolCostSuite/TestOffersAtDifferentPoolsAreNotOneQuestion` |
 | A status that keeps its own count states one use on the pause, pays it once on a yes, and is not asked with none left. | `TestCostUsesSuite/TestAStatusWithUsesLeftStatesOneUse`; `TestCostUsesSuite/TestATakenOfferPaysOneUseOnce`; `TestCostUsesSuite/TestAStatusWithNoUsesLeftIsNotOffered` |
 
 </details>
