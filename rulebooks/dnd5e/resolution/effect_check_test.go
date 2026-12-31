@@ -37,7 +37,8 @@ import (
 // Perception: 14 is passive 12, 20 is passive 15.
 
 // gateSite holds a marker, so a call is on the statuses path.
-const gateSite = `{"marker": {"again": "stack"}}`
+const gateSite = `{"marker": {"again": "stack"},
+  "sure": {"again": "replace", "effects": [{"on": ["check"], "do": [{"kind": "mode", "toward": "advantage"}]}]}}`
 
 // asleepDoc is a world status that takes noticing away.
 const asleepDoc = `{"name":"Asleep","changes":[{"cannot":["move","act","notice","speak"]}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`
@@ -425,21 +426,46 @@ func (s *CheckGateTestSuite) TestThinSmokeDimsEveryWatchersNotice() {
 	s.True(m.Passed)
 }
 
-// TestHideInPlateRollsAPlainD20WaitingOnWhatWornGearImposes pins today's
-// behaviour, waiting on rpg-project#2043: plate imposes disadvantage on
-// Stealth (armor.StealthDisadvantage), and nothing reads it yet, because no
-// sheet answer says what worn gear imposes on a check. The ally in plate
-// hides with faces 15 then 3 and rolls one d20, 15 + 2 = 17, beating both
-// watchers. When #2043 lands, the same roll is disadvantaged (3 + 2 = 5),
-// and this one test flips.
-func (s *CheckGateTestSuite) TestHideInPlateRollsAPlainD20WaitingOnWhatWornGearImposes() {
+// TestHideInPlateIsAtDisadvantageNamingTheArmour: plate imposes
+// disadvantage on Stealth (rpg-project#2043, the sheet's CheckImposed). The
+// ally in plate hides with faces 15 then 3, keeps the lower: 3 + 2 = 5,
+// which beats neither watcher, so no hidden; the plate is named on the
+// die. Catches: the sheet's answer not asked on the gate's road.
+func (s *CheckGateTestSuite) TestHideInPlateIsAtDisadvantageNamingTheArmour() {
 	cast := s.watched()
 	armorWearing(cast[0].Character, armor.Plate)
 	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{15, 3}, nil, cast...)
 	s.Require().NoError(err)
 	s.Equal(armor.Plate, sheetOf(out, allyID).EquipmentSlots[character.SlotArmor], "precondition: the ally wears plate")
 	m := s.made(out)
-	s.Equal(15, m.Roll, "one d20, no disadvantage from the plate yet")
-	s.Equal(17, m.Total)
+	s.Equal(3, m.Roll, "two d20s, the lower kept")
+	s.Equal(5, m.Total)
+	s.False(m.Passed)
+	s.NotContains(heldIDs(out, allyID), "hidden", "a fail gives no hidden")
+	keep := keepOf(s.T(), m.Calculation)
+	s.Require().NotNil(keep)
+	s.Equal(dnd5eEvents.KeepDisadvantage, keep.Rule)
+	s.Require().Len(keep.Imposed, 1)
+	s.Equal("Plate Armor", keep.Imposed[0].Name)
+}
+
+// TestAdvantageOnTheCheckCancelsThePlate: the ally in plate also holds
+// sure-footed (advantage on its checks); one source each way rolls one
+// die, 15 + 2 = 17, and hidden is given.
+func (s *CheckGateTestSuite) TestAdvantageOnTheCheckCancelsThePlate() {
+	sure := s.watched()
+	sure[0].Character.Statuses = append(sure[0].Character.Statuses, status.Data{ID: "sure"})
+	alone, err := s.use(hideAgainst(againstWatchers()), allyID, []int{3, 15}, nil, sure...)
+	s.Require().NoError(err)
+	s.Require().Equal(15, s.made(alone).Roll, "precondition: sure alone rolls two and keeps the higher")
+
+	cast := s.watched()
+	armorWearing(cast[0].Character, armor.Plate)
+	cast[0].Character.Statuses = append(cast[0].Character.Statuses, status.Data{ID: "sure"})
+	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{15, 3}, nil, cast...)
+	s.Require().NoError(err)
+	m := s.made(out)
+	s.Equal(15, m.Roll, "advantage and disadvantage cancel: one die")
 	s.True(m.Passed)
+	s.Contains(heldIDs(out, allyID), "hidden")
 }

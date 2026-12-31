@@ -406,6 +406,9 @@ type checkSheet interface {
 	GetSkillModifier(skill skills.Skill) int
 	GetAbilityModifier(ability abilities.Ability) int
 	GetSavingThrowModifier(ability abilities.Ability) int
+	// CheckImposed is the disadvantage the sheet's own worn gear brings to
+	// check, each source named for the item (rpg-project#2043).
+	CheckImposed(check checks.Check) []dnd5eEvents.RollSource
 }
 
 var (
@@ -502,9 +505,12 @@ func skillRef(skill skills.Skill) *core.Ref {
 	}
 }
 
-// bestApproach selects the character's best listed route and reads their
-// modifier for it: modifier minus DC, highest wins, ties to authored order —
-// the strictly-greater comparison IS the tie rule, and a test pins it.
+// bestApproach selects the character's best listed route, reads their
+// modifier for it and names it as a check ([approachModifier]): modifier minus DC, highest wins. At an equal margin, a
+// route the sheet's worn gear imposes disadvantage on
+// ([checkSheet.CheckImposed]) ranks below one it does not (plate hinders
+// Stealth, not Acrobatics); any other tie goes to authored order, the
+// strictly-better comparison being the tie rule, and a test pins it.
 //
 // Every route is validated whether or not it wins, deliberately: an authored
 // list where route three names no rulebook skill or ability is broken content
@@ -512,31 +518,36 @@ func skillRef(skill skills.Skill) *core.Ref {
 // best.
 func bestApproach(
 	ch checkSheet, approaches []encounter.CheckApproach,
-) (encounter.CheckApproach, int, skills.Skill, error) {
+) (encounter.CheckApproach, int, checks.Check, error) {
 	best := -1
 	bestModifier := 0
-	var bestSkill skills.Skill
+	var bestCheck checks.Check
+	bestHindered := false
 
 	for i, a := range approaches {
 		if a.DC < 1 {
 			// CheckApproach's own well-formedness rule ("a check with nothing
 			// to beat is not a check, and zero is what an undeclared one would
 			// look like"), enforced where the DC is about to be faced.
-			return encounter.CheckApproach{}, 0, "", fmt.Errorf(
+			return encounter.CheckApproach{}, 0, checks.Check{}, fmt.Errorf(
 				"%w: approach %q has no difficulty (DC %d)", ErrBadCheck, a.Ability, a.DC)
 		}
 
-		modifier, skill, err := approachModifier(ch, a)
+		modifier, check, err := approachModifier(ch, a)
 		if err != nil {
-			return encounter.CheckApproach{}, 0, "", err
+			return encounter.CheckApproach{}, 0, checks.Check{}, err
 		}
+		hindered := len(ch.CheckImposed(check)) > 0
 
-		if best < 0 || modifier-a.DC > bestModifier-approaches[best].DC {
-			best, bestModifier, bestSkill = i, modifier, skill
+		margin := modifier - a.DC
+		switch {
+		case best < 0, margin > bestModifier-approaches[best].DC,
+			margin == bestModifier-approaches[best].DC && bestHindered && !hindered:
+			best, bestModifier, bestCheck, bestHindered = i, modifier, check, hindered
 		}
 	}
 
-	return approaches[best], bestModifier, bestSkill, nil
+	return approaches[best], bestModifier, bestCheck, nil
 }
 
 // approachModifier reads the character's modifier for one authored route off
@@ -546,22 +557,24 @@ func bestApproach(
 // neither skill nor ability for is a CONTENT defect refused loudly — never a
 // silent zero from an unknown key.
 //
-// The returned skill is what the chain event carries: empty for a bare
-// ability route, honestly, because "no skill" is what a raw STR check is —
-// a subscriber whose predicate reads the skill declines an empty one on its
-// own, which is applicability staying the effect's business.
+// The returned check is the route as the rulebook names a check: a skill
+// route's skill and the ability it rolls, a bare ability route's ability
+// with no skill. Its skill is what the chain event carries: empty for a
+// bare ability route, honestly, because "no skill" is what a raw STR check
+// is — a subscriber whose predicate reads the skill declines an empty one
+// on its own, which is applicability staying the effect's business.
 func approachModifier(
 	ch checkSheet, a encounter.CheckApproach,
-) (int, skills.Skill, error) {
+) (int, checks.Check, error) {
 	if skill, err := skills.GetByID(a.Ability); err == nil {
-		return ch.GetSkillModifier(skill), skill, nil
+		return ch.GetSkillModifier(skill), checks.Check{Ability: skills.Ability(skill), Skill: skill}, nil
 	}
 
 	ability, err := abilities.GetByID(a.Ability)
 	if err != nil {
-		return 0, "", fmt.Errorf(
+		return 0, checks.Check{}, fmt.Errorf(
 			"%w: approach names no rulebook skill or ability (%q)", ErrBadCheck, a.Ability)
 	}
 
-	return ch.GetAbilityModifier(ability), "", nil
+	return ch.GetAbilityModifier(ability), checks.Check{Ability: ability}, nil
 }

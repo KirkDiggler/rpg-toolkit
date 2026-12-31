@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/checks"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -244,11 +245,9 @@ func (m *effectMachine) makeCheck(ctx context.Context, cast *Participants) (*Che
 		Modifier: sheet.GetSkillModifier(gate.Skill), ModifierSource: dnd5eEvents.RollSource{Ref: ref, Name: name},
 		Parts: map[string][]string{"checker": {m.actorID}},
 	}
-	for _, w := range m.watching {
-		if w.dimmed != nil && w.dimmed.Disadvantage {
-			door.Imposed = append(door.Imposed, w.dimmed.Source)
-		}
-	}
+	// What the user's worn gear imposes on the check (plate on Stealth); a
+	// watcher's dimmed notice is its own DC's shift, never the user's roll.
+	door.Imposed = sheet.CheckImposed(checks.Check{Ability: skills.Ability(gate.Skill), Skill: gate.Skill})
 	t, err := cast.courier.throwTest(ctx, door)
 	if err != nil {
 		return nil, err
