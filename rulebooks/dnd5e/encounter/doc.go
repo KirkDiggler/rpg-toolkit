@@ -461,6 +461,19 @@
 // A field that hides nothing requires neither concealment capability. Its
 // ordinary cell discovery still uses the same persisted knowledge journal.
 //
+// # A check an activation made (rpg-project#2028)
+//
+// [RecordActivationInput.Check] tells the check one activation made as a
+// [BeatChecked], right after the activated beat. The check is a fact this
+// module carries and never judges: the skill is an opaque word, the pass and
+// each verdict are recorded as the rulebook ruled them. Who reads it is the
+// caller's to state, because it belongs to the use: [CheckToldChecker] (a
+// Hide, a Search for a creature) or [CheckToldTable] (a Medicine check at an
+// ally's side). The one rule this module adds is its own — who holds whom: a
+// verdict names its watcher, and the watcher's DC, only to a checker who holds
+// that watcher live when the beat is told ([Encounter.nameIfHeld], the law
+// [BeatSnuck] keeps), and a check told to the table carries no verdicts at all.
+//
 // # Discovery attempt policy
 //
 // ConcealmentInput.Attempts authors one policy for the whole discovery check,

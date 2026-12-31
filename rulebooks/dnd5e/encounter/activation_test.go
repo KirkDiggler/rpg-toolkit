@@ -688,7 +688,12 @@ func (s *RecordActivationSuite) TestRecordActivationClosedShapes() {
 		"Before", "After", "HitPoints", "Successes", "Failures", "SuccessesNeeded",
 		"FailuresRemaining", "Stabilized", "Dead",
 	}, structFieldNames(encounter.StabilizationDetail{}))
-	s.Equal([]string{"Actor", "Target", "Ability", "Results", "Save", "ConcentrationChecks", "ConcentrationBreaks"}, structFieldNames(encounter.RecordActivationInput{}))
+	s.Equal([]string{"Actor", "Target", "Ability", "Results", "Save", "ConcentrationChecks", "ConcentrationBreaks", "Check"}, structFieldNames(encounter.RecordActivationInput{}))
+	// A check is primitives too: an opaque skill word, numbers, rulings as
+	// bools, and members — no rulebook type crosses into this module.
+	s.Equal([]string{"Checker", "Skill", "ToldTo", "Roll", "Total", "Calculation", "DC", "Verdicts", "Passed"},
+		structFieldNames(encounter.ActivationCheck{}))
+	s.Equal([]string{"Watcher", "DC", "Beaten"}, structFieldNames(encounter.CheckVerdict{}))
 	s.Equal([]string{"Seqs", "IntelDeltas"}, structFieldNames(encounter.RecordActivationOutput{}))
 }
 

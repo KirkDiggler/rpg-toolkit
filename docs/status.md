@@ -56,7 +56,11 @@ not re-pin to this rulebook without rpg-project#1986 in the same PR.
 Cunning Action's Dash shares the same base-speed gap: a rogue banks her
 base speed, not her speed after modifiers. Hide, the rule's third
 Cunning Action option, is not built: a description cannot carry a check
-yet (the described check, rpg-project#2001).
+yet (the described check, rpg-project#2001). Encounter can already record
+one: `RecordActivationInput.Check` tells a `checked` beat to the audience
+the caller states (the checker alone, or the table), naming a watcher only
+to a checker who holds it live (rpg-project#2028). Nothing sends one yet:
+resolution's outcome and session's mapping are rpg-project#2025 and #2029.
 A session pin bump alone gives a level 2 rogue two Cunning Action rows
 that refuse when used, with nothing spent: the session cannot yet offer or
 run a row per option. The order is rpg-project#1984 (the session offers a
