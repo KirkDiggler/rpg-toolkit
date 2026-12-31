@@ -790,6 +790,11 @@ func (m *Manager) Exit(ctx context.Context, in *ExitInput) (*ExitOutput, error) 
 	if err := departed.save(ctx, m.sheetsFor(scope)); err != nil {
 		return nil, fmt.Errorf("exit: %w", err)
 	}
+	if player {
+		if err := m.exitCombatOfLeavers(ctx, scope, []string{in.Member}); err != nil {
+			return nil, fmt.Errorf("exit: %w", err)
+		}
+	}
 	if err := departed.closePlaces(scope); err != nil {
 		return nil, fmt.Errorf("exit: %w", err)
 	}
@@ -889,6 +894,9 @@ func (m *Manager) End(ctx context.Context, in *EndInput) (*EndOutput, error) {
 		return nil, fmt.Errorf("end: %w", translate(err))
 	}
 	if err := departed.save(ctx, m.sheetsFor(scope)); err != nil {
+		return nil, fmt.Errorf("end: %w", err)
+	}
+	if err := m.exitCombatOfLeavers(ctx, scope, players); err != nil {
 		return nil, fmt.Errorf("end: %w", err)
 	}
 	scope.departedAtClose = true
@@ -1857,6 +1865,9 @@ func (m *Manager) departClosedRun(ctx context.Context, scope *writeScope) error 
 	if err := departed.save(ctx, m.sheetsFor(scope)); err != nil {
 		return err
 	}
+	if err := m.exitCombatOfLeavers(ctx, scope, players); err != nil {
+		return err
+	}
 	scope.departedAtClose = true
 	return nil
 }
@@ -1993,10 +2004,8 @@ func (m *Manager) exitDissolvedCombatants(
 // experience take. Each member's LAST move in the commit's delta, by seq,
 // decides: a member who left and then joined again inside one verb is in a
 // fight and keeps its economy; one whose last move is a leave is cleared.
-// Only a player still on the roster is touched. A member who exits the run
-// mid-fight is NOT cleared by anything: the exit door does not clear the
-// economy and this read finds no roster entry for her, so her stored sheet
-// keeps the fight's economy. That is a known lie, and session's to fix.
+// Only a player still on the roster is touched: a player who leaves the run
+// leaves the roster, and her door clears her ([Manager.exitCombatOfLeavers]).
 // Runs before the save, so the cleared sheet
 // rides the one persist; a failure fails the verb, for
 // exitDissolvedCombatants' reason.
@@ -2033,6 +2042,23 @@ func (m *Manager) exitDepartedCombatants(
 		}
 		if err := m.exitCombatIfPlayer(ctx, scope, string(id)); err != nil {
 			return fmt.Errorf("exit combat for departed member %q: %w", id, err)
+		}
+	}
+	return nil
+}
+
+// exitCombatOfLeavers clears the action economy of every player a door
+// takes out of the run (Exit, End, a run an ending closed), through the one
+// clearing every leaving door uses ([Manager.exitCombatIfPlayer]). A player
+// who leaves the run leaves any fight she was in, and the settlement reads
+// that commit-time clearing relies on cannot find her: she is off the
+// roster, and leaving the run is no transfer. Called after the departure's
+// sheets are staged, so the cleared sheet is the departed one; a player out
+// of combat does nothing.
+func (m *Manager) exitCombatOfLeavers(ctx context.Context, scope *writeScope, players []string) error {
+	for _, id := range players {
+		if err := m.exitCombatIfPlayer(ctx, scope, id); err != nil {
+			return fmt.Errorf("exit combat for member %q leaving the run: %w", id, err)
 		}
 	}
 	return nil

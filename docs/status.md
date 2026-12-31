@@ -129,8 +129,7 @@ why in the rulebook's words (`RefusalWords`), with its kind on the seam
 (`SwingRefusedError.Kind`). Such a row is unavailable, and pressing it, or
 the Attack verb a refused main hand blocks, answers with that refusal of
 whatever kind, never "declaration is stale"; a row short of its price is
-still stale. A player who exits the run mid-fight keeps the fight's action
-economy on the stored sheet (the exit door clears nothing). The row's information states its "Attack bonus" and, when a held
+still stale. The row's information states its "Attack bonus" and, when a held
 status adds to the blow, its "Damage bonus", as resolution totals them
 (`WieldedAttack.AttackBonus`, `DamageBonus`); a status's dice are listed
 beside the total by its title, never counted. The sheet's
@@ -151,7 +150,9 @@ the order, or opposed to nobody after a stance turns) keeps no action economy
 on the stored sheet, as a member of a fight that ended keeps none
 (rpg-project#2064); who left is read off the commit's settlement
 (`LeftFights`, `JoinedFights`), each member by its last move
-(rpg-project#2074). A level whose subclass is not available yet (a wizard's
+(rpg-project#2074). A player who leaves the run mid-fight (Exit, End, or an ending
+closing the run) keeps none either: those doors clear her through the same
+`exitCombatIfPlayer`. A level whose subclass is not available yet (a wizard's
 Arcane Tradition) is taken without it, and NextLevel says so
 (`NextLevelOutput.NotAvailable`). The flurry strike is a row of the
 capacity table, offered by the same loop when strikes are banked; Flurry of

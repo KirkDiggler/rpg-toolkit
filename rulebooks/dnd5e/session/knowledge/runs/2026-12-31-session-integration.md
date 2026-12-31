@@ -73,6 +73,8 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
 - **The interim review's findings** (review 6574612421, `bf79e879a`). A swing refused for any reason but a conflict (martial_arts on a fighter holding a club) answered the Attack verb "declaration is stale": the gate found a blocker's refusal only through `ErrConflictingOffers`, which only a conflict carries since the second pair. The gate now finds any `SwingRefusedError` blocker of the verb. A wield-refused row is unavailable and carries its refusal (`refuseSwing`): pressed, it could otherwise have struck the unwielded attack. Guard: `TestPressingARefusedRowAnswersItsRefusalNeverStale`, at the one gate for Attack, Move, Activate, Cast, DeathSave and EndTurn. Each refusal kind is pinned and an unknown kind fails closed; a taken die reads "minus" (Bane); `WithRuleShapesForTest` sets the environment so a parallel caller panics.
 - **Not widened: a row short of its price stays stale.** About fifty tests pin "a now-unavailable echoed offer is stale before resolution's payment door" (economy spent, slots empty, charges gone). That is the world moving since the read, and it stays stale. Only a refusal from the rules answers as itself.
 
+- **Every door that leaves a fight clears the economy.** Exit, End and a run an ending closes now clear each departing player through `exitCombatIfPlayer`, the clearing the settlement reads use, after the departure's sheets are staged (`exitCombatOfLeavers`). Failing first, with the reviewer's barbarian probe (her Rage spent the bonus action): Exit and End both left her economy on the stored sheet. End was not in the finding. Guard: `TestEveryDoorThatLeavesAFightClearsTheEconomy`, one test over the list: the fight dissolved, her death out of a fight that goes on, Exit while it goes on, End, an ending closing the run. A stance turn leaves by the same settlement read as her death.
+
 
 ## Found
 
@@ -133,6 +135,7 @@ Killed:
 - the flurry proof: the not-in-play refusal never built (stale again), the capacity loop skipped;
 - the second pair: the conflict kind lost, words not the rulebook's, the break's words dropped;
 - the review's mutants: the blocker found only through a conflict, every kind wrapping a conflict, no_number swapped with cannot_answer, an unknown kind passed off as a conflict, never "minus", a refused row left available, a refused row carrying no refusal, a named refusal answered stale, the parallel guard removed (9/9).
+- the leaving doors: Exit, End and the closed run not cleared, and the loop clearing none (4/4).
 
 Survived, and named:
 - **The seat ignored in `levelGame`.** World words make only a flat `max_hit_points` amount (`changes: [{max_hit_points: N}]` compiles to `Bonus{Amount: N}`; no `amount_from`), and a flat raise reads the same before and after a level in either game. Only a level-scaled raise (draconic resilience's `sorcerer_level`) could tell them apart, and that is the rulebook's, in every game. It dies the day world words learn a level-scaled amount.
