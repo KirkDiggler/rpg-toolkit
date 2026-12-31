@@ -56,8 +56,15 @@ func (c *Character) gameOfStatuses() *status.Game {
 // nothing; with no game err wraps [status.ErrNotInGame] when a held status
 // is not the rulebook's ([status.RulebookLimits]).
 func (c *Character) StatusLimits() (status.Limits, error) {
+	return c.limitsOf(c.statuses, c.Numbers())
+}
+
+// limitsOf is [Character.StatusLimits] for held and numbers, which a level
+// not yet committed reads as the sheet it will make
+// ([Character.maximumOf]).
+func (c *Character) limitsOf(held []status.Data, numbers map[string]int) (status.Limits, error) {
 	if c.statusGame == nil {
-		return status.RulebookLimits(c.statuses, c.Numbers())
+		return status.RulebookLimits(held, numbers)
 	}
-	return c.statusGame.ReadLimits(c.statuses, c.Numbers())
+	return c.statusGame.ReadLimits(held, numbers)
 }

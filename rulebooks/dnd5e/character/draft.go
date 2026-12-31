@@ -740,6 +740,17 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 		subscriptionIDs:     make([]string, 0),
 	}
 
+	// Current hit points were set to the base maximum; a raise the new
+	// character holds from the start (a Draconic sorcerer's) is full too.
+	grew, err := char.maximumGrowth(
+		maximumSheet{base: maxHP, levels: char.levels},
+		maximumSheet{base: maxHP, levels: char.levels, held: char.statuses},
+	)
+	if err != nil {
+		return nil, err
+	}
+	char.hitPointsFollowTheMaximum(grew)
+
 	// Add standard combat abilities (Attack, Dash, Dodge, Disengage)
 	d.initializeStandardCombatAbilities(char)
 
