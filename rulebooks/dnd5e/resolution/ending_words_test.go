@@ -47,13 +47,16 @@ func (s *GiveStatusStatusesTestSuite) TestAGivingsEndingNamesTheGivingInWords() 
 }
 
 // Door: Contest, a failed save's removal. A reason the rulebook cannot word
-// is refused, loudly: no ending is told with an id or with no words.
+// is refused, loudly: no ending is told with an id or with no words. It is
+// the caller's mistake, so it is refused up front as a bad action, before
+// the save is rolled, never as a broken step at the end of the call.
 func (s *ContestDamageTestSuite) TestARemovalWithAReasonNoOneCanWordIsRefused() {
 	saver := s.saver(14)
 	saver.Statuses = []status.Data{{ID: "dodging"}}
 
 	_, err := s.resolve(saver, removing("dodging", "frightened_off", straightRoll), nil, nil)
-	s.Require().Error(err)
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.NotErrorIs(err, ErrBadStep)
 	s.Contains(err.Error(), "frightened_off")
 
 	saver.Statuses = []status.Data{{ID: "dodging"}}
