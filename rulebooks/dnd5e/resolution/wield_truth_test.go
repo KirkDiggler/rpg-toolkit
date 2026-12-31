@@ -109,4 +109,3 @@ func (s *WieldRowsTestSuite) TestARowsDiceAreListedNotCounted() {
 	s.Equal(given.Attack.AttackBonus+2, row.AttackBonus(), "and counts only the flat +2")
 	s.Zero(row.DamageBonus())
 }
-

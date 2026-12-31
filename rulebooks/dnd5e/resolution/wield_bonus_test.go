@@ -17,8 +17,9 @@ import (
 
 // wield_bonus_test.go: the door carries what the strike rolls, bonus
 // included (rpg-project#2061). Each case reads one row from [WieldAttacks]
-// and swings the same definition, and both must say the same number, which
-// the wield decided once ([heldBonuses]).
+// and swings the same definition, and both must say the same number: one
+// function fills the same bonus with the same numbers ([heldBonuses], the
+// strike's hearing).
 
 // sheetOf is class's level-1 sheet, made through the draft with its first
 // options, holding hands.
