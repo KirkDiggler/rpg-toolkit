@@ -179,4 +179,11 @@ func (s *RefusesGivingSuite) TestAnUntitledShapeIsRefusedInWords() {
 	s.Require().NoError(err)
 	s.True(refused)
 	s.Equal("already holding Giant Grip", words)
+
+	said, err := game.SayGiven("giant_grip")
+	s.Require().NoError(err)
+	s.Equal("Giant Grip", said.Name, "said the same way to one who gives it")
+	ended, err := game.EndedWords(&status.EndedWordsInput{Status: "dodging", Why: status.ReasonGiven, GivenBy: "giant_grip"})
+	s.Require().NoError(err)
+	s.Equal("Giant Grip was given to its holder", ended.Words, "and in an ending it caused")
 }

@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
@@ -411,26 +413,34 @@ func takes(dos []Do) Takes {
 }
 
 // TitleOf is what a player is shown for the status called name in held:
-// its Title, or name in words ([NameOf]) when it has none or is not held.
+// the held copy's Title; else, when it is not held or its copy has no
+// title, the rulebook's own title for name; else name in words
+// ([NameOf]). A copy titled by its own id (an inert copy that saved no
+// title is) counts as untitled, so an id is never what a player is shown.
 func TitleOf(held Held, name string) string {
 	for _, st := range held {
-		if st.Name == name && st.Title != "" {
+		if st.Name == name && st.Title != "" && st.Title != st.Name {
 			return st.Title
 		}
+	}
+	if title := rulebookTitles()[name]; title != "" {
+		return title
 	}
 	return NameOf(name)
 }
 
 // NameOf is a status's id said as a player reads it, for a status that
 // gave itself no title (a world status may not): each word of the id,
-// split at "_" and "-", capitalized ("giant_grip" is "Giant Grip"). It is
+// split at "_" and "-", its first letter capitalized as a title
+// ("giant_grip" is "Giant Grip", "élan_vital" is "Élan Vital"). It is
 // the one fallback every place that shows a player a status's name reads
 // (a row's title, a conflict's words, a refusal's), so an id is never what
 // a player is shown.
 func NameOf(id string) string {
 	words := strings.FieldsFunc(id, func(r rune) bool { return r == '_' || r == '-' })
 	for i, w := range words {
-		words[i] = strings.ToUpper(w[:1]) + w[1:]
+		first, size := utf8.DecodeRuneInString(w)
+		words[i] = string(unicode.ToTitle(first)) + w[size:]
 	}
 	return strings.Join(words, " ")
 }

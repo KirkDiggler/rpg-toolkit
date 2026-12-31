@@ -4,11 +4,15 @@
 package status_test
 
 import (
+	"cmp"
 	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -306,4 +310,53 @@ func (s *RowsSuite) TestAnUntitledStatusIsNamedInWords() {
 	s.Equal("Raging", status.TitleOf(held, "raging"))
 	s.Equal("Not Held", status.TitleOf(held, "not_held"))
 	s.Equal("Giant Grip", status.NameOf("giant_grip"))
+	s.Equal("Élan Vital", status.NameOf("élan_vital"), "the first letter, not the first byte")
+}
+
+// TestAStatusNotHeldIsNamedByTheRulebookFirst: a status not held is shown
+// by the rulebook's own title when the rulebook has it ("inspired" is
+// "Bardic Inspiration"), and in words only when it has none; a held copy's
+// title still wins. Every rulebook status is asked.
+func (s *RowsSuite) TestAStatusNotHeldIsNamedByTheRulebookFirst() {
+	s.Equal("Bardic Inspiration", status.TitleOf(nil, "inspired"))
+	s.Equal("Guidance", status.TitleOf(status.Held{{Name: "raging"}}, "guided"))
+	s.Equal("Kept", status.TitleOf(status.Held{{Name: "inspired", Title: "Kept"}}, "inspired"))
+	for _, st := range status.Rulebook() {
+		s.Equal(cmp.Or(st.Title, status.NameOf(st.Name)), status.TitleOf(nil, st.Name), st.Name)
+	}
+}
+
+// TestACopyTitledByItsIDIsNamedInWords: a copy whose title is its own id
+// (an inert copy that saved no title is titled so) is untitled to a
+// player: the rulebook's title when it has one, else its id in words.
+func (s *RowsSuite) TestACopyTitledByItsIDIsNamedInWords() {
+	s.Equal("Nowhere Gone", status.TitleOf(status.Held{{Name: "nowhere_gone", Title: "nowhere_gone"}}, "nowhere_gone"))
+	s.Equal("Dodging", status.TitleOf(status.Held{{Name: "dodging", Title: "dodging"}}, "dodging"))
+}
+
+// TestEveryIDARefAcceptsIsNamedInValidText: every letter or digit
+// core.Ref accepts in an id, first in a word and inside it, is named in
+// valid UTF-8 by NameOf, its first letter capitalized as a title.
+func TestEveryIDARefAcceptsIsNamedInValidText(t *testing.T) {
+	swept := 0
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			continue
+		}
+		id := string(r) + "x_" + string(r) + "-" + string(r)
+		if _, err := core.NewRef(core.RefInput{Module: "world", Type: "statuses", ID: core.ID(id)}); err != nil {
+			continue
+		}
+		swept++
+		name := status.NameOf(id)
+		if !utf8.ValidString(name) {
+			t.Fatalf("NameOf(%q) = %q, not valid UTF-8", id, name)
+		}
+		if first, _ := utf8.DecodeRuneInString(name); first != unicode.ToTitle(r) {
+			t.Fatalf("NameOf(%q) = %q, first letter not %q", id, name, unicode.ToTitle(r))
+		}
+	}
+	if swept < 100000 {
+		t.Fatalf("swept %d ids, want every letter and digit", swept)
+	}
 }
