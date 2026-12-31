@@ -319,7 +319,8 @@ const pricedTwice = `{"priced_twice": {"again": "replace", "effects": [
     {"kind": "offer", "to": "holder", "for": "storm", "costs": {"turn": {"reaction": 1}, "pool": {"wrath_of_the_storm": 1}}}]}]}}`
 
 // Two offers of one status at the same turn part and different pools are
-// not one question: the first is asked alone, at its own pool.
+// not one question: the first is asked alone, at its own pool, and once it
+// is declined the second is asked alone, at its own.
 func (s *OfferPoolCostSuite) TestOffersAtDifferentPoolsAreNotOneQuestion() {
 	world := map[string]json.RawMessage{}
 	s.Require().NoError(json.Unmarshal([]byte(pricedTwice), &world))
@@ -338,6 +339,13 @@ func (s *OfferPoolCostSuite) TestOffersAtDifferentPoolsAreNotOneQuestion() {
 	s.Require().NotNil(out.Posed, "the hero is asked")
 	s.Empty(out.Posed.Ask.Offer.Choices, "asked alone, not as one of two choices")
 	s.Equal(price(heroID, resources.WardingFlare), out.Posed.Cost, "at the first offer's own pool")
+
+	m, err := Resume(&ResumeInput{Pause: *out.Posed, Answer: Decline(), Roller: flareRoller()})
+	s.Require().NoError(err)
+	second := s.strikes(game, monsters.NewWolf(wolfID).ToData(), hero, m)
+	s.Require().NotNil(second.Posed, "the second offer is asked")
+	s.Empty(second.Posed.Ask.Offer.Choices, "asked alone too")
+	s.Equal(price(heroID, resources.WrathOfTheStorm), second.Posed.Cost, "at the second offer's own pool")
 }
 
 // poolOnly is a status shape whose offer costs only one warding_flare on
@@ -383,4 +391,31 @@ func (s *OfferPoolCostSuite) TestAnOfferThatCostsOnlyAPoolIsPricedAndPaid() {
 	s.Require().NotNil(paid)
 	s.Equal(0, paid.Resources[resources.WardingFlare].Current, "the use")
 	s.Equal(1, paid.ActionEconomy.ReactionsRemaining, "no reaction")
+}
+
+// The same Light cleric through the host's door: a chooser on the strike
+// answers at once, so nothing pauses. A yes pays one warding_flare and the
+// reaction at that door; a no pays neither.
+func (s *OfferPoolCostSuite) TestAChooserAtTheHostsDoorPaysThePoolAndTheReaction() {
+	for name, tc := range map[string]struct {
+		chooser   StatusChooser
+		uses      int
+		reactions int
+		roll      int
+	}{
+		"taken":    {takeEveryOffer{}, 2, 0, 2},
+		"declined": {decliningChooser{}, 3, 1, 15},
+	} {
+		s.Run(name, func() {
+			out := s.strikes(rulebookGame(), monsters.NewWolf(wolfID).ToData(), s.cleric(classes.LightDomain), NewStrike(&StrikeInput{
+				AttackerID: wolfID, TargetID: heroID, Definition: validMeleeDefinition(), Roller: flareRoller(), Chooser: tc.chooser,
+			}))
+			s.Nil(out.Posed, "the chooser answered at once")
+			s.Equal(tc.roll, out.Outcome.(StrikeOutcome).Roll)
+			sheet := sheetOf(out, heroID)
+			s.Require().NotNil(sheet, "the cleric's sheet is written back")
+			s.Equal(tc.uses, sheet.Resources[resources.WardingFlare].Current, "warding_flare")
+			s.Equal(tc.reactions, sheet.ActionEconomy.ReactionsRemaining, "the reaction")
+		})
+	}
 }

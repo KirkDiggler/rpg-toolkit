@@ -100,7 +100,7 @@ func (s *StrikeCourierTestSuite) TestADeclinedStormDealsAndSpendsNothing() {
 	s.True(o.Continued, "the dagger landed before the pause")
 	s.Empty(o.StatusDamage)
 	s.NotEqual(0, reactionsOf(out, allyID))
-	s.NotEqual(0, poolLeft(out, allyID, stormUses), "the use is not spent")
+	s.Nil(sheetOf(out, allyID), "nothing of the ally is written back: the use is not spent")
 }
 
 // TestAStormAnswerNamingNoChoiceIsRefused: a yes that names no choice, or
