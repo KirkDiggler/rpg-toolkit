@@ -479,6 +479,12 @@ rule). One total is compared with every watcher. A watcher is beaten when the
 total meets its DC, and the check passes when every watcher is beaten; with
 nobody watching, it passes.
 
+**What worn gear imposes is not read yet.** Heavy armour's Stealth
+disadvantage (`armor.StealthDisadvantage`) waits on the sheet saying what worn
+gear imposes on a check (rpg-project#2043). Until then a gated Hide in plate
+rolls one plain d20
+(`TestHideInPlateRollsAPlainD20WaitingOnWhatWornGearImposes`).
+
 ## Extension rule
 
 > Add a profile arm only when a distinct machine exists. Dispatch by profile

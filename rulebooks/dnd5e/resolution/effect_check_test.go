@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
@@ -421,5 +422,24 @@ func (s *CheckGateTestSuite) TestThinSmokeDimsEveryWatchersNotice() {
 		s.Equal("Thin smoke", v.Dimmed.Source.Name)
 		s.True(v.Beaten)
 	}
+	s.True(m.Passed)
+}
+
+// TestHideInPlateRollsAPlainD20WaitingOnWhatWornGearImposes pins today's
+// behaviour, waiting on rpg-project#2043: plate imposes disadvantage on
+// Stealth (armor.StealthDisadvantage), and nothing reads it yet, because no
+// sheet answer says what worn gear imposes on a check. The ally in plate
+// hides with faces 15 then 3 and rolls one d20, 15 + 2 = 17, beating both
+// watchers. When #2043 lands, the same roll is disadvantaged (3 + 2 = 5),
+// and this one test flips.
+func (s *CheckGateTestSuite) TestHideInPlateRollsAPlainD20WaitingOnWhatWornGearImposes() {
+	cast := s.watched()
+	armorWearing(cast[0].Character, armor.Plate)
+	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{15, 3}, nil, cast...)
+	s.Require().NoError(err)
+	s.Equal(armor.Plate, sheetOf(out, allyID).EquipmentSlots[character.SlotArmor], "precondition: the ally wears plate")
+	m := s.made(out)
+	s.Equal(15, m.Roll, "one d20, no disadvantage from the plate yet")
+	s.Equal(17, m.Total)
 	s.True(m.Passed)
 }

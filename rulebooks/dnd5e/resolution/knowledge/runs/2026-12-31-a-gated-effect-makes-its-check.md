@@ -27,7 +27,7 @@
 
 ## Found
 
-- **Heavy armour's Stealth disadvantage needs a rulebook primitive.** `skill` is not a status `when` word, and nothing reads `armor.StealthDisadvantage` into a roll mode. Resolution would have to know what Stealth is to do it. It was reported to the lead; not built here.
+- **Heavy armour's Stealth disadvantage needs a rulebook primitive.** `skill` is not a status `when` word, and nothing reads `armor.StealthDisadvantage` into a roll mode. Resolution would have to know what Stealth is to do it. It waits on rpg-project#2043 (the sheet says what worn gear imposes on a check). Today's behaviour is pinned by `TestHideInPlateRollsAPlainD20WaitingOnWhatWornGearImposes`: Hide in plate rolls one plain d20. When #2043 lands, that one test flips. A disadvantage on the hider flips it now, as checked with exhaustion 1. The gate's skill is not put on the check event as a fact, because nothing reads it yet.
 - **The encounter's sight treats every standing place as a veil** unless the host's `Sight` also answers `Veils`. A host must say that thin smoke takes no sight, or a hider in thin smoke has no watchers at all.
 - **A watcher who is down is not yet excluded by an hp test.** Sight decides. Not built; named.
 
