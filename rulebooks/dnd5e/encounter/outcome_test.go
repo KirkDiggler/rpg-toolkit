@@ -1318,8 +1318,10 @@ func (s *OutcomeTestSuite) TestTheOutcomeLandsAfterTheVerbThatCausedIt() {
 	}
 	// The swing was made off any fight, so it pays its round of the world
 	// after it (rpg-project#785 R1): the tick follows the miss, never leads it.
-	s.Equal([]string{"scene-opened", "moved", "missed", "tick"}, kinds,
-		"recording appends its one beat and nothing before it, then pays the round")
+	// The miss is a blow, and a blow is contact (rpg-project#2066, under #785
+	// R3): the fight it starts follows it, and nothing comes before it.
+	s.Equal([]string{"scene-opened", "moved", "missed", "bubble-formed", "tick"}, kinds,
+		"recording appends its one beat and nothing before it, then the fight it starts, then pays the round")
 }
 
 // TestAStrikeCarriesTheRollsPresentationToken pins the correlation half of an

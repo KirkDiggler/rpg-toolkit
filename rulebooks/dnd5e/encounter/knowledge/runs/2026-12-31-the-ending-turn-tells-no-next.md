@@ -11,7 +11,7 @@ Slice [rpg-project#2066](https://github.com/KirkDiggler/rpg-project/issues/2066)
 
 ## Decided
 
-- **The last look is told before the turn's end.** Whether a next turn starts is what the beat says, and the look decides it, so its sighted beats now come before the turn-ended beat ([unseen.go](../../unseen.go)).
+- **The last look is told before the turn's end.** Whether a next turn starts is what the beat says, and the look decides it, so its sighted beats now come before the turn-ended beat ([unseen.go](../../unseen.go)). The order also reaches fights that do not end: the last look runs whenever every member has had a quiet turn, so a turn the look rescues also tells its sightings first. No transcript pins either ([review](https://github.com/KirkDiggler/rpg-toolkit/pull/3292#pullrequestreview-6579431340)).
 - **The round's time is kept.** Only the next turn's start is dropped, not the round-start milestone. That milestone stamps the round just lived ([flip.go](../../flip.go), `noticeRounds`).
 
 ## Found

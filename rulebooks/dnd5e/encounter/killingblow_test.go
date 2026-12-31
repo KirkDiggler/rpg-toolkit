@@ -354,8 +354,11 @@ func (s *KillingBlowSuite) TestARecordWithNobodyDownAppendsOneBeat() {
 	_, err := s.blow(enc, goblin)
 	s.Require().NoError(err)
 
-	s.Equal([]string{"scene-opened", "struck", "tick"}, s.beatKindsOf(enc, alice),
-		"one outcome in, one beat out, and the round of the world a swing off a fight pays (rpg-project#785 R1)")
+	// The blow is contact (rpg-project#2066, under #785 R3): the goblin that
+	// could not see alice through the wall is in a fight with her the moment
+	// it lands, so the one beat is followed by the fight it started.
+	s.Equal([]string{"scene-opened", "struck", "bubble-formed", "tick"}, s.beatKindsOf(enc, alice),
+		"one outcome in, one beat out, the fight the blow starts, and the round of the world a swing off a fight pays (rpg-project#785 R1)")
 }
 
 // TestARecordOutsideAFightNoticesWithoutInventingAFight is the free-roam case,

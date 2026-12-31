@@ -87,8 +87,12 @@ fields, each its own PR.
 A fight's start says who it surprised (`encounter.Boundary.Surprised`, on a
 `combat_started` at formation; a joiner never is; kept through a boundary
 pause), for the surprised / yet-to-act statuses (rpg-project#2066, encounter
-half). A swing from the drop starts no fight at all, hostile or neutral
-target: the opening ambush is not yet an initiation (finding tests pin it).
+half). A blow at a creature in no fight starts one (rpg-project#2066, Kirk:
+"we have to ensure we can do things"): a recorded swing, hit or miss, near or
+ranged, from hiding or in plain sight, engages its target in the one formation,
+and the start says a struck target that saw nobody was caught; a blow at a
+member of a running fight brings the attacker into it; a blow that kills
+outright starts nothing; a cast does not yet.
 The rulebook has `surprised` (cannot move or act until its holder's first
 turn ends; ends at that turn end and when its holder is out of the fight) and
 `yet_to_act` (ends at its holder's first turn start and when its holder is out
@@ -108,8 +112,7 @@ turn: no turn start announced, no `next` on its turn-ended beat (session
 renders the beat as `TurnPassed` with an empty `Next`), no wrap reported. A ghost seen again (`Reacquired`) forms
 a fight as first contact does ("seeing an enemy can start a fight"). A table
 that chases with no `search` row never gives up, and nothing warns its author
-yet: dungeonspec has no warning channel. A blow at a creature in no fight
-forms nothing until rpg-toolkit#3269. Session's `DissolveCause` gains the case
+yet: dungeonspec has no warning channel. Session's `DissolveCause` gains the case
 at its integration.
 An area membership that ends is told with words (rpg-project#2071, encounter
 half). Walking out of an area ("its holder walked out of it") and an area

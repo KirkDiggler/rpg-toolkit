@@ -172,36 +172,30 @@ func (s *SurpriseBoundarySuite) TestOneWhoJoinsAFightUnderWayIsNotSurprised() {
 	s.True(starts[alice], "and alice's start still says she was")
 }
 
-// THE OPENING SWING, AS FINDINGS (rpg-project#2066, the comment naming the
-// gap). Alice has the drop: she sees the goblin and it does not see her, so no
-// fight forms. She swings from there. These pin what happens next today; they
-// choose nothing.
+// THE OPENING SWING (rpg-project#2066, under rpg-project#785 R3: "the deed
+// lands on the world clock, the fight forms inside the deed … the swinger gets
+// the first blow for free, the surprise flag records who was caught"). Alice
+// has the drop: she sees the goblin and it does not see her, so no fight
+// forms until she swings. The blow lands, then the fight forms, and the start
+// says the goblin was caught. These were findings of no fight at all
+// (rpg-toolkit#3265); the blow engaging the pair is what flipped them.
 //
-// At a goblin ALREADY hostile, no fight forms at all: the pair has nothing to
-// turn, the goblin still sees nobody, and alice still has the drop. She can
-// swing again on the world clock, and no start is ever told, so a status given
-// at a fight's start never reaches this goblin however often it is struck.
-// trigger.go's contactDrop names "attacking from here counting as initiation"
-// as the designed behaviour; it is not built.
-func (s *SurpriseBoundarySuite) TestASwingFromTheDarkAtAHostileGoblinStartsNoFight() {
+// At a goblin ALREADY hostile there is no stance to turn: the blow alone
+// engages the pair.
+func (s *SurpriseBoundarySuite) TestASwingFromTheDarkAtAHostileGoblinStartsTheFightWithItCaught() {
 	log := &boundaryLog{}
 	enc := s.tomb(&sightList{reach: map[encounter.MemberID]int{alice: darkvision}, fallback: torchlight}, log, false)
 	s.swingFromTheDark(enc, log)
 
-	for _, m := range []encounter.MemberID{alice, sbGoblin} {
-		c, err := enc.ClockOf(&encounter.ClockOfInput{Member: m})
-		s.Require().NoError(err)
-		s.Equal(encounter.ClockWorld, c.Kind, "%s is in no fight", m)
-	}
-	s.Empty(s.starts(log), "nobody heard a start")
+	s.Equal(map[encounter.MemberID]bool{alice: false, sbGoblin: true}, s.starts(log),
+		"the fight the blow started says the goblin was caught, and never the swinger")
 }
 
-// At a goblin NEUTRAL to the party the swing turns the pair hostile (the
-// aggression law), and still no fight forms: the fight a turning starts takes
-// those who can see each other, the goblin sees nobody, and alice's sight of
-// it is a drop rather than a contact. The struck goblin stays on the world
-// clock, hostile and unaware, and hears no start.
-func (s *SurpriseBoundarySuite) TestASwingFromTheDarkAtANeutralGoblinTurnsItButStartsNoFight() {
+// At a goblin NEUTRAL to the party the blow turns the pair hostile (the
+// aggression law), and the same engagement starts the fight: the turning's
+// own formation reads current sight, where the goblin holds nobody, so it is
+// the blow that brings the pair in.
+func (s *SurpriseBoundarySuite) TestASwingFromTheDarkAtANeutralGoblinTurnsItAndStartsTheFight() {
 	log := &boundaryLog{}
 	enc := s.neutralTomb(&sightList{reach: map[encounter.MemberID]int{alice: darkvision}, fallback: torchlight}, log)
 	s.swingFromTheDark(enc, log)
@@ -209,12 +203,7 @@ func (s *SurpriseBoundarySuite) TestASwingFromTheDarkAtANeutralGoblinTurnsItButS
 	hostile, known := enc.IsHostile(alice, sbGoblin)
 	s.True(known)
 	s.True(hostile, "the swing turned the pair")
-	for _, m := range []encounter.MemberID{alice, sbGoblin} {
-		c, err := enc.ClockOf(&encounter.ClockOfInput{Member: m})
-		s.Require().NoError(err)
-		s.Equal(encounter.ClockWorld, c.Kind, "%s is in no fight", m)
-	}
-	s.Empty(s.starts(log), "nobody heard a start")
+	s.Equal(map[encounter.MemberID]bool{alice: false, sbGoblin: true}, s.starts(log))
 }
 
 // swingFromTheDark walks alice to where she has the drop and records her
