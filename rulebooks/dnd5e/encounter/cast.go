@@ -91,6 +91,12 @@ type ConcentrationBreak struct {
 	// thing this beat exists to prevent.
 	Reason string
 
+	// Description is why it ended in the rules' words, a clause that reads
+	// after "<Spell> ended: " ("its holder failed to keep concentrating"),
+	// carried as given onto the concentration-ended beat and never read
+	// here (C1). Optional: empty writes no key.
+	Description string
+
 	// Save is the check the caster failed to keep the spell, or nil when the
 	// break was ungated.
 	//
@@ -343,10 +349,11 @@ type savedPayload struct {
 }
 
 type concentrationEndedPayload struct {
-	Beat   string               `json:"beat"`
-	Caster MemberID             `json:"caster"`
-	Spell  spellIdentityPayload `json:"spell"`
-	Reason string               `json:"reason"`
+	Beat        string               `json:"beat"`
+	Caster      MemberID             `json:"caster"`
+	Spell       spellIdentityPayload `json:"spell"`
+	Reason      string               `json:"reason"`
+	Description string               `json:"description,omitempty"`
 }
 
 // RecordCast appends one cast beat naming the ordered target list, then each
@@ -983,10 +990,11 @@ func (e *Encounter) prepareConcentrationBreaks(
 		}
 
 		endedBytes, marshalErr := json.Marshal(concentrationEndedPayload{
-			Beat:   BeatConcentrationEnded,
-			Caster: broken.Caster,
-			Spell:  spell,
-			Reason: broken.Reason,
+			Beat:        BeatConcentrationEnded,
+			Caster:      broken.Caster,
+			Spell:       spell,
+			Reason:      broken.Reason,
+			Description: broken.Description,
 		})
 		if marshalErr != nil {
 			return nil, fmt.Errorf("%s: concentration break %d payload: %w", verb, i, marshalErr)

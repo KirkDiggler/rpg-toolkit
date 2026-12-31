@@ -86,6 +86,25 @@ func (s *RowsSuite) TestRagingOnASwingListsWhatItCarries() {
 	}, rowStates(rows))
 }
 
+// Exhaustion on a speed question says what it does to the speed in words:
+// halved from the second level, and also 0 from the fifth.
+func (s *RowsSuite) TestExhaustionSaysWhatItDoesToSpeed() {
+	for level, want := range map[int][]string{
+		2: {"fighter:exhaustion#0:slowed applies: speed halved to its speed"},
+		5: {"fighter:exhaustion#0:slowed applies: speed halved to its speed", "fighter:exhaustion#0:stopped applies: speed 0 to its speed"},
+	} {
+		held, err := s.game.LoadHeld([]status.Data{{ID: "exhaustion", Have: map[string]int{status.ExhaustionLevel: level}}})
+		s.Require().NoError(err)
+		var applying []status.Row
+		for _, r := range rowsAt("fighter", held, event(status.Speed, nil)) {
+			if r.State == effects.Applies {
+				applying = append(applying, r)
+			}
+		}
+		s.Equal(want, rowStates(applying), "level %d", level)
+	}
+}
+
 // Sanctuary on its holder: declaring an attack ends it.
 func (s *RowsSuite) TestSanctuarySaysItEndsWhenItsHolderAttacks() {
 	held := s.holding("sanctuary", map[string]any{status.GiverHole: "cleric", status.NumberCasterSaveDC: 13})

@@ -6,6 +6,7 @@ package character
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 
@@ -19,7 +20,10 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -157,7 +161,7 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 	characterLevel := len(c.levels) + 1
 	classLevel := c.ClassLevel(input.ClassID) + 1
 
-	grants := classes.GetGrantsGainedAtLevel(input.ClassID, classLevel)
+	grants := levelRows.grants(input.ClassID, classLevel)
 	if err := checkGrantsApplicable(grants, input.ClassID, classLevel); err != nil {
 		return nil, err
 	}
@@ -179,6 +183,9 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 		return nil, err
 	}
 	if err := c.checkNothingAlreadyKnown(chosenCantrips, chosenSpells); err != nil {
+		return nil, err
+	}
+	if err := c.checkNothingAlreadyProficient(input.Choices, input.ClassID, classLevel); err != nil {
 		return nil, err
 	}
 
@@ -224,10 +231,10 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 	// only from its rows ([classes.GetSubclassGrants]); each status records
 	// the subclass as what it came from.
 	chosen := chosenSubclass(input.Choices)
-	subclassGrants := classes.GetSubclassGrantsGainedAtLevel(chosen, classLevel)
+	subclassGrants := levelRows.subclassGrants(chosen, classLevel)
 	// A subclass row is held to what advancement applies the same way the
-	// class's are: one carrying proficiencies, equipment, spells or languages
-	// is refused rather than recorded with that half dropped.
+	// class's are: one carrying equipment or spells is refused rather than
+	// recorded with that half dropped.
 	if err := checkGrantsApplicable(subclassGrants, input.ClassID, classLevel); err != nil {
 		return nil, err
 	}
@@ -242,6 +249,11 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 		return nil, err
 	}
 	newStatuses = append(newStatuses, subclassStatuses...)
+
+	// The proficiencies the level's rows grant and its answers chose, added
+	// to the sheet's by the applier creation uses ([gainOf]); an answer
+	// naming one already held has been refused above.
+	proficient := gainOf(slices.Concat(grants, subclassGrants), input.Choices).onto(c.proficiencies())
 
 	hitPointGain, err := c.rollHitPointGain(ctx, input)
 	if err != nil {
@@ -279,6 +291,7 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 		subclass:       chosen,
 		knownCantrips:  chosenCantrips,
 		knownSpells:    chosenSpells,
+		proficient:     proficient,
 		classLevel:     classLevel,
 		characterLevel: characterLevel,
 		maximumGrowth:  grew,
@@ -374,26 +387,22 @@ func (c *Character) checkCanAdvance(input *AdvanceInput) error {
 
 // checkGrantsApplicable refuses a grant this primitive would only half apply.
 //
-// A grant carries proficiencies, equipment, spells and languages as well as
-// features and statuses, and advancement applies only the last two (design
-// §4.1 step 6). It is run over the class's grants and over the chosen
-// subclass's grants at the level. No grant above level 1 carries any of the
-// rest today, so this
-// forbids nothing that exists — it is here so that the day one does, the level
-// fails loudly instead of quietly dropping half of what it granted.
+// A grant carries proficiencies, languages, equipment and spells as well as
+// features and statuses. Advancement applies features, statuses, and the
+// proficiencies and languages a row grants (through [gainOf], as creation
+// does); it does not apply a row's equipment or spells. It is run over the
+// class's grants and over the chosen subclass's grants at the level. No grant
+// above level 1 carries equipment or spells today, so this forbids nothing
+// that exists: it is here so that the day one does, the level fails loudly
+// instead of quietly dropping half of what it granted.
 func checkGrantsApplicable(grants []classes.Grant, classID classes.Class, classLevel int) error {
 	for _, grant := range grants {
 		var carried string
 		switch {
-		case len(grant.ArmorProficiencies) > 0 || len(grant.WeaponProficiencies) > 0 ||
-			len(grant.ToolProficiencies) > 0 || len(grant.SkillProficiencies) > 0:
-			carried = "proficiencies"
 		case len(grant.Equipment) > 0:
 			carried = "equipment"
 		case len(grant.Spells) > 0:
 			carried = "spells"
-		case len(grant.Languages) > 0:
-			carried = "languages"
 		default:
 			continue
 		}
@@ -424,7 +433,7 @@ func checkGrantsApplicable(grants []classes.Grant, classID classes.Class, classL
 // A level that grants nothing is a valid level — several classes have them —
 // so an empty requirement set is not by itself an error.
 func (c *Character) checkLevelChoices(input *AdvanceInput, classLevel int) error {
-	required := choices.GetClassRequirementsGainedAtLevel(input.ClassID, classLevel)
+	required := levelRows.requirements(input.ClassID, classLevel)
 	if input.ClassID == classes.Cleric {
 		choices.ExcludeGrantedSpellChoices(required, c.subclassID, classLevel)
 	}
@@ -508,7 +517,7 @@ func (c *Character) checkLevelChoices(input *AdvanceInput, classLevel int) error
 // that seam this gains the class the level is taken in, the way [AdvanceInput]
 // already states it.
 func (c *Character) NextLevelRequirements() *choices.Requirements {
-	reqs := choices.GetClassRequirementsGainedAtLevel(c.classID, c.ClassLevel(c.classID)+1)
+	reqs := levelRows.requirements(c.classID, c.ClassLevel(c.classID)+1)
 	if c.classID == classes.Cleric {
 		choices.ExcludeGrantedSpellChoices(reqs, c.subclassID, c.ClassLevel(c.classID)+1)
 	}
@@ -520,6 +529,30 @@ func (c *Character) NextLevelRequirements() *choices.Requirements {
 	}
 	if reqs.Spellbook != nil {
 		reqs.Spellbook.Options = withoutKnown(reqs.Spellbook.Options, c.knownSpells)
+	}
+	// A skill, tool or language the sheet already holds is not a choice: in
+	// 2014 a choice names something new ([Character.Advance] refuses one
+	// held). A list left nil ("any skill", "any pickable language") is
+	// written out whole first, so what is held can be taken out of it.
+	if reqs.Skills != nil {
+		options := reqs.Skills.Options
+		if options == nil {
+			options = slices.Sorted(maps.Values(skills.All))
+		}
+		reqs.Skills.Options = slices.DeleteFunc(slices.Clone(options),
+			func(s skills.Skill) bool { _, held := c.skills[s]; return held })
+	}
+	if reqs.Tools != nil {
+		reqs.Tools.Options = slices.DeleteFunc(slices.Clone(reqs.Tools.Options),
+			func(t string) bool { return slices.Contains(c.toolProficiencies, proficiencies.Tool(t)) })
+	}
+	for _, lang := range reqs.Languages {
+		options := lang.Options
+		if options == nil {
+			options = languages.Pickable()
+		}
+		lang.Options = slices.DeleteFunc(slices.Clone(options),
+			func(l languages.Language) bool { return slices.Contains(c.languages, l) })
 	}
 	return reqs
 }
@@ -644,16 +677,12 @@ func checkRequirementsApplicable(
 ) error {
 	var asks string
 	switch {
-	case required.Skills != nil || len(required.AdditionalSkills) > 0:
-		asks = "skills"
+	case len(required.AdditionalSkills) > 0:
+		asks = "skills at a rank"
 	case required.Expertise != nil:
 		asks = "expertise"
 	case len(required.Equipment) > 0:
 		asks = "equipment"
-	case len(required.Languages) > 0:
-		asks = "languages"
-	case required.Tools != nil:
-		asks = "tool proficiencies"
 	default:
 		return nil
 	}
@@ -799,6 +828,9 @@ type commitLevelInput struct {
 	knownCantrips []*core.Ref
 	knownSpells   []*core.Ref
 
+	// proficient is the sheet's proficiencies with the level's added.
+	proficient sheetProficiencies
+
 	// classLevel sizes what the class grants; characterLevel sizes hit dice.
 	classLevel     int
 	characterLevel int
@@ -830,6 +862,7 @@ func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
 	// nowhere else: not the known list, not the cast menu, not the sheet.
 	c.knownCantrips = append(c.knownCantrips, input.knownCantrips...)
 	c.knownSpells = append(c.knownSpells, input.knownSpells...)
+	c.setProficiencies(input.proficient)
 
 	changes := c.resizeClassResources(input.entry.ClassID, input.classLevel, input.characterLevel)
 
@@ -1005,4 +1038,22 @@ func grantedFeatureRefs(list []features.Feature) []core.Ref {
 		refs = append(refs, *feature.Ref())
 	}
 	return refs
+}
+
+// rowSource is where a level's rows are read from; see [levelRows].
+type rowSource struct {
+	grants         func(classes.Class, int) []classes.Grant
+	subclassGrants func(classes.Subclass, int) []classes.Grant
+	requirements   func(classes.Class, int) *choices.Requirements
+}
+
+// levelRows is where [Character.Advance] and [Character.NextLevelRequirements]
+// read a level's rows: the class's grants at a class level, the chosen
+// subclass's, and what the class's level asks. They are the rulebook's
+// tables; a test in this package puts a row the rulebook does not have yet in
+// their place, to prove a path before a real row uses it, and puts them back.
+var levelRows = rowSource{
+	grants:         classes.GetGrantsGainedAtLevel,
+	subclassGrants: classes.GetSubclassGrantsGainedAtLevel,
+	requirements:   choices.GetClassRequirementsGainedAtLevel,
 }
