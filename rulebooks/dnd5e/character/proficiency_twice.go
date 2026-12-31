@@ -87,6 +87,8 @@ type granted struct {
 	id     string
 	source string
 	from   shared.ChoiceSource
+	// choice is the id of the question a pick answers; empty for a grant.
+	choice choices.ChoiceID
 }
 
 // grantsOf is what race, background and rows grant outright, skills and
@@ -125,11 +127,11 @@ type namedGrants struct {
 	grants []classes.Grant
 }
 
-// GrantedTwice is each skill and tool proficiency the sheet heldNow that two
+// GrantedTwice is each skill and tool proficiency the sheet holds that two
 // of its sources grant: its race, its background, and the rows of every
 // class and subclass level taken. It is read from what the sheet is, never
 // stored, so a save and a load say the same and a corrected row corrects
-// it. Nil when nothing is granted twice. The sheet heldNow each once
+// it. Nil when nothing is granted twice. The sheet holds each once
 // ([proficiencyGain.onto]); the replacement 2014 gives is not offered yet,
 // and Words says so.
 func (c *Character) GrantedTwice() []GrantedTwice {
@@ -259,7 +261,7 @@ func (d *Draft) duplicate() *duplicateChoice {
 			from[k] = g.source
 		}
 	}
-	chosenBy := map[[2]string]string{}
+	chosenBy := map[[2]string]granted{}
 	for _, c := range d.chosen() {
 		k := [2]string{string(c.kind), c.id}
 		name := proficiencyName(c.kind, c.id)
@@ -267,11 +269,14 @@ func (d *Draft) duplicate() *duplicateChoice {
 			return &duplicateChoice{owner: c.from,
 				err: rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is already yours from %s; choose another", name, source)}
 		}
-		if first, had := chosenBy[k]; had {
+		// One question answered with the same thing twice, or answered
+		// twice, is a malformed answer, and its question's own validation
+		// names it; a duplicate is two questions choosing one thing.
+		if first, had := chosenBy[k]; had && (first.from != c.from || first.choice != c.choice) {
 			return &duplicateChoice{owner: c.from,
-				err: rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is chosen twice (%s and %s); choose another", name, first, c.source)}
+				err: rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is chosen twice (%s and %s); choose another", name, first.source, c.source)}
 		}
-		chosenBy[k] = c.source
+		chosenBy[k] = c
 	}
 	return nil
 }
@@ -307,12 +312,9 @@ func (d *Draft) granted() []granted {
 // ([Draft.checkNothingChosenTwice]).
 func (d *Draft) chosen() []granted {
 	ranked := map[choices.ChoiceID]bool{}
-	if reqs := choices.GetClassRequirementsWithSubclass(d.class, 1, d.subclass); reqs != nil {
-		for _, req := range reqs.AdditionalSkills {
-			if req.Proficiency == shared.Expert {
-				ranked[req.ID] = true
-			}
-		}
+	if mods := choices.GetSubclassModifications(d.subclass); mods != nil && mods.AdditionalSkills != nil &&
+		mods.AdditionalSkills.Proficiency == shared.Expert {
+		ranked[mods.AdditionalSkills.ID] = true
 	}
 	recorded := slices.Clone(d.choices)
 	slices.SortStableFunc(recorded, func(a, b choices.ChoiceData) int {
@@ -323,7 +325,7 @@ func (d *Draft) chosen() []granted {
 		source := d.sourceName(choice.Source)
 		add := func(kind shared.ChoiceCategory, ids ...string) {
 			for _, id := range ids {
-				out = append(out, granted{kind: kind, id: id, source: source, from: choice.Source})
+				out = append(out, granted{kind: kind, id: id, source: source, from: choice.Source, choice: choice.ChoiceID})
 			}
 		}
 		switch choice.Category {
@@ -371,33 +373,51 @@ func (d *Draft) sourceName(source shared.ChoiceSource) string {
 }
 
 // ClassRequirements is what the draft's class asks at creation, as this
-// draft offers it ([offerHeld]): a skill, tool or language its race or
-// background already gives, or another of its answers already chose, is
-// left out, and the label says so ("Choose 4 skills (Stealth is already
-// yours)"). Asked before the background exists, it offers the class's
-// whole list; a background set later that gives a skill already picked
-// leaves the class incomplete in words ([Draft.duplicate]), never dropped
-// in silence. Nil when no class is set.
+// draft offers it, and the one requirement every creation door judges the
+// class by: SetClass's count, ValidateChoices, [Draft.IsClassComplete] and
+// Progress, and so ToCharacter. One function, so an offer can never ask
+// what a judge refuses, nor offer what one refuses
+// ([TestEveryOfferAnsweredFromItselfIsAccepted]).
+//
+// What the draft already has before the class is left out ([offerHeld]):
+// every grant, and every pick of a source the sheet takes before it (race,
+// subrace, background; [sourceOrder]). The label says what is left out
+// ("Choose 4 skills (Deception and Stealth are already yours)"); when
+// fewer are left than the count, the count is what is left; when none,
+// the question is not asked. Asked before the background exists, it is
+// the class's whole list; a background set later that gives a skill
+// already picked leaves the class incomplete in words ([Draft.duplicate]),
+// and the class is then asked again from this trimmed offer. Nil when no
+// class is set.
 func (d *Draft) ClassRequirements() *choices.Requirements {
 	if d.class == "" {
 		return nil
 	}
-	reqs := choices.GetClassRequirementsWithSubclass(d.class, 1, d.subclass)
+	return d.classRequirementsFor(d.class, d.subclass)
+}
+
+// classRequirementsFor is [Draft.ClassRequirements] for class with
+// subclass, which SetClass reads before it records them.
+func (d *Draft) classRequirementsFor(class classes.Class, subclass classes.Subclass) *choices.Requirements {
+	reqs := choices.GetClassRequirementsWithSubclass(class, 1, subclass)
 	if reqs != nil {
-		offerHeld(reqs, d.holdsBeside(shared.SourceClass, shared.SourceSubclass))
+		probe := *d
+		probe.class, probe.subclass = class, subclass
+		offerHeld(reqs, probe.heldBefore(shared.SourceClass, shared.SourceSubclass))
 	}
 	return reqs
 }
 
 // RaceRequirements is what the draft's race and subrace ask, as this draft
-// offers them: what its background or class already gives or chose is
-// left out ([Draft.ClassRequirements]). Nil when no race is set.
+// offers them, and what every creation door judges the race by
+// ([Draft.ClassRequirements]): every grant is left out. The race is the
+// first source the sheet takes, so no other source's pick is.
 func (d *Draft) RaceRequirements() []*choices.Requirements {
 	if d.race == "" {
 		return nil
 	}
 	out := choices.RaceRequirementsFor(d.race, d.subrace)
-	held := d.holdsBeside(shared.SourceRace, shared.SourceSubrace)
+	held := d.heldBefore(shared.SourceRace, shared.SourceSubrace)
 	for _, reqs := range out {
 		if reqs != nil {
 			offerHeld(reqs, held)
@@ -407,28 +427,38 @@ func (d *Draft) RaceRequirements() []*choices.Requirements {
 }
 
 // BackgroundRequirements is what the draft's background asks, as this
-// draft offers it: what its race or class already gives or chose is left
-// out ([Draft.ClassRequirements]). Nil when no background is set.
+// draft offers it, and what every creation door judges the background by
+// ([Draft.ClassRequirements]): every grant and the race's picks are left
+// out. A class pick is not: the class comes after, so a background pick
+// it also chose is the class's to change.
 func (d *Draft) BackgroundRequirements() *choices.Requirements {
 	if d.background == "" {
 		return nil
 	}
 	reqs := choices.GetBackgroundRequirements(d.background)
 	if reqs != nil {
-		offerHeld(reqs, d.holdsBeside(shared.SourceBackground))
+		offerHeld(reqs, d.heldBefore(shared.SourceBackground))
 	}
 	return reqs
 }
 
-// holdsBeside is what the draft has other than the answers of own: every
-// grant, and every other source's choices ([Draft.chosen]).
-func (d *Draft) holdsBeside(own ...shared.ChoiceSource) heldNow {
+// heldBefore is what the draft has before the answers of own: every
+// grant, and the picks of every source the sheet takes before own
+// ([sourceOrder]). A duplicate is the later source's to change
+// ([Draft.duplicate]), so this is exactly what own's offer must leave out:
+// a pick a later source also chose is still offered, and the later source
+// is the one judged incomplete.
+func (d *Draft) heldBefore(own ...shared.ChoiceSource) heldNow {
+	first := len(sourceOrder)
+	for _, o := range own {
+		first = min(first, slices.Index(sourceOrder, o))
+	}
 	has := map[[2]string]bool{}
 	for _, g := range d.granted() {
 		has[[2]string{string(g.kind), g.id}] = true
 	}
 	for _, c := range d.chosen() {
-		if !slices.Contains(own, c.from) {
+		if slices.Index(sourceOrder, c.from) < first {
 			has[[2]string{string(c.kind), c.id}] = true
 		}
 	}

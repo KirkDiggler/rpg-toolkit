@@ -73,7 +73,7 @@ type AdvanceOutput struct {
 // is recomputable from the level record and the current rules, which is the
 // whole point of storing inputs rather than effects (design §7.1).
 type GainedAtLevel struct {
-	// CharacterLevel is the level the character now heldNow — the total number
+	// CharacterLevel is the level the character now holds — the total number
 	// of levels taken.
 	CharacterLevel int
 
@@ -201,7 +201,7 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 		return nil, err
 	}
 	// The level's statuses, given now so a giving the rulebook refuses fails
-	// the level before anything is committed. One the sheet already heldNow is
+	// the level before anything is committed. One the sheet already holds is
 	// left out: a grant's status is held once.
 	newStatuses, err := c.buildGrantedStatuses(grants, input.ClassID)
 	if err != nil {
@@ -313,7 +313,7 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 	}, nil
 }
 
-// checkCanAdvance heldNow every refusal that depends only on the input and the
+// checkCanAdvance holds every refusal that depends only on the input and the
 // character's current state, so that Advance reads as validate-then-act.
 func (c *Character) checkCanAdvance(input *AdvanceInput) error {
 	if len(c.levels) == 0 {
@@ -367,7 +367,7 @@ func (c *Character) checkCanAdvance(input *AdvanceInput) error {
 			c.id, c.experience, taking, ExperienceThresholdForLevel(taking))
 	}
 
-	// R4.1. InCombat is what the sheet itself can answer: it heldNow a live
+	// R4.1. InCombat is what the sheet itself can answer: it holds a live
 	// action economy from its first turn in a fight until the session clears
 	// it when the fight dissolves. A character seated in an encounter that has
 	// not yet reached its first turn is not visible from here — the sheet does
@@ -506,7 +506,7 @@ func (c *Character) checkLevelChoices(input *AdvanceInput, classLevel int) error
 //
 // [choices.GetClassRequirementsGainedAtLevel] answers for a CLASS at a level,
 // which is the right question at creation and an incomplete one afterwards: it
-// cannot know that this particular bard already heldNow four of the five spells
+// cannot know that this particular bard already holds four of the five spells
 // its level-2 row offers. A screen driven by the class answer offers a spell
 // the character knows, and the player only finds out it was not a choice after
 // picking it. The class function is unchanged and is still what creation reads;
@@ -541,7 +541,7 @@ func (c *Character) NextLevelRequirements() *choices.Requirements {
 }
 
 // offerProficiencies is reqs as the sheet's level offers them
-// ([offerHeld]): what it already heldNow is not offered.
+// ([offerHeld]): what it already holds is not offered.
 func (c *Character) offerProficiencies(reqs *choices.Requirements) {
 	offerHeld(reqs, heldNow{
 		skill:    func(s skills.Skill) bool { _, had := c.skills[s]; return had },
@@ -572,55 +572,79 @@ type heldNow struct {
 // yours)"); when none is left the question is not asked at all (a level
 // whose every option is held asks nothing of that kind), so no question is
 // put that no answer can meet.
+//
+// A subclass's skill question at proficiency (the Nature domain's) is
+// trimmed the same way; one at a rank (the Knowledge domain's expertise)
+// is not, for its pick of a held skill is the point. reqs is changed in
+// place, but no question it points at is: each trimmed question is a copy,
+// for some are the rulebook's own (a subclass's added questions).
 func offerHeld(reqs *choices.Requirements, held heldNow) {
-	if reqs.Skills != nil {
-		options := reqs.Skills.Options
-		if options == nil {
-			options = slices.Sorted(maps.Values(skills.All))
+	reqs.Skills = offerSkills(reqs.Skills, held)
+	var additional []*choices.SkillRequirement
+	for _, req := range reqs.AdditionalSkills {
+		if req.Proficiency != shared.Expert {
+			req = offerSkills(req, held)
 		}
-		left := slices.DeleteFunc(slices.Clone(options), held.skill)
-		if len(left) < len(options) {
-			reqs.Skills.Options = left
-			reqs.Skills.Count, reqs.Skills.Label = offerAtMost(reqs.Skills.Count, reqs.Skills.Label, len(left), "skill",
-				namesOf(shared.ChoiceSkills, options, held.skill))
-		}
-		if reqs.Skills.Count == 0 {
-			reqs.Skills = nil
+		if req != nil {
+			additional = append(additional, req)
 		}
 	}
+	reqs.AdditionalSkills = additional
 	if reqs.Tools != nil {
 		options := reqs.Tools.Options
-		has := func(t shared.SelectionID) bool { return held.tool(string(t)) }
-		left := slices.DeleteFunc(slices.Clone(options), has)
-		if len(left) < len(options) {
-			reqs.Tools.Options = left
-			reqs.Tools.Count, reqs.Tools.Label = offerAtMost(reqs.Tools.Count, reqs.Tools.Label, len(left), "tool",
+		has := func(t string) bool { return held.tool(t) }
+		if left := slices.DeleteFunc(slices.Clone(options), has); len(left) < len(options) {
+			tools := *reqs.Tools
+			tools.Options = left
+			tools.Count, tools.Label = offerAtMost(tools.Count, tools.Label, len(left), "tool",
 				namesOf(shared.ChoiceToolProficiency, options, has))
+			reqs.Tools = &tools
 		}
 		if reqs.Tools.Count == 0 {
 			reqs.Tools = nil
 		}
 	}
-	asked := reqs.Languages[:0]
+	var asked []*choices.LanguageRequirement
 	for _, lang := range reqs.Languages {
 		options := lang.Options
 		if options == nil {
 			options = languages.Pickable()
 		}
-		left := slices.DeleteFunc(slices.Clone(options), held.language)
-		if len(left) < len(options) {
-			lang.Options = left
-			lang.Count, lang.Label = offerAtMost(lang.Count, lang.Label, len(left), "language",
+		if left := slices.DeleteFunc(slices.Clone(options), held.language); len(left) < len(options) {
+			trimmed := *lang
+			trimmed.Options = left
+			trimmed.Count, trimmed.Label = offerAtMost(trimmed.Count, trimmed.Label, len(left), "language",
 				namesOf(shared.ChoiceLanguages, options, held.language))
+			lang = &trimmed
 		}
 		if lang.Count > 0 {
 			asked = append(asked, lang)
 		}
 	}
 	reqs.Languages = asked
-	if len(reqs.Languages) == 0 {
-		reqs.Languages = nil
+}
+
+// offerSkills is req with what is held left out ([offerHeld]): a copy when
+// anything is, nil when nothing is left to choose or req is nil.
+func offerSkills(req *choices.SkillRequirement, held heldNow) *choices.SkillRequirement {
+	if req == nil {
+		return nil
 	}
+	options := req.Options
+	if options == nil {
+		options = slices.Sorted(maps.Values(skills.All))
+	}
+	if left := slices.DeleteFunc(slices.Clone(options), held.skill); len(left) < len(options) {
+		trimmed := *req
+		trimmed.Options = left
+		trimmed.Count, trimmed.Label = offerAtMost(trimmed.Count, trimmed.Label, len(left), "skill",
+			namesOf(shared.ChoiceSkills, options, held.skill))
+		req = &trimmed
+	}
+	if req.Count == 0 {
+		return nil
+	}
+	return req
 }
 
 // offerAtMost is a question's count and label when left options remain of
@@ -644,7 +668,7 @@ func offerAtMost(count int, label string, left int, noun string, held []string) 
 	return left, fmt.Sprintf("Choose %d %s %s", left, noun, why)
 }
 
-// namesOf is each of options that held says the sheet heldNow, as a player
+// namesOf is each of options that held says the sheet holds, as a player
 // reads it, in the order offered.
 func namesOf[T ~string](kind shared.ChoiceCategory, options []T, held func(T) bool) []string {
 	var out []string
@@ -722,7 +746,7 @@ func withoutKnown(options []spells.Spell, known []*core.Ref) []spells.Spell {
 //
 // Found on the walk: a bard created with four of the five spells its level-2
 // row offers was offered all five, because the class function answers for a
-// class at a level and cannot know what one character heldNow. Nothing refused
+// class at a level and cannot know what one character holds. Nothing refused
 // the duplicate, so choosing Bane appended a second Bane to the known list —
 // a sheet holding one spell twice against a table that says five.
 //
@@ -896,7 +920,7 @@ func (c *Character) buildGranted(grants []classes.Grant) ([]features.Feature, er
 }
 
 // buildGrantedStatuses gives the statuses this level's grants name, from the
-// rulebook's statuses, leaving out any the sheet already heldNow. Like
+// rulebook's statuses, leaving out any the sheet already holds. Like
 // [Character.buildGranted] it fails on bad content and mutates nothing. Each
 // records classID as what it came from.
 func (c *Character) buildGrantedStatuses(grants []classes.Grant, classID classes.Class) ([]status.Data, error) {

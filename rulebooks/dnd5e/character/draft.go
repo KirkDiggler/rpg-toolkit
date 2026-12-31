@@ -371,11 +371,16 @@ func (d *Draft) SetClass(input *SetClassInput) error {
 		return rpgerr.Newf(rpgerr.CodeNotFound, "unknown class: %s", input.ClassID)
 	}
 
-	// Validate skill count
-	if len(input.Choices.Skills) != classData.SkillCount {
+	// The skill count the offer asks ([Draft.ClassRequirements]): fewer
+	// than the class's own when the draft already holds some of its list,
+	// none when it holds them all.
+	want := 0
+	if offered := d.classRequirementsFor(input.ClassID, input.SubclassID); offered != nil && offered.Skills != nil {
+		want = offered.Skills.Count
+	}
+	if len(input.Choices.Skills) != want {
 		return rpgerr.Newf(rpgerr.CodeInvalidArgument,
-			"must choose exactly %d skills, got %d",
-			classData.SkillCount, len(input.Choices.Skills))
+			"must choose exactly %d skills, got %d", want, len(input.Choices.Skills))
 	}
 
 	subclassChoices, err := compileSubclassChoices(input.SubclassID, input.Choices.SubclassChoices)
@@ -820,8 +825,10 @@ func (d *Draft) ValidateChoices() error {
 	// Create validator
 	validator := choices.NewValidator()
 
-	requirements := choices.GetClassRequirementsWithSubclass(d.class, 1, d.subclass)
-	backgroundRequirements := choices.GetBackgroundRequirements(d.background)
+	// The requirements every creation door judges by, as the draft offers
+	// them ([Draft.ClassRequirements]).
+	requirements := d.ClassRequirements()
+	backgroundRequirements := d.BackgroundRequirements()
 
 	// Equipment is checked before anything is translated, because these are
 	// checks on what was PERSISTED rather than on whether it satisfies a
@@ -869,7 +876,7 @@ func (d *Draft) ValidateChoices() error {
 	// The race's requirements and its subrace's (the High Elf's language),
 	// from the one place the progress check reads too (rpg-project#2003).
 	sources := []*choices.Requirements{requirements}
-	sources = append(sources, choices.RaceRequirementsFor(d.race, d.subrace)...)
+	sources = append(sources, d.RaceRequirements()...)
 	sources = append(sources, backgroundRequirements)
 	if err := subraceOf(d.race, d.subrace); err != nil {
 		return err
@@ -895,6 +902,12 @@ func (d *Draft) ValidateChoices() error {
 			rpgerr.WithMeta("source", string(empty.Source)),
 			rpgerr.WithMeta("choice_id", string(empty.ChoiceID)))
 	}
+	// A pick another source already gives or chose is said as that, in the
+	// one judge's words, before any requirement reads it: the offer leaves
+	// it out, so a requirement would only call it not offered.
+	if err := d.checkNothingChosenTwice(); err != nil {
+		return err
+	}
 	for _, req := range sources {
 		if req == nil {
 			continue
@@ -915,9 +928,6 @@ func (d *Draft) ValidateChoices() error {
 	}
 
 	if err := d.validateLifeEquipment(); err != nil {
-		return err
-	}
-	if err := d.checkNothingChosenTwice(); err != nil {
 		return err
 	}
 
@@ -1547,7 +1557,7 @@ func (d *Draft) IsRaceComplete() bool {
 		return false
 	}
 	validator := choices.NewValidator()
-	for _, reqs := range asked {
+	for _, reqs := range d.RaceRequirements() {
 		if !validator.Validate(reqs, subs).Valid {
 			return false
 		}
@@ -1561,8 +1571,9 @@ func (d *Draft) IsClassComplete() bool {
 		return false
 	}
 
-	// Get class requirements (includes subclass if needed at level 1)
-	reqs := choices.GetClassRequirementsWithSubclass(d.class, 1, d.subclass)
+	// The class's requirements as the draft offers them (includes subclass
+	// if needed at level 1; [Draft.ClassRequirements]).
+	reqs := d.ClassRequirements()
 	if reqs == nil {
 		return true // No choices required
 	}
@@ -1589,8 +1600,9 @@ func (d *Draft) IsBackgroundComplete() bool {
 		return false
 	}
 
-	// Get background requirements
-	reqs := choices.GetBackgroundRequirements(d.background)
+	// The background's requirements as the draft offers them
+	// ([Draft.BackgroundRequirements]).
+	reqs := d.BackgroundRequirements()
 	if reqs == nil {
 		return true // No choices required
 	}

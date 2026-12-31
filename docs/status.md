@@ -152,7 +152,10 @@ another tool" is not offered (rpg-project#2077,
 CHOSEN when a grant gives it, or chosen in two places, is refused at every
 creation door by one judge in the same words ("Stealth is already yours from
 Criminal; choose another"), and each creation offer leaves out what the draft
-already has (`TestEveryCreationDoorAgreesOnADuplicateInEveryOrder`). This
+already has (`TestEveryCreationDoorAgreesOnADuplicateInEveryOrder`). That
+offer is what every door judges by, so a draft answered from its offers
+is accepted, which is swept exhaustively in
+`TestEveryOfferAnsweredFromItselfIsAccepted`. This
 departs from 2014 on purpose: 2014 keeps a chosen duplicate and lets ANY skill
 replace it; this build asks for another from the same question's options, so
 the reach beyond a class's list is what a player loses. Which way a world

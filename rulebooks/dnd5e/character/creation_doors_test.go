@@ -5,10 +5,12 @@ package character
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
@@ -125,18 +127,35 @@ func (s *ProficiencyTwiceSuite) TestTheRaceOfferLeavesOutWhatTheBackgroundGives(
 	s.Contains(asked.Label, "(Deception and Stealth are already yours)")
 }
 
-// TestTheBackgroundOfferLeavesOutWhatTheClassChose: an Outlander's
-// instrument, asked of a bard who chose a lute, a flute and a drum, leaves
-// those three out and says why; a Criminal's gaming set, which nothing
-// else chose, is offered whole.
-func (s *ProficiencyTwiceSuite) TestTheBackgroundOfferLeavesOutWhatTheClassChose() {
-	bard := newBardDraft(s.T(), 16)
-	s.Require().NoError(bard.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.Outlander}))
-	asked := bard.BackgroundRequirements().Tools
-	for _, chosen := range []shared.SelectionID{"lute", "flute", "drum"} {
-		s.NotContains(asked.Options, chosen)
+// TestTheBackgroundOfferLeavesOutGrantsNotALaterPick: an Outlander's
+// instrument, asked beside a class row that grants a lute, leaves the lute
+// out and says why. Asked of a bard who CHOSE a lute, a flute and a drum,
+// it offers all three: the class comes after the background, so a pick
+// they share is the class's to change, and the class is the step left
+// incomplete. A Criminal's gaming set, which nothing gives, is offered
+// whole.
+func (s *ProficiencyTwiceSuite) TestTheBackgroundOfferLeavesOutGrantsNotALaterPick() {
+	real := s.real
+	levelRows.grants = func(class classes.Class, level int) []classes.Grant {
+		if class == classes.Fighter && level == 1 {
+			return append(real.grants(class, level), classes.Grant{Level: 1, ToolProficiencies: []proficiencies.Tool{proficiencies.ToolLute}})
+		}
+		return real.grants(class, level)
 	}
-	s.Contains(asked.Label, "(Drum, Flute and Lute are already yours)")
+	fighter := newFighterDraft(s.T())
+	s.Require().NoError(fighter.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.Outlander}))
+	asked := fighter.BackgroundRequirements().Tools
+	s.NotContains(asked.Options, "lute")
+	s.Contains(asked.Label, "(Lute is already yours)")
+
+	bard := newBardDraft(s.T(), 16)
+	s.Require().NoError(bard.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.Outlander,
+		Choices: BackgroundChoices{Tools: []shared.SelectionID{"lute"}}}))
+	s.Equal(choices.GetBackgroundRequirements(backgrounds.Outlander).Tools, bard.BackgroundRequirements().Tools,
+		"a later source's pick is not left out")
+	s.True(bard.IsBackgroundComplete(), "the background's lute is the earlier pick")
+	s.False(bard.IsClassComplete())
+	s.EqualError(bard.ValidateChoices(), "Lute is chosen twice (Outlander and Bard); choose another")
 
 	draft := rogueOf(s.T(), criminal, freeFour)
 	whole := choices.GetBackgroundRequirements(backgrounds.Criminal).Tools
@@ -223,4 +242,76 @@ func (s *ProficiencyTwiceSuite) TestADomainLanguageTheRaceSpeaksIsRefused() {
 	})
 	s.EqualError(draft.ValidateChoices(), "Common is already yours from Human; choose another")
 	s.False(draft.IsClassComplete())
+}
+
+// halfElfOf is a draft of a half-elf whose free skills are picks.
+func (s *ProficiencyTwiceSuite) halfElfOf(picks ...skills.Skill) *Draft {
+	draft, err := NewDraft(&DraftConfig{ID: "half-elf", PlayerID: "player-1"})
+	s.Require().NoError(err)
+	s.Require().NoError(draft.SetName(&SetNameInput{Name: "Ash"}))
+	s.Require().NoError(draft.SetRace(&SetRaceInput{RaceID: races.HalfElf, Choices: RaceChoices{
+		Skills: picks, Languages: []languages.Language{languages.Dwarvish},
+	}}))
+	s.Require().NoError(draft.SetAbilityScores(&SetAbilityScoresInput{Scores: shared.AbilityScores{
+		abilities.STR: 10, abilities.DEX: 12, abilities.CON: 14, abilities.INT: 10, abilities.WIS: 16, abilities.CHA: 12,
+	}, Method: "standard-array"}))
+	return draft
+}
+
+// lifeCleric is a Life cleric's answers from the draft's offer, with skills
+// in place of the offer's first.
+func lifeCleric(d *Draft, picked ...skills.Skill) *SetClassInput {
+	in := classFromOffer(d, classes.Cleric, classes.LifeDomain)
+	in.Choices.Skills = picked
+	return in
+}
+
+// The review's stranded draft: a half-elf picking History and Medicine, an
+// Acolyte (Insight, Religion), a Life cleric. Four of the cleric's five are
+// held, so the offer asks for one, Persuasion, and every door accepts that
+// answer and nothing else: the setter's count, ValidateChoices, the class
+// step, Progress and ToCharacter.
+func (s *ProficiencyTwiceSuite) TestAShortClassOfferIsAnsweredAsItAsks() {
+	draft := s.halfElfOf(skills.History, skills.Medicine)
+	s.Require().NoError(draft.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.Acolyte}))
+
+	asked := draft.classRequirementsFor(classes.Cleric, classes.LifeDomain).Skills
+	s.Equal(1, asked.Count)
+	s.Equal([]skills.Skill{skills.Persuasion}, asked.Options)
+	s.Equal("Choose 1 skill (History, Insight, Medicine and Religion are already yours)", asked.Label)
+
+	s.EqualError(draft.SetClass(lifeCleric(draft, skills.Persuasion, skills.Insight)), "must choose exactly 1 skills, got 2",
+		"the setter counts what the offer asks")
+	s.Require().NoError(draft.SetClass(lifeCleric(draft, skills.Persuasion)))
+	s.Equal(agreeOn(""), s.doorsSay(draft), "the offer's answer is accepted at every door")
+}
+
+// A class set before the background takes the whole list; a background
+// that then gives one of its picks leaves the class incomplete in words,
+// and the class asked again from the trimmed offer completes it.
+func (s *ProficiencyTwiceSuite) TestAClassAskedAgainAfterTheBackgroundCompletes() {
+	draft := s.halfElfOf(skills.Athletics, skills.Acrobatics)
+	s.Require().NoError(draft.SetClass(lifeCleric(draft, skills.Insight, skills.Persuasion)))
+	s.Require().NoError(draft.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.Acolyte}))
+	s.Equal(agreeOn("Insight is already yours from Acolyte; choose another"), s.doorsSay(draft))
+
+	asked := draft.ClassRequirements().Skills
+	s.Equal(2, asked.Count)
+	s.Equal([]skills.Skill{skills.History, skills.Medicine, skills.Persuasion}, asked.Options)
+	s.Equal("Choose 2 skills (Insight and Religion are already yours)", asked.Label)
+
+	s.Require().NoError(draft.SetClass(lifeCleric(draft, skills.History, skills.Persuasion)))
+	s.Equal(agreeOn(""), s.doorsSay(draft), "the re-pick from the trimmed offer completes the class")
+}
+
+// An offer is a copy: trimming a Knowledge cleric's languages for a draft
+// that speaks some of them leaves the rulebook's own question, which every
+// Knowledge cleric is asked, as it was.
+func (s *ProficiencyTwiceSuite) TestAnOfferNeverChangesTheRulebooksQuestion() {
+	before := *choices.GetSubclassModifications(classes.KnowledgeDomain).AdditionalLanguages[0]
+	draft := clericOf(s.T(), classes.KnowledgeDomain, nil)
+	asked := draft.ClassRequirements()
+	s.Require().NotEmpty(asked.Languages)
+	s.Contains(asked.Languages[0].Label, "already yours", "the draft's own offer is trimmed")
+	s.Equal(before, *choices.GetSubclassModifications(classes.KnowledgeDomain).AdditionalLanguages[0])
 }
