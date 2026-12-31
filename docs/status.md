@@ -1206,8 +1206,19 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   machine runs that description's check. A session takes the described branch
   wherever the sheet describes a row's ability (rpg-project#2030 proves it for
   Hide). The old `Hide.Activate` remains until #2032. The other base actions
-  are undescribed; each joins through `describedAs`, the one builder, and
-  Dodge and Disengage need only their `Definition` method.
+  are undescribed. Dodge and Disengage join through `describedAs`, the one
+  builder, with only their `Definition` method. Dash does not yet: it is a
+  price with no body, and `describedAs` always sets an Effect, so the builder
+  must widen to describe a body-less action before Dash can join.
+- **An ending has words for why it ended (rpg-project#2059, rulebook
+  half).** `status.Game.EndedWords` answers them: a status's own line for the
+  reason where the rulebook has one (Frenzied ending with its rage: "the rage
+  it came with ended"), else the reason's line. Every rulebook reason and
+  every reason the leaf reports has a line, and a sweep fails on a new reason
+  without one. A status a giving ended is worded from the given status's
+  title. The words read after "<Title> ended: " for holder and observer
+  alike. Nothing reads them yet: resolution copies them onto its endings
+  next, and the record carries them since rpg-toolkit#3232.
 - **The rulebook says who handles each status do, and whether a status
   reads its link; resolution asks it.** `status.RoleOf(d)` answers
   `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or

@@ -5,6 +5,7 @@ package resolution
 
 import (
 	"context"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -359,4 +360,29 @@ func (s *BoundaryStatusesTestSuite) TestAFailedTurnEndSaveEndsItsStatus() {
 	out, err = s.cross(&BoundaryInput{Crossed: end, Roller: &sequenceRoller{singles: []int{19}}}, cast)
 	s.Require().NoError(err)
 	s.Empty(boundaryEnded(out), "a pass keeps it")
+}
+
+// TestOneUnseededTurnStartRefusesTheWholeBoundary (rpg-project#2039): the
+// cleric's turn end would empty the hero's guiding bolt, and the ally's
+// turn starts after it unseeded (the ally holds an economy, and has no
+// round in CombatTurns). The whole boundary is refused: the bolt is not
+// emptied, nothing is told. Seeded, the same boundary empties it.
+func (s *BoundaryStatusesTestSuite) TestOneUnseededTurnStartRefusesTheWholeBoundary() {
+	bolt := guidingBolt(courierClericID)
+	bolt.Have["turns"] = 1
+	ally := s.scenes.member(allyID)
+	ally.Character.ActionEconomy = &character.ActionEconomyData{
+		TurnNumber: 1, ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1, MovementRemaining: 30,
+	}
+	cast := []Participant{s.scenes.member(heroID, bolt), s.scenes.member(courierClericID), ally}
+	crossed := []encounter.Boundary{turn(encounter.TurnEnded, courierClericID), turn(encounter.TurnStarted, allyID)}
+
+	out, err := s.cross(&BoundaryInput{Crossed: crossed}, cast...)
+	s.Require().ErrorIs(err, ErrBadBoundary)
+	s.ErrorContains(err, "the host did not seed this turn")
+	s.Nil(out, "the cleric's turn end is not heard either: nothing ends, nothing is told")
+
+	out, err = s.cross(&BoundaryInput{Crossed: crossed, CombatTurns: map[string]int{allyID: 1}}, cast...)
+	s.Require().NoError(err)
+	s.Equal([][3]string{{heroID, ref("guiding_bolt"), "emptied"}}, boundaryEnded(out), "seeded, the turn end empties the bolt")
 }
