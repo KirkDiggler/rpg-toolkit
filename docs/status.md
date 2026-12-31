@@ -77,36 +77,51 @@ only for a place it cannot read (a legacy-opened area, or any place while
 statuses are not live), and Launch gives its places their statuses before the
 board is placed, so the one look, the formation pass and a launch fight's
 first turn start read them. The session folds a `checked` beat into the
-checker's activation (`ActivateAct.Check`), as told. Nothing sends one yet:
-resolution's outcome and session's Hide row are rpg-project#2025 and #2029.
+checker's activation (`ActivateAct.Check`), as told. Any character's Hide row
+goes down the described path: it spends the action, resolution makes the
+gated Stealth check against the watchers, and the session records the
+activation's check (`ActivationOutcome.Check`) as its `checked` beat, told to
+the checker alone, and returns it on `ActivateOutput.Check` (rpg-project#2029,
+#2030). A status a held status's step gives on a check's roll
+(`CheckOutput.Given`) is held on the verb's scope and told at its commit,
+after the check's takes.
 A status-given result on the record can name what gave it
 (`encounter.ActivationResult.Origin`: the rules' origin kind and id, and the
 link of the ending that gave it) and how deep the held copy now runs
 (`Deepened`: resource, before, after); a status-ended result can carry words
 for why it ended (`Description`, allowed, not yet required). All are opaque
 to encounter and ride only their own beat (rpg-project#2057 and #2059,
-encounter half). Nothing sends them yet: resolution words endings and session
-copies the fields, each its own PR.
+encounter half). The session copies resolution's `From`/`FromLink` and
+`Deepened` onto every status-given result it records (an activation's, a
+cast's, a held status's step's), and its reader hands `Origin`, `Deepened`
+and an ending's `Description` to a host. Nothing feeds an ending's
+`Description` yet: the rulebook's ending words are rpg-project#2059.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. The integration branch (rpg-toolkit#3211) pins
-rulebooks/dnd5e v0.337.26, resolution v0.117.16 and encounter v0.349.4. A
+rulebooks/dnd5e v0.337.26, resolution v0.117.17 and encounter v0.349.4. A
 party launched in sight of a hostile is in a fight at launch, and a launch
 place acts on that fight's first turn start. A status a held status's step
 gives that no door's outcome tells (`Output.Given`, `BoundaryOutcome.Given`,
 the rests' and a departure's `Given`) is told as any giving is, through
-`TellGiven`, without its typed cause until rpg-project#2057; a departure's
+`TellGiven`, with its cause and its deepening; a departure's
 just before the leave, while the leaver is still a member. A refused step is
 shown by the held copy's name (`RefusedStep.Name`). A monk's strike rolls
-the Martial Arts die where it is higher than the weapon's own; the Attack
-row's base damage is described from the status-blind assembled swing, so it
-names the weapon's own die (a level-1 unarmed row says 1d1 + STR). A level 3 Berserker (taken through
+the Martial Arts die where it is higher than the weapon's own. Every Attack
+row is described from the attack as the statuses wield it (resolution's
+`WieldAttacks`, rpg-project#2061): its information and its effect rows name
+the die and the ability the strike rolls, and a swing the statuses refuse says
+why. The row's to-hit and damage bonus from held statuses (Archery, Rage,
+Dueling) is added at the roll and is not yet in that answer. The sheet's
+weapon line does not cross the session seam. A level 3 Berserker (taken through
 the LevelUp door's subclass choice) has a Frenzy row beside Rage (bonus
 action, on herself, priced in rage charges); the press tells Frenzied and
 Raging; the bonus melee attack frenzied banks is an Attack row of its own on
 her later turns, beside an off-hand or Martial Arts row; and the exhaustion
-given as the rage ends is told (rpg-project#2017). The told exhaustion
-carries no level (G5, on rpg-project#2057): the sheet row's `have` shows it.
+given as the rage ends is told (rpg-project#2017), naming frenzied as its
+cause. A long rest ends what it ends, then recovers (rpg-project#2048): a
+plain rest drains one exhaustion level, and a frenzied one leaves the level
+where it was.
 An ending's reason reaches the table as an id (`members_empty`) until an
 ending carries words (rpg-project#2059). The three bonus attack rows share one
 compile in session (`grantedAttack`) until the rulebook's table of attack
