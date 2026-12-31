@@ -20,7 +20,11 @@ The resolution half of [rpg-project#2071](https://github.com/KirkDiggler/rpg-pro
   - "a rest ended it";
   - "Prone was given to its holder".
   - An ending it cannot word is refused (`ErrBadStep`), never told blank.
-- **One break is told once.** When the status a hold kept up is its keeper's own (Bowed, Bracing: a world status kept up by concentrating), the break names it as its spell and tells its ending, reason and words. That status is no longer listed again in the break's `Removed`, so only the break beat speaks. Statuses under the link held by others are still listed, each with its own reason.
+- **The break's words are the root cause's status's ending, not always concentrating's.** A Trance kept by concentrating that ends on damage is told "its holder took damage", never "its holder failed to keep concentrating": nobody rolled (review major 2).
+- **A self-held status's own row stays under the break.** This was tried and reversed in review. When the status a hold kept up is its keeper's own (Bowed, Bracing), the break names it as its spell, and its row under the break tells it again. That is two beats on an ordinary break: a known wart, kept on purpose. The row is the only place that status's ending reaches a member:
+  - on Exit and End, session sends only the break's `Removed` into encounter's `Ended`, and encounter has no break channel there;
+  - at a rest, encounter's rest payload carries no words.
+  - "One break, one beat" starts in encounter (rpg-project#2071).
 - **The contest's up-front check asks as the ending will be told.** An owner held inert is asked inert (`status.InertOf` of its held copy), so its true ending is not refused. The `cast.courier != nil` guard is gone: a cast always carries a courier there.
 
 ## Proof
@@ -31,12 +35,13 @@ The resolution half of [rpg-project#2071](https://github.com/KirkDiggler/rpg-pro
   - `TestARemovalOfAnInertOwnerIsAskedAsItWillBeTold`.
 - **Every reason concentrating or spell_lasting can end with** gives a break reason worded for concentrating (`TestEveryReasonConcentratingCanEndWithHasAWord`).
 - **Mutants**, each tried and restored:
-  - killed: no words; the link's cause skipped; the own spell told twice; the giver never passed; the own spell's cause skipped; the keeper's ending skipped; a keeper's ending read off any holder; inert not passed.
+  - killed: no words; the link's cause skipped; the keeper's own row dropped; the words read as concentrating's; the giver never passed; the own spell's cause skipped; the keeper's ending skipped; a keeper's ending read off any holder; inert not passed.
   - The keeper's-ending mutant survived on main too. `TestAHoldEmptiedByItsKeepersRestIsToldAsTheRest` now kills it.
   - **Equivalent:** matching the owner's held copy without its link. One id loads either inert or live in a game, so no two copies can differ.
 
 ## Found
 
-- **Session, at its bump:** its pins read the old break words, and `one_road_per_ending_test.go` expects Bowed told twice (`concentration_ended` and `removed`). It now reads once. Session still drops the break's `Description` (`concentrationState`, `act_family.go`); copying it is session's half.
+- **Session, at its bump:** its pins read the old reason ids (`damage`, `caster_down`). Five tests go red, and nothing else. Session still drops the break's `Description` (`concentrationState`, `act_family.go`); copying it is session's half.
+- **Web main** still phrases the legacy ids (`story.ts:129-138`: damage, duration, combat_end, caster_down, recast); web dev is clean. rpg-api dev's `convert_act.go:1136` drops the break's words.
 - **Speed readers stay out** (`boundary.go` turn starts and `projection.go`'s `SpeedFeet`). Each needs the statuses' speed (`status.ReadSheet`), not the race's, and door tests for exhaustion and the monk: their own PR, next.
 - **Survivors named on #3240** (depart and short rest swallowing the refusal) have no reachable input and stay as they were.

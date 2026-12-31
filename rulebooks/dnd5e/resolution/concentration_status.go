@@ -4,6 +4,7 @@
 package resolution
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -44,17 +45,23 @@ var holdEnders = map[generic.Value]bool{
 	status.ReasonDeparted:      true,
 }
 
-// breakEnding is why a hold ended, as its break tells it: the rulebook's
-// reason (rpg-project#2071: a break is concentrating's ending, so it has no
-// vocabulary of its own) and, for a giving, the status given.
+// breakEnding is why a hold ended, as its break tells it: the status whose
+// ending is the root cause, the rulebook's reason it ended by
+// (rpg-project#2071: a break is concentrating's ending, so it has no
+// vocabulary of its own) and, for a giving, the status given. The status
+// is what the words are read for: a Trance kept by concentrating that ends
+// on damage is told as Trance's ending ("its holder took damage"), never as
+// a failed concentration check nobody rolled. Empty for an ending with no
+// root cause under the link, told as concentrating's.
 type breakEnding struct {
+	status  string
 	why     generic.Value
 	givenBy string
 }
 
 // causeOf is g's ending as a break tells it.
 func causeOf(g goneRecord) breakEnding {
-	return breakEnding{why: g.Gone.Why, givenBy: g.GivenBy}
+	return breakEnding{status: g.Gone.Status, why: g.Gone.Why, givenBy: g.GivenBy}
 }
 
 // reason is the break's Reason: the rulebook's reason id, a giving's
@@ -99,13 +106,13 @@ func breakCause(gone goneRecord, all []goneRecord) (breakEnding, error) {
 		ErrBadStep, gone.Holder, why)
 }
 
-// breakWords is why the hold ended, in the rulebook's words: concentrating's
-// ending for cause ([status.Game.EndedWords]), a giving's by the given
-// status's title.
+// breakWords is why the hold ended, in the rulebook's words: the ending of
+// cause's status ([status.Game.EndedWords]; concentrating's when the cause
+// names none), a giving's by the given status's title.
 //
 // Errors: an ending the game cannot word ([ErrBadStep]).
 func (c *courier) breakWords(holder string, cause breakEnding) (string, error) {
-	in := &status.EndedWordsInput{Status: status.ConcentratingID, Why: cause.why}
+	in := &status.EndedWordsInput{Status: cmp.Or(cause.status, status.ConcentratingID), Why: cause.why}
 	if cause.why == status.ReasonGiven {
 		in.GivenBy = cause.givenBy
 	}
@@ -365,16 +372,9 @@ func (c *courier) spellKeptBy(by heldSource) (encounter.SpellIdentity, error) {
 // Errors: [courier.removal]'s, an ending no one can word.
 func (c *courier) removedUnder(gone goneRecord) ([]encounter.ActivationResult, error) {
 	removed := make([]encounter.ActivationResult, 0)
-	own, hasOwn := ownSpellGone(gone, c.gone)
 	for _, other := range c.gone {
 		if other.Gone.Link != gone.Gone.Link || other.untold() || other.place ||
 			other.Gone.Status == status.ConcentratingID || other.Gone.Status == status.SpellLastingID {
-			continue
-		}
-		if hasOwn && other.Holder == own.Holder && other.Gone.Status == own.Gone.Status {
-			// The status the hold kept up is its keeper's own and is the
-			// spell the break names: the break tells its ending, with its
-			// reason and its words, and it is not told again under it.
 			continue
 		}
 		row, err := c.removal(other)
