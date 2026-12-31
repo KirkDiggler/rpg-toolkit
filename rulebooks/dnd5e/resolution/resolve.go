@@ -391,6 +391,17 @@ type Output struct {
 	// the ordinary case.
 	Ended []encounter.ActivationResult
 
+	// Given is every status given during this interaction that the
+	// machine's own outcome does not already tell, the twin of Ended: a
+	// status an ending gave inside a blow's damage (rage over at 0, its
+	// frenzy's exhaustion), or one a held status's step gave on an event
+	// no door marks. Each is told as [appliedStatuses] tells a door's,
+	// with its deepening. A giving is told once, by the first teller that
+	// reads it ([courier.untoldGivings]). A boundary tells its own list on
+	// [BoundaryOutcome.Given] and leaves this one empty. Empty is the
+	// ordinary case.
+	Given []ImposedEffect
+
 	// Acts is every act a held status's step asked for, in order: a fade,
 	// words, rounds passing, a relocation or a move for the host to carry
 	// out, and a heal already done. Empty is the ordinary case.
@@ -619,10 +630,12 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 
 	saved := cast.saved
 	courierEnded := append([]encounter.ActivationResult(nil), cast.courier.endedResults()...)
+	courierGiven := cast.courier.untoldGivings()
 	if boundary, ok := outcome.(BoundaryOutcome); ok {
 		boundary.Saved = saved
 		boundary.Ended = courierEnded
-		outcome, saved, courierEnded = boundary, nil, nil
+		boundary.Given = courierGiven
+		outcome, saved, courierEnded, courierGiven = boundary, nil, nil, nil
 	}
 
 	statusKept, statusEnded, err := cast.courier.concentrationRecord()
@@ -659,7 +672,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		return nil, err
 	}
 
-	return &Output{
+	out := &Output{
 		World:                   stored(),
 		OpenedAreas:             opened,
 		ClosedAreas:             closed,
@@ -676,12 +689,15 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		ConcentrationChecks:     kept,
 		ConcentrationBreaks:     ended,
 		Ended:                   courierEnded,
+		Given:                   courierGiven,
 		Acts:                    cast.courier.statusActs(),
 		Passed:                  cast.courier.passedOffers(),
 		Saved:                   saved,
 		StatusRoundCountChanges: append(counts, cast.counts...),
 		NextTurnsAwaited:        nextTurns,
-	}, nil
+	}
+	witness(cast.courier, out)
+	return out, nil
 }
 
 // DueStatus is one status a use owes its user: everything the session needs to

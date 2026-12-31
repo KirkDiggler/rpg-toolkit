@@ -104,6 +104,10 @@ type ShortRestOutput struct {
 	// effects are in [ShortRestOutput.ConcentrationBreaks], not here.
 	Ended []encounter.ActivationResult
 
+	// Given is every status a held status's step gave during the rest,
+	// as [LongRestOutput.Given]. Empty is the ordinary case.
+	Given []ImposedEffect
+
 	// DirtyCharacters and DirtyMonsters are the [ShortRestInput.Others] the
 	// rest changed, and only those: a sheet that lost an effect of an ended
 	// hold. The resting character is [ShortRestOutput.Character].
@@ -243,10 +247,13 @@ func restAnHour(
 		return nil, err
 	}
 
-	return &ShortRestOutput{
+	out := &ShortRestOutput{
 		Character:           rested,
 		Result:              *result,
 		ConcentrationBreaks: breaks,
 		Ended:               append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
-	}, nil
+		Given:               cast.courier.untoldGivings(),
+	}
+	witness(cast.courier, out)
+	return out, nil
 }
