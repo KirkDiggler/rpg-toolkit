@@ -37,6 +37,9 @@ import (
 // [courier.throwTest]'s; a status that cannot be written back.
 func makeStatusCheck(ctx context.Context, in *CheckInput, checker *checker, surf *surface) (*CheckOutput, error) {
 	out, err := statusCheck(ctx, in, checker)
+	if err == nil {
+		witnessCheck(checker.cast.courier, nil, out)
+	}
 	if tearErr := surf.teardown(ctx); tearErr != nil {
 		return nil, errors.Join(err, fmt.Errorf("resolution: teardown: %w", tearErr))
 	}
@@ -149,6 +152,7 @@ func statusCheckDone(cast *Participants, f *frozenCheckStatus) (*CheckOutput, er
 	}
 	out.PlacesEnded = cast.courier.placesEnded()
 	out.ReachDropped = cast.courier.reachDrops()
+	out.Given = cast.courier.untoldGivings()
 	return out, nil
 }
 
@@ -191,6 +195,7 @@ func statusCheckPose(cast *Participants, f *frozenCheckStatus, err error) (*Chec
 	}
 	out.PlacesEnded = cast.courier.placesEnded()
 	out.ReachDropped = cast.courier.reachDrops()
+	out.Given = cast.courier.untoldGivings()
 	return out, nil
 }
 
@@ -243,6 +248,9 @@ func resumeStatusCheck(
 		}
 		return statusCheckDone(cast, f)
 	}()
+	if err == nil {
+		witnessCheck(cast.courier, in.Pause.Frozen, out)
+	}
 	if tearErr := surf.teardown(ctx); tearErr != nil {
 		return nil, errors.Join(err, fmt.Errorf("resolution: teardown: %w", tearErr))
 	}

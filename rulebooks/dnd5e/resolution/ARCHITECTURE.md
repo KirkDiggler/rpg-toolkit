@@ -204,14 +204,20 @@ cause.
 **The law, and what it holds today.** A test-only witness
 (`told_once_law_test.go`, set by the package's `TestMain` through the nil
 hook `tellingWitness` at the returns of `resolveOn`, `longRestOn` and
-`restAnHour`) holds every call in the suite to the law:
+`restAnHour`, and the nil hook `checkWitness` at the returns of the check
+door and its resume) holds every call in the suite to the law:
 - every giving the courier recorded is told exactly once in what the call
   returns, and a telling of a giving the call does not owe is caught;
 - a paused call is told at most once, because a door's telling froze with
   the outcome and the resumed call tells it. What it leaves untold is owed
   under its frozen bytes; `Resume` shows the witness which pause a machine
   takes up (the nil hook `resumeWitness`), and the resumed call owes what it
-  made plus what its pause left, exactly once.
+  made plus what its pause left, exactly once. A resumed check owes what
+  the pause it took up left, by those bytes.
+
+The check door tells what a held status's step gave during the check
+(`CheckOutput.Given`, as a boundary's `Given`): told by the call that gave
+it, a pause included, because the frozen courier carries no givings.
 
 Not counted:
 - a cast's keepers, which are told as its concentration;

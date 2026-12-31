@@ -209,6 +209,16 @@ type CheckOutput struct {
 	// was named in NotHandedIn ([Output.ReachDropped]).
 	ReachDropped []ReachDrop
 
+	// Given is every status a held status's step gave during this check (a
+	// status whose apply step fires on the roll), told as a boundary's
+	// [BoundaryOutcome.Given] is: its ref and title, its holder, its
+	// address, its giver, and a deepening ([ImposedEffect.Deepened]). Told
+	// once, by the call that gave it: a pause tells what was given before
+	// it, and the resume tells only what it gave. A giving to a place and a
+	// giving stopped before it landed are not here. Empty is the ordinary
+	// case.
+	Given []ImposedEffect
+
 	// Calculation is the check's sourced arithmetic — the d20 pool, the
 	// modifier and any chain-granted bonuses. It is [checks.AbilityCheckResult]'s
 	// own Calculation, carried here unchanged.

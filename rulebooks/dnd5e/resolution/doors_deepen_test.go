@@ -525,6 +525,10 @@ func (s *CheckCourierTestSuite) TestAStatusApplyStepDeepensExhaustionOncePerGivi
 			held = out.DirtyCharacter.Statuses
 		}
 		s.Equal([]int{want}, exhaustionLevels(held), "check %d", i+1)
+		if want > i { // a giving that deepened, not one past the ceiling
+			s.Require().Len(out.Given, 1, "check %d: the check tells its giving", i+1)
+			s.Equal(heroID, out.Given[0].RecipientID, "check %d", i+1)
+		}
 	}
 }
 
