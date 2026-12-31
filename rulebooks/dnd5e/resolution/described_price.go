@@ -66,11 +66,19 @@ func (in *Input) validateDescribedPrice() error {
 // cast, an effect, a gift (and so a thing's activation and a reaction's
 // effect), an activation, a strike (an opportunity attack's attacker is the
 // one who reacts) and a sequence. Who acts is who pays
-// ([Input.validatePayer]). A machine that is not one takes no payment: a
-// boundary, a save, a contest, a giving, an obeying, a place closing and a
-// resumed machine name no one who acts; a movement step is no declared
-// action (a reaction during it is charged as it is taken), and a forced
-// one's mover did not choose it; standing up has no caller that prices it.
+// ([Input.validatePayer]). Every other machine is not priced at this door
+// yet, and each says what lifts it:
+//   - a boundary, a save, a contest, a giving, an obeying and a place
+//     closing are run for no one who acts; a price for one would first need
+//     an actor to name;
+//   - a resumed machine is paid from its pause's own price ([Pause.Cost]);
+//   - a movement step and standing up are one actor() away: no caller
+//     prices them here today (a reaction during a move is charged as it is
+//     taken), and a forced move's mover did not choose it;
+//   - a commanded creature (a Beast Master's companion, the ally of a
+//     Commander's Strike) acts for a payer who is not the actor, and
+//     Commander's Strike has two payers: a [Cost] names one PayerID, the
+//     older limit this check keeps until a cost can name who commands.
 type actingMachine interface {
 	// actor is what is done, as a reader is told it, and the member who
 	// does it.
@@ -80,7 +88,8 @@ type actingMachine interface {
 // validatePayer is the one check of who pays (rpg-project#2039): a
 // payment's payer is the one who acts in its machine ([actingMachine]).
 // Another's sheet paying would leave the actor's untouched while the actor
-// acts. A machine that names no one who acts is sent no payment: one would
+// acts. A machine that names no one who acts is not priced at this door
+// yet ([actingMachine] names what lifts each); until then a payment would
 // be charged to whoever a caller named, for nothing they did. A nil cost
 // names no payer and is held, or not, by the machine's own price rule
 // ([Input.validateDescribedPrice], [Input.validateOnlyItsPrice]). A
@@ -99,7 +108,7 @@ func (in *Input) validatePayer() error {
 	}
 	m, ok := in.Machine.(actingMachine)
 	if !ok {
-		return fmt.Errorf("%w: this interaction names no one who acts, so it takes no payment: %q was named to pay",
+		return fmt.Errorf("%w: this interaction names no one who acts and is not priced at this door yet: %q was named to pay",
 			ErrBadAction, in.Cost.PayerID)
 	}
 	what, who := m.actor()

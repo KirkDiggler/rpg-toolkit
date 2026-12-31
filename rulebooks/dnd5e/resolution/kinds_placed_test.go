@@ -26,7 +26,6 @@ var oneOfEachKind = map[string][]status.Do{
 	"immunity":      {status.Immunity{}},
 	"vulnerability": {status.Vulnerability{}},
 	"auto_fail":     {status.AutoFail{}},
-	"become":        {status.Become{}},
 	"reroll":        {status.Reroll{}},
 	"apply":         {status.Apply{}},
 	"end":           {status.End{}},

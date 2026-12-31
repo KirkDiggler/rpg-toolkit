@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
@@ -60,7 +62,9 @@ type ProjectCharacterOutput struct {
 
 	// Equipment is the sheet's equipment display — items, slots, the folded AC
 	// total and its note, the main-hand damage — computed on the same context
-	// the door installed for ArmorClass. [character.Character.EquipmentView]
+	// the door installed for ArmorClass. Its main-hand damage line is read
+	// off Actions, the attacks as the statuses wield them
+	// ([wieldedDamageLine]), so it shows the dice a strike rolls. [character.Character.EquipmentView]
 	// folds the AC, and the fold needs the cast: called on a host's own bare
 	// context it refuses for an unarmoured monk or barbarian
 	// ([gamectx.ErrNotInCast]), so a host reads it from here instead.
@@ -68,11 +72,13 @@ type ProjectCharacterOutput struct {
 
 	// Unavailable is every attack the sheet compiled but cannot swing as
 	// its statuses stand, left out of Actions with the reason, so one
-	// weapon's refusal does not refuse the sheet. Today only a conflict
-	// between statuses setting the swing ([status.ErrUseConflict]: two
-	// statuses offering different abilities or dice for one club, the
-	// player's choice with none made) lands here; any other refusal still refuses the
-	// projection whole. Empty when every attack projects.
+	// weapon's refusal does not refuse the sheet. Two refusals land here: a
+	// conflict between statuses setting the swing ([status.ErrUseConflict]:
+	// two statuses offering different abilities or dice for one club, the
+	// player's choice with none made), and a status that reads a number the
+	// holder does not have ([status.ErrNoNumber]: Martial Arts on a creature
+	// with no monk level), both in the player's words. Any other refusal
+	// still refuses the projection whole. Empty when every attack projects.
 	Unavailable []ActionRefusal
 }
 
@@ -243,6 +249,9 @@ func projectCharacterOn(
 	if foldErr == nil && factsErr == nil {
 		actions, unavailable, factsErr = wieldAll(cast, ch.GetID(), actions, slots)
 	}
+	if factsErr == nil && equipment != nil && equipment.MainHandDamage != "" {
+		equipment.MainHandDamage = wieldedDamageLine(actions, slots, unavailable)
+	}
 
 	// Revoked on every exit whether or not the fold worked, because a
 	// subscription that outlives its interaction is the leak this package
@@ -338,8 +347,12 @@ func factsOf(ch *character.Character) (CharacterFacts, []combatActions.Definitio
 
 // wieldAll is each of actions (swung from the slot at its index) as the
 // sheet's statuses wield it ([wieldedAttack]), the way a strike swings it.
-// An attack whose statuses conflict over the swing ([status.ErrUseConflict])
-// is left out and returned refused, with that error; the rest are kept.
+// An attack whose statuses conflict over the swing ([status.ErrUseConflict]),
+// or whose status reads a number the wielder does not have
+// ([status.ErrNoNumber]: Martial Arts on a fighter's dagger), is left out
+// and returned refused, with that error; the rest are kept. The decision
+// that it costs one attack and not the sheet is this one: the error only
+// names the fact.
 //
 // Errors: any other refusal [wieldedAttack] makes.
 func wieldAll(
@@ -353,7 +366,7 @@ func wieldAll(
 			continue
 		}
 		attack, err := wieldedAttack(cast, wielder, action)
-		if errors.Is(err, status.ErrUseConflict) {
+		if errors.Is(err, status.ErrUseConflict) || errors.Is(err, status.ErrNoNumber) {
 			refused = append(refused, ActionRefusal{Slot: slots[i], Action: action.Ref, Reason: err})
 			continue
 		}
@@ -364,6 +377,54 @@ func wieldAll(
 		kept = append(kept, action)
 	}
 	return kept, refused, nil
+}
+
+// wieldedDamageLine is the equipment view's main-hand damage line read off
+// the attacks as the sheet's statuses wield them (rpg-project#2053), so the
+// line a player reads and the dice a strike rolls are one decision
+// ([wieldedAttack]): a druid's club under Shillelagh shows 1d8, a level-5
+// monk's dagger 1d6. The sheet composes the same line from the weapon and
+// the grip alone ([character.Character.EquipmentView]), status-blind by its
+// seam; the words are the sheet's ("1d8 bludgeoning damage · off-hand 1d4
+// piercing damage"), and with no status changing a weapon the two lines
+// are equal. A hand whose attack is refused ([ActionRefusal]) rolls
+// nothing, so it shows nothing: the refusal carries why.
+//
+// actions are wieldAll's kept attacks and slots the hands they were
+// compiled for, in the same order, less the refused ones.
+func wieldedDamageLine(actions []combatActions.Definition, slots []character.InventorySlot, refused []ActionRefusal) string {
+	bySlot := make(map[character.InventorySlot]combatActions.Definition, len(slots))
+	next := 0
+	for _, slot := range slots {
+		if slices.ContainsFunc(refused, func(r ActionRefusal) bool { return r.Slot == slot }) {
+			continue
+		}
+		if next < len(actions) {
+			bySlot[slot] = actions[next]
+			next++
+		}
+	}
+	line := ""
+	if main, ok := bySlot[character.SlotMainHand]; ok {
+		line = damagePoolLine(main.Attack)
+	}
+	if off, ok := bySlot[character.SlotOffHand]; ok && line != "" {
+		line += " · off-hand " + damagePoolLine(off.Attack)
+	}
+	return line
+}
+
+// damagePoolLine is an attack's damage in the sheet's words: each pool as
+// "{dice} {type} damage", joined by ", ".
+func damagePoolLine(attack *combatActions.AttackProfile) string {
+	if attack == nil {
+		return ""
+	}
+	parts := make([]string, len(attack.Damage))
+	for i, pool := range attack.Damage {
+		parts[i] = fmt.Sprintf("%s %s damage", pool.Dice, pool.Type)
+	}
+	return strings.Join(parts, ", ")
 }
 
 // refusingRoller is the roller handed to attachAll on a path where nothing may

@@ -31,7 +31,8 @@ import (
 // gift, an effect (and so a thing's activation and a reaction's effect), an
 // activation, a strike and a sequence. Each, paid by another, is refused as
 // a bad action in preflight, naming both, before anything is paid on either
-// sheet; a machine that names no one who acts takes no payment.
+// sheet; a machine that names no one who acts is not priced at this door
+// yet, and a payment sent to one is refused.
 
 // TestTheOneWhoUsesADescriptionPaysForIt: each machine a session door
 // builds from a description, paid by another, is refused before the door.
@@ -91,7 +92,8 @@ func TestTheOneWhoUsesADescriptionPaysForIt(t *testing.T) {
 // every machine that charges (rpg-project#2039), not only those built from
 // a description. An activation (Dodge) and a strike, each paid by another,
 // are refused in preflight, naming both, with nothing paid on either sheet;
-// a machine that names no one who acts (a boundary) is sent no payment.
+// a machine that names no one who acts (a boundary) is not priced at this
+// door yet, and a payment sent to it is refused.
 // Catches: a machine kind the check misses, which would charge whoever a
 // caller named while the actor acts free.
 func TestTheOneWhoActsPaysForEveryMachineThatCharges(t *testing.T) {
@@ -140,7 +142,7 @@ func TestTheOneWhoActsPaysForEveryMachineThatCharges(t *testing.T) {
 		hero := fighting(Participant{Character: s.fixtures.barbarian(2)})
 		out, err := s.resolve(machine, dice.NewRoller(), oneAction(heroID), hero, s.scenes.member(allyID))
 		require.ErrorIs(t, err, ErrBadAction)
-		require.Contains(t, err.Error(), "names no one who acts")
+		require.Contains(t, err.Error(), "names no one who acts and is not priced at this door yet")
 		require.Nil(t, out)
 		require.Equal(t, 1, hero.Character.ActionEconomy.ActionsRemaining, "nothing is charged")
 	})
