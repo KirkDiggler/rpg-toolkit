@@ -176,7 +176,7 @@ func (v *Validator) validateRequirements(requirements *Requirements, submissions
 				for _, selected := range bonus.Values {
 					if slices.Contains(other.Values, selected) {
 						result.Valid = false
-						result.Errors = append(result.Errors, ValidationError{Source: shared.SourceSubclass, Category: shared.ChoiceCantrips, ChoiceID: req.ID, Message: fmt.Sprintf("bonus cantrip %s is already selected", selected)})
+						result.Errors = append(result.Errors, ValidationError{Source: shared.SourceSubclass, Category: shared.ChoiceCantrips, ChoiceID: req.ID, Message: chosenTwice(kindCantrip, selected)})
 					}
 				}
 			}
@@ -546,7 +546,7 @@ func (v *Validator) validateChoice(input validateChoiceInput) *ValidationError {
 					return &ValidationError{
 						Category: input.Category,
 						ChoiceID: input.ChoiceID,
-						Message:  fmt.Sprintf("Duplicate %s choice '%s'", input.ItemName, value),
+						Message:  chosenTwice(input.ItemName, value),
 					}
 				}
 				seen[value] = true
@@ -667,7 +667,7 @@ func (v *Validator) validateSpellbook(req *SpellbookRequirement, submissions *Su
 			for _, spell := range sub.Values {
 				if seen[spell] {
 					return &ValidationError{Category: shared.ChoiceSpells, ChoiceID: req.ID,
-						Message: fmt.Sprintf("Spell '%s' was chosen more than once", spell)}
+						Message: chosenTwice(kindSpell, spell)}
 				}
 				seen[spell] = true
 			}
