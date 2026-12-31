@@ -46,7 +46,7 @@ func (s *CheckGateSuite) hide() actions.Definition {
 		Effect: &actions.EffectProfile{
 			To:     actions.EffectSelf,
 			Status: &actions.StatusGiving{ID: "hidden"},
-			Check:  s.watchers(),
+			Test:   &actions.EffectTest{Check: s.watchers()},
 		},
 	}
 }
@@ -60,7 +60,7 @@ func (s *CheckGateSuite) medicine() actions.Definition {
 		Effect: &actions.EffectProfile{
 			To:      actions.EffectSelf,
 			Healing: &healing.Declaration{Dice: "1d4"},
-			Check:   &actions.CheckGate{Skill: skills.Medicine, Against: actions.CheckAgainst{DC: 10}},
+			Test:    &actions.EffectTest{Check: &actions.CheckGate{Skill: skills.Medicine, Against: actions.CheckAgainst{DC: 10}}},
 		},
 	}
 }
@@ -80,12 +80,12 @@ func (s *CheckGateSuite) TestACheckGateAgainstANumberValidates() {
 // number and a passive score, or neither, are refused, each in its own words.
 func (s *CheckGateSuite) TestACheckGateNeedsExactlyOneAgainst() {
 	both := s.hide()
-	both.Effect.Check.Against.DC = 12
+	both.Effect.Test.Check.Against.DC = 12
 	s.EqualError(both.Validate(), "effect profile is invalid: effect check is invalid: "+
 		"it is against both a DC and a passive score; name one")
 
 	neither := s.hide()
-	neither.Effect.Check.Against = actions.CheckAgainst{}
+	neither.Effect.Test.Check.Against = actions.CheckAgainst{}
 	s.EqualError(neither.Validate(), "effect profile is invalid: effect check is invalid: "+
 		"it is against nothing; name a DC or a passive score")
 }
@@ -94,22 +94,22 @@ func (s *CheckGateSuite) TestACheckGateNeedsExactlyOneAgainst() {
 // rulebook's skills; so is the passive score's.
 func (s *CheckGateSuite) TestACheckGateRefusesAnUnknownSkill() {
 	none := s.hide()
-	none.Effect.Check.Skill = ""
+	none.Effect.Test.Check.Skill = ""
 	s.EqualError(none.Validate(), "effect profile is invalid: effect check is invalid: "+
 		"it names no skill to roll")
 
 	unknown := s.hide()
-	unknown.Effect.Check.Skill = "sneaking"
+	unknown.Effect.Test.Check.Skill = "sneaking"
 	s.EqualError(unknown.Validate(), "effect profile is invalid: effect check is invalid: "+
 		`"sneaking" is not one of the rulebook's skills`)
 
 	passiveNone := s.hide()
-	passiveNone.Effect.Check.Against.Passive.Skill = ""
+	passiveNone.Effect.Test.Check.Against.Passive.Skill = ""
 	s.EqualError(passiveNone.Validate(), "effect profile is invalid: effect check is invalid: "+
 		"its passive score names no skill")
 
 	passiveUnknown := s.hide()
-	passiveUnknown.Effect.Check.Against.Passive.Skill = "noticing"
+	passiveUnknown.Effect.Test.Check.Against.Passive.Skill = "noticing"
 	s.EqualError(passiveUnknown.Validate(), "effect profile is invalid: effect check is invalid: "+
 		`its passive score's "noticing" is not one of the rulebook's skills`)
 }
@@ -119,7 +119,7 @@ func (s *CheckGateSuite) TestACheckGateRefusesAnUnknownSkill() {
 func (s *CheckGateSuite) TestACheckGateRefusesAnUnknownOf() {
 	for _, of := range []actions.CheckOf{"", "the_target"} {
 		definition := s.hide()
-		definition.Effect.Check.Against.Passive.Of = of
+		definition.Effect.Test.Check.Against.Passive.Of = of
 		s.EqualError(definition.Validate(), "effect profile is invalid: effect check is invalid: "+
 			`its passive score is of "`+string(of)+`", which names nobody this rulebook knows; `+
 			`the one it knows is "watchers"`, "of %q", of)
@@ -130,7 +130,7 @@ func (s *CheckGateSuite) TestACheckGateRefusesAnUnknownOf() {
 // check's law; zero reads as no number at all.
 func (s *CheckGateSuite) TestACheckGateRefusesADCBelowOne() {
 	definition := s.medicine()
-	definition.Effect.Check.Against.DC = -3
+	definition.Effect.Test.Check.Against.DC = -3
 	s.EqualError(definition.Validate(), "effect profile is invalid: effect check is invalid: "+
 		"its DC is -3; a check with nothing to beat is not a check")
 }
@@ -150,7 +150,7 @@ func (s *CheckGateSuite) TestACheckGateSurvivesJSONAndClone() {
 	for _, original := range []actions.Definition{s.hide(), s.medicine()} {
 		data, err := json.Marshal(original)
 		s.Require().NoError(err)
-		s.Contains(string(data), `"check":{"skill":`)
+		s.Contains(string(data), `"test":{"check":{"skill":`)
 		var loaded actions.Definition
 		s.Require().NoError(json.Unmarshal(data, &loaded))
 		s.Equal(original, loaded)
@@ -159,12 +159,12 @@ func (s *CheckGateSuite) TestACheckGateSurvivesJSONAndClone() {
 
 	original := s.hide()
 	clone := original.Clone()
-	clone.Effect.Check.Skill = skills.Athletics
-	clone.Effect.Check.Against.DC = 99
-	clone.Effect.Check.Against.Passive.Skill = skills.Insight
-	s.Equal(skills.Stealth, original.Effect.Check.Skill)
-	s.Zero(original.Effect.Check.Against.DC)
-	s.Equal(skills.Perception, original.Effect.Check.Against.Passive.Skill)
+	clone.Effect.Test.Check.Skill = skills.Athletics
+	clone.Effect.Test.Check.Against.DC = 99
+	clone.Effect.Test.Check.Against.Passive.Skill = skills.Insight
+	s.Equal(skills.Stealth, original.Effect.Test.Check.Skill)
+	s.Zero(original.Effect.Test.Check.Against.DC)
+	s.Equal(skills.Perception, original.Effect.Test.Check.Against.Passive.Skill)
 }
 
 // Door: Definition.StatusOnUser. A gated hidden is still the status its user
@@ -175,10 +175,48 @@ func (s *CheckGateSuite) TestAGatedStatusIsStillTheStatusOnItsUser() {
 	s.Equal("hidden", id)
 }
 
+// Door: Definition.Validate. An effect's test is a one-of: an empty test
+// names no arm and is refused. The check is its one built arm.
+func (s *CheckGateSuite) TestAnEmptyTestIsRefused() {
+	definition := s.hide()
+	definition.Effect.Test = &actions.EffectTest{}
+	s.EqualError(definition.Validate(), "effect profile is invalid: "+
+		"effect test is empty: name the check its user makes")
+}
+
+// Door: EffectTest.Words. A test reads as its arm does.
+func (s *CheckGateSuite) TestATestReadsAsItsArm() {
+	s.Equal("Medicine against DC 10", s.medicine().Effect.Test.Words())
+}
+
+// Door: json.Unmarshal into Definition. An effect decodes only the fields it
+// has, all the way down: a misspelt part is refused, never read as an effect
+// without it (a "chek" would otherwise be an ungated Hide).
+func (s *CheckGateSuite) TestAnEffectRefusesAnUnknownFieldAtDecode() {
+	for name, raw := range map[string]string{
+		"a misspelt test":          `{"to":"self","status":{"id":"hidden"},"tset":{"check":{"skill":"stealth","against":{"dc":10}}}}`,
+		"a misspelt arm":           `{"to":"self","status":{"id":"hidden"},"test":{"chek":{"skill":"stealth","against":{"dc":10}}}}`,
+		"an unknown gate field":    `{"to":"self","status":{"id":"hidden"},"test":{"check":{"skill":"stealth","against":{"dc":10},"advantage":true}}}`,
+		"an unknown against arm":   `{"to":"self","status":{"id":"hidden"},"test":{"check":{"skill":"stealth","against":{"highest":10}}}}`,
+		"an unknown passive field": `{"to":"self","status":{"id":"hidden"},"test":{"check":{"skill":"stealth","against":{"passive":{"skill":"perception","of":"watchers","plus":5}}}}}`,
+		"an unknown status field":  `{"to":"self","status":{"id":"hidden","round":2}}`,
+		"an unknown healing field": `{"to":"self","healing":{"Dice":"1d4","Bonus":2}}`,
+	} {
+		var effect actions.EffectProfile
+		err := json.Unmarshal([]byte(raw), &effect)
+		s.Error(err, name)
+		s.Contains(err.Error(), "unknown field", name)
+	}
+	var definition actions.Definition
+	s.Require().NoError(json.Unmarshal([]byte(`{"ref":"dnd5e:features:x","name":"X","effect":{"to":"self","status":{"id":"hidden","with":{"die":"1d6"},"rounds":2},"test":{"check":{"skill":"stealth","against":{"passive":{"skill":"perception","of":"watchers"}}}}}}`), &definition))
+	s.Require().NoError(definition.Validate())
+	s.Equal(map[string]any{"die": "1d6"}, definition.Effect.Status.With)
+}
+
 // Door: CheckGate.Words. The gate reads in a player's words.
 func (s *CheckGateSuite) TestTheGateReadsInPlayerWords() {
 	s.Equal("Stealth against the passive Perception of everyone watching", s.watchers().Words())
-	s.Equal("Medicine against DC 10", s.medicine().Effect.Check.Words())
+	s.Equal("Medicine against DC 10", s.medicine().Effect.Test.Check.Words())
 	s.Equal("Sleight of Hand against DC 15",
 		actions.CheckGate{Skill: skills.SleightOfHand, Against: actions.CheckAgainst{DC: 15}}.Words())
 }
@@ -189,25 +227,26 @@ func (s *CheckGateSuite) TestDescribeStatesTheGate() {
 	definition := s.hide()
 	out, err := actions.Describe(&actions.DescribeInput{Definition: definition})
 	s.Require().NoError(err)
-	s.Require().NotNil(out.Facts.Check)
-	s.Equal(*s.watchers(), *out.Facts.Check)
-	out.Facts.Check.Against.Passive.Skill = skills.Insight
-	s.Equal(skills.Perception, definition.Effect.Check.Against.Passive.Skill)
+	s.Require().NotNil(out.Facts.Test)
+	s.Require().NotNil(out.Facts.Test.Check)
+	s.Equal(*s.watchers(), *out.Facts.Test.Check)
+	out.Facts.Test.Check.Against.Passive.Skill = skills.Insight
+	s.Equal(skills.Perception, definition.Effect.Test.Check.Against.Passive.Skill)
 
 	ungated := s.hide()
-	ungated.Effect.Check = nil
+	ungated.Effect.Test = nil
 	out, err = actions.Describe(&actions.DescribeInput{Definition: ungated})
 	s.Require().NoError(err)
-	s.Nil(out.Facts.Check)
+	s.Nil(out.Facts.Test)
 }
 
 // Door: EffectProfile.Parts. A runner asks which parts an effect carries, so a
 // part it does not read is refused rather than ignored.
 func (s *CheckGateSuite) TestAnEffectSaysItsParts() {
-	s.Equal([]actions.EffectPart{actions.EffectPartStatus, actions.EffectPartCheck}, s.hide().Effect.Parts())
-	s.Equal([]actions.EffectPart{actions.EffectPartHealing, actions.EffectPartCheck}, s.medicine().Effect.Parts())
+	s.Equal([]actions.EffectPart{actions.EffectPartStatus, actions.EffectPartTest}, s.hide().Effect.Parts())
+	s.Equal([]actions.EffectPart{actions.EffectPartHealing, actions.EffectPartTest}, s.medicine().Effect.Parts())
 	plain := s.hide()
-	plain.Effect.Check = nil
+	plain.Effect.Test = nil
 	s.Equal([]actions.EffectPart{actions.EffectPartStatus}, plain.Effect.Parts())
 }
 

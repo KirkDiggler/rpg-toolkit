@@ -1050,21 +1050,26 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
 
 ### dnd5e rulebook
 
-- **A description's effect can wait on a check, but nothing runs the gate
-  yet.** `actions.EffectProfile.Check` (`CheckGate`) is a check the user makes
-  before a heal or a status lands: a skill, against a DC of at least 1 or the
-  passive score of the creatures a `CheckOf` names (only `watchers` is built;
-  resolution decides who they are). `Definition.Validate` refuses a gate with
-  no skill or an unknown one, against both or neither, a DC below 1, or an
-  unknown `Of`. `Describe` states it as a fact (`BaseFacts.Check`), and
-  `CheckGate.Words` reads it as a player does. `EffectProfile.Parts` lists an
-  effect's parts so a runner refuses one it does not read, but resolution's
-  effect machine and the activation path's giving do not ask yet: a gated
-  effect handed to either today would land unchecked. Until resolution reads
-  the gate (rpg-project#2025, #2026), no description the rulebook hands out may
-  carry one. Not built: an opposed check, the effect's save (it would be
-  `saves.SaveGate`), the facts `skill` and `proficient` on a check event, and
-  a status step that asks a check.
+- **A description's effect can wait on a test, but nothing runs it yet.**
+  `actions.EffectProfile.Test` (`EffectTest`) is a one-of: the d20 test the
+  user must win before a heal or a status lands. Its one built arm is the
+  check (`CheckGate`): a skill, against a DC of at least 1 or the passive score
+  of the creatures a `CheckOf` names (only `watchers` is built; resolution
+  decides who they are). The save arm, `saves.SaveGate`, comes with Stunning
+  Strike, Trip Attack or Turn Undead as descriptions. `Definition.Validate`
+  refuses an empty test, a check with no skill or an unknown one, against both
+  or neither, a DC below 1, or an unknown `Of`. An effect refuses an unknown
+  field at decode, all the way down. `Describe` states the test as a fact
+  (`BaseFacts.Test`), and `EffectTest.Words` reads it as a player does.
+  `EffectProfile.Parts` lists an effect's parts so a runner can refuse one it
+  does not read, but resolution's effect machine does not ask yet, and would
+  land a tested effect unchecked. So
+  `features.TestNoDescriptionTheRulebookHandsOutWaitsOnATestYet` refuses a
+  test on every option, described definition and status given, until
+  rpg-project#2025 (rpg-project#2027 deletes it). Not built: an opposed check,
+  the save arm, the facts `skill` and `proficient` on a check event (heavy
+  armour's Stealth disadvantage needs `skill`), and a status step that asks a
+  check.
 
 - **A held status grants turn capacity, but nothing carries the grant yet.**
   The `grant` step (`status.Grant`, kind `"grant"`) names capacities from

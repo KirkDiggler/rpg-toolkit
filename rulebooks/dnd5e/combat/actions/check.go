@@ -9,8 +9,63 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 )
 
+// EffectTest is the d20 test an effect waits on: the effect lands when its
+// user wins and nothing lands when she loses. The price is paid either way,
+// because whoever runs the description charges before the test. A check and
+// a save on an effect mean that one thing, with one "then", and no rule needs
+// both, so an effect carries one test, a one-of: exactly one arm is set.
+//
+// The check ([CheckGate]) is its one built arm. The save is the arm a use
+// case brings (Stunning Strike, Trip Attack, Turn Undead as descriptions):
+// it is [saves.SaveGate], the gate casts and attacks already carry, and
+// Validate refuses Half and a recurrence on a status body. It is not built:
+// no description needs it yet.
+type EffectTest struct {
+	// Check is an ability check the user makes ([CheckGate]).
+	Check *CheckGate `json:"check,omitempty"`
+}
+
+// validate reports whether exactly one arm is set and that arm is valid. It
+// counts the arms, so a second arm added later is refused beside the first
+// by this rule, not by a "not both" of its own.
+func (t EffectTest) validate() error {
+	arms := 0
+	if t.Check != nil {
+		arms++
+	}
+	switch {
+	case arms == 0:
+		return fmt.Errorf("effect test is empty: name the check its user makes")
+	case arms > 1:
+		return fmt.Errorf("effect test names %d tests; an effect waits on one", arms)
+	}
+	if err := t.Check.validate(); err != nil {
+		return fmt.Errorf("effect check is invalid: %w", err)
+	}
+	return nil
+}
+
+// Words is the test as a player reads it: its arm's words
+// ([CheckGate.Words]), or empty for an empty test.
+func (t EffectTest) Words() string {
+	if t.Check != nil {
+		return t.Check.Words()
+	}
+	return ""
+}
+
+// Clone returns a copy whose arm is not the original's.
+func (t EffectTest) Clone() EffectTest {
+	if t.Check != nil {
+		check := t.Check.Clone()
+		t.Check = &check
+	}
+	return t
+}
+
 // CheckGate is an ability check the user makes before an effect lands: "make
-// a check; on a pass, the effect follows". The effect lands on a pass and
+// a check; on a pass, the effect follows". It is the check arm of an
+// [EffectTest]. The effect lands on a pass and
 // nothing lands on a fail. The price is paid either way, because whoever runs
 // the description charges before the check. Hide is Stealth against the
 // passive Perception of everyone watching; stabilising with Medicine is DC 10.
@@ -21,14 +76,16 @@ import (
 // runner that does not know the gate refuses a gated description rather than
 // giving its effect unchecked. Resolution's effect machine does not ask yet
 // (rpg-project#2025 adds it), so no description the rulebook hands out may
-// carry a gate until resolution reads it.
+// carry a test until resolution reads it, and
+// features.TestNoDescriptionTheRulebookHandsOutWaitsOnATestYet fails if one
+// does.
 //
 // It is the check's one spelling at the description layer. A save a target
 // makes is [saves.SaveGate], the gate casts and attacks already carry; the
-// effect's save, when a use case brings it, is that type, not a sibling of
-// this one. Their difficulties differ in kind: a save's is one number
-// ([saves.DCSource]), and a check against watchers is met once per watcher,
-// each with a verdict of its own.
+// effect's save, when a use case brings it, is that type in the test's save
+// arm, not a sibling of this one. Their difficulties differ in kind: a save's
+// is one number ([saves.DCSource]), and a check against watchers is met once
+// per watcher, each with a verdict of its own.
 type CheckGate struct {
 	// Skill is what the user rolls: one of the rulebook's skills.
 	Skill skills.Skill `json:"skill"`

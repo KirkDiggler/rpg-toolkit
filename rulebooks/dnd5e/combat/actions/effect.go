@@ -28,7 +28,7 @@ const (
 // without a weapon and without a spell: what a description of an ability that
 // is neither an attack nor a cast says it does. It does exactly one thing: a
 // heal (Healing) or a status the game has, by its id (Status), and it may
-// wait on a check its user makes (Check). Nothing here runs any of them.
+// wait on a test its user must win (Test). Nothing here runs any of them.
 //
 // Each field after To is a part ([EffectProfile.Parts]). Whoever runs an
 // effect must ask for its parts and refuse one it does not read: nothing may
@@ -45,11 +45,36 @@ type EffectProfile struct {
 	// status on the game's list. It describes the giving and does not make
 	// it: the one who runs the effect gives it from the game's statuses.
 	Status *StatusGiving `json:"status,omitempty"`
-	// Check is a check the user makes before the effect lands: the heal or
-	// the status lands on a pass and nothing lands on a fail ([CheckGate]).
+	// Test is the d20 test the effect waits on: the heal or the status lands
+	// when its user wins it and nothing lands when she loses ([EffectTest]).
 	// Nil when the effect lands without one. Its status is still the one
 	// the user would hold ([Definition.StatusOnUser]).
-	Check *CheckGate `json:"check,omitempty"`
+	Test *EffectTest `json:"test,omitempty"`
+}
+
+// UnmarshalJSON reads an effect and refuses a field it does not have, all the
+// way down (its test, its gate, its status giving, its healing): a misspelt
+// part is refused at decode rather than read as an effect without it, which
+// for a test would be an effect that lands unchecked. A description is
+// decoded again when it is frozen, so the refusal is here and not only in
+// Validate.
+func (p *EffectProfile) UnmarshalJSON(raw []byte) error {
+	type plain EffectProfile
+	var read plain
+	if err := strictDecode(raw, &read); err != nil {
+		return err
+	}
+	*p = EffectProfile(read)
+	return nil
+}
+
+// strictDecode decodes raw into out and refuses an unknown field at any depth
+// a type of its own does not decode. It matches field names as
+// [json.Unmarshal] does, so a description that decoded before still decodes.
+func strictDecode(raw []byte, out any) error {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(out)
 }
 
 // EffectPart names one part an effect carries, by the field's JSON key.
@@ -60,12 +85,12 @@ const (
 	EffectPartHealing EffectPart = "healing"
 	// EffectPartStatus is [EffectProfile.Status].
 	EffectPartStatus EffectPart = "status"
-	// EffectPartCheck is [EffectProfile.Check].
-	EffectPartCheck EffectPart = "check"
+	// EffectPartTest is [EffectProfile.Test].
+	EffectPartTest EffectPart = "test"
 )
 
 // Parts lists the parts this effect carries, in the type's field order: its
-// body (healing or a status), then its check gate. Whoever runs an effect
+// body (healing or a status), then its test. Whoever runs an effect
 // asks here and refuses a part it does not read, so a part the rulebook adds
 // later is refused by a runner that predates it rather than ignored. The list of
 // parts lives with the type, and a field added without a part fails this
@@ -78,8 +103,8 @@ func (p EffectProfile) Parts() []EffectPart {
 	if p.Status != nil {
 		parts = append(parts, EffectPartStatus)
 	}
-	if p.Check != nil {
-		parts = append(parts, EffectPartCheck)
+	if p.Test != nil {
+		parts = append(parts, EffectPartTest)
 	}
 	return parts
 }
@@ -111,14 +136,15 @@ type StatusGiving struct {
 // status's numbers (a turn count, a bonus, a DC) are whole, so a giving read
 // back holds the int it was written with rather than a float64, and a
 // description reloaded is the description stored. A number with a fraction
-// stays a float64. It refuses JSON that is not a giving.
+// stays a float64. It refuses JSON that is not a giving, and a field a giving
+// does not have.
 func (g *StatusGiving) UnmarshalJSON(raw []byte) error {
 	type plain StatusGiving
 	var read struct {
 		plain
 		With json.RawMessage `json:"with,omitempty"`
 	}
-	if err := json.Unmarshal(raw, &read); err != nil {
+	if err := strictDecode(raw, &read); err != nil {
 		return err
 	}
 	*g = StatusGiving(read.plain)
@@ -212,8 +238,8 @@ func cloneWithValue(v any) any {
 // Validate reports whether the effect lands on someone this version knows and
 // does exactly one valid thing: a heal on its user, or a status on its user
 // or on another. A status names an id, its rounds are left out or at least
-// 1, and its With names no empty hole. A check gate, when it has one, is a
-// valid [CheckGate] on either body. Whether the game has the id and can
+// 1, and its With names no empty hole. A test, when it has one, is a valid
+// [EffectTest] on either body. Whether the game has the id and can
 // fill it is asked when the status is given, not here.
 func (p EffectProfile) Validate() error {
 	if p.To != EffectSelf && p.To != EffectOther {
@@ -228,7 +254,7 @@ func (p EffectProfile) Validate() error {
 		if err := p.Status.validate(); err != nil {
 			return err
 		}
-		return p.validateCheck()
+		return p.validateTest()
 	}
 	if p.To != EffectSelf {
 		return fmt.Errorf("effect target %q is for a status only; a heal lands on %q", p.To, EffectSelf)
@@ -236,18 +262,15 @@ func (p EffectProfile) Validate() error {
 	if err := p.Healing.Validate(); err != nil {
 		return fmt.Errorf("effect healing is invalid: %w", err)
 	}
-	return p.validateCheck()
+	return p.validateTest()
 }
 
-// validateCheck judges the effect's check gate, when it has one.
-func (p EffectProfile) validateCheck() error {
-	if p.Check == nil {
+// validateTest judges the effect's test, when it has one.
+func (p EffectProfile) validateTest() error {
+	if p.Test == nil {
 		return nil
 	}
-	if err := p.Check.validate(); err != nil {
-		return fmt.Errorf("effect check is invalid: %w", err)
-	}
-	return nil
+	return p.Test.validate()
 }
 
 // validate judges one giving: see [EffectProfile.Validate].
@@ -266,8 +289,8 @@ func (g StatusGiving) validate() error {
 	return nil
 }
 
-// Clone returns a deep copy whose healing declaration, status and check gate
-// do not alias the original's.
+// Clone returns a deep copy whose healing declaration, status and test do
+// not alias the original's.
 func (p EffectProfile) Clone() EffectProfile {
 	clone := p
 	if p.Healing != nil {
@@ -278,9 +301,9 @@ func (p EffectProfile) Clone() EffectProfile {
 		status := p.Status.Clone()
 		clone.Status = &status
 	}
-	if p.Check != nil {
-		check := p.Check.Clone()
-		clone.Check = &check
+	if p.Test != nil {
+		test := p.Test.Clone()
+		clone.Test = &test
 	}
 	return clone
 }
