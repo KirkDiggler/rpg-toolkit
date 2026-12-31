@@ -172,9 +172,11 @@ bookkeeping are never told.
 Each outcome that has its own list carries the rest instead:
 - a boundary moves the list onto `BoundaryOutcome.Given` (as it moves
   `Ended`);
-- a long rest and a short rest carry `Given` on their outputs.
+- a long rest, a short rest and a departure carry `Given` on their
+  outputs (a departure's: the exhaustion frenzied gives as the leaver's
+  rage ends), and each its sheets' refusals on `Refused`.
 
-Death saves, departure and a check are not covered yet: each becomes its own
+Death saves and a check are not covered yet: each becomes its own
 line when a use case lands.
 
 **Every telling of a giving carries its own cause.** `ImposedEffect.From` and
