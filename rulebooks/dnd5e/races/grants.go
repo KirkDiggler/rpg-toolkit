@@ -2,7 +2,6 @@ package races
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 )
 
@@ -11,10 +10,9 @@ import (
 type Grant struct {
 	// Proficiencies
 	SkillProficiencies []skills.Skill
-	ToolProficiencies  []proficiencies.Tool
-	// Weapon and armour training is the race's and subrace's Data
-	// (Data.Weapons, SubraceData.Weapons and SubraceData.Armor), read by
-	// [Training]; a Grant does not hold it.
+	// Weapon, armour and tool training is the race's and subrace's Data
+	// (Data.Weapons and Data.Tools, SubraceData.Weapons, SubraceData.Armor
+	// and SubraceData.Tools), read by [Training]; a Grant does not hold it.
 
 	// Languages
 	Languages []languages.Language
