@@ -8417,6 +8417,13 @@
         "label": "Choose your equipment pack"
       }
     ],
+    "subclass": {
+      "id": "sorcerer-origin",
+      "options": [
+        "draconic-bloodline"
+      ],
+      "label": "Sorcerous Origin"
+    },
     "cantrips": {
       "id": "sorcerer-cantrips-1",
       "count": 4,

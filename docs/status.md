@@ -131,7 +131,8 @@ accepts those, and a pick naming a secret language is refused, open or
 listed ("A secret language is given, never picked: Thieves' Cant"). A pick
 of a language the race already speaks is refused ("You already speak Elvish:
 choose a language you do not know"), as a Knowledge Domain pick of a known
-language is. `choices.RaceRequirementsFor(race, subrace)` is the one answer
+language is. That check knows the race's languages only: no background asks
+for or gives a language yet, so a background's would not be counted. `choices.RaceRequirementsFor(race, subrace)` is the one answer
 to which race requirements apply, the race's then the subrace's; creation's
 validation and `Draft.IsRaceComplete` both read it, so the High Elf's
 language pick, never checked before (it accepted any string), is asked and
@@ -141,6 +142,28 @@ accepts answers to choices nobody asked (a Wood Elf keeps a picked language,
 rpg-project#2008). The wire has no value for either secret language, so
 rpg-api sends `LANGUAGE_UNSPECIFIED` for them, and it neither sends a High
 Elf nor offers its pick, until the integration follow-on (rpg-project#2006).
+
+**The sorcerer chooses its origin at creation; Draconic Resilience (rpg-project#2004).**
+A sorcerer's Sorcerous Origin is a level 1 choice (`sorcerer-origin`), and
+the one origin offered is Draconic Bloodline: Wild Magic and Divine Soul are
+not built. A sorcerer with no origin is refused at creation. The origin's
+level 1 row gives `draconic_resilience`: unarmored, armor class 13 +
+Dexterity, a shield still adding (a `Bonus` of 3 on the unarmored sheet, as
+Unarmored Defense is, not a `Base` that would drop the shield); in armor
+nothing; and the hit point maximum rises by the sorcerer level. Creation now
+gives a subclass's level 1 row statuses (`bornHolding`), recorded from the
+subclass. Current hit points follow the maximum's growth, in one place
+(`Character.hitPointsFollowTheMaximum`): at creation, so a Draconic sorcerer
+starts at 9 of 9, and at each level, by the level's gain plus any raise that
+grew with it; a level still never lifts a character off zero. No other
+class's hit points change at creation or on a level. Not built: Dragon
+Ancestor, the origin's other level 1 feature (it asks for a dragon type, and
+its Draconic language and its Charisma bonus with dragons have nothing to
+read yet). Departure: Draconic Resilience would stack with another unarmored
+formula (Unarmored Defense) where 5e uses one; no character can hold both
+today, since multiclassing cannot be built. rpg-api maps no Draconic
+Bloodline subclass either way, so until it does, a server-made sorcerer is
+offered no origin and refused (rpg-project#2004 finding).
 
 **Cleric creation (rpg-project#406, merged #1585, D&D v0.150.0, 2026-09-08).**
 Cleric base proficiencies and fixed shield compile; Life's heavy-armor grant

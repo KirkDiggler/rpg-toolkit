@@ -1716,6 +1716,16 @@ func (s *ClassComprehensiveSuite) createSorcererValidBase() *choices.Submissions
 	// TODO(#307): Sorcerers should have Sorcerous Origin at level 1
 	// But it's not currently in the requirements
 
+	// Subclass - Draconic Bloodline, the one origin built (rpg-project#2004)
+	subs.Add(choices.Submission{
+		Category: shared.ChoiceSubclass,
+		Source:   shared.SourceClass,
+		ChoiceID: choices.SorcererOrigin,
+		Values: []shared.SelectionID{
+			classes.DraconicBloodline,
+		},
+	})
+
 	return subs
 }
 

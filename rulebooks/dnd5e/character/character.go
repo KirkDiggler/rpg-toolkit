@@ -1062,9 +1062,33 @@ func (c *Character) effectiveMaxHitPoints() (int, error) {
 	return maximum, nil
 }
 
+// hitPointsFollowTheMaximum is the one rule for current hit points when the
+// sheet's own growth raises the maximum: current rises by as much as the
+// effective maximum ([Character.GetMaxHitPoints]) grew from before. Creation
+// calls it once its statuses are held, from the base maximum it set current
+// to, so a raise held from the start is full (a Draconic sorcerer's 9 of 9);
+// each level calls it from the maximum before the level, so the level's gain
+// and any raise that grew with it (one more for a sorcerer level) both reach
+// current.
+//
+// It never lifts a character off zero: one at zero hit points is dying, and
+// standing them up while their death saves stay on the sheet would be
+// healing dressed as arithmetic. A maximum that did not grow changes
+// nothing. A raise gained any other way (a status given in play) does not
+// come through here and does not move current; a raise that ends lowers it
+// ([Character.capHitPointsAtMaximum]).
+func (c *Character) hitPointsFollowTheMaximum(before int) {
+	grew := c.GetMaxHitPoints() - before
+	if grew <= 0 || c.hitPoints <= 0 {
+		return
+	}
+	c.hitPoints += grew
+}
+
 // capHitPointsAtMaximum lowers current hit points to the effective maximum
-// when a raise has ended, marking the sheet changed. Gaining a raise never
-// moves current hit points.
+// when a raise has ended, marking the sheet changed. A raise gained in play
+// never moves current hit points; the sheet's own growth does, through
+// [Character.hitPointsFollowTheMaximum].
 func (c *Character) capHitPointsAtMaximum() error {
 	maximum, err := c.effectiveMaxHitPoints()
 	if err != nil {

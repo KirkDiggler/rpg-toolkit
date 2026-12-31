@@ -26,6 +26,7 @@ var (
 	statusBrutalCritical                   = statusRef("brutal_critical")
 	statusRecklessAttack                   = statusRef("reckless_attack")
 	statusDangerSense                      = statusRef("danger_sense")
+	statusDraconicResilience               = statusRef("draconic_resilience")
 	statusUnarmoredDefense                 = statusRef("unarmored_defense")
 	statusImprovedCritical                 = statusRef("improved_critical")
 	statusMartialArts                      = statusRef("martial_arts")
@@ -79,6 +80,9 @@ func (n statusesNS) RecklessAttack() *core.Ref { return statusRecklessAttack }
 
 // DangerSense is the ref of the danger_sense status: the barbarian's advantage on Dexterity saves against a creature she sees.
 func (n statusesNS) DangerSense() *core.Ref { return statusDangerSense }
+
+// DraconicResilience is the ref of the draconic_resilience status: the Draconic Bloodline sorcerer's unarmored armor class and raised hit point maximum.
+func (n statusesNS) DraconicResilience() *core.Ref { return statusDraconicResilience }
 
 // UnarmoredDefense is the ref of the unarmored_defense status: Unarmored Defense's armor class.
 func (n statusesNS) UnarmoredDefense() *core.Ref { return statusUnarmoredDefense }

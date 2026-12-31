@@ -807,6 +807,8 @@ type commitLevelInput struct {
 // It returns the pools whose maximum moved, because that is knowable only here
 // — the sizing happens against the pools as they were a statement earlier.
 func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
+	maximumBefore := c.GetMaxHitPoints()
+
 	c.levels = append(c.levels, input.entry)
 
 	c.features = append(c.features, input.newFeatures...)
@@ -827,13 +829,11 @@ func (c *Character) commitLevel(input commitLevelInput) []ResourceChange {
 
 	c.maxHitPoints += input.entry.HitPointGain
 
-	// A level raises the pool, and raises what is in it — but it never lifts a
-	// character off zero. A character at zero hit points is dying, and quietly
-	// standing them up while their death saves stay on the sheet would be
-	// healing dressed as arithmetic.
-	if c.hitPoints > 0 {
-		c.hitPoints += input.entry.HitPointGain
-	}
+	// A level raises the pool, and raises what is in it by as much as the
+	// effective maximum grew: the level's gain, plus any raise that grew with
+	// the level (a Draconic sorcerer's one more). It never lifts a character
+	// off zero.
+	c.hitPointsFollowTheMaximum(maximumBefore)
 
 	// The pools and the hit points both moved, and a sheet that did not report
 	// itself dirty would have the whole level discarded by the next write-back
