@@ -391,7 +391,9 @@ var inertDetails = map[InertReason]string{
 // why's words, with no effect and no ending, so it answers nothing, hears
 // nothing and never ends of itself; its link, what it was given with, its
 // marks and what each resource had left kept as they were saved, so
-// [ToData] saves it unchanged and it plays again, as it was, once its
+// [ToData] saves it unchanged (but for a changed one's title, read live from
+// the entry, which is saved as the entry now names it: its holder's sheet
+// is written once after a rename) and it plays again, as it was, once its
 // entry is there, compiles and fits it. While the entry is gone a giving
 // of it is refused ([ErrNotInGame]); while it does not compile a giving is
 // refused with the compiler's words; while it has changed, a giving is a

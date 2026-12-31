@@ -49,3 +49,7 @@ Slice [rpg-project#2073](https://github.com/KirkDiggler/rpg-project/issues/2073)
   - `Marks` is shared;
   - a nested hole value is shared;
   - the omit rule compares the template title.
+- **Consumers, with a replace onto this head** (which carries rulebook main too). Failures are compared against the same consumers replaced onto rulebook main alone, so only this change's own reds are counted.
+  - **Resolution** at rpg-toolkit#3240's head: seven reds, all fixtures. Its hand-written world statuses carry no title, so they model a save from before titles, and the first re-save writes one. A sheet that "nothing touched" therefore reads as written. The reds are in `TestBoundaryStatusesSuite` (a relocation; an inert changed copy), `TestCastStatusSuite`, `TestGiveStatusStatusesSuite` (twice), `TestMoveStatusSuite`, `TestPlacesSuite` and `TestStrikeCourierSuite`. With `ToData` made to save no title, every one goes green, so each is caused by the title key alone. The fixtures carry their titles at resolution's bump; no test is relaxed.
+  - **Session** at the integration branch: `TestAnInertWorldStatusDoesNothingAndItsHolderActs` (gone, changed, broken) expects "bulls-strength" and gets "Bull's strength". That is the feature working.
+- **A changed inert copy is not saved unchanged.** Its title is read live, so after a world owner renames its entry, the holder's sheet is written once under the new name. The inert load's doc now says so.
