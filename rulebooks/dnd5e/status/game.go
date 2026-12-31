@@ -794,9 +794,24 @@ var homes = map[string][]effects.Subject{
 // on one is never carried out.
 var questions = wordSet(ArmorClass, Sheet, Speed, AbilityScore, MaxHitPoints, Initiative, Can, Appearance, Wield, Damaged, Sight)
 
+// askedWith is every fact a strict sheet question is asked with: armor
+// class and speed are asked with armored and shield ([ReadSheet],
+// resolution's armor class and speed), and folded into one number now, so
+// an answer that waits on any other fact cannot be given and refuses the
+// whole read. A speed that refuses stops every turn crossing of its
+// holder's fight, so such an effect is refused where it is written
+// ([onQuestions]). A resource — the status's own, or one of the status it
+// works from — is the status's own to answer.
+var askedWith = map[effects.Subject]map[effects.Facet]bool{
+	ArmorClass: {FacetArmored: true, FacetShield: true},
+	Speed:      {FacetArmored: true, FacetShield: true},
+}
+
 // onQuestions is what is wrong with an effect or ending of w that is meant
 // to happen on a question, which is asked and never heard: a drain or fill
-// there never happens, and an ending on it or unless it never comes up.
+// there never happens, an ending on it or unless it never comes up, and a
+// strict question narrowed by a fact it is never asked with ([askedWith])
+// can never be answered.
 func onQuestions(w written) []string {
 	var problems []string
 	instead := func(subject effects.Subject) string {
@@ -804,6 +819,27 @@ func onQuestions(w written) []string {
 			return fmt.Sprintf("; use %q", Hurt)
 		}
 		return ""
+	}
+	for i, effect := range w.Effects {
+		for _, word := range effect.On {
+			subject := effects.Subject(word)
+			given, strict := askedWith[subject]
+			if !strict {
+				continue
+			}
+			for _, when := range effect.When {
+				for _, fact := range slices.Sorted(maps.Keys(when)) {
+					// A word that is no event's fact is a resource's (its
+					// own, or the status it works from), answered by the
+					// status itself.
+					if given[effects.Facet(fact)] || !facets[effects.Facet(fact)] {
+						continue
+					}
+					problems = append(problems, fmt.Sprintf(
+						"effect %d narrows %q by %q, which it is never asked with; it is asked with armored and shield", i, subject, fact))
+				}
+			}
+		}
 	}
 	for i, effect := range w.Effects {
 		if len(effect.Drain) == 0 && len(effect.Fill) == 0 {

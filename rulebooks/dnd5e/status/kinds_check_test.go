@@ -182,3 +182,31 @@ func (s *GameCheckSuite) TestRulebookAndShapesAreOneSet() {
 	given := given(s.T(), g, "prone", nil)
 	s.Equal(status.ModeAdvantage, rollMode(asked(status.Held{given}, event(status.Attacked, facts{status.FacetReach: status.Melee}))))
 }
+
+// A strict sheet question — speed, armor class — is asked with armored and
+// shield and nothing else. An effect on one that narrows by any other fact
+// cannot be answered when it is asked, and the creature's read refuses:
+// for speed, every turn crossing of its holder's fight (rpg-project#2072).
+// So it is refused where it is written, naming the fact. Narrowing by
+// armored, shield or the status's own resource is answerable.
+func (s *GameCheckSuite) TestAStrictQuestionNarrowedByAFactItIsNotAskedWithIsRefused() {
+	g := siteGame(s.T(), `{
+	  "hobbled": {"again": "replace", "effects": [
+	    {"on": ["speed"], "when": [{"reach": ["melee"]}], "do": [{"kind": "bonus", "amount": -10}]}]},
+	  "braced": {"again": "replace", "effects": [
+	    {"on": ["armor_class"], "when": [{"ability": ["str"]}], "do": [{"kind": "bonus", "amount": 1}]}]},
+	  "nimble": {"again": "replace", "resources": {"steps": {"max": 3}}, "effects": [
+	    {"on": ["speed"], "when": [{"armored": ["no"], "shield": ["no"]}], "do": [{"kind": "bonus", "amount": 10}]},
+	    {"on": ["speed"], "when": [{"steps": ["some"]}], "do": [{"kind": "bonus", "amount": 5}]},
+	    {"on": ["armor_class"], "when": [{"armored": ["yes"]}], "do": [{"kind": "bonus", "amount": 1}]}]}
+	}`)
+	s.Equal([]string{
+		`braced: effect 0 narrows "armor_class" by "ability", which it is never asked with; it is asked with armored and shield`,
+		`hobbled: effect 0 narrows "speed" by "reach", which it is never asked with; it is asked with armored and shield`,
+	}, messages(g.Check()))
+}
+
+// Every rulebook status's answer to a strict question is answerable.
+func (s *GameCheckSuite) TestTheRulebookNarrowsNoStrictQuestionByAFactItIsNotAskedWith() {
+	s.Empty(messages(status.RulebookGame().Check()))
+}
