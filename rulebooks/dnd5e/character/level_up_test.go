@@ -505,7 +505,7 @@ func (s *LevelUpSuite) TestABardIsRefusedASpellThatIsNotOnItsList() {
 
 	s.Require().Error(err)
 	s.Nil(out)
-	s.ErrorContains(err, "sacred-flame")
+	s.ErrorContains(err, "Sacred Flame is not offered")
 	s.Equal(1, char.GetLevel())
 	s.Equal(startKnown, knownSpellIDs(char))
 }

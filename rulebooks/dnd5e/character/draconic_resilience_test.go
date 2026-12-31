@@ -74,7 +74,7 @@ func (s *LevelOneRowsSuite) TestASorcererMustChooseAnOriginAtCreation() {
 	s.False(wild.IsClassComplete(), "Wild Magic is not offered")
 	_, err = wild.ToCharacter(s.ctx, "sorcerer-wild", s.bus)
 	s.Require().Error(err, "Wild Magic is not built")
-	s.Contains(err.Error(), "wild-magic", "the refusal names the pick")
+	s.Contains(err.Error(), "Wild Magic is not offered", "the refusal names the pick in player words")
 
 	draconic := s.sorcererWith(classes.DraconicBloodline)
 	s.True(draconic.IsClassComplete())

@@ -117,6 +117,19 @@ one is retired. The six rows have no features, statuses or pools. Not given: the
 ranger's quiver, which is not in the catalog. Level-up at 2 and 3 for these six
 refuses and accepts exactly what it did before.
 
+**A refused choice names the option in player words (rpg-project#2019).**
+Every answer a choice did not offer is refused by one function
+(`choices.notOffered`), for subclasses, cantrips, spells, fighting styles,
+skills, tools, languages and equipment from a category. A known thing is
+named and said to be not offered ("Wild Magic is not offered"); an answer
+that is no such thing at all is quoted as sent (`There is no subclass
+called "not-a-thing"`). A fighting style's name is its rulebook status's
+title, the word the sheet shows. An equipment bundle exists only inside the
+choice that offers it, so one the choice does not hold is quoted (`There is
+no option "x" in this choice`). `session` pins two of the old sentences
+(`session/level_up_test.go:303` and `:404`); they change when session
+re-pins this version.
+
 **Class rows' languages reach a created character (rpg-project#2003).**
 Creation reads the languages of the class's level 1 rows, through the same
 `classes.GetGrantsForLevel` read as their proficiencies and kit, after the
