@@ -5,6 +5,7 @@ Slice [rpg-project#2007](https://github.com/KirkDiggler/rpg-project/issues/2007)
 ## Shipped
 
 - `session` pins `rulebooks/dnd5e` v0.337.4 and resolution at rpg-toolkit#3190's pushed head `a41a9fbbf` (a pseudo-version until its tag), with no production change — [rpg-toolkit#3193](https://github.com/KirkDiggler/rpg-toolkit/pull/3193).
+- After #3190 merged, `origin/main` was merged in (no rebase, no conflict, nothing under `session` changed on main) and resolution re-pinned to its real tag `v0.117.4`; the full suite and every gate re-ran green — [rpg-toolkit#3193](https://github.com/KirkDiggler/rpg-toolkit/pull/3193).
 - Every cleric fixture reads and writes the use on the sheet pool; `testdata/drafted_tempest_cleric.json` is regenerated through the real draft beside two drafted Light clerics — [commit 16973de5b](https://github.com/KirkDiggler/rpg-toolkit/commit/16973de5b).
 - Six tests in `cleric_pool_test.go` prove the price line, the take, the empty pool, the reload, both rests and the status row through session's verbs; the session component page carries them — [rpg-toolkit#3193](https://github.com/KirkDiggler/rpg-toolkit/pull/3193).
 
