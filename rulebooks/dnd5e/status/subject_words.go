@@ -33,7 +33,7 @@ var subjectWords = map[effects.Subject]string{
 	OtherTurnStart:   "at the start of another creature's turn",
 	OtherTurnEnd:     "at the end of another creature's turn",
 	ShortRest:        "after a short rest",
-	LongRest:         "after a long rest",
+	LongRest:         "during a long rest",
 	LongRestFinished: "when it finishes a long rest",
 
 	Cast:              "when it casts a spell",

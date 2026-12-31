@@ -201,10 +201,10 @@ func (s *CategoryChoiceOptionsTestSuite) TestOptionsAreDetailedDeterministicAndD
 }
 
 // categorySelectionValid is whether the judge every bundle pick goes
-// through ([BundlePicksRefusal]) takes id as the one pick of choice.
+// through ([BundleRecordRefusal]) takes id as the one pick of choice.
 func (s *CategoryChoiceOptionsTestSuite) categorySelectionValid(choice EquipmentCategoryChoice, id shared.EquipmentID) bool {
 	choice.Choose = 1
-	refusal, err := BundlePicksRefusal(&EquipmentOption{CategoryChoices: []EquipmentCategoryChoice{choice}}, []shared.EquipmentID{id})
+	refusal, err := BundleRecordRefusal(&EquipmentOption{CategoryChoices: []EquipmentCategoryChoice{choice}}, []shared.EquipmentID{id})
 	s.Require().NoError(err)
 	return refusal == ""
 }

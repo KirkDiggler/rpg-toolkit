@@ -34,6 +34,13 @@ func (s *ClassAnswerWordsSuite) TestAnUnlabelledOptionIsThisOption() {
 	s.Equal("This option asks you to choose 1, and 2 were chosen", WrongPickCount("", 1, 2))
 }
 
+// Expertise in a skill no catalogue knows quotes the id as sent, so an
+// empty or invented id reads as one (rpg-project#2052).
+func (s *ClassAnswerWordsSuite) TestExpertiseInAnUnknownSkillQuotesIt() {
+	s.Equal(`Expertise needs a skill you are proficient in: "zz-skill" is not one`, ExpertiseNotProficient("zz-skill"))
+	s.Equal(`Expertise needs a skill you are proficient in: "" is not one`, ExpertiseNotProficient(""))
+}
+
 // An equipment answer that names an option and no items chose nothing: it
 // is refused whatever order answerValues reads the option and the items in.
 func (s *ClassAnswerWordsSuite) TestAnEquipmentAnswerWithAnOptionAndNoItemsChoseNothing() {

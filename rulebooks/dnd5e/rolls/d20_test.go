@@ -17,6 +17,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/rolls"
 )
 
+// sampleRule is a rule ref this file's rolls carry as an imposed source: a
+// rule of no rulebook, so the tests read only that a rule's ref and name
+// travel with the roll.
+var sampleRule = &core.Ref{Module: refs.Module, Type: refs.TypeRules, ID: "sample_rule"}
+
 // RollD20TestSuite pins the four shapes one d20 pool can take, and the
 // refusals that keep a wrong record from ever being written. These are the
 // facts every d20 machine used to answer its own way.
@@ -125,7 +130,7 @@ func (s *RollD20TestSuite) TestDisadvantageKeepsTheLowerFaceAndSaysWho() {
 	out, err := rolls.RollD20(s.ctx, &rolls.RollD20Input{
 		Roller: s.roller, Source: strikeSource(),
 		Imposed: []dnd5eEvents.RollSource{
-			ruleSource("Untrained", refs.Rules.Untrained(), "hero"),
+			ruleSource("A sample rule", sampleRule, "hero"),
 		},
 	})
 	s.Require().NoError(err)
@@ -136,7 +141,7 @@ func (s *RollD20TestSuite) TestDisadvantageKeepsTheLowerFaceAndSaysWho() {
 	s.Require().NotNil(out.Trace.Keep)
 	s.Equal(dnd5eEvents.KeepDisadvantage, out.Trace.Keep.Rule)
 	s.Require().Len(out.Trace.Keep.Imposed, 1)
-	s.Equal("Untrained", out.Trace.Keep.Imposed[0].Name)
+	s.Equal("A sample rule", out.Trace.Keep.Imposed[0].Name)
 	s.Empty(out.Trace.Keep.Granted)
 	s.Require().NoError(dnd5eEvents.ValidateRollCalculation(componentFor(strikeSource(), out)))
 }
@@ -149,7 +154,7 @@ func (s *RollD20TestSuite) TestCancellationRollsOneDieAndRecordsBoth() {
 	out, err := rolls.RollD20(s.ctx, &rolls.RollD20Input{
 		Roller: s.roller, Source: strikeSource(),
 		Granted: []dnd5eEvents.RollSource{ruleSource("Help", refs.Statuses.Helped(), "alice")},
-		Imposed: []dnd5eEvents.RollSource{ruleSource("Untrained", refs.Rules.Untrained(), "hero")},
+		Imposed: []dnd5eEvents.RollSource{ruleSource("A sample rule", sampleRule, "hero")},
 	})
 	s.Require().NoError(err)
 
@@ -224,7 +229,7 @@ func (s *RollD20TestSuite) TestRefusesSourcelessRules() {
 			input: &rolls.RollD20Input{
 				Roller:  mock_dice.NewMockRoller(s.ctrl),
 				Source:  strikeSource(),
-				Imposed: []dnd5eEvents.RollSource{ruleSource("Untrained", refs.Rules.Untrained(), "")},
+				Imposed: []dnd5eEvents.RollSource{ruleSource("A sample rule", sampleRule, "")},
 			},
 			message: "source id is required for a disadvantage source",
 		},

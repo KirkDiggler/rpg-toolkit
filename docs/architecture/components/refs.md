@@ -311,7 +311,7 @@ The last column names one accessor of each namespace.
 | `monster_traits` | `refs.MonsterTraits` | `Immunity()` |
 | `npcs` | `refs.NPCs` | `Vendor()` |
 | `races` | `refs.Races` | `Human()` |
-| `rules` | `refs.Rules` | `Untrained()` |
+| `rules` | `refs.Rules` | `HitDieFloor()` |
 | `skills` | `refs.Skills` | `Acrobatics()` |
 | `spells` | `refs.Spells` | `FireBolt()` |
 | `tools` | `refs.Tools` | `AlchemistSupplies()` |

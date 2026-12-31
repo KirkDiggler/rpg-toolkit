@@ -438,10 +438,14 @@ func (s *MartialArtsDieTestSuite) TestMartialArtsWithNoMonkLevelCostsTheAttackNo
 	for _, refused := range out.Unavailable {
 		s.ErrorIs(refused.Reason, status.ErrNoNumber)
 		s.ErrorIs(refused.Reason, ErrBadStep, "a strike that cannot read a step is still a bad step")
-		s.Equal(`Martial Arts cannot be used by this creature: no number called "monk_level"`, refused.Reason.Error(),
-			"player words: the status's title and the number, no holder id, status id or question")
+		s.Equal("Martial Arts cannot be used by this creature", refused.Reason.Error(),
+			"player words: the status's title, no number id, holder id, status id or question")
+		var unread *unreadableStatus
+		s.Require().ErrorAs(refused.Reason, &unread)
+		s.ErrorContains(unread.Err, `no number called "monk_level"`, "the number stays on the error, for logs")
 	}
-	s.Empty(out.Equipment.MainHandDamage, "a hand whose attack is refused rolls nothing, so it shows nothing")
+	s.Equal("unavailable: Martial Arts cannot be used by this creature · off-hand unavailable: Martial Arts cannot be used by this creature",
+		out.Equipment.MainHandDamage, "a refused hand rolls nothing, so the line says why in its place")
 
 	_, strikeErr := Resolve(s.ctx, &Input{Game: game,
 		World:        actionWorld(s.T(), 2),
@@ -469,7 +473,8 @@ func (s *MartialArtsDieTestSuite) TestANonMonkWeaponBesideItStillProjects() {
 	s.Equal(character.SlotOffHand, out.Unavailable[0].Slot)
 	s.Require().Len(out.Actions, 1)
 	s.Equal(weapons.Longsword, out.Actions[0].Ref.ID)
-	s.Equal("1d8 slashing damage", out.Equipment.MainHandDamage, "the off hand's refused dagger is left off the line")
+	s.Equal("1d8 slashing damage · off-hand unavailable: Martial Arts cannot be used by this creature",
+		out.Equipment.MainHandDamage, "the off hand's refused dagger says why in its place")
 }
 
 // asClass is record re-classed as class at every level it has, holding
@@ -525,17 +530,20 @@ func (s *MartialArtsDieTestSuite) TestWithNoStatusTheLineIsTheSheetsOwn() {
 	}
 }
 
-// TestARefusedMainHandShowsNoLineThoughTheOffHandProjects: a monk's
-// Shillelagh club swung with Wisdom is the player's choice against Martial
-// Arts' Dexterity, so the club is refused; the off hand's dagger projects.
-// The main hand rolls nothing, so the line is empty: never the dagger's
-// damage under the club's name.
-func (s *MartialArtsDieTestSuite) TestARefusedMainHandShowsNoLineThoughTheOffHandProjects() {
+// TestARefusedMainHandSaysWhyAndTheOffHandStays (rpg-project#2053): a
+// monk's Shillelagh club swung with Wisdom is the player's choice against
+// Martial Arts' Dexterity, so the club is refused; the off hand's dagger
+// projects. The main hand rolls nothing, so its part of the line says why,
+// in the refusal's words, and the dagger's part stays: never the dagger's
+// damage under the club's name, never an empty line over a dagger that
+// rolls.
+func (s *MartialArtsDieTestSuite) TestARefusedMainHandSaysWhyAndTheOffHandStays() {
 	record := holding(s.monkAt(1), weapons.Club, weapons.Dagger, shillelaghOnTheClub())
 	out := s.projected(s.game(), record)
 	s.Require().Len(out.Unavailable, 1)
 	s.Equal(character.SlotMainHand, out.Unavailable[0].Slot)
 	s.Require().Len(out.Actions, 1)
 	s.Equal(weapons.Dagger, out.Actions[0].Ref.ID)
-	s.Empty(out.Equipment.MainHandDamage)
+	s.Equal("unavailable: "+out.Unavailable[0].Reason.Error()+" · off-hand 1d4 piercing damage", out.Equipment.MainHandDamage)
+	s.Contains(out.Equipment.MainHandDamage, "the choice is yours", "precondition: the reason is the conflict's words")
 }

@@ -132,7 +132,8 @@ the exhaustion told, rage damage and Reckless on the bonus attack) is
 rpg-project#2016's.
 
 **A long rest has two moments (rpg-project#2048).** `long_rest` is the rest
-passing: every rest ending is on it, and it gives nothing back.
+passing ("during a long rest"): every rest ending is on it, and so is every
+count a rest clears (Sneak Attack's once-per).
 `long_rest_finished` is finishing it: exhaustion's drain and its `rested`
 ending are on it. So a level that a rest ending causes (frenzied's, when its
 rage ends) arrives before the finish takes one, and a long rest taken frenzied
@@ -765,6 +766,7 @@ See "Paused / on hold" below.
 
 - **A monk weapon takes the Martial Arts die when it is higher (rpg-project#2036, dnd5e half).** `status.Use` gains an at-least die (`DiceAtLeast`, stepped by `DiceAtLeastBy`), and `Use.DamageDice(own)` decides in one place the dice a weapon rolls under a Use, in two stages: a replacement `Dice` is the weapon's normal damage, then the at-least die is rolled instead when higher (by average; a tie keeps the normal damage), so a monk's Shillelagh club is held to the Martial Arts die. `UseOf` keeps the two side by side, folds two at-least dice to the higher, and keeps two different replacements a conflict. A missing number is `status.ErrNoNumber`. Martial Arts says it in one effect for the unarmed strike and every monk weapon. The higher die is the default; the rule's choice is the player's (rpg-project#2041). Nothing changes at levels 1–3. Resolution's `wieldedAttack` honours it at its next dnd5e bump; until then it ignores the new field, so nothing is replaced that should stay. At that bump, resolution's `wieldAll` refuses one attack (not the sheet) on `status.ErrNoNumber`.
 - **One judge of a category pick, and the creation review's smaller findings (rpg-project#2046).** The top-level category requirement (`choices.EquipmentCategoryRequirement`, `Requirements.EquipmentCategories`) is deleted: no content produced one, and a bundle option's `CategoryChoices` says the same thing. `choices.BundlePicksRefusal` judges a bundle's picks (the count, then each category choice through `CategoryPickRefusal`) for an answer as set and a bundle as saved, so a saved bundle reads "Club is not offered" instead of its ids. Expertise in a skill the character lacks reads "Expertise needs a skill you are proficient in: Intimidation is not one", still at finalize. A half-elf's open skill pick is held to the skill catalogue (`There is no skill called ""`). An empty answer nothing asks reads as unasked. Session's next dnd5e bump drops its loop over `EquipmentCategories` (`session/next_level.go`).
+- **A saved equipment record is judged whole (rpg-project#2052).** `choices.BundleRecordRefusal` is the one judge of a bundle's record, answered or saved: the option's items exactly, in order, then its picks (through `BundlePicksRefusal`). A record short of its kit, with an item swapped, or with ids after a kit that takes no picks is refused as "Chain mail is Chain Mail, and this choice holds Chain Mail, Plate Armor, Plate Armor"; picks sent with such a kit as it is answered are refused the same way, not dropped. `compileInventory` judges each record itself and returns the refusal, so no saved record panics `ToCharacter` (the unknown option, the short record and the unknown id panics are gone; the panics left are on rules data). A tool refusal names the first pick given, as a skill refusal does. A recorded answer must be asked by its OWN source (`choices.NotAskedBySource`, replacing the cross-source `Unasked` at creation). The class asks its level-1 ids, the subclass the ids it adds, the race and subrace their ids together, and the background its own. So a class record saved under the background, or a background's under the class, is refused as "Your background does not ask you to choose equipment: Chain Mail" at both doors. `compileInventory` returns that refusal rather than dropping the record. Before this, the items vanished and a Knowledge cleric's domain skills lost their expertise. Not walked: a record whose category contradicts its requirement in other ways, and the level record (`Data.Levels`), which is not re-judged on load. `refs.Rules.Untrained` is deleted. Four loops pick a refusal's words in map order outside creation: `feature_options.go`, `status_view.go`, `load.go` and `equip_price.go`. None needs an issue, because none can be reached with two bad things in one request.
 - **The sheet says what its own worn gear imposes on a check (rpg-project#2043).** `Character.CheckImposed(checks.Check)` names the worn armour as a disadvantage source when its own `StealthDisadvantage` is set and the check is Stealth; `Monster.CheckImposed` answers nothing (a stat block's gear is inside its numbers). `Character.SkillChecks()` gives each skill its modifier, training and imposed sources, the provider answer for a skill row. Resolution joins it on the check door and the gate (`checkSheet` gains the method). Named, not built: armour worn without proficiency (it will answer on the same `checks.Check`); `skill` as a status when-word.
 - **Creation refuses a subrace of another race and an answer with nothing chosen (rpg-project#2038).** `SetRace` and creation refuse a subrace whose `ParentRace` is not the race ("Wood Elf is not a subrace of Dragonborn"). `choices.NothingChosen` refuses an answer that selects nothing, at creation and at a level ("Your race's choice of a language has nothing chosen"), so none is written into the level record. `races.Race.Name` names the nine subraces. The class-answer refusals through `SetClass` (an unknown equipment choice or option, the wrong number of bundle picks, a subclass choice not declared or answered twice) speak player words, and a category pick is judged in one place, `choices.CategoryPickRefusal`. Known: the race data has no Dark Elf entry under the Elf.
 - **A versatile weapon with the other hand empty rolls its versatile die by default (rpg-project#2023).** The attack assembly decides the grip from the character package's one reading of the other hand (`character.otherHand`): a versatile weapon beside an empty hand (no weapon, no shield, nothing held) is wielded in two hands, so a longsword rolls 1d10; anything there keeps it in one hand at 1d8. This is the default, not the rule: the rules give the grip to the wielder, and the default costs a Dueling fighter with a versatile weapon and no shield their +2 (1d8 + 2 became 1d10). The wielder's choice is rpg-project#2041, not built. `AssembleAttackInput.TwoHanded`, a flag no caller set, is gone. The sheet's main-hand damage reads the pools the attack rolls, so the two cannot disagree. Great Weapon Fighting (hands: two) applies to a versatile weapon in two hands. Resolution's `statusOtherHand` still reads the other slot itself (on rpg-project#2041). Integration sprint, at the re-pin of this module: resolution fails 3 tests (the Shillelagh precondition; `other_hand: empty` left out under a two-handed grip; a longsword's d8 now 10) and session 20 (seven healing scenes whose setup blow is a longsword; the attack story; the conceal fight; the warhammer facts; nine react-window tests; one offer-window test). Gap: rpg-project#2036 (a monk weapon never takes the higher Martial Arts die).
@@ -1169,9 +1171,21 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   its price. So a session at that resolution refuses the base Hide by name
   rather than rolling it against DC 0 (rpg-project#2034, from
   `ActivationInput.ObserverPassivePerceptions`, which no session code sets).
-  A session on an older resolution still rolls it at DC 0. The base Hide is
-  used from its description with rpg-project#2033 and #2030, and the old roll
-  in `Hide.ActivateGiving` is deleted with #2032.
+  A session on an older resolution still rolls it at DC 0.
+  **The base Hide describes itself (rpg-project#2033).** A base combat action
+  may answer `actions.Described` (`Definition(owner)`), the one question a
+  described feature answers too (`features.Described` embeds it), and
+  `Character.AbilityDefinition` asks the features first, then the combat
+  abilities. Hide is the first: one action, giving `HideGiving()`, the same
+  body as "Cunning Action: Hide" at a bonus action. Its prose says only what
+  follows a pass; whom the check is against is the check's own words, so the
+  two cannot disagree. Every sheet lists the rows
+  it listed, and Hide is the one more that is described. Resolution's effect
+  machine runs that description's check. A session takes the described branch
+  wherever the sheet describes a row's ability (rpg-project#2030 proves it for
+  Hide). The old `Hide.Activate` remains until #2032. The other base actions
+  are undescribed; each joins through `describedAs`, the one builder, and
+  Dodge and Disengage need only their `Definition` method.
 - **The rulebook says who handles each status do, and whether a status
   reads its link; resolution asks it.** `status.RoleOf(d)` answers
   `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or
@@ -1208,10 +1222,14 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   (`AssembleBonusMeleeAttack`). Resolution's courier carries a grant step to
   `GrantFromStatus` and tells a sheet's refusal on `Refused`. The
   three bonus-action attack capacities (off-hand, Martial Arts, bonus melee) are
-  three keys, each spent on its own assembly; a table keyed by capacity (price,
-  static check, assembly) is rpg-project#2017 G7, and Polearm Master's bonus
-  attack with the weapon's other end (its own d4 assembly) would be a fourth
-  key, the evidence for that table. The legacy v1alpha1
+  three keys, each spent on its own assembly. They are the three entries of one
+  table (`attackCapacities`, rpg-project#2058): each entry is its capacity's
+  static check, price and assembly, and `Character.AttackCapacityRows` answers
+  every row the character can make now, in table order, so a host names no
+  capacity. A capacity is one entry. The flurry strike has no entry (Flurry of
+  Blows has no trio). A capacity with a choice inside it (Polearm Master's other
+  end), and a reaction-timed one, are written down, not built. Session still
+  names the capacities one `if` at a time until its next pin. The legacy v1alpha1
   `ActionEconomy` proto has no field for the new capacity (#2012 G2).
 
 - **Exhaustion applies levels 1, 3 and 5 only** (`status/rulebook_exhaustion.go`,
