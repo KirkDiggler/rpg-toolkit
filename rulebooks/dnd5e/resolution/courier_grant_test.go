@@ -22,12 +22,13 @@ import (
 // capacity (rpg-project#2013):
 //
 //	striking  grants one bonus melee attack at its holder's turn start
+//	restful   grants one bonus melee attack at a rest, and as its holder departs
 //	rushed    grants one bonus melee attack as it is taken
 //	offering  offers its holder something at its turn start, after striking
 const grantSite = `"striking": {"title": "Striking", "again": "replace", "effects": [
     {"on": ["turn_start"], "do": [{"kind": "grant", "capacity": {"bonus_melee_attack": 1}}]}]},
   "restful": {"title": "Restful", "again": "replace", "effects": [
-    {"on": ["long_rest", "short_rest"], "do": [{"kind": "grant", "capacity": {"bonus_melee_attack": 1}}]}]},
+    {"on": ["long_rest", "short_rest", "run_end"], "do": [{"kind": "grant", "capacity": {"bonus_melee_attack": 1}}]}]},
   "offering": {"title": "Offering", "again": "replace", "effects": [
     {"on": ["turn_start"], "do": [{"kind": "offer", "to": "holder", "for": "go"}]}]},
   "rushed": {"title": "Rushed", "again": "replace", "effects": [
@@ -89,10 +90,8 @@ func (s *CourierGrantTestSuite) TestTheGrantSurvivesTheFirstPaidActionOfTheTurn(
 	s.Require().NoError(err)
 	sheet := sheetOf(out, heroID)
 
-	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnEnded, allyID)}})
-	s.Require().NoError(err)
 	paid, err := Resolve(s.ctx, &Input{
-		World: s.world(), Participants: []Participant{hero(sheet)}, Machine: machine, Game: s.game,
+		World: s.world(), Participants: []Participant{hero(sheet)}, Machine: actedBy{&captureMachine{}, heroID}, Game: s.game,
 		Capabilities: courierCapabilities(),
 		Cost:         &Cost{PayerID: heroID, Profile: oneAction(), Turn: &Turn{Number: 1, Speed: 30}},
 	})
@@ -192,19 +191,29 @@ func courierCapabilities() encounter.Capabilities {
 	}
 }
 
-// Door: LongRest and ShortRest. A grant heard at a rest has no turn to
-// bank into: the rest tells the refusal and goes on.
+// Door: LongRest, ShortRest and Depart. A grant heard at a rest, or as
+// its holder departs, has no turn to bank into: each tells the refusal and
+// goes on.
 func (s *CourierGrantTestSuite) TestAGrantHeardAtARestIsRefusedAndTheRestGoesOn() {
 	long, err := LongRest(s.ctx, &LongRestInput{Character: s.member(heroID, status.Data{ID: "restful"}).Character, Game: s.game})
 	s.Require().NoError(err)
 	s.Require().Len(long.Refused, 1)
 	s.Equal("restful", long.Refused[0].Status)
+	s.Equal("Restful", long.Refused[0].Name, "named by the copy's title")
 	s.Contains(long.Refused[0].Why, "has no turn to hold")
 
 	short, err := ShortRest(s.ctx, &ShortRestInput{Character: s.member(heroID, status.Data{ID: "restful"}).Character, Game: s.game})
 	s.Require().NoError(err)
 	s.Require().Len(short.Refused, 1)
+	s.Equal("Restful", short.Refused[0].Name)
 	s.Contains(short.Refused[0].Why, "has no turn to hold")
+
+	left, err := Depart(s.ctx, &DepartInput{Character: s.member(heroID, status.Data{ID: "restful"}).Character, Game: s.game})
+	s.Require().NoError(err)
+	s.Require().Len(left.Refused, 1)
+	s.Equal("restful", left.Refused[0].Status)
+	s.Equal("Restful", left.Refused[0].Name)
+	s.Contains(left.Refused[0].Why, "has no turn to hold")
 }
 
 // Door: Boundary, twice. The hero and the ally both hold striking. Each

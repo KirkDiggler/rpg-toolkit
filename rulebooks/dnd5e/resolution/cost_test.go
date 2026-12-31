@@ -171,6 +171,16 @@ type witnessMachine struct {
 	started bool
 }
 
+// actor is its inner machine's: the witness watches the strike it wraps,
+// and who acts in it is who acts in the strike.
+func (m *witnessMachine) actor() (string, string) {
+	inner, ok := m.inner.(actingMachine)
+	if !ok {
+		return "", ""
+	}
+	return inner.actor()
+}
+
 func (m *witnessMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
 	m.started = true
 
@@ -213,12 +223,20 @@ func (r *countingRoller) RollN(_ context.Context, count, _ int) ([]int, error) {
 func (s *CostTestSuite) swing(
 	hero *character.Data, cost *Cost, roller *countingRoller,
 ) (*Output, *witnessMachine, error) {
+	return s.swingBy(heroID, wolfID, hero, cost, roller)
+}
+
+// swingBy is swing with attacker swinging the hero's main-hand attack at
+// target.
+func (s *CostTestSuite) swingBy(
+	attacker, target string, hero *character.Data, cost *Cost, roller *countingRoller,
+) (*Output, *witnessMachine, error) {
 	definition, err := character.AssembleAttack(s.load(hero), &character.AssembleAttackInput{Slot: character.SlotMainHand})
 	s.Require().NoError(err)
 
 	machine := &witnessMachine{inner: NewStrike(&StrikeInput{
-		AttackerID: heroID,
-		TargetID:   wolfID,
+		AttackerID: attacker,
+		TargetID:   target,
 		Definition: definition,
 		Roller:     roller,
 	})}
@@ -253,7 +271,7 @@ func (s *CostTestSuite) declare(hero *character.Data, cost *Cost) (*Output, erro
 	return Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: hero}, {Monster: monsters.NewWolf(wolfID).ToData()}},
-		Machine:      &captureMachine{},
+		Machine:      actedBy{&captureMachine{}, heroID},
 		Cost:         cost,
 		Capabilities: encounter.Capabilities{
 			Initiative:    orderAsGiven{},
@@ -273,6 +291,18 @@ func (s *CostTestSuite) thisTurn() *Turn {
 	return &Turn{Number: firstTurn, Speed: suppliedSpeed}
 }
 
+// actedBy is a test's machine with the member who acts in it named: the
+// stand-in for an action whose own machine would name its actor (the
+// Attack action that banks swings, a cast's contest). Who acts is who pays
+// ([Input.validatePayer]).
+type actedBy struct {
+	Machine
+	by string
+}
+
+// actor is the test's action and the member named as acting in it.
+func (m actedBy) actor() (string, string) { return "the test's action", m.by }
+
 var errPreflight = errors.New("preflight refused")
 
 type failingPreflightMachine struct {
@@ -291,7 +321,7 @@ func (s *CostTestSuite) TestStartFailurePaysNothing() {
 	out, err := Resolve(s.ctx, &Input{Game: rulebookGame(),
 		World:        s.world(),
 		Participants: []Participant{{Character: hero}, {Monster: monsters.NewWolf(wolfID).ToData()}},
-		Machine:      machine,
+		Machine:      actedBy{machine, heroID},
 		Cost:         &Cost{PayerID: heroID, Profile: s.strikeCost(hero), Turn: s.thisTurn()},
 		Capabilities: encounter.Capabilities{
 			Initiative:    orderAsGiven{},
@@ -569,13 +599,14 @@ func (s *CostTestSuite) TestARefusedPaymentWritesNothingBack() {
 // ---------------------------------------------------------------------------
 
 // A cost naming a monster is charged to the monster's own sheet, as a
-// character's is to its sheet (rpg-project#1131, 2026-11-26). The strike's
-// price needs a banked attack, which the wolf does not hold, so the gate
-// refuses it BY NAME as ErrCannotPay, and the hero's sheet is untouched.
+// character's is to its sheet (rpg-project#1131, 2026-11-26). The wolf
+// swings, so the wolf pays. The strike's price needs a banked attack, which
+// the wolf does not hold, so the gate refuses it BY NAME as ErrCannotPay,
+// and the hero's sheet is untouched.
 func (s *CostTestSuite) TestACostNamingAMonsterIsChargedToTheMonstersSheetAndRefusedByName() {
 	hero := s.hero(s.economy(1, bankedAttacks))
 
-	out, machine, err := s.swing(hero, &Cost{
+	out, machine, err := s.swingBy(wolfID, heroID, hero, &Cost{
 		PayerID: wolfID,
 		Profile: s.strikeCost(hero),
 		Turn:    s.thisTurn(),
@@ -588,7 +619,10 @@ func (s *CostTestSuite) TestACostNamingAMonsterIsChargedToTheMonstersSheetAndRef
 	s.Require().True(machine.started, "pure preflight runs before payment")
 }
 
-func (s *CostTestSuite) TestACostNamingSomebodyNotPassedInIsRefused() {
+// A cost naming somebody other than the one who acts is refused before
+// anything loads (rpg-project#2039): the hero swings, so a ghost (or anyone
+// else) named to pay is not the payer. The refusal names both.
+func (s *CostTestSuite) TestACostNamingSomebodyOtherThanTheActorIsRefused() {
 	hero := s.hero(s.economy(1, bankedAttacks))
 
 	out, machine, err := s.swing(hero, &Cost{
@@ -597,10 +631,10 @@ func (s *CostTestSuite) TestACostNamingSomebodyNotPassedInIsRefused() {
 		Turn:    s.thisTurn(),
 	}, &countingRoller{})
 
-	s.Require().ErrorIs(err, ErrNoPayer)
-	s.Require().Contains(err.Error(), "ghost")
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.Require().Contains(err.Error(), `"hero" acts, "ghost" was named to pay`)
 	s.Require().Nil(out)
-	s.Require().True(machine.started, "pure preflight runs before payment")
+	s.Require().False(machine.started, "refused in preflight, before the world loads")
 }
 
 // Out of combat is a refusal, not a free swing. The refresh does not rescue it:

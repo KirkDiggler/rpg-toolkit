@@ -258,6 +258,10 @@ type sequenceMachine struct {
 // presence, and the riders each component declares. Whether the target is
 // still up is a different question with a different answer at every step, and
 // it is asked between steps rather than here.
+// actor is the action and its attacker, who pays for it
+// ([Input.validatePayer]).
+func (m *sequenceMachine) actor() (string, string) { return m.action.String(), m.attackerID }
+
 func (m *sequenceMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
 	if m.roller == nil {
 		return nil, fmt.Errorf("%w: a sequence rolls with no roller", ErrNoRoller)
