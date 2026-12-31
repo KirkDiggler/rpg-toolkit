@@ -131,6 +131,19 @@ func (s *CharacterAttackTestSuite) TestVersatile_OnlyAVersatileWeaponTakesTheSec
 	s.Equal(combatActions.GripOneHanded, s.grip(unarmed))
 }
 
+// Door: AssembleAttack, main hand. An other hand whose slot names an item
+// the inventory does not hold is not empty: something is said to be there,
+// so the versatile weapon stays in one hand.
+func (s *CharacterAttackTestSuite) TestVersatile_AnOtherHandNamingAMissingItemIsNotEmpty() {
+	data := s.armedWith(string(weapons.Longsword), "")
+	data.EquipmentSlots[SlotOffHand] = "phantom-buckler"
+
+	definition := s.assemble(data, s.mainHand())
+
+	s.Equal("1d8", definition.Attack.Damage[0].Dice)
+	s.False(definition.Attack.Weapon.TwoHanded)
+}
+
 // Door: AssembleAttack, a monk's main hand. A monk's quarterstaff with the
 // other hand empty rolls its versatile 1d8, above the level-1 Martial Arts
 // die (1d4), so the weapon's own die is the higher.

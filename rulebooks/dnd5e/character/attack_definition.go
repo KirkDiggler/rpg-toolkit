@@ -101,12 +101,17 @@ func (h heldOpposite) weaponRef() *core.Ref {
 }
 
 // gripOf is whether weapon is wielded in two hands beside what the other
-// hand holds: a versatile weapon is, when the other hand is empty (no
-// weapon, no shield, nothing held); with anything there it is in one hand.
-// Nothing is given up by putting a free hand on the weapon, so this is not
-// asked of the wielder; when a free hand comes to matter (a grapple, a
-// spell's somatic component, an object interaction mid-turn) the choice
-// arrives as an input here (rpg-project#2023). A weapon that is not
+// hand holds. A versatile weapon is wielded in two hands when the other hand
+// is empty (no weapon, no shield, nothing held); with anything there it is
+// in one hand.
+//
+// Two hands when the other hand is free is the DEFAULT, not the rule: the
+// rules give the grip to the wielder, and choosing it can cost something.
+// Today it costs a Dueling fighter with a versatile weapon and no shield
+// their +2: a longsword that was 1d8 + 2 is 1d10, because Dueling reads
+// one hand. The wielder's choice is rpg-project#2041, a wield preference
+// stored with the equipment and read here; it is not built, and nothing
+// here picks the better grip for the wielder. A weapon that is not
 // versatile is never put in two hands here: a two-handed weapon already is
 // (weaponattack reads its property), and a one-handed weapon or an unarmed
 // strike stays in one.
