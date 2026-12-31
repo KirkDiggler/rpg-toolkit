@@ -320,11 +320,6 @@ func requirementKindOf(reqs *choices.Requirements, id choices.ChoiceID) string {
 			return "piece of equipment"
 		}
 	}
-	for _, req := range reqs.EquipmentCategories {
-		if req != nil && req.ID == id {
-			return "piece of equipment"
-		}
-	}
 	for _, req := range reqs.Languages {
 		if req != nil && req.ID == id {
 			return "language"
