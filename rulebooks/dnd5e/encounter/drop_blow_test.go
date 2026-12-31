@@ -408,6 +408,59 @@ func (s *DropBlowSuite) TestASwingInsideTheFightAsksNothingMore() {
 	s.Equal(2, standing.calls-before, "as on main: the swing inside the fight forms nothing")
 }
 
+// Catches a blow in plain sight after a fight ended by decision that starts
+// nothing (rpg-project#2066, Kirk: "we have to ensure we can do things"; the
+// review of rpg-toolkit#3276's probe). Alice and the kobold see each other,
+// the fight is called off, and watching is not news: no fight. Her blow, a
+// hit or a miss, is the contact that starts one, and nobody is caught.
+func (s *DropBlowSuite) TestABlowInPlainSightAfterADecisionEndStartsAFight() {
+	for _, kind := range []encounter.OutcomeKind{encounter.OutcomeStruck, encounter.OutcomeMissed} {
+		log := &boundaryLog{}
+		enc := s.open(dropScene{extra: []encounter.MemberInput{
+			{ID: dbKobold, Kind: encounter.KindMonster, Position: tombSeat(tombEntranceOrigin, 1, tombDoorRow)},
+		}}, log)
+		s.Require().Equal(encounter.ClockTurn, s.clock(enc, dbKobold), "%s: precondition: they are fighting", kind)
+		_, err := enc.Dissolve(&encounter.DissolveInput{Member: alice})
+		s.Require().NoError(err)
+		s.Require().Equal(encounter.ClockWorld, s.clock(enc, alice), "%s: precondition: called off", kind)
+		s.Require().True(s.sees(enc, alice, dbKobold), "%s: precondition: she sees it", kind)
+		s.Require().True(s.sees(enc, dbKobold, alice), "%s: precondition: it sees her", kind)
+		before := len(log.crossed)
+
+		s.blow(enc, kind, dbKobold)
+
+		s.Equal(encounter.ClockTurn, s.clock(enc, alice), kind)
+		s.Equal(encounter.ClockTurn, s.clock(enc, dbKobold), kind)
+		s.Equal(map[encounter.MemberID]bool{alice: false, dbKobold: false},
+			startsOf(s.T(), &boundaryLog{crossed: log.crossed[before:]}), "%s: a start, nobody caught", kind)
+	}
+}
+
+// A BLOW AT AN ALLY starts nothing, as before: what decides is the side.
+// Aggression turns only a NEUTRAL pair (rpg-project#493 R3: "An allied pair
+// is NOT turned by an attack (friendly fire is not betrayal in this cut; it
+// can be its own use case)"), and a fight forms only between opposed
+// members, so alice's blow at bob, both of the party, turns no stance and
+// leaves both on the world clock. A neutral target is turned and fights
+// (TestAnAllyWhoNoticedHerComesInNotCaught); a world NPC is refused as a
+// target before any of this (R4).
+func (s *DropBlowSuite) TestABlowAtAnAllyStartsNoFight() {
+	log := &boundaryLog{}
+	enc := s.open(dropScene{extra: []encounter.MemberInput{
+		{ID: bob, Kind: encounter.KindPlayer, Position: tombSeat(tombEntranceOrigin, 1, tombDoorRow)},
+	}}, log)
+	s.Require().Equal(encounter.ClockWorld, s.clock(enc, alice), "precondition: no fight")
+
+	s.blow(enc, encounter.OutcomeStruck, bob)
+
+	s.Equal(encounter.ClockWorld, s.clock(enc, alice))
+	s.Equal(encounter.ClockWorld, s.clock(enc, bob))
+	s.Empty(startsOf(s.T(), log))
+	for _, beat := range storyBeats(s.T(), enc, alice) {
+		s.NotEqual("stance", beat["beat"], "no side turned on itself: %v", beat)
+	}
+}
+
 // startsOf is each combat-started boundary's Surprised, by subject; a
 // subject told twice fails.
 func startsOf(t *testing.T, l *boundaryLog) map[encounter.MemberID]bool {

@@ -25,8 +25,8 @@ import (
 //     while an enemy is in plain sight. Other ways still leave one in plain
 //     sight with no fight: the drop (a player who sees an opponent unaware of
 //     her forms nothing, at first contact or after), and a fight ended by
-//     decision, after which watching is not news. A blow struck there forms
-//     nothing either until rpg-toolkit#3269;
+//     decision, after which watching is not news. A blow struck there is
+//     the contact that starts one ([deedBlow]);
 //   - a DRIVEN member (one nobody plays) holding a place for an opponent —
 //     remembered (Known) or searched for (Lost), the very states the pursuit
 //     rows read (rpg-project#668 R3) — keeps it on too. Its search is the

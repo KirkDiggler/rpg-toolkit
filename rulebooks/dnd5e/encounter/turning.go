@@ -374,7 +374,12 @@ func (e *Encounter) firstContactWithNewEnemies(
 // deedBlow is THE FIGHT A BLOW STARTS (rpg-project#2066, under
 // rpg-project#785 R3): "the deed lands on the world clock, the fight forms
 // inside the deed, then the world is charged its round: the swinger gets the
-// first blow for free, the surprise flag records who was caught."
+// first blow for free, the surprise flag records who was caught." Kirk, on
+// the same issue: "seeing an enemy can start a fight. we have to ensure we
+// can do things" — so a blow at a creature in no fight starts one wherever
+// it is struck from: the drop, plain sight after a fight was called off or
+// its hunt given up, or a creature struck in another fight, whose fight the
+// striker joins.
 //
 // # Why the blow is a contact
 //
