@@ -166,6 +166,30 @@ func (g *Game) Give(in *GiveInput) (*GiveOutput, error) {
 	return out, err
 }
 
+// ReadsLink reports whether the status called id reads the link it is given
+// under: whether its text, as written, names the hole "$link" anywhere (a
+// when, an ending's step, a giving's With). The answer is the text's own
+// holes, found by the walk a giving fills them with, never a giving tried
+// to see what it refuses: a giving may carry "link" whether or not the
+// text reads it, so a trial would always answer yes.
+//
+// A caller giving a status under a link fills [LinkHole] when this says
+// true and leaves it out otherwise. It fails on an id the game does not
+// have (errors.Is [ErrNotInGame]), and on a status whose text cannot be
+// read.
+func (g *Game) ReadsLink(id string) (bool, error) {
+	t, ok, err := g.lookup(id)
+	switch {
+	case err != nil:
+		return false, err
+	case !ok:
+		return false, errNotOnTheList{id: id}
+	case t.holesErr != nil:
+		return false, fmt.Errorf("%s: %w", id, t.holesErr)
+	}
+	return t.holes[LinkHole], nil
+}
+
 // give is [Game.Give] before its refusals are sorted.
 func (g *Game) give(in *GiveInput) (*GiveOutput, error) {
 	if in == nil {
@@ -733,11 +757,6 @@ var homes = map[string][]effects.Subject{
 	"obscures": {Sight}, "sees_through": {Sight},
 }
 
-// answerKinds are the kinds that answer a question rather than ask the
-// courier to do something. A show is an answer when it has does or drawn.
-var answerKinds = wordSet("mode", "bonus", "resistance", "immunity", "vulnerability", "auto_fail",
-	"become", "reroll", "cannot", "base", "use", "crit_range", "leave_at", "compelled", "obscures", "sees_through")
-
 // questions are the events that are only ever asked, never heard: a step
 // on one is never carried out.
 var questions = wordSet(ArmorClass, Sheet, Speed, AbilityScore, MaxHitPoints, Initiative, Can, Appearance, Wield, Damaged, Sight)
@@ -779,13 +798,21 @@ func kindsOnSubjects(on []string, dos []map[string]any) []string {
 	var problems []string
 	for _, do := range dos {
 		kind, _ := do["kind"].(string)
-		answer := answerKinds[kind]
+		answer := answersQuestions(kind)
 		home, homed := homes[kind]
 		if kind == "show" {
 			does, _ := do["does"].(string)
 			drawn, _ := do["drawn"].(string)
 			answer = does != "" || drawn != ""
 			home, homed = []effects.Subject{Appearance}, answer
+		}
+		// A step, and an answer read only where an event is heard, are both
+		// refused on a question, each in its own words.
+		notAsked := fmt.Sprintf("a %s is a step", kind)
+		hears := "carries out none"
+		if heardOnly(kind) {
+			notAsked = fmt.Sprintf("a %s is read only where an event is heard", kind)
+			hears = "hears none"
 		}
 		for _, word := range on {
 			subject := effects.Subject(word)
@@ -801,9 +828,9 @@ func kindsOnSubjects(on []string, dos []map[string]any) []string {
 				}
 				problems = append(problems, fmt.Sprintf("%s answers only %s, not %q", what, strings.Join(quoted, " or "), subject))
 			case !answer && subject == Damaged:
-				problems = append(problems, fmt.Sprintf("a %s is a step, and %q is asked per damage component and carries out none; fire it on %q", kind, subject, Hurt))
+				problems = append(problems, fmt.Sprintf("%s, and %q is asked per damage component and %s; fire it on %q", notAsked, subject, hears, Hurt))
 			case !answer && questions[subject]:
-				problems = append(problems, fmt.Sprintf("a %s is a step, and %q is a question that carries out none", kind, subject))
+				problems = append(problems, fmt.Sprintf("%s, and %q is a question that %s", notAsked, subject, hears))
 			case answer && subject == effects.Ends:
 				problems = append(problems, fmt.Sprintf("a %s is an answer, and %q asks nothing", kind, subject))
 			}

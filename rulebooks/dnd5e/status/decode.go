@@ -430,6 +430,8 @@ func checkDoValues(d Do) error {
 	switch d := d.(type) {
 	case Grant:
 		return d.Check()
+	case Show:
+		return d.Check()
 	case Bonus:
 		return one("type", d.Type, damageTypes)
 	case DealDamage:
