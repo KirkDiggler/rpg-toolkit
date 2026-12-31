@@ -415,26 +415,10 @@ func givenBy(s sourced, step status.Apply) string {
 // when the leaf refuses a deepening; [ErrAskHearDisagree] from
 // [courier.deepen].
 func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to string, parts map[string][]string) ([]sourced, error) {
-	with := maps.Clone(step.With)
-	if with == nil {
-		with = map[string]any{}
-	}
-	if _, said := with[status.GiverHole]; !said {
-		with[status.GiverHole] = s.Holder
-	}
-	giver, _ := with[status.GiverHole].(string)
-	if _, said := with[status.FromHole]; !said && !s.From.IsZero() {
-		with[status.FromHole] = s.From.String()
-	}
-	if err := c.fillLink(step, with); err != nil {
-		return nil, fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
-	}
-	given, err := c.game.Give(&status.GiveInput{ID: step.Status, With: with})
+	st, giver, err := c.built(s, step, to)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
+		return nil, err
 	}
-	st := given.Status
-	st.Link = step.Link
 	givenKey, err := givenKeyOf(st)
 	if err != nil {
 		return nil, fmt.Errorf("%s takes %s: %w", to, step.Status, err)
@@ -482,7 +466,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	if err := answerable(to, heardBy, generic.Taken, said); err != nil {
 		return nil, err
 	}
-	dos, after, gone, err := takeStatus(input, givenMarked)
+	dos, after, gone, err := c.takeStatus(to, input, givenMarked)
 	if err != nil {
 		return nil, fmt.Errorf("%s takes %s: %w", to, step.Status, err)
 	}
@@ -521,7 +505,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 }
 
 // deepen is a landing of give that deepens the copy of st to already
-// holds (Again [generic.Deepen]): the leaf takes st ([takeStatus]), which
+// holds (Again [generic.Deepen]): the leaf takes st ([courier.takeStatus]), which
 // adds no copy, fills the held copy's count up to its Max and fires
 // nothing, so there is no Taken to ask or hear, nothing that ended and no
 // reach to land. The giving is recorded with report, the leaf's own
@@ -542,7 +526,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 // do, an ending, or a count other than report's).
 func (c *courier) deepen(to string, step status.Apply, giver string, st status.Status, report generic.Deepened, fromLink string) error {
 	before := c.heldBy(to)
-	dos, after, gone, err := takeStatus(before, st)
+	dos, after, gone, err := c.takeStatus(to, before, st)
 	if err != nil {
 		return fmt.Errorf("%s takes %s: %w", to, step.Status, err)
 	}
@@ -882,18 +866,113 @@ func dosOf(answers []sourced) []status.Do {
 	return out
 }
 
-// takeStatus gives st to what held holds ([status.Held.Take]): what the
+// takeStatus gives st to to, who holds held ([status.Held.Take]): what the
 // statuses it replaced and st itself did, what is held after, and what
-// ended. It is the one call site of Take.
+// ended. It is the one landing of a status on a holder in this package,
+// held to that by TestEveryLandingAsksWhetherItsHolderCanHoldIt, and it
+// asks first whether to can hold st at all ([status.Holdable] over its own
+// sheet): a creature given a status it cannot answer would refuse every
+// read of that question for as long as it holds it (a speed: every turn
+// crossing of its fight), so the giving is refused here, in words, instead
+// (rpg-project#2072). A place holds what it is given: it is asked no sheet
+// question.
 //
-// Errors: a status with a resource whose size its giver did not fill
-// ([ErrBadStep]); held is unchanged then.
-func takeStatus(held status.Held, st status.Status) ([]status.Do, status.Held, []generic.Gone, error) {
+// Errors: a status to cannot hold ([ErrGivingRefused] and
+// [status.ErrCannotHold], naming to); a status with a resource whose size
+// its giver did not fill ([ErrBadStep]); held is unchanged either way.
+func (c *courier) takeStatus(to string, held status.Held, st status.Status) ([]status.Do, status.Held, []generic.Gone, error) {
+	if facts, creature := sheetFactsOf(c.cast, to); creature {
+		if err := status.Holdable(st, facts); err != nil {
+			return nil, held, nil, fmt.Errorf("%w: %s cannot hold %s: %w",
+				ErrGivingRefused, c.cast.nameOf(to), status.TitleOf(status.Held{st}, st.Name), err)
+		}
+	}
 	dos, after, gone, err := held.Take(st)
 	if err != nil {
 		return nil, held, nil, fmt.Errorf("%w: %s cannot be taken: %w", ErrBadStep, st.Name, err)
 	}
 	return dos, after, gone, nil
+}
+
+// built is the status s gives to to by step, as its landing builds it:
+// the giver and origin holes filled from s unless step's With says, the
+// link filled where the status reads one, given by the game under step's
+// link; and who gives it.
+//
+// Errors: [ErrGivingRefused] when the game cannot give it (a number its
+// resource is sized by, a hole it fills, that the giving does not supply).
+func (c *courier) built(s sourced, step status.Apply, to string) (status.Status, string, error) {
+	with := maps.Clone(step.With)
+	if with == nil {
+		with = map[string]any{}
+	}
+	if _, said := with[status.GiverHole]; !said {
+		with[status.GiverHole] = s.Holder
+	}
+	giver, _ := with[status.GiverHole].(string)
+	if _, said := with[status.FromHole]; !said && !s.From.IsZero() {
+		with[status.FromHole] = s.From.String()
+	}
+	if err := c.fillLink(step, with); err != nil {
+		return status.Status{}, "", fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
+	}
+	given, err := c.game.Give(&status.GiveInput{ID: step.Status, With: with})
+	if err != nil {
+		return status.Status{}, "", fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
+	}
+	st := given.Status
+	st.Link = step.Link
+	return st, giver, nil
+}
+
+// riderNotHeld asks, before a giving that RIDES another outcome begins,
+// whether its receiver can hold it ([status.Holdable] over the receiver's
+// sheet, the question the one landing asks, [courier.takeStatus]). One it
+// cannot hold is not given: it is told on [Output.Refused] as the
+// receiver's sheet's refusal, in its words, and the caller skips the
+// giving, so nothing is heard on Given and nothing is spent. A place, or a
+// receiver with no sheet in the cast, is asked nothing.
+//
+// THE RULE (rpg-project#2072, comment 8260614423), the one #1932 drew for
+// a second giving: a give that is the POINT of an action (a player's
+// chosen giving, an ability's or a cast's effect) refuses the action
+// whole; a give that RIDES another outcome (a strike's hit, a failed
+// save) is told as not landing for the receiver who cannot take it, and
+// the outcome it rode still happens. A monster's blow whose rider its
+// target cannot hold still lands, so its turn can pass. The rider doors
+// ask this; every other giving reaches the landing's refusal as an error.
+//
+// Errors: the building's ([courier.built]).
+func (c *courier) riderNotHeld(s sourced, step status.Apply) (bool, error) {
+	st, refused, err := c.riderRefusal(s, step)
+	if err != nil || refused == nil {
+		return false, err
+	}
+	c.refused = append(c.refused, RefusedStep{
+		Holder: step.To, Status: step.Status, Name: copyTitle(st), Link: step.Link,
+		Why: "cannot be held: " + refused.Error(),
+	})
+	return true, nil
+}
+
+// riderRefusal is [courier.riderNotHeld]'s question, told nowhere: the
+// status step gives as built, and why its receiver cannot hold it (nil when
+// it can, or when the receiver is a place or has no sheet in the cast). A
+// door asks it alone to know, before a die, whether any rider could land.
+//
+// Errors: the building's ([courier.built]).
+func (c *courier) riderRefusal(s sourced, step status.Apply) (st status.Status, refusal error, err error) {
+	facts, creature := sheetFactsOf(c.cast, step.To)
+	if !creature {
+		return status.Status{}, nil, nil
+	}
+	st, _, err = c.built(s, step, step.To)
+	if err != nil {
+		return status.Status{}, nil, err
+	}
+	// Every error Holdable returns is its refusal ([status.ErrCannotHold]
+	// wraps each): there is no other failure to tell apart from it.
+	return st, status.Holdable(st, facts), nil
 }
 
 // heldLink is one holder's application: who holds it and its link.

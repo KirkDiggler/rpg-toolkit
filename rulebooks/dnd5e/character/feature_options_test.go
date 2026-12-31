@@ -23,6 +23,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // FeatureOptionsSuite is about a feature that describes several options: the
@@ -52,6 +53,23 @@ func (s *FeatureOptionsSuite) monkAtTwoOnATurn() *Character {
 	_, err = char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
 	s.Require().NoError(err)
 	return char
+}
+
+// speedNow is char's speed as its statuses give it now (a monk's Unarmored
+// Movement, an exhaustion's halving): the number a fresh turn is seeded
+// from and a Dash's grant is measured in.
+func (s *FeatureOptionsSuite) speedNow(char *Character) int {
+	view, err := char.HeldStatusView(&HeldStatusViewInput{})
+	s.Require().NoError(err)
+	return view.Sheet.Speed.Feet
+}
+
+// payAtSpeed pays cost on char the way whoever prices the spend does: its
+// grants measured in speeds filled with char's speed now, then the gate.
+func (s *FeatureOptionsSuite) payAtSpeed(char *Character, cost *combat.SpendProfile) {
+	measured, err := cost.AtSpeed(s.speedNow(char))
+	s.Require().NoError(err)
+	s.Require().NoError(combat.Pay(char, measured))
 }
 
 // rowsFor returns the sheet's rows with this ref, in order.
@@ -232,12 +250,16 @@ func (s *FeatureOptionsSuite) TestEachStepOfTheWindRowSaysItsOwnOption() {
 func (s *FeatureOptionsSuite) payOption(char *Character, key string) {
 	out, err := char.AbilityOptionDefinition(&AbilityOptionInput{Ref: *refs.Features.StepOfTheWind(), Option: key})
 	s.Require().NoError(err)
-	s.Require().NoError(combat.Pay(char, out.Definition.Cost))
+	s.payAtSpeed(char, out.Definition.Cost)
 }
 
+// Door: Step of the Wind's Dash paid at her speed now (rpg-project#2072).
+// A monk 2 unarmored has speed 40, Unarmored Movement's, though her race's
+// is 30: the Dash banks 40, the speed her turn is seeded from.
 func (s *FeatureOptionsSuite) TestStepOfTheWindDashBanksHerSpeedForOneKiAndABonusAction() {
 	char := s.monkAtTwoOnATurn()
-	s.Require().Equal(30, char.GetSpeed())
+	s.Require().Equal(30, char.GetSpeed(), "her race's speed")
+	s.Require().Equal(40, s.speedNow(char), "precondition: Unarmored Movement gives her 40")
 	before := char.actionEconomy.MovementRemaining
 
 	s.payOption(char, "dash")
@@ -245,7 +267,45 @@ func (s *FeatureOptionsSuite) TestStepOfTheWindDashBanksHerSpeedForOneKiAndABonu
 	current, _, _ := char.ResourceStatus(resources.Ki)
 	s.Equal(1, current, "one ki is spent: 2 to 1")
 	s.Equal(0, char.actionEconomy.BonusActionsRemaining, "and the bonus action")
-	s.Equal(before+30, char.actionEconomy.MovementRemaining, "her speed is banked in movement")
+	s.Equal(before+40, char.actionEconomy.MovementRemaining, "her speed now is banked in movement, not her race's")
+}
+
+// Door: Cunning Action's Dash paid at her speed now. Exhaustion 2 halves a
+// rogue's 30 to 15, and the Dash banks 15; exhaustion 5 leaves speed 0, and
+// the Dash banks nothing while the bonus action is still spent.
+func (s *FeatureOptionsSuite) TestADashBanksTheSpeedExhaustionLeaves() {
+	for _, c := range []struct{ level, speed int }{{2, 15}, {5, 0}} {
+		char := s.rogueAtTwoOnATurn()
+		char.SetStatuses(append(char.Statuses(), status.Data{
+			ID: refs.Statuses.Exhaustion().ID, Have: map[string]int{status.ExhaustionLevel: c.level},
+		}))
+		s.Require().Equal(c.speed, s.speedNow(char), "precondition: exhaustion %d", c.level)
+		before := char.actionEconomy.MovementRemaining
+
+		s.payCunningAction(char, "dash")
+
+		s.Equal(0, char.actionEconomy.BonusActionsRemaining, "exhaustion %d: the bonus action is spent", c.level)
+		s.Equal(before+c.speed, char.actionEconomy.MovementRemaining, "exhaustion %d: her speed now is banked", c.level)
+	}
+}
+
+// Door: the gate. A Dash's price still measured in speeds is refused
+// whole: nothing is spent, nothing banked, and the words say who must fill
+// it.
+func (s *FeatureOptionsSuite) TestADashPriceNobodyMeasuredIsRefusedAtTheGate() {
+	char := s.monkAtTwoOnATurn()
+	out, err := char.AbilityOptionDefinition(&AbilityOptionInput{Ref: *refs.Features.StepOfTheWind(), Option: "dash"})
+	s.Require().NoError(err)
+	before := char.actionEconomy.MovementRemaining
+
+	err = combat.Pay(char, out.Definition.Cost)
+
+	s.Require().ErrorContains(err, "the price banks your speed in movement, measured in a speed nobody filled")
+	current, _, _ := char.ResourceStatus(resources.Ki)
+	s.Equal(2, current, "no ki is spent")
+	s.Equal(1, char.actionEconomy.BonusActionsRemaining, "nor the bonus action")
+	s.Equal(before, char.actionEconomy.MovementRemaining, "nothing is banked")
+	s.True(combat.CanPay(char, out.Definition.Cost), "whether it can be paid does not depend on what it banks")
 }
 
 // The reviewer's use: after Dash a 60-foot move is affordable; after
@@ -460,12 +520,12 @@ func (s *FeatureOptionsSuite) rogueAtTwoOnATurn() *Character {
 func (s *FeatureOptionsSuite) payCunningAction(char *Character, key string) {
 	out, err := char.AbilityOptionDefinition(&AbilityOptionInput{Ref: *refs.Features.CunningAction(), Option: key})
 	s.Require().NoError(err)
-	s.Require().NoError(combat.Pay(char, out.Definition.Cost))
+	s.payAtSpeed(char, out.Definition.Cost)
 }
 
 func (s *FeatureOptionsSuite) TestCunningActionDashBanksHerSpeedForABonusAction() {
 	char := s.rogueAtTwoOnATurn()
-	s.Require().Equal(30, char.GetSpeed())
+	s.Require().Equal(30, s.speedNow(char))
 	before := char.actionEconomy.MovementRemaining
 	resourcesBefore := mustToData(s.T(), char).Resources
 

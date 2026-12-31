@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -261,6 +262,14 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 			s.Equal(status.Effect{Name: "empty", On: subjects(effects.Ends), Do: []status.Do{status.End{Link: "giving#1", To: "everyone", Why: status.WhyAsKeptEnded}}},
 				s.effectNamed(keeper, "empty"))
 		}}
+	c["status/told=never"] = compileStatusWordCase{doc: `{"name":"Worded","told":"never","maintenance":[{"ends_on":"rest"}]}`,
+		check: func(st, _ status.Status, out *status.CompileStatusOutput) {
+			s.Equal("Worded", st.Title)
+			s.JSONEq(`"never"`, string(mustField(s.Require(), out.Status, "told")), "the declaration is written beside the status")
+			g, err := status.RulebookGame().WithShapes(out.Statuses)
+			s.Require().NoError(err)
+			s.True(g.Quiet("authored"), "the game reads it")
+		}}
 	rolls := map[string]effects.Subject{"checks": status.Check, "saves": status.Save, "attacks": status.Attack, "attacks against you": status.Attacked}
 	for word, toward := range map[string]effects.Value{"advantage": status.ModeAdvantage, "disadvantage": status.ModeDisadvantage} {
 		for value, on := range rolls {
@@ -305,6 +314,8 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 					Do: []status.Do{status.AskSave{To: "holder", Ability: ability, DC: 12, For: status.ForSaveWhen}}}, s.effectNamed(st, "save-when"))
 			}}
 	}
+	c["when/target_holds"] = compileStatusWordCase{doc: compileStatusDoc(`{"damage":1,"when":{"target_holds":"poisoned"}}`, ""),
+		check: s.change(status.Effect{On: subjects(status.Damage), When: []effects.When{{status.TargetHolds("poisoned"): {status.Yes}}}, Do: []status.Do{status.Bonus{Amount: 1}}})}
 	c["when/attack=melee"] = compileStatusWordCase{doc: compileStatusDoc(`{"damage":1,"when":{"attack":"melee"}}`, ""),
 		check: s.change(status.Effect{On: subjects(status.Damage), When: []effects.When{{status.FacetReach: {status.Melee}}}, Do: []status.Do{status.Bonus{Amount: 1}}})}
 	for word, want := range map[string]effects.Ending{
@@ -538,4 +549,12 @@ func (s *CompileStatusWordsSuite) concentrates(ability effects.Value) func(st, _
 		s.Equal([]status.Do{status.AskSave{To: "holder", Ability: ability, DC: 10, DCFrom: status.NumberDamage, DCHalf: true, For: status.ForConcentration}},
 			s.effectNamed(focus, "hit").Do)
 	}
+}
+
+// mustField is the field called name of the JSON object text.
+func mustField(r *require.Assertions, text []byte, name string) json.RawMessage {
+	var fields map[string]json.RawMessage
+	r.NoError(json.Unmarshal(text, &fields))
+	r.Contains(fields, name)
+	return fields[name]
 }

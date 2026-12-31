@@ -170,10 +170,11 @@ type RowsInput struct {
 //     carries, and has no row;
 //   - a row saying it ends when Gone names it, whatever ended it.
 //
-// A status kept for a keeper's record ([IsBookkeeping]) has no rows: it is
-// no status the creature is under. An answer or Gone that names no status
+// A status no player is told of ([Game.QuietHeld]) has no rows: a keeper's
+// record, which is no status the creature is under, and a status that
+// declares [ToldNever]. An answer or Gone that names no status
 // in Held is left out. A nil input has no rows.
-func Rows(in *RowsInput) []Row {
+func (g *Game) Rows(in *RowsInput) []Row {
 	if in == nil {
 		return nil
 	}
@@ -191,7 +192,7 @@ func Rows(in *RowsInput) []Row {
 	}
 	var rows []Row
 	for i, st := range in.Held {
-		if IsBookkeeping(st.Name) {
+		if g.QuietHeld(st) {
 			continue
 		}
 		head := Row{Who: in.Who, Status: st.Name, Title: TitleOf(Held{st}, st.Name), Detail: st.Detail}
@@ -202,7 +203,7 @@ func Rows(in *RowsInput) []Row {
 		taken := map[int]bool{}
 		for _, a := range said {
 			if a.Ending {
-				rows = append(rows, endingRow(head, copyID, st, a, in.Asked))
+				rows = append(rows, g.endingRow(head, copyID, st, a, in.Asked))
 				continue
 			}
 			at := answerEffect(st, a, in.Asked, taken)
@@ -213,7 +214,7 @@ func Rows(in *RowsInput) []Row {
 				continue
 			}
 			row := head
-			row.ID, row.State, row.Does, row.Takes, row.Why = copyID+a.Effect, a.State, sayDos(fillEach(st, a.Do, in.Numbers)), takes(a.Do), WhyInWords(a, "")
+			row.ID, row.State, row.Does, row.Takes, row.Why = copyID+a.Effect, a.State, sayDos(fillEach(st, a.Do, in.Numbers)), takes(a.Do), g.WhyInWords(a, "")
 			if at >= 0 {
 				e := st.Effects[at]
 				row.ID = copyID + effectKey(at, e)
@@ -242,14 +243,14 @@ func Rows(in *RowsInput) []Row {
 // endings whose When depends on a fact the moment did not carry: the
 // status may end, now, and Why says on what. It is never dropped: an
 // ending that cannot be decided is shown as one.
-func endingRow(head Row, copyID string, st Status, a Answer, asked []effects.Subject) Row {
+func (g *Game) endingRow(head Row, copyID string, st Status, a Answer, asked []effects.Subject) Row {
 	row := head
 	key := a.Effect
 	at := slices.IndexFunc(st.Ends, func(e effects.Ending) bool { return e.Name == a.Effect && len(e.When) > 0 })
 	if key == "" && at >= 0 {
 		key = "#" + strconv.Itoa(at)
 	}
-	row.ID, row.State, row.Does, row.Takes, row.Why = copyID+rowMayEnd+key+")", effects.Depends, mayEnd, TakesNow, WhyInWords(a, "")
+	row.ID, row.State, row.Does, row.Takes, row.Why = copyID+rowMayEnd+key+")", effects.Depends, mayEnd, TakesNow, g.WhyInWords(a, "")
 	if at >= 0 {
 		row.To = subjectsWords(slices.DeleteFunc(slices.Clone(st.Ends[at].On), func(on effects.Subject) bool { return !slices.Contains(asked, on) }))
 	}
@@ -621,7 +622,7 @@ func SayDo(do Do) string {
 		for i, w := range do.What {
 			words[i] = string(w)
 		}
-		return "cannot " + strings.Join(words, ", ")
+		return "cannot " + strings.Join(words, " or ")
 	case Scale:
 		return sayScale(do)
 	case Base:

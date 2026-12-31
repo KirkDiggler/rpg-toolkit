@@ -34,6 +34,9 @@ var (
 	statusMartialArts                      = statusRef("martial_arts")
 	statusOpenHandTechnique                = statusRef("open_hand_technique")
 	statusAssassinate                      = statusRef("assassinate")
+	statusWarPriest                        = statusRef("war_priest")
+	statusDiscipleOfLife                   = statusRef("disciple_of_life")
+	statusDragonAncestor                   = statusRef("dragon_ancestor")
 	statusSneakAttack                      = statusRef("sneak_attack")
 	statusFightingStyleArchery             = statusRef("fighting_style_archery")
 	statusFightingStyleDefense             = statusRef("fighting_style_defense")
@@ -43,6 +46,8 @@ var (
 	statusFightingStyleTwoWeaponFighting   = statusRef("fighting_style_two_weapon_fighting")
 	statusDodging                          = statusRef("dodging")
 	statusDisengaging                      = statusRef("disengaging")
+	statusSurprised                        = statusRef("surprised")
+	statusYetToAct                         = statusRef("yet_to_act")
 	statusHidden                           = statusRef("hidden")
 	statusHelped                           = statusRef("helped")
 	statusInspired                         = statusRef("inspired")
@@ -112,6 +117,18 @@ func (n statusesNS) OpenHandTechnique() *core.Ref { return statusOpenHandTechniq
 // Assassinate, at rogue 3.
 func (n statusesNS) Assassinate() *core.Ref { return statusAssassinate }
 
+// WarPriest is the ref of the war_priest status: the War Domain cleric's
+// War Priest, at cleric 1.
+func (n statusesNS) WarPriest() *core.Ref { return statusWarPriest }
+
+// DiscipleOfLife is the ref of the disciple_of_life status: the Life Domain
+// cleric's Disciple of Life, at cleric 1.
+func (n statusesNS) DiscipleOfLife() *core.Ref { return statusDiscipleOfLife }
+
+// DragonAncestor is the ref of the dragon_ancestor status: the Draconic
+// Bloodline sorcerer's Dragon Ancestor, at sorcerer 1.
+func (n statusesNS) DragonAncestor() *core.Ref { return statusDragonAncestor }
+
 // SneakAttack is the ref of the sneak_attack status: the rogue's Sneak Attack.
 func (n statusesNS) SneakAttack() *core.Ref { return statusSneakAttack }
 
@@ -142,6 +159,14 @@ func (n statusesNS) Dodging() *core.Ref { return statusDodging }
 
 // Disengaging is the ref of the disengaging status: the Disengage action, to the end of the holder's turn.
 func (n statusesNS) Disengaging() *core.Ref { return statusDisengaging }
+
+// Surprised is the ref of the surprised status: a creature a fight surprised,
+// which cannot move or act until its first turn in it ends.
+func (n statusesNS) Surprised() *core.Ref { return statusSurprised }
+
+// YetToAct is the ref of the yet_to_act status: a creature in a fight whose
+// first turn in it has not started.
+func (n statusesNS) YetToAct() *core.Ref { return statusYetToAct }
 
 // Hidden is the ref of the hidden status: a successful Hide.
 func (n statusesNS) Hidden() *core.Ref { return statusHidden }

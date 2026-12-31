@@ -547,14 +547,32 @@ func (c *Character) offerProficiencies(reqs *choices.Requirements) {
 		skill:    func(s skills.Skill) bool { _, had := c.skills[s]; return had },
 		tool:     func(t string) bool { return slices.Contains(c.toolProficiencies, proficiencies.Tool(t)) },
 		language: func(l languages.Language) bool { return slices.Contains(c.languages, l) },
+		unavailable: func(option choices.EquipmentOption) string {
+			return choices.ProficiencyNeeded(option, c.weaponProficiencies, c.armorProficiencies)
+		},
 	})
 }
 
-// heldNow says what a sheet or a draft already has, by kind.
+// heldNow says what a sheet or a draft already has, by kind, and which
+// step after the one offered already picked an option.
 type heldNow struct {
 	skill    func(skills.Skill) bool
 	tool     func(string) bool
 	language func(languages.Language) bool
+	// later is the name of the later step that picked id ("Bard"), or ""
+	// when none did. Nil asks it of nobody: a sheet's level has no later
+	// step.
+	later func(kind shared.ChoiceCategory, id string) string
+	// sibling is the name of another question at the step offered whose
+	// recorded pick includes id and which would refuse it beside
+	// question's ("Nature Domain cantrip", "cleric cantrip"), or "" when
+	// none did. Nil asks it of nobody: a sheet's level answers its
+	// questions together, as one.
+	sibling func(kind shared.ChoiceCategory, question choices.ChoiceID, id string) string
+	// unavailable is why an equipment option cannot be taken by what is
+	// held now ([choices.ProficiencyNeeded]), or "" when it can. Nil
+	// marks nothing.
+	unavailable func(option choices.EquipmentOption) string
 }
 
 // offerHeld is the one trim every door that offers proficiencies reads, at
@@ -572,6 +590,13 @@ type heldNow struct {
 // yours)"); when none is left the question is not asked at all (a level
 // whose every option is held asks nothing of that kind), so no question is
 // put that no answer can meet.
+//
+// AN OPTION A LATER STEP PICKED STAYS OFFERED AND IS NAMED. At creation a
+// duplicate is the later step's to change ([Draft.duplicate]), so the
+// earlier step may take it; the label says whose pick it already is, beside
+// what is held, in one parenthesis ("Choose a musical instrument
+// proficiency (Bagpipes is your Bard pick)"). Picking it sends the player
+// back to the Bard with the words.
 //
 // A subclass's skill question at proficiency (the Nature domain's) is
 // trimmed the same way; one at a rank (the Knowledge domain's expertise)
@@ -593,11 +618,14 @@ func offerHeld(reqs *choices.Requirements, held heldNow) {
 	if reqs.Tools != nil {
 		options := reqs.Tools.Options
 		has := func(t string) bool { return held.tool(t) }
-		if left := slices.DeleteFunc(slices.Clone(options), has); len(left) < len(options) {
+		left := slices.DeleteFunc(slices.Clone(options), has)
+		later := append(laterPicks(shared.ChoiceToolProficiency, left, held),
+			siblingPicks(shared.ChoiceToolProficiency, reqs.Tools.ID, left, held)...)
+		if len(left) < len(options) || len(later) > 0 {
 			tools := *reqs.Tools
 			tools.Options = left
 			tools.Count, tools.Label = offerAtMost(tools.Count, tools.Label, len(left), "tool",
-				namesOf(shared.ChoiceToolProficiency, options, has))
+				namesOf(shared.ChoiceToolProficiency, options, has), later)
 			reqs.Tools = &tools
 		}
 		if reqs.Tools.Count == 0 {
@@ -610,11 +638,15 @@ func offerHeld(reqs *choices.Requirements, held heldNow) {
 		if options == nil {
 			options = languages.Pickable()
 		}
-		if left := slices.DeleteFunc(slices.Clone(options), held.language); len(left) < len(options) {
+		left := slices.DeleteFunc(slices.Clone(options), held.language)
+		later := append(laterPicks(shared.ChoiceLanguages, left, held), siblingPicks(shared.ChoiceLanguages, lang.ID, left, held)...)
+		if len(left) < len(options) || len(later) > 0 {
 			trimmed := *lang
-			trimmed.Options = left
+			if len(left) < len(options) {
+				trimmed.Options = left
+			}
 			trimmed.Count, trimmed.Label = offerAtMost(trimmed.Count, trimmed.Label, len(left), "language",
-				namesOf(shared.ChoiceLanguages, options, held.language))
+				namesOf(shared.ChoiceLanguages, options, held.language), later)
 			lang = &trimmed
 		}
 		if lang.Count > 0 {
@@ -622,6 +654,165 @@ func offerHeld(reqs *choices.Requirements, held heldNow) {
 		}
 	}
 	reqs.Languages = asked
+	reqs.Equipment = offerToolEquipment(reqs.Equipment, held)
+	reqs.Equipment = offerUnavailable(reqs.Equipment, held)
+	reqs.Cantrips = offerCantrips(reqs.Cantrips, held)
+	var cantrips []*choices.CantripRequirement
+	for _, c := range reqs.AdditionalCantrips {
+		cantrips = append(cantrips, offerCantrips(c, held))
+	}
+	reqs.AdditionalCantrips = cantrips
+}
+
+// offerCantrips is req saying which of its cantrips another question at
+// the same step already picked ([siblingPicks]): a copy when it says
+// anything, nil when req is. Nothing is left out: the note warns, and the
+// judge still refuses a cantrip chosen by both.
+func offerCantrips(req *choices.CantripRequirement, held heldNow) *choices.CantripRequirement {
+	if req == nil {
+		return nil
+	}
+	clauses := siblingPicks(shared.ChoiceCantrips, req.ID, req.Options, held)
+	if len(clauses) == 0 {
+		return req
+	}
+	noted := *req
+	noted.Label = withNote(req.Label, clauses)
+	return &noted
+}
+
+// siblingPicks is what another question at the same step already picked
+// of options, one clause a question, in the order offered ("Guidance is
+// your Nature Domain cantrip pick"); nil when held asks no sibling or none
+// picked. Two questions at one step that can refuse each other's picks
+// each say the other's, whichever was answered first.
+func siblingPicks[T ~string](kind shared.ChoiceCategory, question choices.ChoiceID, options []T, held heldNow) []string {
+	if held.sibling == nil {
+		return nil
+	}
+	var names []string
+	picks := map[string][]string{}
+	for _, o := range options {
+		name := held.sibling(kind, question, string(o))
+		if name == "" {
+			continue
+		}
+		if picks[name] == nil {
+			names = append(names, name)
+		}
+		picks[name] = append(picks[name], proficiencyName(kind, string(o)))
+	}
+	out := make([]string, 0, len(names))
+	for _, name := range names {
+		if len(picks[name]) == 1 {
+			out = append(out, fmt.Sprintf("%s is your %s pick", picks[name][0], name))
+			continue
+		}
+		out = append(out, fmt.Sprintf("%s are your %s picks", joinAnd(picks[name]), name))
+	}
+	return out
+}
+
+// withNote is label with clauses said in its parenthesis: inside the one
+// it ends with ("Choose 1 druid cantrip (Nature Domain; Guidance is your
+// cleric cantrip pick)"), else in a new one.
+func withNote(label string, clauses []string) string {
+	said := strings.Join(clauses, "; ")
+	if strings.HasSuffix(label, ")") {
+		return label[:len(label)-1] + "; " + said + ")"
+	}
+	return label + " (" + said + ")"
+}
+
+// offerUnavailable is equipment with each option the character cannot take
+// marked so, with why ([choices.EquipmentOption] Unavailable): still
+// listed, to be shown unavailable, and refused by the judge in the same
+// words. A question it changes is a copy, its options too, and so is the
+// list of questions.
+func offerUnavailable(equipment []*choices.EquipmentRequirement, held heldNow) []*choices.EquipmentRequirement {
+	if held.unavailable == nil {
+		return equipment
+	}
+	var out []*choices.EquipmentRequirement
+	for i, eq := range equipment {
+		var options []choices.EquipmentOption
+		for j, option := range eq.Options {
+			why := held.unavailable(option)
+			if why == "" {
+				continue
+			}
+			if options == nil {
+				options = slices.Clone(eq.Options)
+			}
+			options[j].Unavailable = why
+		}
+		if options == nil {
+			continue
+		}
+		if out == nil {
+			out = slices.Clone(equipment)
+		}
+		marked := *eq
+		marked.Options = options
+		out[i] = &marked
+	}
+	if out == nil {
+		return equipment
+	}
+	return out
+}
+
+// offerToolEquipment is equipment with each question whose pick is a tool
+// proficiency (choices.EquipmentRequirement.GivesToolProficiency) saying
+// which of its tools' proficiencies she already has and which a later step
+// picked: "Choose your artisan's tools (you already have the Smith's Tools
+// proficiency)", "Choose your musical instrument (Bagpipes is your Bard
+// pick)". Nothing is left out: the pick is the ITEM as well as the
+// proficiency, so a held tool is still hers to carry, and the proficiency
+// is held once (Kirk, rpg-project#2077: "cannot double proficiency but
+// inventory could be sold"). A question whose every tool is held is still
+// asked, for the item. A question it changes is a copy, and so is the list
+// of questions.
+func offerToolEquipment(equipment []*choices.EquipmentRequirement, held heldNow) []*choices.EquipmentRequirement {
+	has := func(id shared.EquipmentID) bool { return held.tool(string(id)) }
+	var out []*choices.EquipmentRequirement
+	for i, eq := range equipment {
+		if !eq.GivesToolProficiency {
+			continue
+		}
+		var ids []shared.EquipmentID
+		for _, option := range eq.Options {
+			for _, category := range option.CategoryChoices {
+				for _, item := range category.Options {
+					ids = append(ids, item.ID)
+				}
+			}
+		}
+		heldNames := namesOf(shared.ChoiceToolProficiency, ids, has)
+		later := laterPicks(shared.ChoiceToolProficiency, slices.DeleteFunc(slices.Clone(ids), has), held)
+		if len(heldNames) == 0 && len(later) == 0 {
+			continue
+		}
+		var why []string
+		switch {
+		case len(heldNames) == len(ids):
+			why = append(why, "you already have every one of these proficiencies")
+		case len(heldNames) == 1:
+			why = append(why, "you already have the "+heldNames[0]+" proficiency")
+		case len(heldNames) > 1:
+			why = append(why, "you already have the "+joinAnd(heldNames)+" proficiencies")
+		}
+		if out == nil {
+			out = slices.Clone(equipment)
+		}
+		noted := *eq
+		noted.Label = eq.Label + " (" + strings.Join(append(why, later...), "; ") + ")"
+		out[i] = &noted
+	}
+	if out == nil {
+		return equipment
+	}
+	return out
 }
 
 // offerSkills is req with what is held left out ([offerHeld]): a copy when
@@ -634,11 +825,15 @@ func offerSkills(req *choices.SkillRequirement, held heldNow) *choices.SkillRequ
 	if options == nil {
 		options = slices.Sorted(maps.Values(skills.All))
 	}
-	if left := slices.DeleteFunc(slices.Clone(options), held.skill); len(left) < len(options) {
+	left := slices.DeleteFunc(slices.Clone(options), held.skill)
+	later := append(laterPicks(shared.ChoiceSkills, left, held), siblingPicks(shared.ChoiceSkills, req.ID, left, held)...)
+	if len(left) < len(options) || len(later) > 0 {
 		trimmed := *req
-		trimmed.Options = left
+		if len(left) < len(options) {
+			trimmed.Options = left
+		}
 		trimmed.Count, trimmed.Label = offerAtMost(trimmed.Count, trimmed.Label, len(left), "skill",
-			namesOf(shared.ChoiceSkills, options, held.skill))
+			namesOf(shared.ChoiceSkills, options, held.skill), later)
 		req = &trimmed
 	}
 	if req.Count == 0 {
@@ -648,24 +843,60 @@ func offerSkills(req *choices.SkillRequirement, held heldNow) *choices.SkillRequ
 }
 
 // offerAtMost is a question's count and label when left options remain of
-// what it offered and held were left out: the count as it was when enough
-// are left, its label saying what is held ("Choose 2 skills (History is
-// already yours)"); otherwise the count is what is left and the label is
-// said again for that count ("Choose 1 skill (History is already yours)"),
-// so the level asks only what an answer can give, and says why.
-func offerAtMost(count int, label string, left int, noun string, held []string) (int, string) {
-	verb := "is"
-	if len(held) > 1 {
-		verb = "are"
+// what it offered, held were left out and later names what a later step
+// already picked ([laterPicks]): the count as it was when enough are left,
+// its label saying why in one parenthesis ("Choose 2 skills (History is
+// already yours; Arcana is your Wizard pick)"); otherwise the count is what
+// is left and the label is said again for that count ("Choose 1 skill
+// (History is already yours)"), so the level asks only what an answer can
+// give, and says why.
+func offerAtMost(count int, label string, left int, noun string, held, later []string) (int, string) {
+	var why []string
+	if len(held) > 0 {
+		verb := "is"
+		if len(held) > 1 {
+			verb = "are"
+		}
+		why = append(why, fmt.Sprintf("%s %s already yours", joinAnd(held), verb))
 	}
-	why := fmt.Sprintf("(%s %s already yours)", joinAnd(held), verb)
+	said := "(" + strings.Join(append(why, later...), "; ") + ")"
 	if left >= count {
-		return count, label + " " + why
+		return count, label + " " + said
 	}
 	if left != 1 {
 		noun += "s"
 	}
-	return left, fmt.Sprintf("Choose %d %s %s", left, noun, why)
+	return left, fmt.Sprintf("Choose %d %s %s", left, noun, said)
+}
+
+// laterPicks is what a later step already picked of options, one clause a
+// step, in the order offered ("Bagpipes is your Bard pick", "Drum and Lute
+// are your Bard picks"); nil when held asks no later step or none picked.
+func laterPicks[T ~string](kind shared.ChoiceCategory, options []T, held heldNow) []string {
+	if held.later == nil {
+		return nil
+	}
+	var steps []string
+	names := map[string][]string{}
+	for _, o := range options {
+		step := held.later(kind, string(o))
+		if step == "" {
+			continue
+		}
+		if names[step] == nil {
+			steps = append(steps, step)
+		}
+		names[step] = append(names[step], proficiencyName(kind, string(o)))
+	}
+	out := make([]string, 0, len(steps))
+	for _, step := range steps {
+		if len(names[step]) == 1 {
+			out = append(out, fmt.Sprintf("%s is your %s pick", names[step][0], step))
+			continue
+		}
+		out = append(out, fmt.Sprintf("%s are your %s picks", joinAnd(names[step]), step))
+	}
+	return out
 }
 
 // namesOf is each of options that held says the sheet holds, as a player

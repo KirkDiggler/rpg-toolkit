@@ -8,9 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"maps"
 	"slices"
+
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -289,7 +290,7 @@ func cloneCharacterData(in *character.Data) *character.Data {
 	out.KnownCantrips = slices.Clone(in.KnownCantrips)
 	out.KnownSpells = slices.Clone(in.KnownSpells)
 	out.Features = cloneRawMessages(in.Features)
-	out.Statuses = cloneStatusData(in.Statuses)
+	out.Statuses = status.CloneAll(in.Statuses)
 	if in.ActionEconomy != nil {
 		economy := *in.ActionEconomy
 		economy.Granted = maps.Clone(in.ActionEconomy.Granted)
@@ -297,43 +298,6 @@ func cloneCharacterData(in *character.Data) *character.Data {
 	}
 
 	return &out
-}
-
-// cloneStatusData deep-copies saved statuses: each one's filled holes, pool
-// counts and marks are the clone's own. Nil stays nil.
-func cloneStatusData(in []status.Data) []status.Data {
-	if in == nil {
-		return nil
-	}
-	out := make([]status.Data, len(in))
-	for i, d := range in {
-		out[i] = status.Data{ID: d.ID, Link: d.Link, Have: maps.Clone(d.Have), Marks: slices.Clone(d.Marks)}
-		if d.With != nil {
-			out[i].With = cloneJSONValue(d.With).(map[string]any)
-		}
-	}
-	return out
-}
-
-// cloneJSONValue deep-copies a value as JSON decodes it: maps and lists all
-// the way down, anything else as it is.
-func cloneJSONValue(v any) any {
-	switch v := v.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(v))
-		for k, e := range v {
-			out[k] = cloneJSONValue(e)
-		}
-		return out
-	case []any:
-		out := make([]any, len(v))
-		for i, e := range v {
-			out[i] = cloneJSONValue(e)
-		}
-		return out
-	default:
-		return v
-	}
 }
 
 func cloneRawMessages(in []json.RawMessage) []json.RawMessage {

@@ -34,10 +34,13 @@ type Data struct {
 // SubraceData contains additional modifications for a subrace
 type SubraceData struct {
 	AbilityIncreases map[abilities.Ability]int
-	Traits           []Trait
-	Skills           []skills.Skill
-	Weapons          []proficiencies.Weapon
-	Armor            []proficiencies.Armor
+	// Speed is the subrace's walking speed in feet when it changes its
+	// race's (the Wood Elf's 35); 0 keeps the race's. Read through [Speed].
+	Speed   int
+	Traits  []Trait
+	Skills  []skills.Skill
+	Weapons []proficiencies.Weapon
+	Armor   []proficiencies.Armor
 }
 
 // Trait represents a racial trait or feature
@@ -109,12 +112,12 @@ var RaceData = map[Race]*Data{
 				Description: "Whenever you make a History check related to stonework, add double your proficiency bonus",
 			},
 		},
+		// Dwarven Combat Training (rpg-project#2088).
 		Weapons: []proficiencies.Weapon{
-			// TODO: Add specific weapon constants
-			// proficiencies.WeaponBattleaxe,
-			// proficiencies.WeaponHandaxe,
-			// proficiencies.WeaponLightHammer,
-			// proficiencies.WeaponWarhammer,
+			proficiencies.WeaponBattleaxe,
+			proficiencies.WeaponHandaxe,
+			proficiencies.WeaponLightHammer,
+			proficiencies.WeaponWarhammer,
 		},
 		Languages: []languages.Language{
 			languages.Common,
@@ -205,6 +208,7 @@ var RaceData = map[Race]*Data{
 				AbilityIncreases: map[abilities.Ability]int{
 					abilities.WIS: 1,
 				},
+				Speed: 35,
 				Weapons: []proficiencies.Weapon{
 					proficiencies.WeaponLongsword,
 					proficiencies.WeaponShortsword,
@@ -496,6 +500,23 @@ var RaceData = map[Race]*Data{
 // GetData returns the race data for a given race ID
 func GetData(raceID Race) *Data {
 	return RaceData[raceID]
+}
+
+// Training is the weapon and armour proficiencies race and subrace give:
+// the race's Data.Weapons and the subrace's Weapons and Armor (Dwarven
+// Combat Training, the High Elf's swords and bows, the Mountain Dwarf's
+// armour). Nothing when the catalogue holds neither.
+func Training(race Race, subrace Subrace) ([]proficiencies.Weapon, []proficiencies.Armor) {
+	var weapons []proficiencies.Weapon
+	var armor []proficiencies.Armor
+	if data := RaceData[race]; data != nil {
+		weapons = append(weapons, data.Weapons...)
+	}
+	if sub := GetSubraceData(race, subrace); sub != nil {
+		weapons = append(weapons, sub.Weapons...)
+		armor = append(armor, sub.Armor...)
+	}
+	return weapons, armor
 }
 
 // GetSubraceData returns the subrace data for a given race and subrace

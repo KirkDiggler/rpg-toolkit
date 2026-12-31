@@ -100,7 +100,7 @@ func (s *RulebookSuite) TestEveryEffectSaysWhatItDoes() {
 				s.NotEmpty(e.Change, "%s effect %d does nothing and changes nothing", st.Name, i)
 				continue // a row that does nothing a player sees is left out
 			}
-			rows := status.Rows(&status.RowsInput{Who: "someone", Held: held, Asked: e.On,
+			rows := status.RulebookGame().Rows(&status.RowsInput{Who: "someone", Held: held, Asked: e.On,
 				Answers: []status.Answer{{Status: st.Name, Effect: e.Name, State: effects.Applies, Do: e.Do}}})
 			s.Require().NotEmpty(rows, "%s effect %d", st.Name, i)
 			s.Equal(effects.Applies, rows[0].State, "%s effect %d", st.Name, i)
@@ -124,12 +124,12 @@ var (
 	rulebookSpellscreature = []string{"blessed", "baned", "shield_of_faith", "faerie_fire", "divine_favor",
 		"guided", "resistance", "inspired"}
 	rulebookStandard = []string{"prone", "poisoned", "blinded", "dodging", "disengaging", "hidden", "helped",
-		"opportunity_attack"}
+		"opportunity_attack", "surprised", "yet_to_act"}
 	rulebookStyles = []string{"fighting_style_archery", "fighting_style_defense", "fighting_style_dueling",
 		"fighting_style_great_weapon_fighting", "fighting_style_protection", "fighting_style_two_weapon_fighting"}
 	rulebookTraits        = []string{"immunity", "vulnerability", "pack_tactics", "undead_fortitude", "nimble_escape"}
-	rulebookCleric        = []string{"warding_flare", "wrath_of_the_storm"}
-	rulebookSorcerer      = []string{"draconic_resilience"}
+	rulebookCleric        = []string{"warding_flare", "wrath_of_the_storm", "war_priest", "disciple_of_life"}
+	rulebookSorcerer      = []string{"draconic_resilience", "dragon_ancestor"}
 	rulebookExhaustion    = []string{"exhaustion"}
 	rulebookConcentration = []string{status.ConcentratingID}
 	rulebookLasting       = []string{status.SpellLastingID}

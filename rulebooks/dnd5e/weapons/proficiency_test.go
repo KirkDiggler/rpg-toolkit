@@ -42,6 +42,10 @@ var specificGrants = map[proficiencies.Weapon]weapons.WeaponID{
 	proficiencies.WeaponRapier:        weapons.Rapier,
 	proficiencies.WeaponScimitar:      weapons.Scimitar,
 	proficiencies.WeaponShortsword:    weapons.Shortsword,
+	proficiencies.WeaponHandaxe:       weapons.Handaxe,
+	proficiencies.WeaponLightHammer:   weapons.LightHammer,
+	proficiencies.WeaponBattleaxe:     weapons.Battleaxe,
+	proficiencies.WeaponWarhammer:     weapons.Warhammer,
 }
 
 // THE HEADLINE. A category grant covers exactly its own category, for every
@@ -105,6 +109,26 @@ func (s *ProficiencyCoverageTestSuite) TestTheLongswordsGrantCoversOnlyTheLongsw
 	// And the category grant it belongs to, from the other side.
 	s.Assert().True(longsword.CoveredBy(proficiencies.WeaponMartial))
 	s.Assert().False(longsword.CoveredBy(proficiencies.WeaponSimple))
+}
+
+// The Dwarf's combat training is four grants of ONE weapon each
+// (rpg-project#2088): the warhammers grant covers the warhammer and not the
+// battleaxe beside it, and the light hammers grant covers a simple weapon
+// as the warhammers grant covers a martial one.
+func (s *ProficiencyCoverageTestSuite) TestTheDwarfsGrantsEachCoverTheirOneWeapon() {
+	for grant, id := range map[proficiencies.Weapon]weapons.WeaponID{
+		proficiencies.WeaponBattleaxe:   weapons.Battleaxe,
+		proficiencies.WeaponHandaxe:     weapons.Handaxe,
+		proficiencies.WeaponLightHammer: weapons.LightHammer,
+		proficiencies.WeaponWarhammer:   weapons.Warhammer,
+	} {
+		weapon, err := weapons.GetByID(id)
+		s.Require().NoError(err)
+		s.True(weapon.CoveredBy(grant), "%s covers %s", grant, id)
+	}
+	battleaxe, err := weapons.GetByID(weapons.Battleaxe)
+	s.Require().NoError(err)
+	s.False(battleaxe.CoveredBy(proficiencies.WeaponWarhammer), "one weapon each")
 }
 
 // A simple weapon is not covered by the martial grant, which is the branch a

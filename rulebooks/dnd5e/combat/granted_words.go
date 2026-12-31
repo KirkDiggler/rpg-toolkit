@@ -20,7 +20,9 @@ import (
 // [CapacityTypes], each counted: movement in feet ("1 foot of movement",
 // "30 feet of movement"), every other capacity by its count ("2 attacks",
 // "1 flurry strike"). Every capacity in the closed set has words; a record
-// ([capacity.IsRecord]) is not said, because it is not given to spend. A nil price and a price that gives nothing answer
+// ([capacity.IsRecord]) is not said, because it is not given to spend. A
+// grant measured in speeds reads after the same capacity's feet: "your
+// speed in movement". A nil price and a price that gives nothing answer
 // empty; capacity a price spends ([SpendProfile.Capacity]) is a charge and
 // is not said.
 //
@@ -51,9 +53,31 @@ func GrantedWords(p *SpendProfile) string {
 		if said := capacity.Words(key, p.Grants[key]); said != "" {
 			parts = append(parts, said)
 		}
+		if said := speedsWords(key, p.GrantsInSpeeds[key]); said != "" {
+			parts = append(parts, said)
+		}
 	}
 
 	return strings.Join(parts, " and ")
+}
+
+// speedsWords is n of its payer's speed in capacity key, as a grant measured
+// in speeds reads ([SpendProfile.GrantsInSpeeds]): "your speed in movement",
+// "2 times your speed in movement"; empty for none.
+func speedsWords(key CapacityType, n int) string {
+	what := capacity.Words(key, 2)
+	if _, unit, ok := strings.Cut(what, " "); ok {
+		what = unit
+	}
+	what = strings.TrimPrefix(what, "feet of ")
+	switch {
+	case n <= 0:
+		return ""
+	case n == 1:
+		return "your speed in " + what
+	default:
+		return fmt.Sprintf("%d times your speed in %s", n, what)
+	}
 }
 
 // counted is n of a thing, singular or plural, and empty for none.

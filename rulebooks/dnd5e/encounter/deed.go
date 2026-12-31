@@ -361,6 +361,11 @@ func (e *Encounter) landAttack(actor MemberID, targets []MemberID, swing bool) e
 			}
 		}
 	}
+	// A FIGHT IN WHICH BLOWS LAND IS NOT OVER ([ByUnseen]): blind or in the
+	// dark, a blow on or by a member of a fight is contact.
+	if err := e.blowLanded(actor, target); err != nil {
+		return err
+	}
 	if target != "" && target != actor {
 		if e.struckBy == nil {
 			e.struckBy = make(map[MemberID]MemberID)

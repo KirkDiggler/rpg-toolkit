@@ -303,8 +303,13 @@ type raceAsks struct {
 // subraceOf refuses a subrace that is not one of race's own, in a
 // player's words (rpg-project#2038): a subrace of another race is named
 // ("Wood Elf is not a subrace of Dragonborn"), and one that is no subrace
-// at all is quoted as sent. No subrace refuses nothing. Which race a
-// subrace belongs to is the races package's [races.Race.ParentRace].
+// at all is quoted as sent, and one with no row is not offered ("Dark Elf
+// (Drow) is not available yet", [races.Offered]). No subrace refuses
+// nothing. Which race a subrace belongs to is the races package's
+// [races.Race.ParentRace]. Every door that reads a draft's subrace asks it
+// here: SetRace, ValidateChoices (so ToCharacter) and IsRaceComplete, so a
+// saved draft naming a subrace no longer offered is refused in the same
+// words.
 func subraceOf(race races.Race, subrace races.Subrace) error {
 	if subrace == "" {
 		return nil
@@ -314,6 +319,9 @@ func subraceOf(race races.Race, subrace races.Subrace) error {
 	}
 	if subrace.ParentRace() != race {
 		return rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is not a subrace of %s", subrace.Name(), race.Name())
+	}
+	if !races.Offered(subrace) {
+		return rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is not available yet", subrace.Name())
 	}
 	return nil
 }
@@ -672,8 +680,8 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 		finalScores[ability] = baseScore
 	}
 
-	// Apply racial ability score improvements
-	for ability, bonus := range raceData.AbilityIncreases {
+	// Apply the race's and the subrace's ability score increases.
+	for ability, bonus := range races.AbilityIncreases(d.race, d.subrace) {
 		finalScores[ability] += bonus
 	}
 
@@ -925,10 +933,6 @@ func (d *Draft) ValidateChoices() error {
 				rpgerr.WithMeta("category", string(err.Category)),
 				rpgerr.WithMeta("source", string(err.Source)))
 		}
-	}
-
-	if err := d.validateLifeEquipment(); err != nil {
-		return err
 	}
 
 	// If validation passed, update progress flags
@@ -1186,24 +1190,13 @@ func (d *Draft) compileProficiencies(
 	weaponProfs = append(weaponProfs, rows.weapons...)
 	toolProfs = append(toolProfs, rows.tools...)
 
-	// Apply level-1 heavy-armor grants from cleric domains. Domain proficiencies are additive to the cleric base proficiencies.
-	if d.class == classes.Cleric && (d.subclass == classes.LifeDomain || d.subclass == classes.TempestDomain || d.subclass == classes.WarDomain || d.subclass == classes.NatureDomain) {
-		for _, category := range choices.GetSubclassModifications(d.subclass).GrantedProficiencies.Armor {
-			armorProfs = append(armorProfs, proficiencies.Armor(category))
-		}
-	}
-
-	// War grants all martial weapons. The runtime proficiency is "martial",
-	// not the picker categories "martial-melee" and "martial-ranged".
-	if d.class == classes.Cleric && (d.subclass == classes.WarDomain || d.subclass == classes.TempestDomain) {
-		weaponProfs = append(weaponProfs, proficiencies.WeaponMartial)
-	}
-
-	// Collect from race grants
+	// Collect from the race: its and its subrace's weapon and armour
+	// training ([races.Training]), and the tools it grants.
 	if d.race != "" {
+		weapons, armor := races.Training(d.race, d.subrace)
+		weaponProfs = append(weaponProfs, weapons...)
+		armorProfs = append(armorProfs, armor...)
 		if grant := races.GetGrants(d.race); grant != nil {
-			armorProfs = append(armorProfs, grant.ArmorProficiencies...)
-			weaponProfs = append(weaponProfs, grant.WeaponProficiencies...)
 			toolProfs = append(toolProfs, grant.ToolProficiencies...)
 		}
 	}
@@ -1223,24 +1216,37 @@ func (d *Draft) compileProficiencies(
 	// character (rpg-toolkit#1555).
 	toolProfs = append(toolProfs, gainOf(nil, d.choices).tools...)
 
-	// Entertainer/Folk Hero/Guild Artisan's tool proficiency is derived
-	// from their equipment choice rather than asked as a second choice
-	// (see choices.GetBackgroundRequirements' doc comment for why) — the
-	// selected instrument/tool ID and its matching proficiency constant
-	// are the identical string.
+	// A background equipment question whose pick is also a tool
+	// proficiency (the Entertainer's instrument, the Folk Hero's and the
+	// Guild Artisan's tools; choices.EquipmentRequirement.GivesToolProficiency)
+	// gives it here rather than asking a second question (see
+	// choices.GetBackgroundRequirements' doc comment for why) — the selected
+	// instrument/tool ID and its matching proficiency constant are the
+	// identical string.
 	for _, choice := range d.choices {
-		if choice.Category != shared.ChoiceEquipment || choice.Source != shared.SourceBackground {
+		if choice.Category != shared.ChoiceEquipment || choice.Source != shared.SourceBackground ||
+			!givesToolProficiency(d.background, choice.ChoiceID) {
 			continue
 		}
-		switch choice.ChoiceID {
-		case choices.EntertainerInstrument, choices.FolkHeroArtisanTools, choices.GuildArtisanTools:
-			for _, id := range choice.EquipmentSelection {
-				toolProfs = append(toolProfs, proficiencies.Tool(id))
-			}
+		for _, id := range choice.EquipmentSelection {
+			toolProfs = append(toolProfs, proficiencies.Tool(id))
 		}
 	}
 
-	return armorProfs, weaponProfs, dedupeToolProficiencies(toolProfs)
+	return dedupeProficiencies(armorProfs), dedupeProficiencies(weaponProfs), dedupeToolProficiencies(toolProfs)
+}
+
+// dedupeProficiencies is profs with each held once, in first-held order: a
+// race and a class can both give one (a Mountain Dwarf barbarian's light
+// and medium armour), which is allowed, and the sheet says it once.
+func dedupeProficiencies[P ~string](profs []P) []P {
+	out := make([]P, 0, len(profs))
+	for _, p := range profs {
+		if !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // dedupeToolProficiencies removes duplicate entries from a compiled tool
@@ -1471,19 +1477,13 @@ func materializeEquipmentOption(option *choices.EquipmentOption, picks []shared.
 	return items, nil
 }
 
-// compileFeatures returns the character's class features using the unified grant system.
-// Features are created from FeatureRef grants defined in classes/grant.go.
+// compileFeatures returns the character's features at creation: those its
+// class's and its subclass's level-1 rows give ([Draft.levelOneGrants]), in
+// that order, each created from its row's FeatureRef.
 func (d *Draft) compileFeatures(characterID string) ([]features.Feature, error) {
 	featureList := make([]features.Feature, 0)
 
-	// Get grants for the class at level 1 (character creation)
-	grants := classes.GetGrantsForLevel(d.class, 1)
-	if grants == nil {
-		return featureList, nil
-	}
-
-	// Create features from each grant's FeatureRefs
-	for _, grant := range grants {
+	for _, grant := range d.levelOneGrants() {
 		for _, featureRef := range grant.Features {
 			output, err := features.CreateFromRef(&features.CreateFromRefInput{
 				Ref:         featureRef.Ref,
@@ -1495,26 +1495,6 @@ func (d *Draft) compileFeatures(characterID string) ([]features.Feature, error) 
 			}
 			featureList = append(featureList, output.Feature)
 		}
-	}
-
-	if d.class == classes.Cleric && d.subclass == classes.TempestDomain {
-		output, err := features.CreateFromRef(&features.CreateFromRefInput{Ref: refs.Features.WrathOfTheStorm().String(), CharacterID: characterID})
-		if err != nil {
-			return nil, rpgerr.Wrap(err, "failed to create Wrath of the Storm")
-		}
-		featureList = append(featureList, output.Feature)
-	}
-
-	if d.class == classes.Cleric && d.subclass == classes.TrickeryDomain {
-		featureList = append(featureList, &features.BlessingOfTheTrickster{})
-	}
-
-	if d.class == classes.Cleric && d.subclass == classes.LightDomain {
-		output, err := features.CreateFromRef(&features.CreateFromRefInput{Ref: refs.Features.WardingFlare().String(), CharacterID: characterID})
-		if err != nil {
-			return nil, rpgerr.Wrap(err, "failed to create Warding Flare")
-		}
-		featureList = append(featureList, output.Feature)
 	}
 
 	return featureList, nil
@@ -1590,7 +1570,7 @@ func (d *Draft) IsClassComplete() bool {
 	validator := choices.NewValidator()
 	result := validator.Validate(reqs, subs)
 
-	return result.Valid && d.validateLifeEquipment() == nil && d.validateSubclassCantrips() == nil &&
+	return result.Valid && d.validateSubclassCantrips() == nil &&
 		d.duplicateOwnedBy(shared.SourceClass, shared.SourceSubclass) == nil
 }
 

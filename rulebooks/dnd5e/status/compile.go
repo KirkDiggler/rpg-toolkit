@@ -287,6 +287,9 @@ type compiler struct {
 	turns      int // given for this many of its holder's turns (zero: not given): carries a duration part
 	// refused is the when_refused words: what a refused second giving is told.
 	refused string
+	// told is [ToldNever] when the author wrote told: never, and empty
+	// otherwise.
+	told Telling
 	// obscures is the veil a place's status takes from sight (obscures),
 	// and occupants what it does to whoever is in it; both empty for a
 	// status a creature holds.
@@ -538,6 +541,9 @@ func (c *compiler) holdsNothingRefusals(top map[string]jsontext.Value) error {
 	if _, ok := top[wordWhenRefused]; ok {
 		return refuse(wordWhenRefused, "when_refused: a status with no changes holds nothing, so no giving of it is refused: remove when_refused")
 	}
+	if _, ok := top[wordTold]; ok {
+		return refuse(wordTold, "told: a status with no changes holds nothing, so there is nothing held to tell or keep quiet: remove told")
+	}
 	return nil
 }
 
@@ -565,6 +571,19 @@ func (c *compiler) holds(top map[string]jsontext.Value) error {
 		if err := notAHole(c.refused, wordWhenRefused); err != nil {
 			return err
 		}
+	}
+	if raw, ok := top[wordTold]; ok {
+		told, _ := lookup(PlaceStatus, wordTold)
+		if _, err := c.lx.oneOf(told, raw, wordTold); err != nil {
+			return err
+		}
+		if _, ok := top[wordWhenRefused]; ok {
+			return refuse(wordWhenRefused, "when_refused: a status told never is told in no words, a refused second giving's included: remove when_refused")
+		}
+		if !c.mark {
+			return refuse(wordTold, "told: never: a status no player is told of answers nothing, and a change is an answer (it changes a roll or a sheet with no row to say why): write it as a mark, with no changes, that others ask of it (target_holds)")
+		}
+		c.told = ToldNever
 	}
 	if raw, ok := top[wordKeptBy]; ok {
 		kept, _ := lookup(PlaceStatus, wordKeptBy)
@@ -594,6 +613,9 @@ func (c *compiler) holds(top map[string]jsontext.Value) error {
 		if err := c.rule(raw, fmt.Sprintf("%s[%d]", wordMaintenance, i), maintenanceWord.holds); err != nil {
 			return err
 		}
+	}
+	if c.told == ToldNever && c.saveWhenAt != "" {
+		return refuse(c.saveWhenAt, "%s: save_when: a status told never asks its holder nothing, and a saving throw to throw it off tells it of the status: end it another way", c.saveWhenAt)
 	}
 	return nil
 }
@@ -827,6 +849,27 @@ func (c *compiler) cancels(edge *rollEdge, guard any, path string) error {
 	return nil
 }
 
+// factTargetHolds is the fact a when's target_holds compiles to, its value
+// the status's id; [CompileStatus] makes it [TargetHolds] of the id, Yes.
+const factTargetHolds = "target.holds"
+
+// statusID reads a when's target_holds: a status's id, as [CheckID] takes
+// one, never a hole. Whether the game has it is asked where the whole
+// list is read ([CheckWorld], [CheckAuthored]).
+func (l lex) statusID(raw jsontext.Value, path string) (string, error) {
+	var id string
+	if err := jsonv2.Unmarshal(raw, &id); err != nil || strings.TrimSpace(id) == "" {
+		return "", refuse(path, "%s: must be a status's id, such as poisoned", path)
+	}
+	if err := notAHole(id, path); err != nil {
+		return "", err
+	}
+	if err := CheckID(id); err != nil {
+		return "", refuse(path, "%s: %v", path, err)
+	}
+	return id, nil
+}
+
 func (l lex) when(raw jsontext.Value, path, kind string, allowed []string, place Place) (map[string]any, error) {
 	fields, err := l.object(raw, path, place)
 	if err != nil {
@@ -852,6 +895,14 @@ func (l lex) when(raw jsontext.Value, path, kind string, allowed []string, place
 				can = strings.Join(allowed, ", ")
 			}
 			return nil, refuse(path+"."+word, "%s.%s: %s cannot be narrowed by %s; it can use %s", path, word, kind, word, can)
+		}
+		if word == wordTargetHolds {
+			id, err := l.statusID(fields[word], path+"."+word)
+			if err != nil {
+				return nil, err
+			}
+			facts = append(facts, map[string]any{"fact": map[string]any{"name": factTargetHolds, "op": "eq", "value": id}})
+			continue
 		}
 		v, err := l.oneOf(e, fields[word], path+"."+word)
 		if err != nil {

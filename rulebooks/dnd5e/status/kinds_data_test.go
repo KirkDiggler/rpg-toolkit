@@ -467,8 +467,9 @@ const benchShared = `{
 // A survey: more features from levels 1 to 3, and some made-up items, written
 // in today's shape with nothing added to either package. Each one here loads
 // and runs. The words they use that status does not name (armor_class,
-// armored, seen, target_marked, target_hurt, weapon, ally_beside_target) are plain strings: the
-// leaf matches them all the same.
+// armored, seen, target_hurt, weapon, ally_beside_target) are plain strings: the
+// leaf matches them all the same. Hunter's mark asks whether the target holds
+// the status it marks with, hunted, by its id (target_holds:hunted).
 const benchSurvey = `{
   "defense": {"again": "replace", "effects": [
     {"on": ["armor_class"], "when": [{"armored": ["yes"]}], "do": [{"kind": "bonus", "amount": 1}]}
@@ -480,8 +481,9 @@ const benchSurvey = `{
     {"on": ["save"], "when": [{"ability": ["dex"], "seen": ["yes"]}], "do": [{"kind": "mode", "toward": "advantage"}]}
   ]},
   "hunters-mark": {"again": "replace", "effects": [
-    {"on": ["damage"], "when": [{"target_marked": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d6"}]}
+    {"on": ["damage"], "when": [{"target_holds:hunted": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d6"}]}
   ]},
+  "hunted": {"again": "replace", "told": "never", "ends": [{"on": ["long_rest"]}]},
   "colossus-slayer": {"again": "replace", "effects": [
     {"name": "colossus-slayer", "on": ["damage"], "when": [{"weapon": ["yes"], "target_hurt": ["yes"]}], "once_per": "turn_start",
      "do": [{"kind": "bonus", "dice": "1d8"}]}

@@ -130,10 +130,10 @@ func (s *ProficiencyTwiceSuite) TestTheRaceOfferLeavesOutWhatTheBackgroundGives(
 // TestTheBackgroundOfferLeavesOutGrantsNotALaterPick: an Outlander's
 // instrument, asked beside a class row that grants a lute, leaves the lute
 // out and says why. Asked of a bard who CHOSE a lute, a flute and a drum,
-// it offers all three: the class comes after the background, so a pick
-// they share is the class's to change, and the class is the step left
-// incomplete. A Criminal's gaming set, which nothing gives, is offered
-// whole.
+// it offers all three, and names them as the Bard's: the class comes
+// after the background, so a pick they share is the class's to change, and
+// the class is the step left incomplete. A Criminal's gaming set, which
+// nothing gives, is offered whole.
 func (s *ProficiencyTwiceSuite) TestTheBackgroundOfferLeavesOutGrantsNotALaterPick() {
 	real := s.real
 	levelRows.grants = func(class classes.Class, level int) []classes.Grant {
@@ -151,8 +151,11 @@ func (s *ProficiencyTwiceSuite) TestTheBackgroundOfferLeavesOutGrantsNotALaterPi
 	bard := newBardDraft(s.T(), 16)
 	s.Require().NoError(bard.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.Outlander,
 		Choices: BackgroundChoices{Tools: []shared.SelectionID{"lute"}}}))
-	s.Equal(choices.GetBackgroundRequirements(backgrounds.Outlander).Tools, bard.BackgroundRequirements().Tools,
+	offered := bard.BackgroundRequirements().Tools
+	s.Equal(choices.GetBackgroundRequirements(backgrounds.Outlander).Tools.Options, offered.Options,
 		"a later source's pick is not left out")
+	s.Equal("Choose a musical instrument proficiency (Drum, Flute and Lute are your Bard picks)", offered.Label,
+		"and is named as the later source's")
 	s.True(bard.IsBackgroundComplete(), "the background's lute is the earlier pick")
 	s.False(bard.IsClassComplete())
 	s.EqualError(bard.ValidateChoices(), "Lute is chosen twice (Outlander and Bard); choose another")
@@ -203,9 +206,11 @@ func (s *ProficiencyTwiceSuite) TestALevelWhoseEveryOptionIsHeldAsksNothing() {
 
 // The step that owns a duplicate is the one that goes incomplete, whatever
 // was set last: a half-elf's own pick of Stealth beside a Criminal
-// background leaves the race incomplete; a Folk Hero's smith's tools pick
-// beside a dwarf's own leaves the background incomplete. The other steps
-// stay complete, and every door says the same words.
+// background leaves the race incomplete, the other steps stay complete,
+// and every door says the same words. A Folk Hero's smith's tools beside a
+// Dwarf's own is no duplicate: the pick is the item too, which she keeps,
+// and the proficiency is held once (rpg-project#2077); it was this pin's
+// background-owned duplicate.
 func (s *ProficiencyTwiceSuite) TestTheStepThatOwnsADuplicateIsTheOneIncomplete() {
 	halfElf := rogueOf(s.T(), criminal, freeFour)
 	s.Require().NoError(halfElf.SetRace(&SetRaceInput{RaceID: races.HalfElf, Choices: RaceChoices{
@@ -217,20 +222,19 @@ func (s *ProficiencyTwiceSuite) TestTheStepThatOwnsADuplicateIsTheOneIncomplete(
 	s.True(halfElf.IsBackgroundComplete())
 	s.EqualError(halfElf.ValidateChoices(), "Stealth is already yours from Criminal; choose another")
 
-	dwarf := rogueOf(s.T(), hermit, freeFour)
-	s.Require().NoError(dwarf.SetRace(&SetRaceInput{RaceID: races.Dwarf, SubraceID: races.HillDwarf, Choices: RaceChoices{
+	smith := rogueOf(s.T(), hermit, freeFour)
+	s.Require().NoError(smith.SetRace(&SetRaceInput{RaceID: races.Dwarf, SubraceID: races.HillDwarf, Choices: RaceChoices{
 		Tools: []shared.SelectionID{"smith-tools"},
 	}}))
-	s.Require().NoError(dwarf.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.FolkHero, Choices: BackgroundChoices{
+	s.Require().NoError(smith.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.FolkHero, Choices: BackgroundChoices{
 		Equipment: []EquipmentChoiceSelection{{
 			ChoiceID: choices.FolkHeroArtisanTools, OptionID: choices.FolkHeroToolsChoice, CategorySelections: []shared.EquipmentID{"smith-tools"},
 		}},
 	}}))
-	s.False(dwarf.IsBackgroundComplete())
-	s.False(dwarf.Progress().Has(ProgressBackground))
-	s.True(dwarf.IsRaceComplete())
-	s.True(dwarf.IsClassComplete())
-	s.EqualError(dwarf.ValidateChoices(), "Smith's Tools is chosen twice (Dwarf and Folk Hero); choose another")
+	s.True(smith.IsBackgroundComplete())
+	s.True(smith.IsRaceComplete())
+	s.True(smith.IsClassComplete())
+	s.NoError(smith.ValidateChoices())
 }
 
 // A domain's language pick of one the race speaks is refused by the one

@@ -152,8 +152,8 @@ func (s *RowsSuite) TestARowNamesItsCopy() {
 // What names no held status, and a keeper's record, have no rows; nor has
 // no input.
 func (s *RowsSuite) TestWhatIsNotUnderTheCreatureHasNoRows() {
-	s.Nil(status.Rows(nil))
-	s.Empty(status.Rows(&status.RowsInput{Who: "rogue", Answers: []status.Answer{{Status: "blessed", State: effects.Applies, Do: []status.Do{status.Bonus{Dice: "1d4"}}}},
+	s.Nil(status.RulebookGame().Rows(nil))
+	s.Empty(status.RulebookGame().Rows(&status.RowsInput{Who: "rogue", Answers: []status.Answer{{Status: "blessed", State: effects.Applies, Do: []status.Do{status.Bonus{Dice: "1d4"}}}},
 		Gone: []effects.Gone{{Status: "blessed"}}}))
 }
 
@@ -199,7 +199,7 @@ func (s *RowsSuite) TestANotBearingRowFillsItsNumbers() {
 		{Name: "insight", On: []effects.Subject{status.Save}, Do: []status.Do{status.Bonus{AmountFrom: "wis_mod"}}},
 	}}}
 	in := &status.RowsInput{Who: "monk", Held: wise, Asked: []effects.Subject{status.Attack}, Numbers: map[string]int{"wis_mod": 3}}
-	s.Equal([]string{"monk:wise#0:insight not bearing: +3 to its saving throws"}, rowStates(status.Rows(in)))
+	s.Equal([]string{"monk:wise#0:insight not bearing: +3 to its saving throws"}, rowStates(status.RulebookGame().Rows(in)))
 }
 
 // A number neither the giving nor the holder has is left unsaid, never

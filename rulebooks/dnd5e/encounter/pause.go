@@ -993,10 +993,11 @@ func (e *Encounter) finishTurnFromPause(
 		return false, nil
 	}
 
-	endSeq, endWrapped, eerr := e.endDrivenTurn(bubble, core.EntityID(p.member))
+	endSeq, endWrapped, looked, eerr := e.endDrivenTurn(bubble, core.EntityID(p.member))
 	if eerr != nil {
 		return false, fmt.Errorf("resume turn %q: %w", p.member, eerr)
 	}
+	*deltas = mergeIntelDeltas(*deltas, looked)
 	*seq, *wrapped = endSeq, endWrapped
 	return false, nil
 }

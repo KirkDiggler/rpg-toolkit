@@ -12,6 +12,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
+
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
@@ -45,47 +47,10 @@ func (s *OfferGivesSuite) SetupTest() {
 	s.answered = map[classes.Subclass][]string{}
 }
 
-// givenByCode is what a subclass gives that its rows do not say: the parts
-// the creation path gives in code (bornHolding's cleric switch and the
-// draft's domain features). The offer cannot derive them, so this list is
-// what the sweep allows beyond the offer, and it may only shrink: the next
-// step moves each into its subclass's row (rpg-project#2083), an entry
-// left here after its part moved fails the sweep, and one added fails
-// TestGivenByCodeOnlyShrinks.
-//
-// Not on it: the domains' heavy armour and martial weapons, given by a
-// switch in draft.go's compileProficiencies. The offer says them from the
-// modifications, and the sweep holds the sheet to it, so the offer is true;
-// the switch is a second hand that gives the same thing (rpg-project#2083).
-var givenByCode = map[classes.Subclass][]string{
-	classes.LightDomain:    {"status warding_flare", "feature " + refs.Features.WardingFlare().String()},
-	classes.TempestDomain:  {"status wrath_of_the_storm", "feature " + refs.Features.WrathOfTheStorm().String()},
-	classes.TrickeryDomain: {"feature " + refs.Features.BlessingOfTheTrickster().String()},
-}
-
-// givenByCodeCeiling is every part givenByCode may name: the list may lose
-// any of them and gain none.
-var givenByCodeCeiling = []string{
-	"status warding_flare", "feature " + refs.Features.WardingFlare().String(),
-	"status wrath_of_the_storm", "feature " + refs.Features.WrathOfTheStorm().String(),
-	"feature " + refs.Features.BlessingOfTheTrickster().String(),
-}
-
-// The list of code-given parts only shrinks: an entry not on the ceiling
-// fails, so a new subclass cannot be given in code and pass the sweep by a
-// line added here.
-func (s *OfferGivesSuite) TestGivenByCodeOnlyShrinks() {
-	for sub, parts := range givenByCode {
-		for _, part := range parts {
-			s.Contains(givenByCodeCeiling, part, "%s gives %q in code: move it into its row, never onto this list", sub, part)
-		}
-	}
-}
-
 // Every subclass every class offers, taken: the statuses, features and
 // armour, weapon and tool proficiencies the level puts on the sheet are
-// exactly the offer's parts of those kinds, plus what givenByCode names;
-// each spell the offer names is held.
+// exactly the offer's parts of those kinds, nothing given beside them in
+// code (rpg-project#2083); each spell the offer names is held.
 func (s *OfferGivesSuite) TestEveryOfferSaysWhatTheLevelGives() {
 	swept := 0
 	for class, data := range classes.ClassData {
@@ -97,7 +62,7 @@ func (s *OfferGivesSuite) TestEveryOfferSaysWhatTheLevelGives() {
 			swept++
 			before, after := s.takeAsSubclass(class, sub, data.SubclassLevel)
 			got := gainedParts(before, after, data.SubclassLevel)
-			want := append(offeredParts(req.Gives[sub]), givenByCode[sub]...)
+			want := offeredParts(req.Gives[sub])
 			sort.Strings(want)
 			s.Equal(want, got, "%s %d %s: what the offer says is what the level gives", class, data.SubclassLevel, sub)
 			for _, g := range req.Gives[sub] {
@@ -110,6 +75,54 @@ func (s *OfferGivesSuite) TestEveryOfferSaysWhatTheLevelGives() {
 		}
 	}
 	s.Equal(12, swept, "every offered subclass is swept")
+}
+
+// A status given in code and recorded from a feature the sheet holds is
+// still seen: only a status a ROW gives with From naming a feature the
+// level's rows list is that feature's and not said again (choices.Gives).
+// Review 6576512691's mutant: a Light cleric born holding dodging recorded
+// from Warding Flare, a Tempest cleric from Wrath of the Storm.
+func (s *OfferGivesSuite) TestAStatusGivenInCodeFromAHeldFeatureIsSeen() {
+	for sub, feature := range map[classes.Subclass]*core.Ref{
+		classes.LightDomain:   refs.Features.WardingFlare(),
+		classes.TempestDomain: refs.Features.WrathOfTheStorm(),
+	} {
+		char := s.levelOne(classes.Cleric, sub)
+		data, err := char.ToData()
+		s.Require().NoError(err)
+		data.Statuses = append(data.Statuses, status.Data{
+			ID:   refs.Statuses.Dodging().ID,
+			With: map[string]any{status.FromHole: status.OriginOfRef(feature).String()},
+		})
+		given, err := LoadFromData(s.ctx, data, events.NewEventBus())
+		s.Require().NoError(err)
+		s.Contains(gainedParts(nil, given, 1), "status "+refs.Statuses.Dodging().ID,
+			"%s: dodging given in code from %s is a part the offer must say", sub, feature)
+	}
+}
+
+// At level 1 a status given in code is seen whatever it records: from the
+// class, from nothing, or from the race. Only a class row's own status
+// (the pair of its id and the class), a race's senses (and the race) and
+// the free reactions (recording nothing) are not the subclass's
+// (review 6577378076's disguises).
+func (s *OfferGivesSuite) TestAStatusGivenInCodeAtLevelOneIsSeenWhateverItRecords() {
+	dodging := refs.Statuses.Dodging().ID
+	for name, with := range map[string]map[string]any{
+		"from the class": {status.FromHole: status.OriginOfRef(classRef(classes.Cleric)).String()},
+		"from nothing":   nil,
+		"from the race": {status.FromHole: status.OriginOfRef(
+			&core.Ref{Module: refs.Module, Type: refs.TypeRaces, ID: core.ID(races.Human)}).String()},
+	} {
+		char := s.levelOne(classes.Cleric, classes.LightDomain)
+		data, err := char.ToData()
+		s.Require().NoError(err)
+		data.Statuses = append(data.Statuses, status.Data{ID: dodging, With: with})
+		given, err := LoadFromData(s.ctx, data, events.NewEventBus())
+		s.Require().NoError(err)
+		s.Contains(gainedParts(nil, given, 1), "status "+dodging,
+			"dodging given in code %s is a part the Light domain's offer must say", name)
+	}
 }
 
 // siblingBase is, for a class whose subclass is chosen at 1, the skills,
@@ -205,8 +218,9 @@ func (s *OfferGivesSuite) TestTheSheetSaysWhatTheOfferSaid() {
 	s.Nil(s.levelOne(classes.Fighter, "").SubclassGives(), "a sheet with no subclass says nothing")
 }
 
-// A War cleric at 3 says what each level gave, once: the domain's armour,
-// weapons and first spells at 1, and its spells for 3 when 3 was taken.
+// A War cleric at 3 says what each level gave, once: the domain's armour
+// and weapons (its row) and first spells at 1, and its spells for 3 when 3
+// was taken.
 func (s *OfferGivesSuite) TestTheSheetSaysEachLevelsPartsOnce() {
 	char := s.levelOne(classes.Cleric, classes.WarDomain)
 	char.experience = ExperienceThresholdForLevel(3)
@@ -222,9 +236,28 @@ func (s *OfferGivesSuite) TestTheSheetSaysEachLevelsPartsOnce() {
 		refs = append(refs, g.Ref)
 	}
 	s.Equal([]string{
-		"divine-favor", "shield-of-faith", "heavy", "martial",
+		"war_priest", "heavy", "martial", "divine-favor", "shield-of-faith",
 		"magic-weapon", "spiritual-weapon",
 	}, refs)
+}
+
+// A Draconic sorcerer taken to 2 is refused 3 in Advance's own words: the
+// level asks a 2nd-level spell and this build has none (rpg-project#2077).
+// The level is not taken.
+func (s *OfferGivesSuite) TestASorcererAtThreeIsRefusedForItsSecondLevelSpell() {
+	char := s.levelOne(classes.Sorcerer, classes.DraconicBloodline)
+	char.experience = ExperienceThresholdForLevel(3)
+	answers, ok := firstAnswers(char, char.NextLevelRequirements())
+	s.Require().True(ok, "level 2 is answered")
+	_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Sorcerer, HitPointMethod: HitPointMethodAverage, Choices: answers})
+	s.Require().NoError(err)
+
+	_, ok = firstAnswers(char, char.NextLevelRequirements())
+	s.False(ok, "no answer to 3 can be given")
+	out, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Sorcerer, HitPointMethod: HitPointMethodAverage})
+	s.Nil(out)
+	s.EqualError(err, "sorcerer level 3 requires choosing from the 2nd-level spells sorcerer knows, and this build has none")
+	s.Equal(2, char.GetLevel())
 }
 
 // takeAsSubclass is class made new and taken to level as sub: the sheet
@@ -370,7 +403,39 @@ func gainedParts(before, after *Character, level int) []string {
 		add("feature ", featureRefs(after), classFeatureRefs(after.classID))
 		add("proficiency ", proficiencyIDs(after), classProficiencyIDs(after))
 	}
+	owned := rowOwnedStatuses(after, level)
+	out = slices.DeleteFunc(out, func(part string) bool { return owned[part] })
 	sort.Strings(out)
+	return out
+}
+
+// rowOwnedStatuses are the statuses c holds that the level's rows (the
+// class's and its subclass's, gained at level) give with a From naming a
+// feature those rows list, recorded from it: that feature's, said by it and
+// not again, as [choices.Gives] reads it. A status given in code, even one
+// recording a feature c holds, is not among them.
+func rowOwnedStatuses(c *Character, level int) map[string]bool {
+	grants := append(classes.GetGrantsGainedAtLevel(c.classID, level), classes.GetSubclassGrantsGainedAtLevel(c.subclassID, level)...)
+	listed := map[string]bool{}
+	for _, grant := range grants {
+		for _, f := range grant.Features {
+			listed[f.Ref] = true
+		}
+	}
+	owned := map[string]bool{}
+	for _, grant := range grants {
+		for _, st := range grant.Statuses {
+			if st.From != nil && listed[st.From.String()] {
+				owned[st.ID+" "+status.OriginOfRef(st.From).String()] = true
+			}
+		}
+	}
+	out := map[string]bool{}
+	for _, held := range c.Statuses() {
+		if from, _ := held.With[status.FromHole].(string); owned[held.ID+" "+from] {
+			out["status "+held.ID] = true
+		}
+	}
 	return out
 }
 
@@ -407,24 +472,38 @@ func statusIDs(c *Character) []string {
 	return out
 }
 
-// subclassStatusIDs are the statuses c holds that no class row, race or
-// free reaction gave: recorded from its subclass, or from a feature.
+// subclassStatusIDs are the statuses c holds that nothing but its subclass
+// gave at level 1. A held status is excused only by the pair of its id and
+// what it records: a class level-1 row's status recording the class (or
+// the feature the row names), a sense the race's traits list recording the
+// race ([raceSenses]), or a free reaction recording nothing
+// ([status.FreeReactions]). A status recording the class, the race or
+// nothing that is none of those is the subclass's, said or not.
 func subclassStatusIDs(c *Character) []string {
-	class := status.OriginOfRef(classRef(c.classID)).String()
+	excused := map[string]bool{}
+	pair := func(id string, with map[string]any) string {
+		from, _ := with[status.FromHole].(string)
+		return id + " " + from
+	}
+	for _, grant := range classes.GetGrantsForLevel(c.classID, 1) {
+		for _, giving := range grant.Statuses {
+			given := givenFrom(giving, classRef(c.classID))
+			excused[pair(given.ID, given.With)] = true
+		}
+	}
+	for _, sense := range raceSenses(c.raceID, c.subraceID) {
+		excused[pair(sense.ID, sense.With)] = true
+	}
+	for _, free := range status.FreeReactions() {
+		excused[pair(free.ID, nil)] = true
+	}
 	var out []string
 	for _, held := range c.Statuses() {
-		from, _ := held.With[status.FromHole].(string)
-		if from == "" || from == class || isRaceOrigin(from) {
-			continue
+		if !excused[pair(held.ID, held.With)] {
+			out = append(out, held.ID)
 		}
-		out = append(out, held.ID)
 	}
 	return out
-}
-
-// isRaceOrigin reports whether from records a race.
-func isRaceOrigin(from string) bool {
-	return len(from) > len("ref:dnd5e:races:") && from[:len("ref:dnd5e:races:")] == "ref:dnd5e:races:"
 }
 
 // featureRefs are the features c holds, by ref.

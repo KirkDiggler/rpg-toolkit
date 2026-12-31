@@ -5,10 +5,11 @@ package castletest
 
 // castle_king_pursuit_test.go is PURSUIT AT THE GATE (rpg-project#668,
 // ideas/smarter-monsters): a gate guard who loses sight of the hero walks to
-// where he last saw him, searches six cells on the way the hero was heading,
-// gives up, and walks back to his loop. A guard who never saw the hero
-// never hunts him: posted since rpg-project#836, he goes back to hold the
-// gate.
+// where he last saw him, searches six cells on the way the hero was heading
+// and gives up — and with the hunt given up the fight is over, and he goes
+// back to his post on the world clock (rpg-project#2066). A guard who never
+// saw the hero never hunts him: posted since rpg-project#836, he goes back to
+// hold the gate.
 //
 // THE FIXTURE IS CHOSEN TO PROVE THE MECHANIC. gate-2 and the captain are
 // down, so gate-1 is the only one hunting; the hero runs at sixty feet and the
@@ -103,12 +104,17 @@ func (s *kingScene) runLeg(cells []spatial.Position) {
 // TestMadKingGateGuardPursuesTheRememberedHero is #668's checklist on the
 // castle: drawn round the corner, the guard comes to the corner — not to the
 // hero's cell and not to his post — walks about six cells on with the hero
-// still hidden, and returns to his loop; a guard that never saw the hero stays
-// on his loop.
+// still hidden, and gives up; the fight ends and he holds the crossing; a
+// guard that never saw the hero holds it too.
 func TestMadKingGateGuardPursuesTheRememberedHero(t *testing.T) {
 	t.Parallel()
 
-	t.Run("to the corner, six on, and back to the loop", func(t *testing.T) {
+	// MOVED BY RULING (rpg-project#2066, Kirk: "author would choose how long
+	// until the machine gives up but yeah combat is over when they go back to
+	// their patrol"): the last part was "and back to the loop", his loop walked
+	// on fight turns. The give-up now ends the fight a round on, and on the
+	// world clock his `post` table sends him to the crossing (#836 R4 A).
+	t.Run("to the corner, six on, and the fight ends at the crossing", func(t *testing.T) {
 		t.Parallel()
 		s := openThePursuit(t, pursuitStart)
 		require.True(t, s.seesLive(kingGate1, hero), "precondition: gate-1 sees the hero at the start")
@@ -153,18 +159,24 @@ func TestMadKingGateGuardPursuesTheRememberedHero(t *testing.T) {
 		require.True(t, held, "he still knows the hero exists")
 		require.Equal(t, encounter.LocationUnknown, seen.State, "and no longer where")
 
-		// Then his loop: he walks back and stands his posts.
-		visited := map[spatial.Position]bool{}
-		for round := 0; round < 8 && len(visited) < len(posts); round++ {
-			s.endTurn()
-			require.False(t, s.seesLive(kingGate1, hero), "the hero stays hidden")
-			for _, post := range posts {
-				if s.at(kingGate1) == post {
-					visited[post] = true
-				}
-			}
+		// The hunt is given up, so the round after it the fight is over —
+		// nobody in it hunts: the hero's own memory of him is not the hunt —
+		// and he goes back to hold the crossing, the hero waiting in hiding.
+		s.endTurn()
+		require.Equal(t, encounter.ClockWorld, clockKind(t, s.enc, hero), "the hunt given up, the fight is over")
+		require.Equal(t, encounter.ClockWorld, clockKind(t, s.enc, kingGate1))
+		for round := 0; round < 8 && s.at(kingGate1) != beneathTheGate; round++ {
+			_, err := s.enc.Wait(&encounter.WaitInput{Member: hero})
+			require.NoError(t, err)
+			s.reload()
+			require.Equal(t, encounter.ClockWorld, clockKind(t, s.enc, hero), "round %d: she stays hidden, no fight", round)
 		}
-		require.Len(t, visited, len(posts), "back on his loop, he stands both his posts")
+		require.Equal(t, beneathTheGate, s.at(kingGate1), "he holds the crossing")
+		for range 3 {
+			_, err := s.enc.Wait(&encounter.WaitInput{Member: hero})
+			require.NoError(t, err)
+			require.Equal(t, beneathTheGate, s.at(kingGate1), "and stays on it")
+		}
 	})
 
 	t.Run("the way he went, not the way he faced", func(t *testing.T) {

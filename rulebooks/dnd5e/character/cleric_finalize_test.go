@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
@@ -45,7 +46,7 @@ func (s *ClericFinalizeSuite) classInput() *SetClassInput {
 			},
 			Equipment: []EquipmentChoiceSelection{
 				{ChoiceID: choices.ClericWeapons, OptionID: choices.ClericWeaponMace},
-				{ChoiceID: choices.ClericArmor, OptionID: choices.ClericArmorChainMail},
+				{ChoiceID: choices.ClericArmor, OptionID: choices.ClericArmorScale},
 				{ChoiceID: choices.ClericSecondaryWeapon, OptionID: choices.ClericSecondaryShortbow},
 				{ChoiceID: choices.ClericPack, OptionID: choices.ClericPackExplorer},
 				{ChoiceID: choices.ClericHolySymbol, OptionID: choices.ClericHolyAmulet},
@@ -141,7 +142,7 @@ func (s *ClericFinalizeSuite) TestCreationAndPersistence() {
 		carried[item.ID] += item.Quantity
 	}
 	s.Equal(1, carried[string(armor.Shield)], "fixed class grant")
-	s.Equal(1, carried[string(armor.ChainMail)])
+	s.Equal(1, carried[string(armor.ScaleMail)])
 	s.Equal(1, carried[string(weapons.Mace)])
 	s.Equal(1, carried[string(weapons.LightCrossbow)])
 	s.Equal(1, carried["bolts-20"], "one bundle of twenty bolts")
@@ -498,9 +499,9 @@ func (s *ClericFinalizeSuite) TestInvalidChoicesCannotFinalize() {
 	}
 }
 
-func (s *ClericFinalizeSuite) TestEquipmentAlternativesAndLegacyLifeChoice() {
+func (s *ClericFinalizeSuite) TestEquipmentAlternativesAndChainMail() {
 	input := s.classInput()
-	input.Choices.Equipment[1].OptionID = "cleric-armor-life"
+	input.Choices.Equipment[1].OptionID = choices.ClericArmorChainMail
 	input.Choices.Equipment[2].OptionID = choices.ClericSecondarySimple
 	input.Choices.Equipment[2].CategorySelections = []shared.EquipmentID{weapons.Dagger}
 	input.Choices.Equipment[3].OptionID = choices.ClericPackPriest
@@ -920,4 +921,45 @@ func (s *ClericFinalizeSuite) TestNatureRejectsMissingForeignAndDuplicateBonusPi
 			s.Error(err)
 		})
 	}
+}
+
+// The Tempest Domain's row is on the sheet, pinned here rather than only
+// by the regenerable creation golden (rpg-project#2083): heavy armour,
+// martial weapons, Wrath of the Storm, and its status recording that
+// feature as its origin.
+func (s *ClericFinalizeSuite) TestTheTempestDomainsRowIsOnTheSheet() {
+	input := s.classInput()
+	input.SubclassID = classes.TempestDomain
+	c, err := s.draft(input).ToCharacter(context.Background(), "tempest-cleric", events.NewEventBus())
+	s.Require().NoError(err)
+	data := mustToData(s.T(), c)
+	s.Contains(data.ArmorProficiencies, proficiencies.ArmorHeavy)
+	s.Contains(data.WeaponProficiencies, proficiencies.WeaponMartial)
+	s.domainReactionHeld(c, refs.Features.WrathOfTheStorm())
+}
+
+// The Light Domain's feature is on the sheet, and its status records it.
+func (s *ClericFinalizeSuite) TestTheLightDomainsFeatureIsOnTheSheet() {
+	input := s.classInput()
+	input.SubclassID = classes.LightDomain
+	input.Choices.Equipment[1].OptionID = choices.ClericArmorScale
+	input.Choices.Cantrips = []spells.Spell{spells.Guidance, spells.SacredFlame, spells.Resistance}
+	c, err := s.draft(input).ToCharacter(context.Background(), "light-cleric", events.NewEventBus())
+	s.Require().NoError(err)
+	data := mustToData(s.T(), c)
+	s.NotContains(data.ArmorProficiencies, proficiencies.ArmorHeavy, "Light gives no heavy armour")
+	s.NotContains(data.WeaponProficiencies, proficiencies.WeaponMartial, "nor martial weapons")
+	s.domainReactionHeld(c, refs.Features.WardingFlare())
+}
+
+// domainReactionHeld is feature held by c, and its status held recording
+// the feature as where it came from.
+func (s *ClericFinalizeSuite) domainReactionHeld(c *Character, feature *core.Ref) {
+	s.Contains(featureRefs(c), feature.String())
+	from := status.OriginOfRef(feature).String()
+	held := slices.ContainsFunc(c.Statuses(), func(st status.Data) bool {
+		recorded, _ := st.With[status.FromHole].(string)
+		return st.ID == feature.ID && recorded == from
+	})
+	s.True(held, "%s is held from %s", feature.ID, from)
 }

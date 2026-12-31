@@ -42,6 +42,11 @@ type template struct {
 	// and writing values over them in place reads the same as filling the
 	// text read as a tree; nil otherwise.
 	cuts []cut
+	// quiet is whether text declares [ToldNever], and asks every id its
+	// whens ask the target holds ([declarations]). Never written after
+	// templateOf.
+	quiet bool
+	asks  []string
 }
 
 // cut is one hole in a template's text: the bytes from start to end are
@@ -54,6 +59,7 @@ type cut struct {
 // templateOf reads text once for every giving of it.
 func templateOf(name string, text json.RawMessage) *template {
 	t := &template{name: name, text: text}
+	t.quiet, t.asks = declarations(text)
 	t.keys, t.keysErr = withKeys(text)
 	var tree any
 	if err := json.Unmarshal(text, &tree); err != nil {

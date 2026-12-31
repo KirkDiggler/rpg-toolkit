@@ -58,13 +58,11 @@ import (
 //     harms another creature without a rule for what "harms" means.
 
 // The named numbers the maker writes, beside the per-ability "<ability>_mod"
-// and per-class "<class>_level" numbers ([statusHolderNumbers]).
+// sheet numbers ([statusHolderNumbers]).
 const (
 	// statusNumberAbilityMod is the attack's own ability modifier as
 	// assembled.
 	statusNumberAbilityMod = "ability_mod"
-	// statusNumberLevel is a character's total level.
-	statusNumberLevel = "level"
 	// statusNumberDamage is [status.NumberDamage]: the blow's primary
 	// component on damage, one component on damaged, the blow's total on
 	// hurt and dropped_to_zero.
@@ -88,11 +86,14 @@ const (
 // Frame is [strikeMachine.attackRollFrame] or [strikeMachine.executionFrame]:
 // its Actor is the attacker and its Target, which must be known, the target.
 // Attack is the profile [attackActionFacts] read for Frame.Action. Cast holds
-// the participants' sheets.
+// the participants' sheets. Spends is what the attack spends, as the fact
+// spends says it ([strikeSpends]); "" when it is not known, and the fact is
+// left out.
 type statusAttackInput struct {
 	Frame  contributions.Frame
 	Attack *combatActions.AttackProfile
 	Cast   *Participants
+	Spends generic.Value
 }
 
 // statusAttackEvent is the attack as its attacker hears it: [status.Attack],
@@ -135,6 +136,7 @@ func statusAttackerSide(in *statusAttackInput, subject generic.Subject) (generic
 	}
 	attacker, target := in.Frame.Actor, in.target()
 	facts := statusAttackFacts(in.Frame, in.Attack, in.Cast)
+	setSpends(facts, in.Spends)
 	setYesNo(facts, status.FacetSeen, in.Frame.Pair(attacker, target).Sees)
 	setYesNo(facts, status.FacetHolderSeen, in.Frame.Pair(target, attacker).Sees)
 	statusOtherHand(facts, in.Frame, in.Cast)
@@ -235,6 +237,7 @@ func statusHitEvent(in *statusAttackInput, critical bool) (generic.Event, error)
 func statusTargetSide(in *statusAttackInput, subject generic.Subject) generic.Event {
 	attacker, target := in.Frame.Actor, in.target()
 	facts := statusAttackFacts(in.Frame, in.Attack, in.Cast)
+	setSpends(facts, in.Spends)
 	setYesNo(facts, status.FacetSeen, in.Frame.Pair(target, attacker).Sees)
 	setYesNo(facts, status.FacetHolderSeen, in.Frame.Pair(attacker, target).Sees)
 	statusArmored(facts, in.Cast, target)
@@ -266,6 +269,7 @@ func statusOtherAttackedEvent(in *statusAttackInput, holder string) (generic.Eve
 		return generic.Event{}, fmt.Errorf("%w: other_attacked is heard by a third creature, not %q", ErrNilInput, holder)
 	}
 	facts := statusAttackFacts(in.Frame, in.Attack, in.Cast)
+	setSpends(facts, in.Spends)
 	if stance, known := in.Frame.Pair(holder, target).Stance.Get(); known {
 		facts[status.FacetTargetAlly] = pick(stance == contributions.StanceAllied, status.Yes, status.No)
 	}
@@ -320,6 +324,9 @@ type statusDamageInput struct {
 	Attack *combatActions.AttackProfile
 	Mode   generic.Value
 	Cast   *Participants
+	// Spends is what the attack that dealt the blow spends, as
+	// [statusAttackInput.Spends].
+	Spends generic.Value
 }
 
 // statusDamageEvent is the blow as its dealer hears it: one [status.Damage]
@@ -473,15 +480,19 @@ func statusRadiant(dealt *dnd5eEvents.DamageChainEvent) generic.Value {
 // Dealt, by from the frame's roll kind), mode when the input names one, and
 // critical from Dealt.IsCritical — "no" too for damage no attack roll dealt.
 //
+// Spends is the input's ([setSpends]).
+//
 // Damage no attack dealt (Attack nil: a fireball, a failed save's damage) is
-// known to have no weapon: weapon, unarmed, off_hand and monk_weapon are
-// "no", and the weapon's other facts (weapon_kind, finesse, hands,
+// known to have no weapon and to spend no banked capacity: weapon, unarmed,
+// off_hand and monk_weapon are "no", spends is [status.NoCapacity], and the weapon's other facts (weapon_kind, finesse, hands,
 // weapon_slot, weapon_item) are left out — there is none to read them from.
 // Without this a status that adds to weapon damage would answer Depends on
 // every spell its holder casts.
 func statusBlowFacts(in *statusDamageInput) generic.Facts {
 	facts := statusAttackFacts(in.Dealt.Frame, in.Attack, in.Cast)
+	setSpends(facts, in.Spends)
 	if in.Attack == nil {
+		facts[status.FacetSpends] = status.NoCapacity
 		for _, facet := range []generic.Facet{status.FacetWeaponKind, status.FacetFinesse, status.FacetHands,
 			status.FacetSlot, status.FacetItem} {
 			delete(facts, facet)
@@ -658,6 +669,16 @@ func (in *statusDamageInput) check() error {
 		return nil
 	default:
 		return fmt.Errorf("%w: %q is not an attack mode", ErrBadAction, in.Mode)
+	}
+}
+
+// setSpends sets spends, what the attack spends ([status.FacetSpends]),
+// when it is known: "" leaves it out, so a status that asks it of an
+// attack whose price named none is refused rather than told something
+// false.
+func setSpends(facts generic.Facts, spends generic.Value) {
+	if spends != "" {
+		facts[status.FacetSpends] = spends
 	}
 }
 
@@ -941,39 +962,30 @@ func statusArmored(facts generic.Facts, cast *Participants, holder string) {
 	facts[status.FacetArmored] = pick(worn != nil && worn.Category != armor.CategoryShield, status.Yes, status.No)
 }
 
-// statusHolderNumbers are holder's own numbers a status may read by name:
-// "<ability>_mod" for each of the six abilities ("con_mod"), from its sheet's
-// own modifier; for a character, "<class>_level" for each class it has levels
-// in ("barbarian_level") and "level", its total level. A monster has no class
-// levels and no level, and those numbers are left out: a status that reads
-// one fails to fill rather than reading zero. A holder with no sheet in the
-// cast has no numbers. A character whose class casts also has "save_dc",
-// its spell save DC now ([character.Character.SpellSaveDC]): Wrath of the
-// Storm reads it, so a real cleric needs nothing given. The map is the
-// caller's.
+// statusHolderNumbers are holder's own numbers a status may read by name,
+// as its own sheet says them ([status.SheetFacts].Numbers, the list
+// [status.Holdable] and [status.ReadSheet] read too: one list): its six
+// "<ability>_mod", "proficiency", and for a character "<class>_level" for
+// each class it has levels in and "level". A monster has no levels, and a
+// status that reads one fails to fill rather than reading zero. A holder
+// with no sheet in the cast has no numbers. A character whose class casts
+// also has "save_dc", its spell save DC now
+// ([character.Character.SpellSaveDC]), which no sheet question reads:
+// Wrath of the Storm, a reaction, reads it, so a real cleric needs nothing
+// given. The map is the caller's.
 func statusHolderNumbers(cast *Participants, holder string) map[string]int {
-	numbers := map[string]int{}
-	var sheet interface {
-		GetAbilityModifier(ability abilities.Ability) int
+	facts, creature := sheetFactsOf(cast, holder)
+	if !creature {
+		return map[string]int{}
 	}
-	var levels contributions.ClassLevels
+	numbers := maps.Clone(facts.Numbers)
+	if numbers == nil {
+		numbers = map[string]int{}
+	}
 	if c, ok := cast.Character(holder); ok {
-		sheet, levels = c, c.ClassLevels()
-		numbers[statusNumberLevel] = c.GetLevel()
 		if dc := c.SpellSaveDC(); dc > 0 {
 			numbers[statusNumberSaveDC] = dc
 		}
-	} else if m, ok := cast.Monster(holder); ok {
-		sheet = m
-	} else {
-		return numbers
-	}
-	for _, ability := range abilities.AllAbilities() {
-		numbers[string(ability)+"_mod"] = sheet.GetAbilityModifier(ability)
-	}
-	held, _ := levels.Get()
-	for _, level := range held {
-		numbers[string(level.Class)+"_level"] = level.Levels
 	}
 	return numbers
 }
@@ -1029,16 +1041,6 @@ func statusShield(facts generic.Facts, cast *Participants, holder string) {
 	} else if m, ok := cast.Monster(holder); ok {
 		facts[status.FacetShield] = pick(m.HasShieldEquipped(), status.Yes, status.No)
 	}
-}
-
-// statusArmorClassEvent is the question of holder's armor class:
-// [status.ArmorClass], asked, never heard. Facts: armored ([statusArmored],
-// left out for a monster) and shield ([statusShield]). Numbers: holder's own.
-func statusArmorClassEvent(cast *Participants, holder string) generic.Event {
-	facts := generic.Facts{}
-	statusArmored(facts, cast, holder)
-	statusShield(facts, cast, holder)
-	return generic.Event{Subject: status.ArmorClass, Facts: facts, Numbers: statusHolderNumbers(cast, holder)}
 }
 
 // statusTurnEvent is a turn crossing as holder hears it. subject is

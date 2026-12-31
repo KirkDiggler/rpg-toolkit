@@ -49,6 +49,18 @@ func (s *courierScenes) worldGameOf(site string, world map[string]string) *statu
 	return game
 }
 
+// blockName is a world entry's name: the title a held copy of it was saved
+// under (status.Data.Title), which a changed inert copy keeps.
+func blockName(block string) string {
+	var named struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal([]byte(block), &named); err != nil {
+		panic(err)
+	}
+	return named.Name
+}
+
 // inertCase is one way a held world status id loads: its list, and what
 // it was saved with.
 type inertCase struct {
@@ -64,7 +76,7 @@ func inertCases(id, block string) map[status.InertReason]inertCase {
 	return map[status.InertReason]inertCase{
 		status.InertGone:    {world: map[string]string{}, saved: status.Data{ID: id}},
 		status.InertBroken:  {world: map[string]string{id: brokenBlock}, saved: status.Data{ID: id}},
-		status.InertChanged: {world: map[string]string{id: block}, saved: status.Data{ID: id, Have: staleCount}},
+		status.InertChanged: {world: map[string]string{id: block}, saved: status.Data{ID: id, Have: staleCount, Title: blockName(block)}},
 		status.InertClash:   {world: map[string]string{"blessed": block}, saved: status.Data{ID: "blessed", Have: staleCount}},
 	}
 }
@@ -168,7 +180,7 @@ func (s *GiveStatusStatusesTestSuite) TestAGivingBesideAChangedInertCopy() {
 	s.Require().NoError(json.Unmarshal([]byte(castStatusSite), &site))
 	written, err := json.Marshal(site)
 	s.Require().NoError(err)
-	inert := status.Data{ID: worldToughened, Have: staleCount}
+	inert := status.Data{ID: worldToughened, Have: staleCount, Title: "Toughened"}
 	cast := s.party(nil)
 	cast[0] = s.scenes.member(heroID, inert)
 

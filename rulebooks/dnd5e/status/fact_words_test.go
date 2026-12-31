@@ -82,7 +82,7 @@ func (s *FactWordsSuite) TestRowsCarryTheWords() {
 		{Status: "battle-master", State: effects.DoesNotApply, Why: "dice is 0, not some", Facet: "dice", Got: "0"},
 	}
 	held := status.Held{{Name: "pack_tactics"}, {Name: "battle-master"}}
-	rows := status.Rows(&status.RowsInput{Who: "wolf-1", Held: held, Answers: answers})
+	rows := status.RulebookGame().Rows(&status.RowsInput{Who: "wolf-1", Held: held, Answers: answers})
 	s.Require().Len(rows, 2)
 	s.Equal("Depends on whether an ally of the attacker is within 5 feet of the target", rows[0].Why)
 	s.Equal("No dice left", rows[1].Why)

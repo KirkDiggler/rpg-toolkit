@@ -87,13 +87,33 @@ fields, each its own PR.
 A fight's start says who it surprised (`encounter.Boundary.Surprised`, on a
 `combat_started` at formation; a joiner never is; kept through a boundary
 pause), for the surprised / yet-to-act statuses (rpg-project#2066, encounter
-half). A blow from the drop starts the fight (rpg-project#2066, under
-rpg-project#785 R3): a landed hostile attack, hit or miss, engages its target
-whether the target saw it coming or not, after the blow, in the one formation,
-and the start says the struck target was caught; a blow that kills outright
-starts nothing; a cast does not yet. Held for a ruling: such a fight never ends
-when nobody perceives an opponent, which breaks the castle post (rpg-project#836
-R4 A).
+half). A blow at a creature in no fight starts one (rpg-project#2066, Kirk:
+"we have to ensure we can do things"): a recorded swing, hit or miss, near or
+ranged, from hiding or in plain sight, engages its target in the one formation,
+and the start says a struck target that saw nobody was caught; a blow at a
+member of a running fight brings the attacker into it; a blow that kills
+outright starts nothing; a cast does not yet.
+The rulebook has `surprised` (cannot move or act until its holder's first
+turn ends; ends at that turn end and when its holder is out of the fight) and
+`yet_to_act` (ends at its holder's first turn start and when its holder is out
+of the fight), and the attack facets `target_surprised` and
+`target_yet_to_act` (rpg-project#2066, #2069, rulebook half). The ending
+subject `left_fight` is the holder out of the fight however it came about
+(left a fight that goes on, or the fight ended); only these two end on it,
+and whether leaving ends Rage is rpg-project#2078's. Nothing gives them,
+raises `left_fight` or sets the facets yet; resolution does all three.
+A fight ends with the cause `unseen` (`encounter.DissolveByUnseen`) when its
+hunt is given up (rpg-project#2066, Kirk: "combat is over when they go back to
+their patrol"): every member has ended a turn since anyone in it last saw an
+opponent, or a driven member last held a place for one (Known or Lost), and no
+blow landed. A player's memory is read only in a fight with no driven member;
+the ending is checked at a turn's end, after one last look, and tells no next
+turn: no turn start announced, no `next` on its turn-ended beat (session
+renders the beat as `TurnPassed` with an empty `Next`), no wrap reported. A ghost seen again (`Reacquired`) forms
+a fight as first contact does ("seeing an enemy can start a fight"). A table
+that chases with no `search` row never gives up, and nothing warns its author
+yet: dungeonspec has no warning channel. Session's `DissolveCause` gains the case
+at its integration.
 An area membership that ends is told with words (rpg-project#2071, encounter
 half). Walking out of an area ("its holder walked out of it") and an area
 removed for no stated reason ("its area went away") are encounter's own
@@ -164,8 +184,26 @@ creation door by one judge in the same words ("Stealth is already yours from
 Criminal; choose another"), and each creation offer leaves out what the draft
 already has (`TestEveryCreationDoorAgreesOnADuplicateInEveryOrder`). That
 offer is what every door judges by, so a draft answered from its offers
-is accepted, which is swept exhaustively in
-`TestEveryOfferAnsweredFromItselfIsAccepted`. This
+is accepted. `TestEveryOfferAnsweredFromItselfIsAccepted` sweeps that:
+a sample by default, and every draft with `-sweep.full`, each draft
+answered with its first options, its last, and what it already holds first,
+and beside the sample the drafts each bug it found stranded (`sweepPinned`),
+every way, every run.
+The background's artisan's tools and instrument are items as well as
+proficiencies, so a tool already held stays offered: she keeps the item,
+the proficiency is held once, and the question says so ("Choose your
+artisan's tools (you already have the Smith's Tools proficiency)"); a
+replacement proficiency pick is not built (rpg-project#2077). An equipment
+option that needs a proficiency (`if_proficient`: the cleric's warhammer
+and chain mail) is offered unavailable, with why ("needs Martial Weapons
+proficiency"), asked of what the draft holds whatever gave it (a Dwarf
+Trickery cleric's warhammer is hers by Dwarven Combat Training), and a pick
+of it is refused in the same words. Two questions of one kind at one step
+each say the other's recorded pick ("Choose 3 cantrips (Guidance is your
+Nature Domain cantrip pick)"); a pick in both is still refused. The sweep
+has no known gaps. An option a
+later step already picked stays offered and is named ("Choose a musical
+instrument proficiency (Bagpipes is your Bard pick)"). This
 departs from 2014 on purpose: 2014 keeps a chosen duplicate and lets ANY skill
 replace it; this build asks for another from the same question's options, so
 the reach beyond a class's list is what a player loses. Which way a world
@@ -189,9 +227,11 @@ sheet says the choice is not available yet; bard 3 would be too, but is
 refused first for its 2nd-level spell (this build has none). An offered subclass
 says what it gives and which parts do not play, before the pick
 (`SubclassRequirement.Gives`, derived from the same rows the level gives;
-`Character.SubclassGives` reads it for the held subclass, rpg-project#2081);
-three cleric domains' code-given parts are not in it yet (rpg-project#2083),
-nor are 2014 features with no row (rpg-project#2084).
+`Character.SubclassGives` reads it for the held subclass, rpg-project#2081).
+A cleric domain's reaction, Blessing of the Trickster, heavy armour and
+martial weapons are its level-1 row's, the one source the offer, the sheet
+and the judge read (rpg-project#2083); 2014 features with no row are not in
+it yet (rpg-project#2084).
 
 **The gate says why a price cannot be paid, without paying (rpg-project#2082).**
 `combat.Shortfall` is the gate's one check: the first entry a price cannot pay,
@@ -227,9 +267,14 @@ whole turn plays at levels 2 and 3 (`TestAMonksWholeFlurryTurn`), so the flip
 is proven before it is made. The strikes are the
 capacity table's flurry strike entry: one flurry strike and no slot
 (`CostOfFlurryStrike`), the unarmed strike (`AssembleFlurryStrike`), so the
-Martial Arts die applies as to any unarmed strike. Flurry stays on the list
-until resolution's half makes the strikes through its doors; then a small
-rulebook PR takes it off.
+Martial Arts die applies as to any unarmed strike. Resolution's half: a
+strike says what it spends (`spends`), read from its definition's price
+(`SpentCapacity`), at every event of the strike, attacker's and target's,
+the blow's included; the monk's flurry-strike row is made and paid through
+the strike door. An opportunity attack spends none; a price of two banked
+capacities says nothing, and a status that asks is refused; the attack
+preview carries no definition, so `spends` depends there. Flurry stays on the
+list until a small rulebook PR takes it off.
 
 **Frenzy and `frenzied` (rpg-project#2014).** Frenzy is its own button beside
 Rage (`features/frenzy.go`), priced as Rage is, and its press is the rage and
@@ -882,6 +927,7 @@ See "Paused / on hold" below.
 - **One judge of a category pick, and the creation review's smaller findings (rpg-project#2046).** The top-level category requirement (`choices.EquipmentCategoryRequirement`, `Requirements.EquipmentCategories`) is deleted: no content produced one, and a bundle option's `CategoryChoices` says the same thing. `choices.BundlePicksRefusal` judges a bundle's picks (the count, then each category choice through `CategoryPickRefusal`) for an answer as set and a bundle as saved, so a saved bundle reads "Club is not offered" instead of its ids. Expertise in a skill the character lacks reads "Expertise needs a skill you are proficient in: Intimidation is not one", still at finalize. A half-elf's open skill pick is held to the skill catalogue (`There is no skill called ""`). An empty answer nothing asks reads as unasked. Session's next dnd5e bump drops its loop over `EquipmentCategories` (`session/next_level.go`).
 - **A saved equipment record is judged whole (rpg-project#2052).** `choices.BundleRecordRefusal` is the one judge of a bundle's record, answered or saved: the option's items exactly, in order, then its picks (through `BundlePicksRefusal`). A record short of its kit, with an item swapped, or with ids after a kit that takes no picks is refused as "Chain mail is Chain Mail, and this choice holds Chain Mail, Plate Armor, Plate Armor"; picks sent with such a kit as it is answered are refused the same way, not dropped. `compileInventory` judges each record itself and returns the refusal, so no saved record panics `ToCharacter` (the unknown option, the short record and the unknown id panics are gone; the panics left are on rules data). A tool refusal names the first pick given, as a skill refusal does. A recorded answer must be asked by its OWN source (`choices.NotAskedBySource`, replacing the cross-source `Unasked` at creation). The class asks its level-1 ids, the subclass the ids it adds, the race and subrace their ids together, and the background its own. So a class record saved under the background, or a background's under the class, is refused as "Your background does not ask you to choose equipment: Chain Mail" at both doors. `compileInventory` returns that refusal rather than dropping the record. Before this, the items vanished and a Knowledge cleric's domain skills lost their expertise. Not walked: a record whose category contradicts its requirement in other ways, and the level record (`Data.Levels`), which is not re-judged on load. `refs.Rules.Untrained` is deleted. Four loops pick a refusal's words in map order outside creation: `feature_options.go`, `status_view.go`, `load.go` and `equip_price.go`. None needs an issue, because none can be reached with two bad things in one request.
 - **The sheet says what its own worn gear imposes on a check (rpg-project#2043).** `Character.CheckImposed(checks.Check)` names the worn armour as a disadvantage source when its own `StealthDisadvantage` is set and the check is Stealth; `Monster.CheckImposed` answers nothing (a stat block's gear is inside its numbers). `Character.SkillChecks()` gives each skill its modifier, training and imposed sources, the provider answer for a skill row. Resolution joins it on the check door and the gate (`checkSheet` gains the method). Named, not built: armour worn without proficiency (it will answer on the same `checks.Check`); `skill` as a status when-word.
+- **A race's and subrace's weapon and armour training reaches the sheet (rpg-project#2088).** The Dwarf has Dwarven Combat Training: battleaxe, handaxe, light hammer and warhammer, each a grant of one weapon (`weapons.Weapon.CoveredBy`). `races.Training` reads the race's `Weapons` and the subrace's `Weapons` and `Armor`, and creation's `compileProficiencies` reads it. Before this, no race's training was read: the High and Wood Elf's swords and bows and the Mountain Dwarf's armour were data no sheet held. A proficiency two sources give is held once. `TestRaceTraitsSuite` surveys every offered race and subrace against its 2014 level-1 traits: each is played, a row not in play (with why), or not built (with why), and a not-built trait that becomes built fails until the survey says so. Each subrace's ability increases are applied with its race's (`races.AbilityIncreases`, the one reader: a Hill Dwarf's Wis +1, a High Elf's Int +1), and the Wood Elf walks 35 (`races.Speed`, the subrace row's `Speed`; a Wood Elf monk's Unarmored Movement adds to 35) (rpg-project#2089). The Dark Elf has no row, so it is not offered (`races.Offered`; "Dark Elf (Drow) is not available yet"); the survey lists it as not built. Not built, filed from the survey, each waiting on a question that does not exist: the Half-Elf's two +1s, the High Elf's cantrip, the Rock Gnome's tinker's tools, the Forest Gnome's and Tiefling's cantrips, and a Dragonborn's ancestry choice. Dwarven Toughness (+1 hit point a level) is a row hit points do not read.
 - **Creation refuses a subrace of another race and an answer with nothing chosen (rpg-project#2038).** `SetRace` and creation refuse a subrace whose `ParentRace` is not the race ("Wood Elf is not a subrace of Dragonborn"). `choices.NothingChosen` refuses an answer that selects nothing, at creation and at a level ("Your race's choice of a language has nothing chosen"), so none is written into the level record. `races.Race.Name` names the nine subraces. The class-answer refusals through `SetClass` (an unknown equipment choice or option, the wrong number of bundle picks, a subclass choice not declared or answered twice) speak player words, and a category pick is judged in one place, `choices.CategoryPickRefusal`. Known: the race data has no Dark Elf entry under the Elf.
 - **A versatile weapon with the other hand empty rolls its versatile die by default (rpg-project#2023).** The attack assembly decides the grip from the character package's one reading of the other hand (`character.otherHand`): a versatile weapon beside an empty hand (no weapon, no shield, nothing held) is wielded in two hands, so a longsword rolls 1d10; anything there keeps it in one hand at 1d8. This is the default, not the rule: the rules give the grip to the wielder, and the default costs a Dueling fighter with a versatile weapon and no shield their +2 (1d8 + 2 became 1d10). The wielder's choice is rpg-project#2041, not built. `AssembleAttackInput.TwoHanded`, a flag no caller set, is gone. The sheet's main-hand damage reads the pools the attack rolls, so the two cannot disagree. Great Weapon Fighting (hands: two) applies to a versatile weapon in two hands. Resolution's `statusOtherHand` still reads the other slot itself (on rpg-project#2041). Integration sprint, at the re-pin of this module: resolution fails 3 tests (the Shillelagh precondition; `other_hand: empty` left out under a two-handed grip; a longsword's d8 now 10) and session 20 (seven healing scenes whose setup blow is a longsword; the attack story; the conceal fight; the warhammer facts; nine react-window tests; one offer-window test). Gap: rpg-project#2036 (a monk weapon never takes the higher Martial Arts die).
 - **The last refusals that showed an id speak player words (rpg-project#2022).** An item picked inside an equipment bundle that the bundle does not offer now reads "Club is not offered" (or `There is no equipment called "x"`) through `choices.EquipmentNotOffered`, the same sentence as every other refused answer. An answer given more than once reads "Fire Bolt is chosen more than once" (`choices.chosenTwice`), for a cantrip or a spell repeated in one choice and for a bonus cantrip that repeats another choice's.
@@ -1376,6 +1422,14 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   (`Definition.SpentCapacity`, the one action-banked key of `Cost.Capacity`;
   none is none, and two is an error, never none), not a field beside it; `status.FacetSpends` is that fact's vocabulary (each
   action-banked capacity, or `none`), which resolution sets and a when reads.
+  The Attack action's first swing says it spends an attack (rpg-project#2060):
+  `asOnePayment` sums the action and the strike without netting, and the
+  gate lets a price spend what the same price banks, netting the two when it
+  pays, so the sheet ends byte for byte as before
+  (`TestTheFirstSwingLeavesTheSheetAsTheNettedPriceDid`). A price that pays a
+  spend wholly from its own grant and charges nothing else (no slot, no pool,
+  no capacity beyond its grant) is refused at `Validate`
+  (`TestAPriceThatSpendsOnlyWhatItBanksIsNotAPrice`).
   A monk with two light weapons is not offered the two-weapon attack:
   `CostOfAttack` picks Martial Arts (rpg-project#2063). A capacity with a choice inside it (Polearm Master's other
   end), and a reaction-timed one, are written down, not built. Session still

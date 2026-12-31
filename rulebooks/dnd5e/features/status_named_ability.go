@@ -87,7 +87,10 @@ type GiveStatusOutput struct {
 // status counts its own rounds, and a status that holds nothing has no time
 // to last, so `until` beside either is refused. A refusal
 // starts with the word it is about, "`give.status` ..." or "`give.until`
-// ...", so a caller puts the entry in front.
+// ...", so a caller puts the entry in front. A thing gives to whoever uses
+// it, so a status that reads a class level or what its holder wears on a
+// sheet question is refused ([status.AnyoneCanHold]): its first holder
+// without one would refuse every read of that question.
 func GiveStatus(in *GiveStatusInput) (*GiveStatusOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("giving a status requires input")
@@ -116,6 +119,9 @@ func GiveStatus(in *GiveStatusInput) (*GiveStatusOutput, error) {
 	}
 	if err != nil {
 		return nil, fmt.Errorf("`give.status` is %q, which a thing cannot give: a thing's giving fills only who gives it and its link (%v)", in.ID, err)
+	}
+	if err := status.AnyoneCanHold(given.Status); err != nil {
+		return nil, fmt.Errorf("`give.status` is %q, which not every creature can hold, and a thing gives it to whoever uses it: %w", in.ID, err)
 	}
 	if params.Until != nil && given.Status.Fleeting {
 		return nil, fmt.Errorf("`give.until` is written beside %q, which holds nothing, so it has no time to last: remove `until`", in.ID)

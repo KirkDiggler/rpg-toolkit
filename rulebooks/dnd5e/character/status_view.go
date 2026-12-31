@@ -119,7 +119,7 @@ type StatusViewOutput struct {
 // StatusView projects the character's immutable, no-magic status: level, hit
 // points, base speed, features, and resources. It reads the live sheet and
 // each feature's non-mutating Status surface — never persistence JSON — and
-// never publishes. Its statuses are read elsewhere ([status.Rows]). Every
+// never publishes. Its statuses are read elsewhere ([status.Game.Rows]). Every
 // validation failure (malformed feature status, a held resource key the
 // rulebook does not give the character, provider name mismatch, conflicting
 // duplicate resource, negative or over-maximum count) returns an error with

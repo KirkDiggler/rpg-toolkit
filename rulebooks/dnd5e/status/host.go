@@ -48,6 +48,9 @@ func FreeReactions() []Data {
 func StatusNames() map[string]string {
 	out := map[string]string{}
 	for _, st := range Rulebook() {
+		if untoldStatuses[st.Name] == ToldNever {
+			continue // No player is told of it ([Game.Quiet]).
+		}
 		out[st.Name] = cmpTitle(st)
 	}
 	return out
@@ -318,9 +321,9 @@ func readLimits(held Held, numbers map[string]int) (Limits, error) {
 
 // ReadSheet asks held the sheet's questions: [Can] for move, act, notice
 // and speak, [Appearance], [Sheet], [Initiative], [MaxHitPoints] and
-// [ArmorClass] and [Speed], each with no facts but FacetWhat on Can and
-// FacetArmored and FacetShield on ArmorClass and Speed, each left out when
-// [Unsaid]. Each answer's steps are filled from the
+// [ArmorClass] and [Speed], each with the facts [QuestionFacts] builds
+// from facts: FacetWhat alone on Can, FacetArmored and FacetShield on
+// ArmorClass and Speed, each left out when [Unsaid], and none on the rest. Each answer's steps are filled from the
 // facts' Numbers with the numbers its own status was given over them
 // ([FillFor]). It fails
 // on an answer that Depends (law 9: a sheet question has no facts to give,
@@ -347,13 +350,7 @@ func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
 	if c, by, ok := CompelledBy(answers); ok {
 		out.Compelled, out.CompelledBy = &c, by
 	}
-	acFacts := effects.Facts{}
-	for facet, said := range map[effects.Facet]Said{FacetArmored: facts.Armored, FacetShield: facts.Shield} {
-		if said != Unsaid {
-			acFacts[facet] = yesOrNo(said == SaysYes)
-		}
-	}
-	if answers, err = ask(effects.Event{Subject: ArmorClass, Facts: acFacts}); err != nil {
+	if answers, err = ask(effects.Event{Subject: ArmorClass, Facts: QuestionFacts(ArmorClass, facts)}); err != nil {
 		return SheetRead{}, err
 	}
 	var said []Do
@@ -365,7 +362,7 @@ func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
 	if out.ArmorClass, err = ArmorClassOf(facts.Sheet, said, facts.Numbers); err != nil {
 		return SheetRead{}, fmt.Errorf("status: armor class: %w", err)
 	}
-	if answers, err = ask(effects.Event{Subject: Speed, Facts: acFacts}); err != nil {
+	if answers, err = ask(effects.Event{Subject: Speed, Facts: QuestionFacts(Speed, facts)}); err != nil {
 		return SheetRead{}, err
 	}
 	var speedSaid []SpeedSaid
@@ -418,18 +415,7 @@ func sourced(held Held, subject effects.Subject, ask func(effects.Event) ([]Answ
 	return out, nil
 }
 
-// shown is held without its bookkeeping ([IsBookkeeping]): a keeper's
-// records say nothing of the creature that holds them, so no sheet
-// question, view or row reads them. held itself is returned when it holds
-// none.
-func shown(held Held) Held {
-	if !slices.ContainsFunc(held, func(st Status) bool { return IsBookkeeping(st.Name) }) {
-		return held
-	}
-	return slices.DeleteFunc(slices.Clone(held), func(st Status) bool { return IsBookkeeping(st.Name) })
-}
-
-// askSheet is held's answers to e, a keeper's records left out ([shown]), each one's steps filled from numbers
+// askSheet is held's answers to e, each one's steps filled from numbers
 // with the numbers its own status was given over them. Held.Ask says once for each effect on
 // e's subject, status by status in order, so each answer is matched to the
 // status that said it by walking held the same way; the leaf says an
@@ -437,7 +423,9 @@ func shown(held Held) Held {
 // question has no fact to give it, so such an ending fails the read as an
 // effect that depends does.
 func askSheet(held Held, e effects.Event, numbers map[string]int) ([]Answer, error) {
-	held = shown(held)
+	// A status no player is told of ([Game.Quiet]) answers nothing
+	// ([Decode] refuses an answer on it), so it says nothing here: no
+	// sheet question needs it left out.
 	answers := held.Ask(e)
 	at := 0
 	for _, st := range held {
@@ -581,11 +569,17 @@ type StatusRow struct {
 }
 
 // View is the rows a sheet shows for what held holds, one per status in
-// the order held, leaving out a keeper's records ([IsBookkeeping]), which
-// are no status the creature is under. It asks nothing and cannot fail.
-func View(held Held) []StatusRow {
+// the order held, leaving out every status no player is told of
+// ([Game.QuietHeld]): a keeper's records, which are no status the
+// creature is under, and a status that declares [ToldNever], a copy
+// whose entry is gone or broken included (it keeps its own quietness).
+// It asks nothing and cannot fail.
+func (g *Game) View(held Held) []StatusRow {
 	rows := make([]StatusRow, 0, len(held))
-	for _, st := range shown(held) {
+	for _, st := range held {
+		if g.QuietHeld(st) {
+			continue
+		}
 		title := st.Title
 		if title == "" {
 			title = st.Name
@@ -661,7 +655,7 @@ func (g *Game) ReadSheetOf(saved []Data, facts SheetFacts) (SheetRead, []StatusR
 	if err != nil {
 		return SheetRead{}, nil, err
 	}
-	return read, View(held), nil
+	return read, g.View(held), nil
 }
 
 // RulebookSheet is a sheet read out of play, where no game was handed:

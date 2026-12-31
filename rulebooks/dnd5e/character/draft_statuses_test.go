@@ -152,10 +152,31 @@ func (s *DraftStatusesSuite) TestATempestClericHoldsWrathWithoutASaveDC() {
 	s.NotContains(s.ids(char), "warding_flare")
 }
 
-func (s *DraftStatusesSuite) TestALifeClericHoldsNoDomainReaction() {
+// A Life cleric holds Disciple of Life from its row, and no domain
+// reaction; its healing spell reads the mark and heals 2 + the spell's
+// level more.
+func (s *DraftStatusesSuite) TestALifeClericHoldsDiscipleOfLifeAndNoReaction() {
 	char := s.finalize(s.cleric(classes.LifeDomain, 15))
 
-	s.Equal([]string{"opportunity_attack"}, s.ids(char))
+	s.ElementsMatch([]string{"disciple_of_life", "opportunity_attack"}, s.ids(char))
+	var names []string
+	for _, modifier := range char.CastDefinition(spells.CureWounds).Cast.Healing.Modifiers {
+		names = append(names, modifier.Source.Name)
+	}
+	s.Contains(names, "Disciple of Life")
+}
+
+// A War cleric holds War Priest from its row, a mark that says it does not
+// play yet, and no domain reaction.
+func (s *DraftStatusesSuite) TestAWarClericHoldsWarPriestAndNoReaction() {
+	char := s.finalize(s.cleric(classes.WarDomain, 15))
+
+	s.ElementsMatch([]string{"war_priest", "opportunity_attack"}, s.ids(char))
+	for _, st := range status.Rulebook() {
+		if st.Name == "war_priest" {
+			s.True(status.SaysNotInPlay(st), "its words say it does not play yet")
+		}
+	}
 }
 
 // Every status a new character holds is one the rulebook gives with what it

@@ -28,7 +28,7 @@ type FightCountSuite struct {
 func TestFightCountSuite(t *testing.T) { suite.Run(t, new(FightCountSuite)) }
 
 func (s *FightCountSuite) SetupTest() {
-	s.enc, s.rec = lapseScene(s.T())
+	s.enc, s.rec = lapseSceneInTheDark(s.T())
 }
 
 // world is the world clock's high-water.
@@ -55,10 +55,12 @@ func (s *FightCountSuite) at() uint64 {
 	return 0
 }
 
-// form starts a fight of bob and the goblin; alice stays in free roam.
+// form starts a fight of bob and the goblin, bob seeing it; alice stays in
+// free roam, seeing nobody.
 func (s *FightCountSuite) form() {
 	_, err := s.enc.form(&FormInput{Order: []MemberID{"bob", "goblin"}})
 	s.Require().NoError(err)
+	lightUp(s.T(), s.enc, "bob")
 }
 
 // wrap ends bob's turn; the goblin's passes by itself, so the round wraps.
@@ -146,6 +148,7 @@ func (s *FightCountSuite) TestDissolvingCarriesWhatIsLeft() {
 func (s *FightCountSuite) TestJoiningAFightCarriesWhatIsLeft() {
 	_, err := s.enc.form(&FormInput{Order: []MemberID{"alice", "goblin"}})
 	s.Require().NoError(err)
+	lightUp(s.T(), s.enc, "alice")
 	for range 2 {
 		_, err = s.enc.EndTurn(&EndTurnInput{Member: "alice"})
 		s.Require().NoError(err)

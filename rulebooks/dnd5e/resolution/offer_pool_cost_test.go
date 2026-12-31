@@ -59,12 +59,15 @@ func (s *OfferPoolCostSuite) cleric(sub classes.Subclass) *character.Data {
 	s.Require().NoError(draft.SetClass(&character.SetClassInput{
 		ClassID: classes.Cleric, SubclassID: sub,
 		Choices: character.ClassChoices{
-			Skills:   []skills.Skill{skills.Medicine, skills.Religion},
+			Skills:   []skills.Skill{skills.Insight, skills.History},
 			Cantrips: []spells.Spell{spells.SacredFlame, spells.Guidance, spells.Resistance},
 			Spells:   []spells.Spell{spells.Bane, spells.Command, spells.HealingWord, spells.Sanctuary},
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.ClericWeapons, OptionID: choices.ClericWeaponMace},
-				{ChoiceID: choices.ClericArmor, OptionID: choices.ClericArmorChainMail},
+				// Scale mail: the Light domain gives no heavy armour, so creation
+				// offers chain mail to it unavailable (rpg-project#2077); every
+				// cleric wears medium.
+				{ChoiceID: choices.ClericArmor, OptionID: choices.ClericArmorScale},
 				{ChoiceID: choices.ClericSecondaryWeapon, OptionID: choices.ClericSecondaryShortbow},
 				{ChoiceID: choices.ClericPack, OptionID: choices.ClericPackExplorer},
 				{ChoiceID: choices.ClericHolySymbol, OptionID: choices.ClericHolyAmulet},

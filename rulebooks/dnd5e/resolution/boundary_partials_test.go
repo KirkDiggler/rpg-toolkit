@@ -117,8 +117,8 @@ func (s *BoundaryStatusesTestSuite) TestALapseOfNoHeldLinkWritesNothing() {
 func (s *BoundaryStatusesTestSuite) TestARelocationEndsOnlyItsSubjectsRelocationEnding() {
 	s.withAuthored()
 	out, err := s.cross(&BoundaryInput{Crossed: []encounter.Boundary{turn(relocated, heroID)}},
-		s.scenes.member(heroID, status.Data{ID: "cursed-moved", Link: "m-1"}, status.Data{ID: "cursed-fight", Link: "f-1"}),
-		s.scenes.member(allyID, status.Data{ID: "cursed-moved", Link: "m-2"}))
+		s.scenes.member(heroID, status.Data{ID: "cursed-moved", Link: "m-1", Title: "Cursed"}, status.Data{ID: "cursed-fight", Link: "f-1", Title: "Cursed"}),
+		s.scenes.member(allyID, status.Data{ID: "cursed-moved", Link: "m-2", Title: "Cursed"}))
 	s.Require().NoError(err)
 	s.Equal([][3]string{{heroID, ref("cursed-moved"), "relocated"}}, boundaryEnded(out))
 	s.Equal(map[string]string{"cursed-fight": "f-1"}, links(statusesOf(out, heroID)))
