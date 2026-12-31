@@ -110,7 +110,10 @@ func CanPay(l Ledger, p *SpendProfile) bool {
 // nothing to save, and the sheet stays exactly as clean as it was found.
 //
 // What a profile GIVES — banked capacity and turn slots — lands after every
-// charge, in the same step. A profile which charges a slot and gives the same
+// charge, in the same step. A capacity the profile both spends and banks is
+// paid from the same payment's grant first (rpg-project#2060): the
+// Attack action's first swing spends an attack its own action banks, and
+// only the difference is written. A profile which charges a slot and gives the same
 // slot is charged first (an action spent to surge needs an action to spend).
 //
 // A price that still banks capacity measured in speeds
@@ -139,18 +142,24 @@ func Pay(l Ledger, p *SpendProfile) error {
 	for slot, amount := range p.Slots {
 		l.SpendSlots(slot, amount)
 	}
+	// A key the price both spends and banks is netted here, at the door, so
+	// the price can say both (rpg-project#2060: the first swing spends an
+	// attack) and the ledger is written once, with the difference.
 	for key, amount := range p.Capacity {
-		l.SpendCapacity(key, amount)
+		if spent := amount - min(amount, p.Grants[key]); spent > 0 {
+			l.SpendCapacity(key, spent)
+		}
 	}
 	for key, amount := range p.Pools {
 		l.SpendPool(key, amount)
 	}
 
-	// Grants land last so a profile that spends and banks the same capacity —
-	// a hypothetical action that trades one attack for two — nets out the same
-	// way whichever order the maps happen to iterate in.
+	// Grants land last. A key the price also spends lands only what is left
+	// of the grant after the spend, the other half of the netting above.
 	for key, amount := range p.Grants {
-		l.BankCapacity(key, amount)
+		if banked := amount - min(amount, p.Capacity[key]); banked > 0 {
+			l.BankCapacity(key, banked)
+		}
 	}
 
 	// Slots given land with them, and for the same reason: a profile that
