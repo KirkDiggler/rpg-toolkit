@@ -176,8 +176,8 @@ func (s *AdvanceTestSuite) TestARogueIsRefusedAnArchetypeThatBringsNothing() {
 
 // Doors: save and load, then the sheet's status rows. The archetype and its
 // features survive the record: the reloaded sheet holds both kits, and
-// shows Assassinate with its words, saying it is not in play yet: a mark,
-// no effect and not inert.
+// shows Assassinate with its words and what it does (rpg-project#2066):
+// advantage on a first strike, any hit on a surprised creature a critical.
 func (s *AdvanceTestSuite) TestAnAssassinSurvivesSaveAndLoad() {
 	char, _ := s.assassin()
 
@@ -205,9 +205,9 @@ func (s *AdvanceTestSuite) TestAnAssassinSurvivesSaveAndLoad() {
 		row, ok := rows[id]
 		s.Require().True(ok, "the reloaded sheet shows %s", title)
 		s.Equal(title, row.Title)
-		s.True(strings.HasPrefix(row.Detail, "Not yet implemented. "),
-			"the sheet says %s is not in play yet: %q", title, row.Detail)
-		s.Empty(row.Does, title)
+		s.False(strings.HasPrefix(row.Detail, status.NotInPlayWords),
+			"the sheet does not say %s is not in play: %q", title, row.Detail)
+		s.Equal([]string{"first_strike: advantage", "assassinate: any hit is a critical"}, row.Does, title)
 		s.Empty(row.Inert, title)
 	}
 }

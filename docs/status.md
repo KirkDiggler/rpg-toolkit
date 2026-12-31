@@ -157,8 +157,8 @@ Deflect Missiles from the class row, words only until toolkit#1992. The
 Assassin has rows too (rpg-project#2065): a rogue is asked for a Roguish
 Archetype at 3, the Thief and the Arcane Trickster held back. The Assassin's
 row grants the disguise kit and the poisoner's kit, which Advance applies
-like any row's proficiencies (rpg-project#2068), and gives `assassinate`, a
-mark (`TestARogueTakesLevelThreeAsAnAssassin`). A kit already held is held
+like any row's proficiencies (rpg-project#2068), and gives `assassinate`
+(`TestARogueTakesLevelThreeAsAnAssassin`). A kit already held is held
 once and the level is not refused: a Charlatan Assassin, whose background
 gave the disguise kit, gains only the poisoner's kit, and 2014's "choose
 another tool" is not offered (rpg-project#2077,
@@ -184,11 +184,13 @@ instrument proficiency (Bagpipes is your Bard pick)"). This
 departs from 2014 on purpose: 2014 keeps a chosen duplicate and lets ANY skill
 replace it; this build asks for another from the same question's options, so
 the reach beyond a class's list is what a player loses. Which way a world
-rules is an edition or world-owner pick, not yet a setting. Assassinate waits on a
-"has not taken a turn in this fight" fact (rpg-project#2069) and surprise
-kept through a creature's first turn (rpg-project#2066), with the critical
-itself a crit range from 2 under that condition (`crit_range` crits a hit
-whose face reaches it; only a natural 20 always hits). A status
+rules is an edition or world-owner pick, not yet a setting. Assassinate
+plays (rpg-project#2066): advantage on its holder's attack when the target
+holds `yet_to_act`, and a crit range from 1 when the target holds
+`surprised` (a natural 1 always misses, so every hit crits; its row reads
+"any hit is a critical"). It reads the two facts resolution sets
+(rpg-toolkit#3279); a fight's free opening blow from free roam reads
+neither (rpg-project#785 R3). A status
 or feature that plays nothing says so in its words: "Not yet implemented." and
 then what it will do (Open Hand Technique, Flurry of Blows, Deflect Missiles,
 Blessing of the Trickster). `TestEveryMarkSaysWhetherItPlays` holds every

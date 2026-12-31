@@ -23,10 +23,11 @@ type GivesSuite struct{ suite.Suite }
 
 func TestGivesSuite(t *testing.T) { suite.Run(t, new(GivesSuite)) }
 
-// The Assassin at rogue 3: Assassinate does not play yet, the two kits do.
-func (s *GivesSuite) TestTheAssassinSaysWhatItGivesAndWhatDoesNotPlay() {
+// The Assassin at rogue 3: Assassinate plays (rpg-project#2066), and so do
+// the two kits.
+func (s *GivesSuite) TestTheAssassinSaysWhatItGives() {
 	s.Equal([]Given{
-		{Kind: GivenStatus, Ref: "assassinate", Title: "Assassinate", Plays: false},
+		{Kind: GivenStatus, Ref: "assassinate", Title: "Assassinate", Plays: true},
 		{Kind: GivenProficiency, Ref: "disguise-kit", Title: "Disguise Kit", Plays: true},
 		{Kind: GivenProficiency, Ref: "poisoner-kit", Title: "Poisoner's Kit", Plays: true},
 	}, SubclassGives(classes.Assassin, 3))
