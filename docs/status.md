@@ -1279,6 +1279,16 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   each `Ended` row's and each concentration break's removal's
   `Description`, and `PlaceEnded`'s. An ending it cannot word is refused,
   never told blank (resolution half). Session copies them next.
+- **An inert status keeps the name it was last saved under (rpg-project#2073).**
+  A saved status keeps one word, `Data.Title`, unless that is its id or the
+  title the rulebook gives its copy (a typed one, "Fire Immunity",
+  included). A sheet copies its statuses with `status.Data.Clone`, the one
+  copy, so a character's and a monster's saves keep it. It is the name last
+  saved, not last shown: a rename followed by a deletion before the next
+  save shows the old name. A status that plays is still read live; only
+  the inert load reads it. A status gone, broken or clashed is titled by it;
+  a changed one, whose entry compiles, by the entry's name as it now is. A
+  save from before titles were kept is titled by its id; nothing migrates.
 - **The rulebook says who handles each status do, and whether a status
   reads its link; resolution asks it.** `status.RoleOf(d)` answers
   `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or
