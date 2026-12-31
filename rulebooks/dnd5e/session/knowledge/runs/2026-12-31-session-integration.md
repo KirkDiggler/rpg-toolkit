@@ -37,6 +37,9 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
 - **rpg-project#2058** (`f49d671e4`): the three `grantedAttack` branches are one loop over `Character.AttackCapacityRows`; `grantedAttack` is deleted. A row the rulebook cannot price or assemble is ErrBadAttack. Green unchanged.
 - **rpg-project#2064** (`c3f0e7d5c`): a member who leaves a fight that goes on keeps no economy. `exitDepartedCombatants`, at commit beside `exitDissolvedCombatants`, clears every player a turn clock held when the scope opened (or the last commit landed) whom `ClockOf` now puts on the world clock. It reads the encounter's answer, never a beat. Proof: a barbarian dies out of a fight the fighter keeps fighting, and her stored sheet holds no economy (red before).
 - **A refused granted row stays available, with why** (ruled): session describes an offer and never changes one. The honest end state is resolution or the rulebook saying the row cannot be made, availability from the refusal's owner. Unreachable at levels 1 to 5 today.
+- **The interim review's test gaps** (review 6572436854, `5b52d387e`): every door's tellings are pinned black-box. A refused step is shown to its holder alone at Rest, at Launch's and Join's first rest, and at a departure. The Rest door tells what its short rest's endings give. The checked fold is read off the act stream: one activation, the Hide row's, carrying the check. No rulebook status grants at a rest or a departure, and a frenzied rester cannot reach Rest: Frenzy is offered only on a turn, Rest refuses a fighter, and a fight's end ends the rage first. So those statuses are joined in the rules' own shape (`WithRuleShapesForTest`; `rulebookGame` is a variable for it).
+- **Unsaid stays internal**: no door reaches an unsaid place. Every place a verb opens has its statuses written to `SessionData.Places` (`places.go`); a launch place is given its status before the look; and every write verb's facts memo builds a game (`standing.go`). Unsaid is the fail-closed answer for a place the session holds nothing for.
+- **A refused row's words are resolution's**: `WieldedAttack.Refused` is a Go error (`resolution: a held status cannot answer: …`), shown as is. Player words belong to its owner, as `RefusedStep` carries a name, a step and a why; session does not rewrite it.
 - **rpg-project#2017.**
   - A status a held status's step gave that no door's outcome told (`Output.Given`, `BoundaryOutcome.Given`, the rests' `Given`) is told through `TellGiven` (`tellGivings`), after the endings; a first rest's once the rester stands (`restTold`, beside the refused steps).
   - The bonus melee attack a held status banks is an Attack row of its own, by the capacity's CanMake/CostOf/Assemble, outside the Martial Arts / off-hand chain. (Since rpg-project#2058, one loop over the rulebook's table.)
@@ -104,7 +107,9 @@ Killed:
 - a departure's `Given` dropped, Exit not telling it, a refused step shown by id, the no-name refusal dropped;
 - rechecked with the land suite in the filter: land not telling `Refused`, Why dropped, a first rest's refusals dropped;
 - the capacity loop: no rows, the first row only;
-- the departure clearing: no call, the clock read inverted, the snapshot inverted, no snapshot at open.
+- the departure clearing: no call, the clock read inverted, the snapshot inverted, no snapshot at open;
+- the door tellings, black-box: Rest's `told.tell` deleted, `tellRefused` nil, `restTold` skipping refusals, a departure's, Launch's, a first admission's and Rest's refusals dropped, Rest's givings dropped;
+- the checked fold, black-box: never absorbed, verdicts dropped, the check dropped, passed lost, a verdict's DC lost.
 
 Survived, and named:
 - **The seat ignored in `levelGame`.** World words make only a flat `max_hit_points` amount (`changes: [{max_hit_points: N}]` compiles to `Bonus{Amount: N}`; no `amount_from`), and a flat raise reads the same before and after a level in either game. Only a level-scaled raise (draconic resilience's `sorcerer_level`) could tell them apart, and that is the rulebook's, in every game. It dies the day world words learn a level-scaled amount.
