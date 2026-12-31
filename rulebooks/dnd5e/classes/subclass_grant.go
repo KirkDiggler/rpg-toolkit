@@ -15,11 +15,13 @@ import (
 // subclass with no rows returns nil: what a subclass brings comes only from
 // its rows, and one with none brings nothing advancement can apply.
 //
-// Three subclasses have rows today: the Champion's Improved Critical at
-// fighter level 3, given as the improved_critical status with crit_from 19,
-// and the Light and Tempest domains' level 1 rows, each bringing the pool
-// its domain reaction spends ([GetPoolsForClassAndSubclass]). The domain
-// reactions' statuses are given at creation, not by these rows.
+// Four subclasses have rows today: the Champion's Improved Critical at
+// fighter level 3, given as the improved_critical status with crit_from 19;
+// the Light and Tempest domains' level 1 rows, each bringing the pool its
+// domain reaction spends ([GetPoolsForClassAndSubclass]), the domain
+// reactions' statuses being given at creation, not by these rows; and the
+// Draconic Bloodline's level 1 row, giving draconic_resilience, which
+// creation gives from the row.
 func GetSubclassGrants(sub Subclass) []Grant {
 	switch sub {
 	case Champion:
@@ -28,6 +30,10 @@ func GetSubclassGrants(sub Subclass) []Grant {
 		return []Grant{{Level: 1, Pools: []PoolRef{domainReactionUses("warding_flare")}}}
 	case TempestDomain:
 		return []Grant{{Level: 1, Pools: []PoolRef{domainReactionUses("wrath_of_the_storm")}}}
+	case DraconicBloodline:
+		// Draconic Resilience. Dragon Ancestor, the origin's other level 1
+		// feature, is not built: it asks for a dragon type.
+		return []Grant{{Level: 1, Statuses: []StatusRef{{ID: refs.Statuses.DraconicResilience().ID}}}}
 	default:
 		return nil
 	}

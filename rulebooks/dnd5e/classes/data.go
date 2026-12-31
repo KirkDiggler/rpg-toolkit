@@ -403,6 +403,13 @@ var ClassData = map[Class]*Data{
 			skills.Religion,
 		},
 		SpellcastingAbility: abilities.CHA,
+		// The Sorcerous Origin is chosen at level 1. The list holds the
+		// origins that are built: Draconic Bloodline (rpg-project#2004).
+		// Wild Magic and Divine Soul join when their level 1 features are.
+		SubclassLevel:    1,
+		SubclassLabel:    "Sorcerous Origin",
+		SubclassChoiceID: "sorcerer-origin",
+		Subclasses:       []Subclass{DraconicBloodline},
 	},
 
 	Warlock: {
