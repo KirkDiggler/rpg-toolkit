@@ -29,11 +29,8 @@ import (
 //
 // Departures from the 2014 rule, named so a reader finds them:
 //
-//   - Dash banks the rogue's BASE speed, not her speed after modifiers (see
-//     [dashAndDisengage]).
-//   - A rogue with no speed is refused every option, Hide with them: the
-//     Dash and Disengage pair refuses the whole feature, and Hide needs no
-//     speed in the rules. No character has 0 speed today.
+//   - None for the options: Dash banks her speed after modifiers, measured
+//     when she pays (see [dashAndDisengage]).
 type CunningAction struct {
 	id          string
 	name        string
@@ -99,15 +96,14 @@ func (c *CunningAction) Activate(_ context.Context, _ core.Entity, _ FeatureInpu
 }
 
 // Options describes Cunning Action's three options, "dash", "disengage" and
-// "hide", each a bonus action and nothing more: Dash banks its owner's speed
-// in movement, Disengage gives disengaging, and Hide gives hidden through
+// "hide", each a bonus action and nothing more: Dash banks its payer's speed
+// in movement, measured when it pays, Disengage gives disengaging, and Hide gives hidden through
 // Hide's check ([combatabilities.HideGiving]). The pair is built by
 // [dashAndDisengage], which Step of the Wind shares; Hide is listed apart
 // from it, as its doc asks.
 //
-// Errors: as [dashAndDisengage], "cunning action: dash needs its owner's
-// speed, and <id> has none". The Hide option is a fixed description, held
-// valid by its own test.
+// Errors: a description that does not validate ([dashAndDisengage]). The
+// Hide option is a fixed description, held valid by its own test.
 func (c *CunningAction) Options(owner core.Entity) ([]Option, error) {
 	options, err := dashAndDisengage{
 		ref:            refs.Features.CunningAction(),

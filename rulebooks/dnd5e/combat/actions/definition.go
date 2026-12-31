@@ -45,14 +45,15 @@ type Definition struct {
 
 // OnlyItsPrice reports whether this description is nothing but its price: it
 // carries no profile, and its cost gives at least one of a turn's slots
-// (GrantSlots) or banks capacity (Grants). Action Surge is the first of the
+// (GrantSlots) or banks capacity (Grants, or GrantsInSpeeds measured in its
+// payer's speed). Action Surge is the first of the
 // one kind (spend a use, take one more action) and Step of the Wind's Dash the
 // first of the other (spend 1 ki and a bonus action, bank her speed in
 // movement). A cost that only charges is not a description. Whoever runs a
 // description asks here, so the rule is stated once.
 func (d Definition) OnlyItsPrice() bool {
 	return d.Attack == nil && d.Cast == nil && d.Sequence == nil && d.Effect == nil &&
-		d.Cost != nil && (len(d.Cost.GrantSlots) > 0 || len(d.Cost.Grants) > 0)
+		d.Cost != nil && (len(d.Cost.GrantSlots) > 0 || len(d.Cost.Grants) > 0 || len(d.Cost.GrantsInSpeeds) > 0)
 }
 
 // SpentCapacity returns which banked capacity this action spends, read from
@@ -210,6 +211,8 @@ func CloneSpendProfile(in *combat.SpendProfile) *combat.SpendProfile {
 		Slots:    cloneMap(in.Slots),
 		Capacity: cloneMap(in.Capacity),
 		Grants:   cloneMap(in.Grants),
+		// GrantsInSpeeds, for the same reason (a Dash's one speed).
+		GrantsInSpeeds: cloneMap(in.GrantsInSpeeds),
 		// GrantSlots is a map like the rest; a copy that shared it would let
 		// one definition's edit change another's price.
 		GrantSlots: cloneMap(in.GrantSlots),

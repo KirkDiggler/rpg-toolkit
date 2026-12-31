@@ -91,21 +91,17 @@ func (s *StepOfTheWind) Activate(_ context.Context, _ core.Entity, _ FeatureInpu
 }
 
 // Options describes Step of the Wind's two options, "dash" then
-// "disengage", each a bonus action and 1 ki: Dash banks its owner's speed in
-// movement and Disengage gives disengaging. The pair is built by
+// "disengage", each a bonus action and 1 ki: Dash banks its payer's speed in
+// movement, measured when it pays (a monk 2 unarmored banks 40, Unarmored
+// Movement's), and Disengage gives disengaging. The pair is built by
 // [dashAndDisengage], which Cunning Action shares; its godoc names how Dash
-// reads speed and what an owner with no speed is answered.
+// measures speed.
 //
-// Left out of the 2014 rule, named so a reader finds them:
+// Left out of the 2014 rule, named so a reader finds it: Step of the Wind
+// doubles its user's jump distance for the turn. Not built: there is no
+// jump.
 //
-//   - Dash banks the owner's BASE speed (GetSpeed, the race's), not its
-//     speed after modifiers: a monk 2 banks 30 where Unarmored Movement (not
-//     built) would give 40.
-//   - Step of the Wind doubles its user's jump distance for the turn. Not
-//     built: there is no jump.
-//
-// Errors: as [dashAndDisengage], "step of the wind: dash needs its owner's
-// speed, and <id> has none".
+// Errors: a description that does not validate ([dashAndDisengage]).
 func (s *StepOfTheWind) Options(owner core.Entity) ([]Option, error) {
 	return dashAndDisengage{
 		ref:            refs.Features.StepOfTheWind(),
