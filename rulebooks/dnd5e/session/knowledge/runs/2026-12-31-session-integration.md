@@ -51,6 +51,8 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
 - **rpg-project#2061 item 1** (`c357d62f3`): Afford keeps resolution's whole `WieldedAttack`; the row's information states "Attack bonus" (`AttackBonus()`) and, when a status adds to the blow, "Damage bonus" (`DamageBonus()`). A status's dice are listed beside the total by its title ("+5 plus 1d4 (Blessed)"), never counted. The effect rows already carried each status's own amount from InformAttack. A refused row is left as is.
 - **rpg-project#2071, session half** (`aae106ffa`): a place's ending carries `PlaceEnded.Description` into `RemoveSightAreaInput.Description` on both roads (landAreas; closePlaceAreas for a rest, a departure, a check). The concentration-ended act carries a break's words, on its own beat and a rest's. A status-ended row's words pass through as resolution wrote them (pinned on Warded).
 - **The flurry strike row** (rpg-toolkit#3239, `6ffc2d955`): at v0.339.4 the capacity table's fourth row comes through the one loop with no new code. Production: no flurry strike row, and the Flurry press is refused in the rulebook's words with nothing spent; it was answered "declaration is stale", and a feature not in play now refuses as a held status does (`notInPlayRefusal`). Banked: two flurry strikes written on her turn's economy (v0.339.4 has no test-only unlisting) give one unarmed row, no slot, available with the bonus action spent. The offer only.
+- **The second pair**, together: rulebooks/dnd5e v0.339.10 with resolution v0.117.22, and encounter v0.349.7 (`34fc73446`). Not past v0.339.10. Red, folded reason ids only: damage -> damaged, caster_down -> dropped_to_zero. Compile breaks from the refused row (rpg-toolkit#3253): a refused swing is a `SwingRefusedError` of session's own (Kind on this seam's closed set, Words the rulebook's `RefusalWords`), since the boundary test keeps resolution's types off the seam; a conflict alone is `ErrConflictingOffers`. `tellRefused` shows `RefusedStep.Words()`. The break's words are pinned at the strike door.
+- **The flurry press** (`79f3e56b7`): behind `internal/notinplay.Unlist` (v0.339.8 on), the monk presses Flurry through the Activate door (one ki, the bonus action, two strikes banked) and the loop offers the row. The banked-strikes stand in is gone.
 
 ## Decided
 
@@ -98,7 +100,7 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
 - The count on a told deepening (G5): encounter's result carries no level.
 - `CheckOutput.Given`: no status gives on a check roll today, and it must be carried through the stage: batch 3, with Hide's row.
 - The long rest's order (rpg-project#2048): a frenzied rest leaves 1 where the rules give 0.
-- **The flurry strike, made** (next pin pair): attempted once in a probe, a banked flurry strike was made (a miss) and spent one banked strike, leaving the Martial Arts bonus attack banked, with no spends fact set by resolution. `character.GrantedActionKey(combat.CapacityFlurryStrike)` is "flurry_strike" while the ledger reads "flurry_strikes" (`GrantedFlurryStrikes`): a caller keying by the former reads nothing.
+- **The flurry strike, made** (next pin pair): attempted once in a probe at v0.339.4, a banked flurry strike was made (a miss) and spent one banked strike, leaving the Martial Arts bonus attack banked, with no spends fact set by resolution.
 - **An authored place's ending words**: encounter's `ClosePlaceInput` takes no Description, so an authored place's area is told by its reason alone.
 
 ## Mutants
@@ -125,7 +127,8 @@ Killed:
 - the row's bonus: not carried, attack dice not listed, dice from either roll, damage row always, damage total lost, sign inverted;
 - the ending words: endedPlaces, placeEnding and the removal dropping words, the concentration act dropping words, tellEnded dropping a row's words;
 - the level words: NotAvailable not carried;
-- the flurry proof: the not-in-play refusal never built (stale again), the capacity loop skipped.
+- the flurry proof: the not-in-play refusal never built (stale again), the capacity loop skipped;
+- the second pair: the conflict kind lost, words not the rulebook's, the break's words dropped.
 
 Survived, and named:
 - **The seat ignored in `levelGame`.** World words make only a flat `max_hit_points` amount (`changes: [{max_hit_points: N}]` compiles to `Bonus{Amount: N}`; no `amount_from`), and a flat raise reads the same before and after a level in either game. Only a level-scaled raise (draconic resilience's `sorcerer_level`) could tell them apart, and that is the rulebook's, in every game. It dies the day world words learn a level-scaled amount.
@@ -141,3 +144,4 @@ Survived, and named:
 
 - A mutation run reported "survived" for mutants that did not build (a variable left unused). Rerun with build failures caught.
 - The first shield fix on the attack duel did nothing: `rewound()` writes the fixture sheets back after the launch. Both places now hold the shield.
+- **A key misread as a mapping.** At v0.339.4 `character.GrantedActionKey(combat.CapacityFlurryStrike)` was reported as a function returning "flurry_strike" against the ledger's "flurry_strikes". `GrantedActionKey` is a type: that expression converts the capacity's name, which is not the granted key. No caller in session keys that way; rpg-toolkit#3258 makes them one key.

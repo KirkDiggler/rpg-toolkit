@@ -113,7 +113,7 @@ them: the break speaks for the hold, each status it took off for itself.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. The integration branch (rpg-toolkit#3211) pins
-rulebooks/dnd5e v0.339.4, resolution v0.117.20 and encounter v0.349.6. A
+rulebooks/dnd5e v0.339.10, resolution v0.117.22 and encounter v0.349.7. A
 party launched in sight of a hostile is in a fight at launch, and a launch
 place acts on that fight's first turn start. A status a held status's step
 gives that no door's outcome tells (`Output.Given`, `BoundaryOutcome.Given`,
@@ -125,7 +125,8 @@ the Martial Arts die where it is higher than the weapon's own. Every Attack
 row is described from the attack as the statuses wield it (resolution's
 `WieldAttacks`, rpg-project#2061): its information and its effect rows name
 the die and the ability the strike rolls, and a swing the statuses refuse says
-why. The row's information states its "Attack bonus" and, when a held
+why in the rulebook's words (`RefusalWords`), with its kind on the seam
+(`SwingRefusedError.Kind`). The row's information states its "Attack bonus" and, when a held
 status adds to the blow, its "Damage bonus", as resolution totals them
 (`WieldedAttack.AttackBonus`, `DamageBonus`); a status's dice are listed
 beside the total by its title, never counted. The sheet's
@@ -152,7 +153,7 @@ Arcane Tradition) is taken without it, and NextLevel says so
 capacity table, offered by the same loop when strikes are banked; Flurry of
 Blows is not in play, so nothing banks them, and its press is refused in the
 rulebook's words with nothing spent (a feature not in play refuses, it is
-never stale). A level 2 monk's bonus slot shows
+never stale). A concentration break is told with its words. A level 2 monk's bonus slot shows
 "Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
 Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
 Dash" and "Cunning Action: Disengage", with no pool spent (the session's
