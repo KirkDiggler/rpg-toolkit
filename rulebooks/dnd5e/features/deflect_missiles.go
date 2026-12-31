@@ -65,16 +65,15 @@ func (d *DeflectMissiles) Status(*StatusInput) (*StatusOutput, error) {
 // Name returns the display name for the Deflect Missiles feature.
 func (d *DeflectMissiles) Name() string { return d.name }
 
-// Description says the feature is not in play. Activation spends the
-// reaction and publishes the reduction and throw events, but nothing
-// consumes them, so no damage is reduced (toolkit#1992). The card says so,
-// in the rulebook's one convention for it, rather than show a benefit the
-// code does not deliver; the "Not yet implemented." sentence goes with that
-// repair.
+// Description says the feature is not in play. Its press would publish the
+// reduction and throw events, but nothing consumes them, so no damage would
+// be reduced (toolkit#1992): the press is refused ([NotInPlay]) and the card
+// says so, in the rulebook's one convention for it. The "Not yet
+// implemented." sentence goes when it leaves the list.
 func (d *DeflectMissiles) Description() string {
 	return "Not yet implemented. Will let you use your reaction to reduce the damage of a ranged weapon attack " +
 		"that hits you by 1d10 + your Dexterity modifier + your monk level, and catch and throw the missile " +
-		"for 1 ki point when that reduces it to 0; today it spends the reaction and reduces nothing."
+		"for 1 ki point when that reduces it to 0."
 }
 
 // GetID implements core.Entity
@@ -91,7 +90,20 @@ func (d *DeflectMissiles) GetType() core.EntityType {
 // for an owner that cannot answer its monk level and ability scores, or holds
 // no monk levels. The catch-and-throw is not gated here: the game server
 // tracks whether the damage reached zero and spends the Ki.
-func (d *DeflectMissiles) CanActivate(_ context.Context, owner core.Entity, input FeatureInput) error {
+//
+// Deflect Missiles is not in play ([NotInPlay], toolkit#1992), so it is
+// refused first, and the reaction is kept; [DeflectMissiles.canPress] is
+// the check behind it.
+func (d *DeflectMissiles) CanActivate(ctx context.Context, owner core.Entity, input FeatureInput) error {
+	if err := refuseNotInPlay(d.Ref(), "Deflect Missiles"); err != nil {
+		return err
+	}
+	return d.canPress(ctx, owner, input)
+}
+
+// canPress is the deflection's own check, as described on
+// [DeflectMissiles.CanActivate].
+func (d *DeflectMissiles) canPress(_ context.Context, owner core.Entity, input FeatureInput) error {
 	if input.Action == DeflectMissilesThrow {
 		return nil
 	}
@@ -105,8 +117,20 @@ func (d *DeflectMissiles) CanActivate(_ context.Context, owner core.Entity, inpu
 // Dexterity modifier, rolls 1d10 with the input's roller, and publishes the
 // reduction. With [DeflectMissilesThrow] it publishes the catch-and-throw,
 // which the game server resolves (Ki, attack roll, damage).
+//
+// It is refused while Deflect Missiles is not in play ([NotInPlay]);
+// [DeflectMissiles.press] is the act behind it.
 func (d *DeflectMissiles) Activate(ctx context.Context, owner core.Entity, input FeatureInput) error {
-	if err := d.CanActivate(ctx, owner, input); err != nil {
+	if err := refuseNotInPlay(d.Ref(), "Deflect Missiles"); err != nil {
+		return err
+	}
+	return d.press(ctx, owner, input)
+}
+
+// press is the deflection or the catch-and-throw, as described on
+// [DeflectMissiles.Activate].
+func (d *DeflectMissiles) press(ctx context.Context, owner core.Entity, input FeatureInput) error {
+	if err := d.canPress(ctx, owner, input); err != nil {
 		return err
 	}
 	if input.Action == DeflectMissilesThrow {

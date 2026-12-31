@@ -9,10 +9,13 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 )
 
-// AttackCapacityRow is one attack a granted capacity lets the character make
-// now: the capacity it spends and the attack assembled, whose Cost is its
-// price. A host shows it beside the Attack action's own swing and names no
-// capacity itself.
+// AttackCapacityRow is one attack a banked capacity lets the character
+// make: the capacity it spends and the attack assembled, whose Cost is its
+// price. Whether the price can be paid now (its bonus action may already be
+// spent) is the caller's [combat.CanPay], not the row's. A host shows it
+// beside the Attack action's own swing and names no capacity itself; which
+// capacity an attack spends is read from its price
+// ([combatActions.Definition.SpentCapacity]).
 type AttackCapacityRow struct {
 	// Capacity is the banked capacity the attack spends.
 	Capacity combat.CapacityType
@@ -32,12 +35,16 @@ type attackCapacity struct {
 
 // attackCapacities is every granted attack capacity a character can spend on
 // an attack of its own, in the order their rows are shown (rpg-project#2058).
-// Adding a capacity is adding its entry.
 //
-// Two action-banked capacities have none: the Attack action's own swings,
-// which Strike spends, and the flurry strike, which has no trio yet (Flurry
-// of Blows has no offer or action). Written down, not built: a capacity with
-// a choice inside it, and a reaction-timed one.
+// The table owns SPENDING only. For a capacity a held status's grant banks
+// (Frenzy's bonus melee attack) or a feature's own press banks (Flurry of
+// Blows' strikes), adding the capacity is adding its entry. One the Attack
+// action banks also needs its branch in [CostOfAttack] (the Martial Arts
+// bonus attack, else the off-hand attack): the bank side is not data yet.
+//
+// One action-banked capacity has no entry: the Attack action's own swings,
+// which Strike spends. Written down, not built: a capacity with a choice
+// inside it, and a reaction-timed one.
 var attackCapacities = []attackCapacity{
 	{
 		capacity: combat.CapacityMartialArtsBonusAttack,
@@ -63,12 +70,22 @@ var attackCapacities = []attackCapacity{
 			return AssembleBonusMeleeAttack(c, &AssembleBonusMeleeAttackInput{Cost: cost})
 		},
 	},
+	{
+		capacity: combat.CapacityFlurryStrike,
+		canMake:  CanMakeFlurryStrike,
+		cost:     CostOfFlurryStrike,
+		assemble: func(c *Character, cost *combat.SpendProfile) (combatActions.Definition, error) {
+			return AssembleFlurryStrike(c, &AssembleFlurryStrikeInput{Cost: cost})
+		},
+	},
 }
 
-// AttackCapacityRows is every attack a granted capacity lets the character
-// make now, one row per table entry whose capacity is banked
+// AttackCapacityRows is every attack a banked capacity lets the character
+// make, one row per table entry whose capacity is banked
 // ([Character.CapacityLeft]) and whose static check passes on the sheet as
-// it is, in table order. A banked capacity the sheet cannot make (the
+// it is, in table order. A row does not say its price can be paid now: a
+// bonus action already spent leaves the row listed, and the caller's
+// [combat.CanPay] answers it. A banked capacity the sheet cannot make (the
 // off-hand attack after a weapon was swapped) has no row. Empty, never nil,
 // when there is none.
 //

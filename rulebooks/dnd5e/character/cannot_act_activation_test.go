@@ -84,7 +84,9 @@ func TestCannotActRefusesSheetActivation(t *testing.T) {
 		{name: "Dodge", ref: refs.CombatAbilities.Dodge(), slot: coreCombat.ActionStandard},
 		{name: "bonus Dash", ref: refs.CombatAbilities.Dash(), slot: coreCombat.ActionBonus},
 		{name: "Patient Defense", ref: refs.Features.PatientDefense(), slot: coreCombat.ActionBonus, feature: true},
-		{name: "Deflect Missiles", ref: refs.Features.DeflectMissiles(), slot: coreCombat.ActionReaction, feature: true},
+		// No reaction feature is in play: Deflect Missiles refuses its press
+		// until toolkit#1992 (features.NotInPlay), so it cannot be the control
+		// here. It returns to this table when it leaves that list.
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var feature *core.Ref

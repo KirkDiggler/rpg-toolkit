@@ -130,7 +130,7 @@ func (s *SecondWindRetiredSuite) TestAFeatureWithNoDescriptionIsUntouched() {
 			resources.Ki: {Current: 3, Maximum: 3},
 		},
 		Features: []json.RawMessage{json.RawMessage(
-			`{"ref":{"module":"dnd5e","type":"features","id":"flurry_of_blows"},"id":"flurry_of_blows","name":"Flurry of Blows"}`)},
+			`{"ref":{"module":"dnd5e","type":"features","id":"patient_defense"},"id":"patient_defense","name":"Patient Defense"}`)},
 	}, s.bus)
 	s.Require().NoError(err)
 	_, err = monk.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
@@ -139,10 +139,10 @@ func (s *SecondWindRetiredSuite) TestAFeatureWithNoDescriptionIsUntouched() {
 	bonusBefore := monk.actionEconomy.BonusActionsRemaining
 	s.Require().Equal(1, bonusBefore)
 
-	out, err := monk.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.FlurryOfBlows()})
+	out, err := monk.ActivateAbility(s.ctx, &ActivateAbilityInput{AbilityRef: refs.Features.PatientDefense()})
 
 	s.Require().NoError(err)
-	s.True(out.Success, "flurry of blows activates: %s", out.Error)
+	s.True(out.Success, "patient defense activates: %s", out.Error)
 	kiAfter, _, _ := monk.ResourceStatus(resources.Ki)
 	s.Equal(kiBefore-1, kiAfter, "a charge is spent")
 	s.Equal(bonusBefore-1, monk.actionEconomy.BonusActionsRemaining, "the bonus action is taken")

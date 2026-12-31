@@ -342,6 +342,15 @@ const (
 	// two-weapon fighting bonus attack). FacetOtherHand says only what the
 	// other hand holds.
 	FacetOffHand effects.Facet = "off_hand"
+	// FacetSpends is which banked capacity the attack spends, read from its
+	// price ([actions.Definition.SpentCapacity], rpg-project#2060): an
+	// action-banked capacity's name (capacity.FlurryStrike's
+	// "flurry_strike", the Martial Arts bonus attack, the bonus melee
+	// attack, the off-hand attack, or "attack" for the Attack action's own
+	// swing), or [NoCapacity] for an attack that spends none (an opportunity
+	// attack spends the reaction). One fact for every capacity attack, so a
+	// when answering "a flurry strike's hit" is data. Resolution sets it.
+	FacetSpends effects.Facet = "spends"
 	// FacetUnarmed is Yes when the attack is an unarmed strike.
 	FacetUnarmed effects.Facet = "unarmed"
 	// FacetWeaponKind is the weapon's category, Melee or Ranged, whatever
@@ -561,7 +570,7 @@ var (
 		FacetWeapon, FacetMode, FacetEnemyBesideTarget, FacetAllyBesideTarget, FacetArmored, FacetSeen,
 		FacetTargetMarked, FacetTargetHurt, FacetSpell, FacetSave, FacetRoll, FacetChoice, FacetFor,
 		FacetStatus, FacetGiver, FacetWhose, FacetLink, FacetLeft, effects.Reason,
-		FacetCritical, FacetOpportunity, FacetOffHand, FacetUnarmed, FacetWeaponKind, FacetMonkWeapon,
+		FacetCritical, FacetOpportunity, FacetOffHand, FacetSpends, FacetUnarmed, FacetWeaponKind, FacetMonkWeapon,
 		FacetItem, FacetSlot, FacetShield, FacetWithin5ft, FacetWithin30ft, FacetHalved, FacetTarget, FacetAttacker, FacetBy,
 		FacetHolderSeen, FacetTargetAlly, FacetBesideHolder, FacetHarms, FacetToZero,
 		FacetYourTurn, FacetWhat, FacetCount, FacetRollKind, FacetRadiant, FacetForced)
@@ -746,6 +755,25 @@ const (
 	ReasonDoused effects.Value = "doused"
 )
 
+// Why a host ends a status, beyond any ending's own: the reasons resolution
+// writes when it, not a status's rule, ends one. They are worded like every
+// reason ([Game.EndedWords]) and are no author's word: [Decode] refuses one
+// as an ending's Why.
+const (
+	// ReasonClosed is a place's status ended because the host closed the
+	// place (a row or a state of the site closing it). It says nothing the
+	// status's own words said: the host cannot know whether the row was a
+	// dousing.
+	ReasonClosed effects.Value = "closed"
+	// ReasonRestarted is a kept giving's benefit ended because the same
+	// giving was made again and did not make it again.
+	ReasonRestarted effects.Value = "restarted"
+)
+
+// hostReasons are the reasons a host writes ([ReasonClosed],
+// [ReasonRestarted]).
+var hostReasons = map[effects.Value]bool{ReasonClosed: true, ReasonRestarted: true}
+
 // reasons are the Why values an ending may write.
 var reasons = map[effects.Value]bool{
 	ReasonRunEnded: true, ReasonRested: true, ReasonFightStarted: true, ReasonFightEnded: true,
@@ -755,3 +783,6 @@ var reasons = map[effects.Value]bool{
 	ReasonBroken: true, ReasonGiven: true, ReasonSaved: true, ReasonSaveFailed: true,
 	ReasonConcentrationBroken: true, ReasonLetGo: true, ReasonDoused: true,
 }
+
+// NoCapacity is [FacetSpends] for an attack that spends no banked capacity.
+const NoCapacity effects.Value = "none"
