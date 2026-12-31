@@ -93,10 +93,28 @@ subclass is answered with a `ChoiceSubclass` choice, and `Character.Advance`
 gives what the chosen subclass's rows (`classes.GetSubclassGrants`) give at
 that class level, records the subclass as each status's origin, and saves it as
 `Data.SubclassID` (`Character.Subclass`). Only subclasses with rows are offered.
-The Champion is the one with rows: a fighter takes level 3 as a Champion and
+The Champion has rows: a fighter takes level 3 as a Champion and
 holds `improved_critical` with `crit_from` 19
-(`TestAFighterTakesChampionAtLevelThree`). Every other subclass has no rows, so
-a level whose subclasses all lack them — rogue 3, wizard 2 — is refused.
+(`TestAFighterTakesChampionAtLevelThree`). So does the Berserker
+(rpg-project#2014): a barbarian takes level 3 as a Berserker and holds Frenzy
+(`TestABarbarianTakesLevelThreeAsABerserker`). Subclasses with no rows are not
+offered, so a level whose subclasses all lack them — rogue 3, wizard 2 — is
+refused.
+
+**Frenzy and `frenzied` (rpg-project#2014).** Frenzy is its own button beside
+Rage (`features/frenzy.go`), priced as Rage is, and its press is the rage and
+the frenzy together: its description gives `frenzied`, which is all data
+(`status/rulebook_martial.go`). As it is taken it applies `raging` with the
+rage bonus under its own link; at each of its holder's turn starts it grants
+one bonus melee attack; it ends when its link empties (the raging ended, for
+any of raging's reasons); and however it ends it gives one level of
+exhaustion, unlinked, so a second deepens. Proven here at the rulebook's own
+doors; the chain through resolution's doors (the link fill, the grant carried,
+the exhaustion told, rage damage and Reckless on the bonus attack) is
+rpg-project#2016's. A long rest taken frenzied with no exhaustion ends at 1,
+not the rules' 0: the rest's own hearing drains exhaustion before frenzied's
+level arrives (rpg-project#2048, pinned by
+`TestTheRestDrainsExhaustionInItsOwnHearingAndFrenziedWaitsForItsRage`).
 
 **A fighting style chosen at a level (rpg-project#1966).** A level whose
 requirement row asks for a fighting style is answered with a

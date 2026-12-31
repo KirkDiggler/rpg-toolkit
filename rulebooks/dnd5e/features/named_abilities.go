@@ -261,25 +261,40 @@ func MustBeCounted(ref core.Ref) bool {
 }
 
 // NeedsATurn reports whether the ability means something only on a turn: a
-// named ability whose entry says so, or a feature that describes options,
-// each of which is a turn's action. It is false for any other ref.
+// named ability whose entry says so, a feature that describes options, each
+// of which is a turn's action, or a feature that says it needs a turn
+// ([turnBound]). It is false for any other ref.
 func NeedsATurn(ref core.Ref) bool {
 	if entry, ok := namedAbilityTable.byRef(ref); ok {
 		return entry.needsTurn
 	}
-	return describesOptions(ref)
-}
-
-// describesOptions reports whether the feature the factory builds for this
-// ref describes options. A ref the factory does not build does not. The
-// feature is built for no character: only its kind is asked.
-func describesOptions(ref core.Ref) bool {
-	out, err := CreateFromRef(&CreateFromRefInput{Ref: ref.String(), CharacterID: "kind-only"})
-	if err != nil {
+	feature, ok := featureKind(ref)
+	if !ok {
 		return false
 	}
-	_, ok := out.Feature.(DescribesOptions)
-	return ok
+	if _, options := feature.(DescribesOptions); options {
+		return true
+	}
+	_, bound := feature.(turnBound)
+	return bound
+}
+
+// turnBound is a described feature that is not a named ability (no stat block
+// writes it) and means something only on a turn: what its status does is a
+// turn's (Frenzy's bonus attack and the rage it gives).
+type turnBound interface {
+	needsATurn()
+}
+
+// featureKind is the feature the factory builds for this ref, for asking its
+// kind only: it is built for no character. A ref the factory does not build
+// is not ok.
+func featureKind(ref core.Ref) (Feature, bool) {
+	out, err := CreateFromRef(&CreateFromRefInput{Ref: ref.String(), CharacterID: "kind-only"})
+	if err != nil {
+		return nil, false
+	}
+	return out.Feature, true
 }
 
 // NamedAbility returns the ref of a described ability by the plain name an
