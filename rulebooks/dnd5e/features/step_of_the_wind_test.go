@@ -152,8 +152,10 @@ func (s *StepOfTheWindTestSuite) TestStepOfTheWindOffersDashAndDisengage() {
 	s.Equal([]string{"dash", "disengage"}, keys)
 }
 
-// Dash is only its price: a bonus action and 1 ki, banking its owner's
-// speed in movement (rpg-project#1985).
+// Dash is only its price: a bonus action and 1 ki, banking one of its
+// payer's speed in movement, measured when it pays (rpg-project#1985,
+// rpg-project#2072). The owner's speed is not read: two monks at different
+// speeds are described alike, and the payer's speed fills it at the spend.
 func (s *StepOfTheWindTestSuite) TestStepOfTheWindDescribesDashAsItsOwnersSpeedInMovement() {
 	for _, speed := range []int{30, 45} {
 		options, err := s.optionsFor(monkAt{s.accessor, speed})
@@ -173,22 +175,30 @@ func (s *StepOfTheWindTestSuite) TestStepOfTheWindDescribesDashAsItsOwnersSpeedI
 		s.Equal("Spend 1 ki point to Dash as a bonus action: you gain extra movement equal to your speed this turn.", dash.Definition.Description)
 		s.Equal(map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1}, dash.Definition.Cost.Slots)
 		s.Equal(map[coreResources.ResourceKey]int{resources.Ki: 1}, dash.Definition.Cost.Pools)
-		s.Equal(map[combat.CapacityType]int{combat.CapacityMovement: speed}, dash.Definition.Cost.Grants, "its owner's speed, never a fixed 30")
+		s.Equal(map[combat.CapacityType]int{combat.CapacityMovement: 1}, dash.Definition.Cost.GrantsInSpeeds,
+			"one of its payer's speed, never a fixed 30 nor the race's")
+		s.Empty(dash.Definition.Cost.Grants, "no feet: the payer's speed is measured at the spend")
+		s.Equal("your speed in movement", combat.GrantedWords(dash.Definition.Cost))
 		s.Empty(dash.Definition.Cost.GrantSlots)
 	}
 }
 
-// An owner with no speed is refused: Dash never banks 0 feet.
-func (s *StepOfTheWindTestSuite) TestStepOfTheWindRefusesDashForAnOwnerWithNoSpeed() {
+// An owner whose speed cannot be read, or reads 0, is described all the
+// same: the description reads no speed. What a speed of 0 banks is the
+// spend's (combat.SpendProfile.AtSpeed: nothing, the price still paid).
+func (s *StepOfTheWindTestSuite) TestStepOfTheWindDescribesDashForAnOwnerWithNoSpeed() {
 	for name, owner := range map[string]core.Entity{
 		"no speed to read": s.accessor,
 		"speed 0":          monkAt{s.accessor, 0},
 	} {
 		options, err := s.optionsFor(owner)
 
-		s.Nil(options, name)
-		s.Require().Error(err, name)
-		s.Equal("step of the wind: dash needs its owner's speed, and test-monk has none", err.Error(), name)
+		s.Require().NoError(err, name)
+		var keys []string
+		for _, option := range options {
+			keys = append(keys, option.Key)
+		}
+		s.Equal([]string{"dash", "disengage"}, keys, name)
 	}
 }
 

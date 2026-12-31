@@ -114,9 +114,12 @@ func (w part) say(m reflect.Value) string {
 // TestEveryFieldOfASpendProfileIsComparedInWords fails for a field missing
 // here.
 var partWords = map[string]part{
-	"Slots":      {verb: "spends", entry: slotEntry, rank: slotRank},
-	"Capacity":   {verb: "uses", entry: capacityEntry, rank: capacityRank},
-	"Grants":     {verb: "banks", entry: capacityEntry, rank: capacityRank},
+	"Slots":    {verb: "spends", entry: slotEntry, rank: slotRank},
+	"Capacity": {verb: "uses", entry: capacityEntry, rank: capacityRank},
+	"Grants":   {verb: "banks", entry: capacityEntry, rank: capacityRank},
+	"GrantsInSpeeds": {verb: "banks", entry: func(key string, n int) string {
+		return speedsWords(CapacityType(key), n)
+	}, rank: capacityRank},
 	"GrantSlots": {verb: "gives", entry: slotEntry, rank: slotRank},
 	"Pools":      {verb: "costs", entry: poolEntry, rank: func(string) int { return 0 }},
 	"Requires":   {verb: "requires", entry: capacityEntry, rank: capacityRank},
