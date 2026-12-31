@@ -998,17 +998,24 @@ func (m startedStatusMachine) Start(context.Context, *Participants) (Step, error
 	return m.first, nil
 }
 
-// tellingWitness, when set, is shown each call's courier and its output as
-// the call returns ([witness]). It is nil in every build: only this
-// package's tests set it (TestMain), to hold the law that every giving is
-// told once over the whole suite ([courier.untoldGivings]). Nothing in
-// the package reads what it sees.
-var tellingWitness func(c *courier, out any)
+// tellingWitness, when set, is shown each call's courier, the machine it
+// ran (nil for a rest) and its output as the call returns ([witness]). It
+// is nil in every build: only this package's tests set it (TestMain), to
+// hold the law that every giving is told once over the whole suite
+// ([courier.untoldGivings]), across a pause and its resume
+// ([resumeWitness]). Nothing in the package reads what it sees.
+var tellingWitness func(c *courier, ran Machine, out any)
 
-// witness shows c and out to [tellingWitness] when a test has set it; in
-// every other build the call does nothing but read that it is unset.
-func witness(c *courier, out any) {
+// resumeWitness, when set, is shown each pause [Resume] takes up and the
+// machine it returns, so [tellingWitness] can hold a resumed call to what
+// the paused call left untold. Nil in every build but this package's
+// tests.
+var resumeWitness func(frozen []byte, m Machine)
+
+// witness shows c, ran and out to [tellingWitness] when a test has set it;
+// in every other build the call does nothing but read that it is unset.
+func witness(c *courier, ran Machine, out any) {
 	if tellingWitness != nil {
-		tellingWitness(c, out)
+		tellingWitness(c, ran, out)
 	}
 }

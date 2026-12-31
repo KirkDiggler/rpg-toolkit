@@ -710,7 +710,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		StatusRoundCountChanges: append(counts, cast.counts...),
 		NextTurnsAwaited:        nextTurns,
 	}
-	witness(cast.courier, out)
+	witness(cast.courier, in.Machine, out)
 	return out, nil
 }
 

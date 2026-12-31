@@ -184,8 +184,9 @@ line when a use case lands.
 
 It is this giving's cause even for a deepening, whose `Given` is the held
 copy's key and so names the first giving's source. `FromLink` is the link of
-the held copy whose step made the giving; it is empty for a door's. A reader
-never parses `Given` for a cause.
+the held copy whose step made the giving; it is empty for a door's, and for a
+step of a status held under no link. A reader never parses `Given` for a
+cause.
 
 **What a reader can recover from `Ended` and `Given`, and what it cannot.**
 - *The cause is recoverable.* When the giving was made by a status's step
@@ -205,16 +206,20 @@ never parses `Given` for a cause.
 hook `tellingWitness` at the returns of `resolveOn`, `longRestOn` and
 `restAnHour`) holds every call in the suite to the law:
 - every giving the courier recorded is told exactly once in what the call
-  returns;
+  returns, and a telling of a giving the call does not owe is caught;
 - a paused call is told at most once, because a door's telling froze with
-  the outcome and the resumed call tells it.
+  the outcome and the resumed call tells it. What it leaves untold is owed
+  under its frozen bytes; `Resume` shows the witness which pause a machine
+  takes up (the nil hook `resumeWitness`), and the resumed call owes what it
+  made plus what its pause left, exactly once.
 
 Not counted:
 - a cast's keepers, which are told as its concentration;
 - givings to places.
 
-Three older tellings repeat a giving in a nested view. They are named as
-the witness's known exceptions, so a new one fails:
+Three older tellings repeat a giving in a nested view. The first two are
+the witness's known exceptions, each one field of one output type, so the
+same field elsewhere and a new mirror are counted:
 - a cast's failed save, in both `Targets[].Save.Imposed` and
   `Targets[].Applied`;
 - a strike's on-hit giving, in both `Statuses[].Imposed` and
@@ -282,18 +287,26 @@ count of rounds that deepens arms no count.
 
 ## A giving's link, and a status's grant (rpg-project#2013)
 
-**`take` fills the giving's link only for a status that reads it.** It
-fills `giver` and `from` when `With` leaves them out. It fills `link` only
-when both hold:
-- the game refused the giving without it;
-- the game takes it with it (`courier.linkFilled`).
+**A giving's link is filled only for a status that reads it.** `take` fills
+`giver` and `from` when `With` leaves them out. It fills `link` when the
+giving has one, its `With` names none, and the game says the status's text
+reads it (`status.Game.ReadsLink`, asked by `courier.fillLink`). The
+give-status door asks the same for its giving (`giveStatusMachine.readsLink`),
+and a cast's place passes its link to the courier, which fills it.
 
 A status given under a link can then name that link: it gives its partner
 under the same link (`"link": "$link"`) and ends when that partner leaves
 (`LinkEnded`, `left: 0`). That is Frenzy's frenzied and its raging. Every
-giving may carry `link` (`status` `withKeys`), so the game would not refuse
-the key. That is why the fill is never tried first: a giving the game takes
-as written saves exactly the `With` it saved before.
+giving may carry `link` (`status` `withKeys`), so the game never refuses the
+key, and a trial giving cannot tell a status that reads it from one that
+does not. A status that reads none saves no `link` key in its `With`.
+
+**Which dos are steps is the rulebook's answer.** The courier files each do
+by `status.RoleOf` and keeps no list of kinds; a do of no kind is
+`ErrBadStep`. A cancel (`status.Stop`) is an answer, heard only. A show of
+`What` alone is a step that nothing here passes on (nothing draws a scene),
+so it is refused `ErrStepNotHere` before anything is spent, rather than told
+as empty words or dropped unseen; a show of nothing is `ErrBadStep`.
 
 **A grant step (`status.Grant`) is carried to its holder's own sheet:**
 `GrantFromStatus` on the character or on the monster, never a ledger asserted

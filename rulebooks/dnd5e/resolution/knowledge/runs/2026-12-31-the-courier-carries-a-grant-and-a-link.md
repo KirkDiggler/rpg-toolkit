@@ -64,3 +64,28 @@ The round is in two parts. The two Important findings wait on the rulebook to an
 - A refusal made before a pause is told on the paused output, and the resume does not repeat it: `TestARefusalBeforeAPauseIsToldOnThePausedOutputOnly`. The earlier Gaps line said a pause loses its refusals. It was wrong and is removed.
 - `RefusedStep.Why` is named as words only. No reader branches on it yet. The first reader that must branch brings a typed reason, owned by the sheet that refuses.
 - Found while pinning: an offer to a monster at its turn start does not pause the boundary. That is the existing offer path, not this PR.
+
+## Rework on the rulebook's answers (rulebooks/dnd5e v0.337.16)
+
+rpg-toolkit#3209 gave the rulebook the two answers the Importants waited on. This round asks them, and takes the #2039 Minors.
+
+- Steps. `isStep` asks `status.RoleOf` and fails closed (`ErrBadStep`) on a do of no kind. No list of kinds is left in resolution. `TestEveryKindTheRulebookListsIsPlaced` walks `status.Kinds()`: every kind has a sample, is filed by its role, and every step reaches a carrier in `courier.step`. It kills the mutant that drops the grant's carrier.
+- Cancel. A Stop is an answer, heard only, as it was filed before: `TestACancelIsAnAnswerHeardOnly`. The filing of a Stop did not change, so every Stop on main still stops.
+- A show of What alone. The rulebook makes it a step, where the old list made it an answer that nothing read. Nothing in resolution draws a scene. It is refused `ErrStepNotHere` before anything is spent, so an author's What is never told as empty words or dropped unseen: `TestAShowOfWhatOnlyIsRefusedAndTellsNothing`. A show of nothing is `ErrBadStep`: `TestAShowOfNothingIsRefused`. A show with both a look and a step is refused at decode by the rulebook.
+- Links. The courier's take, the give-status door and a cast's place ask `status.Game.ReadsLink`. There is no trial giving and no retry. `linkFilled` and its dead write to `with` are gone. The cast's place guess turned out to be redundant: its giving reaches the courier's take with its link, so the courier fills it. The block is removed.
+- Saved shape. A status given under a link that it does not read no longer saves a `link` key (fed, fog_cloud): `TestAGivingWhoseStatusReadsNoLinkSavesNoLinkKey`, and the Fog Cloud place test. The burning floor, which reads its link, still saves it. This is covered by the release wipe.
+- The #2039 Minors:
+  - `From` and `FromLink` are pinned on a fresh giving, on an Ignore giving and on the long rest's telling.
+  - The `FromLink` doc names a status held under no link.
+  - `knownMirror` is one field of one output type: `CastTargetOutcome.Save` and `OnHitStatusOutcome.Contest`.
+  - The law now counts a telling the call does not owe, so a phantom is caught.
+  - The law carries what a paused call left untold under its frozen bytes, through the nil hook `resumeWitness` in `Resume`, so a double in a resumed call and a zero across a pause and its resume are caught (`TestTheWitnessHoldsAPauseAndItsResume`). Over the suite, 145 resumed calls are tracked, and 6 carry an owed giving that their resume tells.
+
+Mutants killed:
+- the show guard skipped;
+- the grant carrier dropped;
+- each link site filling always or never;
+- `FromLink` emptied on a fresh giving and on an Ignore giving;
+- `From` zeroed on an Ignore giving;
+- the resumed call owing nothing from its pause;
+- the output telling every giving twice.

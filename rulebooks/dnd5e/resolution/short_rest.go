@@ -259,6 +259,6 @@ func restAnHour(
 		Refused:             cast.courier.refusedSteps(),
 		Given:               cast.courier.untoldGivings(),
 	}
-	witness(cast.courier, out)
+	witness(cast.courier, nil, out)
 	return out, nil
 }

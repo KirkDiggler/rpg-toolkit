@@ -174,7 +174,8 @@ type givenRecord struct {
 	// From is what this giving came from ([status.OriginOf] of the status
 	// as this giving gave it), never the held copy's for a deepening;
 	// FromLink is the link of the held copy whose step made it (empty for
-	// a door's). [ImposedEffect.From] tells them.
+	// a door's, and for a step of a status held under no link).
+	// [ImposedEffect.From] tells them.
 	From     status.Origin
 	FromLink string
 	// Keeper is whether this giving is a cast's keeper, told by the cast
