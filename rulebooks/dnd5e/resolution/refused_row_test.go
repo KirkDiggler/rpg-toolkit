@@ -37,9 +37,9 @@ func (s *WieldRowsTestSuite) TestARowAStatusCannotAnswerNamesItByTitle() {
 
 	s.Equal([]RefusedStep{{
 		Holder: record.ID, Status: "shillelagh", Name: "Shillelagh",
-		Step: "may use wis, damage die 1d8, magical", Why: "weapon_slot is missing",
+		Step: "may use wis, damage die 1d8, magical", Why: "Depends on which hand holds the weapon",
 	}}, out.Attacks[0].Refused)
-	s.Equal("Shillelagh may use wis, damage die 1d8, magical: weapon_slot is missing", out.Attacks[0].Refused[0].Words())
+	s.Equal("Shillelagh may use wis, damage die 1d8, magical: Depends on which hand holds the weapon", out.Attacks[0].Refused[0].Words())
 }
 
 // TestARowTwoStatusesCompeteOverNamesEachCopy: the same monk's club is
@@ -153,6 +153,6 @@ func (s *ProjectionTestSuite) TestACompetingCopyIsNamedWithItsLink() {
 // TestARefusalWithNoStepSaysNameAndWhy: a step with nothing to say is
 // shown as its name and why.
 func (s *ProjectionTestSuite) TestARefusalWithNoStepSaysNameAndWhy() {
-	s.Equal("Shillelagh: weapon_slot is missing", RefusedStep{Name: "Shillelagh", Why: "weapon_slot is missing"}.Words())
+	s.Equal("Shillelagh: Depends on which hand holds the weapon", RefusedStep{Name: "Shillelagh", Why: "Depends on which hand holds the weapon"}.Words())
 	s.Equal("A x: one; B y: two", refusedWords([]RefusedStep{{Name: "A", Step: "x", Why: "one"}, {Name: "B", Step: "y", Why: "two"}}))
 }

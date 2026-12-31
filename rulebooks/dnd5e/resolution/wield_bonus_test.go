@@ -173,7 +173,7 @@ func (s *WieldRowsTestSuite) TestOneRowsUnanswerableStatusRefusesOnlyThatRow() {
 	s.Require().Len(out.Attacks, 2)
 	s.Len(out.Attacks[0].Refused, 2, "the club is the player's choice between two copies")
 	s.Require().Len(out.Attacks[1].Refused, 1)
-	s.Equal("weapon_slot is missing", out.Attacks[1].Refused[0].Why)
+	s.Equal("Depends on which hand holds the weapon", out.Attacks[1].Refused[0].Why)
 	s.Equal(bonus, out.Attacks[1].Definition, "handed back unchanged")
 	s.Empty(out.Attacks[1].Bonuses)
 

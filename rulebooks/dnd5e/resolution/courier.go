@@ -497,7 +497,8 @@ func answerable(holder string, held status.Held, subject generic.Subject, said [
 		if a.State != generic.Depends {
 			continue
 		}
-		refusal := &cannotAnswer{Holder: holder, Status: a.Status, Link: a.Link, Subject: string(subject), Why: a.Why}
+		refusal := &cannotAnswer{Holder: holder, Status: a.Status, Link: a.Link, Subject: string(subject), Why: a.Why,
+			Words: status.WhyInWords(a, "")}
 		if a.At >= 0 && a.At < len(held) {
 			refusal.Title = copyTitle(held[a.At])
 		}
@@ -533,7 +534,12 @@ type cannotAnswer struct {
 	// Subject is the question asked ("weapon").
 	Subject string
 	// Why is the leaf's: the fact that is missing ("weapon_slot is missing").
+	// The engine's words ([cannotAnswer.Error]) carry it.
 	Why string
+	// Words is why in a player's words, from the rulebook's words for the
+	// missing fact ([status.WhyInWords]): "Depends on which hand holds the
+	// weapon". The refused step carries it, never Why.
+	Words string
 }
 
 func (c *cannotAnswer) Error() string {
@@ -545,7 +551,7 @@ func (c *cannotAnswer) Unwrap() error { return ErrStatusCannotAnswer }
 
 // refusedSteps is the refusal as a player reads it.
 func (c *cannotAnswer) refusedSteps() []RefusedStep {
-	return []RefusedStep{{Holder: c.Holder, Status: c.Status, Name: c.Title, Link: c.Link, Step: c.Step, Why: c.Why}}
+	return []RefusedStep{{Holder: c.Holder, Status: c.Status, Name: c.Title, Link: c.Link, Step: c.Step, Why: c.Words}}
 }
 
 // fillSpoken fills each status's dos with e's numbers and the numbers it

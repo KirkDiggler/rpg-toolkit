@@ -51,10 +51,13 @@ type WieldedAttack struct {
 	// Bonuses are what the wielder's own statuses add when this attack is
 	// rolled, whatever the target and whatever the roll: Archery's +2 to
 	// hit, Rage's and Dueling's +2 damage, Two-Weapon Fighting's off-hand
-	// modifier. The strike rolls exactly these, from this same decision
-	// ([heldBonuses]). What depends on the target or the roll (Sneak
-	// Attack, a Dodging target, a critical) is never here: it is decided
-	// at the strike. In the order the statuses are held.
+	// modifier. They are the row's promise before the roll, decided by
+	// [heldBonuses]; the strike does not read them. At the roll the strike
+	// adds what its own hearing fires, and the two agree because the same
+	// effects are filled with the same numbers, not because one is a copy
+	// of the other. What depends on the target or the roll (Sneak Attack,
+	// a Dodging target, a critical) is never here: it is decided at the
+	// strike. In the order the statuses are held.
 	Bonuses []WieldedBonus
 
 	// Refused is why the statuses refuse this attack, in the shape every
@@ -72,8 +75,9 @@ type WieldedAttack struct {
 	//   - a status that cannot answer this attack because the attack does
 	//     not carry a fact its when reads ([ErrStatusCannotAnswer]:
 	//     Shillelagh, bound to a hand, asked about the Martial Arts bonus
-	//     strike, which is made from no hand): why is the fact that is
-	//     missing ("weapon_slot is missing").
+	//     strike, which is made from no hand): why is the rulebook's words
+	//     for the missing fact ([status.WhyInWords]: "Depends on which
+	//     hand holds the weapon").
 	// They are the steps of the error a strike with this definition is
 	// refused with. Empty when wielded.
 	Refused []RefusedStep
