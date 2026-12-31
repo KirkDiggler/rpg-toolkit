@@ -799,7 +799,13 @@ func (d *Draft) ValidateChoices() error {
 
 	// Validate choices
 	result := &choices.ValidationResult{Valid: true}
-	for _, req := range []*choices.Requirements{requirements, choices.GetRaceRequirements(d.race), backgroundRequirements} {
+	// A subrace asks its own choices (the High Elf's language), apart from
+	// its race's, so both are checked (rpg-project#2003).
+	var subraceRequirements *choices.Requirements
+	if d.subrace != "" {
+		subraceRequirements = choices.GetRaceRequirements(d.subrace)
+	}
+	for _, req := range []*choices.Requirements{requirements, choices.GetRaceRequirements(d.race), subraceRequirements, backgroundRequirements} {
 		if req == nil {
 			continue
 		}

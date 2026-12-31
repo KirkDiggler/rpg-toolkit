@@ -36,6 +36,18 @@ func (s *SecretLanguagesSuite) TestSecretLanguagesAreKnownAndNamedButNeverOffere
 			s.Equal(tc.name, languages.Display(tc.lang))
 			s.NotContains(languages.StandardLanguages(), tc.lang)
 			s.NotContains(languages.ExoticLanguages(), tc.lang)
+			s.NotContains(languages.Pickable(), tc.lang)
+			s.False(languages.IsPickable(tc.lang), "only a grant gives it")
 		})
 	}
+}
+
+func (s *SecretLanguagesSuite) TestAPickMayChooseEveryStandardAndExoticLanguage() {
+	want := append(languages.StandardLanguages(), languages.ExoticLanguages()...)
+
+	s.Equal(want, languages.Pickable())
+	for _, lang := range want {
+		s.True(languages.IsPickable(lang), lang)
+	}
+	s.False(languages.IsPickable("not-a-language"))
 }

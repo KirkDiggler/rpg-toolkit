@@ -137,7 +137,7 @@ type EquipmentCategoryRequirement struct {
 type LanguageRequirement struct {
 	ID      ChoiceID             `json:"id"` // Unique identifier
 	Count   int                  `json:"count"`
-	Options []languages.Language `json:"options,omitempty"` // nil means any language
+	Options []languages.Language `json:"options,omitempty"` // nil means any language a pick may choose (languages.Pickable), never a secret one
 	Label   string               `json:"label"`
 }
 
@@ -662,7 +662,7 @@ func GetRaceRequirements(raceID races.Race) *Requirements {
 				{
 					ID:      HalfElfLanguage,
 					Count:   1,
-					Options: nil, // Any language
+					Options: nil, // Any language a pick may choose
 					Label:   "Choose 1 language",
 				},
 			},
@@ -703,7 +703,7 @@ func GetRaceRequirements(raceID races.Race) *Requirements {
 				{
 					ID:      HighElfLanguage,
 					Count:   1,
-					Options: nil, // Any language
+					Options: nil, // Any language a pick may choose
 					Label:   "Choose 1 language",
 				},
 			},

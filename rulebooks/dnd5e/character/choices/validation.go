@@ -445,6 +445,10 @@ func (v *Validator) validateEquipmentCategory(
 	return nil
 }
 
+// validateLanguages holds a language pick to its requirement: exactly Count
+// distinct known languages, each one a pick may choose (languages.IsPickable,
+// so never a secret language), and each among the requirement's Options when
+// it lists any. Options nil means any language a pick may choose.
 func (v *Validator) validateLanguages(req *LanguageRequirement, submissions *Submissions) *ValidationError {
 	chosen := []shared.SelectionID{}
 	for _, sub := range submissions.GetByCategory(shared.ChoiceLanguages) {
@@ -467,6 +471,13 @@ func (v *Validator) validateLanguages(req *LanguageRequirement, submissions *Sub
 		if _, err := languages.GetByID(id); err != nil {
 			return fail("Unknown language: " + id)
 		}
+		// A secret language is given by a grant, never picked: refused
+		// whether the pick is open or its options list it.
+		if !languages.IsPickable(id) {
+			return fail("A secret language is given, never picked: " + languages.Display(id))
+		}
+		// Options nil is an open pick: any language a pick may choose
+		// (languages.Pickable), which the check above has already held.
 		if len(req.Options) > 0 && !slices.Contains(req.Options, id) {
 			return fail("Language is not in the allowed options: " + id)
 		}

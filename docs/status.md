@@ -124,9 +124,14 @@ race's and the picked languages. A rogue is created speaking Thieves' Cant and
 a druid speaking Druidic (`languages.Druidic`, a secret language like Thieves'
 Cant: in `languages.All`, in neither the standard nor the exotic list). A class
 row's language the character already holds is listed once. Both are kept across
-a save and a load. Two gaps stand. A Half-Elf's or High Elf's language pick
-offers "any language", so it can name either secret language
-(rpg-project#2003 gap). The wire has no value for either, so rpg-api sends
+a save and a load. A secret language is one only a grant gives: no language
+pick may choose it. `languages.Pickable` is the standard and exotic
+languages; an open pick (`Options` nil, the Half-Elf's and the High Elf's)
+accepts those, and a pick naming a secret language is refused, open or
+listed ("A secret language is given, never picked: Thieves' Cant"). A
+subrace's own choices are now checked at creation too: the High Elf's
+language pick was never validated before, so it accepted any string. The
+wire has no value for either secret language, so rpg-api sends
 `LANGUAGE_UNSPECIFIED` for them until the protos follow-on (rpg-project#2006).
 
 **Cleric creation (rpg-project#406, merged #1585, D&D v0.150.0, 2026-09-08).**
