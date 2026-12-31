@@ -1397,9 +1397,11 @@ func projectCandidates(candidates []targetPreflight) []TargetCandidate {
 }
 
 // selectCompiledOffer returns the one current, available offer named by an
-// echoed selector. Empty IDs are invalid input; every other miss — unknown ID,
-// wrong verb, collision-shaped ambiguity, or an offer whose current global gate
-// is false — is stale current-world state.
+// echoed selector. Empty IDs are invalid input; an unknown ID, a wrong verb
+// or collision-shaped ambiguity is stale current-world state. A named offer
+// the rules refuse answers with that refusal, and a blocked verb answers with
+// its blocker's refusal of the swing; a named offer unavailable for a
+// shortfall is stale.
 func selectCompiledOffer(offers []compiledOffer, verb Verb, id string) (compiledOffer, error) {
 	if id == "" {
 		return compiledOffer{}, ErrNoDeclarationID
@@ -1416,18 +1418,26 @@ func selectCompiledOffer(offers []compiledOffer, verb Verb, id string) (compiled
 		selected = &offers[i]
 	}
 	if selected == nil {
-		// A blocker has no selector to echo, so a conflict is found by its
-		// verb: the attacker's competing offers refuse the verb by name.
+		// A blocker has no selector to echo, so a refusal is found by its
+		// verb: a swing the attacker's statuses refuse, of any kind
+		// ([SwingRefusedError]; a conflict also carries
+		// ErrConflictingOffers), refuses the verb in its own words.
+		var swing *SwingRefusedError
 		for i := range offers {
-			if offers[i].declaration.Verb == verb && errors.Is(offers[i].unreadable, ErrConflictingOffers) {
+			if offers[i].declaration.Verb == verb && errors.As(offers[i].unreadable, &swing) {
 				return compiledOffer{}, offers[i].unreadable
 			}
 		}
+		return compiledOffer{}, ErrStaleDeclaration
 	}
-	if selected != nil && !selected.declaration.Available && selected.unreadable != nil {
+	// An offered row the rules refuse answers with that refusal, never
+	// stale: the row is current and the world did not move. A row
+	// unavailable for a shortfall (a spent economy or pool) stays stale:
+	// the world moved since the selector was read.
+	if !selected.declaration.Available && selected.unreadable != nil {
 		return compiledOffer{}, selected.unreadable
 	}
-	if selected == nil || !selected.declaration.Available {
+	if !selected.declaration.Available {
 		return compiledOffer{}, ErrStaleDeclaration
 	}
 	return *selected, nil

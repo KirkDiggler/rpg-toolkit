@@ -52,7 +52,7 @@ func wieldAttackOffers(ctx context.Context, actor actorSheet, game *status.Game,
 	for j, i := range at {
 		answer := out.Attacks[j]
 		if refused := swingRefused(answer.Refused, answer.RefusedFor); refused != nil {
-			offers[i].wieldRefused = refused
+			refuseSwing(&offers[i], refused)
 			continue
 		}
 		wielded := answer.Definition
@@ -60,4 +60,15 @@ func wieldAttackOffers(ctx context.Context, actor actorSheet, game *status.Game,
 		offers[i].wieldedAs = &answer
 	}
 	return nil
+}
+
+// refuseSwing marks an Attack offer whose statuses refuse its swing: it is
+// unavailable, saying why in the refusal's own words, and pressing its
+// selector answers with that refusal ([selectCompiledOffer]), never the
+// unwielded strike and never stale.
+func refuseSwing(offer *compiledOffer, refused error) {
+	offer.wieldRefused = refused
+	offer.unreadable = refused
+	offer.declaration.Available = false
+	offer.declaration.Why = &Shortfall{Reason: ShortfallUnavailable, Text: refused.Error()}
 }

@@ -944,6 +944,42 @@ func (s *AttackTestSuite) TestCompetingAttackOffersBlockAttackAsUnavailable() {
 	s.NotErrorIs(err, session.ErrBadAttack, "it is not an unreadable sheet")
 }
 
+// clubFighterWithMartialArts is a fighter holding a club who holds
+// martial_arts, a status that reads a monk's numbers she does not have:
+// the review's probe for a refusal that is not a conflict.
+func clubFighterWithMartialArts(id string) *character.Data {
+	sheet := armedFighter(id)
+	sheet.Inventory = []character.InventoryItemData{{Type: shared.EquipmentTypeWeapon, ID: string(weapons.Club), Quantity: 1}}
+	sheet.EquipmentSlots = character.EquipmentSlots{character.SlotMainHand: string(weapons.Club)}
+	sheet.Statuses = append(sheet.Statuses, status.Data{ID: "martial_arts"})
+	return withFreeStatuses(sheet)
+}
+
+// TestARefusedSwingIsNeverStale: a swing the statuses refuse for a reason
+// other than a conflict (martial_arts on a fighter, a number she lacks) is
+// blocked as unavailable in the rulebook's words, and the Attack verb
+// answers with that refusal, of its own kind, never "declaration is stale"
+// (rpg-api reads stale as re-read and retry: a retry loop on a refusal).
+// It is no conflict, so it is not ErrConflictingOffers.
+func (s *AttackTestSuite) TestARefusedSwingIsNeverStale() {
+	mgr := s.duelAmong([]string{"alice", "bob"}, clubFighterWithMartialArts("alice"), armedFighter("bob"))
+
+	attack := currentDeclaration(s.T(), mgr, "sess", "alice", session.VerbAttack)
+	s.False(attack.Available)
+	s.Require().NotNil(attack.Why)
+
+	_, err := mgr.Attack(context.Background(), &session.AttackInput{
+		Session: "sess", Attacker: "alice", Target: "bob", DeclarationID: "any-selector",
+	})
+	s.Require().Error(err)
+	s.NotErrorIs(err, session.ErrStaleDeclaration, "a refusal is never stale")
+	s.NotErrorIs(err, session.ErrConflictingOffers, "not a conflict")
+	var refused *session.SwingRefusedError
+	s.Require().ErrorAs(err, &refused)
+	s.Equal(session.SwingRefusedNoNumber, refused.Kind, "a number she does not have: %s", refused.Words)
+	s.Contains(attack.Why.Text, refused.Words, "the verb answers in the row's own words")
+}
+
 // TestAnotherMembersReadChoosesNothingForTheMemberWithCompetingOffers: the
 // world asks every seated sheet how it moves, so one member's unpicked
 // offers reach other players' verbs. Design ruling R22 fails the ATTACK

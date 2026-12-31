@@ -558,9 +558,15 @@ func (m *Manager) StatusGameForTest(ctx context.Context, sessionID string) (*sta
 // WithRuleShapesForTest joins statuses in the rules' own shape to the
 // rulebook's half of every verb's game for t's span ([rulebookGame],
 // [status.Game.WithShapes]): a door driven black-box through a step no
-// rulebook status has yet (a grant a rest hears). Not for parallel tests.
+// rulebook status has yet (a grant a rest hears).
+//
+// NEVER IN A PARALLEL TEST: it swaps a package variable. t.Setenv enforces
+// it, since the testing package panics when a test that set the
+// environment calls t.Parallel, in either order
+// (TestRuleShapesRefuseAParallelTest).
 func WithRuleShapesForTest(t testing.TB, shapes map[string]json.RawMessage) {
 	t.Helper()
+	t.Setenv("SESSION_TEST_RULE_SHAPES_SWAPPED", "1")
 	shaped, err := status.RulebookGame().WithShapes(shapes)
 	if err != nil {
 		t.Fatalf("rule shapes: %v", err)

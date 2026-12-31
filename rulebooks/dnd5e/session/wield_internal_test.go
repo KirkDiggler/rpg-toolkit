@@ -31,3 +31,26 @@ func TestARefusedSwingSaysWhyAndIsNeverDescribed(t *testing.T) {
 	require.NoError(t, attachInformation(&attachInformationInput{Offers: offers}))
 	require.Equal(t, &ActionInformation{Description: refused.Error()}, offers[0].declaration.Information)
 }
+
+// TestARefusedSwingIsUnavailableAndPressingItAnswersItsRefusal: an Attack row
+// whose statuses refuse its swing is never offered as available, and its
+// selector, pressed, answers with that refusal: never the unwielded strike,
+// never stale.
+func TestARefusedSwingIsUnavailableAndPressingItAnswersItsRefusal(t *testing.T) {
+	refused := &SwingRefusedError{Kind: SwingRefusedNoNumber, Words: "Martial Arts reads a monk level its holder does not have"}
+	offers := []compiledOffer{{
+		verb:        VerbAttack,
+		declaration: Declaration{Verb: VerbAttack, ID: "row", Available: true},
+		attack:      &combatActions.Definition{Attack: &combatActions.AttackProfile{}},
+	}}
+
+	refuseSwing(&offers[0], refused)
+
+	require.False(t, offers[0].declaration.Available, "a refused swing is not offered")
+	require.NotNil(t, offers[0].declaration.Why)
+	require.Equal(t, ShortfallUnavailable, offers[0].declaration.Why.Reason)
+	require.Equal(t, refused.Words, offers[0].declaration.Why.Text)
+	_, err := selectCompiledOffer(offers, VerbAttack, "row")
+	require.ErrorIs(t, err, refused, "pressed, it answers its own refusal")
+	require.NotErrorIs(t, err, ErrStaleDeclaration)
+}

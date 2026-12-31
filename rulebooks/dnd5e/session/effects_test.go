@@ -188,6 +188,13 @@ func (s *EffectRowsSuite) blessedBy(source string) status.Data {
 	return blessed
 }
 
+// banedBy is Bane on a member, given by source.
+func (s *EffectRowsSuite) banedBy(source string) status.Data {
+	s.T().Helper()
+	return session.GivenStatusesForTest(classes.StatusRef{ID: refs.Statuses.Baned().ID,
+		With: map[string]any{status.GiverHole: source}})[0]
+}
+
 // inspiredBy is a Bardic Inspiration d6 on a member, given by source.
 func (s *EffectRowsSuite) inspiredBy(source string) status.Data {
 	s.T().Helper()
@@ -782,6 +789,18 @@ func detailOf(declaration session.Declaration, label string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// TestATakenDieIsListedAsMinus: a held status that takes a die from the
+// attack roll is listed beside the total as "minus", never as "plus" and
+// never counted in: Bane's 1d4 off a baned barbarian's to-hit.
+func (s *EffectRowsSuite) TestATakenDieIsListedAsMinus() {
+	baned := s.barbarian()
+	baned.Statuses = []status.Data{s.banedBy("bob")}
+	s.cave(baned)
+	attack, ok := detailOf(s.mainAttack(s.afford("alice")), "Attack bonus")
+	s.Require().True(ok)
+	s.Equal("+5 minus 1d4 (Baned)", attack, "Bane's die listed as taken, not counted")
 }
 
 // TestARagingBarbariansRowNamesItsBonus: the Attack row states its bonus as

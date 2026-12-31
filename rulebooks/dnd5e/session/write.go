@@ -1993,8 +1993,11 @@ func (m *Manager) exitDissolvedCombatants(
 // experience take. Each member's LAST move in the commit's delta, by seq,
 // decides: a member who left and then joined again inside one verb is in a
 // fight and keeps its economy; one whose last move is a leave is cleared.
-// Only a player still on the roster is touched (a member who exited the run
-// was settled by its own door). Runs before the save, so the cleared sheet
+// Only a player still on the roster is touched. A member who exits the run
+// mid-fight is NOT cleared by anything: the exit door does not clear the
+// economy and this read finds no roster entry for her, so her stored sheet
+// keeps the fight's economy. That is a known lie, and session's to fix.
+// Runs before the save, so the cleared sheet
 // rides the one persist; a failure fails the verb, for
 // exitDissolvedCombatants' reason.
 func (m *Manager) exitDepartedCombatants(
