@@ -66,6 +66,49 @@ func (s *GivesSuite) TestTheWarDomainsProficienciesAndSpellsPlay() {
 	}, gives)
 }
 
+// A status that belongs to a feature the level lists (classes.StatusRef.From)
+// is that feature's, so it is not said again: the Light and Tempest
+// domains say their reaction once, as the feature (rpg-project#2083).
+func (s *GivesSuite) TestAFeaturesOwnStatusIsNotSaidAgain() {
+	for sub, feature := range map[classes.Subclass]string{
+		classes.LightDomain:   refs.Features.WardingFlare().String(),
+		classes.TempestDomain: refs.Features.WrathOfTheStorm().String(),
+	} {
+		var said []Given
+		for _, g := range SubclassGives(sub, 1) {
+			if g.Kind == GivenFeature || g.Kind == GivenStatus {
+				said = append(said, g)
+			}
+		}
+		s.Require().Len(said, 1, sub)
+		s.Equal(GivenFeature, said[0].Kind, sub)
+		s.Equal(feature, said[0].Ref, sub)
+	}
+}
+
+// The rule is any row's, not the two domains': a status From a feature
+// the level does not list is said, and a status From nothing is said.
+func (s *GivesSuite) TestOnlyAListedFeaturesStatusIsLeftUnsaid() {
+	flare := refs.Features.WardingFlare()
+	gives := Gives(&GivesInput{Grants: []classes.Grant{{
+		Statuses: []classes.StatusRef{{ID: flare.ID, From: flare}, {ID: "rage"}},
+	}}})
+	s.Len(gives, 2, "Warding Flare's feature is not listed, so its status is said")
+	gives = Gives(&GivesInput{Grants: []classes.Grant{
+		{Features: []classes.FeatureRef{{Ref: flare.String()}}},
+		{Statuses: []classes.StatusRef{{ID: flare.ID, From: flare}}},
+	}})
+	s.Equal([]GivenKind{GivenFeature}, kindsOf(gives), "a feature another row of the level lists owns it too")
+}
+
+func kindsOf(gives []Given) []GivenKind {
+	out := make([]GivenKind, len(gives))
+	for i, g := range gives {
+		out[i] = g.Kind
+	}
+	return out
+}
+
 // A choice the subclass adds is a part that plays, said by its label: the
 // Knowledge Domain's skills and languages.
 func (s *GivesSuite) TestAChoiceTheSubclassAddsIsSaidByItsLabel() {

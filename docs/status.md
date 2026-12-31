@@ -243,7 +243,23 @@ Criminal; choose another"), and each creation offer leaves out what the draft
 already has (`TestEveryCreationDoorAgreesOnADuplicateInEveryOrder`). That
 offer is what every door judges by, so a draft answered from its offers
 is accepted. `TestEveryOfferAnsweredFromItselfIsAccepted` sweeps that:
-a sample by default, and every draft with `-sweep.full`. An option a
+a sample by default, and every draft with `-sweep.full`, each draft
+answered with its first options, its last, and what it already holds first,
+and beside the sample the drafts each bug it found stranded (`sweepPinned`),
+every way, every run.
+The background's artisan's tools and instrument are items as well as
+proficiencies, so a tool already held stays offered: she keeps the item,
+the proficiency is held once, and the question says so ("Choose your
+artisan's tools (you already have the Smith's Tools proficiency)"); a
+replacement proficiency pick is not built (rpg-project#2077). An equipment
+option that needs a proficiency (`if_proficient`: the cleric's warhammer
+and chain mail) is offered unavailable, with why ("needs Martial Weapons
+proficiency"), asked of what the draft holds whatever gave it (a Dwarf
+Trickery cleric's warhammer is hers by Dwarven Combat Training), and a pick
+of it is refused in the same words. Two questions of one kind at one step
+each say the other's recorded pick ("Choose 3 cantrips (Guidance is your
+Nature Domain cantrip pick)"); a pick in both is still refused. The sweep
+has no known gaps. An option a
 later step already picked stays offered and is named ("Choose a musical
 instrument proficiency (Bagpipes is your Bard pick)"). This
 departs from 2014 on purpose: 2014 keeps a chosen duplicate and lets ANY skill
@@ -309,9 +325,14 @@ whole turn plays at levels 2 and 3 (`TestAMonksWholeFlurryTurn`), so the flip
 is proven before it is made. The strikes are the
 capacity table's flurry strike entry: one flurry strike and no slot
 (`CostOfFlurryStrike`), the unarmed strike (`AssembleFlurryStrike`), so the
-Martial Arts die applies as to any unarmed strike. Flurry stays on the list
-until resolution's half makes the strikes through its doors; then a small
-rulebook PR takes it off.
+Martial Arts die applies as to any unarmed strike. Resolution's half: a
+strike says what it spends (`spends`), read from its definition's price
+(`SpentCapacity`), at every event of the strike, attacker's and target's,
+the blow's included; the monk's flurry-strike row is made and paid through
+the strike door. An opportunity attack spends none; a price of two banked
+capacities says nothing, and a status that asks is refused; the attack
+preview carries no definition, so `spends` depends there. Flurry stays on the
+list until a small rulebook PR takes it off.
 
 **Frenzy and `frenzied` (rpg-project#2014).** Frenzy is its own button beside
 Rage (`features/frenzy.go`), priced as Rage is, and its press is the rage and
@@ -1460,6 +1481,14 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   (`Definition.SpentCapacity`, the one action-banked key of `Cost.Capacity`;
   none is none, and two is an error, never none), not a field beside it; `status.FacetSpends` is that fact's vocabulary (each
   action-banked capacity, or `none`), which resolution sets and a when reads.
+  The Attack action's first swing says it spends an attack (rpg-project#2060):
+  `asOnePayment` sums the action and the strike without netting, and the
+  gate lets a price spend what the same price banks, netting the two when it
+  pays, so the sheet ends byte for byte as before
+  (`TestTheFirstSwingLeavesTheSheetAsTheNettedPriceDid`). A price that pays a
+  spend wholly from its own grant and charges nothing else (no slot, no pool,
+  no capacity beyond its grant) is refused at `Validate`
+  (`TestAPriceThatSpendsOnlyWhatItBanksIsNotAPrice`).
   A monk with two light weapons is not offered the two-weapon attack:
   `CostOfAttack` picks Martial Arts (rpg-project#2063). A capacity with a choice inside it (Polearm Master's other
   end), and a reaction-timed one, are written down, not built. Session compiles

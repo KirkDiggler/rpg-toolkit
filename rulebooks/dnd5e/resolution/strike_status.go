@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -285,7 +286,29 @@ func (m *strikeMachine) statusAttackInput(ctx context.Context) (*statusAttackInp
 	if err != nil {
 		return nil, err
 	}
-	return &statusAttackInput{Frame: frame, Attack: m.attack, Cast: m.cast}, nil
+	return &statusAttackInput{Frame: frame, Attack: m.attack, Cast: m.cast, Spends: m.spends()}, nil
+}
+
+// spends is what this strike spends, as the fact spends says it
+// (rpg-project#2060): read from its definition's own price
+// ([combatActions.Definition.SpentCapacity]), the price the gate charges, so
+// a flurry strike says flurry_strike and the Attack action's swing attack.
+// An opportunity attack spends the reaction, never a banked capacity: none,
+// whatever the definition the host handed in is priced at. A price that
+// spends two banked capacities names none truly, and spends is left out
+// (""): a status that asks it is refused rather than told something false.
+func (m *strikeMachine) spends() generic.Value {
+	if m.in.Opportunity {
+		return status.NoCapacity
+	}
+	spent, err := m.in.Definition.SpentCapacity()
+	switch {
+	case err != nil:
+		return ""
+	case spent == combat.CapacityNone:
+		return status.NoCapacity
+	}
+	return generic.Value(spent)
 }
 
 // statusOthers is every participant but the attacker and the target, in
