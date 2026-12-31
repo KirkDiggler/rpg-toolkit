@@ -179,3 +179,27 @@ func (s *FrenzySuite) TestRageIsUnchanged() {
 		s.Equal(want, string(raw), "level %d", level)
 	}
 }
+
+// Door: Frenzy.Description and Frenzy.Definition. Frenzy says, in the
+// player's voice, exactly what rpg-project#2014 gives it, and its description
+// carries it.
+func (s *FrenzySuite) TestFrenzySaysWhatItDoes() {
+	want := "Enter a rage and go into a frenzy. While frenzied you can make a single melee weapon attack as a bonus action " +
+		"on each of your turns after this one. When the rage ends, you suffer one level of exhaustion."
+	s.Equal(want, s.frenzy.Description())
+	definition, err := s.frenzy.Definition(newStubEntityWithRage("berserker-1", 3))
+	s.Require().NoError(err)
+	s.Equal(want, definition.Description)
+}
+
+// Door: NamedAbility, NamedAbilities and AbilityWords. Frenzy's entry is
+// unlisted: it adds no word an author can write with `use`; the Berserker's
+// row reaches it by ref.
+func (s *FrenzySuite) TestFrenzyAddsNoWordToAnyVocabulary() {
+	_, ok := NamedAbility("frenzy")
+	s.False(ok)
+	s.NotContains(NamedAbilities(), "frenzy")
+	for _, word := range AbilityWords(&AbilityWordsInput{}).Words {
+		s.NotEqual("frenzy", word.Name)
+	}
+}

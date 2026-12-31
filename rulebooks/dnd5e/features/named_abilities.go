@@ -51,11 +51,13 @@ type namedAbility struct {
 	// it does is counted in turns or is one of a turn's slots. Off a turn (on the
 	// world's round) it is not offered. Second Wind does not need one.
 	needsTurn bool
-	// giveOnly is true for an ability an author does not name with `use`: it is
-	// written in place with `give`, and [NamedAbility], [NamedAbilities] and
-	// [AbilityWords] do not list it. Its ref, its values and its description are
-	// found like any other.
-	giveOnly bool
+	// unlisted is true for an ability an author does not name with `use`:
+	// [NamedAbility], [NamedAbilities] and [AbilityWords] do not list it, so it
+	// adds no word to a stat block's, kit's or item's vocabulary. It is reached
+	// only by its ref: Heal and Status are written in place with `give`, and
+	// Frenzy is given by a class row. Its ref, its values, its description and
+	// its needsTurn are found like any other.
+	unlisted bool
 	// describe builds the description the gate runs. The giver and the pools
 	// have already been judged by the shared checks when it is called.
 	describe func(in *describeInput) (*actions.Definition, error)
@@ -83,6 +85,7 @@ var namedAbilityTable = &abilityTable{entries: []*namedAbility{
 	&secondWindAbility,
 	&actionSurgeAbility,
 	&rageAbility,
+	&frenzyAbility,
 	&healAbility,
 	&statusAbility,
 }}
@@ -261,40 +264,25 @@ func MustBeCounted(ref core.Ref) bool {
 }
 
 // NeedsATurn reports whether the ability means something only on a turn: a
-// named ability whose entry says so, a feature that describes options, each
-// of which is a turn's action, or a feature that says it needs a turn
-// ([turnBound]). It is false for any other ref.
+// named ability whose entry says so, or a feature that describes options,
+// each of which is a turn's action. It is false for any other ref.
 func NeedsATurn(ref core.Ref) bool {
 	if entry, ok := namedAbilityTable.byRef(ref); ok {
 		return entry.needsTurn
 	}
-	feature, ok := featureKind(ref)
-	if !ok {
-		return false
-	}
-	if _, options := feature.(DescribesOptions); options {
-		return true
-	}
-	_, bound := feature.(turnBound)
-	return bound
+	return describesOptions(ref)
 }
 
-// turnBound is a described feature that is not a named ability (no stat block
-// writes it) and means something only on a turn: what its status does is a
-// turn's (Frenzy's bonus attack and the rage it gives).
-type turnBound interface {
-	needsATurn()
-}
-
-// featureKind is the feature the factory builds for this ref, for asking its
-// kind only: it is built for no character. A ref the factory does not build
-// is not ok.
-func featureKind(ref core.Ref) (Feature, bool) {
+// describesOptions reports whether the feature the factory builds for this
+// ref describes options. A ref the factory does not build does not. The
+// feature is built for no character: only its kind is asked.
+func describesOptions(ref core.Ref) bool {
 	out, err := CreateFromRef(&CreateFromRefInput{Ref: ref.String(), CharacterID: "kind-only"})
 	if err != nil {
-		return nil, false
+		return false
 	}
-	return out.Feature, true
+	_, ok := out.Feature.(DescribesOptions)
+	return ok
 }
 
 // NamedAbility returns the ref of a described ability by the plain name an
@@ -302,7 +290,7 @@ func featureKind(ref core.Ref) (Feature, bool) {
 // single spaces.
 func NamedAbility(name string) (core.Ref, bool) {
 	entry, ok := namedAbilityTable.byWord(name)
-	if !ok || entry.giveOnly {
+	if !ok || entry.unlisted {
 		return core.Ref{}, false
 	}
 	return entry.ref(), true
@@ -312,7 +300,7 @@ func NamedAbility(name string) (core.Ref, bool) {
 func NamedAbilities() []string {
 	words := make([]string, 0, len(namedAbilityTable.entries))
 	for _, entry := range namedAbilityTable.entries {
-		if entry.giveOnly {
+		if entry.unlisted {
 			continue
 		}
 		words = append(words, entry.word)

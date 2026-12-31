@@ -192,3 +192,12 @@ func (s *FrenziedSuite) TestTheRestDrainsExhaustionInItsOwnHearingAndFrenziedWai
 	s.Equal("frenzied", after[0].Name, "frenzied does not hear the rest: it waits for its link")
 	s.Empty(status.Of[status.Apply](dos), "no exhaustion is given in the rest's own hearing")
 }
+
+// Door: Game.Give. frenzied's title and detail are exactly what
+// rpg-project#2014 gives it.
+func (s *FrenziedSuite) TestFrenziedSaysWhatItIs() {
+	st := s.frenzied(2)
+	s.Equal("Frenzied", st.Title)
+	s.Equal("You can make one melee weapon attack as a bonus action on each of your turns. "+
+		"When your rage ends, you suffer one level of exhaustion.", st.Detail)
+}

@@ -150,3 +150,57 @@ func (s *AdvanceTestSuite) TestFrenziedsGrantIsBankedOnTheBerserkersSheet() {
 
 	s.Equal(1, char.CapacityLeft(capacity.BonusMeleeAttack))
 }
+
+// frenzyRow is the Berserker's Frenzy row on her turn menu.
+func (s *AdvanceTestSuite) frenzyRow(char *Character) AvailableAbility {
+	for _, row := range char.AvailableAbilities() {
+		if row.Ref != nil && row.Ref.ID == refs.Features.Frenzy().ID {
+			return row
+		}
+	}
+	s.FailNow("no Frenzy row on the turn menu")
+	return AvailableAbility{}
+}
+
+// Door: AvailableAbilities. On her turn the Berserker's menu has a Frenzy
+// row: a bonus action on herself, showing the rage charges it spends, which
+// are Rage's (the same row method the Ki features use for the Ki they spend).
+func (s *AdvanceTestSuite) TestFrenzysRowIsABonusActionShowingTheRageCharges() {
+	char, _ := s.berserker()
+	_, err := char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+
+	row := s.frenzyRow(char)
+
+	s.Equal("Frenzy", row.Name)
+	s.Equal(coreCombat.ActionBonus, row.ActionType)
+	s.Equal(EconomySlotBonusAction, row.EconomySlot)
+	s.Equal(TargetKindSelf, row.TargetKind)
+	s.True(row.CanUse, row.Reason)
+	s.Equal(3, row.ResourceCurrent)
+	s.Equal(3, row.ResourceMax)
+}
+
+// Door: AvailableAbilities. With no rage charge left, Frenzy's row is
+// unavailable and says why; so it is while she rages.
+func (s *AdvanceTestSuite) TestFrenzysRowSaysWhyItIsUnavailable() {
+	char, _ := s.berserker()
+	_, err := char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+	s.Require().NoError(char.UseResource(resources.RageCharges, 3))
+
+	row := s.frenzyRow(char)
+	s.False(row.CanUse)
+	s.Equal("no rage uses remaining", row.Reason)
+	s.Equal(0, row.ResourceCurrent)
+
+	char, _ = s.berserker()
+	_, err = char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+	rage, _, err := char.AbilityDefinition(*refs.Features.Rage())
+	s.Require().NoError(err)
+	char.SetStatuses(append(char.Statuses(), giveStatus(s.T(), rage.Effect.Status)))
+	row = s.frenzyRow(char)
+	s.False(row.CanUse)
+	s.Equal("already raging", row.Reason)
+}

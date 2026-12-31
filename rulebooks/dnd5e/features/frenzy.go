@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	dnd5eCombat "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 )
@@ -101,8 +102,8 @@ func (f *Frenzy) refuseOwner(owner core.Entity) (int, error) {
 // Definition describes Frenzy as data, with this owner's numbers: a bonus
 // action and one rage charge (none at barbarian 20), to put frenzied on its
 // user with her rage bonus from the barbarian table, which frenzied passes on
-// to the raging it gives. It is not a named ability: no stat block or item
-// writes "frenzy", so the description is built here, not by DescribeFromRef. It refuses as [Frenzy.CanActivate] does, except for
+// to the raging it gives. It is built by [DescribeFromRef] from Frenzy's
+// unlisted entry ([frenzyAbility]), as Rage's is from its own. It refuses as [Frenzy.CanActivate] does, except for
 // an empty pool, which the gate refuses.
 func (f *Frenzy) Definition(owner core.Entity) (*actions.Definition, error) {
 	level, err := f.refuseOwner(owner)
@@ -113,15 +114,21 @@ func (f *Frenzy) Definition(owner core.Entity) (*actions.Definition, error) {
 	if level < unlimitedRageLevel {
 		pools = map[coreResources.ResourceKey]int{resources.RageCharges: 1}
 	}
-	definition := &actions.Definition{
-		Ref:         *refs.Features.Frenzy(),
-		Name:        f.displayName(),
-		Description: f.Description(),
-		Cost: &dnd5eCombat.SpendProfile{
-			Slots: map[combat.ActionType]int{combat.ActionBonus: 1},
-			Pools: pools,
+	definition, err := DescribeFromRef(&DescribeFromRefInput{
+		Ref:        *refs.Features.Frenzy(),
+		Parameters: json.RawMessage(`{"damage_bonus": "barbarian level"}`),
+		Giver: dnd5eEvents.RollSource{
+			Ref: refs.Classes.Barbarian(), Name: "Barbarian", Label: "Barbarian", SourceID: owner.GetID(),
 		},
-		Effect: &actions.EffectProfile{To: actions.EffectSelf, Status: frenziedGiving(rageDamageBonus(level))},
+		Pools: pools,
+	})
+	if err != nil {
+		return nil, err
+	}
+	// frenzied with her bonus from the barbarian table, as Rage's raging.
+	definition.Effect.Status = frenziedGiving(rageDamageBonus(level))
+	if f.name != "" {
+		definition.Name = f.name
 	}
 	if err := definition.Validate(); err != nil {
 		return nil, rpgerr.Wrapf(err, "frenzy description is invalid")
@@ -176,15 +183,52 @@ func (f *Frenzy) ToJSON() (json.RawMessage, error) {
 	return bytes, nil
 }
 
+// frenzyAbility is Frenzy's entry in the table of named abilities: Rage's
+// values and price, giving frenzied. It is unlisted: no stat block, kit or
+// item writes "frenzy", and the Berserker's row reaches it by ref. Its entry
+// is what makes it need a turn ([NeedsATurn]): its rage ends on its holder's
+// turn end, and its bonus attack is a turn's.
+var frenzyAbility = namedAbility{
+	word:      "frenzy",
+	ref:       func() core.Ref { return *refs.Features.Frenzy() },
+	label:     "Frenzy",
+	needsTurn: true,
+	unlisted:  true,
+	values:    rageAbility.values,
+	check:     rageAbility.check,
+	describe:  describeFrenzy,
+}
+
+// describeFrenzy is Frenzy's description from its values: a bonus action and
+// the giver's pools, for frenzied on its user. A fixed bonus gives frenzied
+// with it; the barbarian's own "barbarian level" leaves the status for
+// [Frenzy.Definition] to give with her level's bonus.
+func describeFrenzy(in *describeInput) (*actions.Definition, error) {
+	bonus, err := decodeRageParameters(in.parameters)
+	if err != nil {
+		return nil, err
+	}
+	effect := &actions.EffectProfile{To: actions.EffectSelf}
+	if bonus.Fixed != nil {
+		effect.Status = frenziedGiving(*bonus.Fixed)
+	}
+	return &actions.Definition{
+		Ref:         *refs.Features.Frenzy(),
+		Name:        "Frenzy",
+		Description: (&Frenzy{}).Description(),
+		Cost: &dnd5eCombat.SpendProfile{
+			Slots: map[combat.ActionType]int{combat.ActionBonus: 1},
+			Pools: in.pools,
+		},
+		Effect: effect,
+	}, nil
+}
+
 // frenziedGiving is the frenzied status with the rage bonus it passes on to
 // the raging it gives.
 func frenziedGiving(bonus int) *actions.StatusGiving {
 	return &actions.StatusGiving{ID: frenziedStatus, With: map[string]any{ragingDamageBonus: bonus}}
 }
-
-// needsATurn marks Frenzy as meaning something only on a turn ([NeedsATurn]):
-// its rage ends on its holder's turn end and its bonus attack is a turn's.
-func (f *Frenzy) needsATurn() {}
 
 // ActionType returns the action economy cost to frenzy: a bonus action.
 func (f *Frenzy) ActionType() combat.ActionType { return combat.ActionBonus }
