@@ -27,6 +27,15 @@ import (
 type BubbleInitiativeData struct {
 	// Totals maps a member of the bubble to its initiative total.
 	Totals map[MemberID]int `json:"totals,omitempty"`
+	// UnseenTurns is how many of the fight's turns have ended with no blow
+	// in them since any member last held a place for an opponent ([ByUnseen]): the
+	// fight's own count, kept beside its totals because both are the running
+	// fight's and the clock holds neither. Never negative.
+	UnseenTurns int `json:"unseen_turns,omitempty"`
+	// StruckThisTurn is a blow landed on or by a member during the turn now
+	// running, so that turn's end counts as contact, not as unseen. A turn
+	// can span many verbs, each a load and a save, so it is kept.
+	StruckThisTurn bool `json:"struck_this_turn,omitempty"`
 }
 
 // EncounterData is the persistent representation of an Encounter.
@@ -2688,7 +2697,8 @@ func (e *Encounter) snapshot(log record.LogData) EncounterData {
 		initiativeData = make([]BubbleInitiativeData, 0, len(e.bubbles))
 		for _, b := range e.bubbles {
 			bubblesData = append(bubblesData, b.ToData())
-			entry := BubbleInitiativeData{}
+			count := e.unseen[b]
+			entry := BubbleInitiativeData{UnseenTurns: count.turns, StruckThisTurn: count.struck}
 			if kept := e.initiativeTotals[b]; len(kept) > 0 {
 				entry.Totals = make(map[MemberID]int, len(kept))
 				for id, total := range kept {
@@ -3586,6 +3596,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		}
 	}
 	loadedTotals := make(map[*clock.Turn]map[MemberID]int, len(loadedBubbles))
+	loadedUnseen := make(map[*clock.Turn]unseenCount, len(loadedBubbles))
 
 	// R6 — an entity belongs to at most one clock. Validated HERE rather than
 	// trusted, because this is the trust boundary for persisted bytes: a blob
@@ -3655,6 +3666,13 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 			kept[id] = total
 		}
 		loadedTotals[b] = kept
+		if data.Initiative[i].UnseenTurns < 0 {
+			return nil, fmt.Errorf("load encounter bubble %d: %d unseen turns: %w",
+				i, data.Initiative[i].UnseenTurns, ErrInvalidData)
+		}
+		if count := (unseenCount{turns: data.Initiative[i].UnseenTurns, struck: data.Initiative[i].StruckThisTurn}); count != (unseenCount{}) {
+			loadedUnseen[b] = count
+		}
 	}
 
 	// The pause, validated before anything is constructed (R5) and against
@@ -3837,6 +3855,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 	e.clock = loadedClock
 	e.bubbles = loadedBubbles
 	e.initiativeTotals = loadedTotals
+	e.unseen = loadedUnseen
 	e.landed = wakeBeatsFrom(data.Landed)
 	e.intelLog = loadedIntel
 	e.story = loadedLog

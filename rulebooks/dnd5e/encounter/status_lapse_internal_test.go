@@ -75,6 +75,16 @@ func lapseScene(t *testing.T) (*Encounter, *lapseAnnouncer) {
 	return enc, rec
 }
 
+// lapseSceneInTheDark is [lapseScene] with the goblin in the players' room
+// and nobody seeing until [lightUp]: for a test that forms a fight by hand.
+func lapseSceneInTheDark(t *testing.T) (*Encounter, *lapseAnnouncer) {
+	t.Helper()
+	enc := newInitiativeEncInTheDark(t)
+	rec := &lapseAnnouncer{}
+	enc.announcer = rec
+	return enc, rec
+}
+
 // raise spends one world action of alice: one raise of the world clock.
 func raise(t *testing.T, enc *Encounter, times int) {
 	t.Helper()
@@ -151,9 +161,10 @@ func TestTwoLapsesOnOneHolderFireSeparately(t *testing.T) {
 }
 
 func TestAFightRoundCountsOnce(t *testing.T) {
-	enc, rec := lapseScene(t)
+	enc, rec := lapseSceneInTheDark(t)
 	_, err := enc.form(&FormInput{Order: []MemberID{"alice", "bob", "goblin"}})
 	require.NoError(t, err)
+	lightUp(t, enc, "alice", "bob", "goblin")
 	arm(t, enc, "bob", "app", 2)
 
 	// A full round of three is alice, bob and the driven goblin: two

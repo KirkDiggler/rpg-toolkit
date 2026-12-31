@@ -253,6 +253,7 @@ func (e *Encounter) dropBubbleIfIdle(b *clock.Turn) error {
 		if x == b {
 			e.bubbles = append(e.bubbles[:i], e.bubbles[i+1:]...)
 			delete(e.initiativeTotals, b)
+			delete(e.unseen, b)
 			break
 		}
 	}
@@ -522,6 +523,7 @@ func (e *Encounter) autoPassTurn(bubble *clock.Turn, member MemberID) (uint64, b
 	if err != nil {
 		return 0, false, err
 	}
+	e.turnEndedUnseen(bubble)
 	order, err := bubble.Order()
 	if err != nil {
 		return 0, false, err
@@ -954,6 +956,7 @@ func (e *Encounter) endDrivenTurn(bubble *clock.Turn, active core.EntityID) (uin
 	if eerr != nil {
 		return 0, false, fmt.Errorf("end: %w", eerr)
 	}
+	e.turnEndedUnseen(bubble)
 
 	order, oerr := bubble.Order()
 	if oerr != nil {
@@ -3784,6 +3787,7 @@ func (e *Encounter) EndTurn(in *EndTurnInput) (*EndTurnOutput, error) {
 		}
 		return nil, fmt.Errorf("end turn %q: %w", in.Member, err)
 	}
+	e.turnEndedUnseen(bubble)
 
 	order, oerr := bubble.Order()
 	if oerr != nil {

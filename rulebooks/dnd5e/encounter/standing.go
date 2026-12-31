@@ -225,6 +225,28 @@ func (e *Encounter) noticeDown(
 		}
 	}
 
+	// A FIGHT NOBODY IN IT SEES OR HOLDS A PLACE FOR ENDS ([ByUnseen]), at each turn's
+	// boundary after defeat, and never while the rulebook keeps a one-sided
+	// order for ordered follow-up (death saves), as defeat is not.
+	if !participation.assessment.KeepTurnOrder {
+		for _, bubble := range settlementOrder {
+			if !toSettle[bubble] {
+				continue
+			}
+			over, uerr := e.nobodyPlacesAnOpponent(bubble, participation)
+			if uerr != nil {
+				return nil, nil, fmt.Errorf("participation unseen: %w", uerr)
+			}
+			if !over {
+				continue
+			}
+			if _, xerr := e.dissolveBubble(bubble, ByUnseen()); xerr != nil {
+				return nil, nil, fmt.Errorf("participation unseen dissolve: %w", xerr)
+			}
+			delete(toSettle, bubble)
+		}
+	}
+
 	// Drive only slots that became active in this pass. An already-active slot
 	// whose mid-turn RecordTrain changes to AutoPass remains active until its ruled
 	// continuation explicitly settles the turn.

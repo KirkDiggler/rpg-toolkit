@@ -98,6 +98,13 @@ subject `left_fight` is the holder out of the fight however it came about
 (left a fight that goes on, or the fight ended); only these two end on it,
 and whether leaving ends Rage is rpg-project#2078's. Nothing gives them,
 raises `left_fight` or sets the facets yet; resolution does all three.
+A fight ends with the cause `unseen` (`encounter.DissolveByUnseen`) once every
+member has ended a turn with nobody in it holding a place for an opponent (own
+sight testimony Known or Lost) and no blow landed (rpg-project#2066, the
+lead's pick for Kirk to overturn). It does NOT end a fight a player saw: a
+player's sight memory is never rewritten, so a hidden hero's fight still never
+ends (a castle finding test pins it; Kirk's question is on #2066). Session's
+`DissolveCause` gains the case at its integration.
 An area membership that ends is told with words (rpg-project#2071, encounter
 half). Walking out of an area ("its holder walked out of it") and an area
 removed for no stated reason ("its area went away") are encounter's own

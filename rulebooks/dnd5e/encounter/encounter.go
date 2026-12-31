@@ -187,10 +187,13 @@ type Encounter struct {
 	// it forgets the map there. A member placed without a roll has no entry
 	// and is never outranked by a joiner (join.go, rpg-project#1068).
 	initiativeTotals map[*clock.Turn]map[MemberID]int
-	intelLog         *perception.Perception
-	story            *record.Log
-	members          map[MemberID]*memberRecord
-	everMembers      map[MemberID]bool // Track all members who have ever joined (for Story access)
+	// unseen is, per running bubble, its count toward [ByUnseen]. Keyed and
+	// forgotten as initiativeTotals is; absent is a fight just seen.
+	unseen      map[*clock.Turn]unseenCount
+	intelLog    *perception.Perception
+	story       *record.Log
+	members     map[MemberID]*memberRecord
+	everMembers map[MemberID]bool // Track all members who have ever joined (for Story access)
 
 	// reserve is every member held back by an arrival predicate
 	// (rpg-project#375, reserve.go): not on the roster, on no clock, in no
