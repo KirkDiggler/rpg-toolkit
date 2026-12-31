@@ -220,13 +220,44 @@ func (c *courier) step(ctx context.Context, s sourced, at courierEvent) ([]sourc
 		return c.dealDamageStep(ctx, s, d, at)
 	case status.Count:
 		return nil, c.count(s, d, at)
-	case status.Show, status.Pass, status.Relocate, status.Heal, status.Move:
+	case status.Grant:
+		return nil, c.grant(s, d, at)
+	case status.Show:
+		if err := c.shown(s, d, at); err != nil {
+			return nil, err
+		}
+		if err := c.spend(s, at); err != nil {
+			return nil, err
+		}
+		return nil, c.act(ctx, s)
+	case status.Pass, status.Relocate, status.Heal, status.Move:
 		if err := c.spend(s, at); err != nil {
 			return nil, err
 		}
 		return nil, c.act(ctx, s)
 	}
 	return nil, fmt.Errorf("%w: %s's %s did %s, which is no step", ErrBadStep, s.Holder, s.Status, status.SayDo(s.Do))
+}
+
+// shown refuses a show step this courier cannot pass on, before anything
+// is spent: one with only What (words for whoever draws the scene, which
+// nothing in resolution does), and one with nothing to show at all. A
+// screen act or Words is passed to the holder's client ([courier.act]).
+// It refuses rather than tell nothing so an author's What is never dropped
+// unseen; the first reader that draws a scene brings the act that carries
+// it.
+//
+// Errors: [ErrStepNotHere] for a What alone; [ErrBadStep] for a show of
+// nothing.
+func (c *courier) shown(s sourced, d status.Show, at courierEvent) error {
+	switch {
+	case d.Screen != "" || d.Words != "":
+		return nil
+	case d.What != "":
+		return fmt.Errorf("%w: %s's %s shows %q on %q, and nothing here draws the scene",
+			ErrStepNotHere, s.Holder, s.Status, d.What, at.Event.Subject)
+	}
+	return fmt.Errorf("%w: %s's %s shows nothing on %q", ErrBadStep, s.Holder, s.Status, at.Event.Subject)
 }
 
 // hooked carries a step a later door owns, once per one it names: refused
@@ -394,6 +425,9 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	giver, _ := with[status.GiverHole].(string)
 	if _, said := with[status.FromHole]; !said && !s.From.IsZero() {
 		with[status.FromHole] = s.From.String()
+	}
+	if err := c.fillLink(step, with); err != nil {
+		return nil, fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
 	}
 	given, err := c.game.Give(&status.GiveInput{ID: step.Status, With: with})
 	if err != nil {
@@ -900,4 +934,65 @@ func (c *courier) unasked(frame *courierFrame, s sourced) bool {
 		}
 	}
 	return true
+}
+
+// grant carries a grant step ([status.Grant]) to its holder's own sheet,
+// the one door a grant reaches a sheet by: [character.Character]'s
+// GrantFromStatus banks it into the turn the holder is in;
+// [monster.Monster]'s refuses it (no monster attack spends it yet). A
+// sheet's refusal is the sheet's to make and is told on [Output.Refused]
+// ([RefusedStep]), never an error: the turn, the giving or the hearing the
+// grant was one step of still happens (rpg-project#2013). A character
+// with no turn (outside a fight) refuses it the same way; one in a fight
+// off its own turn banks into its current turn, which its next seed
+// empties. A holder with no sheet in the cast is told the same way.
+//
+// Errors: [ErrStepLimit]; a grant [status.Grant.Check] refuses, a step
+// written wrong past Decode ([ErrBadStep]).
+func (c *courier) grant(s sourced, d status.Grant, at courierEvent) error {
+	if err := c.spend(s, at); err != nil {
+		return err
+	}
+	if err := d.Check(); err != nil {
+		return fmt.Errorf("%w: %s's %s grants: %w", ErrBadStep, s.Holder, s.Status, err)
+	}
+	var refused error
+	if ch, ok := c.cast.Character(s.Holder); ok {
+		refused = ch.GrantFromStatus(d)
+	} else if mon, ok := c.cast.Monster(s.Holder); ok {
+		refused = mon.GrantFromStatus(d)
+	} else {
+		refused = fmt.Errorf("%s has no sheet in this call to hold %s", s.Holder, d.Words())
+	}
+	if refused != nil {
+		c.refused = append(c.refused, RefusedStep{
+			Holder: s.Holder, Status: s.Status, Link: s.Link, Step: status.SayDo(d), Why: refused.Error(),
+		})
+	}
+	return nil
+}
+
+// fillLink fills step's link into with ([status.LinkHole]) when the status
+// given reads one ([status.Game.ReadsLink]): a status given under a link
+// that names that link (one that gives its partner under it, or ends when
+// its partner leaves; Frenzy's frenzied and its raging). A status that
+// reads none saves no link key. A giving with no link, or whose With
+// already names one, is left as it is.
+//
+// Errors: the game's, for a status it does not have or cannot read.
+func (c *courier) fillLink(step status.Apply, with map[string]any) error {
+	if step.Link == "" {
+		return nil
+	}
+	if _, said := with[status.LinkHole]; said {
+		return nil
+	}
+	reads, err := c.game.ReadsLink(step.Status)
+	if err != nil {
+		return err
+	}
+	if reads {
+		with[status.LinkHole] = step.Link
+	}
+	return nil
 }

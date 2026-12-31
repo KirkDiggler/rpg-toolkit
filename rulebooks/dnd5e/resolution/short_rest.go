@@ -104,6 +104,10 @@ type ShortRestOutput struct {
 	// effects are in [ShortRestOutput.ConcentrationBreaks], not here.
 	Ended []encounter.ActivationResult
 
+	// Refused is every held status's step a sheet refused during the rest,
+	// as [LongRestOutput.Refused]. Empty is the ordinary case.
+	Refused []RefusedStep
+
 	// Given is every status a held status's step gave during the rest,
 	// as [LongRestOutput.Given]. Empty is the ordinary case.
 	Given []ImposedEffect
@@ -252,8 +256,9 @@ func restAnHour(
 		Result:              *result,
 		ConcentrationBreaks: breaks,
 		Ended:               append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
+		Refused:             cast.courier.refusedSteps(),
 		Given:               cast.courier.untoldGivings(),
 	}
-	witness(cast.courier, out)
+	witness(cast.courier, nil, out)
 	return out, nil
 }

@@ -330,7 +330,11 @@ func Resume(in *ResumeInput) (Machine, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: no resumer for machine %q", ErrBadFrozen, h.Machine)
 	}
-	return resume(h, in)
+	m, err := resume(h, in)
+	if err == nil && resumeWitness != nil {
+		resumeWitness(in.Pause.Frozen, m)
+	}
+	return m, err
 }
 
 // resumeInner resumes a container's inner pause through the same table. The

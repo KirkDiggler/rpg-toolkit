@@ -22,7 +22,8 @@ import (
 // What is counted: each giving the courier recorded that anyone is told
 // ([givenRecord.untold] false), against every status-given telling
 // ([ImposedStatusGiven], [EffectStatusGiven]) anywhere in the output,
-// matched by holder, status and the held copy's link.
+// matched by holder, status and the held copy's link. A telling of a key
+// the call is not owed is counted too: told more than given, a phantom.
 //
 // What is not, and why:
 //   - a cast's keeper ([givenRecord.Keeper]): told as the cast's
@@ -33,34 +34,45 @@ import (
 //   - World, Hooks and AtStake: the world as stored, the bus's
 //     registrations and a contest's stake are no tellings;
 //   - the KNOWN mirrors, tellings older than this law that repeat a giving
-//     in a nested view (knownMirror). Each is named in ARCHITECTURE.md
-//     ("Every giving is told once") and filed under rpg-project#1949; a
-//     new mirror is not on the list and fails.
+//     in a nested view ([knownMirror]): each is one field of one output
+//     type, named in ARCHITECTURE.md ("Every giving is told once") and
+//     filed under rpg-project#1949; the same field anywhere else, and a
+//     new mirror, is counted.
 //
-// A paused call is held to "told at most once": a door that told a giving
-// into an outcome that froze with the pause tells it in the resumed call,
-// from the frozen outcome, and the resumed call's courier did not make it,
-// so neither call can count it as told. Every other call is held to told
-// exactly once.
+// Across a pause: a door that told a giving into an outcome that froze
+// with the pause tells it in the resumed call, from the frozen outcome,
+// and the resumed call's courier did not make it. So a paused call is held
+// to "told at most once" and leaves what it has not told owed under its
+// frozen bytes; [Resume] shows the witness which pause a machine takes up
+// ([resumeWitness]), and the resumed call owes what it made plus what its
+// pause left. A call that does not pause is held to told exactly once.
 
-// knownMirror is a path suffix whose tellings repeat a giving another
-// slot of the same output tells: a cast's failed save beside its target's
-// Applied, a strike's rider contest beside its Imposed.
-var knownMirror = []string{".Save.Imposed", ".Contest.Imposed"}
+// knownMirror is a field of an output type whose tellings repeat a giving
+// another slot of the same output tells: a cast target's failed save
+// beside its Applied, a strike's rider contest beside its Imposed.
+var knownMirror = map[reflect.Type]string{
+	reflect.TypeOf(CastTargetOutcome{}):  "Save",
+	reflect.TypeOf(OnHitStatusOutcome{}): "Contest",
+}
 
 // skipField are output fields that hold no telling.
 var skipField = map[string]bool{"World": true, "Hooks": true, "AtStake": true}
 
-// lawBroken is every call the witness saw break the law, by its words.
+// lawBroken is every call the witness saw break the law, by its words;
+// owed is what each paused call left untold, by its frozen bytes; resumed
+// is the pause each resumed machine takes up.
 var (
 	lawMu     sync.Mutex
 	lawBroken []string
+	owed      = map[string]map[tellingKey]int{}
+	resumed   = map[any]string{}
 )
 
 func TestMain(m *testing.M) {
 	tellingWitness = holdToldOnce
+	resumeWitness = noteResume
 	code := m.Run()
-	tellingWitness = nil
+	tellingWitness, resumeWitness = nil, nil
 	if len(lawBroken) > 0 {
 		fmt.Fprintf(os.Stderr, "told-once law broken in %d call(s):\n  %s\n", len(lawBroken), strings.Join(lawBroken, "\n  "))
 		code = 1
@@ -68,45 +80,100 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+// noteResume records that m takes up the pause frozen.
+func noteResume(frozen []byte, m Machine) {
+	if m == nil || !reflect.TypeOf(m).Comparable() {
+		return
+	}
+	lawMu.Lock()
+	defer lawMu.Unlock()
+	resumed[m] = string(frozen)
+}
+
+// owedFrom is what the pause ran takes up left untold; nil for a machine
+// that resumes none.
+func owedFrom(ran Machine) map[tellingKey]int {
+	if ran == nil || !reflect.TypeOf(ran).Comparable() {
+		return nil
+	}
+	lawMu.Lock()
+	defer lawMu.Unlock()
+	frozen, ok := resumed[ran]
+	if !ok {
+		return nil
+	}
+	return owed[frozen]
+}
+
 // tellingKey names a giving by its holder, status and the held copy's
 // link, as a telling's address does.
 type tellingKey struct{ holder, status, link string }
 
-// holdToldOnce compares c's givings with out's tellings and records any
+// holdToldOnce compares what c's call owes (its givings, and what the
+// pause ran takes up left untold) with out's tellings, and records any
 // giving told other than once.
-func holdToldOnce(c *courier, out any) {
+func holdToldOnce(c *courier, ran Machine, out any) {
 	if c == nil {
 		return
 	}
-	want := map[tellingKey]int{}
+	due, exempt := map[tellingKey]int{}, map[tellingKey]bool{}
 	for _, g := range c.given {
-		if g.untold() || g.Keeper || c.isPlace(g.Holder) {
+		k := tellingKey{g.Holder, g.Status, g.heldLink()}
+		if g.Keeper || c.isPlace(g.Holder) {
+			exempt[k] = true
 			continue
 		}
-		want[tellingKey{g.Holder, g.Status, g.heldLink()}]++
-	}
-	if len(want) == 0 {
-		return
-	}
-	got := map[tellingKey]int{}
-	walkTellings(reflect.ValueOf(out), fmt.Sprintf("%T", out), map[uintptr]bool{}, got)
-	posed := false
-	if o, ok := out.(*Output); ok {
-		posed = o.Posed != nil
-	}
-	var broken []string
-	for k, n := range want {
-		if got[k] > n || (!posed && got[k] != n) {
-			broken = append(broken, fmt.Sprintf("%s's %s (link %q) given %d, told %d", k.holder, k.status, k.link, n, got[k]))
+		if !g.untold() {
+			due[k]++
 		}
 	}
-	if len(broken) == 0 {
-		return
+	for k, n := range owedFrom(ran) {
+		due[k] += n
 	}
-	sort.Strings(broken)
+	got := map[tellingKey]int{}
+	walkTellings(reflect.ValueOf(out), map[uintptr]bool{}, got)
+	var posed *Pause
+	if o, ok := out.(*Output); ok {
+		posed = o.Posed
+	}
+	left := map[tellingKey]int{}
+	var broken []string
+	for _, k := range keysOf(due, got) {
+		n, told := due[k], got[k]
+		switch {
+		case exempt[k]:
+		case told > n || (posed == nil && told != n):
+			broken = append(broken, fmt.Sprintf("%s's %s (link %q) owed %d, told %d", k.holder, k.status, k.link, n, told))
+		case posed != nil && told < n:
+			left[k] = n - told
+		}
+	}
 	lawMu.Lock()
 	defer lawMu.Unlock()
-	lawBroken = append(lawBroken, fmt.Sprintf("%T: %s", out, strings.Join(broken, "; ")))
+	if posed != nil {
+		owed[string(posed.Frozen)] = left
+	}
+	if len(broken) > 0 {
+		lawBroken = append(lawBroken, fmt.Sprintf("%T: %s", out, strings.Join(broken, "; ")))
+	}
+}
+
+// keysOf is every key of due and got, sorted.
+func keysOf(due, got map[tellingKey]int) []tellingKey {
+	var keys []tellingKey
+	for k := range due {
+		keys = append(keys, k)
+	}
+	for k := range got {
+		if _, ok := due[k]; !ok {
+			keys = append(keys, k)
+		}
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := keys[i], keys[j]
+		return a.holder+"\x00"+a.status+"\x00"+a.link < b.holder+"\x00"+b.status+"\x00"+b.link
+	})
+	return keys
 }
 
 var (
@@ -114,32 +181,27 @@ var (
 	activationType = reflect.TypeOf(ActivationEffect{})
 )
 
-// walkTellings counts into got every status-given telling under v, path
-// naming where v sits, passing over skipField and knownMirror.
-func walkTellings(v reflect.Value, path string, seen map[uintptr]bool, got map[tellingKey]int) {
-	for _, mirror := range knownMirror {
-		if strings.HasSuffix(path, mirror) {
-			return
-		}
-	}
+// walkTellings counts into got every status-given telling under v,
+// passing over skipField and each [knownMirror] field of its own type.
+func walkTellings(v reflect.Value, seen map[uintptr]bool, got map[tellingKey]int) {
 	switch v.Kind() {
 	case reflect.Pointer:
 		if v.IsNil() || seen[v.Pointer()] {
 			return
 		}
 		seen[v.Pointer()] = true
-		walkTellings(v.Elem(), path, seen, got)
+		walkTellings(v.Elem(), seen, got)
 	case reflect.Interface:
 		if !v.IsNil() {
-			walkTellings(v.Elem(), path, seen, got)
+			walkTellings(v.Elem(), seen, got)
 		}
 	case reflect.Slice, reflect.Array:
 		for i := 0; i < v.Len(); i++ {
-			walkTellings(v.Index(i), path, seen, got)
+			walkTellings(v.Index(i), seen, got)
 		}
 	case reflect.Map:
 		for _, k := range v.MapKeys() {
-			walkTellings(v.MapIndex(k), path, seen, got)
+			walkTellings(v.MapIndex(k), seen, got)
 		}
 	case reflect.Struct:
 		switch v.Type() {
@@ -154,12 +216,13 @@ func walkTellings(v reflect.Value, path string, seen map[uintptr]bool, got map[t
 			}
 			return
 		}
+		mirror := knownMirror[v.Type()]
 		for i := 0; i < v.NumField(); i++ {
 			name := v.Type().Field(i).Name
-			if skipField[name] {
+			if skipField[name] || name == mirror {
 				continue
 			}
-			walkTellings(v.Field(i), path+"."+name, seen, got)
+			walkTellings(v.Field(i), seen, got)
 		}
 	}
 }
@@ -173,27 +236,84 @@ func addressKey(address reflect.Value) tellingKey {
 	}
 }
 
-// TestTheWitnessCountsATellingAndAMirror pins the witness itself: a giving
-// told once passes, one told in a known mirror only is not counted, and
-// one told twice is caught.
-func TestTheWitnessCountsATellingAndAMirror(t *testing.T) {
+// bound is a telling of hero's bound, held under no link.
+func bound() ImposedEffect {
 	told := ImposedEffect{Kind: ImposedStatusGiven}
 	told.Address.Holder, told.Address.Status = "hero", "bound"
-	key := tellingKey{"hero", "bound", ""}
+	return told
+}
 
-	type contest struct{ Imposed []ImposedEffect }
-	type target struct {
-		Applied []ImposedEffect
-		Contest contest
+// TestTheWitnessCountsATellingAndAMirror pins the walk: a giving told once
+// is counted once, a known mirror (a cast target's save) is not counted,
+// the same field on another type is, and a double is counted twice.
+func TestTheWitnessCountsATellingAndAMirror(t *testing.T) {
+	key := tellingKey{"hero", "bound", ""}
+	count := func(v any) int {
+		got := map[tellingKey]int{}
+		walkTellings(reflect.ValueOf(v), map[uintptr]bool{}, got)
+		return got[key]
 	}
-	got := map[tellingKey]int{}
-	walkTellings(reflect.ValueOf(target{Applied: []ImposedEffect{told}, Contest: contest{Imposed: []ImposedEffect{told}}}), "target", map[uintptr]bool{}, got)
-	if got[key] != 1 {
-		t.Fatalf("a known mirror is counted: told %d", got[key])
+	if n := count(CastTargetOutcome{Applied: []ImposedEffect{bound()}, Save: &ContestOutcome{Imposed: []ImposedEffect{bound()}}}); n != 1 {
+		t.Fatalf("a cast target's save mirror is counted: told %d", n)
 	}
-	got = map[tellingKey]int{}
-	walkTellings(reflect.ValueOf(target{Applied: []ImposedEffect{told, told}}), "target", map[uintptr]bool{}, got)
-	if got[key] != 2 {
-		t.Fatalf("a double telling is missed: told %d", got[key])
+	if n := count(OnHitStatusOutcome{Imposed: []ImposedEffect{bound()}, Contest: &ContestOutcome{Imposed: []ImposedEffect{bound()}}}); n != 1 {
+		t.Fatalf("a rider's contest mirror is counted: told %d", n)
+	}
+	type other struct{ Save *ContestOutcome }
+	if n := count(other{Save: &ContestOutcome{Imposed: []ImposedEffect{bound()}}}); n != 1 {
+		t.Fatalf("a Save field on another type is passed over: told %d", n)
+	}
+	if n := count(ContestOutcome{Imposed: []ImposedEffect{bound(), bound()}}); n != 2 {
+		t.Fatalf("a double telling is missed: told %d", n)
+	}
+}
+
+// witnessed runs the law on one call and returns what it found broken,
+// leaving the suite's record as it was.
+func witnessed(c *courier, ran Machine, out any) []string {
+	lawMu.Lock()
+	mark := len(lawBroken)
+	lawMu.Unlock()
+	holdToldOnce(c, ran, out)
+	lawMu.Lock()
+	defer lawMu.Unlock()
+	found := append([]string(nil), lawBroken[mark:]...)
+	lawBroken = lawBroken[:mark]
+	return found
+}
+
+// TestTheWitnessHoldsAPauseAndItsResume pins the law across calls: a
+// telling nobody gave is caught; a paused call that told nothing leaves
+// its giving owed, and its resume is held to telling it exactly once,
+// neither twice nor not at all.
+func TestTheWitnessHoldsAPauseAndItsResume(t *testing.T) {
+	gave := &courier{given: []givenRecord{{Holder: "hero", Status: "bound"}}}
+	none := &courier{}
+	told := &Output{Given: []ImposedEffect{bound()}}
+
+	if found := witnessed(none, nil, told); len(found) != 1 {
+		t.Fatalf("a telling nobody gave is missed: %v", found)
+	}
+
+	frozen := []byte(`{"v":"witness-pause"}`)
+	if found := witnessed(gave, nil, &Output{Posed: &Pause{Frozen: frozen}}); len(found) != 0 {
+		t.Fatalf("a paused call that has not told yet is broken: %v", found)
+	}
+	resume := &courierProbe{}
+	noteResume(frozen, resume)
+	t.Cleanup(func() {
+		lawMu.Lock()
+		defer lawMu.Unlock()
+		delete(resumed, Machine(resume))
+		delete(owed, string(frozen))
+	})
+	if found := witnessed(none, resume, told); len(found) != 0 {
+		t.Fatalf("a resume telling what its pause owed is broken: %v", found)
+	}
+	if found := witnessed(none, resume, &Output{}); len(found) != 1 {
+		t.Fatalf("a giving told neither before nor after the pause is missed: %v", found)
+	}
+	if found := witnessed(none, resume, &Output{Given: []ImposedEffect{bound(), bound()}}); len(found) != 1 {
+		t.Fatalf("a resume telling twice is missed: %v", found)
 	}
 }

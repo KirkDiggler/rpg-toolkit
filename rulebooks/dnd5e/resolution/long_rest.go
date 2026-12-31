@@ -79,6 +79,11 @@ type LongRestOutput struct {
 	// not here, as with [ShortRestOutput.Ended].
 	Ended []encounter.ActivationResult
 
+	// Refused is every held status's step a sheet refused during the rest
+	// ([Output.Refused]): a grant heard at a rest has no turn to bank into.
+	// Empty is the ordinary case.
+	Refused []RefusedStep
+
 	// Given is every status a held status's step gave during the rest (a
 	// status that gives another as the rest ends it), told as
 	// [BoundaryOutcome.Given] tells a boundary's. Empty is the ordinary
@@ -187,7 +192,9 @@ func longRestOn(
 		DirtyMonsters:       dirtyMonsters(cast),
 		ConcentrationBreaks: breaks,
 		Ended:               append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
-		Given:               cast.courier.untoldGivings(),
+		Refused:             cast.courier.refusedSteps(),
+
+		Given: cast.courier.untoldGivings(),
 	}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {
@@ -203,7 +210,7 @@ func longRestOn(
 	}
 	out.PlacesEnded = cast.courier.placesEnded()
 	out.ReachDropped = cast.courier.reachDrops()
-	witness(cast.courier, out)
+	witness(cast.courier, nil, out)
 	return out, nil
 }
 
