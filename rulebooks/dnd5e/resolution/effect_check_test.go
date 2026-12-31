@@ -4,8 +4,8 @@
 package resolution
 
 import (
-	"encoding/json"
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
