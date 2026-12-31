@@ -139,7 +139,8 @@ one list (`features.NotInPlay`) and REFUSES ITS PRESS in player words ("Flurry
 of Blows is not yet implemented, so using it spends nothing"), spending no ki,
 slot or reaction; its menu row says it cannot be used. The commit that makes a
 feature work takes it off the list, and its words, press and row flip
-together.
+together. Subclasses with no rows are not offered, so a level whose
+subclasses all lack them — rogue 3, wizard 2 — is refused.
 
 **Flurry of Blows (rpg-project#2060), the rulebook half.** Behind the list, the
 press is 1 ki and the bonus action and banks two flurry strikes for the turn
@@ -154,9 +155,7 @@ capacity table's flurry strike entry: one flurry strike and no slot
 (`CostOfFlurryStrike`), the unarmed strike (`AssembleFlurryStrike`), so the
 Martial Arts die applies as to any unarmed strike. Flurry stays on the list
 until resolution's half makes the strikes through its doors; then a small
-rulebook PR takes it off. Subclasses with no rows are not
-offered, so a level whose subclasses all lack them — rogue 3, wizard 2 — is
-refused.
+rulebook PR takes it off.
 
 **Frenzy and `frenzied` (rpg-project#2014).** Frenzy is its own button beside
 Rage (`features/frenzy.go`), priced as Rage is, and its press is the rage and
