@@ -14,7 +14,7 @@ Slice [rpg-project#2019](https://github.com/KirkDiggler/rpg-project/issues/2019)
 ## Found
 
 - The shared message at `validation.go:568` served three kinds; six more refusals in the same file each had their own id-showing words. See [rpg-project#2019 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2019#issuecomment-8240649693).
-- `session` pins two of the old sentences. They change at its re-pin. rpg-toolkit#3195's Wild Magic assertion (`wild-magic`) also changes, in whichever PR merges second. See [rpg-project#2019 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2019#issuecomment-8240649693).
+- `session` pins two of the old sentences. They change at its re-pin. rpg-toolkit#3195 merged first, so this PR changes its Wild Magic assertion from `wild-magic` to the new words. See [rpg-project#2019 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2019#issuecomment-8240649693).
 
 ## Mistaken
 
