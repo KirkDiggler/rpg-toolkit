@@ -1,6 +1,6 @@
 # Run — 2026-12-31 — Classes to level 3: a status is given only to a creature that can answer it
 
-Slice [rpg-project#2072](https://github.com/KirkDiggler/rpg-project/issues/2072) of story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949), the rulebook piece the [give-time rests-on](https://github.com/KirkDiggler/rpg-project/issues/2072#issuecomment-8254777844) splits first. It answers review 6574154948 of [rpg-toolkit#3260](https://github.com/KirkDiggler/rpg-toolkit/pull/3260). Base: `main` 624566e18. Module `rulebooks/dnd5e` only.
+Slice [rpg-project#2072](https://github.com/KirkDiggler/rpg-project/issues/2072) of story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949), the rulebook piece the [give-time rests-on](https://github.com/KirkDiggler/rpg-project/issues/2072#issuecomment-8254777844) splits first. It answers review 6574154948 of [rpg-toolkit#3260](https://github.com/KirkDiggler/rpg-toolkit/pull/3260). Branched from `main` 624566e18 (#3260); the fix round merges `main` 25e4635b7 (#3263, #3251, #3259). Module `rulebooks/dnd5e` only.
 
 ## Shipped
 
@@ -56,3 +56,17 @@ Slice [rpg-project#2072](https://github.com/KirkDiggler/rpg-project/issues/2072)
   - a goblin made holding `unarmored_movement` (killed by the catalog sweep);
   - the row sweep's sheet without the class level (killed at monk 2);
   - the base part untitled.
+
+## Fix round (review 6574623846)
+
+- **I1: a can with no when was unbound.** `Holdable` bound a when-less effect on every sheet question but Can. A when-less can answers every what a sheet asks, so one reading `monk_level` passed `Check`, `Holdable` and `AnyoneCanHold`, and then refused every sheet read. It is bound now. `TestACanWithNoWhenIsBound` was red before the fix, and nothing pinned the line until then.
+- **M2: an assertion that could not fail.** "armored" is inside "unarmored_movement". The thing's door test now pins both refusals word for word, and adds the Defense style, which reads armored and nothing else. A least sheet saying armored "no" now turns it red.
+- **M3: the guard read the argument, not the call.** A giving is now any call to a method `Give` with one argument, whatever that argument is. It counts as asked only when its result is assigned to a name and `Holdable` or `AnyoneCanHold` reads that same name.
+  - A variable `GiveInput`, a helper's result, and an ask about another status are all red now (each tried in a scratch function).
+  - Said plainly in the guard, what it cannot see: a giving through a function value (`f := g.Give`). An ask through a copied name reads as unasked: a false red, never a false green.
+- **M4:** `QuestionFacts` builds the facts of armor class and speed. The other questions are built by their askers, carrying nothing the table does not list. The doc now says so.
+- **M5:** the base above is the branch point, and the merge is named.
+- **What is left** is written on rpg-project#2072:
+  - the load, the one door that is not a giving: an unholdable saved status would load inert, with that reason;
+  - per-holder at a refusing turn start.
+  - For resolution's PR: question numbers from `SheetFacts.Numbers` (M1).

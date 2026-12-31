@@ -168,3 +168,20 @@ func (s *HolderFactsSuite) TestHoldableReadsOnlyACanTheSheetAsks() {
 	s.ErrorIs(status.Holdable(given(s.T(), g, "weary", nil), fighter), status.ErrCannotHold)
 	s.NoError(status.Holdable(given(s.T(), g, "clenched", nil), fighter))
 }
+
+// A can with no when answers every what a sheet asks, so it is bound: one
+// reading a monk level cannot be held by a fighter, nor by anyone at all;
+// it would refuse every offer, action and step of its holder.
+func (s *HolderFactsSuite) TestACanWithNoWhenIsBound() {
+	g := siteGame(s.T(), `{"spent": {"again": "replace", "effects": [
+	  {"on": ["can"], "do": [{"kind": "cannot"}, {"kind": "bonus", "amount_from": "monk_level"}]}]}}`)
+	spent := given(s.T(), g, "spent", nil)
+	fighter := monkFacts()
+	delete(fighter.Numbers, "monk_level")
+	err := status.Holdable(spent, fighter)
+	s.Require().ErrorIs(err, status.ErrCannotHold)
+	s.ErrorContains(err, `spent's effect 0 on "can"`)
+	s.ErrorContains(err, "monk_level")
+	s.ErrorIs(status.AnyoneCanHold(spent), status.ErrCannotHold)
+	s.NoError(status.Holdable(spent, monkFacts()))
+}

@@ -68,9 +68,12 @@ var sheetSays = map[effects.Facet]func(SheetFacts) Said{
 
 // QuestionFacts is the facts subject is asked with, as facts says them: a
 // fact the sheet leaves [Unsaid] is left out, so a status narrowed by it
-// depends and its holder could not have been given it ([Holdable]). Every
-// asker of a sheet question builds its event's facts here, so a question
-// carries exactly what [Game.Check] lets an effect on it read. [Can]'s what
+// depends and its holder could not have been given it ([Holdable]). The
+// askers of armor class and speed ([ReadSheet], and resolution's) build
+// their facts here, so those questions carry exactly what [Game.Check] lets
+// an effect on them read. The questions asked with no facts, Can (what
+// alone) and Sight are built by their askers by hand, carrying nothing the
+// table does not list. [Can]'s what
 // is the asker's own and is not in it; a subject that is no sheet question
 // has no facts here.
 func QuestionFacts(subject effects.Subject, facts SheetFacts) effects.Facts {
@@ -152,7 +155,7 @@ func Holdable(st Status, facts SheetFacts) error {
 			if !strict {
 				continue
 			}
-			bound := len(effect.When) == 0 && subject != Can
+			bound := len(effect.When) == 0
 			said := QuestionFacts(subject, facts)
 			for _, when := range effect.When {
 				if !sheetAsked(subject, whenWords(when)) {

@@ -65,26 +65,13 @@ func TestEveryGivingAsksWhetherItsHolderCanHoldIt(t *testing.T) {
 			if !ok || fn.Body == nil {
 				continue
 			}
-			gives, asks := false, false
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				call, ok := n.(*ast.CallExpr)
-				if !ok {
-					return true
-				}
-				switch name := calledName(call); name {
-				case "Holdable", "AnyoneCanHold":
-					asks = true
-				case "Give":
-					gives = gives || givesAStatus(call)
-				}
-				return true
-			})
+			gives, blind := givingsIn(fn.Body)
 			if !gives {
 				continue
 			}
 			name := file.Name.Name + "." + funcName(fn)
 			found[name] = true
-			if _, excused := notAsked[name]; !asks && !excused {
+			if _, excused := notAsked[name]; blind && !excused {
 				rel, _ := filepath.Rel(root, path)
 				unasked = append(unasked, name+" ("+rel+")")
 			}
@@ -109,27 +96,75 @@ func calledName(call *ast.CallExpr) string {
 	return ""
 }
 
-// givesAStatus is whether a call to some Give passes a GiveInput: a status
-// giving, not another type's Give.
-func givesAStatus(call *ast.CallExpr) bool {
-	if len(call.Args) != 1 {
-		return false
+// givingsIn is whether body gives a status, and whether any giving in it
+// goes unasked. A giving is any call to a method Give with one argument,
+// whatever that argument is (a literal GiveInput, a variable, a helper's
+// result): in this module only Game.Give is called so. It is asked when its
+// result is assigned to a name and Holdable or AnyoneCanHold is called on
+// a value read from that same name (given.Status). A giving whose result is
+// dropped, or asked about through another name, is unasked.
+//
+// What it cannot see: Game.Give called through a function value (f :=
+// g.Give), and an ask whose argument is the giving's result copied to
+// another name first (that reads as unasked: a false red, never a false
+// green).
+func givingsIn(body *ast.BlockStmt) (gives, unasked bool) {
+	asked := map[string]bool{}
+	ast.Inspect(body, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok {
+			if name := calledName(call); (name == "Holdable" || name == "AnyoneCanHold") && len(call.Args) > 0 {
+				if root := rootName(call.Args[0]); root != "" {
+					asked[root] = true
+				}
+			}
+		}
+		return true
+	})
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for _, rhs := range n.Rhs {
+				if call, ok := rhs.(*ast.CallExpr); ok && isGiving(call) {
+					gives = true
+					if id, ok := n.Lhs[0].(*ast.Ident); !ok || !asked[id.Name] {
+						unasked = true
+					}
+				}
+			}
+			return false
+		case *ast.CallExpr:
+			if isGiving(n) {
+				gives, unasked = true, true
+			}
+		}
+		return true
+	})
+	return gives, unasked
+}
+
+// isGiving is whether call is a method Give with one argument.
+func isGiving(call *ast.CallExpr) bool {
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	return ok && sel.Sel.Name == "Give" && len(call.Args) == 1
+}
+
+// rootName is the name an expression reads from: given for given.Status,
+// st for st; "" for anything else.
+func rootName(e ast.Expr) string {
+	for {
+		switch x := e.(type) {
+		case *ast.Ident:
+			return x.Name
+		case *ast.SelectorExpr:
+			e = x.X
+		case *ast.StarExpr:
+			e = x.X
+		case *ast.ParenExpr:
+			e = x.X
+		default:
+			return ""
+		}
 	}
-	unary, ok := call.Args[0].(*ast.UnaryExpr)
-	if !ok {
-		return false
-	}
-	lit, ok := unary.X.(*ast.CompositeLit)
-	if !ok {
-		return false
-	}
-	switch typ := lit.Type.(type) {
-	case *ast.Ident:
-		return typ.Name == "GiveInput"
-	case *ast.SelectorExpr:
-		return typ.Sel.Name == "GiveInput"
-	}
-	return false
 }
 
 // funcName is fn as notAsked names it: "f", or "(*T).f" for a method.
