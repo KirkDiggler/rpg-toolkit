@@ -37,10 +37,12 @@ import (
 // answers it, and the steps after it re-answer from theirs, as a player
 // would. A draft no offer can complete is stranded, and none may be.
 //
-// BY DEFAULT IT SAMPLES. Every combination is enumerated, and one draft in
-// [sweepStride] of each class's is built and answered, so every class runs
-// and the drafts it takes fall across its subclasses, races, picks and
-// backgrounds. The whole sweep is a flag away and is what a change to an
+// BY DEFAULT IT SAMPLES, DETERMINISTICALLY. Every combination is
+// enumerated in a fixed order, and one draft in [sweepStride] of each
+// class's is built and answered: the first, then every 61st. No seed and
+// no randomness, so a stranded draft is the same draft on every run, every
+// class runs, and the drafts it takes fall across its subclasses, races,
+// picks and backgrounds. The whole sweep is a flag away and is what a change to an
 // offer or a judge runs before it is pushed:
 //
 //	go test ./character -run TestEveryOfferAnsweredFromItselfIsAccepted -sweep.full
