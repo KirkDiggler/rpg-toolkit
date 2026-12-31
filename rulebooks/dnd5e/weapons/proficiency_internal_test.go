@@ -25,7 +25,7 @@ func TestProficiencyTableSuite(t *testing.T) {
 // A count, deliberately. Adding a grant without adding it to the external
 // suite's list fails here, which is the only place that can notice.
 func (s *ProficiencyTableTestSuite) TestTheSpecificGrantTableHoldsEveryGrantTheTestsKnowAbout() {
-	s.Assert().Len(specificWeaponGrants, 17,
+	s.Assert().Len(specificWeaponGrants, 21,
 		"a grant was added or removed — mirror it in proficiency_test.go's specificGrants")
 }
 
