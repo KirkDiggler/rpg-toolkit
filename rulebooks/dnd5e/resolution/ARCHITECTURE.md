@@ -452,7 +452,8 @@ without its check.
 
 The check is the rulebook's, thrown once on the courier's test road
 (`throwTest`):
-- the user's sheet gives the skill modifier;
+- the user's sheet gives the skill modifier, and what its worn gear imposes
+  (`CheckImposed`: plate's disadvantage on Stealth) joins the roll;
 - the die is named as the check door names it;
 - the user's statuses hear a check event, so Guidance answers it as it
   answers any check.
@@ -464,13 +465,17 @@ tells the check whole: the skill, the die, the total, the arithmetic, and the
 DC or one verdict per watcher.
 
 **Where watchers come from.** Against `passive: perception of watchers`, the
-watchers are every other participant that is hostile to the user
-(`LiveWorld.IsHostile`, watcher toward user) and sees the user
-(`LiveWorld.SeesWithin`), read from the world the call is lent. Who watches
-is a rule, so it lives here; the encounter answers stance and sight and
-nothing more. A pair whose stance or sight cannot be told refuses the use
-before the charge (`ErrBadAction`). Watchers are worked out in preflight,
-sorted by id.
+watchers are every other participant not on the user's side
+(`LiveWorld.IsAllied`, watcher toward user: a neutral guard watches, an ally
+does not; rpg-project#2051) that sees the user (`LiveWorld.SeesWithin`), read
+from the world the call is lent. One resolver (`watchersOf`) turns the word
+into ids. Who watches is a rule, so it lives here; the encounter answers
+stance and sight and nothing more. A pair whose side or sight cannot be told
+refuses the use before the charge (`ErrBadAction`). Watchers are worked out
+in preflight, in the cast's sorted order. Which arm a gate carries, and the
+`Of` words beyond watchers, wait on the rulebook naming them
+(rpg-project#2049). A place the host says nothing about is answered as
+veiling every observer, which a Hide reads as unseen (rpg-project#2050).
 
 Each watcher's DC is its sheet's passive Perception, which the sheet reads as
 its statuses leave it. That DC is shifted by what the places the user stands
@@ -479,11 +484,17 @@ rule). One total is compared with every watcher. A watcher is beaten when the
 total meets its DC, and the check passes when every watcher is beaten; with
 nobody watching, it passes.
 
-**What worn gear imposes is not read yet.** Heavy armour's Stealth
-disadvantage (`armor.StealthDisadvantage`) waits on the sheet saying what worn
-gear imposes on a check (rpg-project#2043). Until then a gated Hide in plate
-rolls one plain d20
-(`TestHideInPlateRollsAPlainD20WaitingOnWhatWornGearImposes`).
+**What worn gear imposes.** The sheet names it (`CheckImposed`,
+rpg-project#2043): plate on Stealth is disadvantage, the armour named. The
+plain check door joins it beside the situation's disadvantage, building the
+check from the route (a bare ability route has no skill), and its route pick
+ranks a route the gear hinders below one with an equal margin
+(`bestApproach`). The gate's road joins it before the throw. A watcher's
+dimmed notice shifts that watcher's DC, never the user's roll.
+
+**The old activation path reads only a status.** `activationReadsParts`
+refuses any other part of the effect an ability gives, by name, at preflight
+and at the giving, so a tested giving is never landed there unchecked.
 
 ## Extension rule
 

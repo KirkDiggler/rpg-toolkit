@@ -1,6 +1,6 @@
 # Run — 2026-12-31 — A gated effect makes its check
 
-[rpg-project#2025](https://github.com/KirkDiggler/rpg-project/issues/2025), part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949). Module `rulebooks/dnd5e/resolution`. The pin moves to `rulebooks/dnd5e` v0.337.15, the newest tag; v0.337.14 carries the check gate (rpg-toolkit#3204).
+[rpg-project#2025](https://github.com/KirkDiggler/rpg-project/issues/2025), part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949). Module `rulebooks/dnd5e/resolution`. The pin moves to `rulebooks/dnd5e` v0.337.17 (the worn-gear answer, rpg-toolkit#3213); v0.337.14 carries the check gate (rpg-toolkit#3204).
 
 ## Shipped
 
@@ -11,8 +11,8 @@
   - The user's statuses hear the check event.
   - A pass lands the status or the heal. A fail lands nothing, and the price is spent either way.
 - **Watchers.**
-  - Who: every other participant hostile to the user that sees the user, read from the lent world in preflight.
-  - Refusal: an unknown stance or sight refuses the use before the charge.
+  - Who: every other participant not on the user's side that sees the user, read from the lent world in preflight (`watchersOf`). The review round widened it from the hostile only, by the operator's ruling (rpg-project#2051, item 1).
+  - Refusal: an unknown side or sight refuses the use before the charge.
   - DC: each watcher's sheet's passive Perception, shifted by `noticeDimmed`.
   - Verdict: a watcher is beaten when the total meets its DC.
 - **Preflight refusals:** a passive score other than Perception, and a check against watchers with no world.
@@ -27,8 +27,8 @@
 
 ## Found
 
-- **Heavy armour's Stealth disadvantage needs a rulebook primitive.** `skill` is not a status `when` word, and nothing reads `armor.StealthDisadvantage` into a roll mode. Resolution would have to know what Stealth is to do it. It waits on rpg-project#2043 (the sheet says what worn gear imposes on a check). Today's behaviour is pinned by `TestHideInPlateRollsAPlainD20WaitingOnWhatWornGearImposes`: Hide in plate rolls one plain d20. When #2043 lands, that one test flips. A disadvantage on the hider flips it now, as checked with exhaustion 1. The gate's skill is not put on the check event as a fact, because nothing reads it yet.
-- **The encounter's sight treats every standing place as a veil** unless the host's `Sight` also answers `Veils`. A host must say that thin smoke takes no sight, or a hider in thin smoke has no watchers at all.
+- **Heavy armour's Stealth disadvantage needed a rulebook primitive.** `skill` is not a status `when` word, and nothing read `armor.StealthDisadvantage` into a roll mode. The sheet now answers it (`CheckImposed`, rpg-project#2043), and review round 1 joins it at both doors. The gate's skill is not put on the check event as a fact, because nothing reads it.
+- **The encounter's sight treats every standing place as a veil** unless the host's `Sight` also answers `Veils`. A host must say that thin smoke takes no sight, or a hider in thin smoke has no watchers at all. Filed as rpg-project#2050 (encounter and session).
 - **A watcher who is down is not yet excluded by an hp test.** Sight decides. Not built; named.
 
 ## Mutants
@@ -44,6 +44,20 @@ Killed:
 - an unknown stance guessed;
 - a non-Perception passive read;
 - the gate skipped on a status body.
+
+## Review round 1 (review 6570225109)
+
+Taken in this round, all but the Important's arm switch, which waits on the rulebook naming a gate's arm and its `Of` words (rpg-project#2049):
+- **Worn gear, at both doors** (rulebooks/dnd5e v0.337.17). `checkSheet` gains `CheckImposed`. The plain check door joins it beside the situation's disadvantage, building the check from the route; the gate's road joins it before the throw. The waiting test flipped: `TestHideInPlateIsAtDisadvantageNamingTheArmour` (two d20s, the lower kept, the plate named; a fail gives no hidden), and `TestAdvantageOnTheCheckCancelsThePlate`.
+- **The route pick under the gear.** At an equal margin, a route the gear hinders ranks below one it does not: plate picks Acrobatics over Stealth (`TestAnEqualRouteFreeOfTheArmourIsPicked`). Ties otherwise stay in authored order.
+- **Watchers (operator ruling, item 1).** Everyone not on the hider's side who sees it, a neutral guard included (`TestANeutralWhoSeesTheUserIsAWatcher`). Item 2 (seen plainly, no roll gets past) waits on the plain-versus-dimmed sight answer and rpg-project#2050.
+- **Minor 1.** The dimmed-disadvantage branch on the gate is deleted: a watcher's passive notice is a DC shift, never the hider's roll.
+- **Minor 2.** A real monster watcher (a wolf, passive 13: 12 loses, 13 wins) and a monster hider (its stat block's Stealth) are pinned.
+- **Minor 3.** Pinned: a status's auto fail on both arms; watchers for a gated heal; the test's DC as the highest watcher's (a second offer is put while it is not beaten). The watcher sort was redundant, because the cast's order is sorted at attach (R4); it is removed rather than pinned.
+- **Minor 4.** The old activation path asks the effect's parts and refuses any part but a status by name (`activationReadsParts`), at preflight and at the giving. No producer carries a test there, so its pin is the function's own test.
+- **Minor 5.** The veil gap is rpg-project#2050 (encounter and session).
+
+Mutants killed: the gear dropped at the gate and at the plain door; the tie rule dropped; a monster watcher's passive zeroed; the monster hider's sheet skipped; allies counted; auto fail ignored on the watchers arm and on the DC arm; watchers skipped for a heal; the highest DC dropped from the test.
 
 ## Mistaken
 
