@@ -247,8 +247,11 @@ func (s *MonkEncounterSuite) createShortsword() *weapons.Weapon {
 // LEVEL 2: KI FEATURE TESTS — REAL FEATURE ACTIVATION
 // =============================================================================
 
-func (s *MonkEncounterSuite) TestFlurryOfBlows_BanksTwoStrikes() {
-	s.Run("Flurry of Blows consumes 1 Ki and banks 2 flurry strikes", func() {
+// Flurry of Blows is not in play until its strikes can be made
+// (rpg-project#2060, features.NotInPlay): its press is refused and spends
+// nothing. Its press behind the list is the features package's to test.
+func (s *MonkEncounterSuite) TestFlurryOfBlows_IsRefusedWhileNotInPlay() {
+	s.Run("Flurry of Blows is refused and spends no Ki", func() {
 		// A level 2 monk of the same id needs a bus of its own: the level 1
 		// monk set up above is still subscribed to this one.
 		s.bus = events.NewEventBus()
@@ -267,9 +270,9 @@ func (s *MonkEncounterSuite) TestFlurryOfBlows_BanksTwoStrikes() {
 
 		err = flurry.Activate(s.ctx, s.monk, features.FeatureInput{})
 
-		s.Require().NoError(err)
-		s.Equal(1, ki.Current())
-		s.Equal(2, s.monk.CapacityLeft(combat.CapacityFlurryStrike))
+		s.Require().Error(err)
+		s.Equal(2, ki.Current())
+		s.Zero(s.monk.CapacityLeft(combat.CapacityFlurryStrike))
 	})
 }
 
@@ -387,18 +390,15 @@ func (s *MonkEncounterSuite) TestKi_ExhaustionPreventsActivation() {
 		s.T().Logf("  Monk: %s (Level 2, Ki: %d/2)", s.monk.GetName(), ki.Current())
 		s.T().Log("")
 
-		// Use Flurry of Blows to consume 1 Ki
-		flurry := s.monk.GetFeature("flurry_of_blows")
-		s.Require().NotNil(flurry)
-
-		err := flurry.Activate(s.ctx, s.monk, features.FeatureInput{Bus: s.bus})
-		s.Require().NoError(err)
-		s.T().Log("→ Flurry of Blows activated (1 Ki spent)")
-		s.T().Logf("  Ki remaining: %d/2", ki.Current())
-
-		// Use Patient Defense to consume the last Ki
+		// Use Patient Defense twice to consume both Ki (Flurry of Blows is
+		// not in play, and refuses its press).
 		patientDefense := s.monk.GetFeature("patient_defense")
 		s.Require().NotNil(patientDefense)
+
+		err := patientDefense.Activate(s.ctx, s.monk, features.FeatureInput{Bus: s.bus})
+		s.Require().NoError(err)
+		s.T().Log("→ Patient Defense activated (1 Ki spent)")
+		s.T().Logf("  Ki remaining: %d/2", ki.Current())
 
 		err = patientDefense.Activate(s.ctx, s.monk, features.FeatureInput{Bus: s.bus})
 		s.Require().NoError(err)

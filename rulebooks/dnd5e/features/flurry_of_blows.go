@@ -47,12 +47,12 @@ func (f *FlurryOfBlows) Status(in *StatusInput) (*StatusOutput, error) {
 func (f *FlurryOfBlows) Name() string { return f.name }
 
 // Description returns what activating this feature does, in the player's
-// voice. Activation spends the ki and banks two flurry strikes, but no
-// action can spend them yet (rpg-project#2060), so the words say it is not
-// in play; the "Not yet implemented." sentence goes with that tool.
+// voice. No action can make the flurry strikes yet (rpg-project#2060), so
+// the words say it is not in play and its press is refused ([NotInPlay]);
+// the "Not yet implemented." sentence goes when it leaves the list.
 func (f *FlurryOfBlows) Description() string {
-	return "Not yet implemented. Will let you spend 1 ki point to make two unarmed strikes as bonus attacks; " +
-		"today it spends the ki and no attack can use the strikes."
+	return "Not yet implemented. Will let you spend 1 ki point right after you take the Attack action " +
+		"to make two unarmed strikes as a bonus action."
 }
 
 // GetID implements core.Entity
@@ -65,19 +65,51 @@ func (f *FlurryOfBlows) GetType() core.EntityType {
 	return EntityTypeFeature
 }
 
-// CanActivate implements core.Action[FeatureInput]
-func (f *FlurryOfBlows) CanActivate(_ context.Context, owner core.Entity, _ FeatureInput) error {
-	// Cast owner to ResourceAccessor to check Ki
+// CanActivate implements core.Action[FeatureInput]. Flurry of Blows is not
+// in play ([NotInPlay]): its strikes cannot be made until resolution's half
+// of rpg-project#2060 lands, so the press is refused and nothing is spent.
+// Behind that refusal is [FlurryOfBlows.canPress], the press's own check.
+func (f *FlurryOfBlows) CanActivate(ctx context.Context, owner core.Entity, input FeatureInput) error {
+	if err := refuseNotInPlay(f.Ref(), "Flurry of Blows"); err != nil {
+		return err
+	}
+	return f.canPress(ctx, owner, input)
+}
+
+// errFlurryBeforeAttack is the words the press is refused in before the
+// Attack action this turn.
+const errFlurryBeforeAttack = "Flurry of Blows comes right after you take the Attack action this turn"
+
+// canPress is the press's own check: a monk with ki who has taken the
+// Attack action this turn (2014: "immediately after you take the Attack
+// action").
+//
+// WHAT IT READS FOR THE ATTACK ACTION is the ledger's own evidence: the
+// Martial Arts bonus attack that [character.CostOfAttack] banks when a monk
+// takes the Attack action. Not the attack capacity itself, which is zero
+// once the swings are spent, so a level-2 monk who has attacked would be
+// refused. Where it falls short of 2014: a monk who attacks with a weapon
+// that is not a monk weapon, or in armour or with a shield, banks no Martial
+// Arts bonus attack and is refused here, though the rule allows the flurry.
+// The Attack action recording itself (the bank side as data) is the tool
+// that closes it.
+func (f *FlurryOfBlows) canPress(_ context.Context, owner core.Entity, _ FeatureInput) error {
 	accessor, ok := owner.(coreResources.ResourceAccessor)
 	if !ok {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "owner does not implement ResourceAccessor")
 	}
-
-	// Check if Ki is available
 	if !accessor.IsResourceAvailable(resources.Ki) {
 		return rpgerr.New(rpgerr.CodeResourceExhausted, "no ki points remaining")
 	}
-
+	ledger, ok := owner.(interface {
+		CapacityLeft(combat.CapacityType) int
+	})
+	if !ok {
+		return rpgerr.New(rpgerr.CodeInvalidArgument, "owner cannot say what it has banked this turn")
+	}
+	if ledger.CapacityLeft(combat.CapacityMartialArtsBonusAttack) <= 0 {
+		return rpgerr.New(rpgerr.CodePrerequisiteNotMet, errFlurryBeforeAttack)
+	}
 	return nil
 }
 
@@ -86,9 +118,22 @@ type flurryOwner interface {
 	BankCapacity(combat.CapacityType, int)
 }
 
-// Activate implements core.Action[FeatureInput].
+// Activate implements core.Action[FeatureInput]: refused while Flurry of
+// Blows is not in play ([NotInPlay]), and otherwise [FlurryOfBlows.press].
 func (f *FlurryOfBlows) Activate(ctx context.Context, owner core.Entity, input FeatureInput) error {
-	if err := f.CanActivate(ctx, owner, input); err != nil {
+	if err := refuseNotInPlay(f.Ref(), "Flurry of Blows"); err != nil {
+		return err
+	}
+	return f.press(ctx, owner, input)
+}
+
+// press spends 1 ki and banks two flurry strikes for this turn: each is
+// made from the capacity table's flurry strike entry
+// ([character.AssembleFlurryStrike]). The bonus action is the press's slot
+// ([FlurryOfBlows.ActionType]), taken by whoever pays the press. The bank is
+// the turn's: the turn's end empties it.
+func (f *FlurryOfBlows) press(ctx context.Context, owner core.Entity, input FeatureInput) error {
+	if err := f.canPress(ctx, owner, input); err != nil {
 		return err
 	}
 

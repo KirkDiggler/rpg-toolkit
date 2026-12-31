@@ -9,6 +9,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	effects "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -59,7 +61,7 @@ func (s *EndedWordsSuite) TestAnOverrideIsForItsReasonOnly() {
 // TestTheWordsSpeakOfItsHolder: one form serves the holder and every
 // observer, so no line says "you".
 func (s *EndedWordsSuite) TestTheWordsSpeakOfItsHolder() {
-	s.Equal("its holder rested", s.words(&status.EndedWordsInput{Status: "blessed", Why: status.ReasonRested}))
+	s.Equal("a rest ended it", s.words(&status.EndedWordsInput{Status: "blessed", Why: status.ReasonRested}))
 	s.Equal("its time ran out", s.words(&status.EndedWordsInput{Status: "blessed", Why: status.ReasonExpired}))
 }
 
@@ -86,7 +88,7 @@ func (s *EndedWordsSuite) TestAWorldStatusEndsWithTheTablesWords() {
 	s.Require().NoError(err)
 	s.game = world
 
-	s.Equal("its holder rested", s.words(&status.EndedWordsInput{Status: "feasted", Why: status.ReasonRested}))
+	s.Equal("a rest ended it", s.words(&status.EndedWordsInput{Status: "feasted", Why: status.ReasonRested}))
 	s.Equal("Feasted was given to its holder",
 		s.words(&status.EndedWordsInput{Status: "dodging", Why: status.ReasonGiven, GivenBy: "feasted"}))
 }
@@ -100,6 +102,7 @@ func (s *EndedWordsSuite) TestAnEndingWithoutWordsIsRefusedNeverTheId() {
 		"no status":           {Why: status.ReasonRested},
 		"an unknown giver":    {Status: "dodging", Why: status.ReasonGiven, GivenBy: "no_such_status"},
 		"a giver not a given": {Status: "dodging", Why: status.ReasonRested, GivenBy: "raging"},
+		"an unknown status":   {Status: "frenzy", Why: status.ReasonMembersEmpty},
 	} {
 		s.Run(name, func() {
 			out, err := s.game.EndedWords(in)
@@ -109,4 +112,95 @@ func (s *EndedWordsSuite) TestAnEndingWithoutWordsIsRefusedNeverTheId() {
 	}
 	_, err := s.game.EndedWords(nil)
 	s.Require().Error(err)
+}
+
+// TestConcentrationLostToAFailedSaveSaysSo: concentrating's "lost" ending
+// fires on a failed concentration save, whatever the damage, so it says the
+// save failed, not that its holder took damage.
+func (s *EndedWordsSuite) TestConcentrationLostToAFailedSaveSaysSo() {
+	words := s.words(&status.EndedWordsInput{Status: "concentrating", Why: status.ReasonDamaged})
+	s.Equal("its holder failed to keep concentrating", words)
+	s.NotContains(words, "took damage")
+}
+
+// TestAStatusAnAttackEndsSaysItsHolderAttacked: hidden and helped end on
+// their holder's attack, which is what a player reads.
+func (s *EndedWordsSuite) TestAStatusAnAttackEndsSaysItsHolderAttacked() {
+	s.Equal("its holder attacked", s.words(&status.EndedWordsInput{Status: "hidden", Why: status.ReasonConsumed}))
+	s.Equal("its holder attacked", s.words(&status.EndedWordsInput{Status: "helped", Why: status.ReasonConsumed}))
+}
+
+// TestANextTurnReadsTrueInAndOutOfAFight: next_turn is a holder's next turn
+// in a fight and one world round outside one, and a kept record passes
+// its keeper's to its receivers: the words say what is true of all three.
+func (s *EndedWordsSuite) TestANextTurnReadsTrueInAndOutOfAFight() {
+	words := s.words(&status.EndedWordsInput{Status: "dodging", Why: status.ReasonNextTurn})
+	s.Equal("a round passed", words)
+	s.NotContains(words, "turn")
+}
+
+// TestAGiverWithNoTitleIsRefused: a giving's words name the given status by
+// its title; one with none is refused rather than named by its id.
+func (s *EndedWordsSuite) TestAGiverWithNoTitleIsRefused() {
+	world, err := status.NewGame(&status.GameInput{Rulebook: append(status.Rulebook(), status.Status{
+		Name: "untitled", Again: effects.Ignore,
+		Ends: []effects.Ending{{On: []effects.Subject{status.ShortRest}, Why: status.ReasonRested}},
+	})})
+	s.Require().NoError(err)
+	out, err := world.EndedWords(&status.EndedWordsInput{Status: "dodging", Why: status.ReasonGiven, GivenBy: "untitled"})
+	s.Require().Error(err)
+	s.ErrorContains(err, "title")
+	s.Nil(out)
+}
+
+// TestAHostsEndingIsWorded: a place the host closes, and a giving the host
+// remakes, end with the host's own reasons, worded here like any other.
+func (s *EndedWordsSuite) TestAHostsEndingIsWorded() {
+	s.Equal("its place was closed", s.words(&status.EndedWordsInput{Status: "blessed", Why: status.ReasonClosed}))
+	s.Equal("its giving was made again, leaving its holder out", s.words(&status.EndedWordsInput{Status: "blessed", Why: status.ReasonRestarted}))
+}
+
+// inertHeld is id loaded as a held status whose world entry is gone from
+// the list ([status.InertGone]), with why it is inert.
+func (s *EndedWordsSuite) inertHeld(id string) status.InertReason {
+	out, err := s.game.Load(&status.LoadInput{Saved: status.Data{ID: id, Link: "feast-1"}})
+	s.Require().NoError(err)
+	why, ok := status.InertOf(out.Status)
+	s.Require().True(ok, "%q loads inert", id)
+	return why
+}
+
+// TestAnInertStatusEndsInTheReasonsWords: a world status whose entry left
+// the list loads inert and keeps its link, so it still truly ends: its
+// holder departs, or the concentration keeping its link up breaks. The
+// game no longer has it, yet its ending is worded, by the reason's line,
+// when the caller says it is held inert; only a status neither in the game
+// nor held inert (a typo) is refused.
+func (s *EndedWordsSuite) TestAnInertStatusEndsInTheReasonsWords() {
+	why := s.inertHeld("feasted")
+	s.Equal("the one holding or keeping it left the run",
+		s.words(&status.EndedWordsInput{Status: "feasted", Why: status.ReasonDeparted, Inert: why}))
+	s.Equal("the concentration keeping it up ended",
+		s.words(&status.EndedWordsInput{Status: "feasted", Why: status.ReasonConcentrationBroken, Inert: why}))
+
+	_, err := s.game.EndedWords(&status.EndedWordsInput{Status: "feasted", Why: status.ReasonDeparted})
+	s.Require().Error(err, "not said to be held inert, it is a status this game does not have")
+	s.Contains(err.Error(), "feasted")
+}
+
+// TestAnInertCopyTakesNoRulebookStatussOwnLine: a status's own line is the
+// rulebook status's, and a copy held inert under its name (a world status
+// the rulebook's name has since taken, [status.InertClash]) is not that
+// status: its ending reads the reason's line.
+func (s *EndedWordsSuite) TestAnInertCopyTakesNoRulebookStatussOwnLine() {
+	s.Equal("nothing it kept up remains",
+		s.words(&status.EndedWordsInput{Status: "frenzied", Why: status.ReasonMembersEmpty, Inert: status.InertClash}))
+}
+
+// TestAnInertReasonTheGameDoesNotHaveIsRefused: inert is one of the
+// reasons a load writes; any other is refused, as an unknown reason is.
+func (s *EndedWordsSuite) TestAnInertReasonTheGameDoesNotHaveIsRefused() {
+	_, err := s.game.EndedWords(&status.EndedWordsInput{Status: "feasted", Why: status.ReasonDeparted, Inert: "misplaced"})
+	s.Require().Error(err)
+	s.Contains(err.Error(), "misplaced")
 }

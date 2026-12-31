@@ -43,11 +43,25 @@ func Unasked(submissions *Submissions, asked ...*Requirements) *ValidationError 
 			Source:   sub.Source,
 			Category: sub.Category,
 			ChoiceID: sub.ChoiceID,
-			Message:  sourceWords(sub.Source) + " does not ask you to choose " + categoryWords(sub.Category) + answerWords(sub),
+			Message:  doesNotAsk(sub.Source) + " to choose " + categoryWords(sub.Category) + answerWords(sub),
 		}
 	}
 	return nil
 }
+
+// doesNotAsk is the opening of a refusal for a choice source does not ask
+// for: "Your class does not ask you", or, with no source to name, "Nothing
+// asks you".
+func doesNotAsk(source shared.ChoiceSource) string {
+	words := sourceWords(source)
+	if words == noSourceWords {
+		return "Nothing asks you"
+	}
+	return words + " does not ask you"
+}
+
+// noSourceWords is [sourceWords] for a source it cannot name.
+const noSourceWords = "Nothing here"
 
 // sourceWords is who asks for a choice, as a player reads it.
 func sourceWords(source shared.ChoiceSource) string {
@@ -63,7 +77,7 @@ func sourceWords(source shared.ChoiceSource) string {
 	case shared.SourceBackground:
 		return "Your background"
 	default:
-		return "Nothing here"
+		return noSourceWords
 	}
 }
 
