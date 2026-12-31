@@ -53,7 +53,11 @@ var holdEnders = map[generic.Value]bool{
 // is what the words are read for: a Trance kept by concentrating that ends
 // on damage is told as Trance's ending ("its holder took damage"), never as
 // a failed concentration check nobody rolled. Empty for an ending with no
-// root cause under the link, told as concentrating's.
+// root cause under the link, told as concentrating's. A root cause no
+// player is told of ([goneRecord.quiet]: a keeper's record, a status that
+// declares [status.ToldNever]) leaves status empty: its reason is the
+// break's, worded as concentrating's ending, so its own lines say nothing
+// of it.
 type breakEnding struct {
 	status  string
 	why     generic.Value
@@ -62,6 +66,9 @@ type breakEnding struct {
 
 // causeOf is g's ending as a break tells it.
 func causeOf(g goneRecord) breakEnding {
+	if g.quiet {
+		return breakEnding{why: g.Gone.Why, givenBy: g.GivenBy}
+	}
 	return breakEnding{status: g.Gone.Status, why: g.Gone.Why, givenBy: g.GivenBy}
 }
 

@@ -11,9 +11,11 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -123,6 +125,13 @@ func (s *SubraceRowsSuite) TestAHillDwarfsToughnessRaisesHerMaximumEveryLevel() 
 	s.Equal(8+2+1, char.GetMaxHitPoints(), "level 1: the toughness's 1")
 	s.Equal(char.GetMaxHitPoints(), char.GetHitPoints(), "she is created at her maximum")
 	s.Equal(8+2, mustToData(s.T(), char).MaxHitPoints, "the base holds no raise")
+	from := ""
+	for _, held := range mustToData(s.T(), char).Statuses {
+		if held.ID == "dwarven_toughness" {
+			from, _ = held.With[status.FromHole].(string)
+		}
+	}
+	s.Equal("ref:dnd5e:races:dwarf", from, "the toughness records the race it came from")
 
 	char.experience = ExperienceThresholdForLevel(3)
 	for i, want := range []int{8 + 2 + 7 + 2, 8 + 2 + 7 + 7 + 3} {
@@ -149,4 +158,79 @@ func (s *SubraceRowsSuite) TestAHillDwarfsToughnessRaisesHerMaximumEveryLevel() 
 	m, err := mountain.ToCharacter(context.Background(), "mountain-dwarf-monk", events.NewEventBus())
 	s.Require().NoError(err)
 	s.Equal(8+2, m.GetMaxHitPoints(), "a Mountain Dwarf has no toughness")
+}
+
+// rockGnome is a Rock Gnome draft named, of background bg, before a class.
+func (s *SubraceRowsSuite) rockGnome(bg backgrounds.Background) *Draft {
+	draft, err := NewDraft(&DraftConfig{ID: "rock-gnome", PlayerID: "p"})
+	s.Require().NoError(err)
+	s.Require().NoError(draft.SetName(&SetNameInput{Name: "Tock"}))
+	s.Require().NoError(draft.SetRace(&SetRaceInput{RaceID: races.Gnome, SubraceID: races.RockGnome}))
+	s.Require().NoError(draft.SetBackground(&SetBackgroundInput{BackgroundID: bg}))
+	return draft
+}
+
+// Tinker: a Rock Gnome holds tinker's tools from her subrace, read with
+// her race's training ([races.Training]); a Forest Gnome does not.
+func (s *SubraceRowsSuite) TestARockGnomeHoldsTinkersTools() {
+	draft := s.rockGnome(backgrounds.Sage)
+	s.Require().NoError(draft.SetClass(classFromOffer(draft, classes.Fighter, "")))
+	s.Require().NoError(draft.SetAbilityScores(&SetAbilityScoresInput{Scores: shared.AbilityScores{
+		abilities.STR: 14, abilities.DEX: 14, abilities.CON: 14, abilities.INT: 14, abilities.WIS: 14, abilities.CHA: 14,
+	}, Method: "standard-array"}))
+	char, err := draft.ToCharacter(context.Background(), "rock-gnome", events.NewEventBus())
+	s.Require().NoError(err)
+	s.Contains(mustToData(s.T(), char).ToolProficiencies, proficiencies.ToolTinker)
+
+	_, _, tools := races.Training(races.Gnome, races.ForestGnome)
+	s.Empty(tools, "a Forest Gnome has no tinker's tools")
+}
+
+// A Rock Gnome Guild Artisan is still offered tinker's tools, for the item:
+// she keeps it, and the proficiency is held once (rpg-project#2077). A
+// Rock Gnome monk's tool question leaves them out, for they are hers.
+func (s *SubraceRowsSuite) TestARockGnomesTinkersToolsFollowTheRepeatedToolRule() {
+	draft := s.rockGnome(backgrounds.GuildArtisan)
+	var asked *choices.EquipmentRequirement
+	for _, eq := range draft.BackgroundRequirements().Equipment {
+		if eq.ID == choices.GuildArtisanTools {
+			asked = eq
+		}
+	}
+	s.Require().NotNil(asked)
+	s.Equal("Choose your artisan's tools (you already have the Tinker's Tools proficiency)", asked.Label)
+	in := backgroundFromOffer(draft, backgrounds.GuildArtisan)
+	for i := range in.Choices.Equipment {
+		if in.Choices.Equipment[i].ChoiceID == choices.GuildArtisanTools {
+			in.Choices.Equipment[i].CategorySelections = []shared.EquipmentID{shared.EquipmentID(proficiencies.ToolTinker)}
+		}
+	}
+	s.Require().NoError(draft.SetBackground(in))
+	s.Require().NoError(draft.SetClass(classFromOffer(draft, classes.Fighter, "")))
+	s.Require().NoError(draft.SetAbilityScores(&SetAbilityScoresInput{Scores: shared.AbilityScores{
+		abilities.STR: 14, abilities.DEX: 14, abilities.CON: 14, abilities.INT: 14, abilities.WIS: 14, abilities.CHA: 14,
+	}, Method: "standard-array"}))
+	s.Require().NoError(draft.ValidateChoices(), "the repeated tool is not refused: the pick is the item")
+	char, err := draft.ToCharacter(context.Background(), "tinker", events.NewEventBus())
+	s.Require().NoError(err)
+	data := mustToData(s.T(), char)
+	carried, held := 0, 0
+	for _, item := range data.Inventory {
+		if item.ID == string(proficiencies.ToolTinker) {
+			carried += item.Quantity
+		}
+	}
+	for _, t := range data.ToolProficiencies {
+		if t == proficiencies.ToolTinker {
+			held++
+		}
+	}
+	s.Equal(1, carried, "she keeps the item")
+	s.Equal(1, held, "the proficiency is held once")
+
+	monk := s.rockGnome(backgrounds.Sage)
+	tools := monk.classRequirementsFor(classes.Monk, "").Tools
+	s.Require().NotNil(tools)
+	s.NotContains(tools.Options, string(proficiencies.ToolTinker), "the monk does not offer what she holds")
+	s.Contains(tools.Label, "Tinker's Tools", "and says so")
 }

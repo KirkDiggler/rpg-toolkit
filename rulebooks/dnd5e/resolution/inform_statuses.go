@@ -187,6 +187,13 @@ func (p *preview) seenHolding(member string, sighting *encounter.StatusSet) (see
 	rulebook := status.Rulebook() // built once per sighting, not once per key
 	for at, key := range sighting.Statuses {
 		id, _ := strings.CutPrefix(key.StatusRef, prefix)
+		if p.in.Game.Quiet(id) {
+			// A status no player is told of is no sighting: it has no row,
+			// depending or not, and its name is said nowhere. A sighting
+			// carries an id and no copy, so this is the game's word on the
+			// id ([status.Game.Quiet]).
+			continue
+		}
 		title, holder := status.TitleOf(rulebook, id), p.cast.nameOf(member)
 		refused := func(why string) {
 			out.refused = append(out.refused, status.UnreadRow(&status.UnreadInput{
@@ -270,7 +277,8 @@ func (p *preview) rolledEvent(frame contributions.Frame) generic.Event {
 // once per holder, never once per event, so a status's rows are grouped
 // under it and an effect a later event asks is not shown as not bearing.
 type moment struct {
-	in status.RowsInput
+	in   status.RowsInput
+	game *status.Game
 }
 
 // moment is an empty moment for who holding held, with who's own numbers
@@ -279,7 +287,7 @@ type moment struct {
 // its number from them or from what its status was given with (Darkvision's
 // feet).
 func (p *preview) moment(who string, held status.Held) *moment {
-	return &moment{in: status.RowsInput{Who: who, Held: held, Numbers: statusHolderNumbers(p.cast, who)}}
+	return &moment{in: status.RowsInput{Who: who, Held: held, Numbers: statusHolderNumbers(p.cast, who)}, game: p.in.Game}
 }
 
 // ask previews e against the moment's held statuses and keeps what it
@@ -293,7 +301,7 @@ func (m *moment) ask(e generic.Event) []status.Answer {
 }
 
 // rows is the moment's rows as a preview shows them ([previewRows]).
-func (m *moment) rows() []status.Row { return previewRows(&m.in) }
+func (m *moment) rows() []status.Row { return previewRows(m.game, &m.in) }
 
 // previewed is one candidate's rows: the actor's own (without the rows for
 // what the moment did not ask, which the untargeted list carries), the
@@ -365,6 +373,31 @@ func (p *preview) against(target string) (previewed, error) {
 	return out, nil
 }
 
+// seenTargetHolds sets target_holds as the actor saw target before she
+// strikes: for every id the game's statuses ask ([courier.asksHolding])
+// that a player is told of, yes when target was seen holding it and no
+// when its holdings were seen without it. Left out, so a when that asks
+// depends, are: every id when target's holdings were not seen; an id
+// whose sighted copy could not be given again (its row depends already);
+// and every id no player is told of ([status.Game.Quiet]), which no
+// sighting carries ([preview.seenHolding]), so a preview never says
+// whether the target holds a quiet status, yes or no: the actor learns
+// that only by striking ([statusTargetHolds]).
+func (p *preview) seenTargetHolds(facts generic.Facts, target string) {
+	seen := p.seen[target]
+	if target == "" || !seen.known {
+		return
+	}
+	var told []string
+	for _, id := range p.cast.courier.asksHolding() {
+		unread := slices.ContainsFunc(seen.refused, func(r status.Row) bool { return r.Status == id })
+		if !unread && !p.in.Game.Quiet(id) {
+			told = append(told, id)
+		}
+	}
+	maps.Copy(facts, status.TargetHoldsFacts(told, seen.held))
+}
+
 // notBearing is whether r is a row for an effect its moment did not ask
 // ([status.NotBearing]).
 func notBearing(r status.Row) bool {
@@ -426,6 +459,7 @@ func (p *preview) questions(frame contributions.Frame, target string) ([]preview
 		if err != nil {
 			return nil, err
 		}
+		p.seenTargetHolds(e.Facts, target)
 		out = append(out, previewQuestion{phase: phase, holder: holder, held: held, event: e})
 	}
 	return out, nil
@@ -451,6 +485,7 @@ func (p *preview) otherQuestions(in *statusAttackInput, target string) ([]previe
 			return nil, err
 		}
 		previewShield(e.Facts, member.Equipment)
+		p.seenTargetHolds(e.Facts, target)
 		out = append(out, previewQuestion{phase: strikeOthers, holder: id, held: bystander.held, event: e})
 	}
 	return out, nil
@@ -492,6 +527,7 @@ func (p *preview) attackerEvent(subject generic.Subject, frame contributions.Fra
 	}
 	statusOtherHand(facts, frame, p.cast)
 	statusArmored(facts, p.cast, actor)
+	p.seenTargetHolds(facts, target)
 
 	numbers := statusHolderNumbers(p.cast, actor)
 	statusAbilityModifier(numbers, frame)
@@ -535,6 +571,7 @@ func (p *preview) damagedEvents(frame contributions.Frame, mode generic.Value) [
 		facts[status.FacetRadiant] = radiant
 		setYesNo(facts, status.FacetSeen, frame.Pair(target, actor).Sees)
 		statusArmored(facts, p.cast, target)
+		p.seenTargetHolds(facts, target)
 		out = append(out, generic.Event{
 			Subject: status.Damaged, Facts: facts, Numbers: statusHolderNumbers(p.cast, target),
 		})
@@ -622,12 +659,14 @@ func settledMode(said ...[]status.Answer) generic.Value {
 	return status.Cancel(pushes)
 }
 
-// previewRows is [status.Rows] for one holder's moment as a preview shows
-// them: a row that does not
+// previewRows is [status.Game.Rows] for one holder's moment as a preview
+// shows them, said with the call's game (the world's, when the host built
+// one), so a world status the sheet shows is named and a quiet one has no
+// row: a row that does not
 // apply carries no benefit text (its Does is ""), since nothing it would do
 // happens; its Why says why not.
-func previewRows(in *status.RowsInput) []status.Row {
-	rows := status.Rows(in)
+func previewRows(game *status.Game, in *status.RowsInput) []status.Row {
+	rows := game.Rows(in)
 	for i := range rows {
 		if rows[i].State == generic.DoesNotApply {
 			rows[i].Does = ""

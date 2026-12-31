@@ -1182,15 +1182,13 @@ func (d *Draft) compileProficiencies(
 	weaponProfs = append(weaponProfs, rows.weapons...)
 	toolProfs = append(toolProfs, rows.tools...)
 
-	// Collect from the race: its and its subrace's weapon and armour
-	// training ([races.Training]), and the tools it grants.
+	// Collect from the race: its and its subrace's weapon, armour and
+	// tool training ([races.Training]).
 	if d.race != "" {
-		weapons, armor := races.Training(d.race, d.subrace)
+		weapons, armor, tools := races.Training(d.race, d.subrace)
 		weaponProfs = append(weaponProfs, weapons...)
 		armorProfs = append(armorProfs, armor...)
-		if grant := races.GetGrants(d.race); grant != nil {
-			toolProfs = append(toolProfs, grant.ToolProficiencies...)
-		}
+		toolProfs = append(toolProfs, tools...)
 	}
 
 	// Collect from background grants. Backgrounds never grant armor/weapon

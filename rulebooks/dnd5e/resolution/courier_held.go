@@ -34,6 +34,11 @@ type courier struct {
 	rolled *rolledHearing
 	game   *status.Game
 	held   map[string]status.Held
+	// asks is every status id a status of game asks the target holds
+	// ([status.Game.AsksHolding]), read once per call ([courier.asksHolding]);
+	// asked says it was read.
+	asks  []string
+	asked bool
 
 	// cast is the call's participants: their sheets and ids.
 	cast *Participants
