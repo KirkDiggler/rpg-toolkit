@@ -36,7 +36,8 @@ import (
 // rpg-project#2034). What a Hide gives is [HideGiving], which carries
 // Hide's one check ([HideCheck]) for a runner that reads it: resolution's
 // activation path refuses it before the price (v0.117.11 and later), so
-// this roll is not reached through resolution. It is deleted with
+// this roll is not reached through resolution. The Hide action is used from
+// its description ([Hide.Definition]), and this roll is deleted with
 // rpg-project#2032.
 type Hide struct {
 	*BaseCombatAbility

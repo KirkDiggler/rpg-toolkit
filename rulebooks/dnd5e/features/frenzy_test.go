@@ -203,3 +203,55 @@ func (s *FrenzySuite) TestFrenzyAddsNoWordToAnyVocabulary() {
 		s.NotEqual("frenzy", word.Name)
 	}
 }
+
+// Door: LoadJSON, then Frenzy.Definition. A saved name is the description's
+// name: the button reads what the sheet was saved with (rpg-toolkit#3215
+// closure nit).
+func (s *FrenzySuite) TestASavedNameNamesTheDescription() {
+	loaded, err := LoadJSON(json.RawMessage(`{"ref": "` + refs.Features.Frenzy().String() +
+		`", "id": "berserker-1-frenzy", "name": "Mindless Frenzy"}`))
+	s.Require().NoError(err)
+
+	definition, err := loaded.(*Frenzy).Definition(newStubEntityWithRage("berserker-1", 3))
+	s.Require().NoError(err)
+	s.Equal("Mindless Frenzy", definition.Name)
+}
+
+// Door: DescribeFromRef. Frenzy's entry takes Rage's values through its own
+// door, not only through validate-by-ref (rpg-toolkit#3215 closure nit): a
+// fixed bonus gives frenzied with it; a value Rage refuses, Frenzy refuses
+// in Rage's words.
+func (s *FrenzySuite) TestItsEntryReadsRagesValues() {
+	giver := testGiver()
+	fixed, err := DescribeFromRef(&DescribeFromRefInput{
+		Ref: *refs.Features.Frenzy(), Parameters: json.RawMessage(`{"damage_bonus": 3}`), Giver: giver,
+		Pools: map[coreResources.ResourceKey]int{resources.RageCharges: 1},
+	})
+	s.Require().NoError(err)
+	s.Equal(frenziedGiving(3), fixed.Effect.Status)
+
+	for raw, says := range map[string]string{
+		`{"damage_bonus": 0}`:       "rage damage_bonus 0 must be at least 1",
+		`{"damage_bonus": "level"}`: `rage damage_bonus "level" must be at least 1`,
+		`{"bonus": 2}`:              "rage takes only damage_bonus",
+	} {
+		_, err := DescribeFromRef(&DescribeFromRefInput{
+			Ref: *refs.Features.Frenzy(), Parameters: json.RawMessage(raw), Giver: giver,
+			Pools: map[coreResources.ResourceKey]int{resources.RageCharges: 1},
+		})
+		s.Require().Error(err, raw)
+		s.Contains(err.Error(), says, raw)
+	}
+
+	// Content asks by ref only: Rage's check refuses what Rage refuses, and
+	// Rage's values table refuses the barbarian's own "barbarian level",
+	// which only the feature may write.
+	s.NoError(ValidateParameters(&ValidateParametersInput{
+		Ref: *refs.Features.Frenzy(), Parameters: json.RawMessage(`{"damage_bonus": 2}`),
+	}))
+	for _, raw := range []string{`{"bonus": 2}`, `{"damage_bonus": "barbarian level"}`} {
+		s.Error(ValidateParameters(&ValidateParametersInput{
+			Ref: *refs.Features.Frenzy(), Parameters: json.RawMessage(raw),
+		}), raw)
+	}
+}

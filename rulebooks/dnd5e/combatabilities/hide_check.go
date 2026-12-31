@@ -32,8 +32,8 @@ func HideCheck() actions.CheckGate {
 // resolution's effect machine makes the check (its v0.117.11 and later); its
 // activation path refuses the giving before the price, as it refuses any
 // part it does not read. So the base Hide, used through the activation path,
-// is refused there rather than given unchecked (rpg-project#2034) until it is
-// used from its description (rpg-project#2033).
+// is refused there rather than given unchecked (rpg-project#2034); it is used
+// from its description ([Hide.Definition], rpg-project#2033).
 func HideGiving() actions.EffectProfile {
 	check := HideCheck()
 	return actions.EffectProfile{
