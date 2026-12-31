@@ -251,9 +251,14 @@ whole turn plays at levels 2 and 3 (`TestAMonksWholeFlurryTurn`), so the flip
 is proven before it is made. The strikes are the
 capacity table's flurry strike entry: one flurry strike and no slot
 (`CostOfFlurryStrike`), the unarmed strike (`AssembleFlurryStrike`), so the
-Martial Arts die applies as to any unarmed strike. Flurry stays on the list
-until resolution's half makes the strikes through its doors; then a small
-rulebook PR takes it off.
+Martial Arts die applies as to any unarmed strike. Resolution's half: a
+strike says what it spends (`spends`), read from its definition's price
+(`SpentCapacity`), at every event of the strike, attacker's and target's,
+the blow's included; the monk's flurry-strike row is made and paid through
+the strike door. An opportunity attack spends none; a price of two banked
+capacities says nothing, and a status that asks is refused; the attack
+preview carries no definition, so `spends` depends there. Flurry stays on the
+list until a small rulebook PR takes it off.
 
 **Frenzy and `frenzied` (rpg-project#2014).** Frenzy is its own button beside
 Rage (`features/frenzy.go`), priced as Rage is, and its press is the rage and
