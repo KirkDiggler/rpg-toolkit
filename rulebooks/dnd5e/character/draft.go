@@ -231,57 +231,40 @@ func (d *Draft) SetRace(input *SetRaceInput) error {
 	d.race = input.RaceID
 	d.subrace = input.SubraceID
 
-	// Record language choices if any
+	// Each answer is recorded under the id of the race's (or subrace's)
+	// requirement that asks for it, or under none when nothing asks: an
+	// answer nothing asked for is kept only to be refused by validation
+	// ([choices.Unasked]), never given an id of its own (rpg-project#2008).
+	asks := raceChoiceIDs(d.race, d.subrace)
+
 	if len(input.Choices.Languages) > 0 {
-		// Map to correct ChoiceID based on race
-		var choiceID choices.ChoiceID
-		switch d.race {
-		case races.Human:
-			choiceID = choices.HumanLanguage
-		case races.HalfElf:
-			choiceID = choices.HalfElfLanguage
-		case races.Elf:
-			if d.subrace == races.HighElf {
-				choiceID = choices.HighElfLanguage
-			}
-		}
 		d.recordChoice(choices.ChoiceData{
 			Category:          shared.ChoiceLanguages,
 			Source:            shared.SourceRace,
-			ChoiceID:          choiceID,
+			ChoiceID:          asks.languages,
 			LanguageSelection: input.Choices.Languages,
 		})
 	}
 
-	// Record skill choices (for Half-Elf, etc.)
 	if len(input.Choices.Skills) > 0 {
-		var choiceID choices.ChoiceID
-		if d.race == races.HalfElf {
-			choiceID = choices.HalfElfSkills
-		}
 		d.recordChoice(choices.ChoiceData{
 			Category:       shared.ChoiceSkills,
 			Source:         shared.SourceRace,
-			ChoiceID:       choiceID,
+			ChoiceID:       asks.skills,
 			SkillSelection: input.Choices.Skills,
 		})
 	}
 
-	// Record cantrip choices (for High Elf, etc.)
 	if len(input.Choices.Cantrips) > 0 {
 		d.recordChoice(choices.ChoiceData{
 			Category:       shared.ChoiceCantrips,
 			Source:         shared.SourceRace,
+			ChoiceID:       asks.cantrips,
 			SpellSelection: input.Choices.Cantrips,
 		})
 	}
 
-	// Record tool proficiency choices (for Dwarf, etc.)
 	if len(input.Choices.Tools) > 0 {
-		var choiceID choices.ChoiceID
-		if d.race == races.Dwarf {
-			choiceID = choices.DwarfToolProficiency
-		}
 		// Convert SelectionID to proficiencies.Tool
 		toolSelection := make([]proficiencies.Tool, 0, len(input.Choices.Tools))
 		for _, t := range input.Choices.Tools {
@@ -290,7 +273,7 @@ func (d *Draft) SetRace(input *SetRaceInput) error {
 		d.recordChoice(choices.ChoiceData{
 			Category:      shared.ChoiceToolProficiency,
 			Source:        shared.SourceRace,
-			ChoiceID:      choiceID,
+			ChoiceID:      asks.tools,
 			ToolSelection: toolSelection,
 		})
 	}
@@ -303,6 +286,37 @@ func (d *Draft) SetRace(input *SetRaceInput) error {
 	}
 
 	return nil
+}
+
+// raceAsks is the choice id of each kind of answer a race asks for, or
+// empty for a kind it does not ask for.
+type raceAsks struct {
+	languages choices.ChoiceID
+	skills    choices.ChoiceID
+	cantrips  choices.ChoiceID
+	tools     choices.ChoiceID
+}
+
+// raceChoiceIDs is what the race and its subrace ask for, read from
+// [choices.RaceRequirementsFor], the one answer creation's validation and
+// [Draft.IsRaceComplete] read too.
+func raceChoiceIDs(race races.Race, subrace races.Subrace) raceAsks {
+	var asks raceAsks
+	for _, reqs := range choices.RaceRequirementsFor(race, subrace) {
+		if len(reqs.Languages) > 0 && asks.languages == "" {
+			asks.languages = reqs.Languages[0].ID
+		}
+		if reqs.Skills != nil && asks.skills == "" {
+			asks.skills = reqs.Skills.ID
+		}
+		if reqs.Cantrips != nil && asks.cantrips == "" {
+			asks.cantrips = reqs.Cantrips.ID
+		}
+		if reqs.Tools != nil && asks.tools == "" {
+			asks.tools = reqs.Tools.ID
+		}
+	}
+	return asks
 }
 
 // SetAppearance validates and stores a deep copy of the character's
@@ -814,6 +828,16 @@ func (d *Draft) ValidateChoices() error {
 	sources := []*choices.Requirements{requirements}
 	sources = append(sources, choices.RaceRequirementsFor(d.race, d.subrace)...)
 	sources = append(sources, backgroundRequirements)
+	// An answer no requirement asks for is refused before any requirement
+	// is read: each Validate sees only its own source's requirements, so
+	// only all of them together can tell that an answer matches none
+	// (rpg-project#2008).
+	if unasked := choices.Unasked(submissions, sources...); unasked != nil {
+		return rpgerr.New(rpgerr.CodeInvalidArgument, unasked.Message,
+			rpgerr.WithMeta("category", string(unasked.Category)),
+			rpgerr.WithMeta("source", string(unasked.Source)),
+			rpgerr.WithMeta("choice_id", string(unasked.ChoiceID)))
+	}
 	for _, req := range sources {
 		if req == nil {
 			continue
@@ -1462,8 +1486,12 @@ func (d *Draft) IsRaceComplete() bool {
 	// creation's validation reads too, so the draft never reports a race
 	// complete that creation would refuse (rpg-project#2003).
 	subs := d.getRaceSubmissions()
+	asked := choices.RaceRequirementsFor(d.race, d.subrace)
+	if choices.Unasked(subs, asked...) != nil {
+		return false
+	}
 	validator := choices.NewValidator()
-	for _, reqs := range choices.RaceRequirementsFor(d.race, d.subrace) {
+	for _, reqs := range asked {
 		if !validator.Validate(reqs, subs).Valid {
 			return false
 		}
@@ -1526,83 +1554,22 @@ func needsSubclassAtLevel1(classID classes.Class) bool {
 	return classData != nil && classData.SubclassLevel == 1
 }
 
-// getRaceSubmissions extracts race-related submissions from draft choices
+// getRaceSubmissions is the draft's race answers as submissions, each under
+// the choice id SetRace recorded it with ([raceChoiceIDs]): the id of the
+// requirement that asks, or none for an answer nothing asks for, which
+// [choices.Unasked] then refuses. It rebuilds no id from the race.
 func (d *Draft) getRaceSubmissions() *choices.Submissions {
-	subs := choices.NewSubmissions()
-
+	var race []choices.ChoiceData
 	for _, choice := range d.choices {
 		if choice.Source == shared.SourceRace {
-			// Convert ChoiceData to Submission
-			// This would need proper mapping of choice data to submission format
-			// For now, simplified version
-			if len(choice.SkillSelection) > 0 {
-				skillValues := make([]shared.SelectionID, 0, len(choice.SkillSelection))
-				skillValues = append(skillValues, choice.SkillSelection...)
-				subs.Add(choices.Submission{
-					Category: shared.ChoiceSkills,
-					Source:   shared.SourceRace,
-					ChoiceID: choices.HalfElfSkills, // Would need to map based on race
-					Values:   skillValues,
-				})
-			}
-
-			// Handle language choices
-			if len(choice.LanguageSelection) > 0 {
-				langValues := make([]shared.SelectionID, 0, len(choice.LanguageSelection))
-				langValues = append(langValues, choice.LanguageSelection...)
-				// Map to correct ChoiceID based on race
-				var choiceID choices.ChoiceID
-				switch d.race {
-				case races.Human:
-					choiceID = choices.HumanLanguage
-				case races.HalfElf:
-					choiceID = choices.HalfElfLanguage
-				case races.Elf:
-					// Check if it's High Elf subrace
-					if d.subrace == races.HighElf {
-						choiceID = choices.HighElfLanguage
-					}
-				default:
-					// For other races that might have language choices
-					choiceID = choices.ChoiceID(string(d.race) + "-language")
-				}
-				subs.Add(choices.Submission{
-					Category: shared.ChoiceLanguages,
-					Source:   shared.SourceRace,
-					ChoiceID: choiceID,
-					Values:   langValues,
-				})
-			}
-
-			// Handle tool proficiency choices (for Dwarf, etc.)
-			if len(choice.ToolSelection) > 0 {
-				// Convert proficiencies.Tool to shared.SelectionID
-				toolValues := make([]shared.SelectionID, 0, len(choice.ToolSelection))
-				for _, t := range choice.ToolSelection {
-					toolValues = append(toolValues, shared.SelectionID(t))
-				}
-				var choiceID choices.ChoiceID
-				switch d.race {
-				case races.Dwarf:
-					choiceID = choices.DwarfToolProficiency
-				default:
-					choiceID = choices.ChoiceID(string(d.race) + "-tool-proficiency")
-				}
-				subs.Add(choices.Submission{
-					Category: shared.ChoiceToolProficiency,
-					Source:   shared.SourceRace,
-					ChoiceID: choiceID,
-					Values:   toolValues,
-				})
-			}
+			race = append(race, choice)
 		}
 	}
-
-	return subs
+	return choices.SubmissionsFrom(race)
 }
 
 // getBackgroundSubmissions extracts background-related submissions from
-// draft choices. Unlike getRaceSubmissions, this uses choice.ChoiceID
+// draft choices. Like getRaceSubmissions, this uses choice.ChoiceID
 // directly rather than rebuilding it from a switch on d.background —
 // SetBackground always stores the correct ChoiceID from
 // GetBackgroundRequirements at recording time, same as getClassSubmissions

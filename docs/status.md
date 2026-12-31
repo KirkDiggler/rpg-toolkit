@@ -175,6 +175,20 @@ session re-pins this version, a level-up is refused loudly for anyone
 holding a world status, until `LevelUp` gives it its game first
 (rpg-project#2020).
 
+**Creation refuses an answer nothing asked for (rpg-project#2008).**
+An answer whose choice id is not among the requirements that apply, the
+empty id included, is refused by one check (`choices.Unasked`), which
+creation reads across the class, the race and subrace, and the background,
+and which `Draft.IsRaceComplete` reads for the race. It refuses in a
+player's words ("Your race does not ask you to choose a language"). A Wood
+Elf can no longer be created with a picked language or skill, nor a
+Dragonborn speaking Draconic twice. `SetRace` records each answer under the
+id of the requirement that asks for it and invents none. A level's own
+check of unasked choices stays in `Advance` (`checkNothingUnasked`), because
+it reads the raw choices that go into the append-only record. Not built:
+the High Elf's cantrip. Nothing asks for it, so it is refused like any
+unasked answer; the server never offers or sends one.
+
 **Cleric creation (rpg-project#406, merged #1585, D&D v0.150.0, 2026-09-08).**
 Cleric base proficiencies and fixed shield compile; Life's heavy-armor grant
 and selected domain reach the finalized sheet. Draft validation uses subclass
