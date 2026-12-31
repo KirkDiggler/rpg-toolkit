@@ -284,10 +284,9 @@ func (d *Draft) SetRace(input *SetRaceInput) error {
 
 	d.updatedAt = time.Now()
 
-	// Update progress if race choices are complete
-	if d.IsRaceComplete() {
-		d.progress.Set(ProgressRace)
-	}
+	// A duplicate this set makes leaves the step it belongs to incomplete,
+	// in words ([Draft.duplicate]); the set itself is never refused for it.
+	d.refreshProgress()
 
 	return nil
 }
@@ -372,11 +371,16 @@ func (d *Draft) SetClass(input *SetClassInput) error {
 		return rpgerr.Newf(rpgerr.CodeNotFound, "unknown class: %s", input.ClassID)
 	}
 
-	// Validate skill count
-	if len(input.Choices.Skills) != classData.SkillCount {
+	// The skill count the offer asks ([Draft.ClassRequirements]): fewer
+	// than the class's own when the draft already holds some of its list,
+	// none when it holds them all.
+	want := 0
+	if offered := d.classRequirementsFor(input.ClassID, input.SubclassID); offered != nil && offered.Skills != nil {
+		want = offered.Skills.Count
+	}
+	if len(input.Choices.Skills) != want {
 		return rpgerr.Newf(rpgerr.CodeInvalidArgument,
-			"must choose exactly %d skills, got %d",
-			classData.SkillCount, len(input.Choices.Skills))
+			"must choose exactly %d skills, got %d", want, len(input.Choices.Skills))
 	}
 
 	subclassChoices, err := compileSubclassChoices(input.SubclassID, input.Choices.SubclassChoices)
@@ -501,10 +505,9 @@ func (d *Draft) SetClass(input *SetClassInput) error {
 
 	d.updatedAt = time.Now()
 
-	// Update progress if class choices are complete
-	if d.IsClassComplete() {
-		d.progress.Set(ProgressClass)
-	}
+	// A duplicate this set makes leaves the step it belongs to incomplete,
+	// in words ([Draft.duplicate]); the set itself is never refused for it.
+	d.refreshProgress()
 
 	return nil
 }
@@ -569,10 +572,9 @@ func (d *Draft) SetBackground(input *SetBackgroundInput) error {
 
 	d.updatedAt = time.Now()
 
-	// Update progress if background choices are complete
-	if d.IsBackgroundComplete() {
-		d.progress.Set(ProgressBackground)
-	}
+	// A duplicate this set makes leaves the step it belongs to incomplete,
+	// in words ([Draft.duplicate]); the set itself is never refused for it.
+	d.refreshProgress()
 
 	return nil
 }
@@ -686,8 +688,10 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 		return nil, err
 	}
 
-	// Build proficiencies
-	if err := d.validateSubclassLanguages(raceData.Languages); err != nil {
+	// Build proficiencies. A language, skill or tool chosen twice, or
+	// chosen beside a grant that gives it, has one judge
+	// ([Draft.checkNothingChosenTwice]): a domain's language picks included.
+	if err := d.checkNothingChosenTwice(); err != nil {
 		return nil, err
 	}
 	skillProfs := d.compileSkills(raceData, bgGrant)
@@ -821,8 +825,10 @@ func (d *Draft) ValidateChoices() error {
 	// Create validator
 	validator := choices.NewValidator()
 
-	requirements := choices.GetClassRequirementsWithSubclass(d.class, 1, d.subclass)
-	backgroundRequirements := choices.GetBackgroundRequirements(d.background)
+	// The requirements every creation door judges by, as the draft offers
+	// them ([Draft.ClassRequirements]).
+	requirements := d.ClassRequirements()
+	backgroundRequirements := d.BackgroundRequirements()
 
 	// Equipment is checked before anything is translated, because these are
 	// checks on what was PERSISTED rather than on whether it satisfies a
@@ -870,7 +876,7 @@ func (d *Draft) ValidateChoices() error {
 	// The race's requirements and its subrace's (the High Elf's language),
 	// from the one place the progress check reads too (rpg-project#2003).
 	sources := []*choices.Requirements{requirements}
-	sources = append(sources, choices.RaceRequirementsFor(d.race, d.subrace)...)
+	sources = append(sources, d.RaceRequirements()...)
 	sources = append(sources, backgroundRequirements)
 	if err := subraceOf(d.race, d.subrace); err != nil {
 		return err
@@ -895,6 +901,12 @@ func (d *Draft) ValidateChoices() error {
 			rpgerr.WithMeta("category", string(empty.Category)),
 			rpgerr.WithMeta("source", string(empty.Source)),
 			rpgerr.WithMeta("choice_id", string(empty.ChoiceID)))
+	}
+	// A pick another source already gives or chose is said as that, in the
+	// one judge's words, before any requirement reads it: the offer leaves
+	// it out, so a requirement would only call it not offered.
+	if err := d.checkNothingChosenTwice(); err != nil {
+		return err
 	}
 	for _, req := range sources {
 		if req == nil {
@@ -925,15 +937,7 @@ func (d *Draft) ValidateChoices() error {
 		if d.name != "" {
 			d.progress.Set(ProgressName)
 		}
-		if d.IsRaceComplete() {
-			d.progress.Set(ProgressRace)
-		}
-		if d.IsClassComplete() {
-			d.progress.Set(ProgressClass)
-		}
-		if d.IsBackgroundComplete() {
-			d.progress.Set(ProgressBackground)
-		}
+		d.refreshProgress()
 		// Check if all ability scores are set (non-zero)
 		if d.baseAbilityScores[abilities.STR] > 0 &&
 			d.baseAbilityScores[abilities.DEX] > 0 &&
@@ -1516,6 +1520,25 @@ func (d *Draft) compileFeatures(characterID string) ([]features.Feature, error) 
 	return featureList, nil
 }
 
+// refreshProgress is the race, class and background steps of the draft's
+// progress as they stand: set when complete, cleared when not. A later set
+// can undo an earlier step: a Criminal background set after the class's
+// Stealth leaves the class incomplete ([Draft.duplicate]), so progress is
+// recomputed, never only added to.
+func (d *Draft) refreshProgress() {
+	for step, complete := range map[Progress]bool{
+		ProgressRace:       d.IsRaceComplete(),
+		ProgressClass:      d.IsClassComplete(),
+		ProgressBackground: d.IsBackgroundComplete(),
+	} {
+		if complete {
+			d.progress.Set(step)
+		} else {
+			d.progress.Clear(step)
+		}
+	}
+}
+
 // Progress validation methods
 
 // IsRaceComplete checks if race selection and all race choices are complete:
@@ -1534,12 +1557,12 @@ func (d *Draft) IsRaceComplete() bool {
 		return false
 	}
 	validator := choices.NewValidator()
-	for _, reqs := range asked {
+	for _, reqs := range d.RaceRequirements() {
 		if !validator.Validate(reqs, subs).Valid {
 			return false
 		}
 	}
-	return true
+	return d.duplicateOwnedBy(shared.SourceRace, shared.SourceSubrace) == nil
 }
 
 // IsClassComplete checks if class selection and all class choices are complete
@@ -1548,8 +1571,9 @@ func (d *Draft) IsClassComplete() bool {
 		return false
 	}
 
-	// Get class requirements (includes subclass if needed at level 1)
-	reqs := choices.GetClassRequirementsWithSubclass(d.class, 1, d.subclass)
+	// The class's requirements as the draft offers them (includes subclass
+	// if needed at level 1; [Draft.ClassRequirements]).
+	reqs := d.ClassRequirements()
 	if reqs == nil {
 		return true // No choices required
 	}
@@ -1566,7 +1590,8 @@ func (d *Draft) IsClassComplete() bool {
 	validator := choices.NewValidator()
 	result := validator.Validate(reqs, subs)
 
-	return result.Valid && d.validateLifeEquipment() == nil && d.validateSubclassCantrips() == nil
+	return result.Valid && d.validateLifeEquipment() == nil && d.validateSubclassCantrips() == nil &&
+		d.duplicateOwnedBy(shared.SourceClass, shared.SourceSubclass) == nil
 }
 
 // IsBackgroundComplete checks if background selection and choices are complete
@@ -1575,8 +1600,9 @@ func (d *Draft) IsBackgroundComplete() bool {
 		return false
 	}
 
-	// Get background requirements
-	reqs := choices.GetBackgroundRequirements(d.background)
+	// The background's requirements as the draft offers them
+	// ([Draft.BackgroundRequirements]).
+	reqs := d.BackgroundRequirements()
 	if reqs == nil {
 		return true // No choices required
 	}
@@ -1588,7 +1614,7 @@ func (d *Draft) IsBackgroundComplete() bool {
 	validator := choices.NewValidator()
 	result := validator.Validate(reqs, subs)
 
-	return result.Valid
+	return result.Valid && d.duplicateOwnedBy(shared.SourceBackground) == nil
 }
 
 // Helper to check if class needs subclass at level 1
@@ -2028,5 +2054,5 @@ func (d *Draft) levelOneGrants() []classes.Grant {
 	if d.class == "" {
 		return nil
 	}
-	return slices.Concat(classes.GetGrantsForLevel(d.class, 1), classes.GetSubclassGrantsGainedAtLevel(d.subclass, 1))
+	return slices.Concat(levelRows.grants(d.class, 1), levelRows.subclassGrants(d.subclass, 1))
 }

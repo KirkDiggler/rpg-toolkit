@@ -9,6 +9,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -27,6 +28,9 @@ const (
 	GivenSpell GivenKind = "spell"
 	// GivenProficiency is an armour, weapon, tool or skill proficiency.
 	GivenProficiency GivenKind = "proficiency"
+	// GivenLanguage is a language given outright (the rogue's Thieves'
+	// Cant): it plays, because it is known.
+	GivenLanguage GivenKind = "language"
 	// GivenChoice is a choice the giving adds to the level (the Knowledge
 	// Domain's two skills): it plays, because it is asked.
 	GivenChoice GivenKind = "choice"
@@ -103,6 +107,9 @@ func Gives(in *GivesInput) []Given {
 		}
 		for _, skill := range grant.SkillProficiencies {
 			out = append(out, Given{Kind: GivenProficiency, Ref: string(skill), Title: skillTitle(skill), Plays: true})
+		}
+		for _, language := range grant.Languages {
+			out = append(out, Given{Kind: GivenLanguage, Ref: string(language), Title: languages.Display(language), Plays: true})
 		}
 	}
 	return append(out, modificationGives(in.Modifications, in.Level)...)
@@ -219,24 +226,35 @@ func spellIDOf(ref string) string {
 	return ref
 }
 
-// givenArmor is an armour proficiency: "heavy armor", or "shields".
+// givenArmor is an armour proficiency, in Title Case like the parts
+// beside it: "Heavy Armor", or "Shields".
 func givenArmor(id string) Given {
 	title := id + " armor"
 	if id == "shields" {
 		title = id
 	}
-	return Given{Kind: GivenProficiency, Ref: id, Title: title, Plays: true}
+	return Given{Kind: GivenProficiency, Ref: id, Title: titleCase(title), Plays: true}
 }
 
-// givenWeapon is a weapon proficiency: a category ("martial melee
-// weapons") or a kind of weapon, said as its id reads ("longswords").
+// givenWeapon is a weapon proficiency, in Title Case: a category
+// ("Martial Weapons") or a kind of weapon, as its id reads ("Hand
+// Crossbows").
 func givenWeapon(id string) Given {
 	title := strings.ReplaceAll(id, "-", " ")
 	switch id {
 	case "simple", "martial", "simple-melee", "simple-ranged", "martial-melee", "martial-ranged":
 		title += " weapons"
 	}
-	return Given{Kind: GivenProficiency, Ref: id, Title: title, Plays: true}
+	return Given{Kind: GivenProficiency, Ref: id, Title: titleCase(title), Plays: true}
+}
+
+// titleCase is words with each one's first letter upper case.
+func titleCase(words string) string {
+	fields := strings.Fields(words)
+	for i, word := range fields {
+		fields[i] = strings.ToUpper(word[:1]) + word[1:]
+	}
+	return strings.Join(fields, " ")
 }
 
 // givenTool is a tool proficiency, by the tool's name. A tool the

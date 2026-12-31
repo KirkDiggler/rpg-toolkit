@@ -323,7 +323,8 @@ type Data struct {
 	// is the live one, whatever is saved here. Empty for a rulebook status
 	// shown under the title the rulebook gives its copy (typed or not: the
 	// rulebook is code, so its title goes with its id and what it was given
-	// with), for one titled by its id (the id is the fallback anyway), and in
+	// with), for one titled by its id (a player is shown that id in words
+	// anyway, [TitleOf]), and in
 	// a save written before titles were kept. Every copy of a saved status is
 	// made by [Data.Clone], so no sheet drops it.
 	Title string `json:"title,omitempty"`

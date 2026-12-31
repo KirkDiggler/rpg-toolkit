@@ -121,9 +121,12 @@ func (c *Character) setProficiencies(held sheetProficiencies) {
 // checkNothingAlreadyProficient refuses a level whose answers choose a skill,
 // tool or language the sheet already holds, naming it. In 2014 a choice
 // names something new; the options [Character.NextLevelRequirements] offers
-// leave what is held out, so only an answer that ignored them reaches here.
-// What a row grants outright that the sheet already holds is not refused: it
-// is held once (2014's "choose another of the same kind" is not offered).
+// leave what is held out, so only an answer that ignored them reaches here;
+// it runs before the answers are judged, so its words are the ones a player
+// reads. A tool is named by its title. What a row grants outright that the
+// sheet already holds is not refused: it is held once, and the sheet says so
+// ([Character.GrantedTwice]); 2014's "choose another of the same kind" is
+// not offered yet.
 func (c *Character) checkNothingAlreadyProficient(recorded []choices.ChoiceData, classID classes.Class, classLevel int) error {
 	chosen := gainOf(nil, recorded)
 	refuse := func(what string) error {
@@ -140,7 +143,7 @@ func (c *Character) checkNothingAlreadyProficient(recorded []choices.ChoiceData,
 	}
 	for _, tool := range chosen.tools {
 		if slices.Contains(c.toolProficiencies, tool) {
-			return refuse(string(tool))
+			return refuse(toolTitle(tool))
 		}
 	}
 	for _, lang := range chosen.languages {

@@ -167,3 +167,23 @@ func (s *RefusesGivingSuite) TestAStatusOnNoListIsNotInTheGame() {
 		}
 	}
 }
+
+// TestAnUntitledShapeIsRefusedInWords: a world shape with no title is
+// named in words made from its id, never by the id itself.
+func (s *RefusesGivingSuite) TestAnUntitledShapeIsRefusedInWords() {
+	game, err := status.RulebookGame().WithShapes(map[string]json.RawMessage{
+		"giant_grip": json.RawMessage(`{"again": "ignore", "effects": [{"on": ["weapon"], "do": [{"kind": "use", "dice": "1d10"}]}]}`),
+	})
+	s.Require().NoError(err)
+	words, refused, err := game.RefusesGiving([]status.Data{{ID: "giant_grip"}}, "giant_grip")
+	s.Require().NoError(err)
+	s.True(refused)
+	s.Equal("already holding Giant Grip", words)
+
+	said, err := game.SayGiven("giant_grip")
+	s.Require().NoError(err)
+	s.Equal("Giant Grip", said.Name, "said the same way to one who gives it")
+	ended, err := game.EndedWords(&status.EndedWordsInput{Status: "dodging", Why: status.ReasonGiven, GivenBy: "giant_grip"})
+	s.Require().NoError(err)
+	s.Equal("Giant Grip was given to its holder", ended.Words, "and in an ending it caused")
+}

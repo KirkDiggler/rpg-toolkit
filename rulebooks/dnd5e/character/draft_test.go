@@ -153,7 +153,7 @@ func (s *DraftTestSuite) createFighterDraft() *character.Draft {
 	err = draft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.FighterArmor, OptionID: choices.FighterArmorChainMail},
 				{
@@ -224,7 +224,7 @@ func (s *DraftTestSuite) createRogueDraft() *character.Draft {
 		Choices: character.ClassChoices{
 			// Rogue needs 4 skills
 			Skills: []skills.Skill{
-				skills.Stealth,
+				skills.Insight,
 				skills.Perception,
 				skills.Investigation,
 				skills.Acrobatics,
@@ -261,7 +261,7 @@ func (s *DraftTestSuite) createBarbarianDraft() *character.Draft {
 	err = draft.SetClass(&character.SetClassInput{
 		ClassID: classes.Barbarian,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Nature, skills.Perception},
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.BarbarianWeaponsPrimary, OptionID: choices.BarbarianWeaponGreataxe},
 				{ChoiceID: choices.BarbarianWeaponsSecondary, OptionID: choices.BarbarianSecondaryHandaxes},
@@ -531,7 +531,7 @@ func (s *DraftTestSuite) TestCompileInventory_FixedClassGrants() {
 		err := draft.SetClass(&character.SetClassInput{
 			ClassID: classes.Rogue,
 			Choices: character.ClassChoices{
-				Skills:    []skills.Skill{skills.Stealth, skills.Perception, skills.Investigation, skills.Acrobatics},
+				Skills:    []skills.Skill{skills.Insight, skills.Perception, skills.Investigation, skills.Acrobatics},
 				Expertise: []skills.Skill{skills.Stealth, skills.Perception},
 				Equipment: []character.EquipmentChoiceSelection{
 					{ChoiceID: choices.RogueWeaponsPrimary, OptionID: choices.RogueWeaponRapier},
@@ -558,7 +558,7 @@ func (s *DraftTestSuite) TestCompileInventory_RepeatedCategorySelectionsCompileT
 	err := draft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.FighterArmor, OptionID: choices.FighterArmorChainMail},
 				{
@@ -588,7 +588,7 @@ func (s *DraftTestSuite) TestCompileInventory_DuplicateRetainsFirstOccurrenceOrd
 	err := draft.SetClass(&character.SetClassInput{
 		ClassID: classes.Barbarian,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Nature, skills.Perception},
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.BarbarianWeaponsPrimary, OptionID: choices.BarbarianWeaponGreataxe},
 				{
@@ -645,7 +645,7 @@ func (s *DraftTestSuite) TestCompileInventory_PreservesBundleQuantities() {
 	err := draft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.FighterArmor, OptionID: choices.FighterArmorChainMail},
 				{
@@ -675,7 +675,7 @@ func (s *DraftTestSuite) TestFinalizeAndEquipDuplicateWeapons() {
 		err := draft.SetClass(&character.SetClassInput{
 			ClassID: classes.Rogue,
 			Choices: character.ClassChoices{
-				Skills:    []skills.Skill{skills.Stealth, skills.Perception, skills.Investigation, skills.Acrobatics},
+				Skills:    []skills.Skill{skills.Insight, skills.Perception, skills.Investigation, skills.Acrobatics},
 				Expertise: []skills.Skill{skills.Stealth, skills.Perception},
 				Equipment: []character.EquipmentChoiceSelection{
 					{ChoiceID: choices.RogueWeaponsPrimary, OptionID: choices.RogueWeaponRapier},
@@ -707,7 +707,7 @@ func (s *DraftTestSuite) TestFinalizeAndEquipDuplicateWeapons() {
 		err := draft.SetClass(&character.SetClassInput{
 			ClassID: classes.Fighter,
 			Choices: character.ClassChoices{
-				Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+				Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 				Equipment: []character.EquipmentChoiceSelection{
 					{ChoiceID: choices.FighterArmor, OptionID: choices.FighterArmorChainMail},
 					{
@@ -749,7 +749,7 @@ func (s *DraftTestSuite) TestCompileInventory_EquipmentChoices() {
 		err := draft.SetClass(&character.SetClassInput{
 			ClassID: classes.Fighter,
 			Choices: character.ClassChoices{
-				Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+				Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 				Equipment: []character.EquipmentChoiceSelection{
 					{ChoiceID: choices.FighterArmor, OptionID: choices.FighterArmorChainMail},
 					{
@@ -781,7 +781,7 @@ func (s *DraftTestSuite) TestCompileInventory_EquipmentChoices() {
 		err := draft.SetClass(&character.SetClassInput{
 			ClassID: classes.Fighter,
 			Choices: character.ClassChoices{
-				Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+				Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 				Equipment: []character.EquipmentChoiceSelection{
 					{ChoiceID: choices.FighterArmor, OptionID: choices.FighterArmorChainMail},
 					{
@@ -819,7 +819,7 @@ func (s *DraftTestSuite) TestCompileInventory_KeepsFixedHandaxeStack() {
 	err := draft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.FighterArmor, OptionID: choices.FighterArmorChainMail},
 				{
@@ -851,7 +851,7 @@ func (s *DraftTestSuite) TestCompileInventory_AmmunitionHandling() {
 	err := draft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.FighterArmor, OptionID: choices.FighterArmorChainMail},
 				{
@@ -903,7 +903,7 @@ func (s *DraftTestSuite) TestCompileInventory_InvalidEquipmentValidation() {
 	err = draft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.FighterPack, OptionID: "invalid-option-id"}, // Invalid option ID - won't be found
 			},
@@ -917,7 +917,7 @@ func (s *DraftTestSuite) TestCompileInventory_InvalidEquipmentValidation() {
 	err = draft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 		},
 	})
 	s.Require().NoError(err)
@@ -969,7 +969,7 @@ func (s *DraftTestSuite) TestCompileInventory_BoltsValidation() {
 	err = draft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 		},
 	})
 	s.Require().NoError(err)
@@ -1048,7 +1048,7 @@ func (s *DraftTestSuite) TestCompileInventory_BoltsIsValidEquipment() {
 	err = draft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 		},
 	})
 	s.Require().NoError(err)
@@ -1117,7 +1117,7 @@ func (s *DraftTestSuite) TestCompileInventory_CompleteCharacter() {
 	err = draft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation}, // Fighter needs 2 skills
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception}, // Fighter needs 2 skills
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.FighterArmor, OptionID: choices.FighterArmorChainMail},
 				{
@@ -1227,7 +1227,7 @@ func (s *ClassChangeTestSuite) TestClassChange_ClearsOldEquipmentChoices() {
 	err := s.baseDraft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.FighterArmor, OptionID: choices.FighterArmorChainMail},
 				{
@@ -1268,7 +1268,7 @@ func (s *ClassChangeTestSuite) TestClassChange_ClearsOldEquipmentChoices() {
 	err = s.baseDraft.SetClass(&character.SetClassInput{
 		ClassID: classes.Barbarian,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Survival},
+			Skills: []skills.Skill{skills.Nature, skills.Survival},
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.BarbarianWeaponsPrimary, OptionID: choices.BarbarianWeaponGreataxe},
 				{ChoiceID: choices.BarbarianWeaponsSecondary, OptionID: choices.BarbarianSecondaryHandaxes},
@@ -1319,7 +1319,7 @@ func (s *ClassChangeTestSuite) TestClassChange_ClearsOldSkillChoices() {
 	err := s.baseDraft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Acrobatics, skills.Athletics},
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.FighterArmor, OptionID: choices.FighterArmorChainMail},
 				{
@@ -1342,15 +1342,15 @@ func (s *ClassChangeTestSuite) TestClassChange_ClearsOldSkillChoices() {
 
 	// Fighter should have chosen skills
 	_, hasAcrobatics := fighterSkills[skills.Acrobatics]
-	_, hasAthletics := fighterSkills[skills.Athletics]
+	_, hasPerception := fighterSkills[skills.Perception]
 	s.Assert().True(hasAcrobatics, "Fighter should have Acrobatics")
-	s.Assert().True(hasAthletics, "Fighter should have Athletics")
+	s.Assert().True(hasPerception, "Fighter should have Perception")
 
 	// Change to Barbarian with different skills
 	err = s.baseDraft.SetClass(&character.SetClassInput{
 		ClassID: classes.Barbarian,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Intimidation, skills.Survival},
+			Skills: []skills.Skill{skills.AnimalHandling, skills.Survival},
 			Equipment: []character.EquipmentChoiceSelection{
 				{ChoiceID: choices.BarbarianWeaponsPrimary, OptionID: choices.BarbarianWeaponGreataxe},
 				{ChoiceID: choices.BarbarianWeaponsSecondary, OptionID: choices.BarbarianSecondaryHandaxes},
@@ -1371,9 +1371,9 @@ func (s *ClassChangeTestSuite) TestClassChange_ClearsOldSkillChoices() {
 		"Barbarian should NOT have Fighter's Acrobatics after class change")
 
 	// Barbarian SHOULD have their own skills
-	_, hasIntimidation := barbSkills[skills.Intimidation]
+	_, hasAnimalHandling := barbSkills[skills.AnimalHandling]
 	_, hasSurvival := barbSkills[skills.Survival]
-	s.Assert().True(hasIntimidation, "Barbarian should have Intimidation")
+	s.Assert().True(hasAnimalHandling, "Barbarian should have Animal Handling")
 	s.Assert().True(hasSurvival, "Barbarian should have Survival")
 }
 
@@ -1395,7 +1395,7 @@ func (s *ClassChangeTestSuite) TestRaceChange_ClearsOldRaceChoices() {
 	err = s.baseDraft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 		},
 	})
 	s.Require().NoError(err)
@@ -1476,7 +1476,7 @@ func (s *ClassChangeTestSuite) TestBackgroundChange_ClearsOldBackgroundChoices()
 	err = s.baseDraft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 		},
 	})
 	s.Require().NoError(err)
@@ -1503,7 +1503,7 @@ func (s *ClassChangeTestSuite) TestMultipleClassChanges_OnlyLatestChoicesRemain(
 	err := s.baseDraft.SetClass(&character.SetClassInput{
 		ClassID: classes.Fighter,
 		Choices: character.ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Intimidation},
+			Skills: []skills.Skill{skills.Acrobatics, skills.Perception},
 			Equipment: []character.EquipmentChoiceSelection{
 				{
 					ChoiceID:           choices.FighterWeaponsPrimary,

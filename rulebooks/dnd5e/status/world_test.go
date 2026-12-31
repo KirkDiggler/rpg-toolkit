@@ -592,7 +592,8 @@ func (s *WorldSuite) TestAnInertChangedStatusIsTitledLive() {
 }
 
 // Door: Load, a save written before titles were kept. The id is all there
-// is, so the id is what it is titled by; nothing migrates.
+// is, so the copy is titled by its id and a player is shown it in words
+// ([status.TitleOf]); nothing migrates.
 func (s *WorldSuite) TestAnOldSaveWithNoTitleIsTitledByItsID() {
 	saved := s.drunkSaved()
 	saved.Title = ""
@@ -600,6 +601,7 @@ func (s *WorldSuite) TestAnOldSaveWithNoTitleIsTitledByItsID() {
 	s.Require().NoError(err)
 	s.Equal([]status.InertStatus{{ID: "drunk", Why: status.InertGone}}, status.Inert(held))
 	s.Equal("drunk", held[0].Title)
+	s.Equal("Drunk", status.TitleOf(held, "drunk"), "a player is shown words, never the id")
 	again, err := status.ToData(held[0])
 	s.Require().NoError(err)
 	s.Equal(saved, again, "saved unchanged: no title is invented")

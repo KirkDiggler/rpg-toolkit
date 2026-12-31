@@ -148,7 +148,18 @@ mark (`TestARogueTakesLevelThreeAsAnAssassin`). A kit already held is held
 once and the level is not refused: a Charlatan Assassin, whose background
 gave the disguise kit, gains only the poisoner's kit, and 2014's "choose
 another tool" is not offered (rpg-project#2077,
-`TestACharlatanAssassinHoldsTheDisguiseKitOnce`). Assassinate waits on a
+`TestACharlatanAssassinHoldsTheDisguiseKitOnce`). A skill, tool or language
+CHOSEN when a grant gives it, or chosen in two places, is refused at every
+creation door by one judge in the same words ("Stealth is already yours from
+Criminal; choose another"), and each creation offer leaves out what the draft
+already has (`TestEveryCreationDoorAgreesOnADuplicateInEveryOrder`). That
+offer is what every door judges by, so a draft answered from its offers
+is accepted, which is swept exhaustively in
+`TestEveryOfferAnsweredFromItselfIsAccepted`. This
+departs from 2014 on purpose: 2014 keeps a chosen duplicate and lets ANY skill
+replace it; this build asks for another from the same question's options, so
+the reach beyond a class's list is what a player loses. Which way a world
+rules is an edition or world-owner pick, not yet a setting. Assassinate waits on a
 "has not taken a turn in this fight" fact (rpg-project#2069) and surprise
 kept through a creature's first turn (rpg-project#2066), with the critical
 itself a crit range from 2 under that condition (`crit_range` crits a hit
@@ -171,6 +182,15 @@ says what it gives and which parts do not play, before the pick
 `Character.SubclassGives` reads it for the held subclass, rpg-project#2081);
 three cleric domains' code-given parts are not in it yet (rpg-project#2083),
 nor are 2014 features with no row (rpg-project#2084).
+
+**The gate says why a price cannot be paid, without paying (rpg-project#2082).**
+`combat.Shortfall` is the gate's one check: the first entry a price cannot pay,
+typed (`ShortTurn`, `ShortSlot`, `ShortCapacity`, `ShortPool`,
+`ShortRequirement`), counted and in words, in a fixed order. `Pay` refuses with
+the same words under a code by kind; `CanPay` is false exactly when there is
+one. Pools are said by their key (`SaidAsKey`) until the pool lane gives them a
+title (rpg-project#2079). Session still writes its own offer text
+(`session/afford.go` `shortfallForPay`) until it reads this answer.
 
 **Flurry of Blows (rpg-project#2060), the rulebook half.** Behind the list, the
 press is 1 ki and the bonus action and banks two flurry strikes for the turn
