@@ -927,10 +927,6 @@ func (d *Draft) ValidateChoices() error {
 		}
 	}
 
-	if err := d.validateLifeEquipment(); err != nil {
-		return err
-	}
-
 	// If validation passed, update progress flags
 	if result.Valid {
 		// Check and update each progress flag
@@ -1566,7 +1562,7 @@ func (d *Draft) IsClassComplete() bool {
 	validator := choices.NewValidator()
 	result := validator.Validate(reqs, subs)
 
-	return result.Valid && d.validateLifeEquipment() == nil && d.validateSubclassCantrips() == nil &&
+	return result.Valid && d.validateSubclassCantrips() == nil &&
 		d.duplicateOwnedBy(shared.SourceClass, shared.SourceSubclass) == nil
 }
 

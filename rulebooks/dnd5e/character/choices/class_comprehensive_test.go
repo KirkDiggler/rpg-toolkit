@@ -973,9 +973,9 @@ func (s *ClassComprehensiveSuite) createClericLifeDomainVariation() *choices.Sub
 	// Life Domain gets heavy armor - replace armor choice with chain mail
 	for i, sub := range subs.Choices {
 		if sub.ChoiceID == choices.ClericArmor {
-			subs.Choices[i].OptionID = "cleric-armor-life"
+			subs.Choices[i].OptionID = choices.ClericArmorChainMail
 			subs.Choices[i].Values = []shared.SelectionID{
-				"cleric-armor-life",
+				choices.ClericArmorChainMail,
 			}
 			break
 		}

@@ -46,7 +46,7 @@ func (s *ClericFinalizeSuite) classInput() *SetClassInput {
 			},
 			Equipment: []EquipmentChoiceSelection{
 				{ChoiceID: choices.ClericWeapons, OptionID: choices.ClericWeaponMace},
-				{ChoiceID: choices.ClericArmor, OptionID: choices.ClericArmorChainMail},
+				{ChoiceID: choices.ClericArmor, OptionID: choices.ClericArmorScale},
 				{ChoiceID: choices.ClericSecondaryWeapon, OptionID: choices.ClericSecondaryShortbow},
 				{ChoiceID: choices.ClericPack, OptionID: choices.ClericPackExplorer},
 				{ChoiceID: choices.ClericHolySymbol, OptionID: choices.ClericHolyAmulet},
@@ -142,7 +142,7 @@ func (s *ClericFinalizeSuite) TestCreationAndPersistence() {
 		carried[item.ID] += item.Quantity
 	}
 	s.Equal(1, carried[string(armor.Shield)], "fixed class grant")
-	s.Equal(1, carried[string(armor.ChainMail)])
+	s.Equal(1, carried[string(armor.ScaleMail)])
 	s.Equal(1, carried[string(weapons.Mace)])
 	s.Equal(1, carried[string(weapons.LightCrossbow)])
 	s.Equal(1, carried["bolts-20"], "one bundle of twenty bolts")
@@ -499,9 +499,9 @@ func (s *ClericFinalizeSuite) TestInvalidChoicesCannotFinalize() {
 	}
 }
 
-func (s *ClericFinalizeSuite) TestEquipmentAlternativesAndLegacyLifeChoice() {
+func (s *ClericFinalizeSuite) TestEquipmentAlternativesAndChainMail() {
 	input := s.classInput()
-	input.Choices.Equipment[1].OptionID = "cleric-armor-life"
+	input.Choices.Equipment[1].OptionID = choices.ClericArmorChainMail
 	input.Choices.Equipment[2].OptionID = choices.ClericSecondarySimple
 	input.Choices.Equipment[2].CategorySelections = []shared.EquipmentID{weapons.Dagger}
 	input.Choices.Equipment[3].OptionID = choices.ClericPackPriest

@@ -18,6 +18,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tools"
 )
 
@@ -90,6 +91,11 @@ type granted struct {
 	from   shared.ChoiceSource
 	// choice is the id of the question a pick answers; empty for a grant.
 	choice choices.ChoiceID
+	// item is a pick that is an item as well as a proficiency (a
+	// background's artisan's tools): it is held for a later step, and is
+	// never itself refused as a duplicate, for the item is hers whatever
+	// she already holds.
+	item bool
 }
 
 // grantsOf is what race, background and rows grant outright, skills and
@@ -193,6 +199,8 @@ func proficiencyName(kind shared.ChoiceCategory, id string) string {
 		return toolTitle(proficiencies.Tool(id))
 	case shared.ChoiceLanguages:
 		return languages.Display(languages.Language(id))
+	case shared.ChoiceCantrips:
+		return spells.Name(spells.Spell(id))
 	}
 	return id
 }
@@ -266,6 +274,14 @@ func (d *Draft) duplicate() *duplicateChoice {
 	for _, c := range d.chosen() {
 		k := [2]string{string(c.kind), c.id}
 		name := proficiencyName(c.kind, c.id)
+		// A pick that is an item too is the item's, held or not: it is
+		// held for a later step's pick, and is not refused itself.
+		if c.item {
+			if _, had := chosenBy[k]; !had {
+				chosenBy[k] = c
+			}
+			continue
+		}
 		if source, had := from[k]; had {
 			return &duplicateChoice{owner: c.from,
 				err: rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is already yours from %s; choose another", name, source)}
@@ -326,7 +342,8 @@ func (d *Draft) chosen() []granted {
 		source := d.sourceName(choice.Source)
 		add := func(kind shared.ChoiceCategory, ids ...string) {
 			for _, id := range ids {
-				out = append(out, granted{kind: kind, id: id, source: source, from: choice.Source, choice: choice.ChoiceID})
+				out = append(out, granted{kind: kind, id: id, source: source, from: choice.Source, choice: choice.ChoiceID,
+					item: choice.Category == shared.ChoiceEquipment})
 			}
 		}
 		switch choice.Category {
@@ -382,6 +399,39 @@ var toolGivingQuestions = sync.OnceValue(func() map[backgrounds.Background]map[c
 // refusal naming two of them names them.
 var sourceOrder = []shared.ChoiceSource{
 	shared.SourceRace, shared.SourceSubrace, shared.SourceBackground, shared.SourceClass, shared.SourceSubclass,
+}
+
+// chosenCantrips are the cantrips the draft's questions recorded, each
+// named by its source as [Draft.chosen] names a proficiency: the cantrip
+// questions a step asks together are judged against each other
+// (choices.Validator), so each notes the other's ([heldNow] sibling).
+func (d *Draft) chosenCantrips() []granted {
+	var out []granted
+	for _, choice := range d.choices {
+		if choice.Category != shared.ChoiceCantrips {
+			continue
+		}
+		for _, sp := range choice.SpellSelection {
+			out = append(out, granted{kind: shared.ChoiceCantrips, id: string(sp), source: d.sourceName(choice.Source),
+				from: choice.Source, choice: choice.ChoiceID})
+		}
+	}
+	return out
+}
+
+// questionName is the question c answered, as a player names it beside a
+// pick: its source and kind, the class's in lower case ("cleric cantrip",
+// "Nature Domain cantrip").
+func (d *Draft) questionName(c granted) string {
+	source := c.source
+	if c.from == shared.SourceClass {
+		source = strings.ToLower(source)
+	}
+	noun := map[shared.ChoiceCategory]string{
+		shared.ChoiceCantrips: "cantrip", shared.ChoiceSkills: "skill",
+		shared.ChoiceLanguages: "language", shared.ChoiceToolProficiency: "tool",
+	}[c.kind]
+	return source + " " + noun
 }
 
 // sourceName is what a player is shown for the draft's source.
@@ -489,7 +539,10 @@ func (d *Draft) heldBefore(own ...shared.ChoiceSource) heldNow {
 		has[[2]string{string(g.kind), g.id}] = true
 	}
 	later := map[[2]string]string{}
-	for _, c := range d.chosen() {
+	// siblings are the picks the step's own questions recorded, which the
+	// judge refuses when two of them choose one thing: by kind and id.
+	siblings := map[[2]string][]granted{}
+	for _, c := range append(d.chosen(), d.chosenCantrips()...) {
 		at := slices.Index(sourceOrder, c.from)
 		key := [2]string{string(c.kind), c.id}
 		switch {
@@ -497,6 +550,8 @@ func (d *Draft) heldBefore(own ...shared.ChoiceSource) heldNow {
 			has[key] = true
 		case at > last:
 			later[key] = c.source
+		default:
+			siblings[key] = append(siblings[key], c)
 		}
 	}
 	return heldNow{
@@ -504,5 +559,20 @@ func (d *Draft) heldBefore(own ...shared.ChoiceSource) heldNow {
 		tool:     func(t string) bool { return has[[2]string{string(shared.ChoiceToolProficiency), t}] },
 		language: func(l languages.Language) bool { return has[[2]string{string(shared.ChoiceLanguages), string(l)}] },
 		later:    func(kind shared.ChoiceCategory, id string) string { return later[[2]string{string(kind), id}] },
+		sibling: func(kind shared.ChoiceCategory, question choices.ChoiceID, id string) string {
+			for _, c := range siblings[[2]string{string(kind), id}] {
+				if c.choice != question {
+					return d.questionName(c)
+				}
+			}
+			return ""
+		},
+		unavailable: func(option choices.EquipmentOption) string {
+			if !option.IfProficient {
+				return ""
+			}
+			armorProfs, weaponProfs, _ := d.compileProficiencies(backgrounds.GetGrants(d.background))
+			return choices.ProficiencyNeeded(option, weaponProfs, armorProfs)
+		},
 	}
 }

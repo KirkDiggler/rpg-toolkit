@@ -4,6 +4,10 @@
 package character
 
 import (
+	"context"
+
+	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -178,8 +182,9 @@ func (s *CreationOfferNotesSuite) TestTheTrimChangesNoQuestionItWasHanded() {
 	s.NotSame(lang, reqs.Languages[0])
 	s.NotSame(instrument, reqs.Equipment[0])
 	s.Same(instrument, handed[0], "the handed list still holds the handed question")
-	s.Equal("Choose your musical instrument (Bagpipes is already yours; Drum is your Bard pick)", reqs.Equipment[0].Label)
-	s.Equal([]shared.EquipmentID{"drum", "lute"}, items(reqs.Equipment[0]), "the held instrument is not offered")
+	s.Equal("Choose your musical instrument (you already have the Bagpipes proficiency; Drum is your Bard pick)", reqs.Equipment[0].Label)
+	s.Equal([]shared.EquipmentID{"bagpipes", "drum", "lute"}, items(reqs.Equipment[0]),
+		"the held instrument is still offered: the pick is the item too")
 	s.Equal("Choose a tool (Bagpipes is already yours; Drum is your Bard pick)", reqs.Tools.Label)
 }
 
@@ -235,13 +240,14 @@ func (s *CreationOfferNotesSuite) TestABackgroundQuestionAGrantAnswersWholeIsNot
 	s.NoError(s.draft.ValidateChoices())
 }
 
-// TestABackgroundEquipmentQuestionAGrantAnswersWholeIsNotAskedAtAnyDoor is
-// the same for the Guild Artisan's tools, a question that is equipment and
-// gives the tool's proficiency: with every artisan's tool the Fighter's, it
-// is not asked (as the tool question is not), rather than asked as "Choose
-// 0 tools" with nothing to choose. No content reaches this today; the
-// Fighter's row is the test's.
-func (s *CreationOfferNotesSuite) TestABackgroundEquipmentQuestionAGrantAnswersWholeIsNotAskedAtAnyDoor() {
+// TestABackgroundEquipmentQuestionWhoseEveryToolIsHeldIsAskedForTheItem: the
+// Guild Artisan's tools are equipment that also give the tool's
+// proficiency. With every artisan's tool the Fighter's, the question is
+// still asked, every tool still offered, for the pick is the ITEM too
+// (Kirk, rpg-project#2077: she keeps the item, the proficiency is not
+// doubled); the label says every proficiency is already hers. No content
+// reaches this today; the Fighter's row is the test's.
+func (s *CreationOfferNotesSuite) TestABackgroundEquipmentQuestionWhoseEveryToolIsHeldIsAskedForTheItem() {
 	var artisan []string
 	for _, eq := range choices.GetBackgroundRequirements(backgrounds.GuildArtisan).Equipment {
 		if !eq.GivesToolProficiency {
@@ -263,11 +269,16 @@ func (s *CreationOfferNotesSuite) TestABackgroundEquipmentQuestionAGrantAnswersW
 	s.Require().NoError(s.draft.SetClass(classFromOffer(s.draft, classes.Fighter, "")))
 	s.Require().NoError(s.draft.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.GuildArtisan}))
 
+	var asked *choices.EquipmentRequirement
 	for _, eq := range s.draft.BackgroundRequirements().Equipment {
-		s.False(eq.GivesToolProficiency, "every artisan's tool is the Fighter's: %q is not asked", eq.Label)
+		if eq.ID == choices.GuildArtisanTools {
+			asked = eq
+		}
 	}
-	s.True(s.draft.IsBackgroundComplete())
-	s.NoError(s.draft.ValidateChoices())
+	s.Require().NotNil(asked, "the question is asked for the item")
+	s.Equal("Choose your artisan's tools (you already have every one of these proficiencies)", asked.Label)
+	s.Len(asked.Options[0].CategoryChoices[0].Options, len(artisan), "every tool is still offered")
+	s.False(s.draft.IsBackgroundComplete(), "the item is asked, so it must be answered")
 }
 
 // TestALanguageQuestionSaysALaterStepsPick: a Human's extra language,
@@ -350,17 +361,19 @@ func (s *CreationOfferNotesSuite) TestABackgroundsInstrumentEquipmentSaysTheBard
 		choices.GetBackgroundRequirements(backgrounds.Entertainer).Equipment[0].Label, "the rulebook's question is untouched")
 }
 
-// TestABackgroundsArtisanToolsLeaveOutTheRacesPick: a Dwarf who picked
-// Smith's Tools is not offered them again by the Guild Artisan or the Folk
-// Hero, whose pick the judge would refuse ("chosen twice"); the question
-// says why, as a tool question does (rpg-project#2083).
-func (s *CreationOfferNotesSuite) TestABackgroundsArtisanToolsLeaveOutTheRacesPick() {
+// TestABackgroundsArtisanToolsOfferTheRacesPickForTheItem: a Dwarf who
+// picked Smith's Tools is still offered them by the Guild Artisan and the
+// Folk Hero, and may take them: she keeps the item, and the proficiency is
+// held once, not refused as chosen twice (Kirk, rpg-project#2077). The
+// label says the proficiency is already hers.
+func (s *CreationOfferNotesSuite) TestABackgroundsArtisanToolsOfferTheRacesPickForTheItem() {
 	for _, c := range []struct {
 		background backgrounds.Background
 		question   choices.ChoiceID
 	}{{backgrounds.GuildArtisan, choices.GuildArtisanTools}, {backgrounds.FolkHero, choices.FolkHeroArtisanTools}} {
 		s.Run(string(c.background), func() {
 			s.SetupTest()
+			s.Require().NoError(s.draft.SetName(&SetNameInput{Name: "Smith"}))
 			s.Require().NoError(s.draft.SetRace(&SetRaceInput{RaceID: races.Dwarf, SubraceID: races.HillDwarf,
 				Choices: RaceChoices{Tools: []shared.SelectionID{"smith-tools"}}}))
 			s.Require().NoError(s.draft.SetBackground(&SetBackgroundInput{BackgroundID: c.background}))
@@ -372,23 +385,42 @@ func (s *CreationOfferNotesSuite) TestABackgroundsArtisanToolsLeaveOutTheRacesPi
 				}
 			}
 			s.Require().NotNil(asked)
-			s.Equal("Choose your artisan's tools (Smith's Tools is already yours)", asked.Label)
+			s.Equal("Choose your artisan's tools (you already have the Smith's Tools proficiency)", asked.Label)
 			var offered []shared.EquipmentID
 			for _, item := range asked.Options[0].CategoryChoices[0].Options {
 				offered = append(offered, item.ID)
 			}
-			s.NotContains(offered, shared.EquipmentID("smith-tools"))
-			s.Contains(offered, shared.EquipmentID("mason-tools"), "the rest is still offered")
+			s.Contains(offered, shared.EquipmentID("smith-tools"), "the held tool is still offered, for the item")
 
-			var rulebook []shared.EquipmentID
-			for _, eq := range choices.GetBackgroundRequirements(c.background).Equipment {
-				if eq.ID == c.question {
-					for _, item := range eq.Options[0].CategoryChoices[0].Options {
-						rulebook = append(rulebook, item.ID)
-					}
+			in := backgroundFromOffer(s.draft, c.background)
+			for i := range in.Choices.Equipment {
+				if in.Choices.Equipment[i].ChoiceID == c.question {
+					in.Choices.Equipment[i].CategorySelections = []shared.EquipmentID{"smith-tools"}
 				}
 			}
-			s.Contains(rulebook, shared.EquipmentID("smith-tools"), "the rulebook's question is untouched")
+			s.Require().NoError(s.draft.SetBackground(in))
+			s.Require().NoError(s.draft.SetClass(classFromOffer(s.draft, classes.Fighter, "")))
+			s.Require().NoError(s.draft.SetAbilityScores(&SetAbilityScoresInput{Scores: shared.AbilityScores{
+				abilities.STR: 14, abilities.DEX: 14, abilities.CON: 14, abilities.INT: 14, abilities.WIS: 14, abilities.CHA: 14,
+			}, Method: "standard-array"}))
+			s.Require().NoError(s.draft.ValidateChoices(), "the repeated tool is not refused: the pick is the item")
+			char, err := s.draft.ToCharacter(context.Background(), "smith", events.NewEventBus())
+			s.Require().NoError(err)
+			data := mustToData(s.T(), char)
+			carried := 0
+			for _, item := range data.Inventory {
+				if item.ID == "smith-tools" {
+					carried += item.Quantity
+				}
+			}
+			s.Equal(1, carried, "she keeps the item")
+			held := 0
+			for _, t := range data.ToolProficiencies {
+				if t == "smith-tools" {
+					held++
+				}
+			}
+			s.Equal(1, held, "the proficiency is held once")
 		})
 	}
 }

@@ -1826,8 +1826,9 @@
                 }
               }
             ],
-            "label": "Warhammer (if proficient)",
-            "category_choices": null
+            "label": "Warhammer",
+            "category_choices": null,
+            "if_proficient": true
           }
         ],
         "label": "Choose your weapon"
@@ -1905,8 +1906,9 @@
                 }
               }
             ],
-            "label": "Chain mail (if proficient)",
-            "category_choices": null
+            "label": "Chain mail",
+            "category_choices": null,
+            "if_proficient": true
           }
         ],
         "label": "Choose your armor"
