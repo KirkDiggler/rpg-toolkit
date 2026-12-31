@@ -326,10 +326,12 @@ var martialOpenHandTechnique = Status{
 // no effect and no ending, because both its halves read facts nothing makes
 // yet: advantage on attack rolls against a creature that has not taken a
 // turn in the combat (rpg-project#2069), and a hit on a surprised creature
-// being a critical hit, which needs surprise kept (rpg-project#2066) and an
-// answer that makes a hit critical (rpg-project#2067). Statuses are read
-// live from the rulebook, so its effects join this same status as those
-// land; until then its detail says it is not in play.
+// being a critical hit, which needs only surprise a rule can read
+// (rpg-project#2066): the critical itself is a crit range from 2 under that
+// condition ([CritRange]; resolution crits a hit whose face reaches the
+// range, and only a natural 20 always hits). Statuses are read live from
+// the rulebook, so its effects join this same status as those land; until
+// then its detail says it is not in play.
 var martialAssassinate = Status{
 	Name:  "assassinate",
 	Title: "Assassinate",
