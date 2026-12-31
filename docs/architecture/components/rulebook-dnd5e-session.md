@@ -152,6 +152,35 @@ the readied walker only after the walk succeeds. A path-level overrun remains
 `ErrCannotAfford`; an unavailable Move declaration is stale earlier. World Move
 never loads or mutates the economy.
 
+## A reaction's price and the pool it spends
+
+A react row's price line is the paused offer's `Cost.Profile`, projected by
+`castCostComponents` (`window.go` `reactDeclaration`): a reaction slot reads
+`CurrencyReaction`, and a pool on the payer reads `CurrencyCharges` with the
+rulebook's display name for it. A cleric's Warding Flare and Wrath of the
+Storm cost a reaction and one use of the sheet pool of the same name
+(`warding_flare`, `wrath_of_the_storm`); the status the cleric holds carries
+no count. Resolution prices, checks and pays the pool; a take writes the sheet
+back one lower, and a payer with nothing left is not asked. Session states the
+count nowhere: a status row (`StatusRow`, from `status.View`) carries no
+`Have` for these statuses, and `CharacterState` has no resource row; the count
+is the sheet the host stores. The long rest that fills it is the
+first-admission rest on Launch and Join; the `Rest` verb takes a short rest
+only (R13), and a short rest leaves the pool spent.
+
+<details><summary>Proof: 6 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| A drafted Light cleric swung at is asked, at a reaction and one Warding Flare use; a take writes `warding_flare` back one lower and the swing is at disadvantage. | `TestADraftedLightClericIsOfferedWardingFlareAtAReactionAndAUse` |
+| With no use left the window is not offered, the reaction back. | `TestADraftedLightClericWithNoUseLeftIsNotOffered` |
+| A drafted Tempest cleric is asked once with two choices, priced at a reaction and one use; a take writes `wrath_of_the_storm` back one lower. | `TestADraftedTempestClericIsAskedOnceWithTwoChoices` |
+| A reload in the middle of the pause states the same price and pays it once. | `TestAReloadInThePauseChargesTheSamePrice` |
+| The first-admission long rest fills a spent pool, and the join's status row names the status with no count. | `TestALongRestOnAdmissionFillsThePoolAndTheRowStatesNoCount` |
+| A short rest leaves the pool spent. | `TestAShortRestLeavesTheClericsPoolSpent` |
+
+</details>
+
 ## Known/deferred minors
 
 - Turn speed is seeded from base sheet speed; condition-adjusted haste/slow

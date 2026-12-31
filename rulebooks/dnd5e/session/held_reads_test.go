@@ -5,6 +5,8 @@ package session_test
 
 import (
 	"context"
+	"encoding/json"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -12,12 +14,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -81,19 +83,62 @@ func ownCountName(t testing.TB, mgr *session.Manager, run, member string) string
 
 // domainReaction is what a cleric's domain gives at creation beyond what
 // any cleric holds, as the rules make it ([character.StatusesAtLevel] with
-// the domain, less the same without it): its reaction, with the uses its
-// Wisdom score gives. A fixture that hand-adds the feature and its pool gives
-// this beside them.
-func domainReaction(t testing.TB, domain classes.Subclass, wisdom int) []status.Data {
+// the domain, less the same without it): its reaction status, which holds no
+// count (rpg-project#1964). A fixture that hand-adds the feature gives this
+// beside it, and the domain's pool with [withDomainPool].
+func domainReaction(t testing.TB, domain classes.Subclass) []status.Data {
 	t.Helper()
-	scores := shared.AbilityScores{abilities.WIS: wisdom}
-	with, err := character.StatusesAtLevel(&character.StatusesAtLevelInput{Class: classes.Cleric, Level: 1, Subclass: domain, Scores: scores})
+	with, err := character.StatusesAtLevel(&character.StatusesAtLevelInput{Class: classes.Cleric, Level: 1, Subclass: domain})
 	require.NoError(t, err)
-	without, err := character.StatusesAtLevel(&character.StatusesAtLevelInput{Class: classes.Cleric, Level: 1, Scores: scores})
+	without, err := character.StatusesAtLevel(&character.StatusesAtLevelInput{Class: classes.Cleric, Level: 1})
 	require.NoError(t, err)
 	return slices.DeleteFunc(with.Statuses, func(d status.Data) bool {
 		return slices.ContainsFunc(without.Statuses, func(w status.Data) bool { return w.ID == d.ID })
 	})
+}
+
+// draftedClerics are the clerics made through the real draft and stored as
+// it wrote them (testdata/drafted_clerics.md says how), by reaction domain.
+var draftedClerics = map[classes.Subclass]string{
+	classes.LightDomain:   "testdata/drafted_light_cleric.json",
+	classes.TempestDomain: "testdata/drafted_tempest_cleric.json",
+}
+
+// draftedSheet is the stored sheet at path, as the draft wrote it.
+func draftedSheet(t testing.TB, path string) *character.Data {
+	t.Helper()
+	encoded, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var sheet character.Data
+	require.NoError(t, json.Unmarshal(encoded, &sheet))
+	return &sheet
+}
+
+// withDomainPool is sheet holding the pool a reaction domain brings, as the
+// draft makes it: the count a drafted cleric of that domain with Wisdom 16
+// holds (warding_flare or wrath_of_the_storm, 3 of 3), copied from its stored
+// sheet. The cleric's uses are that pool on the holder's sheet, not a count
+// in the status (rpg-project#1964); a fixture that hand-adds a domain's
+// feature and status gives this beside them, so nothing here states a size.
+func withDomainPool(t testing.TB, sheet *character.Data, domain classes.Subclass) *character.Data {
+	t.Helper()
+	path, ok := draftedClerics[domain]
+	require.True(t, ok, "no drafted cleric of %s", domain)
+	drafted := draftedSheet(t, path)
+	key := domainPools[domain]
+	pool, held := drafted.Resources[key]
+	require.True(t, held, "the drafted %s cleric holds %s", domain, key)
+	if sheet.Resources == nil {
+		sheet.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{}
+	}
+	sheet.Resources[key] = pool
+	return sheet
+}
+
+// domainPools are the pools the two reaction domains bring, by domain.
+var domainPools = map[classes.Subclass]coreResources.ResourceKey{
+	classes.LightDomain:   resources.WardingFlare,
+	classes.TempestDomain: resources.WrathOfTheStorm,
 }
 
 // compulsion is Command's order as a member holds it: whom it holds, who

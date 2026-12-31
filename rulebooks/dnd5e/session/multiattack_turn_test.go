@@ -446,7 +446,8 @@ func (s *MonsterTurnTestSuite) bossBreaksTheFightersAreaWith(wrath bool, roller 
 		s.Require().NoError(err)
 		fighter.Features = append(fighter.Features, raw)
 		// The DC the legacy path works out for this sheet (8 + 2 + WIS 12).
-		fighter.Statuses = append(fighter.Statuses, withSaveDC(domainReaction(s.T(), classes.TempestDomain, 16), 11)...)
+		fighter.Statuses = append(fighter.Statuses, withSaveDC(domainReaction(s.T(), classes.TempestDomain), 11)...)
+		withDomainPool(s.T(), fighter, classes.TempestDomain)
 	}
 	chars := newFakeCharacters(fighter)
 	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),

@@ -267,18 +267,15 @@
   "resources": {
     "hit_dice": {
       "current": 1,
-      "maximum": 1,
-      "reset_type": "long_rest"
+      "maximum": 1
     },
     "spell_slot_level_1": {
       "current": 2,
-      "maximum": 2,
-      "reset_type": "long_rest"
+      "maximum": 2
     },
     "wrath_of_the_storm": {
       "current": 3,
-      "maximum": 3,
-      "reset_type": "long_rest"
+      "maximum": 3
     }
   },
   "features": [
@@ -293,17 +290,13 @@
     {
       "id": "wrath_of_the_storm",
       "with": {
-        "from": "ref:dnd5e:features:wrath_of_the_storm",
-        "uses": 3
-      },
-      "have": {
-        "uses": 3
+        "from": "ref:dnd5e:features:wrath_of_the_storm"
       }
     },
     {
       "id": "opportunity_attack"
     }
   ],
-  "created_at": "2026-12-25T06:59:20.170312951-08:00",
-  "updated_at": "2026-12-25T06:59:20.172910477-08:00"
+  "created_at": "2026-12-30T16:21:38.340633409-08:00",
+  "updated_at": "2026-12-30T16:21:38.342729268-08:00"
 }
