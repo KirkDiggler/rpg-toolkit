@@ -115,7 +115,19 @@ The Champion has rows: a fighter takes level 3 as a Champion and
 holds `improved_critical` with `crit_from` 19
 (`TestAFighterTakesChampionAtLevelThree`). So does the Berserker
 (rpg-project#2014): a barbarian takes level 3 as a Berserker and holds Frenzy
-(`TestABarbarianTakesLevelThreeAsABerserker`). Subclasses with no rows are not
+(`TestABarbarianTakesLevelThreeAsABerserker`). So does the Way of the Open
+Hand (rpg-project#2056): a monk is asked for a Monastic Tradition at 3 and holds
+`open_hand_technique` (`TestAMonkTakesLevelThreeAsOpenHand`). That status is a
+mark, words with no effect, because what it does rides the hits of Flurry of
+Blows, and Flurry of Blows has no offer, no action, and no attack fact naming a
+flurry strike (rpg-project#2060). A ki save DC number and a "cannot take
+reactions" answer are missing too. Monk 3 also gives Deflect Missiles from the
+class row, words only until toolkit#1992. A status or feature that plays
+nothing says so in its words: "Not yet implemented." and then what it will do
+(Open Hand Technique, Flurry of Blows, Deflect Missiles, Blessing of the
+Trickster). `TestEveryMarkSaysWhetherItPlays` holds every effect-less status to
+that, unless a named reader plays it (`nimble_escape`), and
+`notInPlayFeatures` holds the features. Subclasses with no rows are not
 offered, so a level whose subclasses all lack them — rogue 3, wizard 2 — is
 refused.
 

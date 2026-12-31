@@ -459,6 +459,15 @@ func getMonkGrants() []Grant {
 				},
 			}},
 		},
+		{
+			// Deflect Missiles (2014 monk 3), whatever the tradition. Words
+			// only: its activation publishes events nothing consumes
+			// (toolkit#1992), and its card says it is not in play.
+			Level: 3,
+			Features: []FeatureRef{
+				{Ref: refs.Features.DeflectMissiles().String()},
+			},
+		},
 	}
 }
 

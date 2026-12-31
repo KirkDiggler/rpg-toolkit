@@ -3,6 +3,7 @@ package features
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -11,11 +12,21 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
-// undescribedFeatures are features that spend a resource without delivering
-// their benefit, so their card shows missing information rather than prose the
-// code does not honour. Each entry names the defect that lifts it.
-var undescribedFeatures = map[string]string{
-	refs.Features.DeflectMissiles().ID: "toolkit#1992",
+// notInPlay opens the words of a feature that can be held, and even
+// activated, but does not deliver what it is for yet: the rulebook's one
+// convention for it (Blessing of the Trickster's "Not yet implemented. Will
+// grant …"). The sentence after it says what the feature will do and what
+// activating it does today; the whole of it is deleted with the repair.
+const notInPlay = "Not yet implemented. "
+
+// notInPlayFeatures are features that spend a resource without delivering
+// their benefit. Each entry names the defect that lifts it.
+var notInPlayFeatures = map[string]string{
+	refs.Features.DeflectMissiles().ID: "toolkit#1992: the reduction and throw events have no consumer",
+	refs.Features.FlurryOfBlows().ID:   "rpg-project#2060: no action spends the flurry strikes it banks",
+	// Its activation is refused; mechanics wait for the player-facing
+	// Stealth workflow, and no issue is filed for it.
+	refs.Features.BlessingOfTheTrickster().ID: "the Stealth workflow: activation is refused",
 }
 
 // loadableFeatureRefs reflects over the refs namespace and keeps every ref the
@@ -47,23 +58,24 @@ func TestEveryLoadableFeatureDescribesItself(t *testing.T) {
 			require.NoError(t, err)
 			loaded, err := LoadJSON(encoded)
 			require.NoError(t, err)
-			if _, undescribed := undescribedFeatures[ref.ID]; undescribed {
-				require.Empty(t, loaded.Description())
-				return
-			}
 			require.NotEmpty(t, loaded.Description())
 			require.Equal(t, out.Feature.Description(), loaded.Description())
+			_, listed := notInPlayFeatures[ref.ID]
+			require.Equal(t, listed, strings.HasPrefix(loaded.Description(), notInPlay),
+				"a feature says it is not in play exactly when it is listed in notInPlayFeatures: %q", loaded.Description())
 		})
 	}
 }
 
-// Deflect Missiles (toolkit#1992) spends a resource without delivering its
-// benefit, so its card shows missing information. This pins that ruling for
-// every entry in undescribedFeatures; remove an entry with its repair.
-func TestUndescribedFeaturesStayAbsent(t *testing.T) {
-	for id, issue := range undescribedFeatures {
+// A feature not in play says so and then says what it will do: the card is
+// never empty and never reads as a working feature. Remove an entry with its
+// repair.
+func TestNotInPlayFeaturesSaySo(t *testing.T) {
+	for id, issue := range notInPlayFeatures {
 		out, err := CreateFromRef(&CreateFromRefInput{Ref: "dnd5e:features:" + id, Config: json.RawMessage(`{}`), CharacterID: "owner"})
 		require.NoError(t, err, issue)
-		require.Empty(t, out.Feature.Description(), issue)
+		words := out.Feature.Description()
+		require.True(t, strings.HasPrefix(words, notInPlay), "%s (%s) reads as working: %q", id, issue, words)
+		require.Greater(t, len(words), len(notInPlay), "%s says what it will do", id)
 	}
 }

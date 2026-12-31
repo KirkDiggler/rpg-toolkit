@@ -795,42 +795,35 @@ func (s *AdvanceTestSuite) TestALoadedSheetWithNoBusCanStillAdvance() {
 
 // --- Design R4.5: a level that grants nothing is still a level ---
 
-// atTwoWithAnEmptyThird finds, at run time, a class this suite can stand at
-// level 2 whose level 3 has no grant row and asks for nothing, and returns
-// that class at level 2. The property is the engine's, not a class's, so the
-// test does not name one: monk 3 is empty today, and when its row arrives the
-// search moves on. When no candidate is left it fails loudly, naming the fix.
-func (s *AdvanceTestSuite) atTwoWithAnEmptyThird() (classes.Class, *Character) {
-	candidates := []struct {
-		class classes.Class
-		atTwo func() *Character
-	}{
-		{classes.Monk, func() *Character { char, _ := s.monkAtTwo(); return char }},
-		{classes.Barbarian, s.barbarianAtTwo},
-		{classes.Fighter, s.fighterAtTwo},
-		{classes.Rogue, func() *Character {
-			char, err := newRogueDraft(s.T()).ToCharacter(s.ctx, "advancing-rogue", s.bus)
-			s.Require().NoError(err)
-			char.experience = ExperienceThresholdForLevel(2)
-			_, err = char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
-			s.Require().NoError(err)
-			return char
-		}},
+// plainClass is a class this test builds: hit dice and saving throws, and
+// no grant row, requirement, pool or spell table at any level. In 2014 every
+// class gains something at every level, so a real class has no empty level
+// to stand on; the property is the engine's, so the test makes its own.
+const plainClass classes.Class = "plain-test-class"
+
+// plainAtOne registers plainClass in the rulebook's class registry for the
+// test and returns a level-1 character of it. The entry is removed when the
+// test ends.
+func (s *AdvanceTestSuite) plainAtOne() *Character {
+	s.Require().Nil(classes.ClassData[plainClass], "the test class is not a rulebook class")
+	classes.ClassData[plainClass] = &classes.Data{
+		ID:           plainClass,
+		HitDice:      8,
+		SavingThrows: []abilities.Ability{abilities.STR, abilities.CON},
 	}
-	for _, c := range candidates {
-		if len(classes.GetGrantsGainedAtLevel(c.class, 3)) == 0 &&
-			len(choices.GetClassChoiceIDsGainedAtLevel(c.class, 3)) == 0 {
-			return c.class, c.atTwo()
-		}
-	}
-	s.Require().Fail("no class this suite can stand at level 2 has an empty level 3",
-		"the R4.5 test needs a level that grants nothing: give it a test-only class row table")
-	return "", nil
+	s.T().Cleanup(func() { delete(classes.ClassData, plainClass) })
+
+	char, err := levelOneDraftOf(s.T(), plainClass).ToCharacter(s.ctx, "plain", s.bus)
+	s.Require().NoError(err)
+	return char
 }
 
 func (s *AdvanceTestSuite) TestALevelThatGrantsNothingIsStillALevel() {
-	class, char := s.atTwoWithAnEmptyThird()
-	char.experience = ExperienceThresholdForLevel(3)
+	char := s.plainAtOne()
+	class := plainClass
+	s.Require().Empty(classes.GetGrantsGainedAtLevel(class, 2), "the class built here gains no row at 2")
+	s.Require().Empty(choices.GetClassChoiceIDsGainedAtLevel(class, 2), "and is asked nothing")
+	char.experience = ExperienceThresholdForLevel(2)
 	featuresBefore := len(char.GetFeatures())
 	statusesBefore := len(char.statuses)
 
@@ -840,7 +833,7 @@ func (s *AdvanceTestSuite) TestALevelThatGrantsNothingIsStillALevel() {
 	})
 
 	s.Require().NoError(err)
-	s.Equal(3, char.GetLevel(), "a level with nothing to grant is still a level")
+	s.Equal(2, char.GetLevel(), "a level with nothing to grant is still a level")
 	s.Empty(out.Gained.Features)
 	s.Empty(out.Gained.Statuses)
 	s.Len(char.GetFeatures(), featuresBefore)
@@ -1206,6 +1199,7 @@ func (s *AdvanceTestSuite) TestAdvanceSizesAClassPoolByTheClassLevel() {
 	out, err := char.Advance(s.ctx, &AdvanceInput{
 		ClassID:        classes.Monk,
 		HitPointMethod: HitPointMethodAverage,
+		Choices:        []choices.ChoiceData{monasticTradition(classes.OpenHand)},
 	})
 	s.Require().NoError(err)
 
