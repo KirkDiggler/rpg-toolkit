@@ -36,9 +36,10 @@ type ActivateInput struct {
 	// thing the member carries, so the selector names the row rather than the
 	// verb. Required.
 	//
-	// There is deliberately no ability ref on this input. A caller that named
-	// the ability itself would be deciding something Afford already decided,
-	// and the two could disagree.
+	// There is deliberately no ability ref on this input, and no option. A
+	// caller that named the ability or which of its options to use would be
+	// deciding something Afford already decided, and the two could disagree:
+	// a feature's option rides in the row's id ([AbilityRef.Option]).
 	DeclarationID string
 
 	// Target is who it lands on, for the one level-1 ability that takes
@@ -108,7 +109,10 @@ type ActivateOutput struct {
 // # Which activations pay at the door
 //
 // A feature that carries a description (the sheet answers AbilityDefinition:
-// today Second Wind, the fighter's Action Surge and Rage) is built with
+// today Second Wind, the fighter's Action Surge and Rage), and an option of a
+// feature that describes options (the sheet answers AbilityOptionDefinition
+// for the key the row's id carries: today Step of the Wind's disengage,
+// rpg-project#1984), is built with
 // [resolution.NewAction] and resolved with the description's own cost, so it
 // is paid at the door like every other verb here. Rage's effect is a named
 // status on its user, which the resolver builds before anything is charged.
@@ -294,6 +298,23 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			return nil, fmt.Errorf("activate: %w: %v", ErrCannotActivate, grantErr)
 		}
 		definition, described = granted.Definition, true
+	} else if option := selected.declaration.Ability.Option; option != "" {
+		// AN OPTION ROW IS COMPILED FROM ITS OPTION (rpg-project#1984): the
+		// key rode in the row's id, so it is the one the member was shown.
+		// One the sheet no longer describes is stale, never redirected to
+		// another option or to the feature's single description.
+		//
+		// Selection already refuses the reachable case: an option the sheet
+		// stopped listing has no offer, so its id matches nothing above
+		// (TestAStaleOptionIsRefusedNotRedirected is refused there). This arm
+		// is the backstop for a row the sheet lists but cannot compile, which
+		// no feature today does; without it such a row would fall through to
+		// AbilityDefinition, the redirect this verb never makes.
+		definition, described, err = ownDefinition(selected.sheet, *ability, option)
+		if err != nil {
+			return nil, fmt.Errorf("activate: %w: option %q of %s: %v",
+				ErrStaleDeclaration, option, ability, err)
+		}
 	} else {
 		definition, described, err = selected.sheet.AbilityDefinition(*ability)
 		if err != nil {

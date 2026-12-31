@@ -61,12 +61,15 @@ one: `RecordActivationInput.Check` tells a `checked` beat to the audience
 the caller states (the checker alone, or the table), naming a watcher only
 to a checker who holds it live (rpg-project#2028). Nothing sends one yet:
 resolution's outcome and session's mapping are rpg-project#2025 and #2029.
-A session pin bump alone gives a level 2 rogue two Cunning Action rows
-that refuse when used, with nothing spent: the session cannot yet offer or
-run a row per option. The order is rpg-project#1984 (the session offers a
-row per option and runs the option it compiled) and rpg-project#1986 (the
-gift machine carries and reports banked movement) first, then the
-session's pin bump. Step of the Wind sits in the same gap.
+The session offers and runs a row per option (rpg-project#1984): one Activate
+row per option, the option's key part of the row's id, compiled from the
+option and paid at the door. It pins rulebooks/dnd5e v0.337.4 with resolution
+v0.117.4, which carries rpg-project#1986. A level 2 monk's bonus slot shows
+"Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
+Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
+Dash" and "Cunning Action: Disengage", with no pool spent. A player does not
+have them yet: rpg-api and the web still pin an older session, and take this
+one in the integration sprint.
 Rung 1 cannot be walked — there is no level field on the wire and no level-up
 RPC — so its evidence is the toolkit suite.
 
