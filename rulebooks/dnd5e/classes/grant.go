@@ -550,9 +550,8 @@ func getRogueGrants() []Grant {
 		},
 		{
 			Level: 2,
-			// Cunning Action: Dash or Disengage as a bonus action, no pool.
-			// Hide, its third option, waits on the described check
-			// (rpg-project#2001).
+			// Cunning Action: Dash, Disengage or Hide as a bonus action, no
+			// pool. Hide is the Hide action's check (rpg-project#2027).
 			Features: []FeatureRef{{Ref: refs.Features.CunningAction().String()}},
 		},
 	}

@@ -40,8 +40,8 @@ and `classes.GetGrantsGainedAtLevel` answers "what does level N add?" beside
 2: the fighter's row gives Action Surge; the monk's gives Flurry of Blows,
 Patient Defense and Step of the Wind with the ki pool they spend; the
 barbarian's gives Reckless Attack and Danger Sense (see below); the
-rogue's gives Cunning Action (Dash or Disengage as a bonus action, no
-pool, rpg-project#1987). A feature may describe options
+rogue's gives Cunning Action (Dash, Disengage or Hide as a bonus action, no
+pool, rpg-project#1987, #2027). A feature may describe options
 (`features.DescribesOptions`), a row per option under the one feature ref:
 Step of the Wind is used from its two options, Dash (a price that banks
 her speed in movement, rpg-project#1985) and Disengage. Two parts of the
@@ -55,8 +55,18 @@ movement". No current caller sends such a payment, but resolution must
 not re-pin to this rulebook without rpg-project#1986 in the same PR.
 Cunning Action's Dash shares the same base-speed gap: a rogue banks her
 base speed, not her speed after modifiers. Hide, the rule's third
-Cunning Action option, is not built: a description cannot carry a check
-yet (the described check, rpg-project#2001). Encounter can already record
+Cunning Action option, is "Cunning Action: Hide" (rpg-project#2027): a bonus
+action whose body is the Hide action's own giving,
+`combatabilities.HideGiving()`, hidden on the rogue only through
+`combatabilities.HideCheck()` (Stealth against the passive Perception of
+everyone not on her side who can see her). That check is defined once, and the
+Hide action's `StatusGiven` is the same giving. A player reads the check from
+the description's facts (`Describe` → `Facts.Test`, `EffectTest.Words`), never
+from words a feature writes. A rogue with no speed loses Hide with the Dash and
+Disengage pair, which refuses the whole feature. Session takes this rulebook
+only together with resolution v0.117.11 or later: an older resolution's effect
+machine reads no test and would give `hidden` unchecked, and its activation
+path would still give the base Hide at DC 0. Encounter can already record
 one: `RecordActivationInput.Check` tells a `checked` beat to the audience
 the caller states (the checker alone, or the table), telling a watcher's
 verdict only to a checker who holds it live (rpg-project#2028). A place the host says it has no say about (`encounter.PlaceVeil.Unsaid`, or a
@@ -70,7 +80,8 @@ option and paid at the door. It pins rulebooks/dnd5e v0.337.4 with resolution
 v0.117.4, which carries rpg-project#1986. A level 2 monk's bonus slot shows
 "Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
 Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
-Dash" and "Cunning Action: Disengage", with no pool spent. A player does not
+Dash" and "Cunning Action: Disengage", with no pool spent (the session's
+"Cunning Action: Hide" row is rpg-project#2029). A player does not
 have them yet: rpg-api and the web still pin an older session, and take this
 one in the integration sprint.
 Rung 1 cannot be walked — there is no level field on the wire and no level-up
@@ -1124,9 +1135,14 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   against a DC or against the passive Perception of everyone not on the
   user's side who sees it (a neutral guard included; rpg-project#2051), worked
   out from the lent world. A fail lands nothing and the price
-  is still spent. `features.TestNoDescriptionTheRulebookHandsOutWaitsOnATestYet`
-  still refuses a test on every description the rulebook hands out, until
-  rpg-project#2027 gives Cunning Action its Hide option and deletes it.
+  is still spent. The rulebook hands out one check, Hide's
+  (`combatabilities.HideCheck`), on the Hide action's giving and Cunning
+  Action's Hide option; `features.TestEveryTestTheRulebookHandsOutIsHidesCheck`
+  fails if any other description carries a test, or another copy of the check
+  (rpg-project#2027). The rulebook cannot ask what resolution reads (it would
+  import the module that imports it): a resolution test that sweeps the
+  rulebook's descriptions through its own preflight is the guard from the side
+  that knows, not built.
   Not built: an opposed check, the save arm, the facts `skill` and
   `proficient` on a check event, and a status step that asks a check.
   What the user's worn gear imposes (`CheckImposed`: plate on Stealth) joins
@@ -1136,10 +1152,15 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   item 2, on rpg-project#2050); `EffectTest` names no arm until its second
   kind, and `CheckGate` and `PassiveScore` have no field guard
   (rpg-project#2026).
-  **The old Hide still rolls against DC 0 from the session.** The old
-  activation path reads `ActivationInput.ObserverPassivePerceptions`, which
-  no session code sets, so its DC is 0. The old path is untouched here; it
-  retires when Hide becomes a description (rpg-project#2001).
+  **The base Hide is refused on the activation path, not rolled at DC 0.**
+  The Hide action's giving carries Hide's check (rpg-project#2027), and from
+  resolution v0.117.11 the activation path refuses a giving with a test before
+  its price. So a session at that resolution refuses the base Hide by name
+  rather than rolling it against DC 0 (rpg-project#2034, from
+  `ActivationInput.ObserverPassivePerceptions`, which no session code sets).
+  A session on an older resolution still rolls it at DC 0. The base Hide is
+  used from its description with rpg-project#2033 and #2030, and the old roll
+  in `Hide.ActivateGiving` is deleted with #2032.
 - **The rulebook says who handles each status do, and whether a status
   reads its link; resolution asks it.** `status.RoleOf(d)` answers
   `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or

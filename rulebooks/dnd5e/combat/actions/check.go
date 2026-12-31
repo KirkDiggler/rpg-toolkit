@@ -70,17 +70,20 @@ func (t EffectTest) Clone() EffectTest {
 // [EffectTest]. The effect lands on a pass and
 // nothing lands on a fail. The price is paid either way, because whoever runs
 // the description charges before the check. Hide is Stealth against the
-// passive Perception of everyone watching; stabilising with Medicine is DC 10.
+// passive Perception of the watchers (combatabilities.HideCheck, its one
+// definition); stabilising with Medicine is DC 10.
 //
 // It is data. Nothing in this module rolls it: resolution throws it on the
 // one road every d20 test takes, beside the save. Whoever runs a description
 // must ask [EffectProfile.Parts] and refuse a part it does not read, so that a
 // runner that does not know the gate refuses a gated description rather than
-// giving its effect unchecked. Resolution's effect machine does not ask yet
-// (rpg-project#2025 adds it), so no description the rulebook hands out may
-// carry a test until resolution reads it, and
-// features.TestNoDescriptionTheRulebookHandsOutWaitsOnATestYet fails if one
-// does.
+// giving its effect unchecked. Resolution's effect machine reads the gate and
+// makes the check (resolution v0.117.11, rpg-project#2025), refusing before
+// the charge an arm, a passive skill or an Of word it does not read; its
+// activation path reads no test and refuses one. The rulebook hands out one
+// check today, Hide's, and
+// features.TestEveryTestTheRulebookHandsOutIsHidesCheck fails if a
+// description carries any other.
 //
 // It is the check's one spelling at the description layer. A save a target
 // makes is [saves.SaveGate], the gate casts and attacks already carry; the
@@ -181,16 +184,17 @@ type PassiveScore struct {
 // save), and the giver of a status the user holds (escaping a grapple).
 type CheckOf string
 
-// CheckOfWatchers is every creature hostile to the user that can see the
-// user when the check is made: who a Hide must beat. Resolution decides who
-// that is.
+// CheckOfWatchers is every creature not on the user's side that can see the
+// user when the check is made: who a Hide must beat. A neutral guard who sees
+// her watches; an ally does not (rpg-project#2051). Resolution decides who
+// that is, from the world's facts.
 const CheckOfWatchers CheckOf = "watchers"
 
 // checkOfWords is the player's words for each CheckOf this rulebook knows:
 // the closed list [CheckOfs] reports. An Of absent here is unknown and is
 // refused by [CheckGate.validate].
 var checkOfWords = map[CheckOf]string{
-	CheckOfWatchers: "everyone watching",
+	CheckOfWatchers: "everyone not on your side who can see you",
 }
 
 // CheckOfs is the closed list of words a [PassiveScore.Of] may hold, sorted.
@@ -250,7 +254,8 @@ func (p PassiveScore) validate() error {
 }
 
 // Words is the gate as a player reads it: "Stealth against the passive
-// Perception of everyone watching", "Medicine against DC 10". It is meant
+// Perception of everyone not on your side who can see you", "Medicine
+// against DC 10". It is meant
 // for a valid gate; an invalid one reads as well as its parts allow.
 func (g CheckGate) Words() string {
 	skill := skills.Display(g.Skill)
