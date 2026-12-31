@@ -1087,7 +1087,10 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   field at decode, all the way down. `Describe` states the test as a fact
   (`BaseFacts.Test`), and `EffectTest.Words` reads it as a player does.
   `EffectProfile.Parts` lists an effect's parts so a runner can refuse one it
-  does not read, but resolution's effect machine does not ask yet, and would
+  does not read, and inside the gate `CheckAgainst.Arm` names its one arm
+  and `CheckOfs` the closed list of `Of` words, so a runner switches on both
+  with a refusing default (rpg-project#2049). A passive score is a DC: meeting
+  it beats it. But resolution's effect machine does not ask yet, and would
   land a tested effect unchecked. So
   `features.TestNoDescriptionTheRulebookHandsOutWaitsOnATestYet` refuses a
   test on every option, described definition and status given, until
