@@ -332,6 +332,11 @@ func (e *Encounter) landAttack(actor MemberID, targets []MemberID) error {
 	if err := e.aggression(actor, target, uint64(e.clock.ToData().HighWater)); err != nil {
 		return err
 	}
+	// A FIGHT IN WHICH BLOWS LAND IS NOT OVER ([ByUnseen]): blind or in the
+	// dark, a blow on or by a member of a fight is contact.
+	if err := e.blowLanded(actor, target); err != nil {
+		return err
+	}
 	if target != "" && target != actor {
 		if e.struckBy == nil {
 			e.struckBy = make(map[MemberID]MemberID)

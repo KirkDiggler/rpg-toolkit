@@ -14,16 +14,29 @@ import (
 // players and a goblin next door, so first light starts no fight by itself.
 func newInitiativeEnc(t *testing.T) *Encounter {
 	t.Helper()
+	return initiativeScene(t, spatial.Position{X: 14, Y: 6}, everyoneSeesTheWholeMap{})
+}
+
+// newInitiativeEncInTheDark is the same scene with the goblin in the
+// players' room and the lights out until [lightUp]: for a test that forms a
+// fight by hand and wants it fought, every side perceiving the other.
+func newInitiativeEncInTheDark(t *testing.T) *Encounter {
+	t.Helper()
+	return initiativeScene(t, spatial.Position{X: 5, Y: 6}, &lightsUp{})
+}
+
+func initiativeScene(t *testing.T, goblinAt spatial.Position, sight Sight) *Encounter {
+	t.Helper()
 	enc, err := NewEncounter(&SetupInput{
 		Field: FieldInput{Canvas: CanvasInput{Void: VoidIsOpaque(), Orientation: HexesArePointyTop()}, Regions: []RegionInput{rectRegion("r1", 0, 0, 8, 8), rectRegion("r2", 8, 0, 8, 8)}, Walls: sealedSeam(7, 8)},
 		Members: []MemberInput{
 			{ID: "alice", Kind: KindPlayer, Position: spatial.Position{X: 1, Y: 1}},
 			{ID: "bob", Kind: KindPlayer, Position: spatial.Position{X: 2, Y: 1}},
-			{ID: "goblin", Kind: KindMonster, Position: spatial.Position{X: 14, Y: 6}},
+			{ID: "goblin", Kind: KindMonster, Position: goblinAt},
 		},
 		Endings: []EndingInput{{Key: "called", Trigger: TriggerExternal{}}},
 		Capabilities: Capabilities{
-			Sight:         everyoneSeesTheWholeMap{},
+			Sight:         sight,
 			Equipment:     UnobservedEquipment{},
 			HeldStatuses:  UnobservedEquipment{},
 			Sheets:        zeroSheets{},

@@ -181,10 +181,15 @@ type trigger struct {
 //
 // # Transitions, not states
 //
-// Only IntelDelta.FirstContact is read — never Refreshed. A subject
-// already being watched is not news, so a player who spotted a wolf and keeps
-// walking with it in view does not re-trigger on every step: the sneak-past
-// works by construction rather than by a "have I already reported this" flag.
+// Only IntelDelta.FirstContact and IntelDelta.Reacquired are read — never
+// Refreshed. A subject already being watched is not news, so a player who
+// spotted a wolf and keeps walking with it in view does not re-trigger on
+// every step: the sneak-past works by construction rather than by a "have I
+// already reported this" flag. A subject that was a ghost and is in view
+// again IS news (rpg-project#2066, Kirk: "seeing an enemy can start a
+// fight"): after a fight ended with nobody hunting, or an opponent slipped out
+// of sight, regaining it is contact, classified exactly as first contact is —
+// spotted and mutual form, the drop does not.
 //
 // Reading transitions is COMPLETE rather than merely cheap, and the induction
 // is worth writing down because it is what makes the shortcut safe. This runs
@@ -240,6 +245,14 @@ func (e *Encounter) classify(deltas map[MemberID]*IntelDelta, contact map[Member
 		}
 		for _, presence := range delta.FirstContact {
 			if presence.ID == subject {
+				return true
+			}
+		}
+		// A GHOST SEEN AGAIN IS CONTACT TOO (rpg-project#2066, Kirk: "seeing
+		// an enemy can start a fight"): the opponent a fight ended on, or
+		// one that slipped out of sight, regained in view.
+		for _, id := range delta.Reacquired {
+			if MemberID(id) == subject {
 				return true
 			}
 		}

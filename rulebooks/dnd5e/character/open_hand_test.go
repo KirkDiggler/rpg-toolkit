@@ -148,7 +148,7 @@ func (s *AdvanceTestSuite) TestAnOpenHandMonkSurvivesSaveAndLoad() {
 	held, err := status.RulebookGame().LoadHeld(loaded.Statuses())
 	s.Require().NoError(err)
 	var row *status.StatusRow
-	for _, r := range status.View(held) {
+	for _, r := range status.RulebookGame().View(held) {
 		if r.Ref.ID == refs.Statuses.OpenHandTechnique().ID {
 			row = &r
 		}

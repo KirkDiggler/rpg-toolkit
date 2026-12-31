@@ -85,9 +85,9 @@ func (s *KeptRecordSuite) TestTheKeeperHoldsOnlyBookkeepingAndTheListenerAStatus
 	s.Equal([]string{"tune"}, b.names("Alice"))
 	s.ElementsMatch([]string{"tune-kept", "group-music"}, b.names("Kathy"))
 	for _, id := range b.names("Kathy") {
-		s.True(status.IsBookkeeping(id), "%q is a keeper's record", id)
+		s.True(b.game.Quiet(id), "%q is a keeper's record", id)
 	}
-	s.False(status.IsBookkeeping("tune"), "Alice is under the tune")
+	s.False(b.game.Quiet("tune"), "Alice is under the tune")
 	group, ok := status.GroupOf("group-music")
 	s.True(ok)
 	s.Equal("music", group)
@@ -102,10 +102,13 @@ func (s *KeptRecordSuite) TestOnlyAGroupRecordsIDIsAGroups() {
 		group, ok := status.GroupOf(id)
 		s.False(ok, "%q is not a group's record", id)
 		s.Empty(group)
-		s.False(status.IsBookkeeping(id), "%q is not bookkeeping", id)
+		s.False(status.RulebookGame().Quiet(id), "%q is not bookkeeping", id)
 	}
 	for _, st := range status.Rulebook() {
-		s.False(status.IsBookkeeping(st.Name), "the rulebook's %q is a status a creature is under", st.Name)
+		if st.Name == "yet_to_act" {
+			continue // It declares told: never (TestYetToActDeclaresItIsNeverTold).
+		}
+		s.False(status.RulebookGame().Quiet(st.Name), "the rulebook's %q is a status a creature is under", st.Name)
 	}
 	_, err := status.CompileStatus(&status.CompileInput{ID: "group-tune", Status: json.RawMessage(drunk)})
 	s.Require().Error(err)
@@ -118,37 +121,34 @@ func (s *KeptRecordSuite) TestOnlyAGroupRecordsIDIsAGroups() {
 func (s *KeptRecordSuite) TestTheViewsShowNoBookkeeping() {
 	b := newCompileStatusBench(s.Require(), compileStatusAuthored{id: "tune", doc: musicDoc})
 	b.give("Kathy", "Alice", "tune")
-	s.Empty(status.View(b.held["Kathy"]), "the keeper is under nothing")
-	rows := status.View(b.held["Alice"])
+	s.Empty(b.game.View(b.held["Kathy"]), "the keeper is under nothing")
+	rows := b.game.View(b.held["Alice"])
 	s.Require().Len(rows, 1)
 	s.Equal("Kathy's tune", rows[0].Title)
 }
 
+// Catches a record, or any status no player is told of, answering a sheet
+// question: what it answered would change the sheet with no row to say
+// why. The compiler's records answer nothing, and a status declaring told:
+// never that answers is refused where it is read ([status.Decode]), so a
+// sheet read needs to leave nothing out.
 func (s *KeptRecordSuite) TestARecordSaysNothingToTheSheet() {
-	// A record that answered a sheet question (hand-written, as no
-	// compiler writes one) is still left out of every sheet read.
-	record := func(name string) status.Status {
-		return status.Status{Name: name, Title: name, Again: effects.Ignore, Effects: []status.Effect{
-			{On: []effects.Subject{status.Can}, Do: []status.Do{status.Cannot{What: []effects.Value{status.CanAct}}}},
-			{On: []effects.Subject{status.Initiative}, Do: []status.Do{status.Bonus{Amount: 5}}},
-		}}
-	}
-	held := status.Held{record("group-music"), record("tune-kept")}
-	read, err := status.ReadSheet(held, status.SheetFacts{})
+	b := newCompileStatusBench(s.Require(), compileStatusAuthored{id: "tune", doc: musicDoc})
+	b.give("Kathy", "Alice", "tune")
+	read, err := status.ReadSheet(b.held["Kathy"], status.SheetFacts{})
 	s.Require().NoError(err)
 	s.Empty(read.Cannot)
 	s.Empty(read.Initiative)
-	s.Empty(rowsAt("Kathy", held, effects.Event{Subject: status.Initiative}))
+	s.Empty(rowsAt("Kathy", b.held["Kathy"], effects.Event{Subject: status.Initiative}))
 
-	held = append(held, record("drowsy"))
-	read, err = status.ReadSheet(held, status.SheetFacts{})
-	s.Require().NoError(err)
-	s.Equal([]string{"drowsy"}, read.Cannot[status.CanAct], "a status the creature is under still answers")
-	s.Equal([]status.Sourced{{Status: "drowsy", Title: "drowsy", Amount: 5}}, read.Initiative)
-	asked := rowsAt("Kathy", held, effects.Event{Subject: status.Initiative})
-	s.Require().Len(asked, 2, "its bonus answers, and its cannot does not bear")
-	s.Equal("drowsy", asked[0].Status)
-	s.Equal(effects.Applies, asked[0].State)
-	s.Equal("drowsy", asked[1].Status)
-	s.Equal(status.NotBearing, asked[1].State)
+	for _, answer := range []string{
+		`{"on":["initiative"],"do":[{"kind":"bonus","amount":5}]}`,
+		`{"on":["can"],"do":[{"kind":"cannot","what":["act"]}]}`,
+	} {
+		_, err := status.Decode("tune-kept", []byte(`{"told":"never","again":"ignore","effects":[`+answer+`]}`))
+		s.Require().Error(err, answer)
+		s.Contains(err.Error(), `a status told "never" answers nothing`)
+		_, err = status.Decode("drowsy", []byte(`{"again":"ignore","effects":[`+answer+`]}`))
+		s.Require().NoError(err, "a status a player is told of answers: %s", answer)
+	}
 }

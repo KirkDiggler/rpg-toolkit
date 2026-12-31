@@ -441,10 +441,14 @@ func InertOf(st Status) (InertReason, bool) {
 	return "", false
 }
 
-// InertStatus is one held status loaded inert: its id and why.
+// InertStatus is one held status loaded inert: its id, why, and what the
+// copy carries of being told ([TellingOf]), which a host hands
+// [Game.EndedWords] with Why as it ends one: a copy of a status no player
+// is told of is never told of, its entry gone or not.
 type InertStatus struct {
-	ID  string
-	Why InertReason
+	ID   string
+	Why  InertReason
+	Told Telling
 }
 
 // Inert is every status in held loaded inert ([InertOf]), in order: the
@@ -454,7 +458,7 @@ func Inert(held Held) []InertStatus {
 	var out []InertStatus
 	for _, st := range held {
 		if why, ok := InertOf(st); ok {
-			out = append(out, InertStatus{ID: st.Name, Why: why})
+			out = append(out, InertStatus{ID: st.Name, Why: why, Told: TellingOf(st)})
 		}
 	}
 	return out

@@ -100,7 +100,7 @@ func (s *RulebookSuite) TestEveryEffectSaysWhatItDoes() {
 				s.NotEmpty(e.Change, "%s effect %d does nothing and changes nothing", st.Name, i)
 				continue // a row that does nothing a player sees is left out
 			}
-			rows := status.Rows(&status.RowsInput{Who: "someone", Held: held, Asked: e.On,
+			rows := status.RulebookGame().Rows(&status.RowsInput{Who: "someone", Held: held, Asked: e.On,
 				Answers: []status.Answer{{Status: st.Name, Effect: e.Name, State: effects.Applies, Do: e.Do}}})
 			s.Require().NotEmpty(rows, "%s effect %d", st.Name, i)
 			s.Equal(effects.Applies, rows[0].State, "%s effect %d", st.Name, i)

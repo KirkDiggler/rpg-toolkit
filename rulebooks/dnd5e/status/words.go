@@ -204,6 +204,9 @@ const (
 	wordAgain       = "again"
 	wordWhenGiven   = "when_given"
 	wordKeptBy      = "kept_by"
+	// wordTold is written on a status a player is never told of: its one
+	// value is never ([ToldNever]).
+	wordTold = "told"
 	// wordWhenRefused is the words a refused second giving is told in,
 	// written beside again.
 	wordWhenRefused = "when_refused"
@@ -231,6 +234,9 @@ const (
 
 	wordAbility = "ability"
 	wordAttack  = "attack"
+	// wordTargetHolds narrows a change on the holder's attack or damage to a
+	// target that holds the status named by id ([TargetHolds]).
+	wordTargetHolds = "target_holds"
 
 	wordEndsOn = "ends_on"
 	// wordEndsWhenGiven is a maintenance rule: the status ends when its holder
@@ -339,6 +345,13 @@ var table = []entry{
 		{word: "giver", label: "kept up by the one who gave it"},
 	}},
 
+	// told is written on a mark a player is never told of: no sheet lists
+	// it and no giving or ending of it is told; a when asks it of a target
+	// (target_holds) as any status.
+	{place: PlaceStatus, word: wordTold, shape: ShapeOneOf, label: "whether players are told of it", values: []value{
+		{word: string(ToldNever), label: "never listed or told; others may ask whether a target holds it"},
+	}},
+
 	// occupants and obscures are written on a status a place holds; either
 	// makes it a place's, which no creature holds ([Game.ForPlaces]).
 	{place: PlaceStatus, word: wordOccupants, shape: ShapeEntries, holds: PlaceOccupants, label: "what the place does to whoever is in it"},
@@ -371,6 +384,10 @@ var table = []entry{
 	{place: PlaceWhen, word: wordAttack, shape: ShapeOneOf, label: "only for {value} attacks", values: []value{
 		{word: "melee", label: "only for melee attacks", to: "action.melee"},
 	}},
+	// target_holds' value is a status's id: the rulebook's or the world's.
+	// The id is checked where the whole list is read (CheckWorld,
+	// CheckAuthored), so a status may ask about another world status.
+	{place: PlaceWhen, word: wordTargetHolds, shape: ShapeText, label: "only against a target under {value}"},
 
 	{place: PlaceMaintenance, word: wordEndsOn, shape: ShapeOneOf, label: "ends when {value}", values: []value{
 		{word: "run", label: "ends when the run ends", to: "run_end", reason: "run_ended"},
@@ -470,7 +487,7 @@ var numberBounds = map[Shape]numberBound{
 // when words do not depend on its value.
 var changeWhen = map[string][]string{
 	wordResistance: nil,
-	wordDamage:     {wordAbility, wordAttack},
+	wordDamage:     {wordAbility, wordAttack, wordTargetHolds},
 	wordMaxHP:      nil,
 	wordInitiative: nil,
 	wordCannot:     nil,
@@ -493,7 +510,7 @@ func rollEdgeValues(labels [4]string) []value {
 	return []value{
 		{word: "checks", label: labels[0], to: `{"on":"ability_check"}`, when: []string{wordAbility}},
 		{word: "saves", label: labels[1], to: `{"on":"saving_throw"}`, when: []string{wordAbility}},
-		{word: "attacks", label: labels[2], to: `{"on":"attack","side":"by_holder"}`, when: []string{wordAbility, wordAttack}},
+		{word: "attacks", label: labels[2], to: `{"on":"attack","side":"by_holder"}`, when: []string{wordAbility, wordAttack, wordTargetHolds}},
 		{word: "attacks against you", label: labels[3], to: `{"on":"attack","side":"against_holder"}`, when: []string{wordAbility, wordAttack}},
 	}
 }

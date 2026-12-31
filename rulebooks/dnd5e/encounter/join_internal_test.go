@@ -51,15 +51,16 @@ func (a answersWith) RollInitiative([]MemberID) ([]InitiativeRoll, error) {
 
 func joinCaps(r InitiativeRoller) Capabilities {
 	return Capabilities{
-		Sight: everyoneSeesTheWholeMap{}, Equipment: UnobservedEquipment{}, HeldStatuses: UnobservedEquipment{},
+		Sight: &lightsUp{}, Equipment: UnobservedEquipment{}, HeldStatuses: UnobservedEquipment{},
 		Sheets: zeroSheets{}, Participation: everyoneStanding{}, Initiative: r,
 		Driver: passDriver{}, Actors: Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}},
 	}
 }
 
 // newJoinEnc is the scene the joiner tests share: players alice, bob and
-// carol in r1; monsters goblin, ogre and wolf behind the sealed seam in r2, so
-// nothing joins on its own.
+// carol in r1 with the goblin they will fight, in the dark until it is
+// formed; monsters ogre and wolf behind the sealed seam in r2, so nothing
+// joins on its own.
 func newJoinEnc(t *testing.T, roller InitiativeRoller) *Encounter {
 	t.Helper()
 	enc, err := NewEncounter(&SetupInput{
@@ -71,7 +72,7 @@ func newJoinEnc(t *testing.T, roller InitiativeRoller) *Encounter {
 			{ID: "alice", Kind: KindPlayer, Position: spatial.Position{X: 1, Y: 1}},
 			{ID: "bob", Kind: KindPlayer, Position: spatial.Position{X: 2, Y: 1}},
 			{ID: "carol", Kind: KindPlayer, Position: spatial.Position{X: 3, Y: 1}},
-			{ID: "goblin", Kind: KindMonster, Position: spatial.Position{X: 14, Y: 6}},
+			{ID: "goblin", Kind: KindMonster, Position: spatial.Position{X: 5, Y: 6}},
 			{ID: "ogre", Kind: KindMonster, Position: spatial.Position{X: 13, Y: 6}},
 			{ID: "wolf", Kind: KindMonster, Position: spatial.Position{X: 12, Y: 6}},
 		},
@@ -90,7 +91,9 @@ func joinRoll(member MemberID, face int) InitiativeRoll {
 
 // formThree forms the fight the tests join: alice 18, bob 12, carol 8 and,
 // last, the goblin on 4. A fight with no opposed side dissolves at the first
-// turn, so the goblin stands in it; its turns are driven on the way past.
+// turn, and one nobody in it perceives ends a round on, so the goblin stands
+// in it and all four see; its turns are driven on the way
+// past.
 func formThree(t *testing.T, enc *Encounter) {
 	t.Helper()
 	_, err := enc.form(&FormInput{
@@ -98,6 +101,7 @@ func formThree(t *testing.T, enc *Encounter) {
 		Rolls: []InitiativeRoll{joinRoll("alice", 18), joinRoll("bob", 12), joinRoll("carol", 8), joinRoll("goblin", 4)},
 	})
 	require.NoError(t, err)
+	lightUp(t, enc, "alice", "bob", "carol", "goblin")
 }
 
 // fightNow is the running bubble as the tests read it.

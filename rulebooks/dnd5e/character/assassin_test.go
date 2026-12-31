@@ -196,7 +196,7 @@ func (s *AdvanceTestSuite) TestAnAssassinSurvivesSaveAndLoad() {
 	held, err := status.RulebookGame().LoadHeld(loaded.Statuses())
 	s.Require().NoError(err)
 	rows := map[string]status.StatusRow{}
-	for _, r := range status.View(held) {
+	for _, r := range status.RulebookGame().View(held) {
 		rows[r.Ref.ID] = r
 	}
 	for id, title := range map[string]string{

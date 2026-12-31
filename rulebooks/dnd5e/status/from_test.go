@@ -56,7 +56,7 @@ func (s *FromSuite) TestAPropWithSlashesSurvivesASaveAndALoad() {
 
 		held, err := status.RulebookGame().LoadHeld([]status.Data{saved})
 		s.Require().NoError(err, id)
-		rows := status.View(held)
+		rows := status.RulebookGame().View(held)
 		s.Require().Len(rows, 1)
 		s.Equal(prop, rows[0].From, id)
 		_, isRef := rows[0].From.Ref()
@@ -74,7 +74,7 @@ func (s *FromSuite) TestTheRowsCarryIt() {
 	member := status.OriginOfMember("goblin-1")
 	held, err := status.RulebookGame().LoadHeld([]status.Data{s.given(member)})
 	s.Require().NoError(err)
-	rows := status.Rows(&status.RowsInput{Who: "alice", Held: held, Asked: []effects.Subject{status.Attack},
+	rows := status.RulebookGame().Rows(&status.RowsInput{Who: "alice", Held: held, Asked: []effects.Subject{status.Attack},
 		Answers: []status.Answer{{Status: "blessed", Effect: "bless", State: effects.Applies, Do: []status.Do{status.Bonus{Dice: "1d4"}}}}})
 	s.Require().Len(rows, 1)
 	s.Equal(member, rows[0].From)
@@ -89,7 +89,7 @@ func (s *FromSuite) TestATableGameIsItsOwnOrigin() {
 
 	held, err := status.RulebookGame().LoadHeld([]status.Data{saved})
 	s.Require().NoError(err)
-	rows := status.View(held)
+	rows := status.RulebookGame().View(held)
 	s.Require().Len(rows, 1)
 	s.Equal(table, rows[0].From)
 	s.Equal(status.OriginTable, rows[0].From.Kind)

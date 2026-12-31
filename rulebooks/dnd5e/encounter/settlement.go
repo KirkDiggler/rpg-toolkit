@@ -28,7 +28,7 @@ type FightEnded struct {
 	// Members are the fight's members when it ended, in turn order.
 	Members []MemberID
 	// Cause is why it ended ([DissolveByDecision], [DissolveByDefeat],
-	// [DissolveByStance]).
+	// [DissolveByStance], [DissolveByUnseen]).
 	Cause DissolveKind
 }
 
@@ -203,7 +203,7 @@ func (e *Encounter) Settlement(in *SettlementInput) (*SettlementOutput, error) {
 
 func validDissolveKind(kind DissolveKind) bool {
 	switch kind {
-	case DissolveByDecision, DissolveByDefeat, DissolveByStance:
+	case DissolveByDecision, DissolveByDefeat, DissolveByStance, DissolveByUnseen:
 		return true
 	default:
 		return false

@@ -69,14 +69,8 @@ var factWords = map[effects.Facet]FactWords{
 		yesNoWords("Depends on whether {holder} wears armor", "{holder} wears armor", "{holder} wears no armor")),
 	FacetSeen: twoVoices(yesNoWords("Depends on whether you can see it", "You can see it", "You cannot see it"),
 		yesNoWords("Depends on whether {holder} can see it", "{holder} can see it", "{holder} cannot see it")),
-	FacetTargetMarked: twoVoices(yesNoWords("Depends on whether the target bears your mark", "The target bears your mark", "The target does not bear your mark"),
-		yesNoWords("Depends on whether the target bears {holder}'s mark", "The target bears {holder}'s mark", "The target does not bear {holder}'s mark")),
 	FacetTargetHurt: yesNoWords("Depends on whether the target is hurt",
 		"The target is below its hit point maximum", "The target is at its hit point maximum"),
-	FacetTargetSurprised: yesNoWords("Depends on whether the target is surprised",
-		"The target is surprised", "The target is not surprised"),
-	FacetTargetYetToAct: yesNoWords("Depends on whether the target has taken a turn in this fight",
-		"The target has not taken a turn in this fight yet", "The target has taken a turn in this fight"),
 	FacetSpell: {Unknown: "Depends on which spell is cast", Other: "It is not a spell this works on"},
 	FacetSave: {Unknown: "Depends on whether the save passed", Is: map[effects.Value]string{
 		Passed: "The save passed", Failed: "The save failed"}},
@@ -210,9 +204,19 @@ func WhyNoLongerKnown(title, holder string) string {
 // ([effects.Answer] Because); and a.Why (the leaf's own text) when neither
 // a fact nor a cause decided it, or when the event had a value of an
 // author's that the fact's words do not name.
+//
+// It is said with the rulebook's game ([RulebookGame]), so a fact about a
+// world status is said without its name ([Game.WhyInWords]).
 func WhyInWords(a Answer, holder string) string {
+	return RulebookGame().WhyInWords(a, holder)
+}
+
+// WhyInWords is [WhyInWords] said with g: a fact asking whether the target
+// holds a status ([TargetHolds]) names the status as g has it when a sheet
+// would show it ([holdsWords]), a world status's author's name included.
+func (g *Game) WhyInWords(a Answer, holder string) string {
 	if a.State == effects.Applies {
-		return metInWords(a.Met, holder)
+		return g.metInWords(a.Met, holder)
 	}
 	if a.Facet == "" {
 		words, known := causeWords[a.Because]
@@ -221,11 +225,7 @@ func WhyInWords(a Answer, holder string) string {
 		}
 		return voiced(words, holder).Other
 	}
-	words, known := factWords[a.Facet]
-	if !known {
-		words = poolWords(a.Facet)
-	}
-	words = voiced(words, holder)
+	words := voiced(g.factWordsOf(a.Facet), holder)
 	if a.State == effects.Depends {
 		return words.Unknown
 	}
@@ -240,14 +240,10 @@ func WhyInWords(a Answer, holder string) string {
 
 // metInWords is what met holds in words, spoken as [WhyInWords]: each
 // facet in order, through its words' Is or Met, joined by "; ".
-func metInWords(met effects.Facts, holder string) string {
+func (g *Game) metInWords(met effects.Facts, holder string) string {
 	var said []string
 	for _, f := range slices.Sorted(maps.Keys(met)) {
-		words, known := factWords[f]
-		if !known {
-			words = poolWords(f)
-		}
-		words = voiced(words, holder)
+		words := voiced(g.factWordsOf(f), holder)
 		got := met[f]
 		if is, ok := words.Is[got]; ok {
 			said = append(said, is)

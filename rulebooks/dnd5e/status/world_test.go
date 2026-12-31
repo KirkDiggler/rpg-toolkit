@@ -110,7 +110,7 @@ func (s *WorldSuite) TestARulebookNameTakenByARulebookStatusLoadsInertAsAClash()
 	held, err := g.LoadHeld([]status.Data{{ID: "dodging"}, saved})
 	s.Require().NoError(err, "the holder loads")
 	s.Equal([]status.InertStatus{{ID: "drunk", Why: status.InertClash}}, status.Inert(held))
-	s.Equal("the rulebook now has a status of this name", status.View(held)[1].Detail)
+	s.Equal("the rulebook now has a status of this name", status.RulebookGame().View(held)[1].Detail)
 	s.Equal("Drunk", held[1].Title, "the author's name it was given under, not the rulebook's")
 	again, err := status.ToData(held[1])
 	s.Require().NoError(err)
@@ -128,7 +128,9 @@ func (s *WorldSuite) TestARulebookNameTakenByARulebookStatusLoadsInertAsAClash()
 }
 
 // A kept record whose entry is gone goes quiet like its receivers' copies:
-// each loads inert, and nothing ends.
+// each loads inert, and nothing ends. The record's copy carries its own
+// quietness ([status.TellingOf]); the receiver's, a status players are
+// told of, carries none.
 func (s *WorldSuite) TestAKeptRecordWhoseEntryIsGoneGoesQuiet() {
 	g := s.game()
 	record, ok := g.KeptRecordOf("prayer")
@@ -145,7 +147,8 @@ func (s *WorldSuite) TestAKeptRecordWhoseEntryIsGoneGoesQuiet() {
 	gone := status.RulebookGame()
 	held, err := gone.LoadHeld([]status.Data{keeper})
 	s.Require().NoError(err)
-	s.Equal([]status.InertStatus{{ID: "prayer-kept", Why: status.InertGone}}, status.Inert(held))
+	s.Equal([]status.InertStatus{{ID: "prayer-kept", Why: status.InertGone, Told: status.ToldNever}}, status.Inert(held),
+		"the record's copy carries that no player is told of it")
 	held, err = gone.LoadHeld([]status.Data{receiver})
 	s.Require().NoError(err)
 	s.Equal([]status.InertStatus{{ID: "prayer", Why: status.InertGone}}, status.Inert(held))
@@ -194,7 +197,7 @@ func (s *WorldSuite) TestAHeldStatusGoneFromTheListLoadsInert() {
 	read, err := status.ReadSheet(held, status.SheetFacts{})
 	s.Require().NoError(err, "a reader over her statuses works")
 	s.NotNil(read)
-	rows := status.View(held)
+	rows := status.RulebookGame().View(held)
 	s.Require().Len(rows, 2)
 	s.Equal(status.InertGone, rows[1].Inert)
 	s.Equal("gone from the world's list", rows[1].Detail)
@@ -277,7 +280,7 @@ func (s *WorldSuite) TestAHeldStatusItsEntryNoLongerFitsLoadsInertAsChanged() {
 			s.Require().NoError(err, "the holder loads")
 			s.Equal([]status.InertStatus{{ID: "drunk", Why: status.InertChanged}}, status.Inert(held), "changed, not gone")
 			s.Empty(held[1].Effects)
-			rows := status.View(held)
+			rows := status.RulebookGame().View(held)
 			s.Equal(status.InertChanged, rows[1].Inert)
 			s.Equal("changed on the world's list since it was given: what it holds no longer fits", rows[1].Detail)
 			again, err := status.ToData(held[1])
@@ -306,7 +309,7 @@ func (s *WorldSuite) TestAnEntryThatDoesNotCompileLoadsInertAsBroken() {
 	held, err := broken.LoadHeld([]status.Data{{ID: "dodging"}, saved})
 	s.Require().NoError(err, "the holder loads")
 	s.Equal([]status.InertStatus{{ID: "drunk", Why: status.InertBroken}}, status.Inert(held))
-	rows := status.View(held)
+	rows := status.RulebookGame().View(held)
 	s.Equal(status.InertBroken, rows[1].Inert)
 	s.Equal("its entry on the world's list does not compile", rows[1].Detail)
 	s.Equal("Drunk", held[1].Title, "the name it was given under: a broken entry's cannot be read")
@@ -441,7 +444,7 @@ func (s *WorldSuite) TestEveryReaderReadsAnInertStatusAsNothing() {
 			return status.ReadVeils(map[string]status.Held{"her": held}, map[string]status.Held{"fog": held})
 		},
 		"inert": func(_ []status.Data, held status.Held) (any, error) {
-			return len(status.View(held)), nil
+			return len(status.RulebookGame().View(held)), nil
 		},
 	} {
 		s.Run(name, func() {
