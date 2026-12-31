@@ -29,6 +29,7 @@ var (
 	statusDangerSense                      = statusRef("danger_sense")
 	statusDraconicResilience               = statusRef("draconic_resilience")
 	statusUnarmoredDefense                 = statusRef("unarmored_defense")
+	statusUnarmoredMovement                = statusRef("unarmored_movement")
 	statusImprovedCritical                 = statusRef("improved_critical")
 	statusMartialArts                      = statusRef("martial_arts")
 	statusOpenHandTechnique                = statusRef("open_hand_technique")
@@ -94,6 +95,10 @@ func (n statusesNS) DraconicResilience() *core.Ref { return statusDraconicResili
 
 // UnarmoredDefense is the ref of the unarmored_defense status: Unarmored Defense's armor class.
 func (n statusesNS) UnarmoredDefense() *core.Ref { return statusUnarmoredDefense }
+
+// UnarmoredMovement is the ref of the unarmored_movement status: the monk's
+// added speed while unarmored.
+func (n statusesNS) UnarmoredMovement() *core.Ref { return statusUnarmoredMovement }
 
 // ImprovedCritical is the ref of the improved_critical status: the champion's widened critical range.
 func (n statusesNS) ImprovedCritical() *core.Ref { return statusImprovedCritical }

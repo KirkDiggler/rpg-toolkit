@@ -21,6 +21,7 @@ var (
 	martialBrutalCriticalID   = refs.Statuses.BrutalCritical().ID
 	martialRecklessAttackID   = refs.Statuses.RecklessAttack().ID
 	martialUnarmoredDefenseID = refs.Statuses.UnarmoredDefense().ID
+	martialUnarmoredMoveID    = refs.Statuses.UnarmoredMovement().ID
 	martialImprovedCriticalID = refs.Statuses.ImprovedCritical().ID
 	martialMartialArtsID      = refs.Statuses.MartialArts().ID
 	martialSneakAttackID      = refs.Statuses.SneakAttack().ID
@@ -104,6 +105,7 @@ func (s *MartialSetSuite) TestEachIsNamedTitledAndIgnoresASecondGiving() {
 		martialRecklessAttackID:   "Reckless Attack",
 		martialDangerSenseID:      "Danger Sense",
 		martialUnarmoredDefenseID: "Unarmored Defense",
+		martialUnarmoredMoveID:    "Unarmored Movement",
 		martialImprovedCriticalID: "Improved Critical",
 		martialMartialArtsID:      "Martial Arts",
 		martialSneakAttackID:      "Sneak Attack",
