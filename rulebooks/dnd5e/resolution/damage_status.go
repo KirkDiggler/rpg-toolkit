@@ -91,7 +91,7 @@ func (m *strikeMachine) statusHearDamage(ctx context.Context) ([]sourced, error)
 	if err != nil {
 		return nil, err
 	}
-	e, err := statusDamageEvent(&statusDamageInput{Dealt: dealt, Attack: m.attack, Mode: m.statusMode(), Cast: m.cast})
+	e, err := statusDamageEvent(&statusDamageInput{Dealt: dealt, Attack: m.attack, Mode: m.statusMode(), Cast: m.cast, Spends: m.spends()})
 	if err != nil {
 		return nil, err
 	}
@@ -155,6 +155,7 @@ func (m *strikeMachine) statusTargetStep(ctx context.Context, components []dnd5e
 		Courier:       m.cast.courier,
 		Attack:        m.attack,
 		Mode:          m.statusMode(),
+		Spends:        m.spends(),
 		Then:          func(context.Context) (Step, error) { return m.givenOnHit() },
 		HearHurt:      m.statusHearHurt,
 		DroppedPauses: true,
@@ -439,7 +440,7 @@ func (c *courier) takeBlow(ctx context.Context, in *targetStepInput) (receivedDa
 	}
 	event := *in.Dealt
 	event.Components = dealt
-	facts := &statusDamageInput{Dealt: &event, Attack: in.Attack, Mode: in.Mode, Cast: in.Cast}
+	facts := &statusDamageInput{Dealt: &event, Attack: in.Attack, Mode: in.Mode, Cast: in.Cast, Spends: in.Spends}
 	parts := c.blowParts(in.Dealt.AttackerID, targetID)
 	hp, _, _ := sheetHitPoints(in.Cast, targetID)
 
@@ -523,7 +524,7 @@ func (c *courier) landBlow(ctx context.Context, in *targetStepInput, blow *pendi
 	dealt := blow.Components
 	event := *in.Dealt
 	event.Components = dealt
-	facts := &statusDamageInput{Dealt: &event, Attack: in.Attack, Mode: in.Mode, Cast: in.Cast}
+	facts := &statusDamageInput{Dealt: &event, Attack: in.Attack, Mode: in.Mode, Cast: in.Cast, Spends: in.Spends}
 	parts := c.blowParts(in.Dealt.AttackerID, targetID)
 	settlement, err := combat.SettleDamage(&combat.SettleDamageInput{Dealt: dealt, Multipliers: c.multipliers(blow)})
 	if err != nil {
