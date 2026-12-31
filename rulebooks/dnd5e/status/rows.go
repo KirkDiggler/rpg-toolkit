@@ -575,6 +575,8 @@ func SayDo(do Do) string {
 			words[i] = string(w)
 		}
 		return "cannot " + strings.Join(words, ", ")
+	case Scale:
+		return sayScale(do)
 	case Base:
 		return "armor class " + strings.Join(append([]string{fmt.Sprint(do.Amount)}, do.AmountFrom...), " + ")
 	case Use:
@@ -724,4 +726,18 @@ func typed(how string, t DamageType) string {
 		return how + " damage"
 	}
 	return fmt.Sprintf("%s %s damage", how, t)
+}
+
+// sayScale is a [Scale] in words: "speed halved", "speed 0", or "speed
+// times 2/3".
+func sayScale(do Scale) string {
+	switch {
+	case do.Num == 0:
+		return "speed 0"
+	case do.Num == 1 && do.Den == 2:
+		return "speed halved"
+	case do.Num == do.Den:
+		return "speed unchanged"
+	}
+	return fmt.Sprintf("speed times %d/%d", do.Num, do.Den)
 }
