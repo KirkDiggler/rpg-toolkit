@@ -8,8 +8,6 @@ import (
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
-	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
 )
 
 // Ledger is the account an action is paid out of.
@@ -149,71 +147,19 @@ func Pay(l Ledger, p *SpendProfile) error {
 	return nil
 }
 
-// check is the affordability question, asked in full. Both gate functions go
-// through it, so they cannot drift apart, and [Pay] runs it to completion
-// before touching anything.
+// check is the affordability question, asked in full: [Shortfall], with a
+// short price as [Pay]'s refusal. Both gate functions go through it, so
+// they cannot drift apart, and Pay runs it to completion before touching
+// anything.
 func check(l Ledger, p *SpendProfile) error {
-	if l == nil {
-		return rpgerr.New(rpgerr.CodeNil, "no ledger to pay from")
-	}
-	if p == nil {
-		return nil
-	}
-	if err := p.Validate(); err != nil {
+	short, isShort, err := Shortfall(l, p)
+	if err != nil {
 		return err
 	}
-	if p.movesNothing() {
-		return nil
+	if isShort {
+		return short.refusal()
 	}
-	// A turn is asked for only when the price touches the turn. Coin, ki, an
-	// item's charge are kept by the payer or a second budget and are paid with
-	// no economy at all; the amounts below are still checked.
-	if !l.InCombat() && !p.namesOnlyPools() {
-		return rpgerr.New(rpgerr.CodeInvalidState,
-			"no action economy to pay from: not in combat")
-	}
-
-	for slot, amount := range p.Slots {
-		if l.SlotsLeft(slot) < amount {
-			return rpgerr.New(rpgerr.CodeResourceExhausted, slotShortfall(slot, amount, l.SlotsLeft(slot)))
-		}
-	}
-	for key, amount := range p.Capacity {
-		if left := l.CapacityLeft(key); left < amount {
-			return rpgerr.New(rpgerr.CodeResourceExhausted, capacityShortfall(key, amount, left))
-		}
-	}
-	for key, amount := range p.Pools {
-		if l.PoolLeft(key) < amount {
-			return rpgerr.ResourceExhaustedf("%s: %d needed, %d left",
-				key, amount, l.PoolLeft(key))
-		}
-	}
-
-	// Requirements are read against the same state the costs were, before
-	// anything is spent. A precondition asks what was true when the action was
-	// declared, not what is left after paying for it.
-	for key, amount := range p.Requires {
-		if l.CapacityLeft(key) < amount {
-			return rpgerr.PrerequisiteNotMetf("%s: %d needed, %d present",
-				key, amount, l.CapacityLeft(key))
-		}
-	}
-
 	return nil
-}
-
-// slotShortfall is a turn slot running short, in a player's words from the
-// slot's own nouns ([slotWords]): "no bonus action left" when one is owed
-// and none is held, else the count owed and the count left ("2 actions
-// needed, 1 left"). A slot with no words is said as itself; validation
-// admits only the three that have them.
-func slotShortfall(slot coreCombat.ActionType, owed, left int) string {
-	words, ok := slotWords[slot]
-	if !ok {
-		return fmt.Sprintf("%s: %d needed, %d left", slot, owed, left)
-	}
-	return shortfallWords(words, owed, left)
 }
 
 // shortfallWords is the shortfall sentence from a singular and a plural:
@@ -228,20 +174,4 @@ func shortfallWords(words [2]string, owed, left int) string {
 		noun = words[0]
 	}
 	return fmt.Sprintf("%d %s needed, %d left", owed, noun, left)
-}
-
-// capacityShortfall is a capacity running short, in a player's words from
-// the capacity's own nouns: "no flurry strike left" when one is owed and
-// none is held, else the count owed and the count left ("2 flurry strikes
-// needed, 1 left", "15 feet of movement needed, 10 left"). A key with no
-// words is said as itself.
-func capacityShortfall(key CapacityType, owed, left int) string {
-	noun := capacity.Nouns(key)[0]
-	if noun == "" {
-		return fmt.Sprintf("%s: %d needed, %d left", key, owed, left)
-	}
-	if owed == 1 && left <= 0 {
-		return "no " + noun + " left"
-	}
-	return fmt.Sprintf("%s needed, %d left", capacity.Words(key, owed), left)
 }
