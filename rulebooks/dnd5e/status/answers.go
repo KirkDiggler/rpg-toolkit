@@ -132,12 +132,12 @@ func (c *UseConflict) Error() string {
 func (c *UseConflict) Is(target error) bool { return target == ErrUseConflict }
 
 // name is what a player is shown for the source: its Title, or its Status
-// when it has none.
+// in words ([NameOf]) when it has none.
 func (u SourcedUse) name() string {
 	if u.Title != "" {
 		return u.Title
 	}
-	return u.Status
+	return NameOf(u.Status)
 }
 
 // UseOf is several sources' [Use] answers for one weapon as one: every

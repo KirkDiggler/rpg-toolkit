@@ -175,7 +175,7 @@ var noLongerKnownWords = FactWords{Unknown: "{title} on you is no longer known",
 	Theirs: &FactWords{Unknown: "{title} on {holder} is no longer known"}}
 
 // WhyCannotRead is the row's sentence for a status [Game.Give] refuses
-// with [ErrCannotRead], titled title (its id when it has none): spoken to
+// with [ErrCannotRead], titled title (as [TitleOf] says it): spoken to
 // the holder when holder is empty, naming it otherwise, as [WhyNotGiven].
 // The refusal's own words stay on the error, for a host.
 func WhyCannotRead(title, holder string) string {
@@ -183,8 +183,8 @@ func WhyCannotRead(title, holder string) string {
 }
 
 // WhyNoLongerKnown is the row's sentence for a held status the game no
-// longer knows ([InertGone]), titled title (its id when it has none, as an
-// inert status is titled): spoken to the holder when holder is empty,
+// longer knows ([InertGone]), titled title (as [TitleOf] says it): spoken
+// to the holder when holder is empty,
 // naming it otherwise, as [WhyNotGiven].
 func WhyNoLongerKnown(title, holder string) string {
 	return strings.ReplaceAll(voiced(noLongerKnownWords, holder).Unknown, "{title}", title)

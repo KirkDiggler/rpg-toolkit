@@ -165,5 +165,5 @@ func refusalWords(id string, read againRead) string {
 	case read.Title != "":
 		return "already holding " + read.Title
 	}
-	return "already holding " + id
+	return "already holding " + NameOf(id)
 }

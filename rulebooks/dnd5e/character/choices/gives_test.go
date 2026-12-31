@@ -9,7 +9,10 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 )
 
 // GivesSuite holds what an offer says it gives (rpg-project#2081): each
@@ -51,8 +54,8 @@ func (s *GivesSuite) TestTheWarDomainsProficienciesAndSpellsPlay() {
 	s.Equal([]Given{
 		{Kind: GivenSpell, Ref: "divine-favor", Title: "Divine Favor", Plays: true},
 		{Kind: GivenSpell, Ref: "shield-of-faith", Title: "Shield of Faith", Plays: true},
-		{Kind: GivenProficiency, Ref: "heavy", Title: "heavy armor", Plays: true},
-		{Kind: GivenProficiency, Ref: "martial", Title: "martial weapons", Plays: true},
+		{Kind: GivenProficiency, Ref: "heavy", Title: "Heavy Armor", Plays: true},
+		{Kind: GivenProficiency, Ref: "martial", Title: "Martial Weapons", Plays: true},
 	}, gives)
 }
 
@@ -123,4 +126,41 @@ func (s *GivesSuite) TestTheDoorsAgree() {
 
 	s.Equal(creation.Gives, level.Gives)
 	s.Equal(creation.Gives, withSub.Gives)
+}
+
+// A row's skills and languages are said, by their names: a skill as a
+// proficiency, a language as known (the rogue's Thieves' Cant).
+func (s *GivesSuite) TestARowsSkillsAndLanguagesAreSaid() {
+	gives := Gives(&GivesInput{Grants: []classes.Grant{{
+		Level:              1,
+		SkillProficiencies: []skills.Skill{skills.Stealth},
+		Languages:          []languages.Language{languages.ThievesCant},
+	}}})
+
+	s.Equal([]Given{
+		{Kind: GivenProficiency, Ref: "stealth", Title: "Stealth", Plays: true},
+		{Kind: GivenLanguage, Ref: string(languages.ThievesCant), Title: languages.Display(languages.ThievesCant), Plays: true},
+	}, gives)
+	s.NotEqual(string(languages.ThievesCant), gives[1].Title, "said by its name")
+}
+
+// A subclass's modifications' granted skills are said, by name.
+func (s *GivesSuite) TestModificationSkillsAreSaid() {
+	gives := Gives(&GivesInput{Level: 1, Modifications: &SubclassModifications{
+		GrantedProficiencies: GrantedProficiencies{Skills: []skills.Skill{skills.Perception}},
+	}})
+
+	s.Equal([]Given{{Kind: GivenProficiency, Ref: "perception", Title: "Perception", Plays: true}}, gives)
+}
+
+// A weapon proficiency by kind reads in Title Case, like a status's title.
+func (s *GivesSuite) TestProficiencyTitlesAreTitleCase() {
+	gives := Gives(&GivesInput{Grants: []classes.Grant{{
+		Level:               1,
+		WeaponProficiencies: []proficiencies.Weapon{proficiencies.WeaponHandCrossbow},
+		ArmorProficiencies:  []proficiencies.Armor{proficiencies.ArmorShields},
+	}}})
+
+	s.Equal("Shields", gives[0].Title)
+	s.Equal("Hand Crossbows", gives[1].Title)
 }

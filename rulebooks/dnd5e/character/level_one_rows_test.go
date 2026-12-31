@@ -67,7 +67,7 @@ func (s *LevelOneRowsSuite) TestAPaladinIsCreatedProficientWithItsGreatsword() {
 	s.Require().NoError(draft.SetClass(&SetClassInput{
 		ClassID: classes.Paladin,
 		Choices: ClassChoices{
-			Skills: []skills.Skill{skills.Athletics, skills.Religion},
+			Skills: []skills.Skill{skills.Athletics, skills.Insight},
 			Equipment: []EquipmentChoiceSelection{
 				{
 					ChoiceID:           choices.PaladinWeaponsPrimary,

@@ -4,11 +4,15 @@
 package status_test
 
 import (
+	"cmp"
 	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -87,11 +91,13 @@ func (s *RowsSuite) TestRagingOnASwingListsWhatItCarries() {
 }
 
 // Exhaustion on a speed question says what it does to the speed in words:
-// halved from the second level, and also 0 from the fifth.
+// halved from the second level, and also 0 from the fifth. A scale names
+// what it scales ([Scale]'s words say "speed"), so the row adds no "to its
+// speed" after it: "speed halved", read aloud, is the sentence.
 func (s *RowsSuite) TestExhaustionSaysWhatItDoesToSpeed() {
 	for level, want := range map[int][]string{
-		2: {"fighter:exhaustion#0:slowed applies: speed halved to its speed"},
-		5: {"fighter:exhaustion#0:slowed applies: speed halved to its speed", "fighter:exhaustion#0:stopped applies: speed 0 to its speed"},
+		2: {"fighter:exhaustion#0:slowed applies: speed halved"},
+		5: {"fighter:exhaustion#0:slowed applies: speed halved", "fighter:exhaustion#0:stopped applies: speed 0"},
 	} {
 		held, err := s.game.LoadHeld([]status.Data{{ID: "exhaustion", Have: map[string]int{status.ExhaustionLevel: level}}})
 		s.Require().NoError(err)
@@ -293,4 +299,66 @@ func (s *RowsSuite) TestAnEndingThatDependsSaysItMayEnd() {
 	rows = rowsAt("goblin", held, event(status.Damaged, facts{status.FacetType: "cold"}))
 	s.Equal([]string{"goblin:frozen#0:stiff not bearing: cannot move to what it can do"}, rowStates(rows),
 		"a fact that decides it leaves no ending row")
+}
+
+// TestAnUntitledStatusIsNamedInWords: a held status with no title is shown
+// in words made from its id ("giant_grip" is "Giant Grip", "well-fed" is
+// "Well Fed"); a title is shown as written; one not held is named the same
+// way.
+func (s *RowsSuite) TestAnUntitledStatusIsNamedInWords() {
+	held := status.Held{{Name: "giant_grip"}, {Name: "well-fed"}, {Name: "raging", Title: "Raging"}}
+	s.Equal("Giant Grip", status.TitleOf(held, "giant_grip"))
+	s.Equal("Well Fed", status.TitleOf(held, "well-fed"))
+	s.Equal("Raging", status.TitleOf(held, "raging"))
+	s.Equal("Not Held", status.TitleOf(held, "not_held"))
+	s.Equal("Giant Grip", status.NameOf("giant_grip"))
+	s.Equal("Élan Vital", status.NameOf("élan_vital"), "the first letter, not the first byte")
+}
+
+// TestAStatusNotHeldIsNamedByTheRulebookFirst: a status not held is shown
+// by the rulebook's own title when the rulebook has it ("inspired" is
+// "Bardic Inspiration"), and in words only when it has none; a held copy's
+// title still wins. Every rulebook status is asked.
+func (s *RowsSuite) TestAStatusNotHeldIsNamedByTheRulebookFirst() {
+	s.Equal("Bardic Inspiration", status.TitleOf(nil, "inspired"))
+	s.Equal("Guidance", status.TitleOf(status.Held{{Name: "raging"}}, "guided"))
+	s.Equal("Kept", status.TitleOf(status.Held{{Name: "inspired", Title: "Kept"}}, "inspired"))
+	for _, st := range status.Rulebook() {
+		s.Equal(cmp.Or(st.Title, status.NameOf(st.Name)), status.TitleOf(nil, st.Name), st.Name)
+	}
+}
+
+// TestACopyTitledByItsIDIsNamedInWords: a copy whose title is its own id
+// (an inert copy that saved no title is titled so) is untitled to a
+// player: the rulebook's title when it has one, else its id in words.
+func (s *RowsSuite) TestACopyTitledByItsIDIsNamedInWords() {
+	s.Equal("Nowhere Gone", status.TitleOf(status.Held{{Name: "nowhere_gone", Title: "nowhere_gone"}}, "nowhere_gone"))
+	s.Equal("Dodging", status.TitleOf(status.Held{{Name: "dodging", Title: "dodging"}}, "dodging"))
+}
+
+// TestEveryIDARefAcceptsIsNamedInValidText: every letter or digit
+// core.Ref accepts in an id, first in a word and inside it, is named in
+// valid UTF-8 by NameOf, its first letter capitalized as a title.
+func TestEveryIDARefAcceptsIsNamedInValidText(t *testing.T) {
+	swept := 0
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			continue
+		}
+		id := string(r) + "x_" + string(r) + "-" + string(r)
+		if _, err := core.NewRef(core.RefInput{Module: "world", Type: "statuses", ID: core.ID(id)}); err != nil {
+			continue
+		}
+		swept++
+		name := status.NameOf(id)
+		if !utf8.ValidString(name) {
+			t.Fatalf("NameOf(%q) = %q, not valid UTF-8", id, name)
+		}
+		if first, _ := utf8.DecodeRuneInString(name); first != unicode.ToTitle(r) {
+			t.Fatalf("NameOf(%q) = %q, first letter not %q", id, name, unicode.ToTitle(r))
+		}
+	}
+	if swept < 100000 {
+		t.Fatalf("swept %d ids, want every letter and digit", swept)
+	}
 }
