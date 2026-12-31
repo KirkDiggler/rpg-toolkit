@@ -21,8 +21,8 @@ Slice [rpg-project#2066](https://github.com/KirkDiggler/rpg-project/issues/2066)
 
 - **It plays only where resolution fills the facts.** That is rpg-toolkit#3279, unmerged at this writing.
   - A resolution without it leaves both facts out on a strike.
-  - A held status asking a fact a strike leaves out is refused, so that resolution would refuse an Assassin's every strike.
-  - Resolution's bump to this rulebook must come with or after #3279 ([status.md](../../../../docs/status.md)).
+  - A held status asking a fact a strike leaves out is refused. I saw this with `spends` on #3280; I did not probe it for these two facts.
+  - Resolution's bump to this rulebook should come with or after #3279 ([status.md](../../../../docs/status.md)).
 - **The free opening blow from free roam reads neither fact.** It lands before the fight forms (rpg-project#785 R3, as #2066's correction says), so in practice Assassinate's critical needs the Assassin's own first in-fight turn ahead of a surprised creature's ([rulebook_martial.go](../../status/rulebook_martial.go)).
 - **Mutants: 8/8 killed.**
   - Each fact is swapped for the other.
