@@ -227,6 +227,9 @@ func (d *Draft) SetRace(input *SetRaceInput) error {
 	if err := subraceOf(input.RaceID, input.SubraceID); err != nil {
 		return err
 	}
+	if input.SubraceID != "" && !races.Offered(input.SubraceID) {
+		return rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is not available yet", input.SubraceID.Name())
+	}
 
 	// Clear all existing race choices before recording new ones
 	// This prevents accumulation when changing races
@@ -672,8 +675,8 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 		finalScores[ability] = baseScore
 	}
 
-	// Apply racial ability score improvements
-	for ability, bonus := range raceData.AbilityIncreases {
+	// Apply the race's and the subrace's ability score increases.
+	for ability, bonus := range races.AbilityIncreases(d.race, d.subrace) {
 		finalScores[ability] += bonus
 	}
 
