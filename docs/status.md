@@ -1094,6 +1094,22 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   the save arm, the facts `skill` and `proficient` on a check event (heavy
   armour's Stealth disadvantage needs `skill`), and a status step that asks a
   check.
+- **The rulebook says who handles each status do, and whether a status
+  reads its link; resolution does not ask yet.** `status.RoleOf(d)` answers
+  `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or
+  heard the event reads it). It fails on a do of no kind. `status.Kinds()`
+  lists every kind with its roles, and a kind cannot be added to the table
+  without its role. A `cancel` is an answer read only where an event is
+  heard (`Kind.HeardOnly`), and `Game.Check` refuses it on a question in
+  those words. A `show` is an answer with `does` or `drawn` and a step with
+  `what`, `screen` or `words`; one with both is refused at decode
+  (`Show.Check`). `become` has no reader anywhere and no status writes it
+  (its deletion is rpg-project#2045). `Game.ReadsLink(id)` answers from
+  the text's holes whether a status reads `$link`. Resolution's `isStep` is
+  still its own hand list, which files `grant` and a `what`-only `show` as
+  answers. Its link fills are still trials that always answer yes, because a
+  giving may carry `link` whether or not the text reads it. rpg-toolkit#3205
+  moves both onto these answers.
 
 - **A held status grants turn capacity, but nothing carries the grant yet.**
   The `grant` step (`status.Grant`, kind `"grant"`) names capacities from

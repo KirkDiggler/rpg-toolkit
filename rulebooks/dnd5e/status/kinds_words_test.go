@@ -321,7 +321,7 @@ func (s *WordsSuite) TestKindsOnTheWrongEvent() {
 		`steps-on-questions: effect 0: a heal is a step, and "armor_class" is a question that carries out none`,
 		`steps-on-questions: effect 0: a heal is a step, and "can" is a question that carries out none`,
 		`steps-on-questions: effect 1: a show is a step, and "appearance" is a question that carries out none`,
-		`steps-on-questions: effect 2: a cancel is a step, and "weapon" is a question that carries out none`,
+		`steps-on-questions: effect 2: a cancel is read only where an event is heard, and "weapon" is a question that hears none`,
 	}, messages(g.Check()))
 }
 
