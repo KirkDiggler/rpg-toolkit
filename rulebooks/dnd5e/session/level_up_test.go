@@ -300,7 +300,7 @@ func (s *LevelUpSuite) TestAnArchetypeThatIsNotOfferedIsRefused() {
 	})
 	s.Require().Error(err)
 	s.ErrorIs(err, session.ErrBadLevelRequest)
-	s.Contains(err.Error(), "Battle Master is not offered",
+	s.Contains(err.Error(), "Battle Master is not available yet",
 		"the rulebook's own words: a seam-side copy of the offer would refuse in its own")
 	s.Nil(out)
 
@@ -455,23 +455,29 @@ func (s *LevelUpSuite) TestAFightingStyleSelectionOfTheWrongShapeIsRefusedBefore
 	}
 }
 
-// TestAWizardsSubclassIsRefusedOnTheWriteToo is the read's refusal, proved to
-// fire for a caller that never read.
-//
-// A host is not required to call NextLevel first, so a refusal that only lived
-// there would be advisory. This is the same projection refusing the same row
-// from the other side.
-func (s *LevelUpSuite) TestAWizardsSubclassIsRefusedOnTheWriteToo() {
+// TestAWizardTakesLevelTwoWithNoTraditionToChoose: no arcane tradition
+// plays yet, so the rulebook does not ask one (rulebooks/dnd5e v0.339.2):
+// the write takes wizard 2 on its spellbook answer alone, and the sheet holds
+// no subclass. A caller that never read NextLevel is asked nothing more.
+func (s *LevelUpSuite) TestAWizardTakesLevelTwoWithNoTraditionToChoose() {
 	mgr, characters := advancementManager(s.T(), testDice{}, advancingWizard("wren"))
+	next, err := mgr.NextLevel(context.Background(), &session.NextLevelInput{Character: "wren"})
+	s.Require().NoError(err)
+	s.Require().Len(next.Choices, 1, "the spellbook is the one question")
+	spells := next.Choices[0]
+	s.Require().Equal(session.LevelChoiceSpell, spells.Kind)
 
-	_, err := mgr.LevelUp(context.Background(), &session.LevelUpInput{
+	out, err := mgr.LevelUp(context.Background(), &session.LevelUpInput{
 		Character:      "wren",
 		HitPointMethod: session.HitPointsAverage,
+		Choices: []session.LevelChoiceSubmission{
+			{ChoiceID: spells.ID, Selections: spells.Options[:spells.Count]},
+		},
 	})
-	s.Require().Error(err)
-	s.ErrorIs(err, session.ErrLevelNotOffered)
-	s.Contains(err.Error(), "subclass")
-	s.Zero(characters.saves)
+	s.Require().NoError(err)
+	s.Equal(2, out.Gained.ClassLevel)
+	s.Equal(2, characters.byID["wren"].Level, "the level is taken")
+	s.Empty(characters.byID["wren"].SubclassID, "with no tradition")
 }
 
 // TestAnUnofferedHitPointMethodIsRefusedBeforeAnyRead is the "reject cheap"

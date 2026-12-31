@@ -105,7 +105,8 @@ func (m *Manager) NextLevel(ctx context.Context, in *NextLevelInput) (*NextLevel
 			in.Character, characterLevel, ErrLevelNotOffered)
 	}
 
-	asked, err := levelChoicesOf(sheet.NextLevelRequirements(), classID, classLevel)
+	required := sheet.NextLevelRequirements()
+	asked, err := levelChoicesOf(required, classID, classLevel)
 	if err != nil {
 		return nil, fmt.Errorf(
 			"next level: character %q taking %s level %d: %w", in.Character, classID, classLevel, err)
@@ -123,7 +124,18 @@ func (m *Manager) NextLevel(ctx context.Context, in *NextLevelInput) (*NextLevel
 		HitDie:             classData.HitDice,
 		Features:           grantedFeatureRefs(classID, classLevel),
 		Choices:            asked,
+		NotAvailable:       notAvailableOf(required),
 	}, nil
+}
+
+// notAvailableOf is the lines the level's requirements say in place of a
+// choice none of whose options plays yet ([choices.SubclassRequirement]'s
+// NotAvailable), carried as the rulebook wrote them; nil when there is none.
+func notAvailableOf(reqs *choices.Requirements) []string {
+	if reqs == nil || reqs.Subclass == nil || reqs.Subclass.NotAvailable == "" {
+		return nil
+	}
+	return []string{reqs.Subclass.NotAvailable}
 }
 
 // classRef names a class the way every other piece of content is named.
@@ -160,8 +172,8 @@ func classRef(classID classes.Class) string {
 // It translates cantrips, the spellbook, and a subclass requirement with at
 // least one option — which becomes a [LevelChoiceSubclass] with a count of 1
 // and the rulebook's options as canonical subclass refs, in the rulebook's
-// order. A subclass requirement with no options is left untranslated and so
-// refused, as at wizard 2. A fighting style requirement becomes a
+// order. A subclass requirement with no options is not asked (the rulebook
+// leaves it out of ChoiceIDs and says why on NotAvailable), as at wizard 2. A fighting style requirement becomes a
 // [LevelChoiceFightingStyle] with a count of 1 and the rulebook's options as
 // canonical fighting style refs, in the rulebook's order; with no option it
 // fails the count check below. Which subclasses and styles are offered is the
@@ -213,8 +225,9 @@ func levelChoicesOf(
 
 	// A subclass is offered only when the rulebook hands it at least one
 	// option. With none — a wizard's tradition at 2, every option of which
-	// the rulebook narrowed away — the row is left untranslated, and the
-	// completeness check below refuses it as before.
+	// the rulebook narrowed away — the rulebook does not ask it (ChoiceIDs
+	// leaves it out) and says so on NotAvailable, which NextLevel carries
+	// ([notAvailableOf]); the level is taken.
 	if reqs.Subclass != nil && len(reqs.Subclass.Options) > 0 {
 		asked = append(asked, LevelChoice{
 			ID:      string(reqs.Subclass.ID),

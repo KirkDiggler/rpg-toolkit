@@ -174,23 +174,21 @@ func (s *NextLevelSuite) TestAPaladinIsOfferedItsFightingStyleAtLevelTwo() {
 		"spelled out, because the host parses this string")
 }
 
-// TestAWizardsSubclassIsRefusedRatherThanDropped is the charter's own
-// "a kind this seam was never taught is refused" pattern, at the READ.
-//
-// A wizard picks its arcane tradition at 2, and the rulebook offers no
-// tradition there (none has rows that give anything), so the subclass row
-// reaches this seam with no option and is not translated. The refusal is
-// here rather than only on the write because a read that quietly returned the spell half of that row would
-// hand a client a confirmation the write was always going to refuse — and the
-// missing question would look exactly like a question that was never asked.
-func (s *NextLevelSuite) TestAWizardsSubclassIsRefusedRatherThanDropped() {
+// TestAWizardsTraditionIsNotAvailableYet: no arcane tradition plays yet, so
+// wizard 2 asks no tradition and says so in the rulebook's words
+// ([session.NextLevelOutput.NotAvailable]); the level is offered, its one
+// question the spellbook. Nothing is dropped silently: the line a player
+// reads in place of the choice is carried, not invented here.
+func (s *NextLevelSuite) TestAWizardsTraditionIsNotAvailableYet() {
 	mgr, _ := advancementManager(s.T(), testDice{}, advancingWizard("wren"))
 
 	out, err := mgr.NextLevel(context.Background(), &session.NextLevelInput{Character: "wren"})
-	s.Require().Error(err)
-	s.ErrorIs(err, session.ErrLevelNotOffered)
-	s.Contains(err.Error(), "subclass", "the refusal names the kind it could not offer")
-	s.Nil(out, "and no half-answer is invented for it")
+	s.Require().NoError(err)
+	s.Equal(2, out.ClassLevel)
+	s.Require().Len(out.Choices, 1, "the spellbook is the one question")
+	s.Equal(session.LevelChoiceSpell, out.Choices[0].Kind)
+	s.Equal([]string{"Choosing your Arcane Tradition is not available yet."}, out.NotAvailable,
+		"the rulebook's line in place of the choice")
 }
 
 // TestTheReadRefusesWhatItCannotName covers the shape refusals, each of which

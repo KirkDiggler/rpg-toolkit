@@ -6,6 +6,7 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -319,12 +320,13 @@ func TestAffordSessionVerbsDescribedIncludingBlocked(t *testing.T) {
 	})
 }
 
-// TestAffordAbsentProseStaysAbsent: Deflect Missiles' feature authors no
-// prose (its Description is "" on purpose: activation spends the reaction and
-// reduces no damage yet, toolkit#1992), so its row carries no information at
-// all — its name is right there on the row and is never turned into a
-// description.
-func TestAffordAbsentProseStaysAbsent(t *testing.T) {
+// TestAffordCarriesAFeaturesProseAsWritten: Deflect Missiles' feature
+// authors prose saying it does not play yet (rulebooks/dnd5e v0.339.2: "Not
+// yet implemented. Will let you ..."), and its row carries that prose
+// verbatim: the rulebook's words, never rewritten or synthesised from the
+// name. (A row with no prose carries no information: [proseInformation]'s
+// internal test, since no shipped feature authors none.)
+func TestAffordCarriesAFeaturesProseAsWritten(t *testing.T) {
 	monk := quarterstaffMonk(t, "alice")
 	setLevel(monk, 3)
 	raw, err := json.Marshal(features.DeflectMissilesData{
@@ -336,10 +338,10 @@ func TestAffordAbsentProseStaysAbsent(t *testing.T) {
 
 	row := activationFor(t, affordRows(t, mgr, "alice"), refs.Features.DeflectMissiles().String())
 	require.Equal(t, "Deflect Missiles", row.Ability.Name, "precondition: the name is on the row")
-	require.Nil(t, row.Information, "no prose and no facts is no information, never one synthesised from the name")
-	encoded, err := json.Marshal(row)
-	require.NoError(t, err)
-	require.NotContains(t, string(encoded), `"information"`, "absent on the wire, not an empty object")
+	require.NotNil(t, row.Information)
+	require.True(t, strings.HasPrefix(row.Information.Description, "Not yet implemented."),
+		"the feature's own prose, as written: %q", row.Information.Description)
+	require.Empty(t, row.Information.Details, "prose only: no facts are synthesised beside it")
 }
 
 // TestReactWindowKeepsOfferAndOptionProseAcrossReload: Wrath of the Storm's
