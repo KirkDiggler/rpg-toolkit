@@ -294,7 +294,7 @@ func tellRefused(enc *encounter.Encounter, refused []resolution.RefusedStep) err
 		_, err := enc.Show(&encounter.ShowInput{
 			Member: encounter.MemberID(r.Holder),
 			Show:   encounter.ShowWords,
-			Words:  fmt.Sprintf("%s %s: %s", r.Name, r.Step, r.Why),
+			Words:  r.Words(),
 			Cause:  statusSourceRef(r.Status),
 		})
 		if errors.Is(err, encounter.ErrNotMember) {

@@ -51,8 +51,8 @@ func wieldAttackOffers(ctx context.Context, actor actorSheet, game *status.Game,
 	}
 	for j, i := range at {
 		answer := out.Attacks[j]
-		if answer.Refused != nil {
-			offers[i].wieldRefused = answer.Refused
+		if refused := swingRefused(answer.Refused, answer.RefusedFor); refused != nil {
+			offers[i].wieldRefused = refused
 			continue
 		}
 		wielded := answer.Definition

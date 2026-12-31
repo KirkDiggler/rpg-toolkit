@@ -937,7 +937,10 @@ func (s *AttackTestSuite) TestCompetingAttackOffersBlockAttackAsUnavailable() {
 		Session: "sess", Attacker: "alice", Target: "bob", DeclarationID: "any-selector",
 	})
 	s.Require().ErrorIs(err, session.ErrConflictingOffers)
-	s.ErrorIs(err, status.ErrUseConflict, "the rules' own conflict is carried beside the seam's word")
+	var refused *session.SwingRefusedError
+	s.Require().ErrorAs(err, &refused, "the rules' own refusal is carried beside the seam's word")
+	s.Equal(session.SwingRefusedConflict, refused.Kind, "a conflict, by kind, never by words")
+	s.Contains(refused.Error(), "both change how this weapon attacks", "in the rulebook's words")
 	s.NotErrorIs(err, session.ErrBadAttack, "it is not an unreadable sheet")
 }
 

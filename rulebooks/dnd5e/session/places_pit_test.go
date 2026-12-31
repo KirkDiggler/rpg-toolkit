@@ -312,7 +312,7 @@ func (s *BurningPitSuite) TestThePitBreaksAHerosConcentrationOutsideAFight() {
 		}
 		if body["Change"] == "concentration_ended" {
 			conc, _ := body["Concentration"].(map[string]any)
-			s.Equal("damage", conc["Reason"], "ended by the damage")
+			s.Equal("damaged", conc["Reason"], "ended by the damage")
 			ended = true
 		}
 	}

@@ -438,7 +438,13 @@ func (m *Manager) compileOffersFor(
 	// unavailable, naming them, and the verb refuses with
 	// ErrConflictingOffers; Move and End Turn go on.
 	if refused := actor.refusedSwing(character.SlotMainHand); refused != nil {
-		conflict := fmt.Errorf("member %q: %w: %w", member, ErrConflictingOffers, refused)
+		// A conflict is the player's pick to make (ErrConflictingOffers);
+		// any other refusal is the statuses' own, in their words.
+		conflict := fmt.Errorf("member %q: %w", member, refused)
+		var swing *SwingRefusedError
+		if errors.As(refused, &swing) && swing.Kind == SwingRefusedConflict {
+			conflict = fmt.Errorf("member %q: %w: %w", member, ErrConflictingOffers, refused)
+		}
 		attackBlocker := blockedCompiledOffer(VerbAttack, TargetMember, Shortfall{
 			Reason: ShortfallUnavailable,
 			Text:   conflict.Error(),
@@ -711,7 +717,7 @@ func (m *Manager) loadActorSheet(ctx context.Context, member string, game *statu
 func (a actorSheet) refusedSwing(slot character.InventorySlot) error {
 	for _, refused := range a.unavailable {
 		if refused.Slot == slot {
-			return refused.Reason
+			return swingRefused(refused.Refused, refused.RefusedFor)
 		}
 	}
 	return nil

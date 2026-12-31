@@ -756,8 +756,9 @@ var (
 	ErrBadAttack = errors.New("attack cannot be made")
 
 	// ErrConflictingOffers is returned when two of the attacker's statuses
-	// each change how the same swing attacks and none was picked (the rules'
-	// [status.ErrUseConflict], wrapped beside it). The offer blocks Attack as
+	// each change how the same swing attacks and none was picked (a
+	// [SwingRefusedError] of kind [SwingRefusedConflict], wrapped
+	// beside it). The offer blocks Attack as
 	// unavailable, and naming it as the verb's refusal lets a caller tell this
 	// state from an unreadable sheet.
 	ErrConflictingOffers = errors.New("competing attack offers for one swing")
