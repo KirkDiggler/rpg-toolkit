@@ -35,33 +35,35 @@ func CanMakeOffHandAttack(c *Character) bool {
 	return true
 }
 
-// AssembleOffHandAttack compiles the off-hand weapon as the bonus attack
-// granted by two-weapon fighting.
-func AssembleOffHandAttack(
-	c *Character, input *AssembleOffHandAttackInput,
-) (combatActions.Definition, error) {
-	if c == nil {
-		return combatActions.Definition{}, rpgerr.New(rpgerr.CodeNil, "no character to assemble a two-weapon attack for")
-	}
-	if input == nil {
-		return combatActions.Definition{}, rpgerr.New(rpgerr.CodeNil, "no two-weapon attack input")
-	}
-	if !CanMakeOffHandAttack(c) {
-		return combatActions.Definition{}, rpgerr.New(
-			rpgerr.CodeInvalidArgument, "two-weapon attack requires two light melee weapons",
-		)
-	}
+// errNoTwoLightWeapons is the words a two-weapon attack is refused in when
+// the two hands do not hold two light melee weapons.
+const errNoTwoLightWeapons = "two-weapon attack requires two light melee weapons"
 
-	definition, err := AssembleAttack(c, &AssembleAttackInput{Slot: SlotOffHand, Cost: input.Cost})
+// offHandSwing is the off-hand attack's swing: the off-hand weapon, as the
+// two-weapon bonus attack.
+func offHandSwing(c *Character, in *AssembleAttackInput) (combatActions.Definition, error) {
+	definition, err := AssembleAttack(c, &AssembleAttackInput{Slot: SlotOffHand, Cost: in.Cost})
 	if err != nil {
 		return combatActions.Definition{}, err
 	}
 	definition.Attack.IsOffHandAttack = true
-	if err := definition.Validate(); err != nil {
-		return combatActions.Definition{}, rpgerr.Wrap(err, "assembled two-weapon attack is invalid")
-	}
-
 	return definition, nil
+}
+
+// AssembleOffHandAttack is [AssembleCapacityAttack] for
+// [combat.CapacityOffHandAttack].
+//
+// Deprecated: call [AssembleCapacityAttack]; this stays until the nested
+// modules that call it move to the pair.
+func AssembleOffHandAttack(
+	c *Character, input *AssembleOffHandAttackInput,
+) (combatActions.Definition, error) {
+	if input == nil {
+		return combatActions.Definition{}, rpgerr.New(rpgerr.CodeNil, "no two-weapon attack input")
+	}
+	return AssembleCapacityAttack(c, &AssembleCapacityAttackInput{
+		Capacity: combat.CapacityOffHandAttack, Cost: input.Cost,
+	})
 }
 
 func lightMeleeWeaponID(c *Character, slot InventorySlot) (string, bool) {

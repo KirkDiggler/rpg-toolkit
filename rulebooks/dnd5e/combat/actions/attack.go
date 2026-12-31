@@ -6,6 +6,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 )
@@ -32,8 +33,15 @@ type AttackProfile struct {
 	// one of two light melee weapons. It is action semantics, not merely the
 	// physical equipment slot holding the weapon. Resolution consumes this
 	// declaration under rpg-toolkit#1348; producers never execute it here.
-	IsOffHandAttack bool            `json:"off_hand_attack,omitempty"`
-	Damage          []damage.Damage `json:"damage,omitempty"`
+	IsOffHandAttack bool `json:"off_hand_attack,omitempty"`
+	// Capacity is the banked capacity this attack spends, or empty for one
+	// that spends none of a granted capacity (the Attack action's own swing).
+	// It is one fact for every capacity attack (the off-hand attack, the
+	// Martial Arts bonus attack, the bonus melee attack, and a flurry strike
+	// when it has an entry), read in place of a flag per feature
+	// (rpg-project#2058). When set it agrees with IsOffHandAttack.
+	Capacity combat.CapacityType `json:"capacity,omitempty"`
+	Damage   []damage.Damage     `json:"damage,omitempty"`
 	// OnHitStatuses are the statuses a hit gives its target, in order: the
 	// rulebook's by id with their With (guiding bolt's glow), or an author's.
 	// Who gave it is filled by whoever gives it.
@@ -63,6 +71,9 @@ func (p AttackProfile) Validate() error {
 
 	if err := p.Delivery.Validate(); err != nil {
 		return err
+	}
+	if p.Capacity != "" && p.IsOffHandAttack != (p.Capacity == combat.CapacityOffHandAttack) {
+		return fmt.Errorf("an attack spending %q contradicts its off-hand flag (%t)", p.Capacity, p.IsOffHandAttack)
 	}
 	if p.IsOffHandAttack {
 		if p.Category != AttackCategoryWeapon {

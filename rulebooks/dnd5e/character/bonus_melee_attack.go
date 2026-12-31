@@ -4,7 +4,6 @@
 package character
 
 import (
-	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
@@ -43,50 +42,32 @@ func CanMakeBonusMeleeAttack(c *Character) bool {
 	return err == nil && weapon.IsMelee()
 }
 
-// CostOfBonusMeleeAttack compiles the price of a bonus melee attack: one
-// bonus action and one banked bonus melee attack, as the off-hand attack's
-// price is. It refuses a nil character, and a main hand that cannot make a
-// melee weapon attack (a ranged weapon, or something that is no weapon).
-func CostOfBonusMeleeAttack(c *Character) (*combat.SpendProfile, error) {
-	if c == nil {
-		return nil, rpgerr.New(rpgerr.CodeNil, "no character to price a bonus melee attack for")
-	}
-	if !CanMakeBonusMeleeAttack(c) {
-		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, errNoMeleeMainHand)
-	}
-
-	return &combat.SpendProfile{
-		Slots: map[coreCombat.ActionType]int{
-			coreCombat.ActionBonus: 1,
-		},
-		Capacity: map[combat.CapacityType]int{
-			combat.CapacityBonusMeleeAttack: 1,
-		},
-	}, nil
+// bonusMeleeSwing is the bonus melee attack's swing: the main-hand weapon.
+func bonusMeleeSwing(c *Character, in *AssembleAttackInput) (combatActions.Definition, error) {
+	return AssembleAttack(c, &AssembleAttackInput{Slot: SlotMainHand, Cost: in.Cost})
 }
 
-// AssembleBonusMeleeAttack compiles the main-hand weapon as the bonus melee
-// attack, an ordinary attack with input's price. It refuses a nil character
-// or input, and a main hand that cannot make a melee weapon attack.
+// CostOfBonusMeleeAttack is [CostOfCapacityAttack] for
+// [combat.CapacityBonusMeleeAttack].
+//
+// Deprecated: call [CostOfCapacityAttack]; this stays until the nested
+// modules that call it move to the pair.
+func CostOfBonusMeleeAttack(c *Character) (*combat.SpendProfile, error) {
+	return CostOfCapacityAttack(c, combat.CapacityBonusMeleeAttack)
+}
+
+// AssembleBonusMeleeAttack is [AssembleCapacityAttack] for
+// [combat.CapacityBonusMeleeAttack].
+//
+// Deprecated: call [AssembleCapacityAttack]; this stays until the nested
+// modules that call it move to the pair.
 func AssembleBonusMeleeAttack(
 	c *Character, input *AssembleBonusMeleeAttackInput,
 ) (combatActions.Definition, error) {
-	if c == nil {
-		return combatActions.Definition{}, rpgerr.New(rpgerr.CodeNil, "no character to assemble a bonus melee attack for")
-	}
 	if input == nil {
 		return combatActions.Definition{}, rpgerr.New(rpgerr.CodeNil, "no bonus melee attack input")
 	}
-	if !CanMakeBonusMeleeAttack(c) {
-		return combatActions.Definition{}, rpgerr.New(rpgerr.CodeInvalidArgument, errNoMeleeMainHand)
-	}
-
-	definition, err := AssembleAttack(c, &AssembleAttackInput{Slot: SlotMainHand, Cost: input.Cost})
-	if err != nil {
-		return combatActions.Definition{}, err
-	}
-	if err := definition.Validate(); err != nil {
-		return combatActions.Definition{}, rpgerr.Wrap(err, "assembled bonus melee attack is invalid")
-	}
-	return definition, nil
+	return AssembleCapacityAttack(c, &AssembleCapacityAttackInput{
+		Capacity: combat.CapacityBonusMeleeAttack, Cost: input.Cost,
+	})
 }

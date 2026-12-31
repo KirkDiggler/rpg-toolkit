@@ -113,27 +113,13 @@ func CostOfStrike(c *Character) (*combat.SpendProfile, error) {
 	}, nil
 }
 
-// CostOfOffHandAttack compiles the complete price of the bonus attack
-// granted by two-weapon fighting: one bonus-action slot and one granted
-// off-hand attack capacity.
+// CostOfOffHandAttack is [CostOfCapacityAttack] for
+// [combat.CapacityOffHandAttack].
+//
+// Deprecated: call [CostOfCapacityAttack]; this stays until the nested
+// modules that call it move to the pair.
 func CostOfOffHandAttack(c *Character) (*combat.SpendProfile, error) {
-	if c == nil {
-		return nil, rpgerr.New(rpgerr.CodeNil, "no character to price a two-weapon attack for")
-	}
-	if !CanMakeOffHandAttack(c) {
-		return nil, rpgerr.New(
-			rpgerr.CodeInvalidArgument, "two-weapon attack requires two light melee weapons",
-		)
-	}
-
-	return &combat.SpendProfile{
-		Slots: map[coreCombat.ActionType]int{
-			coreCombat.ActionBonus: 1,
-		},
-		Capacity: map[combat.CapacityType]int{
-			combat.CapacityOffHandAttack: 1,
-		},
-	}, nil
+	return CostOfCapacityAttack(c, combat.CapacityOffHandAttack)
 }
 
 // CostOfIntimidate compiles what threatening somebody costs this character:

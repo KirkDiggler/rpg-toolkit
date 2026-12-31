@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
@@ -22,8 +23,9 @@ import (
 )
 
 // AttackCapacityRowsSuite holds the one table of attack capacities
-// (rpg-project#2058): every row a granted attack capacity lets the
-// character make now, each its trio's price and assembly, in table order.
+// (rpg-project#2058): one generic price and assembly keyed by capacity, and
+// every row a granted attack capacity lets the character make now, in table
+// order.
 type AttackCapacityRowsSuite struct {
 	suite.Suite
 	ctx context.Context
@@ -78,29 +80,46 @@ func (s *AttackCapacityRowsSuite) dualWielder(main weapons.WeaponID) *Character 
 	return char
 }
 
-// trioRow is the row a capacity's own trio gives: its price, then its
-// assembly with that price.
-func (s *AttackCapacityRowsSuite) trioRow(char *Character, key combat.CapacityType) AttackCapacityRow {
+// bonusActionAnd is the price of an attack that spends one of key and the
+// bonus action beside it.
+func bonusActionAnd(key combat.CapacityType) *combat.SpendProfile {
+	return &combat.SpendProfile{
+		Slots:    map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1},
+		Capacity: map[combat.CapacityType]int{key: 1},
+	}
+}
+
+// swingOf is the attack key's entry swings, assembled straight from the
+// sheet with cost as its price and key as what it spends: the unarmed strike
+// with Martial Arts for the Martial Arts bonus attack, the off-hand weapon
+// for the off-hand attack, the main-hand weapon for the bonus melee attack.
+func (s *AttackCapacityRowsSuite) swingOf(char *Character, key combat.CapacityType, cost *combat.SpendProfile) combatActions.Definition {
 	var definition combatActions.Definition
+	var err error
 	switch key {
 	case combat.CapacityMartialArtsBonusAttack:
-		cost, err := CostOfMartialArtsBonusAttack(char)
-		s.Require().NoError(err)
-		definition, err = AssembleMartialArtsBonusAttack(char, &AssembleMartialArtsBonusAttackInput{Cost: cost})
-		s.Require().NoError(err)
+		unarmed := weapons.SpecialWeapons[weapons.UnarmedStrike]
+		definition, err = assembleWeaponAttack(char, &unarmed, true, &AssembleAttackInput{Cost: cost})
 	case combat.CapacityOffHandAttack:
-		cost, err := CostOfOffHandAttack(char)
-		s.Require().NoError(err)
-		definition, err = AssembleOffHandAttack(char, &AssembleOffHandAttackInput{Cost: cost})
-		s.Require().NoError(err)
+		definition, err = AssembleAttack(char, &AssembleAttackInput{Slot: SlotOffHand, Cost: cost})
+		definition.Attack.IsOffHandAttack = true
 	case combat.CapacityBonusMeleeAttack:
-		cost, err := CostOfBonusMeleeAttack(char)
-		s.Require().NoError(err)
-		definition, err = AssembleBonusMeleeAttack(char, &AssembleBonusMeleeAttackInput{Cost: cost})
-		s.Require().NoError(err)
+		definition, err = AssembleAttack(char, &AssembleAttackInput{Slot: SlotMainHand, Cost: cost})
 	default:
-		s.FailNow("no trio for " + string(key))
+		s.FailNow("no swing for " + string(key))
 	}
+	s.Require().NoError(err)
+	definition.Attack.Capacity = key
+	return definition
+}
+
+// pairRow is the row the generic pair gives for key: its price, then its
+// assembly with that price.
+func (s *AttackCapacityRowsSuite) pairRow(char *Character, key combat.CapacityType) AttackCapacityRow {
+	cost, err := CostOfCapacityAttack(char, key)
+	s.Require().NoError(err)
+	definition, err := AssembleCapacityAttack(char, &AssembleCapacityAttackInput{Capacity: key, Cost: cost})
+	s.Require().NoError(err)
 	return AttackCapacityRow{Capacity: key, Definition: definition}
 }
 
@@ -111,19 +130,19 @@ func (s *AttackCapacityRowsSuite) rows(char *Character) []AttackCapacityRow {
 	return rows
 }
 
-// A monk who banked the Martial Arts bonus attack has its row, the trio's.
-func (s *AttackCapacityRowsSuite) TestABankedMartialArtsAttackIsItsTriosRow() {
+// A monk who banked the Martial Arts bonus attack has its row, the pair's.
+func (s *AttackCapacityRowsSuite) TestABankedMartialArtsAttackIsItsPairsRow() {
 	char := s.onTurn(s.monk(), combat.CapacityMartialArtsBonusAttack)
 
-	s.Equal([]AttackCapacityRow{s.trioRow(char, combat.CapacityMartialArtsBonusAttack)}, s.rows(char))
+	s.Equal([]AttackCapacityRow{s.pairRow(char, combat.CapacityMartialArtsBonusAttack)}, s.rows(char))
 }
 
 // A two-weapon fighter who banked the off-hand attack has its row, the
-// trio's.
-func (s *AttackCapacityRowsSuite) TestABankedOffHandAttackIsItsTriosRow() {
+// pair's.
+func (s *AttackCapacityRowsSuite) TestABankedOffHandAttackIsItsPairsRow() {
 	char := s.onTurn(s.dualWielder(weapons.Shortsword), combat.CapacityOffHandAttack)
 
-	s.Equal([]AttackCapacityRow{s.trioRow(char, combat.CapacityOffHandAttack)}, s.rows(char))
+	s.Equal([]AttackCapacityRow{s.pairRow(char, combat.CapacityOffHandAttack)}, s.rows(char))
 }
 
 // A frenzied two-weapon fighter holds two banked capacities and has both
@@ -132,8 +151,8 @@ func (s *AttackCapacityRowsSuite) TestEveryBankedCapacityHasItsRowInTableOrder()
 	char := s.onTurn(s.dualWielder(weapons.Shortsword), combat.CapacityBonusMeleeAttack, combat.CapacityOffHandAttack)
 
 	s.Equal([]AttackCapacityRow{
-		s.trioRow(char, combat.CapacityOffHandAttack),
-		s.trioRow(char, combat.CapacityBonusMeleeAttack),
+		s.pairRow(char, combat.CapacityOffHandAttack),
+		s.pairRow(char, combat.CapacityBonusMeleeAttack),
 	}, s.rows(char))
 }
 
@@ -164,8 +183,8 @@ func (s *AttackCapacityRowsSuite) TestABankedCapacityTheSheetCannotMakeHasNoRow(
 }
 
 // Every action-banked capacity is an entry, but two: the Attack action's
-// own swings, which Strike spends, and the flurry strike, which has no
-// trio yet. Adding its trio is adding its entry.
+// own swings, which Strike spends, and the flurry strike, whose entry is
+// rpg-project#2060's. Adding a capacity is adding its entry.
 func (s *AttackCapacityRowsSuite) TestEveryActionBankedCapacityIsAnEntryButTwo() {
 	entries := map[capacity.Type]bool{}
 	for _, entry := range attackCapacities {
@@ -179,4 +198,129 @@ func (s *AttackCapacityRowsSuite) TestEveryActionBankedCapacityIsAnEntryButTwo()
 		s.Equal(want, entries[key], key)
 	}
 	s.Len(entries, 3)
+}
+
+// The price of each entry is one of its capacity and what it spends beside
+// it: the bonus action, for all three.
+func (s *AttackCapacityRowsSuite) TestThePriceIsOneOfTheCapacityAndWhatItSpendsBesideIt() {
+	for key, char := range map[combat.CapacityType]*Character{
+		combat.CapacityMartialArtsBonusAttack: s.onTurn(s.monk()),
+		combat.CapacityOffHandAttack:          s.onTurn(s.dualWielder(weapons.Shortsword)),
+		combat.CapacityBonusMeleeAttack:       s.onTurn(s.dualWielder(weapons.Shortsword)),
+	} {
+		cost, err := CostOfCapacityAttack(char, key)
+		s.Require().NoError(err, key)
+		s.Equal(bonusActionAnd(key), cost, key)
+	}
+}
+
+// The assembly is the entry's swing with the price as its Cost, and names
+// the capacity it spends on the attack.
+func (s *AttackCapacityRowsSuite) TestTheAssemblyNamesTheCapacityItSpends() {
+	for key, char := range map[combat.CapacityType]*Character{
+		combat.CapacityMartialArtsBonusAttack: s.onTurn(s.monk()),
+		combat.CapacityOffHandAttack:          s.onTurn(s.dualWielder(weapons.Shortsword)),
+		combat.CapacityBonusMeleeAttack:       s.onTurn(s.dualWielder(weapons.Shortsword)),
+	} {
+		cost := bonusActionAnd(key)
+		definition, err := AssembleCapacityAttack(char, &AssembleCapacityAttackInput{Capacity: key, Cost: cost})
+		s.Require().NoError(err, key)
+		s.Require().NotNil(definition.Attack, key)
+		s.Equal(key, definition.Attack.Capacity, key)
+		s.Equal(s.swingOf(char, key, cost), definition, key)
+		s.NoError(definition.Validate(), key)
+	}
+}
+
+// Every row's attack names the capacity of its row.
+func (s *AttackCapacityRowsSuite) TestEveryRowsAttackNamesItsCapacity() {
+	char := s.onTurn(s.dualWielder(weapons.Shortsword), combat.CapacityBonusMeleeAttack, combat.CapacityOffHandAttack)
+
+	rows := s.rows(char)
+	s.Require().Len(rows, 2)
+	for _, row := range rows {
+		s.Equal(row.Capacity, row.Definition.Attack.Capacity)
+	}
+}
+
+// A capacity with no entry is refused by both doors, by name: the Attack
+// action's own swings, the flurry strike until its entry, and none.
+func (s *AttackCapacityRowsSuite) TestACapacityWithNoEntryIsRefused() {
+	char := s.onTurn(s.monk())
+	for _, key := range []combat.CapacityType{combat.CapacityAttack, combat.CapacityFlurryStrike, ""} {
+		cost, err := CostOfCapacityAttack(char, key)
+		s.Require().Error(err, key)
+		s.Nil(cost)
+		s.Contains(err.Error(), "no attack capacity entry for \""+string(key)+"\"")
+
+		_, err = AssembleCapacityAttack(char, &AssembleCapacityAttackInput{Capacity: key, Cost: &combat.SpendProfile{}})
+		s.Require().Error(err, key)
+		s.Contains(err.Error(), "no attack capacity entry for \""+string(key)+"\"")
+	}
+}
+
+// A sheet that cannot make the attack is refused by both doors in the
+// entry's words: two light melee weapons, an empty-handed Martial Arts
+// attack, a melee weapon in the main hand.
+func (s *AttackCapacityRowsSuite) TestASheetThatCannotMakeItIsRefusedInTheEntrysWords() {
+	cases := []struct {
+		key   combat.CapacityType
+		char  *Character
+		words string
+	}{
+		{combat.CapacityOffHandAttack, s.dualWielder(weapons.Rapier), "two-weapon attack requires two light melee weapons"},
+		{combat.CapacityMartialArtsBonusAttack, s.dualWielder(weapons.Shortsword),
+			"Martial Arts bonus attack requires an eligible unarmored Martial Arts attack"},
+		{combat.CapacityBonusMeleeAttack, s.dualWielder(weapons.Shortbow), errNoMeleeMainHand},
+	}
+	for _, c := range cases {
+		cost, err := CostOfCapacityAttack(c.char, c.key)
+		s.Require().Error(err, c.key)
+		s.Nil(cost)
+		s.Contains(err.Error(), c.words)
+
+		_, err = AssembleCapacityAttack(c.char, &AssembleCapacityAttackInput{Capacity: c.key, Cost: bonusActionAnd(c.key)})
+		s.Require().Error(err, c.key)
+		s.Contains(err.Error(), c.words)
+	}
+}
+
+// A nil character and a nil input are refused, never answered.
+func (s *AttackCapacityRowsSuite) TestNilIsRefusedByThePair() {
+	var none *Character
+	cost, err := CostOfCapacityAttack(none, combat.CapacityBonusMeleeAttack)
+	s.Error(err)
+	s.Nil(cost)
+	_, err = AssembleCapacityAttack(none, &AssembleCapacityAttackInput{Capacity: combat.CapacityBonusMeleeAttack})
+	s.Error(err)
+	_, err = AssembleCapacityAttack(s.monk(), nil)
+	s.Error(err)
+}
+
+// The named doors each capacity had are the pair, kept for the nested
+// modules that call them until they move to the pair.
+func (s *AttackCapacityRowsSuite) TestTheNamedDoorsAreThePair() {
+	monk := s.onTurn(s.monk())
+	dual := s.onTurn(s.dualWielder(weapons.Shortsword))
+
+	maCost, err := CostOfMartialArtsBonusAttack(monk)
+	s.Require().NoError(err)
+	s.Equal(bonusActionAnd(combat.CapacityMartialArtsBonusAttack), maCost)
+	maAttack, err := AssembleMartialArtsBonusAttack(monk, &AssembleMartialArtsBonusAttackInput{Cost: maCost})
+	s.Require().NoError(err)
+	s.Equal(s.pairRow(monk, combat.CapacityMartialArtsBonusAttack).Definition, maAttack)
+
+	offCost, err := CostOfOffHandAttack(dual)
+	s.Require().NoError(err)
+	s.Equal(bonusActionAnd(combat.CapacityOffHandAttack), offCost)
+	offAttack, err := AssembleOffHandAttack(dual, &AssembleOffHandAttackInput{Cost: offCost})
+	s.Require().NoError(err)
+	s.Equal(s.pairRow(dual, combat.CapacityOffHandAttack).Definition, offAttack)
+
+	meleeCost, err := CostOfBonusMeleeAttack(dual)
+	s.Require().NoError(err)
+	s.Equal(bonusActionAnd(combat.CapacityBonusMeleeAttack), meleeCost)
+	meleeAttack, err := AssembleBonusMeleeAttack(dual, &AssembleBonusMeleeAttackInput{Cost: meleeCost})
+	s.Require().NoError(err)
+	s.Equal(s.pairRow(dual, combat.CapacityBonusMeleeAttack).Definition, meleeAttack)
 }

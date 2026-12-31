@@ -1216,16 +1216,26 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   the Attack action, and a TurnStart grant would let it be spent with the action
   unspent. The
   bonus melee attack (`capacity.BonusMeleeAttack`) is priced at one bonus action
-  and one banked (`CostOfBonusMeleeAttack`), assembled from the main hand
-  (`AssembleBonusMeleeAttack`). Resolution's courier carries a grant step to
+  and one banked, assembled from the main hand. Resolution's courier carries a grant step to
   `GrantFromStatus` and tells a sheet's refusal on `Refused`. The
   three bonus-action attack capacities (off-hand, Martial Arts, bonus melee) are
   three keys, each spent on its own assembly. They are the three entries of one
-  table (`attackCapacities`, rpg-project#2058): each entry is its capacity's
-  static check, price and assembly, and `Character.AttackCapacityRows` answers
-  every row the character can make now, in table order, so a host names no
-  capacity. A capacity is one entry. The flurry strike has no entry (Flurry of
-  Blows has no trio). A capacity with a choice inside it (Polearm Master's other
+  table (`attackCapacities`, rpg-project#2058). Each entry is data: the
+  capacity, what it spends beside itself (the bonus action for all three), its
+  static check with the words it is refused in, and its swing. One generic pair
+  keyed by capacity prices and assembles every entry:
+  `CostOfCapacityAttack(c, capacity)` is one of the capacity plus what it
+  spends beside it, and `AssembleCapacityAttack` names the capacity on the
+  attack (`AttackProfile.Capacity`, one fact for every capacity attack in place
+  of a flag per feature). `Character.AttackCapacityRows` answers every row the
+  character can make now, in table order, so a host names no capacity. A
+  capacity is one entry. The flurry strike has no entry yet; it is
+  rpg-project#2060's, with nothing beside itself (the bonus action is paid when
+  Flurry of Blows is pressed). `IsOffHandAttack` stays beside `Capacity`, which
+  agrees with it when set, until resolution reads the field. No status facet
+  reads `Capacity` yet. The named per-capacity doors (`CostOfOffHandAttack`
+  and the rest) are deprecated wrappers over the pair until session and
+  resolution move to it. A capacity with a choice inside it (Polearm Master's other
   end), and a reaction-timed one, are written down, not built. Session still
   names the capacities one `if` at a time until its next pin. The legacy v1alpha1
   `ActionEconomy` proto has no field for the new capacity (#2012 G2).
