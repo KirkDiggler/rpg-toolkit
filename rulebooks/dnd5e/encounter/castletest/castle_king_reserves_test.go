@@ -198,9 +198,12 @@ func (s *kingScene) ranOnEveryRoll(id encounter.MemberID, from int) {
 // ran reports whether one member's record holds a step of a run.
 func (s *kingScene) ran(id encounter.MemberID) bool {
 	s.t.Helper()
-	story, err := s.enc.Story(&encounter.StoryInput{Audience: hero})
+	// The whole record, not the hero's story: a run the hero does not see
+	// land is told to nobody who cannot (rpg-project#2076), and what is
+	// asked here is what the reserve did.
+	all, err := s.enc.ReadRecord(&encounter.ReadRecordInput{})
 	require.NoError(s.t, err)
-	for _, entry := range story {
+	for _, entry := range all.Entries {
 		var beat map[string]any
 		require.NoError(s.t, json.Unmarshal(entry.Payload, &beat))
 		if beat["beat"] == encounter.BeatMoved && beat["member"] == string(id) && beat["cause"] == "encounter:table:dash" {
