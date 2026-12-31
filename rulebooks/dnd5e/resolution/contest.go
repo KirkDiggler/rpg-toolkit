@@ -1026,10 +1026,15 @@ func (m *contestMachine) shape() contestShape {
 }
 
 // atStake names what this save is against, which is the condition whenever one
-// was declared and the damage otherwise.
+// was declared and the damage otherwise. A status no player is told of is
+// never what a save is named against ([contestMachine.statusAtStake]): the
+// first told status is, then the damage; a save against nothing a player
+// is told of names nothing (an ImposedEffect with no ref and no words).
 func (m *contestMachine) atStake() (ImposedEffect, error) {
 	if len(m.in.Statuses) > 0 || (m.in.Removal != nil && len(m.in.Damage) == 0) {
-		return m.statusAtStake(), nil
+		if stake, told := m.statusAtStake(); told || len(m.in.Damage) == 0 {
+			return stake, nil
+		}
 	}
 
 	return ImposedEffect{
@@ -1176,14 +1181,23 @@ func validateRemoval(removal *StatusEnding, cast *Participants) error {
 	if strings.TrimSpace(removal.Reason) == "" {
 		return fmt.Errorf("%w: a contest removal must say why", ErrBadAction)
 	}
+	game := cast.courier.game
 	in := &status.EndedWordsInput{Status: removal.Owner.Status, Why: generic.Value(removal.Reason)}
+	quiet := game.Quiet(removal.Owner.Status)
 	for _, held := range cast.courier.heldBy(removal.Owner.Holder) {
 		if held.Name == removal.Owner.Status && held.Link == removal.Owner.Link {
 			in.Inert, _ = status.InertOf(held)
+			quiet = game.QuietHeld(held)
 			break
 		}
 	}
-	if _, err := cast.courier.game.EndedWords(in); err != nil {
+	if quiet {
+		// An owner no player is told of is never worded ([status.ErrQuiet])
+		// and its ending is told as nothing; its reason is still the
+		// caller's to get right, asked of the table every status shares.
+		in.Status, in.Inert = status.ConcentratingID, ""
+	}
+	if _, err := game.EndedWords(in); err != nil {
 		return fmt.Errorf("%w: a contest removal's reason cannot be told: %w", ErrBadAction, err)
 	}
 	return nil

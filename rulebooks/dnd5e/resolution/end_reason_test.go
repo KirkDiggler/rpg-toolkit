@@ -15,7 +15,7 @@ import (
 const keptNextTurnSite = `{
   "marker": {"again": "stack"},
   "watch": {"again": "ignore"},
-  "watch-kept": {"again": "ignore",
+  "watch-kept": {"again": "ignore", "told": "never",
     "ends": [{"on": ["turn_start"], "why": "next_turn"}],
     "effects": [{"on": ["ends"], "do": [{"kind": "end", "link": "w-1", "to": "everyone", "why": "as_ended"}]}]},
   "breaker": {"again": "replace", "effects": [{"on": ["doused"], "do": [{"kind": "end", "link": "w-1", "to": "everyone"}]}]}
@@ -24,8 +24,9 @@ const keptNextTurnSite = `{
 // TestAKeptRecordsEndingTellsItsReceiversItsReason: the cleric's watch
 // record ends at her next turn, next_turn, and the hero's watch it ends
 // is told with the same word, as the legacy path told a kept giving's
-// receivers. The record itself is bookkeeping ([status.IsBookkeeping]):
-// its ending is the keeper's and is not told. Ended by another status's effect (a breaker, not ending)
+// receivers. The record itself declares that no player is told of it
+// ([status.ToldNever], as the compiler writes every kept record): its
+// ending is the keeper's and is not told. Ended by another status's effect (a breaker, not ending)
 // they are told "ended", as before.
 func (s *BoundaryStatusesTestSuite) TestAKeptRecordsEndingTellsItsReceiversItsReason() {
 	s.scenes.game = s.scenes.gameOf(keptNextTurnSite)
