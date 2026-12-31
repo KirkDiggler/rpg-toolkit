@@ -313,10 +313,26 @@ type Data struct {
 	// once-per effects used ("once <effect>") and endings put off ("kept
 	// <ending>").
 	Marks []string `json:"marks,omitempty"`
+	// Title is the name the status was shown under when it was last saved,
+	// kept for the one reader with no other: an inert load ([Game.Load]),
+	// whose entry may be gone from the world's list, so a player still reads
+	// a name and never the id. It is the name LAST SAVED, not the name last
+	// shown: a world owner who renames a status still playing and deletes
+	// it before its holder is saved again leaves the old name here. One
+	// word, not a snapshot: a status that plays is read live and its title
+	// is the live one, whatever is saved here. Empty for a rulebook status
+	// shown under the title the rulebook gives its copy (typed or not: the
+	// rulebook is code, so its title goes with its id and what it was given
+	// with), for one titled by its id (the id is the fallback anyway), and in
+	// a save written before titles were kept. Every copy of a saved status is
+	// made by [Data.Clone], so no sheet drops it.
+	Title string `json:"title,omitempty"`
 }
 
 // ToData is st as it is saved: its id, its link, what filled its holes,
-// what each of its resources has left, and its marks, sorted. It fails on
+// what each of its resources has left, its marks, sorted, and the title it
+// is shown under unless that is its id or the title the rulebook gives
+// this copy ([Data.Title]). It fails on
 // a status with no Name, which did not come from a game and so cannot be
 // found again.
 func ToData(st Status) (Data, error) {
@@ -324,6 +340,9 @@ func ToData(st Status) (Data, error) {
 		return Data{}, errors.New("a status with no name cannot be saved")
 	}
 	out := Data{ID: st.Name, Link: st.Link, With: st.Given}
+	if st.Title != st.Name && st.Title != rulebookTitleOf(st) {
+		out.Title = st.Title
+	}
 	for name, r := range st.Resources {
 		if out.Have == nil {
 			out.Have = map[string]int{}
@@ -368,6 +387,10 @@ type LoadOutput struct {
 // whose name the rulebook has since taken loads as the rulebook's status
 // when it fits it, and inert ([InertClash]) when it does not.
 //
+// An inert status is titled by the name it was shown under ([Data.Title]),
+// its id when the save kept none; a changed one, whose entry compiles, by
+// the entry's name as it now is.
+//
 // So an id that is neither the rulebook's nor on the list loads inert as
 // gone, a rulebook typo or a renamed rulebook status included: quiet, not
 // loud. What keeps that from hiding a bug is [Game.Unknown], which a host
@@ -393,7 +416,13 @@ func (g *Game) Load(in *LoadInput) (*LoadOutput, error) {
 	}
 	out, err := g.load(saved)
 	if err != nil {
-		return &LoadOutput{Status: inert(saved, InertChanged)}, nil
+		// Its entry is on the list and compiles: its name is read live, as
+		// a status's is, not the one saved.
+		changed := inert(saved, InertChanged)
+		if said, sayErr := g.SayGiven(saved.ID); sayErr == nil {
+			changed.Title = said.Name
+		}
+		return &LoadOutput{Status: changed}, nil
 	}
 	return out, nil
 }
@@ -875,6 +904,31 @@ func numbersRead(d Do) []string {
 // [NewGame] with the rulebook's work already done. It panics only if the
 // rulebook itself does not build, which its tests rule out.
 func RulebookGame() *Game { return rulebookGame() }
+
+// rulebookTitleOf is the title the rulebook gives st's copy: the rulebook
+// status's own title, typed by what this copy was given with ([typedTitle]:
+// "Poison Immunity", not "Damage Immunity"). A held status shown under it
+// saves no title ([Data.Title]). Empty when st's id is not a rulebook
+// status's.
+func rulebookTitleOf(st Status) string {
+	title, ok := rulebookTitles()[st.Name]
+	if !ok {
+		return ""
+	}
+	copied := st
+	copied.Title = title
+	return typedTitle(copied)
+}
+
+// rulebookTitles is each rulebook status's own title, by id: a held status
+// shown under it saves no title ([Data.Title]).
+var rulebookTitles = sync.OnceValue(func() map[string]string {
+	out := map[string]string{}
+	for _, st := range Rulebook() {
+		out[st.Name] = st.Title
+	}
+	return out
+})
 
 var rulebookGame = sync.OnceValue(func() *Game {
 	g, err := newGame(&GameInput{Rulebook: Rulebook()}, nil)

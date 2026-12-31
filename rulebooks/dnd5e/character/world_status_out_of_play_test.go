@@ -4,6 +4,7 @@
 package character
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -98,7 +99,7 @@ func (s *WorldStatusOutOfPlaySuite) TestReadWithAGameLackingItItIsInert() {
 		s.Require().NoError(err, name)
 		row := s.row(view.Statuses)
 		s.Equal(status.InertGone, row.Inert, name)
-		s.Equal("feasted", row.Title, "%s: an inert row is titled by its id", name)
+		s.Equal("Feasted", row.Title, "%s: an inert row is titled by the name it was last saved under (rpg-project#2073)", name)
 		s.Empty(row.Does, name)
 		s.Empty(view.Sheet.MaxHitPoints, name)
 
@@ -110,6 +111,30 @@ func (s *WorldStatusOutOfPlaySuite) TestReadWithAGameLackingItItIsInert() {
 		s.Require().NoError(err, name)
 		s.Equal(base, sv.View.HitPoints.Maximum, name)
 	}
+}
+
+// A character given a world status, saved and loaded again after the
+// status left the world's list, still shows it under the name the player
+// saw: the title rides the sheet's own save (rpg-project#2073), through
+// every copy the sheet makes on the way.
+func (s *WorldStatusOutOfPlaySuite) TestASavedSheetKeepsTheNameOfAStatusTheWorldDeleted() {
+	c, _ := s.feasted(s.castle)
+	saved, err := c.ToData()
+	s.Require().NoError(err)
+	blob, err := json.Marshal(saved)
+	s.Require().NoError(err)
+
+	var data Data
+	s.Require().NoError(json.Unmarshal(blob, &data))
+	loaded, err := LoadFromData(context.Background(), &data, events.NewEventBus())
+	s.Require().NoError(err)
+	loaded.ReadStatusesIn(status.RulebookGame())
+
+	view, err := loaded.HeldStatusView(&HeldStatusViewInput{})
+	s.Require().NoError(err)
+	row := s.row(view.Statuses)
+	s.Equal(status.InertGone, row.Inert, "control: the world's list no longer has it")
+	s.Equal("Feasted", row.Title)
 }
 
 // Read with no game set, every read fails closed, naming the status, with
