@@ -1112,11 +1112,14 @@ func combatEndBoundaries(ms []clock.Milestone, members []MemberID) ([]Boundary, 
 
 // combatStartBoundaries fans a fight's start out to the members it started
 // for — at formation its whole order, at a join the one who joined — on the
-// fight's round at that moment ([CombatStarted]).
-func combatStartBoundaries(members []MemberID, round int) []Boundary {
+// fight's round at that moment ([CombatStarted]). Each member named in
+// surprised has its start say so ([Boundary.Surprised]); a join passes none.
+func combatStartBoundaries(members, surprised []MemberID, round int) []Boundary {
 	crossed := make([]Boundary, 0, len(members))
 	for _, id := range members {
-		crossed = append(crossed, Boundary{Kind: CombatStarted, Subject: id, Round: round})
+		crossed = append(crossed, Boundary{
+			Kind: CombatStarted, Subject: id, Round: round, Surprised: slices.Contains(surprised, id),
+		})
 	}
 	return crossed
 }
@@ -3330,7 +3333,7 @@ func (e *Encounter) formWithParticipation(
 			return nil, fmt.Errorf("form carry counts %q: %w", id, cerr)
 		}
 	}
-	if aerr := e.announceBoundaries(combatStartBoundaries(in.Order, startRound)); aerr != nil {
+	if aerr := e.announceBoundaries(combatStartBoundaries(in.Order, in.Surprised, startRound)); aerr != nil {
 		return nil, fmt.Errorf("form announce start: %w", aerr)
 	}
 
@@ -3529,7 +3532,7 @@ func (e *Encounter) transfer(in *TransferInput, driveAfterRemove bool, emptied D
 		if cerr := e.carryLapses(in.Member, uint64(e.clock.ToData().HighWater), uint64(round), true); cerr != nil { //nolint:gosec // a fight's round is never negative
 			return nil, fmt.Errorf("transfer %q carry counts: %w", in.Member, cerr)
 		}
-		if aerr := e.announceBoundaries(combatStartBoundaries([]MemberID{in.Member}, round)); aerr != nil {
+		if aerr := e.announceBoundaries(combatStartBoundaries([]MemberID{in.Member}, nil, round)); aerr != nil {
 			return nil, fmt.Errorf("transfer %q announce start: %w", in.Member, aerr)
 		}
 		joinedAt := e.bubbles[0].ToData()
