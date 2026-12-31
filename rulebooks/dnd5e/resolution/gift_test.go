@@ -166,7 +166,7 @@ func (s *ActivationTestSuite) TestThePaymentOfAnAbilityThatIsOnlyItsPriceIsNotOp
 				GrantSlots: map[coreCombatType.ActionType]int{coreCombatType.ActionStandard: 2},
 			}
 			return c
-		}, "gives 1 action and its payment gives 2 actions"},
+		}, "2 actions"},
 		{"a bonus action against an action", func(d *combatActions.Definition) *Cost {
 			c := s.surgeCost(d, captainID)
 			c.Profile = &combat.SpendProfile{
@@ -174,7 +174,7 @@ func (s *ActivationTestSuite) TestThePaymentOfAnAbilityThatIsOnlyItsPriceIsNotOp
 				GrantSlots: map[coreCombatType.ActionType]int{coreCombatType.ActionBonus: 1},
 			}
 			return c
-		}, "gives 1 action and its payment gives 1 bonus action"},
+		}, "bonus action"},
 	} {
 		s.Run(tc.name, func() {
 			data, _ := s.captain(5)
