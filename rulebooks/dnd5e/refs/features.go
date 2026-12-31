@@ -13,6 +13,7 @@ var (
 	featureRage           = &core.Ref{Module: Module, Type: TypeFeatures, ID: "rage"}
 	featureBrutalCritical = &core.Ref{Module: Module, Type: TypeFeatures, ID: "brutal_critical"}
 	featureRecklessAttack = &core.Ref{Module: Module, Type: TypeFeatures, ID: "reckless_attack"}
+	featureFrenzy         = &core.Ref{Module: Module, Type: TypeFeatures, ID: "frenzy"}
 
 	// Fighter
 	featureSecondWind  = &core.Ref{Module: Module, Type: TypeFeatures, ID: "second_wind"}
@@ -51,6 +52,10 @@ func (n featuresNS) WrathOfTheStorm() *core.Ref { return featureWrathOfTheStorm 
 func (n featuresNS) Rage() *core.Ref           { return featureRage }
 func (n featuresNS) BrutalCritical() *core.Ref { return featureBrutalCritical }
 func (n featuresNS) RecklessAttack() *core.Ref { return featureRecklessAttack }
+
+// Frenzy is the ref of the Berserker's Frenzy (Path of the Berserker,
+// level 3): a rage entered in a frenzy.
+func (n featuresNS) Frenzy() *core.Ref { return featureFrenzy }
 
 // Fighter
 func (n featuresNS) SecondWind() *core.Ref  { return featureSecondWind }
