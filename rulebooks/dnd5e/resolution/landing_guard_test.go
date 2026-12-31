@@ -7,6 +7,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,7 +26,14 @@ const landing = "(*courier).takeStatus"
 // fight). So status.Held's Take and Give are called in one function,
 // courier.takeStatus, and it asks status.Holdable before it lands
 // anything: a new call to either anywhere else turns this red, and so does
-// takeStatus no longer asking.
+// takeStatus landing anything it does not ask about (the same expression
+// passed to Holdable and to Take).
+//
+// The walk is every call in every function body, closures and calls nested
+// in other calls' arguments included, so a landing cannot hide in either.
+// What it cannot see: a Take or Give reached through a method value (f :=
+// held.Take). Game.Give called with anything but a GiveInput literal reads
+// as a landing: a false red, never a false green.
 //
 // Game.Give is not a landing: every call here builds a copy to read (a
 // preview, a title, a check before a giving), and what is given lands
@@ -36,7 +44,7 @@ func TestEveryLandingAsksWhetherItsHolderCanHoldIt(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	require.NoError(t, err)
 	var elsewhere []string
-	landingAsks, landingFound := false, false
+	asked, landed := map[string]bool{}, map[string]bool{}
 	for _, path := range files {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
@@ -61,11 +69,11 @@ func TestEveryLandingAsksWhetherItsHolderCanHoldIt(t *testing.T) {
 					return true
 				}
 				switch {
-				case sel.Sel.Name == "Holdable" && name == landing:
-					landingAsks = true
+				case sel.Sel.Name == "Holdable" && name == landing && len(call.Args) > 0:
+					asked[types.ExprString(call.Args[0])] = true
 				case landsAStatus(sel.Sel.Name, call):
 					if name == landing {
-						landingFound = true
+						landed[types.ExprString(call.Args[0])] = true
 					} else {
 						elsewhere = append(elsewhere, path+": "+name+" calls "+sel.Sel.Name)
 					}
@@ -75,8 +83,10 @@ func TestEveryLandingAsksWhetherItsHolderCanHoldIt(t *testing.T) {
 		}
 	}
 	require.Empty(t, elsewhere, "a status lands outside %s", landing)
-	require.True(t, landingFound, "%s lands no status", landing)
-	require.True(t, landingAsks, "%s does not ask status.Holdable", landing)
+	require.NotEmpty(t, landed, "%s lands no status", landing)
+	for what := range landed {
+		require.True(t, asked[what], "%s lands %s without asking status.Holdable about it", landing, what)
+	}
 }
 
 // landsAStatus is whether a call to name is status.Held's Take or Give: one
