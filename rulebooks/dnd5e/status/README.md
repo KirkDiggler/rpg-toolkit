@@ -201,6 +201,12 @@ one more damage only on melee attacks. At each of the holder's turn ends it
 asks a Constitution saving throw against 12, and a failure ends it. A
 second helping is held beside the first, and both count.
 
+A status that reads whether its holder sees the creature a save came from
+(the save's `seen` fact, as `danger_sense` does) is refused on a save whose
+source creature is off the map, because the sight cannot say: a player sees
+`<status> cannot answer "save": seen is missing`, and the save is not made
+([Known rough edges](../../../docs/status.md#known-rough-edges)).
+
 ### The feast, which moves its guests
 
 <!-- give: feast {"place": "great-hall"} -->
@@ -368,7 +374,7 @@ such as `Mode`, `Bonus` or `Resistance`, or a step such as `Apply`,
 | [`host.go`](host.go) | what a host reads of what a creature holds: `Find`, `ReadSheet`, `ReadLimits`, `View` |
 | [`rows.go`](rows.go), [`say.go`](say.go), [`fact_words.go`](fact_words.go) | a status in a player's words: `Rows`, `SayDo`, `SayGiven`, `WhyInWords` |
 | [`places.go`](places.go) | a place's statuses and what they veil: `ReadVeils` |
-| [`refusal.go`](refusal.go), [`uses.go`](uses.go) | `AgainOf`, `RefusesGiving`, `UsesOf` |
+| [`refusal.go`](refusal.go) | `AgainOf`, `RefusesGiving` |
 | [`reach.go`](reach.go), [`address.go`](address.go), [`from.go`](from.go) | who a spell reached, a held copy's address, where a giving came from |
 
 ## Read the code in this order

@@ -701,8 +701,9 @@ type LongRestOutput struct {
 	Refilled []*core.Ref
 }
 
-// LongRest performs a long rest, restoring HP to maximum and telling every
-// character-owned pool of the rest, each refilling by its own data. It
+// LongRest performs a long rest, restoring HP to maximum and raising the
+// long rest once at the sheet's pools: each pool with a refill line on the
+// long rest fills by that line, and a pool with none is left as it is. It
 // publishes RestEvent for whoever subscribes (no pool does), then
 // leaves any prior combat turn, and reports which resources refilled.
 // A held status's rest ending is not this: it is the status's own ending

@@ -39,7 +39,9 @@ and `classes.GetGrantsGainedAtLevel` answers "what does level N add?" beside
 `GetGrantsForLevel`'s "what does a level-N character have?". Content at level
 2: the fighter's row gives Action Surge; the monk's gives Flurry of Blows,
 Patient Defense and Step of the Wind with the ki pool they spend; the
-barbarian's gives Reckless Attack and Danger Sense (see below). A feature may describe options
+barbarian's gives Reckless Attack and Danger Sense (see below); the
+rogue's gives Cunning Action (Dash or Disengage as a bonus action, no
+pool, rpg-project#1987). A feature may describe options
 (`features.DescribesOptions`), a row per option under the one feature ref:
 Step of the Wind is used from its two options, Dash (a price that banks
 her speed in movement, rpg-project#1985) and Disengage. Two parts of the
@@ -51,10 +53,19 @@ payment gives, not the movement it banks, so a payment with the movement
 removed would spend ki, bank nothing, and still report "30 feet of
 movement". No current caller sends such a payment, but resolution must
 not re-pin to this rulebook without rpg-project#1986 in the same PR.
-The session lists one Activate row per option, the option's key part of the
-row's id, and pays it at the door; pinned at rulebooks/dnd5e v0.336.1 (before
-Dash), a level 2 monk's bonus slot shows "Step of the Wind: Disengage", which
-spends 1 ki and the bonus action and leaves her disengaging (rpg-project#1984).
+Cunning Action's Dash shares the same base-speed gap: a rogue banks her
+base speed, not her speed after modifiers. Hide, the rule's third
+Cunning Action option, is not built: a description cannot carry a check
+yet (the described check, rpg-project#2001).
+The session offers and runs a row per option (rpg-project#1984): one Activate
+row per option, the option's key part of the row's id, compiled from the
+option and paid at the door. It pins rulebooks/dnd5e v0.337.3 with resolution
+v0.117.3, which carries rpg-project#1986. A level 2 monk's bonus slot shows
+"Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
+Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
+Dash" and "Cunning Action: Disengage", with no pool spent. A player does not
+have them yet: rpg-api and the web still pin an older session, and take this
+one in the integration sprint.
 Rung 1 cannot be walked — there is no level field on the wire and no level-up
 RPC — so its evidence is the toolkit suite.
 
@@ -617,7 +628,7 @@ See "Paused / on hold" below.
 
 ## Recently landed (last 30 days, highlights)
 
-- **A death save says it rolls no ability (rpg-project#1994).** The death save's `save` event states `ability: none` (`status.NoAbility`) beside `seen: no`. A held status whose When reads `ability` is refused by it rather than left depending on a missing fact. Fixed here: a dying creature holding dodging could not make a death save (`resolution: death save for "death-save-hero": resolution: a held status cannot answer: death-save-hero's dodging cannot answer "save": ability is missing`). A When may name `none` (an author writes `no ability`); only an event built outside the save door states it, since the door states one of the six. Every other save or check event states its ability: the door's saves and checks, and a contest's carrier.
+- **A death save says it rolls no ability (rpg-project#1994).** The death save's `save` event states `ability: none` (`status.NoAbility`) beside `seen: no`. A held status whose When reads `ability` is refused by it rather than left depending on a missing fact. Fixed here: a dying creature holding dodging could not make a death save (`resolution: death save for "death-save-hero": resolution: a held status cannot answer: death-save-hero's dodging cannot answer "save": ability is missing`), and the same was true of raging (`{ability: str}`; `…raging cannot answer "save": ability is missing`). Both now resolve (`TestADyingCreatureHoldingDodgingMakesADeathSave`, `TestADyingCreatureHoldingRagingMakesADeathSave`). In play, dodging ends at its holder's turn start and raging at 0 HP, so the change a player sees is for an authored status that reads a save's ability and outlasts a turn. A When may name `none` (an author writes `no ability`); only an event built outside the save door states it, since the door states one of the six. Every other save or check event states its ability: the door's saves and checks, and a contest's carrier.
 - **Barbarian 2 gives Danger Sense (rpg-project#1989).** The barbarian's level 2 row gives the Reckless Attack feature and the `danger_sense` status: advantage on a Dexterity saving throw when she sees the creature the save came from (the save's `seen` fact, rpg-project#1988). Three departures from 5e: a trap or an authored place is no creature, so its save says `seen: no` and Danger Sense does not apply; deafened is not checked (no deafened status exists); incapacitated is not checked (no such subject or facet, rpg-toolkit#1963). Blinded needs no check: a blinded barbarian's saves say `seen: no`. The refusal when the sight cannot say is under Known rough edges.
 - **A saving throw says whether the saver sees its source (rpg-project#1988).** The `save` event a held status hears carries `seen`, defined as whether the saver sees the creature the save came from: the caster of a spell, the attacker of an on-hit save, whoever gave the status that asks the save (a turn-end save on a status another creature gave her), the holder of an ungiven status that asks someone else (Wrath of the Storm's cleric, asking her attacker), or the maker of a place a spell opened. It is yes when the saver can see that creature and no when she cannot (a blinded saver, a wall between them). It is also no when no creature but the saver is behind the save (a host-raised `NewSave`, a bare `RollSave`, her own ungiven status asking her, a death save) and when a place is (a trap or a place an author put in the room; a place is no creature). The answer comes from the call's sight (`gamectx.Visibility`), the same answer an attack frame reads. See the rough edges below.
 
@@ -972,6 +983,32 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
 
 ### dnd5e rulebook
 
+- **Exhaustion applies levels 1, 3 and 5 only** (`status/rulebook_exhaustion.go`,
+  the 2014 rule). One status carries its level (1–6) in its own pool, with
+  `Again: deepen`: a second giving through the leaf (`Held.Take`) raises the
+  held level by one up to 6, and `RefusesGiving` does not refuse it. A long rest
+  takes one off and ends it at level 1. Level 1 gives disadvantage on ability
+  checks, level 3 disadvantage on attack rolls and saving throws, and level 5
+  "cannot move". Not applied, because nothing in the vocabulary can say them
+  yet: level 2's speed halved (no status answers `Speed`, and a turn seeds base
+  speed; #3175), level 4's hit point maximum halved (`MaxHitPoints` takes only
+  `Bonus` amounts; #3176), level 6's death (no kind kills its holder; #3177),
+  and level 1 on initiative (the engine does not ask initiative as a check;
+  #3189). Each link's share of a deepened count is not kept: ending the first
+  giving's link ends every level, and ending a later one's takes none back
+  (rpg-project#1999). Nor does level 5 keep its holder prone: at speed 0 a
+  creature cannot stand up, but standing up asks no movement question yet, so a
+  level 5 creature can still stand (#3175). The status's Detail names only what
+  it applies.
+- **Release rule: exhaustion deepens at the leaf, but resolution does not yet.**
+  A rulebook tag carrying `Again: deepen` on exhaustion exists before
+  resolution's doors handle the word. At today's resolution, a second
+  exhaustion through `GiveStatus` under a new application id fails with
+  `ErrAskHearDisagree` ("exhaustion ended and nothing says why"), and under the
+  same id it answers `AlreadyHeld`. Resolution, session and the server pin a
+  rulebook tag with deepening exhaustion only together with rpg-project#1999.
+  The rule names a second giving that fails and writes nothing; nothing in the
+  game gives exhaustion yet.
 - **A save from a trap or an authored place says `seen: no`.** A trap or a place an author put in the room names itself as its save's source, and a place is no creature, so a status reading "an effect you can see" off such a save does not apply. Danger Sense does not cover traps yet (rpg-project#1988 G1).
 - **A save whose sight cannot be answered leaves `seen` out.** That happens when there is a real other creature but the sight cannot say: a source off the map, or a call with no world. An attack frame does the same. A held status whose When reads `seen` then answers Depends, and the courier refuses the whole firing (`ErrStatusCannotAnswer`, law 9) instead of passing the save over. A save from another creature asked with no visibility installed is refused as `ErrBadWorld`, as the attack frame and the reactor's sight refuse it; every entry installs one.
 

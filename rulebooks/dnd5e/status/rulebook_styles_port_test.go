@@ -358,7 +358,7 @@ func (s *StylesPortSuite) TestProtectionOffersTheReactionForDisadvantage() {
 	dos, held, gone := held.Hear(stylesOtherAttacked(nil))
 	s.Equal([]status.Do{stylesProtectionOffer}, dos, "asked, at the cost of the turn's reaction")
 	s.Empty(gone)
-	turn, rest := status.SplitCost(status.Of[status.Offer](dos)[0].Costs)
+	turn, _, rest := status.SplitCost(status.Of[status.Offer](dos)[0].Costs)
 	s.Equal(map[string]int{status.CostReaction: 1}, turn, "the door prices the reaction through the sheet")
 	s.Empty(rest, "nothing held pays")
 

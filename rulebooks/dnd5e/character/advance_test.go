@@ -795,27 +795,78 @@ func (s *AdvanceTestSuite) TestALoadedSheetWithNoBusCanStillAdvance() {
 
 // --- Design R4.5: a level that grants nothing is still a level ---
 
-func (s *AdvanceTestSuite) TestARogueSecondLevelHasNoRowAndIsStillALevel() {
-	s.Empty(classes.GetGrantsGainedAtLevel(classes.Rogue, 2), "the rogue has no level-2 grant row")
-	s.Empty(choices.GetClassChoiceIDsGainedAtLevel(classes.Rogue, 2), "and its level 2 asks for nothing")
+// atTwoWithAnEmptyThird finds, at run time, a class this suite can stand at
+// level 2 whose level 3 has no grant row and asks for nothing, and returns
+// that class at level 2. The property is the engine's, not a class's, so the
+// test does not name one: monk 3 is empty today, and when its row arrives the
+// search moves on. When no candidate is left it fails loudly, naming the fix.
+func (s *AdvanceTestSuite) atTwoWithAnEmptyThird() (classes.Class, *Character) {
+	candidates := []struct {
+		class classes.Class
+		atTwo func() *Character
+	}{
+		{classes.Monk, func() *Character { char, _ := s.monkAtTwo(); return char }},
+		{classes.Barbarian, s.barbarianAtTwo},
+		{classes.Fighter, s.fighterAtTwo},
+		{classes.Rogue, func() *Character {
+			char, err := newRogueDraft(s.T()).ToCharacter(s.ctx, "advancing-rogue", s.bus)
+			s.Require().NoError(err)
+			char.experience = ExperienceThresholdForLevel(2)
+			_, err = char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
+			s.Require().NoError(err)
+			return char
+		}},
+	}
+	for _, c := range candidates {
+		if len(classes.GetGrantsGainedAtLevel(c.class, 3)) == 0 &&
+			len(choices.GetClassChoiceIDsGainedAtLevel(c.class, 3)) == 0 {
+			return c.class, c.atTwo()
+		}
+	}
+	s.Require().Fail("no class this suite can stand at level 2 has an empty level 3",
+		"the R4.5 test needs a level that grants nothing: give it a test-only class row table")
+	return "", nil
+}
 
-	char, err := newRogueDraft(s.T()).ToCharacter(s.ctx, "advancing-rogue", s.bus)
-	s.Require().NoError(err)
-	char.experience = ExperienceThresholdForLevel(2)
+func (s *AdvanceTestSuite) TestALevelThatGrantsNothingIsStillALevel() {
+	class, char := s.atTwoWithAnEmptyThird()
+	char.experience = ExperienceThresholdForLevel(3)
 	featuresBefore := len(char.GetFeatures())
 	statusesBefore := len(char.statuses)
 
 	out, err := char.Advance(s.ctx, &AdvanceInput{
-		ClassID:        classes.Rogue,
+		ClassID:        class,
 		HitPointMethod: HitPointMethodAverage,
 	})
 
 	s.Require().NoError(err)
-	s.Equal(2, char.GetLevel(), "a level with nothing to grant is still a level")
+	s.Equal(3, char.GetLevel(), "a level with nothing to grant is still a level")
 	s.Empty(out.Gained.Features)
 	s.Empty(out.Gained.Statuses)
 	s.Len(char.GetFeatures(), featuresBefore)
 	s.Len(char.statuses, statusesBefore)
+}
+
+func (s *AdvanceTestSuite) TestAdvance_Rogue2GrantsCunningAction() {
+	char, err := newRogueDraft(s.T()).ToCharacter(s.ctx, "advancing-rogue", s.bus)
+	s.Require().NoError(err)
+	char.experience = ExperienceThresholdForLevel(2)
+
+	out, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
+
+	s.Require().NoError(err)
+	s.Equal(2, char.GetLevel())
+	s.Equal([]core.Ref{*refs.Features.CunningAction()}, out.Gained.Features)
+	s.NotNil(char.GetFeature(refs.Features.CunningAction().ID), "she holds cunning_action")
+	_, err = char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+	var keys []string
+	for _, row := range char.AvailableAbilities() {
+		if row.Ref != nil && *row.Ref == *refs.Features.CunningAction() {
+			keys = append(keys, row.Option)
+		}
+	}
+	s.Equal([]string{"dash", "disengage"}, keys, "and her sheet has the two rows")
 }
 
 // --- The monk's and the barbarian's level-2 rows ---

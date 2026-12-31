@@ -272,7 +272,9 @@ and whoever holds statuses gives it. Rage is used from its description:
 (`features.DescribesOptions`): Step of the Wind's two options are each a
 bonus action and 1 ki. `dash` has no profile and banks its owner's speed in
 movement (`SpendProfile.Grants`, a description that is only its price), and
-`disengage` gives `disengaging`. The sheet lists a row per
+`disengage` gives `disengaging`. The rogue's Cunning Action describes the
+same pair for a bonus action alone (no pool); one builder in `features`
+makes both features' options. The sheet lists a row per
 option (`AvailableAbility.Option`) and compiles the one named
 (`Character.AbilityOptionDefinition`); `Character.AbilityDefinition` answers
 false for such a feature.

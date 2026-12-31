@@ -350,7 +350,8 @@ func validateReport(r resourceReport) error {
 
 // poolsTheRulebookGives is every pool key the rulebook gives this character:
 // for each class in its level record, the keys buildClassResources builds for
-// that class at the character's level in it and the character's level. It is
+// that class and the sheet's subclass at the character's level in it and the
+// character's level. It is
 // asked of the place that builds the sheet's pools, so a class whose pools
 // come from its rows and its spell table needs nothing here. A pool whose
 // size answers zero is not built, so it is not given.

@@ -317,7 +317,7 @@ rpg-project#1932.
 | R23: Warding Flare and Wrath of the Storm are rulebook statuses | built | A game's statuses | the session driving the wave | 2026-12-24 |
 | R24: the event bus stays for listeners that are not statuses | built | Replacement | the session driving the wave | 2026-12-24 |
 | R25: `turns_halve_when_given` is held back | built (held back) | What an author writes | the session driving the wave | 2026-12-24 |
-| R26: Warding Flare's and Wrath's uses live in the status's own pool, sized by the giving, resized at a long rest | built | A status | the session driving the wave | 2026-12-24 |
+| R26: Warding Flare's and Wrath's uses live in the status's own pool, sized by the giving, resized at a long rest | superseded by [rpg-project#1964](https://github.com/KirkDiggler/rpg-project/issues/1964): the uses are a sheet pool the Light or Tempest domain's row brings, sized by the Wisdom modifier (at least 1) and filled by a long rest; the status holds no count and its offer's cost names the pool on the payer (`pool`) | A status | the session driving the wave | 2026-12-24 |
 | R27: root readers with no outside caller go first, the rest after | done | Replacement | the session driving the wave | 2026-12-24 |
 | R28: a sheet read out of play goes through `status.RulebookSheet`; an authored status there fails closed | built | A game's statuses | the session driving the wave | 2026-12-24 |
 | R29: until the flip, a call takes the statuses path only when given a game | ended by R93 | The layers | the session driving the wave | 2026-12-24 |

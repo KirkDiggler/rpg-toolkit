@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -65,7 +66,7 @@ type GameInput struct {
 // NewGame joins the rulebook's statuses and a world's list by id. It fails
 // on a nil input, on a rulebook status with no Name or a Name two of them
 // share, on a rulebook status whose Name [CheckID] refuses, on one called
-// [TurnCost], on a rulebook status [Encode] refuses, and on what
+// [TurnCost] or [PoolCost], on a rulebook status [Encode] refuses, and on what
 // [Game.WithWorld] refuses of the world's list. A world entry whose id is
 // the rulebook's is left out, not refused ([Game.WithWorld]). It does not
 // check the statuses: see [Game.Check].
@@ -90,6 +91,8 @@ func newGame(in *GameInput, shared map[string]*template) (*Game, error) {
 			return nil, fmt.Errorf("status: rulebook status %d has no name", i)
 		case st.Name == TurnCost:
 			return nil, fmt.Errorf("status: %q is the turn's economy, not a status", TurnCost)
+		case st.Name == PoolCost:
+			return nil, fmt.Errorf("status: %q is the payer's pools, not a status", PoolCost)
 		case g.written[st.Name] != nil:
 			return nil, fmt.Errorf("status: two rulebook statuses are called %q", st.Name)
 		}
@@ -454,7 +457,8 @@ type written struct {
 // with no "label" or no "says", the words a player is shown; and an
 // "offer" whose cost names a status or a resource that is not there (a
 // cost on [TurnCost] needs no status, and may name only its four
-// resources); and an
+// resources; a cost on [PoolCost] needs no status and names any pool key,
+// and is refused when an amount is not a whole number above zero); and an
 // "offer" that costs one of its own ends_when_empty resources, since paying
 // the last of it ends the status before it hears the yes (Held.Pay ends it).
 func (g *Game) Check() []error {
@@ -595,6 +599,15 @@ func (g *Game) check(ids []string) []error {
 					}
 					costs, _ := do["costs"].(map[string]any)
 					for _, from := range slices.Sorted(maps.Keys(costs)) {
+						if from == PoolCost {
+							amounts, _ := costs[from].(map[string]any)
+							for _, key := range slices.Sorted(maps.Keys(amounts)) {
+								if n, whole := wholeNumber(amounts[key]); !whole || n <= 0 {
+									bad("effect %d offers %q for %v of the payer's pool %q; a pool cost is a whole number above zero", i, do["for"], amounts[key], key)
+								}
+							}
+							continue
+						}
 						if from == TurnCost {
 							amounts, _ := costs[from].(map[string]any)
 							for _, resource := range slices.Sorted(maps.Keys(amounts)) {
@@ -626,6 +639,16 @@ func (g *Game) check(ids []string) []error {
 		}
 	}
 	return problems
+}
+
+// wholeNumber is v, a number as a status's text reads back (a float64),
+// when it is whole; whole is false for anything else.
+func wholeNumber(v any) (n int, whole bool) {
+	f, ok := v.(float64)
+	if !ok || f != math.Trunc(f) {
+		return 0, false
+	}
+	return int(f), true
 }
 
 // checkShape is what Decode refuses in text, with each hole standing in:
@@ -877,7 +900,7 @@ func (g *Game) Unknown(saved []Data) []string {
 // making. Authored content never comes this way: there are no site
 // statuses (rpg-project#1932), and what an author writes is the world's
 // list ([Game.WithWorld]). Nothing joined here is saved with a game. It
-// refuses an empty id or text, [TurnCost], an id [CheckID] refuses and an
+// refuses an empty id or text, [TurnCost], [PoolCost], an id [CheckID] refuses and an
 // id g already has. g's world list, if any, comes too, compiled afresh
 // from the list as it was handed in: an entry that clashed with the
 // rulebook still clashes ([InertClash]), and one whose id a shape here
@@ -896,6 +919,8 @@ func (g *Game) withShapes(shapes map[string]json.RawMessage) (*Game, error) {
 			return nil, errors.New("status: a status has no id")
 		case id == TurnCost:
 			return nil, fmt.Errorf("status: %q is the turn's economy, not a status", TurnCost)
+		case id == PoolCost:
+			return nil, fmt.Errorf("status: %q is the payer's pools, not a status", PoolCost)
 		case len(shapes[id]) == 0:
 			return nil, fmt.Errorf("status: status %q is empty", id)
 		case out.written[id] != nil:

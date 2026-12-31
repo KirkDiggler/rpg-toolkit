@@ -81,8 +81,9 @@ func (g *Game) LoadHeld(saved []Data) (Held, error) {
 }
 
 // heldOnce refuses held when it holds two of a status whose second giving
-// play never keeps: Again Ignore (refused: raging, a guidance die) or
-// Again Replace (a refresh, which ends the old one, so never leaves two).
+// play never keeps: Again Ignore (refused: raging, a guidance die), Again
+// Replace (a refresh, which ends the old one, so never leaves two) or
+// Again Deepen (exhaustion: a second giving deepens the one held).
 // Such a sheet is inconsistent data, and reading it would answer for a
 // creature play cannot make, so the read fails closed, naming the status.
 // Stack and Overlap statuses are held as many times as given (the
@@ -91,7 +92,7 @@ func (g *Game) LoadHeld(saved []Data) (Held, error) {
 func heldOnce(held Held) error {
 	seen := map[string]bool{}
 	for _, st := range held {
-		if _, inert := InertOf(st); inert || (st.Again != effects.Ignore && st.Again != effects.Replace) {
+		if _, inert := InertOf(st); inert || (st.Again != effects.Ignore && st.Again != effects.Replace && st.Again != effects.Deepen) {
 			continue
 		}
 		if seen[st.Name] {

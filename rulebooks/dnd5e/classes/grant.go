@@ -34,10 +34,11 @@ import (
 // the character sheet builds the engine's pool from the row, its size
 // resolved from the named numbers ([Numbers]). Every class pool
 // the sheet holds but spell slots (sized from the class's spell progression
-// table) comes from a row: the sheet asks [GetPoolsForLevel], which
-// reads the class's own rows and the pools every class brings at level 1
-// (hit dice); a later row that says a key again is the pool. A subclass
-// row's Pools is not read.
+// table) comes from a row: the sheet asks [GetPoolsForClassAndSubclass],
+// which reads the class's own rows, its subclass's rows and the pools every
+// class brings at level 1 (hit dice); a later row that says a key again is
+// the pool. A subclass row brings pools as a class row does (the Light
+// domain's warding_flare).
 //
 // For intrinsic class properties (the hit die's size, saving throws), see
 // classes.Data; the hit dice pool is a row's pool (see [GetPoolsForLevel]).
@@ -71,8 +72,9 @@ type Grant struct {
 	// the later row is the pool; a size that answers zero means the
 	// character holds no such pool. The sheet sizes a row's pool from its
 	// size each time the sheet is built, levelled or loaded, never from a
-	// saved maximum, and fills it by its lines, never by anything saved. Read from class rows only; a subclass row's Pools is not
-	// read.
+	// saved maximum, and fills it by its lines, never by anything saved.
+	// Read from class rows and from the rows of the character's subclass
+	// ([GetPoolsForClassAndSubclass]).
 	Pools []PoolRef
 
 	// Languages
@@ -542,6 +544,13 @@ func getRogueGrants() []Grant {
 			},
 			// Note: Expertise is a CHOICE, not a grant - handled separately
 		},
+		{
+			Level: 2,
+			// Cunning Action: Dash or Disengage as a bonus action, no pool.
+			// Hide, its third option, waits on the described check
+			// (rpg-project#2001).
+			Features: []FeatureRef{{Ref: refs.Features.CunningAction().String()}},
+		},
 	}
 }
 
@@ -562,21 +571,54 @@ var (
 	onLongRest  = string(status.LongRest)
 )
 
-// GetPoolsForLevel returns the pools a character of this class level holds,
-// one per key: the pools every class brings at level 1 ([everyClassPools]),
-// then the pools of the class's rows up to and including classLevel, in level
-// order. A later row that says a key again replaces the earlier saying, so
-// the later level's row is the pool. A returned pool's size may answer zero
-// ([PoolRef.Size]), which means the character holds no such pool. Each
-// returned pool's Refills is its own copy: writing to it reaches no row.
+// GetPoolsForLevel returns the pools a character of this class level holds
+// from its class alone, one per key: the pools every class brings at level 1
+// ([everyClassPools]), then the pools of the class's rows up to and
+// including classLevel, in level order. A later row that says a key again
+// replaces the earlier saying, so the later level's row is the pool. A
+// returned pool's size may answer zero ([PoolRef.Size]), which means the
+// character holds no such pool. Each returned pool's Refills is its own
+// copy: writing to it reaches no row.
+//
+// It is the class's half of [GetPoolsForClassAndSubclass], which the sheet
+// asks: a subclass's pools are not here.
 //
 // Returns nil below level 1 and for a class this package does not know.
 func GetPoolsForLevel(classID Class, classLevel int) []PoolRef {
-	if classLevel < 1 || GetData(classID) == nil {
+	return GetPoolsForClassAndSubclass(classID, "", classLevel)
+}
+
+// GetPoolsForClassAndSubclass returns the pools a character of this class
+// level and subclass holds, one per key: the pools every class brings at
+// level 1 ([everyClassPools]), then the pools of the class's rows and of
+// the subclass's rows ([GetSubclassGrants]) up to and including classLevel,
+// in level order, a class row before a subclass row of the same level. A
+// later row that says a key again replaces the earlier saying, so the later
+// row is the pool. A returned pool's size may answer zero ([PoolRef.Size]),
+// which means the character holds no such pool. Each returned pool's
+// Refills is its own copy: writing to it reaches no row.
+//
+// The subclass brings its pools only to its own class ([Data.Subclasses]):
+// an empty subclass, or one that is not the class's, adds nothing, so the
+// answer is the class's own pools ([GetPoolsForLevel]). The Light and
+// Tempest domains' level 1 rows bring the cleric's warding_flare and
+// wrath_of_the_storm.
+//
+// Returns nil below level 1 and for a class this package does not know.
+func GetPoolsForClassAndSubclass(classID Class, subclass Subclass, classLevel int) []PoolRef {
+	data := GetData(classID)
+	if classLevel < 1 || data == nil {
 		return nil
 	}
 
 	rows := GetGrantsForLevel(classID, classLevel)
+	if subclass != "" && slices.Contains(data.Subclasses, subclass) {
+		for _, row := range GetSubclassGrants(subclass) {
+			if row.Level <= classLevel {
+				rows = append(rows, row)
+			}
+		}
+	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Level < rows[j].Level })
 
 	held := make([]PoolRef, 0, len(everyClassPools))
