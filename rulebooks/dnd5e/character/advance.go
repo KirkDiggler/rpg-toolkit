@@ -675,7 +675,7 @@ func checkRequirementsApplicable(
 		asks = "skills"
 	case required.Expertise != nil:
 		asks = "expertise"
-	case len(required.Equipment) > 0 || len(required.EquipmentCategories) > 0:
+	case len(required.Equipment) > 0:
 		asks = "equipment"
 	case len(required.Languages) > 0:
 		asks = "languages"

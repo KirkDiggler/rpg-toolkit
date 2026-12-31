@@ -32,11 +32,26 @@ func SubmissionsFrom(data []ChoiceData) *Submissions {
 	return submissions
 }
 
+// AnswersFrom is every recorded answer as a submission, an answer that
+// selects nothing included (with no values): what [Unasked] reads to tell
+// whether anything asks for an answer before anyone asks whether it chose
+// anything (rpg-project#2046). The validator reads [SubmissionsFrom].
+func AnswersFrom(data []ChoiceData) *Submissions {
+	answers := NewSubmissions()
+	for _, choice := range data {
+		if values, answer := answerValues(choice); answer {
+			answers.Add(newSubmission(choice, values))
+		}
+	}
+	return answers
+}
+
 // answerValues is what a recorded choice selected, as the flat ids a
 // [Submission] carries, and whether its category is one a requirement asks
 // (an answer) at all: a name, an ability-score method or a race is a
 // choice no requirement asks, and is not an answer. The one reading of
-// [ChoiceData]'s sum type, for [SubmissionsFrom] and [NothingChosen].
+// [ChoiceData]'s sum type, for [SubmissionsFrom], [AnswersFrom] and
+// [NothingChosen].
 func answerValues(choice ChoiceData) ([]shared.SelectionID, bool) {
 	switch choice.Category {
 	case shared.ChoiceSkills:
