@@ -829,7 +829,9 @@ func heldShortfall(refusal error) Shortfall {
 // shortfallForPay determines the structured reason a compiled price could
 // not be paid, read off the SAME ledger state combat.Pay's own check
 // consults — SlotsLeft/CapacityLeft, never by parsing the text Pay's error
-// carries (rpg-toolkit#1010).
+// carries (rpg-toolkit#1010) — and counted as that check counts: a
+// capacity the price itself banks ([combat.SpendProfile.Grants]) counts
+// beside what is left of it.
 //
 // Checks follow the profile's generic currency groups. A slot is reported only
 // when that slot is actually short; a definition with its action intact and
@@ -857,9 +859,13 @@ func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, g
 		}
 	}
 
+	// A price may spend what the same price banks (rpg-project#2060): the
+	// Attack action's first swing spends an attack its own action banks, so
+	// what it banks of a key counts beside what is left, as the gate counts
+	// it ([combat.Shortfall]).
 	for _, key := range slices.Sorted(maps.Keys(profile.Capacity)) {
 		amount := profile.Capacity[key]
-		if left := sheet.CapacityLeft(key); left < amount {
+		if left := sheet.CapacityLeft(key) + profile.Grants[key]; left < amount {
 			if combat.IsActionBankedCapacity(key) {
 				if refusal := wordActShortfall(sheet, game); refusal != nil {
 					return payShortfall{Shortfall: heldShortfall(refusal), refusal: refusal}

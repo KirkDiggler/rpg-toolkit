@@ -167,17 +167,17 @@ on the stored sheet, as a member of a fight that ended keeps none
 (rpg-project#2074). A player who leaves the run mid-fight (Exit, End, or an ending
 closing the run) keeps none either: those doors clear her through the same
 `exitCombatIfPlayer`. A turn banks the speed its statuses give (a monk 40 unarmored); a
-Dash banks the sheet's own speed, which is a known lie at these pins (a monk's
-Dash banks 30, not 40): the rulebook measures a Dash in its payer's speed from
-rpg-toolkit#3275, taken at the next pin pair. A step is told only to its witnesses, and
+Dash banks its payer's speed (a monk's 40, rpg-toolkit#3275). A step is told only to its witnesses, and
 a walk a witness lost and found again is two pieces, never a line through
 cells she did not see. A giving the rules refuse (a receiver that cannot
 hold the status) answers `ErrGivingRefused` at every door, with nothing written
 except at Launch, which has saved the rested sheets and seats before its fight
-begins and reports them with `ErrSaveFailed`. Known stall: a giving refused
-inside a driven monster turn, or by a holder's own `turn_end`, refuses
-`EndTurn` every time, so that turn cannot pass (rpg-project#2072, a design
-question). A level whose subclass is not available yet (a wizard's
+begins and reports them with `ErrSaveFailed`. A strike's, a hit's or a failed
+save's rider its receiver cannot hold is not given: the blow lands and the
+receiver is shown the refusal once, so a driven monster's turn passes. Known
+stall: any other giving refused inside a driven monster turn, or by a holder's
+own `turn_end`, refuses `EndTurn` every time, so that turn cannot pass
+(rpg-project#2072, a design question). A level whose subclass is not available yet (a wizard's
 Arcane Tradition) is taken without it, and NextLevel says so
 (`NextLevelOutput.NotAvailable`). The flurry strike is a row of the
 capacity table, offered by the same loop when strikes are banked; Flurry of

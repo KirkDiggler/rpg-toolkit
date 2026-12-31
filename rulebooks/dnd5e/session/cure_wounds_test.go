@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
@@ -28,6 +30,24 @@ func healingCleric() *character.Data {
 	sheet.KnownSpells = []string{refs.Spells.CureWounds().String()}
 	sheet.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{
 		resources.SpellSlotLevel1: {Current: 2, Maximum: 2},
+	}
+	return sheet
+}
+
+// lifeCleric makes sheet a Life Domain cleric the way creation does: the
+// subclass, and what the domain's rows give at the sheet's level read from
+// the creation path itself ([character.StatusesAtLevel]: Disciple of Life,
+// a mark a cast reads by its id), so the fixture cannot drift from the rows.
+func lifeCleric(t require.TestingT, sheet *character.Data) *character.Data {
+	sheet.SubclassID = classes.LifeDomain
+	born, err := character.StatusesAtLevel(&character.StatusesAtLevelInput{
+		Class: sheet.ClassID, Level: sheet.Level, Subclass: classes.LifeDomain, Scores: sheet.AbilityScores,
+	})
+	require.NoError(t, err)
+	for _, held := range born.Statuses {
+		if _, ok := status.Find(sheet.Statuses, held.ID); !ok {
+			sheet.Statuses = append(sheet.Statuses, held)
+		}
 	}
 	return sheet
 }
@@ -57,8 +77,7 @@ func (s *CastSuite) healOf(beat witnessed) healingResult {
 }
 
 func (s *CastSuite) TestCureWoundsLifeBonusClampingAndStoryReload() {
-	sheet := healingCleric()
-	sheet.SubclassID = classes.LifeDomain
+	sheet := lifeCleric(s.T(), healingCleric())
 	patient := armedFighter("patient")
 	patient.MaxHitPoints = 20
 	s.sceneWithAllies(sheet, []*character.Data{patient}, 4, 5)

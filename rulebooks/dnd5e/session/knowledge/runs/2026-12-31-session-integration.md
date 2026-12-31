@@ -161,6 +161,13 @@ Survived, and named:
 - **A leaver marked changed by a giving alone.** frenzied's own ending already marks her changed.
 
 - **Sight is read once per verb** (review 6577142482, rpg-project#2076): `sheetSeam.Sight` reloaded every member's sheet on every step a witness may see (rpg-toolkit#3267). It now keeps each range in the verb's `sheetFactsMemo`, forgotten by the same writes (write.go: a character save, a dirty monster sheet). Failing first: `TestASightRangeIsReadOncePerVerbAndAWrittenSheetIsReadAgain` read alice twice; the mutant that keeps a range past a write misses a blindness given mid-verb. `BenchmarkCastleSheets` (30x x3) against `46f61ee3a`: OneStep monster loads 59.63 -> 56.80, character reads 34.07 -> 33.73; OneWorldRound 281.9 -> 171.4 and 170.9 -> 157.9.
+- **The fourth pair: rulebook v0.339.32 + resolution v0.117.26 + encounter v0.349.9**, one commit, exactly as resolution v0.117.26 pins them. Exactly the four expected reds, each fixed at its cause:
+  - Step of the Wind banks 80: a Dash banks its payer's 40 (rpg-toolkit#3275); the lie is closed and the monk is told "40 feet of movement".
+  - Cure Wounds (Life) 11 -> 8 and Healing Word 10 -> 7: casting reads the `disciple_of_life` mark (rpg-toolkit#3274). The fixtures are made Life clerics through the creation path (`lifeCleric`, `character.StatusesAtLevel`), and `spare_the_dying_cleric.json` now holds what creation gives her, checked against the same path on every load.
+  - `combat.SpendProfile.GrantsInSpeeds` is selector identity (what a price banks), classified mechanical; `SpendProfile` rides the projection whole.
+  - `shortfallForPay` counted a capacity without the price's own grant, where the gate counts it (rpg-toolkit#3285, rpg-project#2060): a first swing short of a charge was reported short of the attack its grant pays. Failing first: `TestAShortfallCountsWhatThePriceItselfBanks`; the doc says the count.
+  - A driven monster's rider its target cannot hold: `TestADrivenStrikesRiderItsTargetCannotHoldIsToldAndTheTurnPasses` (a test-only wolf bite giving Unarmored Movement to a fighter, no save). The turn passes, the bite lands, nothing is given, and she is shown "Unarmored Movement: cannot be held: …" once; the control (the plain bite) passes with nothing told. Mutant (tellRefused silent) killed. What the player reads for a copy with no title is its status's name, as `RulebookStatusNames` names an untitled rulebook status; an empty name is still refused.
+  - Race training reaching sheets (Dwarves, Elves): no fixture number moved. The selector hash of a first swing changed; no test pins one.
 
 ## Mistaken
 
