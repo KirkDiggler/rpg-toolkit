@@ -5,12 +5,15 @@ package character
 
 import (
 	"context"
+	"encoding/json"
+	"slices"
 	"sort"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
@@ -67,6 +70,11 @@ func (s *MartialArtsDieSuite) holding(char *Character, weapon weapons.WeaponID, 
 // rolled is the dice char's main-hand attack rolls on its primary damage,
 // its numbers' monk level read as monkLevel.
 func (s *MartialArtsDieSuite) rolled(char *Character, monkLevel int) string {
+	return s.rolledIn(status.RulebookGame(), char, monkLevel)
+}
+
+// rolledIn is rolled with char's statuses and also given read in game.
+func (s *MartialArtsDieSuite) rolledIn(game *status.Game, char *Character, monkLevel int, given ...status.Data) string {
 	definition, err := AssembleAttack(char, &AssembleAttackInput{Slot: SlotMainHand})
 	s.Require().NoError(err)
 	own := ""
@@ -82,7 +90,7 @@ func (s *MartialArtsDieSuite) rolled(char *Character, monkLevel int) string {
 	}
 	numbers := char.Numbers()
 	numbers["monk_level"] = monkLevel
-	held, err := status.RulebookGame().LoadHeld(char.Statuses())
+	held, err := game.LoadHeld(append(slices.Clone(char.Statuses()), given...))
 	s.Require().NoError(err)
 	uses, err := status.ReadWield(held, facts, numbers)
 	s.Require().NoError(err)
@@ -159,4 +167,74 @@ func (s *MartialArtsDieSuite) TestAWeaponThatIsNotAMonkWeaponKeepsItsOwn() {
 		s.Require().False(weapons.IsMonkWeapon(id))
 		s.Equal(ownDice(id, false), s.rolled(s.holding(monk, id, true), 17), "%s", id)
 	}
+}
+
+// worldGame is the rulebook's statuses and two a world might give: one
+// that sets only a weapon's die (heavy_hand, 1d10, as the resolution
+// suite's), and a Shillelagh whose ability agrees with Martial Arts
+// (dex_shillelagh: a club rolls 1d8 with Dexterity, magical).
+func (s *MartialArtsDieSuite) worldGame() *status.Game {
+	shapes := map[string]status.Status{
+		"heavy_hand": {Title: "Heavy hand", Again: effects.Ignore,
+			Effects: []status.Effect{{Name: "die", On: []effects.Subject{status.Wield},
+				Do: []status.Do{status.Use{Dice: "1d10"}}}}},
+		"dex_shillelagh": {Title: "Shillelagh", Again: effects.Ignore,
+			Effects: []status.Effect{{Name: "club", On: []effects.Subject{status.Wield},
+				When: []effects.When{{status.FacetItem: {effects.Value(weapons.Club)}}},
+				Do:   []status.Do{status.Use{Ability: []effects.Value{status.Dex}, Dice: "1d8", Magical: true}}}}},
+	}
+	site := map[string]json.RawMessage{}
+	for id, st := range shapes {
+		text, err := status.Encode(st)
+		s.Require().NoError(err, id)
+		site[id] = text
+	}
+	game, err := status.RulebookGame().WithShapes(site)
+	s.Require().NoError(err)
+	s.Require().Empty(game.Check())
+	return game
+}
+
+// Door: the attack assembly (review of rpg-project#2036, finding 1). A
+// status that sets a weapon's die sets its normal damage, and the Martial
+// Arts die is held to that: a monk's club under heavy_hand rolls 1d10 at
+// every level, as it did before the die reached monk weapons, never a
+// conflict.
+func (s *MartialArtsDieSuite) TestADieSetByAnotherStatusIsTheNormalDamage() {
+	game := s.worldGame()
+	monk := s.monkAt(1)
+	club := s.holding(monk, weapons.Club, true)
+	for _, level := range []int{1, 2, 3, 5, 11, 17} {
+		s.Equal("1d10", s.rolledIn(game, club, level, status.Data{ID: "heavy_hand"}), "level %d", level)
+	}
+}
+
+// Door: the attack assembly (review of rpg-project#2036, finding 1). A
+// monk's Shillelagh club whose ability agrees with Martial Arts rolls
+// Shillelagh's 1d8 until the Martial Arts die is higher: 1d8 at levels 1
+// to 11 (a tie keeps the 1d8) and 1d10 at 17.
+func (s *MartialArtsDieSuite) TestAShillelaghClubTakesTheHigherDie() {
+	game := s.worldGame()
+	monk := s.monkAt(1)
+	club := s.holding(monk, weapons.Club, true)
+	for level, want := range map[int]string{1: "1d8", 2: "1d8", 3: "1d8", 5: "1d8", 11: "1d8", 17: "1d10"} {
+		s.Equal(want, s.rolledIn(game, club, level, status.Data{ID: "dex_shillelagh"}), "level %d", level)
+	}
+}
+
+// Door: status.ReadWield (review of rpg-project#2036, finding 2). A
+// creature with no monk level holding Martial Arts (a world's gift to a
+// fighter) cannot read the die on a dagger: the refusal is ErrNoNumber, so
+// the projection can refuse that one attack and keep the sheet.
+func (s *MartialArtsDieSuite) TestMartialArtsWithoutAMonkLevelIsErrNoNumber() {
+	fighter, err := levelOneDraftOf(s.T(), classes.Fighter).ToCharacter(s.ctx, "fighter-1", events.NewEventBus())
+	s.Require().NoError(err)
+	armed := s.holding(fighter, weapons.Dagger, false)
+	held, err := status.RulebookGame().LoadHeld(append(slices.Clone(armed.Statuses()), status.Data{ID: "martial_arts"}))
+	s.Require().NoError(err)
+	wielded := armed.Wielded()
+	s.Require().NotEmpty(wielded)
+	_, err = status.ReadWield(held, wielded[0], armed.Numbers())
+	s.Require().ErrorIs(err, status.ErrNoNumber)
+	s.Contains(err.Error(), `no number called "monk_level"`)
 }

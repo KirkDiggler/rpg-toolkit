@@ -467,13 +467,15 @@ type Base struct {
 // (martial arts' dex, shillelagh's spellcasting ability). Dice, or the dice
 // DiceBy picks at the holder's number (the monk level), replaces the
 // weapon's own damage dice on its primary damage, the pool its ability
-// modifier is added to (martial arts' unarmed die, shillelagh's 1d8): it is
-// a replacement, as the old code's override was, not an "at least".
-// DiceAtLeast, or the dice DiceAtLeastBy picks, is the "at least": the
-// weapon rolls it or its own, whichever is higher (martial arts' die on an
-// unarmed strike or a monk weapon). Which dice a weapon rolls is decided
-// in one place, [Use.DamageDice]. Magical makes that damage magical. When
-// several Uses apply, [UseOf] folds them.
+// modifier is added to (shillelagh's 1d8): it is a replacement, the
+// weapon's normal damage from then on. DiceAtLeast, or the dice
+// DiceAtLeastBy picks, is the "at least": the weapon rolls it or its
+// normal damage (its own, or the replacement), whichever is higher
+// (martial arts' die on an unarmed strike or a monk weapon). The two are
+// stages of one attack, not rivals: a monk's Shillelagh club is held to
+// the Martial Arts die. Which dice a weapon rolls is decided in one place,
+// [Use.DamageDice]. Magical makes that damage magical. When several Uses
+// apply, [UseOf] folds them.
 type Use struct {
 	Ability []effects.Value `json:"ability,omitempty"`
 	Dice    string          `json:"dice,omitempty"`
@@ -491,35 +493,46 @@ type Use struct {
 }
 
 // DamageDice is the dice a weapon whose own primary damage is own rolls
-// under this Use (rpg-project#2036): Dice when set (a replacement, smaller
-// or not); else the higher of DiceAtLeast and own, by average, keeping own
-// on a tie; else own. It is the one place this is decided: the attack
-// assembly that swings and the sheet that shows the attack both ask it.
-// The higher die is the DEFAULT, not the whole rule: Martial Arts says the
-// monk "can" roll its die in place of the weapon's, so the choice is the
-// player's (rpg-project#2041's wield preference is where it would be said);
-// with no choice made, the higher is taken.
+// under this Use (rpg-project#2036), in two stages: Dice, when set,
+// replaces own as the weapon's normal damage (smaller or not); then
+// DiceAtLeast, when set, is rolled instead if it is higher than that
+// normal damage by average, the normal damage kept on a tie. A level-17
+// monk's Shillelagh club is Shillelagh's 1d8 held to Martial Arts' 1d10,
+// and rolls 1d10. It is the one place this is decided: the attack assembly
+// that swings and the sheet that shows the attack both ask it. The higher
+// die is the DEFAULT, not the whole rule: Martial Arts says the monk "can"
+// roll its die in place of the weapon's, so the choice is the player's
+// (rpg-project#2041's wield preference is where it would be said); with
+// no choice made, the higher is taken.
 //
-// Errors: own or DiceAtLeast is not dice this reads ("NdM").
+// Errors: the normal damage or DiceAtLeast is not dice this reads ("NdM").
 func (u Use) DamageDice(own string) (string, error) {
 	if u.Dice != "" {
-		return u.Dice, nil
+		own = u.Dice
 	}
 	if u.DiceAtLeast == "" {
 		return own, nil
 	}
-	floor, err := diceTwiceAverage(u.DiceAtLeast)
+	return higherDice(own, u.DiceAtLeast)
+}
+
+// higherDice is the higher of kept and other by average, kept on a tie
+// (2d4 against 1d9 keeps 2d4).
+//
+// Errors: kept or other is not "NdM".
+func higherDice(kept, other string) (string, error) {
+	theirs, err := diceTwiceAverage(other)
 	if err != nil {
 		return "", err
 	}
-	mine, err := diceTwiceAverage(own)
+	mine, err := diceTwiceAverage(kept)
 	if err != nil {
 		return "", err
 	}
-	if floor > mine {
-		return u.DiceAtLeast, nil
+	if theirs > mine {
+		return other, nil
 	}
-	return own, nil
+	return kept, nil
 }
 
 // diceTwiceAverage is twice the average roll of dice "NdM" (N(M+1)), an

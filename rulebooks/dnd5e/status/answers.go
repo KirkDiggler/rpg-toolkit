@@ -71,7 +71,7 @@ func ArmorClassOf(sheet int, said []Do, numbers map[string]int) (int, error) {
 		for _, name := range base.AmountFrom {
 			v, ok := numbers[name]
 			if !ok {
-				return 0, fmt.Errorf("no number called %q", name)
+				return 0, fmt.Errorf("%w called %q", ErrNoNumber, name)
 			}
 			n += v
 		}
@@ -92,6 +92,13 @@ func CritFrom(said []Do) int {
 	}
 	return from
 }
+
+// ErrNoNumber is a number a status reads that the holder does not have:
+// "no number called \"monk_level\"". [Fill] and [ArmorClassOf] wrap it, so
+// a caller can tell an answer this holder cannot read (Martial Arts given
+// to a creature with no monk level) from a broken sheet, and refuse only
+// what needed the number.
+var ErrNoNumber = errors.New("no number")
 
 // ErrUseConflict is two statuses whose [Use] answers for one weapon offer
 // different abilities or different dice. Competing offers on one attack
@@ -134,21 +141,28 @@ func (u SourcedUse) name() string {
 }
 
 // UseOf is several sources' [Use] answers for one weapon as one: every
-// Ability offered, each once in the order first offered; the Dice or the
-// DiceAtLeast that any sets; and Magical if any is. One status's own
-// answers always combine their abilities. Two statuses fold only when they
-// offer the same: the same abilities (in any order) and the same dice (the
-// same Dice and the same DiceAtLeast); one that offers no ability, or no
-// dice, does not compete on it. DiceBy and DiceAtLeastBy are left for
-// [Fill] to have read first: a Use whose step is still set is taken as
-// setting no dice.
+// Ability offered, each once in the order first offered; the Dice that any
+// sets; the highest DiceAtLeast any sets; and Magical if any is.
 //
-// Errors: two statuses offering different abilities or different dice (a
-// replacement against an at-least die included), or one status's own
-// answers setting different dice — a [*UseConflict]
+// A replacement (Dice) and an at-least die (DiceAtLeast) are two stages of
+// one attack, never rivals: the replacement is the weapon's normal damage
+// and the at-least die is held against it ([Use.DamageDice]), so both are
+// kept (Shillelagh's 1d8 and Martial Arts' die on one club). Two at-least
+// dice fold to the higher by average, the first given on a tie (Tavern
+// Brawler's d4 and the Unarmed Fighting style's d6 over one unarmed
+// strike). One status's own answers always combine their abilities. Two
+// statuses fold only when they offer the same abilities (in any order)
+// and the same Dice; one that offers no ability, or no Dice, does not
+// compete on it. DiceBy and DiceAtLeastBy are left for [Fill] to have
+// read first: a Use whose step is still set is taken as setting no dice.
+//
+// Errors: two statuses offering different abilities or different Dice, or
+// one status's own answers setting different Dice — a [*UseConflict]
 // naming both ([ErrUseConflict]). Martial Arts' Dexterity and
 // Shillelagh's Wisdom on one club is such a conflict: which ability the
-// attack uses is the player's pick, never the rulebook's.
+// attack uses is the player's pick, never the rulebook's. An at-least die
+// that is not dice ("NdM") is refused when there is another to weigh it
+// against.
 func UseOf(uses []SourcedUse) (Use, error) {
 	var out Use
 	var dice, ability *SourcedUse
@@ -165,12 +179,23 @@ func UseOf(uses []SourcedUse) (Use, error) {
 				out.Ability = append(out.Ability, a)
 			}
 		}
-		if u.Use.Dice != "" || u.Use.DiceAtLeast != "" {
+		if u.Use.Dice != "" {
 			if dice == nil {
-				dice, out.Dice, out.DiceAtLeast = &uses[i], u.Use.Dice, u.Use.DiceAtLeast
-			} else if dice.Use.Dice != u.Use.Dice || dice.Use.DiceAtLeast != u.Use.DiceAtLeast {
+				dice, out.Dice = &uses[i], u.Use.Dice
+			} else if dice.Use.Dice != u.Use.Dice {
 				return Use{}, &UseConflict{First: *dice, Second: u}
 			}
+		}
+		switch floor := u.Use.DiceAtLeast; {
+		case floor == "" || floor == out.DiceAtLeast:
+		case out.DiceAtLeast == "":
+			out.DiceAtLeast = floor
+		default:
+			higher, err := higherDice(out.DiceAtLeast, floor)
+			if err != nil {
+				return Use{}, err
+			}
+			out.DiceAtLeast = higher
 		}
 		out.Magical = out.Magical || u.Use.Magical
 	}

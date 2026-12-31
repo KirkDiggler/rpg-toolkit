@@ -32,7 +32,7 @@ func Fill(dos []Do, numbers map[string]int) ([]Do, error) {
 	number := func(name string) (int, bool, error) {
 		n, ok := numbers[name]
 		if !ok {
-			return 0, false, fmt.Errorf("no number called %q", name)
+			return 0, false, fmt.Errorf("%w called %q", ErrNoNumber, name)
 		}
 		return n, true, nil
 	}
