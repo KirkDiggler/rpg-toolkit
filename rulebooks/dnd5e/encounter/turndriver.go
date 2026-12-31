@@ -968,6 +968,19 @@ type Boundary struct {
 	// Place is the authored place ([PlaceInput]) holding the count a
 	// [StatusLapsed] is about, when a place holds it; empty otherwise.
 	Place string
+
+	// Surprised says Subject entered this fight unaware: the formation's own
+	// verdict ([FormInput.Surprised], [FormedBubble.Surprised]) carried to the
+	// one boundary that is about how Subject entered. Set on a [CombatStarted]
+	// at formation for each member the fight surprised; false for every other
+	// member, for every other kind, and for a member who JOINED a fight under
+	// way — surprise is decided once, when a fight forms (rpg-project#2066).
+	//
+	// What it MEANS to a creature (it cannot act, it has not yet acted) is the
+	// rulebook's to say, by a status its subscriber gives; this module only
+	// tells who it decided was unaware, so a subscriber need not read the
+	// story's fight-started beat to learn it.
+	Surprised bool
 }
 
 // Announcer publishes the composition's temporal boundaries as they happen.

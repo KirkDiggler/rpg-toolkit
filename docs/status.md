@@ -84,6 +84,11 @@ to encounter and ride only their own beat (rpg-project#2057 and #2059,
 encounter half). Resolution words every ending (rpg-project#2059, resolution
 half); nothing sends `Origin` or `Deepened` yet, and session copies the
 fields, each its own PR.
+A fight's start says who it surprised (`encounter.Boundary.Surprised`, on a
+`combat_started` at formation; a joiner never is; kept through a boundary
+pause), for the surprised / yet-to-act statuses (rpg-project#2066, encounter
+half). A swing from the drop starts no fight at all, hostile or neutral
+target: the opening ambush is not yet an initiation (finding tests pin it).
 The rulebook has `surprised` (cannot move or act until its holder's first
 turn ends; ends at that turn end and when its holder is out of the fight) and
 `yet_to_act` (ends at its holder's first turn start and when its holder is out
@@ -163,8 +168,10 @@ creation door by one judge in the same words ("Stealth is already yours from
 Criminal; choose another"), and each creation offer leaves out what the draft
 already has (`TestEveryCreationDoorAgreesOnADuplicateInEveryOrder`). That
 offer is what every door judges by, so a draft answered from its offers
-is accepted, which is swept exhaustively in
-`TestEveryOfferAnsweredFromItselfIsAccepted`. This
+is accepted. `TestEveryOfferAnsweredFromItselfIsAccepted` sweeps that:
+a sample by default, and every draft with `-sweep.full`. An option a
+later step already picked stays offered and is named ("Choose a musical
+instrument proficiency (Bagpipes is your Bard pick)"). This
 departs from 2014 on purpose: 2014 keeps a chosen duplicate and lets ANY skill
 replace it; this build asks for another from the same question's options, so
 the reach beyond a class's list is what a player loses. Which way a world

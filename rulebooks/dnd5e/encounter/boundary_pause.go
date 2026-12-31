@@ -83,6 +83,9 @@ type CrossingData struct {
 	Cause       string       `json:"cause,omitempty"`
 	WorldRound  uint64       `json:"world_round,omitempty"`
 	Place       string       `json:"place,omitempty"`
+	// Surprised is [Boundary.Surprised]: a paused formation's starts still
+	// owed keep who the fight surprised.
+	Surprised bool `json:"surprised,omitempty"`
 }
 
 // boundaryPauseDataFrom renders b for the blob; nil for nil.
@@ -140,7 +143,8 @@ func validateBoundaryPauseEnvelope(d *PauseData, members map[core.EntityID]struc
 
 // validateBoundaryPause refuses a stored boundary pause this build could
 // not have written: one with no boundary arm, an empty announcement, a
-// crossing naming nobody here, or rounds owed to nobody or zero rounds.
+// crossing naming nobody here, a crossing other than a fight's start saying
+// surprised, or rounds owed to nobody or zero rounds.
 func validateBoundaryPause(d *PauseData, members map[core.EntityID]struct{}) error {
 	b := d.Boundary
 	if b == nil {
@@ -156,6 +160,10 @@ func validateBoundaryPause(d *PauseData, members map[core.EntityID]struct{}) err
 			aboutNobody := c.Kind == WorldRoundPassed || (c.Kind == StatusLapsed && c.Place != "")
 			if c.Kind == "" || (c.Subject == "" && !aboutNobody) {
 				return fmt.Errorf("load encounter pause %q: a crossing names no kind or subject: %w", d.Member, ErrInvalidData)
+			}
+			// Only a fight's start says who it surprised ([Boundary.Surprised]).
+			if c.Surprised && c.Kind != CombatStarted {
+				return fmt.Errorf("load encounter pause %q: a %s crossing says surprised: %w", d.Member, c.Kind, ErrInvalidData)
 			}
 		}
 	}

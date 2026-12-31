@@ -707,7 +707,7 @@ func (j *sneakJudge) pair(mover, watcher MemberID) (bool, error) {
 		v.Armed = armed
 	}
 
-	if !v.InZone && nowIn && (!has || v.Armed) && e.outcome == nil {
+	if crossesInto(v, has, nowIn) && e.outcome == nil {
 		verdict, err := j.roll(mover, watcher)
 		if err != nil {
 			return false, err
@@ -744,6 +744,60 @@ func (j *sneakJudge) pair(mover, watcher MemberID) (bool, error) {
 	e.setSneakVerdict(mover, watcher, v)
 
 	return (v.Beaten && !v.Armed) || (v.Armed && !v.InZone), nil
+}
+
+// crossesInto is THE CROSSING: a pair whose mover has just come into the
+// watcher's zone, armed or never rolled, is rolled by the pass. It is the one
+// test [sneakJudge.pair] rolls on and [Encounter.undecidedWatchers] reads, so
+// a step's witnesses can never be judged by a different crossing than the
+// pass's.
+func crossesInto(v SneakVerdictData, has, nowIn bool) bool {
+	return !v.InZone && nowIn && (!has || v.Armed)
+}
+
+// undecidedWatchers is every watcher among ids whose pair with the sneaking
+// mover the next pass will roll first ([crossesInto]), on the reach given:
+// what that watcher sees of the mover's cell is the roll's to decide, not
+// yet a sight. Empty for a mover who is not sneaking, on a closed run
+// (which rolls nothing), and when no pair crosses. A watcher that rolls no sneak
+// (no passive supplied) sees by ordinary sight and is never undecided.
+//
+// Read only: it rolls nothing and writes no verdict. The pass after the
+// step's beat does both ([Encounter.judgeSneakers]); a lost roll is told to
+// the watcher by its own sighted beat.
+//
+// Errors: the sheets capability failed.
+func (e *Encounter) undecidedWatchers(reach *sightReach, mover MemberID, ids []MemberID) (map[MemberID]bool, error) {
+	out := map[MemberID]bool{}
+	m, ok := e.members[mover]
+	if !ok || m.Kind != KindPlayer || !m.Sneaking || e.outcome != nil {
+		return out, nil
+	}
+	cell, placed := reach.positions[mover]
+	if !placed {
+		return out, nil
+	}
+	watchers := e.watchersIn(*reach, ids)
+	if len(watchers) == 0 {
+		return out, nil
+	}
+	judge := &sneakJudge{e: e, reach: reach}
+	for _, watcher := range watchers {
+		facts, err := judge.sheet(watcher)
+		if err != nil {
+			return nil, err
+		}
+		if facts.PassivePerception == 0 {
+			continue
+		}
+		v, has := e.sneakVerdicts[mover][watcher]
+		if !crossesInto(v, has, reach.inWatchZone(watcher, cell)) {
+			continue
+		}
+		out[watcher] = true
+	}
+
+	return out, nil
 }
 
 // rearms reports whether a standing pair re-arms this pass: the mover stands
