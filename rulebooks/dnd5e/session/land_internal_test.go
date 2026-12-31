@@ -665,3 +665,32 @@ func (s *LandSuite) TestAStatusGivenOnACheckRollIsHeldAndToldAtTheCommit() {
 	s.Require().NoError(s.scope.tellHeldTakes())
 	s.Equal([]string{"Exhaustion"}, s.givenToldTo("fighter"), "and not again")
 }
+
+// TestALeaverWhoRejoinedInTheSameVerbKeepsItsEconomy: the departure clearing
+// reads each member's LAST move in the commit's settlement
+// ([Manager.exitDepartedCombatants], rpg-project#2074): left and then joined
+// again inside one verb is in a fight, its economy kept; joined and then
+// left is cleared. No door walks a member out of a fight and back in within
+// one verb today, so the settlement is handed in. Mutant: clearing on any
+// leave.
+func (s *LandSuite) TestALeaverWhoRejoinedInTheSameVerbKeepsItsEconomy() {
+	ctx := context.Background()
+	economy := func() *character.ActionEconomyData {
+		record, err := s.mgr.sheetsFor(s.scope).load(ctx, "member", "fighter")
+		s.Require().NoError(err)
+		return record.ActionEconomy
+	}
+	s.Require().NotNil(economy(), "precondition: the fighter's turn holds an economy")
+
+	s.Require().NoError(s.mgr.exitDepartedCombatants(ctx, s.scope, &encounter.SettlementOutput{
+		LeftFights:   []encounter.MemberLeftFight{{Seq: 5, Member: "fighter"}},
+		JoinedFights: []encounter.MemberJoinedFight{{Seq: 7, Member: "fighter"}},
+	}))
+	s.NotNil(economy(), "out and back in: in a fight, the economy kept")
+
+	s.Require().NoError(s.mgr.exitDepartedCombatants(ctx, s.scope, &encounter.SettlementOutput{
+		JoinedFights: []encounter.MemberJoinedFight{{Seq: 7, Member: "fighter"}},
+		LeftFights:   []encounter.MemberLeftFight{{Seq: 5, Member: "fighter"}, {Seq: 9, Member: "fighter"}},
+	}))
+	s.Nil(economy(), "in and out again: the last move is a leave, cleared")
+}
