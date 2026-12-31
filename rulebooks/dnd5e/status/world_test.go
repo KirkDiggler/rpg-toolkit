@@ -604,3 +604,25 @@ func (s *WorldSuite) TestAnOldSaveWithNoTitleIsTitledByItsID() {
 	s.Require().NoError(err)
 	s.Equal(saved, again, "saved unchanged: no title is invented")
 }
+
+// An inert copy of a rulebook id — a world entry the rulebook now names,
+// saved under the world's title, which is the rulebook's own title too —
+// keeps that title through every save. The rulebook's title is omitted only
+// for a copy the rulebook plays: an inert copy is read only by its saved
+// title, so omitting it once would show it as its id from then on.
+func (s *WorldSuite) TestAnInertCopyTitledAsTheRulebookKeepsItsTitle() {
+	g, err := status.NewGame(&status.GameInput{World: map[string]json.RawMessage{
+		"dodging": json.RawMessage(`{"name":"Dodging","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"refused"}`)}})
+	s.Require().NoError(err)
+	saved := status.Data{ID: "dodging", Title: "Dodging", With: map[string]any{"x": 1}}
+
+	for range 2 {
+		held, err := g.LoadHeld([]status.Data{saved})
+		s.Require().NoError(err)
+		s.Require().Len(status.Inert(held), 1, "control: the copy does not fit the rulebook's dodging")
+		s.Equal("Dodging", held[0].Title)
+		saved, err = status.ToData(held[0])
+		s.Require().NoError(err)
+		s.Equal("Dodging", saved.Title, "the saved name is kept")
+	}
+}

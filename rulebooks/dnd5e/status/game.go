@@ -331,8 +331,8 @@ type Data struct {
 
 // ToData is st as it is saved: its id, its link, what filled its holes,
 // what each of its resources has left, its marks, sorted, and the title it
-// is shown under unless that is its id or the title the rulebook gives
-// this copy ([Data.Title]). It fails on
+// is shown under unless that is its id or, for a copy the rulebook plays,
+// the title the rulebook gives it ([Data.Title]). It fails on
 // a status with no Name, which did not come from a game and so cannot be
 // found again.
 func ToData(st Status) (Data, error) {
@@ -340,7 +340,11 @@ func ToData(st Status) (Data, error) {
 		return Data{}, errors.New("a status with no name cannot be saved")
 	}
 	out := Data{ID: st.Name, Link: st.Link, With: st.Given}
-	if st.Title != st.Name && st.Title != rulebookTitleOf(st) {
+	// An inert copy is shown only by its saved title, so it keeps it even
+	// when it reads like the rulebook's: omitted once, it would show as its
+	// id from then on.
+	_, isInert := InertOf(st)
+	if st.Title != st.Name && (isInert || st.Title != rulebookTitleOf(st)) {
 		out.Title = st.Title
 	}
 	for name, r := range st.Resources {
