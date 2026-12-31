@@ -6,6 +6,7 @@ package resolution
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -59,6 +60,10 @@ type strikeScenes struct {
 	// pack seats the hero and the cleric as monsters of one faction, so
 	// each is the other's ally.
 	pack bool
+	// faction seats a member as a monster of an authored faction, which
+	// stands neutral to every other authored faction and hostile to the
+	// party unless a disposition says otherwise.
+	faction map[string]encounter.FactionID
 }
 
 func (s *strikeScenes) SetupTest() {
@@ -66,6 +71,7 @@ func (s *strikeScenes) SetupTest() {
 	s.at = map[string]spatial.Position{}
 	s.off = map[string]bool{}
 	s.pack = false
+	s.faction = nil
 	s.roller = &facesRoller{}
 }
 
@@ -90,10 +96,25 @@ func (s *strikeScenes) members() []encounter.MemberInput {
 		if s.pack && m.ID != allyID {
 			m.Kind, m.Faction = encounter.KindMonster, strikePack
 		}
+		if f, ok := s.faction[string(m.ID)]; ok {
+			m.Kind, m.Faction = encounter.KindMonster, f
+		}
 		if !s.off[string(m.ID)] {
 			out = append(out, m)
 		}
 	}
+	return out
+}
+
+// authored is every faction s.faction seats a member in, sorted.
+func (s *strikeScenes) authored() []encounter.FactionID {
+	var out []encounter.FactionID
+	for _, f := range s.faction {
+		if !slices.Contains(out, f) {
+			out = append(out, f)
+		}
+	}
+	slices.Sort(out)
 	return out
 }
 
@@ -109,6 +130,11 @@ func (s *strikeScenes) placedWorld() encounter.EncounterData {
 	}
 	if s.pack {
 		field.Factions = []encounter.FactionInput{{ID: strikePack}}
+	}
+	for _, f := range s.authored() {
+		if !s.pack || f != strikePack {
+			field.Factions = append(field.Factions, encounter.FactionInput{ID: f})
+		}
 	}
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
 		Field:   field,

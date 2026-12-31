@@ -31,6 +31,13 @@ import (
 // an [ActivationOutcome] carrying the healing-applied fact: the same shape a
 // feature activation reports, so a session projects it without a new one.
 //
+// # It may wait on a check
+//
+// A description whose effect carries a test (an [combatActions.EffectTest])
+// makes its check after the charge and lands only on a pass
+// (effect_check.go). The machine refuses, when it is built, any part of the
+// effect it does not read ([readsEffectParts]).
+//
 // # It asks whether she already holds the status
 //
 // A description that puts a status on its user is refused while she holds it,
@@ -85,6 +92,15 @@ type effectMachine struct {
 	// from is what the effect came from ([ActionInput.From]), else its
 	// description's ref: the origin the status it gives records.
 	from status.Origin
+
+	// gate is the check the effect waits on (effect_check.go), nil when it
+	// lands without one; watching is who watches its user, worked out in
+	// preflight for a check against watchers.
+	gate     *combatActions.CheckGate
+	watching []gateWatcher
+	// arm is which arm the gate's check is against ([combatActions.CheckArm]),
+	// read with watching in preflight.
+	arm combatActions.CheckArm
 }
 
 // newEffect builds the machine for a definition whose body is an effect on its
@@ -95,9 +111,17 @@ type effectMachine struct {
 func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	definition := in.Definition.Clone()
 	profile := definition.Effect
+	if err := readsEffectParts(*profile, profile.Parts()); err != nil {
+		return nil, fmt.Errorf("%s: %w", definition.Ref.String(), err)
+	}
 	if profile.To != combatActions.EffectSelf ||
 		(profile.Healing == nil && profile.Status == nil) {
 		return nil, fmt.Errorf("%w: %s effect has no supported body", ErrBadAction, definition.Ref.String())
+	}
+	var gate *combatActions.CheckGate
+	if profile.Test != nil {
+		check := profile.Test.Check.Clone()
+		gate = &check
 	}
 	actorID := in.AttackerID
 	if actorID == "" {
@@ -142,7 +166,7 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		return nil, err
 	}
 
-	return &effectMachine{delivery: delivery, definition: &definition, actorID: actorID, due: due, priced: true,
+	return &effectMachine{delivery: delivery, definition: &definition, actorID: actorID, due: due, priced: true, gate: gate,
 		statusLink: in.StatusApplicationID, chooser: in.Chooser, roller: in.Roller, from: effectFrom(in.From, definition.Ref)}, nil
 }
 

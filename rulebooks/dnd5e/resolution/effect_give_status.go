@@ -46,9 +46,21 @@ func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (St
 	m.due = nil
 	cast.courier.chooser = m.chooser
 	cast.courier.useRoller(m.roller)
+	m.watching, m.arm = nil, ""
+	if m.gate != nil {
+		arm, watching, err := m.watchers(ctx, cast)
+		if err != nil {
+			return nil, err
+		}
+		m.arm, m.watching = arm, watching
+	}
 	profile := m.definition.Effect
 	if profile.Status == nil {
-		return m.delivery.Start(ctx, cast)
+		step, err := m.delivery.Start(ctx, cast)
+		if err != nil || m.gate == nil {
+			return step, err
+		}
+		return m.gated(cast, func(context.Context) (Step, error) { return step, nil }), nil
 	}
 	if _, err := cast.entity(m.actorID); err != nil {
 		return nil, fmt.Errorf("%w: %s was used by %q, who is not in the run", ErrBadAction, m.definition.Ref.String(), m.actorID)
@@ -65,7 +77,7 @@ func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (St
 	if err := features.RefuseHeldStatuses(&features.RefuseHeldStatusesInput{Definition: m.definition, Statuses: held, Game: cast.courier.game}); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrActivationRefused, err)
 	}
-	return Gather{name: "use " + m.definition.Ref.String(), run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+	land := func(ctx context.Context) (Step, error) {
 		given, err := m.statusGive(ctx, cast, giving)
 		if err != nil {
 			return nil, err
@@ -73,6 +85,12 @@ func (m *effectMachine) statusStart(ctx context.Context, cast *Participants) (St
 		m.ended = true
 		return Done{Outcome: ActivationOutcome{Ability: m.definition.Ref.String(), Effects: given.effects,
 			StartedOver: given.startedOver, WhenGiven: given.whenGiven}}, nil
+	}
+	if m.gate != nil {
+		return m.gated(cast, land), nil
+	}
+	return Gather{name: "use " + m.definition.Ref.String(), run: func(ctx context.Context, _ events.EventBus) (Step, error) {
+		return land(ctx)
 	}}, nil
 }
 
