@@ -755,6 +755,25 @@ const (
 	ReasonDoused effects.Value = "doused"
 )
 
+// Why a host ends a status, beyond any ending's own: the reasons resolution
+// writes when it, not a status's rule, ends one. They are worded like every
+// reason ([Game.EndedWords]) and are no author's word: [Decode] refuses one
+// as an ending's Why.
+const (
+	// ReasonClosed is a place's status ended because the host closed the
+	// place (a row or a state of the site closing it). It says nothing the
+	// status's own words said: the host cannot know whether the row was a
+	// dousing.
+	ReasonClosed effects.Value = "closed"
+	// ReasonRestarted is a kept giving's benefit ended because the same
+	// giving was made again and did not make it again.
+	ReasonRestarted effects.Value = "restarted"
+)
+
+// hostReasons are the reasons a host writes ([ReasonClosed],
+// [ReasonRestarted]).
+var hostReasons = map[effects.Value]bool{ReasonClosed: true, ReasonRestarted: true}
+
 // reasons are the Why values an ending may write.
 var reasons = map[effects.Value]bool{
 	ReasonRunEnded: true, ReasonRested: true, ReasonFightStarted: true, ReasonFightEnded: true,
