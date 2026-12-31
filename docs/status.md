@@ -1149,6 +1149,8 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
     occurrence (`status:…:<giver>|occurrence:<act>[/<window>]/<n>`), so a
     second dose from the same giver deepens too. Other Agains keep the
     per-giver id.
+  - **A giving at the top is not told.** At level 6 a further giving changes
+    nothing (`Deepened.Unchanged()`); the sheet is landed, and nothing is told.
   - **The table is not told the count.** Encounter's status-given result
     forbids Amount, Before and After, so the beat carries no level (G5). The
     sheet row's `have` shows it.

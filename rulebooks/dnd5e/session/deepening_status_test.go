@@ -202,3 +202,20 @@ func TestAThingGivingExhaustionIsNotRefusedAhead(t *testing.T) {
 	}
 	require.Equal(t, []int{2}, levels, "one copy, deepened by the second use")
 }
+
+// Catches a giving that changed nothing told as a dose: at level 6 a
+// seventh giving leaves exhaustion where it is (the rules' report is
+// Unchanged). With no level on the beat (G5), a told giving would read to
+// the table as a real dose, so it is not told: six givings, six told, to
+// alice and to bob alike.
+func TestAGivingAtTheTopChangesNothingAndIsNotTold(t *testing.T) {
+	s := exhaustionRun(t)
+	for range status.ExhaustionMaxLevel + 1 {
+		require.NoError(t, s.speak())
+	}
+	_, levels := exhaustionHeld(t, s, "alice")
+	require.Equal(t, []int{status.ExhaustionMaxLevel}, levels)
+	for _, reader := range []string{"alice", "bob"} {
+		require.Len(t, exhaustionTold(t, s, reader), status.ExhaustionMaxLevel, reader)
+	}
+}

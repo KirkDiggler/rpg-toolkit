@@ -42,6 +42,11 @@ func (s *writeScope) givingApplicationID(
 	game *status.Game, statusID string, member encounter.MemberID, giver string,
 ) (string, error) {
 	perGiver := statusApplicationID(s.session, statusID, member, giver)
+	if game == nil {
+		// No game while statuses are not live ([writeScope.game]): there is
+		// no Again to read, so the giving is refused, never guessed.
+		return "", fmt.Errorf("%w: no game to read the again of %q", ErrInvalidSession, statusID)
+	}
 	again, err := game.AgainOf(statusID)
 	if err != nil {
 		return "", err

@@ -363,6 +363,11 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			if err != nil {
 				return nil, fmt.Errorf("activate: %w", err)
 			}
+			// ONE ID SCHEME FOR EVERY DOOR. On this door the occurrence makes
+			// no difference today: resolution's action door deepens even under
+			// the held copy's own link, where GiveStatus answers that link
+			// AlreadyHeld (rpg-project#2047). It is named as a line's giving is,
+			// so the two doors cannot drift when resolution's answers align.
 			statusApplication, err = scope.givingApplicationID(game, giving.ID, encounter.MemberID(in.Member), in.Member)
 			if err != nil {
 				return nil, fmt.Errorf("activate: %w", err)

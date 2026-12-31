@@ -907,7 +907,12 @@ func readStatusAnswersOnStatuses(
 		if first == -1 {
 			first = i
 		}
-		if !shape.HoldsNothing {
+		// A giving at the top of a deepening status changed nothing (the
+		// rules' report, [generic.Deepened.Unchanged]). With no level on
+		// the beat (G5), telling it would read as a real dose, so it is
+		// landed (nothing changes) and not told.
+		unchanged := answer.Deepened != nil && answer.Deepened.Unchanged()
+		if !shape.HoldsNothing && !unchanged {
 			told, err := addressedGivingToTell(shape.Name, g, answer)
 			if err != nil {
 				return nil, err

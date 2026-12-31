@@ -16,10 +16,14 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
 - **rpg-project#2000.**
   - A giving of a status whose Again is Deepen is asked under its own occurrence (`givingApplicationID`): `status:<session>:<status>:<member>:<giver>|occurrence:<act>[/window:<id>]/<n>`. Other Agains keep the per-giver id.
   - A deepened answer arms no rounds of its own (`statusLanding.deepened`).
+  - A giving at the top (the rules' `Deepened.Unchanged()`) is landed and not told (interim review finding 3).
+  - With no game, `givingApplicationID` refuses rather than reading an Again from nothing (finding 1).
 
 ## Decided
 
 - **The occurrence comes from the act**, as a cast's application does. It never comes from the record's sequence, which R30 keeps off the wire. A window's answer adds its window, because it reopens the act.
+- **An unchanged giving is not told.** It changed nothing, and with no level on the beat (G5) the table could not tell it from a real dose.
+- **The thing door keeps the occurrence id for one id scheme.** Resolution's action door deepens even under the held copy's own link, and GiveStatus answers that link AlreadyHeld, so the id makes no difference there today. That difference is on rpg-project#2047.
 - **No `Occurrence` field on the giving verbs** (lead's ruling). The primitive is an idempotency key on every mutating command (rpg-project#2047). A giving-only field nobody sends would make its zero value quietly mean "repeat".
 
 ## Found
@@ -46,7 +50,8 @@ Killed:
 - the option tie-break `return false`.
 
 Survived, and named:
-- **The seat ignored in `levelGame`.** A flat world raise grows by the same gain in either game, and the CON modifier reads base scores.
+- **The seat ignored in `levelGame`.** World words make only a flat `max_hit_points` amount (`changes: [{max_hit_points: N}]` compiles to `Bonus{Amount: N}`; no `amount_from`), and a flat raise reads the same before and after a level in either game. Only a level-scaled raise (draconic resilience's `sorcerer_level`) could tell them apart, and that is the rulebook's, in every game. It dies the day world words learn a level-scaled amount.
+- **The thing door back on the per-giver id** (finding 2): resolution's action door deepens either way.
 - **The `<n>` counter fixed at 1.** There is no reachable case, as above.
 - **The window part dropped.** No test gives a deepening status inside a reopened act.
 
