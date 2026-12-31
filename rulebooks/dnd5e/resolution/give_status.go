@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -92,6 +93,22 @@ type GiveStatusInput struct {
 	// else it does is [GiveStatusInput.Again]'s. Choose one ID per giving,
 	// shared by every receiver in Members. A giver-kept repeat is recognized by
 	// the keeper's coordinator, even if the request names different receivers.
+	//
+	// THE ID NAMES THE GIVING, for a status that deepens (Again
+	// [generic.Deepen], exhaustion): an id equal to the link of the copy a
+	// member holds is that giving again, answered AlreadyHeld, and changes
+	// nothing; any other id is a new giving, which deepens the held copy and
+	// is answered [GiveStatusReceiverOutcome.Deepened] at that copy's
+	// address. The copy keeps the first giving's id as its link. Nothing
+	// remembers a giving: only an id equal to the held copy's link is
+	// recognised, so any other id deepens it again, including one that
+	// already deepened it once. A retry under the same id as an earlier
+	// deepening deepens again (dose-0, dose-1, dose-1, dose-1 reads 1, 2, 3,
+	// 4; TestARetryUnderAnIDThatDeepenedOnceDeepensAgain). Whether a caller
+	// mints one id per occurrence is rpg-project#2000's call.
+	// That is not an answer to each giving's share of a deepened count: ending
+	// the first giving's link ends the whole status, and ending a later
+	// giving's link takes nothing back (rpg-project#1999 names the gap).
 	ApplicationID string
 
 	// Again is what giving the status to a member who already holds this
@@ -249,6 +266,9 @@ type GiveStatusOutcome struct {
 	// a first giving and for a status that holds nothing.
 	StartedOver bool
 
+	// Deepened is the single receiver's [GiveStatusReceiverOutcome.Deepened].
+	Deepened *generic.Deepened
+
 	// Effects lists the delivered coordinator first, then the deliveries
 	// (including replacements) in receiver order. A changed-set restart
 	// reports only fresh benefits, not the renewed records.
@@ -278,6 +298,20 @@ type GiveStatusReceiverOutcome struct {
 	StartedOver bool
 	WhenGiven   []WhenGivenDone
 
+	// Deepened is the third answer, beside a first giving and AlreadyHeld:
+	// the status deepens (Again [generic.Deepen]), the receiver held a copy
+	// under another application, and this giving filled that copy's count
+	// rather than putting a copy on. It is the leaf's own report
+	// ([generic.Held.Deepens]): the held copy by name and link, its
+	// resource, the count before and after, and its Max. At Max it is
+	// [generic.Deepened.Unchanged] and nothing changed; one that brought
+	// the count to Max is [generic.Deepened.Reached]. Address is then the
+	// held copy's, under the first giving's application; AlreadyHeld and
+	// StartedOver are false, and WhenGiven is empty, since no copy was
+	// taken. The giving is told in Effects as an [ImposedStatusGiven]
+	// carrying the same report. Nil for every other answer.
+	Deepened *generic.Deepened
+
 	// NotGivenGivingStands means the receiver does not hold the status and
 	// was not given it because the keeper's giving stands under again: ignored.
 	NotGivenGivingStands bool
@@ -306,6 +340,9 @@ type GiveStatusOutput struct {
 	// count of rounds over. Always false for a first giving and for a status that
 	// holds nothing.
 	StartedOver bool
+
+	// Deepened is the single receiver's [GiveStatusReceiverOutcome.Deepened].
+	Deepened *generic.Deepened
 
 	// Effects lists the applied coordinator and each receiver's deliveries
 	// (and any replacements), with their recipient IDs. A changed-set restart
@@ -384,7 +421,7 @@ func GiveStatus(ctx context.Context, in *GiveStatusInput) (*GiveStatusOutput, er
 
 	return &GiveStatusOutput{
 		Receivers: outcome.Receivers, AlreadyHeld: outcome.AlreadyHeld, StartedOver: outcome.StartedOver,
-		Effects: outcome.Effects, WhenGiven: outcome.WhenGiven, Resolved: out,
+		Deepened: outcome.Deepened, Effects: outcome.Effects, WhenGiven: outcome.WhenGiven, Resolved: out,
 	}, nil
 }
 

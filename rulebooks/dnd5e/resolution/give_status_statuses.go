@@ -28,7 +28,11 @@ import (
 // (the giving's one link): it hears given first, then takes it, and what
 // it does on taken (a heal, words for the caller) is its own. A receiver
 // already holding the status under that link is answered AlreadyHeld, and
-// given it again, StartedOver, when the status's again is replace.
+// given it again, StartedOver, when the status's again is replace. A
+// receiver holding a status that deepens (exhaustion) under another link
+// is given it, and the courier deepens the held copy: the answer is
+// Deepened, the leaf's report, at the held copy's address
+// ([GiveStatusReceiverOutcome.Deepened]).
 //
 // A status kept by its giver follows [status.KeptSuffix]'s contract: each
 // receiver's status is given With {"link": <the link>}, then, once, when a
@@ -219,7 +223,10 @@ func (m *giveStatusMachine) keeperWith() map[string]any {
 // keeper's record, and answers each receiver. A receiver in refused (one
 // who holds a status whose second giving is refused,
 // [giveStatusMachine.refusedReceivers]) is answered AlreadyHeld and given
-// nothing; a giving that lands on nobody keeps no record.
+// nothing; a giving that lands on nobody keeps no record. A giving the
+// courier recorded as deepening the receiver's held copy
+// ([givenRecord.Deepened]) is answered with that report, at that copy's
+// address, since this giving's application is held nowhere.
 //
 // Errors: whatever the courier's giving returns.
 func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, receivers []string, kept bool, refused map[string]bool) (Step, error) {
@@ -260,14 +267,18 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 			}
 			answer.StartedOver = true
 		}
-		before := len(c.acts)
+		before, given := len(c.acts), len(c.given)
 		at := courierEvent{Holder: in.SourceID, Event: generic.Event{Subject: generic.Taken},
 			Parts: map[string][]string{"giver": {in.SourceID}, "receiver": {r}}}
 		if _, err := c.give(ctx, from, status.Apply{Status: in.StatusID, To: r, With: m.statusWith(m.linked), Link: in.ApplicationID}, at); err != nil {
 			return nil, err
 		}
 		answer.WhenGiven = statusWhenGiven(c.acts[before:], r, in.StatusID)
-		if m.statusHeld(c, r) {
+		if report := deepenedFor(c.given[given:], r, in.StatusID); report != nil {
+			landed = true
+			answer.Deepened = report
+			answer.Address = status.Address{Holder: r, Status: in.StatusID, Link: report.Link}
+		} else if m.statusHeld(c, r) {
 			landed = true
 			answer.Address = status.Address{Holder: r, Status: in.StatusID, Link: in.ApplicationID}
 		}
@@ -285,8 +296,21 @@ func (m *giveStatusMachine) statusGive(ctx context.Context, cast *Participants, 
 	if len(receivers) == 1 {
 		answer := out.Receivers[0]
 		out.AlreadyHeld, out.StartedOver, out.WhenGiven = answer.AlreadyHeld, answer.StartedOver, answer.WhenGiven
+		out.Deepened = answer.Deepened
 	}
 	return Done{Outcome: out}, nil
+}
+
+// deepenedFor is the leaf's report of the giving of id to member among
+// given that deepened the copy member already held ([givenRecord.Deepened]),
+// or nil when none did: the courier's record, read, never worked out again.
+func deepenedFor(given []givenRecord, member, id string) *generic.Deepened {
+	for _, g := range given {
+		if g.Holder == member && g.Status == id && g.Deepened != nil {
+			return g.Deepened
+		}
+	}
+	return nil
 }
 
 // standingAnswer is a giving its keeper already keeps, whose again is not
