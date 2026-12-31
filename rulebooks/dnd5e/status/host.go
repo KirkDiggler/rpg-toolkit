@@ -570,13 +570,14 @@ type StatusRow struct {
 
 // View is the rows a sheet shows for what held holds, one per status in
 // the order held, leaving out every status no player is told of
-// ([Game.Quiet]): a keeper's records, which are no status the creature is
-// under, and a status that declares [ToldNever]. It asks nothing and
-// cannot fail.
+// ([Game.QuietHeld]): a keeper's records, which are no status the
+// creature is under, and a status that declares [ToldNever], a copy
+// whose entry is gone or broken included (it keeps its own quietness).
+// It asks nothing and cannot fail.
 func (g *Game) View(held Held) []StatusRow {
 	rows := make([]StatusRow, 0, len(held))
 	for _, st := range held {
-		if g.Quiet(st.Name) {
+		if g.QuietHeld(st) {
 			continue
 		}
 		title := st.Title

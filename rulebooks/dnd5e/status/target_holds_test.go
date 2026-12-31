@@ -388,3 +388,150 @@ func errorsText(problems []error) string {
 	}
 	return out
 }
+
+// brokenHuntedDoc is hunted as an owner left it mid-edit: on the list, and
+// it does not compile.
+const brokenHuntedDoc = `{"name":"Hunted","told":"sometimes","maintenance":[{"ends_on":"rest"}]}`
+
+// Catches a quiet world mark shown on its holder's sheet by its title once
+// its entry leaves the world's list or stops compiling (a world owner
+// editing the list mid-campaign): the held copy carries its own quietness
+// as it carries its title, saved with it ([status.ToData]) and read back
+// by an inert load, so every door that tells of a held copy
+// ([status.Game.View], [status.Game.Rows], [status.Game.EndedWords] by
+// [status.TellingOf]) asks the copy when its entry cannot.
+func (s *TargetHoldsSuite) TestAQuietCopyStaysQuietWhenItsEntryIsGoneOrBroken() {
+	saved, err := status.ToData(given(s.T(), s.world(map[string]string{"hunted": huntedDoc}), "hunted", nil))
+	s.Require().NoError(err)
+	text, err := json.Marshal(saved)
+	s.Require().NoError(err)
+	var read status.Data
+	s.Require().NoError(json.Unmarshal(text, &read))
+
+	for _, later := range []struct {
+		name string
+		game *status.Game
+		why  status.InertReason
+	}{
+		{"gone from the list", s.world(map[string]string{"hunting": huntingDoc}), status.InertGone},
+		{"broken on the list", s.world(map[string]string{"hunted": brokenHuntedDoc}), status.InertBroken},
+	} {
+		out, err := later.game.Load(&status.LoadInput{Saved: read})
+		s.Require().NoError(err, later.name)
+		why, inert := status.InertOf(out.Status)
+		s.Require().True(inert, later.name)
+		s.Equal(later.why, why, later.name)
+		held := status.Held{out.Status}
+		s.Equal([]status.InertStatus{{ID: "hunted", Why: later.why, Told: status.ToldNever}}, status.Inert(held), later.name)
+		s.True(later.game.QuietHeld(out.Status), later.name)
+		s.Empty(later.game.View(held), later.name)
+		s.Empty(later.game.Rows(&status.RowsInput{Who: "deer", Held: held,
+			Gone: []effects.Gone{{Status: "hunted", Why: status.ReasonRested}}}), later.name+": not even its ending")
+		_, err = later.game.EndedWords(&status.EndedWordsInput{Status: "hunted", Why: status.ReasonRested,
+			Inert: why, Told: status.TellingOf(out.Status)})
+		s.ErrorIs(err, status.ErrQuiet, later.name)
+
+		again, err := status.ToData(out.Status)
+		s.Require().NoError(err, later.name)
+		reloaded, err := later.game.Load(&status.LoadInput{Saved: again})
+		s.Require().NoError(err, later.name)
+		s.Empty(later.game.View(status.Held{reloaded.Status}), later.name+": saved again inert, still quiet")
+	}
+
+	// Its entry back on the list and told now: the live entry decides, as
+	// its title is read live; the saved quietness is not carried over it.
+	told := s.world(map[string]string{"hunted": `{"name":"Hunted","maintenance":[{"ends_on":"rest"}]}`})
+	out, err := told.Load(&status.LoadInput{Saved: read})
+	s.Require().NoError(err)
+	s.Empty(status.TellingOf(out.Status))
+	s.Equal([]string{"Hunted"}, viewTitles(told.View(status.Held{out.Status})))
+
+	// Its entry on the list and compiling, but no longer fitting the copy
+	// (changed): the live entry decides, quiet or told, whatever the copy
+	// carries.
+	changed := status.Data{ID: "hunted", Title: "Hunted", Have: map[string]int{"uses": 1}, Marks: read.Marks}
+	shown, err := told.Load(&status.LoadInput{Saved: changed})
+	s.Require().NoError(err)
+	s.Equal([]status.InertStatus{{ID: "hunted", Why: status.InertChanged, Told: status.ToldNever}}, status.Inert(status.Held{shown.Status}))
+	s.Equal([]string{"Hunted"}, viewTitles(told.View(status.Held{shown.Status})), "told now: shown")
+	quietNow := s.world(map[string]string{"hunted": huntedDoc})
+	still, err := quietNow.Load(&status.LoadInput{Saved: status.Data{ID: "hunted", Title: "Hunted", Have: map[string]int{"uses": 1}}})
+	s.Require().NoError(err)
+	s.Empty(quietNow.View(status.Held{still.Status}), "quiet now: hidden, though the copy says nothing")
+	_, err = quietNow.EndedWords(&status.EndedWordsInput{Status: "hunted", Why: status.ReasonRested, Inert: status.InertChanged})
+	s.ErrorIs(err, status.ErrQuiet)
+
+	// An ending of a gone record's copy that says nothing of its telling
+	// is still quiet by the record's reserved name; a telling that is no
+	// telling is refused.
+	_, err = told.EndedWords(&status.EndedWordsInput{Status: "prayer-kept", Why: status.ReasonRested, Inert: status.InertGone})
+	s.ErrorIs(err, status.ErrQuiet)
+	_, err = told.EndedWords(&status.EndedWordsInput{Status: "hunted", Why: status.ReasonRested, Inert: status.InertGone, Told: "sometimes"})
+	s.Require().Error(err)
+	s.Contains(err.Error(), `told cannot be "sometimes"`)
+
+	gone := s.world(map[string]string{"hunting": huntingDoc})
+	// A record's copy saved before copies carried their quietness is
+	// still quiet when its entry is gone: no author may take its name.
+	record, err := gone.Load(&status.LoadInput{Saved: status.Data{ID: "prayer-kept"}})
+	s.Require().NoError(err)
+	s.True(gone.QuietHeld(record.Status))
+	s.Empty(gone.View(status.Held{record.Status}))
+
+	// A copy saved before copies carried their quietness says nothing of
+	// it: it loads, and is told, as gone.
+	old, err := gone.Load(&status.LoadInput{Saved: status.Data{ID: "hunted", Title: "Hunted"}})
+	s.Require().NoError(err)
+	s.False(gone.QuietHeld(old.Status))
+	s.Equal([]string{"Hunted"}, viewTitles(gone.View(status.Held{old.Status})))
+}
+
+// Catches a quiet status that shows something: a show step puts words or
+// a screen act before its holder, or a sight before whoever draws the
+// scene, which tells of it. Decode refuses every show on a status told
+// never; the compiler reaches the same refusal for when_given words.
+func (s *TargetHoldsSuite) TestAQuietStatusShowsNothing() {
+	for name, show := range map[string]string{
+		"words":  `{"kind":"show","screen":"words","words":"You feel watched."}`,
+		"screen": `{"kind":"show","screen":"fade_out"}`,
+		"what":   `{"kind":"show","what":"a glint"}`,
+	} {
+		_, err := status.Decode("watched", []byte(`{"told":"never","again":"ignore","effects":[{"on":["given"],"do":[`+show+`]}]}`))
+		s.Require().Error(err, name)
+		s.Contains(err.Error(), "shows nothing", name)
+	}
+	_, err := status.Decode("watched", []byte(`{"again":"ignore","effects":[{"on":["given"],"do":[{"kind":"show","screen":"words","words":"You feel watched."}]}]}`))
+	s.NoError(err, "a status a player is told of may show")
+}
+
+// Catches a world game's check passing an entry that does not compile:
+// [status.Game.Check] of a world game reports it, by its id.
+func (s *TargetHoldsSuite) TestAWorldGamesOwnCheckReportsAnEntryThatDoesNotCompile() {
+	problems := s.world(map[string]string{"hunted": brokenHuntedDoc}).Check()
+	s.Require().NotEmpty(problems)
+	s.Contains(errorsText(problems), "hunted")
+	s.Contains(errorsText(problems), "sometimes")
+}
+
+// Catches an ending's row worded without the game: a world status an
+// ending asks about is named on that row as on any other
+// ([status.Game.Rows] says both through [status.Game.WhyInWords]).
+func (s *TargetHoldsSuite) TestAnEndingRowNamesAWorldStatusTheSheetShows() {
+	blessed := `{"name":"Blessed by the King","maintenance":[{"ends_on":"rest"}]}`
+	courtier := `{"name":"Courtier","maintenance":[{"ends_on":"rest"}],"again":"refused"}`
+	g := s.world(map[string]string{"blessed_by_the_king": blessed, "courtier": courtier})
+	held := status.Held{given(s.T(), g, "courtier", nil)}
+	rows := g.Rows(&status.RowsInput{Who: "courtier-1", Held: held, Asked: []effects.Subject{status.Damage},
+		Answers: []status.Answer{{Status: "courtier", Ending: true, State: effects.Depends, Facet: status.TargetHolds("blessed_by_the_king")}}})
+	s.Require().NotEmpty(rows)
+	s.Equal("Depends on whether the target is under Blessed by the King", rows[0].Why)
+}
+
+// viewTitles is each row's title, in order.
+func viewTitles(rows []status.StatusRow) []string {
+	var out []string
+	for _, r := range rows {
+		out = append(out, r.Title)
+	}
+	return out
+}

@@ -221,6 +221,14 @@ func (g *Game) give(in *GiveInput) (*GiveOutput, error) {
 	}
 	st.Name, st.Given = in.ID, in.With
 	st.Title = typedTitle(st)
+	if t.quiet {
+		// The copy carries its own quietness ([TellingOf]), as it carries its
+		// title. give made the copy its own marks, so writing them is safe.
+		if st.Marks == nil {
+			st.Marks = map[string]bool{}
+		}
+		st.Marks[toldNeverMark] = true
+	}
 	return &GiveOutput{Status: st}, nil
 }
 
@@ -311,7 +319,9 @@ type Data struct {
 	Have map[string]int `json:"have,omitempty"`
 	// Marks is what it remembers, by the name of the effect or ending:
 	// once-per effects used ("once <effect>") and endings put off ("kept
-	// <ending>").
+	// <ending>"); and, for a copy of a status no player is told of, that
+	// word ([TellingOf]), kept so an inert load, whose entry may be gone,
+	// stays quiet as its Title keeps its name.
 	Marks []string `json:"marks,omitempty"`
 	// Title is the name the status was shown under when it was last saved,
 	// kept for the one reader with no other: an inert load ([Game.Load]),
@@ -441,6 +451,10 @@ func (g *Game) load(saved Data) (*LoadOutput, error) {
 	out := given.Status
 	out.Link = saved.Link
 	for _, mark := range saved.Marks {
+		if mark == toldNeverMark {
+			// The giving wrote what the entry says now ([TellingOf]).
+			continue
+		}
 		if out.Marks == nil {
 			out.Marks = map[string]bool{}
 		}
@@ -533,10 +547,7 @@ func (g *Game) Check() []error {
 	var problems []error
 	if g.world != nil {
 		for _, id := range slices.Sorted(maps.Keys(g.world.words)) {
-			if _, _, err := g.lookup(id); err != nil {
-				problems = append(problems, err)
-				continue
-			}
+			// The entry first, then the records it compiled to.
 			for _, at := range g.world.ids(id) {
 				if _, _, err := g.lookup(at); err != nil {
 					problems = append(problems, err)

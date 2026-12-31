@@ -128,7 +128,9 @@ func (s *WorldSuite) TestARulebookNameTakenByARulebookStatusLoadsInertAsAClash()
 }
 
 // A kept record whose entry is gone goes quiet like its receivers' copies:
-// each loads inert, and nothing ends.
+// each loads inert, and nothing ends. The record's copy carries its own
+// quietness ([status.TellingOf]); the receiver's, a status players are
+// told of, carries none.
 func (s *WorldSuite) TestAKeptRecordWhoseEntryIsGoneGoesQuiet() {
 	g := s.game()
 	record, ok := g.KeptRecordOf("prayer")
@@ -145,7 +147,8 @@ func (s *WorldSuite) TestAKeptRecordWhoseEntryIsGoneGoesQuiet() {
 	gone := status.RulebookGame()
 	held, err := gone.LoadHeld([]status.Data{keeper})
 	s.Require().NoError(err)
-	s.Equal([]status.InertStatus{{ID: "prayer-kept", Why: status.InertGone}}, status.Inert(held))
+	s.Equal([]status.InertStatus{{ID: "prayer-kept", Why: status.InertGone, Told: status.ToldNever}}, status.Inert(held),
+		"the record's copy carries that no player is told of it")
 	held, err = gone.LoadHeld([]status.Data{receiver})
 	s.Require().NoError(err)
 	s.Equal([]status.InertStatus{{ID: "prayer", Why: status.InertGone}}, status.Inert(held))

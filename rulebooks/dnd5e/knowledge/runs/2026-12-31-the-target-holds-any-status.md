@@ -97,11 +97,36 @@ A probe dumped `listed` and `told` for every rulebook status and for everything 
 - **Mutants for the round:** 13 tried, 13 killed.
 - **For Kirk:** `target_marked` meant the target bears the HOLDER's OWN mark. `target_holds` asks whether it holds the id from anyone, so Hunter's Mark, Hex and every "your mark" bonus cannot be said with it yet. They need a narrowing by giver later (`target_holds` of a status given by the holder). Nothing used the facet, and no mark exists yet. ([rpg-project#2066](https://github.com/KirkDiggler/rpg-project/issues/2066))
 
+## Review round (0321f9c99)
+
+- **I2: a quiet copy was told once its entry was gone or broken.** `Quiet` read only the live entry, so a held `hunted` showed as "Hunted / gone from the world's list" after a world owner removed or broke its entry. Fixed at the cause: the held copy carries its own quietness, as it carries its title.
+  - Every copy a game gives of a `told: never` status carries the mark `told never` in its Marks. The leaf's Status has no field for it; a giver's reach rides in Marks the same way.
+  - `ToData` saves the mark in `Data.Marks`, and every load puts it back, inert loads included. A load that plays drops the saved mark and lets the giving write it again, so the live entry decides, as it decides the live title.
+  - `status.TellingOf(copy)` reads the mark. `Game.QuietHeld(copy)` asks the live entry while the entry plays the copy (playing, or inert as changed), and the copy otherwise (gone, broken, clashing).
+  - `View` and `Rows` ask `QuietHeld`. `EndedWordsInput.Told` and `InertStatus.Told` carry the copy's telling to an inert ending.
+  - **The reserved-name rule stays.** Copies carry their quietness now, but two readers have no copy: an id-only `EndedWords` and a host holding only an id. A record saved before the mark existed has no mark either. The rule now lives in one helper (`recordName`) that `Quiet`, `QuietHeld` and `EndedWords` share.
+- **Everything else a gone or broken copy can still say:**
+
+  | Door | A gone or broken copy |
+  |---|---|
+  | `View`, `Rows` (its head and its ending row) | `QuietHeld`: no row |
+  | `EndedWords` | refused with `ErrQuiet` when its `Told` is never (`Inert` hands it over) |
+  | `RefusesGiving` | none: an inert copy stops nothing, and a gone id has no again to refuse by |
+  | `ReadLimits` titles, `answerTitle`, speed parts | none: an inert copy answers nothing |
+  | `heldOnce`'s error | none: an inert copy is never counted |
+  | `UnreadRow` | free, and its title comes from the host: an integration note |
+  | `TitleOf(nil, id)` | still names a quiet status: an integration note |
+
+- **m4:** `Decode` refuses any show on a `told: never` status: words, a screen act, or a sight a scene draws.
+- **m5:** two mutants are pinned. A world game's `Check` dropping an entry that does not compile is now caught by a test. That check also lost a lookup that only repeated the loop below it, which made one mutant equivalent. An ending row's words said without the game are also caught by a test.
+- **Mutants for the round:** 18 tried, 18 killed. The I2 and m4 tests failed first, against stubs that kept the old behaviour. The two m5 tests pass on correct code; their mutants are what show they can fail.
+
 ## Found
 
 - **Attack and Damage are also asked at wield with no target** (resolution `wield_bonus.go`, `heldRollEvent`). There `target_holds` has no target to read. Resolution's fill must say what that moment carries; leaving the facet out would make an asking status depend there. ([rpg-project#2066](https://github.com/KirkDiggler/rpg-project/issues/2066))
-- **A held copy saved before this change carries nothing new.** Quiet is read from the game's live template by id, never from the copy, so a saved kept record stays quiet. ([rpg-project#2066](https://github.com/KirkDiggler/rpg-project/issues/2066))
+- **A held copy saved before the copy carried its quietness has no mark.** It loads, and when its entry is gone or broken it is told, by its saved title. The exception is a compiled record, which stays quiet by its reserved name. Release wipes data, so no migration is owed. ([rpg-project#2066](https://github.com/KirkDiggler/rpg-project/issues/2066))
 
 ## Mistaken
 
 - **The new tests passed on their first run.** They could not run on `main` at all, because the API they call is new, so they never failed in the usual sense. The mutants are what show each one can fail. ([rpg-project#2066](https://github.com/KirkDiggler/rpg-project/issues/2066))
+- **The first fix for "quiet" read the template alone.** A held copy outlives its entry, so whatever the copy says must be carried by the copy, as its title already was. The I2 probe tests the copy apart from its entry. ([rpg-project#2066](https://github.com/KirkDiggler/rpg-project/issues/2066))

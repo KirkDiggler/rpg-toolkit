@@ -33,7 +33,10 @@ type statusData struct {
 	Refused string `json:"refused,omitempty"`
 	// Told is [ToldNever] for a status a player is never told of, and empty
 	// for every other ([Game.Quiet]). A [Status] does not carry it: [Decode]
-	// reads past it, once it has checked it.
+	// reads past it, once it has checked it, and refuses beside it refused
+	// words, an offer, an answer and a show (each would tell a player of
+	// it). Every copy a game gives of it carries it as a mark
+	// ([TellingOf]).
 	Told          Telling                 `json:"told,omitempty"`
 	Resources     map[string]resourceData `json:"resources,omitempty"`
 	EndsWhenEmpty []string                `json:"ends_when_empty,omitempty"`
@@ -246,6 +249,9 @@ func Decode(name string, data []byte) (Status, error) {
 			}
 			if _, asks := d.(Offer); asks && in.Told == ToldNever {
 				return Status{}, fmt.Errorf("effect %d, do %d (offer): a status told %q asks its holder nothing: an offer shows it its label and words", i, j, ToldNever)
+			}
+			if _, shows := d.(Show); shows && in.Told == ToldNever {
+				return Status{}, fmt.Errorf("effect %d, do %d (show): a status told %q shows nothing: words or a screen act before its holder, or a sight before whoever draws the scene, would tell of it", i, j, ToldNever)
 			}
 			if in.Told == ToldNever && isAnswer(d) {
 				return Status{}, fmt.Errorf("effect %d, do %d (%s): a status told %q answers nothing: what it answers would change a roll or a sheet with no row to say why; only its steps run", i, j, rec["kind"], ToldNever)
