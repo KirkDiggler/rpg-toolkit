@@ -6,6 +6,9 @@ package resolution
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -80,6 +83,9 @@ func (m *giftMachine) Start(_ context.Context, cast *Participants) (Step, error)
 				return nil, fmt.Errorf("%w: %s gives its price, and the door charged none", ErrBadStep, m.ref)
 			}
 			words := combat.GrantedWords(cast.paid)
+			if words == "" {
+				words = m.measuredToNothing()
+			}
 			return Done{Outcome: ActivationOutcome{
 				Ability:         m.ref,
 				GrantedCapacity: words,
@@ -89,6 +95,23 @@ func (m *giftMachine) Start(_ context.Context, cast *Participants) (Step, error)
 			}}, nil
 		},
 	}, nil
+}
+
+// measuredToNothing is what a gift measured in its payer's speed says when
+// the speed was 0 and the door banked nothing ("0 feet of movement": an
+// exhausted monk's Dash at level 5 spends its ki and bonus action, and the
+// player reads what they got). Empty for a gift with no measure, which
+// always banks or gives something. PICK, Kirk's to change
+// (rpg-project#2072): the alternative tells no effect at all.
+func (m *giftMachine) measuredToNothing() string {
+	if m.price == nil || len(m.price.GrantsInSpeeds) == 0 {
+		return ""
+	}
+	said := make([]string, 0, len(m.price.GrantsInSpeeds))
+	for _, key := range slices.Sorted(maps.Keys(m.price.GrantsInSpeeds)) {
+		said = append(said, fmt.Sprintf("0 feet of %s", key))
+	}
+	return strings.Join(said, ", ")
 }
 
 // validateOnlyItsPrice refuses what a gift alone requires of its payment.

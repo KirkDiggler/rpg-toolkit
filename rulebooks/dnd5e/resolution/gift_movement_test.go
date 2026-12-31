@@ -162,6 +162,10 @@ func (s *ActivateStatusTestSuite) TestADashBanksTheSpeedHerStatusesGive() {
 		{"no status", nil, 30},
 		{"unarmored movement", []status.Data{{ID: "unarmored_movement"}}, 40},
 		{"unarmored movement and exhaustion 2", []status.Data{{ID: "unarmored_movement"}, exhaustedAt(2, "")}, 20},
+		// Speed 0: the ki and the bonus action are spent and nothing is
+		// banked, and the player reads what they got (a pick Kirk may
+		// change: the alternative tells no effect).
+		{"unarmored movement and exhaustion 5", []status.Data{{ID: "unarmored_movement"}, exhaustedAt(5, "")}, 0},
 	} {
 		s.Run(c.name, func() {
 			monk := s.fixtures.monk(2)
