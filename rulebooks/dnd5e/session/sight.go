@@ -30,8 +30,12 @@ var _ encounter.Sight = sheetSeam{}
 // A MEMBER THE VERB HOLDS NO SHEET FOR IS REFUSED, never answered with a
 // default. A default applied to a missing row is a sight range nobody stated
 // for a member nobody can read, and the percept it builds would be a guess
-// dressed as a fact. Nothing is cached between consults: a sheet is read at
-// the moment the composition asks (sheets.go, "no cache").
+// dressed as a fact.
+//
+// READ ONCE PER VERB, FORGOTTEN ON WRITE (rpg-project#892's rule, its
+// [sheetFactsMemo]): the encounter asks every member's range on every step
+// a witness may see (rpg-toolkit#3267), and a range changes only when the
+// member's sheet or a status on it is written, which forgets it.
 //
 // A SHEET sees as far as its statuses leave it ([status.SheetRead.SightFeet]
 // over the sheet's own range): nowhere when one takes noticing away.
@@ -41,7 +45,7 @@ var _ encounter.Sight = sheetSeam{}
 func (s sheetSeam) Sight(members []encounter.MemberID) (map[encounter.MemberID]int, error) {
 	out := make(map[encounter.MemberID]int, len(members))
 	for _, id := range members {
-		feet, err := s.sightFeetOf(id)
+		feet, err := s.facts.sightFeet(id, s.sightFeetOf)
 		if err != nil {
 			return nil, err
 		}

@@ -600,7 +600,10 @@ func TestCastleTroupeActsTranscript(t *testing.T) {
 	for _, id := range []string{"reserve-1", "reserve-2"} {
 		arrivedAt, ok := troupe.toGate[id]
 		require.True(t, ok, "precondition: %s is on the board once it arrives", id)
-		assert.Less(t, wait.toGate[id], arrivedAt, "%s walks toward the gate", id)
+		// A reserve missing from the board reads 0 and would pass Less.
+		waitedAt, ok := wait.toGate[id]
+		require.True(t, ok, "%s is still on the board after the wait", id)
+		assert.Less(t, waitedAt, arrivedAt, "%s walks toward the gate", id)
 		walks := where[session.WalkAct](wait.to("alice"), func(w session.WalkAct) bool { return w.Mover.ID == id })
 		assert.Empty(t, walks, "alice is told no step of %s's she does not see", id)
 	}

@@ -51,6 +51,12 @@ import (
 type sheetFactsMemo struct {
 	kept map[encounter.MemberID]encounter.SheetFacts
 
+	// sight is each member's sight range in feet, as [sheetSeam.Sight] read
+	// it: the encounter asks every member's on every step a witness may see
+	// (rpg-toolkit#3267), and a range changes only when the sheet or a
+	// status on it is written, which forgets it with the facts.
+	sight map[encounter.MemberID]int
+
 	// games builds the verb's game ([Manager.statusesGame]); nil builds
 	// none, and the verb has no game.
 	games func(context.Context, *SessionData) (*status.Game, error)
@@ -64,7 +70,9 @@ type sheetFactsMemo struct {
 // newSheetFactsMemo returns an empty memo for one verb, whose game games
 // builds (nil: no game).
 func newSheetFactsMemo(games func(context.Context, *SessionData) (*status.Game, error)) *sheetFactsMemo {
-	return &sheetFactsMemo{kept: make(map[encounter.MemberID]encounter.SheetFacts), games: games}
+	return &sheetFactsMemo{
+		kept: make(map[encounter.MemberID]encounter.SheetFacts), sight: make(map[encounter.MemberID]int), games: games,
+	}
 }
 
 // read answers id's facts from the memo, or reads them with fresh and keeps
@@ -87,12 +95,32 @@ func (m *sheetFactsMemo) read(
 	return facts, nil
 }
 
-// forget drops what the memo holds for id, after its sheet was written.
+// sightFeet answers id's sight range from the memo, or reads it with fresh
+// and keeps it. A nil memo keeps nothing; a failed read is not kept.
+func (m *sheetFactsMemo) sightFeet(id encounter.MemberID, fresh func(encounter.MemberID) (int, error)) (int, error) {
+	if m != nil {
+		if feet, ok := m.sight[id]; ok {
+			return feet, nil
+		}
+	}
+	feet, err := fresh(id)
+	if err != nil {
+		return 0, err
+	}
+	if m != nil {
+		m.sight[id] = feet
+	}
+	return feet, nil
+}
+
+// forget drops what the memo holds for id, its facts and its sight, after
+// its sheet was written.
 func (m *sheetFactsMemo) forget(id string) {
 	if m == nil {
 		return
 	}
 	delete(m.kept, encounter.MemberID(id))
+	delete(m.sight, encounter.MemberID(id))
 }
 
 // copyFacts is facts with its lists copied.

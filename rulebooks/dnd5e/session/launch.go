@@ -139,8 +139,10 @@ type launchMonster struct {
 // ErrDuplicateMember (an id claimed twice), ErrSessionExists,
 // ErrSeatedElsewhere, ErrNoCharacter, ErrBadCharacter, ErrNoRef, ErrBadRef,
 // ErrNoLoader, ErrUnknownContent, ErrShadowedRef (an authored template named
-// for a rulebook monster), ErrNoFaction, ErrBadPosition, or ErrSaveFailed
-// with a populated report.
+// for a rulebook monster), ErrNoFaction, ErrBadPosition, ErrGivingRefused (a
+// giving the turn a launch's fight begins cannot make: it comes with
+// ErrSaveFailed, the rested sheets and seats written and the run not), or
+// ErrSaveFailed with a populated report.
 func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("launch: %w", ErrNilInput)

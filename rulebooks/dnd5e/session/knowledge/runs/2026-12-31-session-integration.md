@@ -160,11 +160,15 @@ Survived, and named:
 - **The Max filter on a told giving.** No test reaches exhaustion 6.
 - **A leaver marked changed by a giving alone.** frenzied's own ending already marks her changed.
 
+- **Sight is read once per verb** (review 6577142482, rpg-project#2076): `sheetSeam.Sight` reloaded every member's sheet on every step a witness may see (rpg-toolkit#3267). It now keeps each range in the verb's `sheetFactsMemo`, forgotten by the same writes (write.go: a character save, a dirty monster sheet). Failing first: `TestASightRangeIsReadOncePerVerbAndAWrittenSheetIsReadAgain` read alice twice; the mutant that keeps a range past a write misses a blindness given mid-verb. `BenchmarkCastleSheets` (30x x3) against `46f61ee3a`: OneStep monster loads 59.63 -> 56.80, character reads 34.07 -> 33.73; OneWorldRound 281.9 -> 171.4 and 170.9 -> 157.9.
+
 ## Mistaken
 
 - **The second time a refusal was answered stale** (first the flurry press, then any non-conflict swing). Both times a refusal reached the gate by a path the gate did not look on. The fix this time is at the gate, verb by verb, not at the refusal.
 - **A false comment** (write.go, `exitDepartedCombatants`): "a member who exited the run was settled by its own door". Nothing settles her: Exit never clears the economy, and the settlement read finds no roster entry. The comment now says what is true. The behaviour is a known lie.
 
+- **"Nothing written at every door" was claimed for `ErrGivingRefused` without probing Launch** (review 6577142482). Launch saves the rested sheets and seats before it places the board, so a giving refused by its fight's first turn comes back with `ErrSaveFailed` and a report naming them. The claim now says so (errors.go, Launch's doc, `docs/status.md`), pinned by `TestALaunchWhoseFirstTurnGivesWhatCannotBeHeldReportsWhatItWrote`; the mutant that drops the report at the board is red.
+- **Two tests passed a wrong answer** (review 6577142482): `oneStepApart`'s test used cells on one axis, so a square-grid reading (`max(|dx|,|dy|)==1`, joining (0,0) to (1,1)) and `<=1` both survived; the troupe's `Less` passed a reserve missing from the board (a missing key reads 0). `TestOneStepApartIsAHexNeighbour`, an off-axis walk case and a presence check now kill each.
 - A mutation run reported "survived" for mutants that did not build (a variable left unused). Rerun with build failures caught.
 - The first shield fix on the attack duel did nothing: `rewound()` writes the fixture sheets back after the launch. Both places now hold the shield.
 - **A key misread as a mapping.** At v0.339.4 `character.GrantedActionKey(combat.CapacityFlurryStrike)` was reported as a function returning "flurry_strike" against the ledger's "flurry_strikes". `GrantedActionKey` is a type: that expression converts the capacity's name, which is not the granted key. No caller in session keys that way; rpg-toolkit#3258 makes them one key.

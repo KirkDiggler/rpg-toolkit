@@ -321,6 +321,34 @@ func (s *ActFoldSuite) TestAWalkBreaksWhereItsWitnessMissedAStep() {
 		s.Equal([]spatial.Position{d, e}, path(acts[2].Body.(WalkAct)),
 			"it resumes where she saw it again, not from where she lost it")
 	})
+
+	s.Run("off the axis", func() {
+		// (1,1) is two hex steps from (0,0), through (1,0) or (0,1), though
+		// no axis count differs by more than one: a square-grid reading joins
+		// them, drawing the line through the cell she never saw.
+		from, off := cell(0, 0), cell(1, 1)
+		acts := foldActs("sess", "fighter", ownStory([]record.Entry{
+			s.step(walk, "gate-1", from), s.step(walk, "gate-1", off),
+		}))
+		s.Require().Len(acts, 2, "two pieces: the step between was not seen")
+		s.Equal([]spatial.Position{off}, path(acts[1].Body.(WalkAct)))
+	})
+}
+
+// TestOneStepApartIsAHexNeighbour pins the neighbour test to the axial hex
+// cells the encounter hands out: each of a cell's six neighbours is one step,
+// and neither the cell itself nor a diagonal no hex shares an edge with is.
+func (s *ActFoldSuite) TestOneStepApartIsAHexNeighbour() {
+	origin := cell(0, 0)
+	for _, n := range []spatial.Position{
+		cell(1, 0), cell(-1, 0), cell(0, 1), cell(0, -1), cell(1, -1), cell(-1, 1),
+	} {
+		s.True(oneStepApart(origin, n), "%v neighbours the origin", n)
+		s.True(oneStepApart(n, origin), "and the origin neighbours %v", n)
+	}
+	for _, far := range []spatial.Position{origin, cell(1, 1), cell(-1, -1), cell(2, 0), cell(2, -1)} {
+		s.False(oneStepApart(origin, far), "%v is not one step from the origin", far)
+	}
 }
 
 // TestResumeAfterASegmentFoldsTheSameSuffix is R31's point: resuming after

@@ -14,6 +14,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -211,4 +212,47 @@ func TestAGivingTheRulesRefuseIsRefusedByNameAtTheDoor(t *testing.T) {
 	require.NotErrorIs(t, err, session.ErrStaleDeclaration)
 	require.ErrorContains(t, err, "monk_level", "the account names what the holder lacks")
 	require.Equal(t, before.Statuses, h.characters.byID["alice"].Statuses, "nothing was given")
+}
+
+// Catches the claim that a refused giving writes nothing, at the one door
+// where that is not so: Launch saves the party's rested sheets and seats
+// before it places the board (launch.go step 3), so a giving refused by the
+// turn a launch's fight begins comes back as ErrGivingRefused AND
+// ErrSaveFailed, its report naming what landed. The giving itself was not
+// written, the run was not saved, and launching again answers the same.
+func TestALaunchWhoseFirstTurnGivesWhatCannotBeHeldReportsWhatItWrote(t *testing.T) {
+	session.WithRuleShapesForTest(t, map[string]json.RawMessage{
+		"fleet-at-start": json.RawMessage(`{"title":"Fleet at start","again":"replace","effects":[` +
+			`{"name":"fleet","on":["turn_start"],"do":[{"kind":"apply","status":"unarmored_movement","to":"holder"}]}]}`),
+	})
+	characters := newFakeCharacters(holding(armedFighter("alice"), "fleet-at-start"))
+	sessions := newFakeSessions()
+	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(&fakeStream{}),
+		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: testDice{}, TurnDriver: session.Pass{},
+		Sessions: sessions, Encounters: newFakeEncounters(), Characters: characters,
+	})
+	require.NoError(t, err)
+	in := sceneInput(scene{
+		Field: encounter.FieldInput{Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 8, 8)}},
+		Party: []sceneSeat{seatAt("alice", 1, 1)},
+		Monsters: []dungeonspec.MonsterPlacement{
+			monsterAt("skeleton", refs.Monsters.Skeleton().String(), 2, 1),
+		},
+	})
+
+	for _, try := range []string{"first", "again"} {
+		_, err = hostLaunch(mgr, context.Background(), in)
+		require.ErrorIs(t, err, session.ErrGivingRefused, "%s: the rules refuse the giving", try)
+		require.ErrorIs(t, err, session.ErrSaveFailed, "%s: and the launch had written before it", try)
+		var saveErr *session.SaveError
+		require.ErrorAs(t, err, &saveErr)
+		require.ElementsMatch(t, []string{"character:alice", "seat:alice"}, saveErr.Report.Written,
+			"%s: the report names the rested sheet and the seat", try)
+		require.Empty(t, saveErr.Report.Failed, "%s: nothing failed to write", try)
+		_, given := status.Find(characters.byID["alice"].Statuses, "unarmored_movement")
+		require.False(t, given, "%s: the giving was not written", try)
+		_, getErr := sessions.GetSession(context.Background(), in.Session)
+		require.ErrorIs(t, getErr, session.ErrNotFound, "%s: no run was saved", try)
+	}
 }
