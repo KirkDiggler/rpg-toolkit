@@ -300,7 +300,7 @@ func (s *LevelUpSuite) TestAnArchetypeThatIsNotOfferedIsRefused() {
 	})
 	s.Require().Error(err)
 	s.ErrorIs(err, session.ErrBadLevelRequest)
-	s.Contains(err.Error(), "Invalid subclass choice 'battle-master'",
+	s.Contains(err.Error(), "Battle Master is not offered",
 		"the rulebook's own words: a seam-side copy of the offer would refuse in its own")
 	s.Nil(out)
 
@@ -401,7 +401,7 @@ func (s *LevelUpSuite) TestAFightingStyleThatIsNotOfferedIsRefused() {
 	})
 	s.Require().Error(err)
 	s.ErrorIs(err, session.ErrBadLevelRequest)
-	s.Contains(err.Error(), "Invalid fighting style choice 'archery'",
+	s.Contains(err.Error(), "Archery is not offered",
 		"the rulebook's own words: a seam-side copy of the offer would refuse in its own")
 	s.Nil(out)
 

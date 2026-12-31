@@ -108,6 +108,23 @@ var selectorMechanicalFields = []string{
 	// mechanical too.
 	"actions.EffectProfile.Status",
 	"actions.EffectProfile.To",
+	// Test is the d20 test the user must win for the effect to land (Hide's
+	// Stealth check against the watchers' passive Perception). Which skill is
+	// rolled and what it must meet decide what the ability does, so the test
+	// and every part of it are selector identity. None of them is words. The
+	// selector reuses EffectProfile whole, so they reach it already, and a nil
+	// Test adds nothing, so a held ID stays the same. A client reads the
+	// test from the row's facts (actions.Information's Facts.Test, and
+	// EffectTest.Words for the player's words), never from the selector,
+	// which is an opaque hash.
+	"actions.EffectProfile.Test",
+	"actions.EffectTest.Check",
+	"actions.CheckGate.Skill",
+	"actions.CheckGate.Against",
+	"actions.CheckAgainst.DC",
+	"actions.CheckAgainst.Passive",
+	"actions.PassiveScore.Skill",
+	"actions.PassiveScore.Of",
 	"actions.StatusGiving.ID",
 	"actions.StatusGiving.Rounds",
 	"actions.StatusGiving.With",

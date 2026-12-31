@@ -725,8 +725,10 @@ func (s *ConcealSuite) TestTheFightOnAConcealedDungeonIsFoughtIn() {
 	// choosing a bow target across the hall.
 	sc := concealedWorld(encounter.DoorIsClosed())
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("zed-1", refs.Monsters.Zombie().String(), 5, 1)}
+	// alice carries a shield, so her longsword is the one-handed d8 the
+	// damage below reads.
 	launched := s.startDriven(session.Driver(), sc,
-		armedSearcher("alice"), armedFighter("bob"), dullEyed("carol"))
+		withShield(armedSearcher("alice")), armedFighter("bob"), dullEyed("carol"))
 	s.Require().Len(launched.Formed, 1, "a monster in plain view and in reach forms the fight at launch")
 	s.Equal([]string{"alice", "bob", "carol", "zed-1"}, launched.Formed[0].Order)
 

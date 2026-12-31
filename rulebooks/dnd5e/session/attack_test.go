@@ -92,6 +92,18 @@ func armedFighter(id string) *character.Data {
 	}
 }
 
+// withShield straps a shield to the sheet's off hand, so its longsword is
+// wielded one-handed: a d8, not the versatile d10 a free hand rolls. A
+// fixture that only needs a known blow states its grip this way rather than
+// carrying numbers for a free hand it never meant to have.
+func withShield(sheet *character.Data) *character.Data {
+	sheet.Inventory = append(sheet.Inventory, character.InventoryItemData{
+		Type: shared.EquipmentTypeArmor, ID: string(armor.Shield), Quantity: 1,
+	})
+	sheet.EquipmentSlots[character.SlotOffHand] = string(armor.Shield)
+	return sheet
+}
+
 // duelAC is what these fixtures actually defend with: 12.
 //
 // NOT the sheet's ArmorClass field, which is 16 and inert. The strike resolves
@@ -143,7 +155,8 @@ func (s *AttackTestSuite) duel(dice session.Roller) *session.Manager {
 // sheet durable, and only the world save is left to fail.
 func (s *AttackTestSuite) breakableDuel(dice session.Roller) (*session.Manager, *failingEncounters) {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
-	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
+	// alice carries a shield: her longsword is the one-handed d8 the swings script.
+	s.characters = newFakeCharacters(withShield(armedFighter("alice")), armedFighter("bob"))
 	encounters := &failingEncounters{fakeEncounters: s.encounters}
 	s.record = &fakeRecord{}
 
@@ -154,7 +167,7 @@ func (s *AttackTestSuite) breakableDuel(dice session.Roller) (*session.Manager, 
 	s.Require().NoError(err)
 
 	launchDuel(s.T(), mgr, s.encounters)
-	rewound(s.characters, armedFighter("alice"), armedFighter("bob"))
+	rewound(s.characters, withShield(armedFighter("alice")), armedFighter("bob"))
 	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	return mgr, encounters
 }

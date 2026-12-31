@@ -49,9 +49,10 @@ type usedUpScene struct {
 
 // fighter is a fighter with no Second Wind of their own and maxHP hit points.
 // A launch starts a member at full health, so a member is hurt through a door
-// (see [usedUpScene.hurt]), never by the sheet saved before the launch.
+// (see [usedUpScene.hurt]), never by the sheet saved before the launch. The
+// fighter carries a shield, so its longsword is a one-handed d8 blow.
 func fighter(id string, maxHP int) *character.Data {
-	sheet := talkingFighter(id)
+	sheet := withShield(talkingFighter(id))
 	sheet.HitPoints, sheet.MaxHitPoints = maxHP, maxHP
 	return sheet
 }

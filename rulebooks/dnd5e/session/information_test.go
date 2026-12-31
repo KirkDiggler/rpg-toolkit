@@ -122,9 +122,12 @@ func TestAffordWarhammerFactsAboveUnchangedEffects(t *testing.T) {
 		require.NotNil(t, attack.Information)
 		require.Equal(t, assembledAttackDescription(t, warhammerBarbarian(t)), attack.Information.Description,
 			"the swing's prose is the assembled definition's own")
+		// Her off hand is free, so the versatile warhammer is wielded in two
+		// hands: the facts say so, and the die is the two-handed d10. The
+		// off-hand half below pins One-handed.
 		require.Equal(t, []session.ActionInformationDetail{
-			detail("Base damage", "1d8 + STR modifier (+3) · Bludgeoning"),
-			detail("Grip", "One-handed"),
+			detail("Base damage", "1d10 + STR modifier (+3) · Bludgeoning"),
+			detail("Grip", "Two-handed"),
 			detail("Reach", "5 ft"),
 		}, attack.Information.Details)
 
