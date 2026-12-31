@@ -225,8 +225,9 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 			return nil, fmt.Errorf("launch: %w", err)
 		}
 	}
-	// What the first rests' sheets refused, told once the party stands.
-	var refused []resolution.RefusedStep
+	// What the first rests' steps gave and their sheets refused, told once
+	// the party stands.
+	var told restTold
 	for _, id := range in.Party {
 		record, err := held.load(ctx, sheets, "party member", id)
 		if err != nil {
@@ -255,7 +256,7 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		if err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
-		refused = append(refused, resolved.Refused...)
+		told.add(resolved.Given, resolved.Refused)
 		held.hold(resolved.Character)
 		for _, peer := range resolved.DirtyCharacters {
 			held.hold(peer)
@@ -402,9 +403,9 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		}
 	}
 
-	// 4c. WHAT THE FIRST RESTS' SHEETS REFUSED is told now the party stands
-	// on the board to be shown it ([tellRefused]).
-	if err := tellRefused(scope.enc, refused); err != nil {
+	// 4c. WHAT THE FIRST RESTS GAVE AND THEIR SHEETS REFUSED is told now the
+	// party stands on the board to be shown it ([restTold]).
+	if err := told.tell(scope.enc); err != nil {
 		return nil, fmt.Errorf("launch: %w", saveErrorAfterWrites(scope, "", err))
 	}
 

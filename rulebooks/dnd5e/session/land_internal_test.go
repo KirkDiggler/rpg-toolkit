@@ -592,8 +592,9 @@ func (s *LandSuite) TestAFirstRestCarriesWhatItsSheetsRefused() {
 	s.Require().NoError(err)
 	record.Statuses = append(record.Statuses, status.Data{ID: restful})
 
-	_, refused, err := s.mgr.restOnFirstAdmission(context.Background(), s.scope, record)
+	_, told, err := s.mgr.restOnFirstAdmission(context.Background(), s.scope, record)
 	s.Require().NoError(err)
+	refused := told.refused
 	s.Require().Len(refused, 1, "the rest's refusal is handed back, not dropped")
 	s.Equal("fighter", refused[0].Holder)
 	s.Equal(restful, refused[0].Status)

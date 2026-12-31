@@ -204,12 +204,15 @@ func (m *Manager) Rest(ctx context.Context, in *RestInput) (*RestOutput, error) 
 		return nil, fmt.Errorf("rest: %w", reportUnrecorded(scope, err))
 	}
 
-	// WHAT A SHEET REFUSED AT THE REST (a grant heard with no turn to bank
-	// into) is told to its holder after the rest is recorded ([tellRefused]).
+	// WHAT THE REST'S STEPS GAVE (a status that gives another as the rest
+	// ends it) and WHAT A SHEET REFUSED (a grant heard with no turn to bank
+	// into) are told after the rest is recorded ([restTold]).
+	var told restTold
 	for _, result := range results {
-		if err := tellRefused(scope.enc, result.out.Refused); err != nil {
-			return nil, fmt.Errorf("rest: %w", reportUnrecorded(scope, err))
-		}
+		told.add(result.out.Given, result.out.Refused)
+	}
+	if err := told.tell(scope.enc); err != nil {
+		return nil, fmt.Errorf("rest: %w", reportUnrecorded(scope, err))
 	}
 
 	report, delivery, err := m.commit(ctx, scope)

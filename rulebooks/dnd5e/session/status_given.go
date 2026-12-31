@@ -89,3 +89,75 @@ func tellGivenRecord(given []encounter.ActivationResult) func(*encounter.Encount
 		return tellConcentrations(enc, told)
 	}
 }
+
+// tellGivings tells each status a held status's step gave during a call,
+// that no door's own outcome told ([resolution.Output.Given],
+// [resolution.BoundaryOutcome.Given], the rests' Given): a status that gives
+// another as it ends (frenzied's exhaustion as its rage ends), a place that
+// gives its occupant one at a turn start. Each is told as any giving is, at
+// the address the rules name it at, with its giver and what it was given
+// with, and the encounter decides who is told ([encounter.Encounter.TellGiven]).
+// The session reads what the rules gave and decides nothing about who.
+//
+// A giving at the top of a deepening status changed nothing
+// ([generic.Deepened.Unchanged]) and is not told, as a door's is not; a
+// bookkeeping record's giving is never told ([withoutBookkeeping]). A run the
+// call closed is told nothing more, as its endings are not ([tellEnded]).
+// What a giving came from (its typed From) is not told yet: the record's
+// result carries no origin until rpg-project#2057.
+//
+// Errors: a giving the rules report with no name or an address on someone
+// else (a malformed answer, told as [ErrInvalidWorld]); the encounter's
+// refusal.
+func tellGivings(enc *encounter.Encounter, given []resolution.ImposedEffect) error {
+	told := make([]encounter.ActivationResult, 0, len(given))
+	for _, g := range given {
+		if g.Kind != resolution.ImposedStatusGiven || (g.Deepened != nil && g.Deepened.Unchanged()) {
+			continue
+		}
+		if g.Description == "" || g.RecipientID == "" || g.Address.Holder != g.RecipientID {
+			return fmt.Errorf("%w: a status given to %q has no name or no address on them to tell", ErrInvalidWorld, g.RecipientID)
+		}
+		told = append(told, encounter.ActivationResult{
+			Kind: encounter.ResultStatusGiven, Address: encounterAddressOf(g.Address),
+			Name: g.Description, Detail: g.Detail, Giver: g.GiverID, Given: g.Given,
+		})
+	}
+	told = withoutBookkeeping(told)
+	if len(told) == 0 {
+		return nil
+	}
+	status, err := enc.Status()
+	if err != nil {
+		return err
+	}
+	if !status.Open {
+		return nil
+	}
+	_, err = enc.TellGiven(&encounter.TellGivenInput{Given: told})
+	return err
+}
+
+// restTold is what a rest's sheets did that is told once its resters stand
+// on the board: every status a step gave, then every step a sheet refused.
+type restTold struct {
+	given   []resolution.ImposedEffect
+	refused []resolution.RefusedStep
+}
+
+// add keeps one rester's givings and refusals.
+func (r *restTold) add(given []resolution.ImposedEffect, refused []resolution.RefusedStep) {
+	r.given = append(r.given, given...)
+	r.refused = append(r.refused, refused...)
+}
+
+// tell tells what the rest gave ([tellGivings]) and then what it refused
+// ([tellRefused]).
+//
+// Errors: either teller's.
+func (r *restTold) tell(enc *encounter.Encounter) error {
+	if err := tellGivings(enc, r.given); err != nil {
+		return err
+	}
+	return tellRefused(enc, r.refused)
+}

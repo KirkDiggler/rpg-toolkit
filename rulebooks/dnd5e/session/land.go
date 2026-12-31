@@ -248,9 +248,9 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	// every other take caused what the record tells and is told now, while
 	// the sheets still stand as the reactor took it: a swing that drops her
 	// is written in step 2.
-	saved, ended := out.Saved, out.Ended
+	saved, ended, given := out.Saved, out.Ended, out.Given
 	if boundary, ok := out.Outcome.(resolution.BoundaryOutcome); ok {
-		saved, ended = boundary.Saved, boundary.Ended
+		saved, ended, given = boundary.Saved, boundary.Ended, boundary.Given
 	}
 	gating, saved := gatingSaves(saved)
 	first, after, saved := placeTakes(takes, saved)
@@ -320,6 +320,14 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	// converter tells ([removalsCarriedBy]), then the output's (or boundary's)
 	// endings, less the removals a told break already tells ([withoutBroken]).
 	if err := tellEnded(enc, withoutBroken(slices.Concat(l.Ended, removalsCarriedBy(out.Outcome), ended), told)); err != nil {
+		return nil, unrecorded(err)
+	}
+
+	// 3b+. WHAT A HELD STATUS'S STEP GAVE that no door told (a status an
+	// ending gave, frenzied's exhaustion as its rage ends) is told after the
+	// endings, as any giving is ([tellGivings]): a copy a giving replaced is
+	// told just ahead of it.
+	if err := tellGivings(enc, given); err != nil {
 		return nil, unrecorded(err)
 	}
 

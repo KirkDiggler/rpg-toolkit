@@ -50,13 +50,22 @@ func launchActivationEventScene(
 	t *testing.T, alice, bob *character.Data,
 ) *activationEventScene {
 	t.Helper()
+	return drivenActivationEventScene(t, alice, bob, session.Pass{})
+}
+
+// drivenActivationEventScene is [launchActivationEventScene] with the
+// monsters' turns driven by driver.
+func drivenActivationEventScene(
+	t *testing.T, alice, bob *character.Data, driver session.TurnDriver,
+) *activationEventScene {
+	t.Helper()
 
 	es := &activationEventScene{
 		sessions: newFakeSessions(), encounters: newFakeEncounters(),
 		characters: newFakeCharacters(alice, bob), stream: &actCapture{},
 	}
 	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(es.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: testDice{}, TurnDriver: session.Pass{},
+		Dice: testDice{}, TurnDriver: driver,
 		Sessions: es.sessions, Encounters: es.encounters,
 		Characters: es.characters,
 	})
