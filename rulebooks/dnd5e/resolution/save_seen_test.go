@@ -145,7 +145,7 @@ func (s *SaveSeenTestSuite) baneOn(held ...status.Data) bool {
 	})
 	s.Require().NoError(err)
 	out := s.resolveSeen(machine, roller,
-		s.member(heroID, held...), s.member(allyID), s.member(courierClericID, status.Data{ID: "marker"}))
+		s.member(heroID, held...), s.member(allyID), caster(s.member(courierClericID, status.Data{ID: "marker"})))
 	cast, ok := out.Outcome.(CastOutcome)
 	s.Require().True(ok, "a cast outcome, not %T", out.Outcome)
 	s.Require().Len(cast.Targets, 1)
@@ -212,7 +212,7 @@ func (s *SaveSeenTestSuite) TestASaveWithNoOtherSourceSaysUnseen() {
 			D20Source: dnd5eEvents.RollSource{Ref: refs.Spells.ViciousMockery(), Name: "Test Save", SourceID: courierClericID},
 			Roller:    roller, Chooser: takeEveryOffer{},
 		})
-		out := s.resolveSeen(machine, roller, s.member(heroID, held), s.member(allyID), s.member(courierClericID))
+		out := s.resolveSeen(machine, roller, s.member(heroID, held), s.member(allyID), caster(s.member(courierClericID)))
 		outcome, ok := out.Outcome.(SaveOutcome)
 		s.Require().True(ok)
 		s.Require().NotNil(outcome.Result)
@@ -236,7 +236,7 @@ func (s *SaveSeenTestSuite) TestASaveWithNoOtherSourceSaysUnseen() {
 // save door directly.
 func (s *SaveSeenTestSuite) courierFor() *courier {
 	cast, err := attachAll(s.ctx, newSurface(events.NewEventBus()), &attachAllInput{
-		Game: s.game, Participants: []Participant{s.member(heroID), s.member(courierClericID)}, Roller: &facesRoller{},
+		Game: s.game, Participants: []Participant{s.member(heroID), caster(s.member(courierClericID))}, Roller: &facesRoller{},
 	})
 	s.Require().NoError(err)
 	return &courier{game: s.game, cast: cast, held: map[string]status.Held{}}
@@ -318,7 +318,7 @@ func (s *SaveSeenTestSuite) heldAfterTurnEnd(giver string, other status.Data) bo
 		Crossed: []encounter.Boundary{{Kind: encounter.TurnEnded, Subject: allyID, Round: 1}}, Roller: roller,
 	})
 	s.Require().NoError(err)
-	out := s.resolveSeen(machine, roller, s.member(heroID), s.member(allyID, hold, other), s.member(courierClericID))
+	out := s.resolveSeen(machine, roller, s.member(heroID), s.member(allyID, hold, other), caster(s.member(courierClericID)))
 	s.Empty(roller.faces, "her turn-end save is thrown")
 	for _, ch := range out.DirtyCharacters {
 		if ch.ID == allyID {
@@ -411,7 +411,7 @@ func (s *SaveSeenTestSuite) contestHolding(held ...status.Data) int {
 	cause := dnd5eEvents.SaveCause{Trigger: dnd5eEvents.SaveTriggerSpell, EffectRef: refs.Statuses.Prone(), InstigatorID: courierClericID}
 	out := s.resolveSeen(NewContest(&ContestInput{
 		Gate: gate, SaverID: heroID, Statuses: []combatActions.StatusGiving{{ID: "prone"}}, Cause: cause, Roller: roller,
-	}), roller, s.member(heroID, held...), s.member(allyID), s.member(courierClericID))
+	}), roller, s.member(heroID, held...), s.member(allyID), caster(s.member(courierClericID)))
 	o, ok := out.Outcome.(ContestOutcome)
 	s.Require().True(ok, "a contest outcome, not %T", out.Outcome)
 	s.False(o.Succeeded, "DC 30 fails")

@@ -1012,6 +1012,20 @@ var tellingWitness func(c *courier, ran Machine, out any)
 // tests.
 var resumeWitness func(frozen []byte, m Machine)
 
+// checkWitness, when set, is shown each check's courier, the pause it
+// took up (nil for [MakeCheck]; the frozen bytes for [ResumeCheck]) and
+// its output, so [tellingWitness]'s law holds the check door too, across
+// its own pauses. Nil in every build but this package's tests.
+var checkWitness func(c *courier, frozen []byte, out *CheckOutput)
+
+// witnessCheck shows c, frozen and out to [checkWitness] when a test has
+// set it.
+func witnessCheck(c *courier, frozen []byte, out *CheckOutput) {
+	if checkWitness != nil {
+		checkWitness(c, frozen, out)
+	}
+}
+
 // witness shows c, ran and out to [tellingWitness] when a test has set it;
 // in every other build the call does nothing but read that it is unset.
 func witness(c *courier, ran Machine, out any) {

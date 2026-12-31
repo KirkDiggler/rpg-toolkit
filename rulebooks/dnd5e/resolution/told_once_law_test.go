@@ -15,7 +15,8 @@ import (
 
 // The law (rpg-project#2015): every giving a call makes is told once in
 // what the call returns. TestMain sets [tellingWitness] for the whole
-// suite, so every Resolve, long rest and short rest any test runs is held
+// suite, so every Resolve, long rest, short rest, check and resumed check
+// any test runs is held
 // to it, and a door that forgets to tell a giving, or tells one twice,
 // fails the suite by name.
 //
@@ -71,8 +72,9 @@ var (
 func TestMain(m *testing.M) {
 	tellingWitness = holdToldOnce
 	resumeWitness = noteResume
+	checkWitness = holdCheckToldOnce
 	code := m.Run()
-	tellingWitness, resumeWitness = nil, nil
+	tellingWitness, resumeWitness, checkWitness = nil, nil, nil
 	if len(lawBroken) > 0 {
 		fmt.Fprintf(os.Stderr, "told-once law broken in %d call(s):\n  %s\n", len(lawBroken), strings.Join(lawBroken, "\n  "))
 		code = 1
@@ -109,10 +111,37 @@ func owedFrom(ran Machine) map[tellingKey]int {
 // link, as a telling's address does.
 type tellingKey struct{ holder, status, link string }
 
-// holdToldOnce compares what c's call owes (its givings, and what the
-// pause ran takes up left untold) with out's tellings, and records any
-// giving told other than once.
+// holdToldOnce is [holdToldOwing] for a call that ran ran, owing what
+// the pause ran takes up left untold.
 func holdToldOnce(c *courier, ran Machine, out any) {
+	var posed *Pause
+	if o, ok := out.(*Output); ok {
+		posed = o.Posed
+	}
+	holdToldOwing(c, owedFrom(ran), posed, out)
+}
+
+// holdCheckToldOnce is [holdToldOwing] for a check: owing what the pause
+// it took up (frozen, nil for none) left untold.
+func holdCheckToldOnce(c *courier, frozen []byte, out *CheckOutput) {
+	var left map[tellingKey]int
+	if frozen != nil {
+		lawMu.Lock()
+		left = owed[string(frozen)]
+		lawMu.Unlock()
+	}
+	var posed *Pause
+	if out != nil {
+		posed = out.Posed
+	}
+	holdToldOwing(c, left, posed, out)
+}
+
+// holdToldOwing compares what c's call owes (its givings, and left: what
+// the pause it took up left untold) with out's tellings, and records any
+// giving told other than once. A call that paused (posed) is held to told
+// at most once and leaves the rest owed under its frozen bytes.
+func holdToldOwing(c *courier, left map[tellingKey]int, posed *Pause, out any) {
 	if c == nil {
 		return
 	}
@@ -127,16 +156,12 @@ func holdToldOnce(c *courier, ran Machine, out any) {
 			due[k]++
 		}
 	}
-	for k, n := range owedFrom(ran) {
+	for k, n := range left {
 		due[k] += n
 	}
 	got := map[tellingKey]int{}
 	walkTellings(reflect.ValueOf(out), map[uintptr]bool{}, got)
-	var posed *Pause
-	if o, ok := out.(*Output); ok {
-		posed = o.Posed
-	}
-	left := map[tellingKey]int{}
+	stillOwed := map[tellingKey]int{}
 	var broken []string
 	for _, k := range keysOf(due, got) {
 		n, told := due[k], got[k]
@@ -145,13 +170,13 @@ func holdToldOnce(c *courier, ran Machine, out any) {
 		case told > n || (posed == nil && told != n):
 			broken = append(broken, fmt.Sprintf("%s's %s (link %q) owed %d, told %d", k.holder, k.status, k.link, n, told))
 		case posed != nil && told < n:
-			left[k] = n - told
+			stillOwed[k] = n - told
 		}
 	}
 	lawMu.Lock()
 	defer lawMu.Unlock()
 	if posed != nil {
-		owed[string(posed.Frozen)] = left
+		owed[string(posed.Frozen)] = stillOwed
 	}
 	if len(broken) > 0 {
 		lawBroken = append(lawBroken, fmt.Sprintf("%T: %s", out, strings.Join(broken, "; ")))
