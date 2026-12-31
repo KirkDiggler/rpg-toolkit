@@ -11,7 +11,7 @@ Slice [rpg-project#2036](https://github.com/KirkDiggler/rpg-project/issues/2036)
 ## Decided
 
 - One mechanism, widened: `Use` was already the "die a feature gives on a weapon" (Shillelagh's 1d8). Not stopped for a ruling. See [rpg-project#2036 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2036#issuecomment-8244749139).
-- The at-least die is its own field, not a flag on `Dice`. A resolution that has not learned it ignores it rather than replacing a quarterstaff's two-handed 1d8 with 1d4. The unarmed strike now answers with the at-least die too, so resolution's unarmed tests (`projection_test.go:336`, `frame_restored_test.go:65`) fail loudly at its bump until it is honoured. See [rpg-project#2036 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2036#issuecomment-8244749139).
+- The at-least die is its own field, not a flag on `Dice`. A resolution that has not learned it ignores it rather than replacing a quarterstaff's two-handed 1d8 with 1d4. The unarmed strike now answers with the at-least die too, so resolution's unarmed tests fail loudly at its bump until it is honoured: run against this branch's pushed commit, `TestFrameTestSuite/TestMonkUnarmedHitRollsItsDamageDieOnce` and `TestProjectionSuite/TestAProjectedAttackIsAsTheStatusesWieldIt` fail, and nothing else does. See [rpg-project#2036 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2036#issuecomment-8244749139).
 - The higher die is the default, and the rule's choice is the player's. It belongs with rpg-project#2041's wield preference; nothing is built for it. See [rpg-project#2036 rests-on](https://github.com/KirkDiggler/rpg-project/issues/2036#issuecomment-8244749139).
 
 ## Found
