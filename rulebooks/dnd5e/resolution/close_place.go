@@ -15,10 +15,11 @@ import (
 
 // ReasonClosed is the reason a place's status ends with when the host
 // closes the place ([ClosePlace]): a row or a state of the site closed it
-// (close_place). It says nothing the status's own words said: the courier
-// cannot know whether the row was a dousing, so a status that ends on
-// doused is not told doused by it.
-const ReasonClosed generic.Value = "closed"
+// (close_place). It is the rulebook's [status.ReasonClosed], worded there
+// like every reason. It says nothing the status's own words said: the
+// courier cannot know whether the row was a dousing, so a status that ends
+// on doused is not told doused by it.
+const ReasonClosed = status.ReasonClosed
 
 // PlaceClosure is why the host closes a place: one of a closed set, each
 // told with its own honest reason. A place is closed only for one of them.

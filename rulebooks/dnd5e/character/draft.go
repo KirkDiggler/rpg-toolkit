@@ -1083,13 +1083,10 @@ func (d *Draft) compileSkills(raceData *races.Data, bgGrant *backgrounds.Grant) 
 		skillMap[skill] = shared.Proficient
 	}
 
-	// Add chosen skills from choices
-	for _, choice := range d.choices {
-		if choice.Category == shared.ChoiceSkills {
-			for _, skill := range choice.SkillSelection {
-				skillMap[skill] = shared.Proficient
-			}
-		}
+	// Add the skills the class's level-1 rows grant and every chosen skill,
+	// through the applier a level-up uses ([gainOf]).
+	for _, skill := range gainOf(d.levelOneGrants(), d.choices).skills {
+		skillMap[skill] = shared.Proficient
 	}
 
 	// Add background skill proficiencies. Must happen before the expertise
@@ -1178,15 +1175,12 @@ func (d *Draft) compileProficiencies(
 	weaponProfs := make([]proficiencies.Weapon, 0)
 	toolProfs := make([]proficiencies.Tool, 0)
 
-	// Collect from class grants
-	if d.class != "" {
-		grants := classes.GetGrantsForLevel(d.class, 1)
-		for _, grant := range grants {
-			armorProfs = append(armorProfs, grant.ArmorProficiencies...)
-			weaponProfs = append(weaponProfs, grant.WeaponProficiencies...)
-			toolProfs = append(toolProfs, grant.ToolProficiencies...)
-		}
-	}
+	// Collect from the class's (and its subclass's) level-1 rows, through
+	// the applier a level-up uses ([gainOf]).
+	rows := gainOf(d.levelOneGrants(), nil)
+	armorProfs = append(armorProfs, rows.armor...)
+	weaponProfs = append(weaponProfs, rows.weapons...)
+	toolProfs = append(toolProfs, rows.tools...)
 
 	// Apply level-1 heavy-armor grants from cleric domains. Domain proficiencies are additive to the cleric base proficiencies.
 	if d.class == classes.Cleric && (d.subclass == classes.LifeDomain || d.subclass == classes.TempestDomain || d.subclass == classes.WarDomain || d.subclass == classes.NatureDomain) {
@@ -1223,11 +1217,7 @@ func (d *Draft) compileProficiencies(
 	// character here — this loop was previously missing entirely, so a
 	// validly-chosen tool proficiency never appeared on the finished
 	// character (rpg-toolkit#1555).
-	for _, choice := range d.choices {
-		if choice.Category == shared.ChoiceToolProficiency {
-			toolProfs = append(toolProfs, choice.ToolSelection...)
-		}
-	}
+	toolProfs = append(toolProfs, gainOf(nil, d.choices).tools...)
 
 	// Entertainer/Folk Hero/Guild Artisan's tool proficiency is derived
 	// from their equipment choice rather than asked as a second choice
@@ -1329,25 +1319,10 @@ func (d *Draft) compileLanguages(raceData *races.Data) []languages.Language {
 	// Add racial languages
 	langs = append(langs, raceData.Languages...)
 
-	// Add chosen languages
-	for _, choice := range d.choices {
-		if choice.Category == shared.ChoiceLanguages {
-			langs = append(langs, choice.LanguageSelection...)
-		}
-	}
-
-	// Add the class's level 1 row languages, each held once
-	if d.class != "" {
-		for _, grant := range classes.GetGrantsForLevel(d.class, 1) {
-			for _, lang := range grant.Languages {
-				if !slices.Contains(langs, lang) {
-					langs = append(langs, lang)
-				}
-			}
-		}
-	}
-
-	return langs
+	// Add chosen languages, then the class's level-1 row languages, each
+	// held once, through the applier a level-up uses ([gainOf]).
+	langs = append(langs, gainOf(nil, d.choices).languages...)
+	return addOnce(langs, gainOf(d.levelOneGrants(), nil).languages)
 }
 
 // compileInventory builds the inventory from equipment choices and grants
@@ -2044,4 +2019,14 @@ func appendSpellGrants(selected []*core.Ref, grants []spells.Spell) ([]*core.Ref
 		}
 	}
 	return selected, nil
+}
+
+// levelOneGrants is the rows creation applies as level 1: the class's level-1
+// rows and the chosen subclass's level-1 rows. A level-up applies the rows of
+// the level it takes through the same [gainOf].
+func (d *Draft) levelOneGrants() []classes.Grant {
+	if d.class == "" {
+		return nil
+	}
+	return slices.Concat(classes.GetGrantsForLevel(d.class, 1), classes.GetSubclassGrantsGainedAtLevel(d.subclass, 1))
 }

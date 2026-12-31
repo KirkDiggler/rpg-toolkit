@@ -5,6 +5,7 @@ package character
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
@@ -17,6 +18,8 @@ import (
 //     always said;
 //   - Sheet: the sheet's own armor class before any status or condition,
 //     the total of [Character.SheetAC];
+//   - Speed: the race's walking speed before any status
+//     ([Character.GetSpeed]); the speed now is [status.SheetRead].Speed;
 //   - Numbers: the character's own numbers ([Character.Numbers]).
 //
 // The sheet saves no game: for these questions the caller that holds one
@@ -30,6 +33,7 @@ func (c *Character) SheetFacts() status.SheetFacts {
 		Armored: status.SaidOf(worn != nil && worn.Category != armor.CategoryShield),
 		Shield:  status.SaidOf(c.HasShieldEquipped()),
 		Sheet:   c.SheetAC().Total,
+		Speed:   c.raceSpeed(),
 		Numbers: c.Numbers(),
 	}
 }
@@ -58,4 +62,18 @@ func (c *Character) Wielded() []status.WieldFacts {
 		})
 	}
 	return out
+}
+
+// raceSpeed is [Character.GetSpeed] for a sheet that may name no race the
+// catalogue holds (one built in place, not by Load or Finalize): 0 then,
+// so [Character.SheetFacts] still cannot fail. The 0 is silent, and making
+// it loud is not cheap: SheetFacts is a cannot-fail read used by every
+// sheet question in session, and a sheet from Load or Finalize always
+// names a known race, since both refuse any other. Only a sheet built in
+// place by a test can reach the 0.
+func (c *Character) raceSpeed() int {
+	if data := races.GetData(c.raceID); data != nil {
+		return data.Speed
+	}
+	return 0
 }

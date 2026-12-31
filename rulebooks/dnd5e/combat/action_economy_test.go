@@ -217,6 +217,14 @@ func (s *ActionEconomyTestSuite) TestReset() {
 		s.Equal(1, s.economy.ActionsRemaining, "should reset to 1, not 2")
 		s.Equal(1, s.economy.BonusActionsRemaining, "should reset to 1, not 2")
 	})
+
+	s.Run("empties the Attack action's record", func() {
+		s.economy.BankCapacity(CapacityAttackActionTaken, 1)
+
+		s.economy.Reset()
+
+		s.Zero(s.economy.AttackActionsTaken)
+	})
 }
 
 //nolint:dupl // Intentional duplication - testing same pattern for different action types

@@ -84,15 +84,13 @@ const errFlurryBeforeAttack = "Flurry of Blows comes right after you take the At
 // Attack action this turn (2014: "immediately after you take the Attack
 // action").
 //
-// WHAT IT READS FOR THE ATTACK ACTION is the ledger's own evidence: the
-// Martial Arts bonus attack that [character.CostOfAttack] banks when a monk
-// takes the Attack action. Not the attack capacity itself, which is zero
-// once the swings are spent, so a level-2 monk who has attacked would be
-// refused. Where it falls short of 2014: a monk who attacks with a weapon
-// that is not a monk weapon, or in armour or with a shield, banks no Martial
-// Arts bonus attack and is refused here, though the rule allows the flurry.
-// The Attack action recording itself (the bank side as data) is the tool
-// that closes it.
+// WHAT IT READS FOR THE ATTACK ACTION is the Attack action's own record
+// ([combat.CapacityAttackActionTaken]), which [character.CostOfAttack] banks
+// with every Attack action and nothing spends; the turn's end empties it.
+// Not the attack capacity, which is zero once the swings are spent, and not
+// the Martial Arts bonus attack, which a monk with darts, in armour or with
+// a shield never banks though the rule allows the flurry. So the refusal
+// words are said only when no Attack action was taken this turn.
 func (f *FlurryOfBlows) canPress(_ context.Context, owner core.Entity, _ FeatureInput) error {
 	accessor, ok := owner.(coreResources.ResourceAccessor)
 	if !ok {
@@ -107,7 +105,7 @@ func (f *FlurryOfBlows) canPress(_ context.Context, owner core.Entity, _ Feature
 	if !ok {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "owner cannot say what it has banked this turn")
 	}
-	if ledger.CapacityLeft(combat.CapacityMartialArtsBonusAttack) <= 0 {
+	if ledger.CapacityLeft(combat.CapacityAttackActionTaken) <= 0 {
 		return rpgerr.New(rpgerr.CodePrerequisiteNotMet, errFlurryBeforeAttack)
 	}
 	return nil

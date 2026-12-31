@@ -19,7 +19,8 @@ import (
 // order action, bonus action, reaction. Capacity reads in the order of
 // [CapacityTypes], each counted: movement in feet ("1 foot of movement",
 // "30 feet of movement"), every other capacity by its count ("2 attacks",
-// "1 flurry strike"). Every capacity in the closed set has words. A nil price and a price that gives nothing answer
+// "1 flurry strike"). Every capacity in the closed set has words; a record
+// ([capacity.IsRecord]) is not said, because it is not given to spend. A nil price and a price that gives nothing answer
 // empty; capacity a price spends ([SpendProfile.Capacity]) is a charge and
 // is not said.
 //
@@ -44,6 +45,9 @@ func GrantedWords(p *SpendProfile) string {
 		}
 	}
 	for _, key := range CapacityTypes() {
+		if capacity.IsRecord(key) {
+			continue
+		}
 		if said := capacity.Words(key, p.Grants[key]); said != "" {
 			parts = append(parts, said)
 		}

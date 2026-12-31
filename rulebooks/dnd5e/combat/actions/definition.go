@@ -6,6 +6,8 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 
+	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 )
 
@@ -55,32 +57,42 @@ func (d Definition) OnlyItsPrice() bool {
 
 // SpentCapacity returns which banked capacity this action spends, read from
 // its own price: the one action-banked key of Cost.Capacity
-// ([combat.IsActionBankedCapacity]), and whether there is exactly one. A
-// flurry strike says flurry_strike, a Martial Arts bonus strike
-// martial_arts_bonus_attack, Frenzy's bonus attack bonus_melee_attack, and
-// the Attack action's own swing attack; movement spent beside it is not
-// counted. An action that spends none, or (as no attack does) two, says
-// none.
+// ([combat.IsActionBankedCapacity]). A flurry strike says flurry_strike, a
+// Martial Arts bonus strike martial_arts_bonus_attack, Frenzy's bonus
+// attack bonus_melee_attack, and the Attack action's own swing attack;
+// movement spent beside it is not counted. An action that spends none says
+// [combat.CapacityNone], truly. A price that spends two banked capacities
+// (no attack does) is an error naming them, never "none": a reader such as
+// resolution's FacetSpends leaves the fact out rather than say something
+// false (rpg-toolkit#3239's review).
 //
 // It is read from the price rather than carried in a field beside it
 // because the price is what the gate charges: a field could only repeat it
 // or contradict it (rpg-project#2060). One fact then serves every capacity
 // attack, whoever assembled it.
-func (d Definition) SpentCapacity() (combat.CapacityType, bool) {
+func (d Definition) SpentCapacity() (combat.CapacityType, error) {
 	if d.Cost == nil {
-		return combat.CapacityNone, false
+		return combat.CapacityNone, nil
 	}
-	spent := combat.CapacityNone
-	for key, amount := range d.Cost.Capacity {
-		if amount <= 0 || !combat.IsActionBankedCapacity(key) {
-			continue
+	var spent []combat.CapacityType
+	for _, key := range combat.CapacityTypes() {
+		if d.Cost.Capacity[key] > 0 && combat.IsActionBankedCapacity(key) {
+			spent = append(spent, key)
 		}
-		if spent != combat.CapacityNone {
-			return combat.CapacityNone, false
-		}
-		spent = key
 	}
-	return spent, spent != combat.CapacityNone
+	switch len(spent) {
+	case 0:
+		return combat.CapacityNone, nil
+	case 1:
+		return spent[0], nil
+	default:
+		words := make([]string, len(spent))
+		for i, key := range spent {
+			words[i] = capacity.Words(key, d.Cost.Capacity[key])
+		}
+		return combat.CapacityNone, rpgerr.Newf(rpgerr.CodeInvalidArgument,
+			"the price spends %s; an attack spends one banked capacity", strings.Join(words, " and "))
+	}
 }
 
 // StatusOnUser returns the id of the status this description gives its user,

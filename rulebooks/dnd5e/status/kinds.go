@@ -450,6 +450,20 @@ type Base struct {
 	Label string `json:"label,omitempty"`
 }
 
+// Scale is an answer on [Speed]: the speed is multiplied by Num/Den, after
+// every [Bonus] on it is added ([SpeedOf] writes the order once).
+// Exhaustion's second level is Scale{1, 2}; a speed of 0 (grappled,
+// restrained) is Scale{0, 1}, which no addition outlasts. Den is at least
+// 1 and Num at least 0. Its kind is "scale".
+type Scale struct {
+	Num int `json:"num"`
+	Den int `json:"den"`
+
+	// Label is the words a player is shown for this answer's source, when
+	// the status names its cases more finely than its title; see [LabelOf].
+	Label string `json:"label,omitempty"`
+}
+
 // Use is an answer on [Wield], given while the holder's weapon attack is
 // assembled, before anything is rolled. Its kind is "use".
 //
@@ -812,6 +826,7 @@ func (Move) do()          {}
 func (Show) do()          {}
 func (Cannot) do()        {}
 func (Base) do()          {}
+func (Scale) do()         {}
 func (Use) do()           {}
 func (CritRange) do()     {}
 func (LeaveAt) do()       {}
@@ -876,6 +891,7 @@ var kinds = []kind{
 		role: showRole, roles: []Role{RoleStep, RoleAnswer}},
 	kindOf[Cannot]("cannot", RoleAnswer),
 	kindOf[Base]("base", RoleAnswer),
+	kindOf[Scale]("scale", RoleAnswer),
 	kindOf[Use]("use", RoleAnswer),
 	kindOf[CritRange]("crit_range", RoleAnswer),
 	kindOf[LeaveAt]("leave_at", RoleAnswer),
@@ -977,9 +993,9 @@ func answersQuestions(name string) bool {
 // or "" when it names none and the status's title stands. An answer names
 // a source on a roll's mode, a bonus, a damage multiplier, an automatic
 // failure, a reroll, an armor class base, a wield, a critical range or a
-// thing taken away ([Mode], [Bonus], [Resistance], [Immunity],
-// [Vulnerability], [AutoFail], [Reroll], [Base], [Use], [CritRange],
-// [Cannot]); each carries a Label for a status that names its cases more
+// thing taken away, or a speed scaled ([Mode], [Bonus], [Resistance],
+// [Immunity], [Vulnerability], [AutoFail], [Reroll], [Base], [Use],
+// [CritRange], [Cannot], [Scale]); each carries a Label for a status that names its cases more
 // finely than its title (prone's "Prone target within 5 feet"). Every
 // other do is "".
 func LabelOf(d Do) string {
@@ -997,6 +1013,7 @@ func (d Vulnerability) label() string { return d.Label }
 func (d AutoFail) label() string      { return d.Label }
 func (d Reroll) label() string        { return d.Label }
 func (d Base) label() string          { return d.Label }
+func (d Scale) label() string         { return d.Label }
 func (d Use) label() string           { return d.Label }
 func (d CritRange) label() string     { return d.Label }
 func (d Cannot) label() string        { return d.Label }

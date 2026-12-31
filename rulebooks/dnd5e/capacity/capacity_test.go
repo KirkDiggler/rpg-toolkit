@@ -33,6 +33,23 @@ func (s *CapacitySuite) TestTheTurnsOwnCapacitiesAreNotActionBanked() {
 	}
 }
 
+// The Attack action taken is a record (rpg-project#2060): the Attack
+// action banks it, nothing spends it, and a later price reads it ("right
+// after you take the Attack action"). It is not banked as part of an action
+// to spend, so a holder who cannot act still holds the record of what it
+// did; and it is the only record.
+func (s *CapacitySuite) TestTheAttackActionTakenIsARecord() {
+	key := capacity.AttackActionTaken
+	s.True(capacity.Is(key))
+	s.Contains(capacity.Types(), key)
+	s.False(capacity.IsActionBanked(key))
+	s.True(capacity.IsRecord(key))
+	s.Equal("1 Attack action taken", capacity.Words(key, 1))
+	for _, other := range capacity.Types() {
+		s.Equal(other == key, capacity.IsRecord(other), other)
+	}
+}
+
 // None and an unknown key are no capacity, and have no words.
 func (s *CapacitySuite) TestNoneAndAnUnknownKeyAreNoCapacity() {
 	for _, key := range []capacity.Type{capacity.None, "superiority_die"} {

@@ -21,10 +21,12 @@ var (
 	martialBrutalCriticalID   = refs.Statuses.BrutalCritical().ID
 	martialRecklessAttackID   = refs.Statuses.RecklessAttack().ID
 	martialUnarmoredDefenseID = refs.Statuses.UnarmoredDefense().ID
+	martialUnarmoredMoveID    = refs.Statuses.UnarmoredMovement().ID
 	martialImprovedCriticalID = refs.Statuses.ImprovedCritical().ID
 	martialMartialArtsID      = refs.Statuses.MartialArts().ID
 	martialSneakAttackID      = refs.Statuses.SneakAttack().ID
 	martialOpenHandID         = refs.Statuses.OpenHandTechnique().ID
+	martialAssassinateID      = refs.Statuses.Assassinate().ID
 )
 
 // martialGame is a game whose statuses are the martial family and the
@@ -102,10 +104,12 @@ func (s *MartialSetSuite) TestEachIsNamedTitledAndIgnoresASecondGiving() {
 		martialRecklessAttackID:   "Reckless Attack",
 		martialDangerSenseID:      "Danger Sense",
 		martialUnarmoredDefenseID: "Unarmored Defense",
+		martialUnarmoredMoveID:    "Unarmored Movement",
 		martialImprovedCriticalID: "Improved Critical",
 		martialMartialArtsID:      "Martial Arts",
 		martialSneakAttackID:      "Sneak Attack",
 		martialOpenHandID:         "Open Hand Technique",
+		martialAssassinateID:      "Assassinate",
 	}, titles)
 }
 

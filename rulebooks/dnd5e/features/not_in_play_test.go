@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/internal/notinplay"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -37,7 +38,7 @@ type wellStockedOwner struct {
 
 func newWellStockedOwner() *wellStockedOwner {
 	return &wellStockedOwner{ki: 5, level: 5, dex: 16,
-		capacity: map[combat.CapacityType]int{combat.CapacityMartialArtsBonusAttack: 1}}
+		capacity: map[combat.CapacityType]int{combat.CapacityAttackActionTaken: 1}}
 }
 
 func (o *wellStockedOwner) GetID() string            { return "stocked" }
@@ -102,7 +103,7 @@ func TestEveryNotInPlayFeatureRefusesItsPress(t *testing.T) {
 					"%s says it in player words: %q", name, err.Error())
 			}
 			require.Equal(t, 5, owner.ki, "no ki is spent")
-			require.Equal(t, map[combat.CapacityType]int{combat.CapacityMartialArtsBonusAttack: 1}, owner.capacity, "nothing is banked")
+			require.Equal(t, map[combat.CapacityType]int{combat.CapacityAttackActionTaken: 1}, owner.capacity, "nothing is banked")
 			require.Zero(t, published, "nothing is published")
 		})
 	}
@@ -132,4 +133,25 @@ func (r fixedRoll) RollN(_ context.Context, count, _ int) ([]int, error) {
 		out[i] = int(r)
 	}
 	return out, nil
+}
+
+// A feature taken off the list for a test ([notinplay.Unlist]) presses, and
+// is listed again once the test's restore runs: the flip is proven before
+// it is made, and nothing outlives the test.
+func TestAFeatureUnlistedForATestPressesUntilItsRestore(t *testing.T) {
+	ref := refs.Features.FlurryOfBlows()
+	restore := notinplay.Unlist(ref.ID)
+	_, listed := NotInPlay(ref)
+	require.False(t, listed)
+	created, err := CreateFromRef(&CreateFromRefInput{Ref: ref.String(), CharacterID: "stocked"})
+	require.NoError(t, err)
+	owner := newWellStockedOwner()
+	require.NoError(t, created.Feature.Activate(context.Background(), owner, FeatureInput{}))
+	require.Equal(t, 4, owner.ki)
+
+	restore()
+	_, listed = NotInPlay(ref)
+	require.True(t, listed)
+	require.Error(t, created.Feature.Activate(context.Background(), owner, FeatureInput{}))
+	require.Equal(t, 4, owner.ki)
 }

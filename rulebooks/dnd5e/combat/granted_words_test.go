@@ -66,6 +66,9 @@ func TestEveryCapacityHasGrantedWords(t *testing.T) {
 		combat.CapacityDeathSave:              {"1 death save", "2 death saves"},
 		combat.CapacityObjectInteraction:      {"1 object interaction", "2 object interactions"},
 		combat.CapacityBonusMeleeAttack:       {"1 bonus melee attack", "2 bonus melee attacks"},
+		// A record is not something the price gives the player to spend:
+		// it is not said ([capacity.IsRecord]).
+		combat.CapacityAttackActionTaken: {"", ""},
 	}
 	require.Len(t, words, len(combat.CapacityTypes()))
 	for _, key := range combat.CapacityTypes() {

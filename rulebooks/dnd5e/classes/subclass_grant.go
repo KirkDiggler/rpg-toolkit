@@ -7,6 +7,7 @@ import (
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
@@ -15,7 +16,7 @@ import (
 // subclass with no rows returns nil: what a subclass brings comes only from
 // its rows, and one with none brings nothing advancement can apply.
 //
-// Six subclasses have rows today: the Champion's Improved Critical at
+// Seven subclasses have rows today: the Champion's Improved Critical at
 // fighter level 3, given as the improved_critical status with crit_from 19;
 // the Berserker's Frenzy at barbarian level 3, a feature whose description
 // gives the frenzied status (rpg-project#2014);
@@ -25,7 +26,9 @@ import (
 // Draconic Bloodline's level 1 row, giving draconic_resilience, which
 // creation gives from the row; and the Way of the Open Hand's
 // open_hand_technique at monk level 3, a mark until an attack can say it
-// came from Flurry of Blows (rpg-project#2056).
+// came from Flurry of Blows (rpg-project#2056); and the Assassin's Bonus
+// Proficiencies and Assassinate at rogue level 3, both marks until their
+// tools exist (rpg-project#2065).
 func GetSubclassGrants(sub Subclass) []Grant {
 	switch sub {
 	case Champion:
@@ -46,6 +49,17 @@ func GetSubclassGrants(sub Subclass) []Grant {
 		// Open Hand Technique, a mark with no effects: what it does rides
 		// the hits of Flurry of Blows, and no attack says yet that it is one.
 		return []Grant{{Level: 3, Statuses: []StatusRef{{ID: refs.Statuses.OpenHandTechnique().ID}}}}
+	case Assassin:
+		// Bonus Proficiencies is the disguise kit and the poisoner's kit,
+		// which Advance applies (rpg-project#2068); a kit already held is
+		// held once, and 2014's "choose another" is not offered
+		// (rpg-project#2077). Assassinate is a mark that says it does not
+		// play yet.
+		return []Grant{{
+			Level:             3,
+			ToolProficiencies: []proficiencies.Tool{proficiencies.ToolDisguiseKit, proficiencies.ToolPoisoner},
+			Statuses:          []StatusRef{{ID: refs.Statuses.Assassinate().ID}},
+		}}
 	default:
 		return nil
 	}

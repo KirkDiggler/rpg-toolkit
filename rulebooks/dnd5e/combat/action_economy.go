@@ -28,6 +28,7 @@ type ActionEconomy struct {
 	FlurryStrikesRemaining           int `json:"flurry_strikes_remaining,omitempty"`             // Set by FlurryOfBlows feature (usually 2)
 	DeathSavesRemaining              int `json:"death_saves_remaining,omitempty"`                // Set once for a Dying character's turn
 	BonusMeleeAttacksRemaining       int `json:"bonus_melee_attacks_remaining,omitempty"`        // Granted by a held status's step (Frenzy)
+	AttackActionsTaken               int `json:"attack_actions_taken,omitempty"`                 // The record of the Attack action this turn: banked, read, never a cost
 
 	// ObjectInteractionsRemaining is the turn's one free object interaction.
 	// Seeded with the turn, like the three slots: a turn holds one whether or
@@ -100,7 +101,7 @@ func (ae *ActionEconomy) UseReaction() error {
 // Note: Does NOT reset AttacksRemaining (stays 0 until Attack ability is used) or
 // MovementRemaining (should be set separately via SetMovement at turn start).
 // Resets turn-granted capacity (OffHandAttacks, MartialArtsBonusAttacks,
-// FlurryStrikes, BonusMeleeAttacks) to 0, and restores the turn's one object interaction.
+// FlurryStrikes, BonusMeleeAttacks, the Attack action's record) to 0, and restores the turn's one object interaction.
 func (ae *ActionEconomy) Reset() {
 	ae.ActionsRemaining = 1
 	ae.BonusActionsRemaining = 1
@@ -112,6 +113,7 @@ func (ae *ActionEconomy) Reset() {
 	ae.FlurryStrikesRemaining = 0
 	ae.DeathSavesRemaining = 0
 	ae.BonusMeleeAttacksRemaining = 0
+	ae.AttackActionsTaken = 0
 	ae.ObjectInteractionsRemaining = 1
 }
 

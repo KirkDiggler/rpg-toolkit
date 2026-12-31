@@ -220,7 +220,9 @@ func shortRestOn(
 	if out.DirtyPlaces, err = dirtyPlaces(cast); err != nil {
 		return nil, err
 	}
-	out.PlacesEnded = cast.courier.placesEnded()
+	if out.PlacesEnded, err = cast.courier.placesEnded(); err != nil {
+		return nil, err
+	}
 	out.ReachDropped = cast.courier.reachDrops()
 
 	return out, nil
@@ -254,12 +256,16 @@ func restAnHour(
 	if err != nil {
 		return nil, err
 	}
+	ended, err := cast.courier.endedResults()
+	if err != nil {
+		return nil, err
+	}
 
 	out := &ShortRestOutput{
 		Character:           rested,
 		Result:              *result,
 		ConcentrationBreaks: breaks,
-		Ended:               append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
+		Ended:               ended,
 		Refused:             cast.courier.refusedSteps(),
 		Given:               cast.courier.untoldGivings(),
 	}

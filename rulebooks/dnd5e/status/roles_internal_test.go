@@ -32,7 +32,7 @@ var rolesByKind = map[string][]Role{
 	"show": {RoleStep, RoleAnswer}, "cannot": {RoleAnswer}, "base": {RoleAnswer}, "use": {RoleAnswer},
 	"crit_range": {RoleAnswer}, "leave_at": {RoleAnswer}, "heal": {RoleStep}, "pass": {RoleStep},
 	"relocate": {RoleStep}, "compelled": {RoleAnswer}, "count": {RoleStep}, "obscures": {RoleAnswer},
-	"sees_through": {RoleAnswer}, "grant": {RoleStep},
+	"sees_through": {RoleAnswer}, "grant": {RoleStep}, "scale": {RoleAnswer},
 }
 
 // Door: Kinds. Every kind the rulebook has is listed with the roles it
@@ -145,7 +145,7 @@ func (s *RolesSuite) TestNothingIsNoKindAndIsRefused() {
 // and no writer.
 func (s *RolesSuite) TestTheKindsThatAnswerAQuestionAreUnchanged() {
 	before := []string{"mode", "bonus", "resistance", "immunity", "vulnerability", "auto_fail",
-		"reroll", "cannot", "base", "use", "crit_range", "leave_at", "compelled", "obscures", "sees_through"}
+		"reroll", "cannot", "base", "use", "crit_range", "leave_at", "compelled", "obscures", "sees_through", "scale"}
 	var now []string
 	for _, k := range kinds {
 		if answersQuestions(k.name) {

@@ -192,10 +192,14 @@ func departOn(
 	if err != nil {
 		return nil, err
 	}
+	ended, err := cast.courier.endedResults()
+	if err != nil {
+		return nil, err
+	}
 
 	out = &DepartOutput{
 		Character: left, ConcentrationBreaks: breaks,
-		Ended:   append([]encounter.ActivationResult(nil), cast.courier.endedResults()...),
+		Ended:   ended,
 		Refused: cast.courier.refusedSteps(),
 		Given:   cast.courier.untoldGivings(),
 	}
@@ -212,7 +216,9 @@ func departOn(
 	if out.DirtyPlaces, err = dirtyPlaces(cast); err != nil {
 		return nil, err
 	}
-	out.PlacesEnded = cast.courier.placesEnded()
+	if out.PlacesEnded, err = cast.courier.placesEnded(); err != nil {
+		return nil, err
+	}
 	out.ReachDropped = cast.courier.reachDrops()
 	witness(cast.courier, nil, out)
 

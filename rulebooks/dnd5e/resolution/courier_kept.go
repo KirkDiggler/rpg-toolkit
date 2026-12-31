@@ -135,7 +135,7 @@ func (k keptRecord) lift(c *courier) (restore func(), ok bool) {
 // dropOutside ends the giving's status on every holder of it under the
 // giving's link that receivers does not name: a giving that starts over
 // is given to exactly its new set. Each is ended with the legacy path's
-// word for a benefit the remade giving did not remake ([statusRestarted]),
+// word for a benefit the remade giving did not remake ([status.ReasonRestarted]),
 // and told once ([Output.Ended]). Holders are taken in id order.
 //
 // Errors: whatever ending returns ([courier.leave]).
@@ -148,7 +148,7 @@ func (k keptRecord) dropOutside(ctx context.Context, c *courier, receivers []str
 		if !slices.ContainsFunc(c.heldBy(holder), mine) {
 			continue
 		}
-		if err := c.leave(ctx, holder, mine, generic.Value(statusRestarted)); err != nil {
+		if err := c.leave(ctx, holder, mine, status.ReasonRestarted); err != nil {
 			return err
 		}
 	}
