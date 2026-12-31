@@ -208,11 +208,15 @@ func (s *ActivationTestSuite) TestAFreeGiftIsRefusedEvenWhenItsOwnCostIsSent() {
 	s.Equal(1, data.SlotsLeft(coreCombatType.ActionStandard), "nothing was given")
 }
 
-// TEST 5. Only a slot gift makes a description with no profile legal. The
-// rules refuse the others in their own validation, and NewAction wraps that
-// sentence in ErrBadAction.
-func (s *ActivationTestSuite) TestOnlyAGiftOfASlotMakesADescriptionWithNoProfileLegal() {
-	rules := "action must populate exactly one profile, or give a turn slot as its price"
+// TEST 5. Only a price that gives makes a description with no profile legal:
+// one that gives a turn slot or banks capacity (OnlyItsPrice, widened by
+// rpg-toolkit#3182). The rules refuse a description with no cost, or a cost
+// that only charges, in their own validation, and NewAction wraps that
+// sentence in ErrBadAction. A cost that only banks capacity is now a gift,
+// built by NewAction, and its payment is refused before anything loads
+// because it charges nothing.
+func (s *ActivationTestSuite) TestOnlyAPriceThatGivesMakesADescriptionWithNoProfileLegal() {
+	rules := "action must populate exactly one profile, or give a turn slot or capacity as its price"
 	pool := monster.PoolKey(secondWindKey)
 	for _, tc := range []struct {
 		name string
@@ -220,9 +224,6 @@ func (s *ActivationTestSuite) TestOnlyAGiftOfASlotMakesADescriptionWithNoProfile
 	}{
 		{"no cost", nil},
 		{"a cost that only charges", &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{pool: 1}}},
-		{"a cost that gives only capacity", &combat.SpendProfile{
-			Grants: map[combat.CapacityType]int{combat.CapacityAttack: 1},
-		}},
 	} {
 		s.Run(tc.name, func() {
 			definition := surge(pool)
@@ -235,6 +236,18 @@ func (s *ActivationTestSuite) TestOnlyAGiftOfASlotMakesADescriptionWithNoProfile
 			s.NotContains(err.Error(), noGiftWord, "the backstop is not what refuses it")
 		})
 	}
+	s.Run("a cost that gives only capacity", func() {
+		data, _ := s.captain(5)
+		definition := surge(pool)
+		definition.Cost = &combat.SpendProfile{Grants: map[combat.CapacityType]int{combat.CapacityAttack: 1}}
+		s.Require().True(definition.OnlyItsPrice(), "a cost that banks capacity is a gift")
+
+		out, err := s.runSurgeOn(data, definition, captainID, s.surgeCost(definition, captainID))
+
+		s.Require().ErrorIs(err, ErrBadAction)
+		s.Contains(err.Error(), "is only its price and its price charges nothing")
+		s.Nil(out)
+	})
 }
 
 // TEST 6. A profile still wins: an effect with a cost that gives a slot runs

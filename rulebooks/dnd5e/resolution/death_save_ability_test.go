@@ -48,10 +48,27 @@ func (s *SaveSeenTestSuite) TestADyingCreatureHoldingDodgingMakesADeathSave() {
 	s.Equal(character.DeathSaveOutcomeFailure, out.Result.Outcome, "no advantage: the 3 stands")
 }
 
-// TestADyingCreatureHoldingDangerSenseMakesADeathSave: the rulebook's
-// Danger Sense ({ability: dex, seen: yes}) does not apply to a death save,
-// which names no ability and says seen no; the death save resolves and
-// the 3 stands.
+// TestADyingCreatureHoldingRagingMakesADeathSave: raging gives advantage
+// on Strength checks and saves ({ability: str}), so it reads a save's
+// ability as dodging does. A death save names no ability, so raging does
+// not apply, and the death save resolves: the 3 stands. Before the death
+// save named it, the courier refused the death save ("raging cannot answer
+// \"save\": ability is missing"). Raging ends when its holder drops to 0,
+// so a dying creature rarely holds it; the resolution call is what this
+// holds.
+func (s *SaveSeenTestSuite) TestADyingCreatureHoldingRagingMakesADeathSave() {
+	s.game = s.gameOf(abilitySite)
+	out, err := s.deathSaveHolding(status.Data{ID: "raging", With: map[string]any{"damage_bonus": 2}})
+	s.Require().NoError(err)
+	s.Equal(character.DeathSaveOutcomeFailure, out.Result.Outcome, "no advantage: the 3 stands")
+}
+
+// TestADyingCreatureHoldingDangerSenseMakesADeathSave is a content guard,
+// not proof of the NoAbility fix: the rulebook's real Danger Sense
+// ({ability: dex, seen: yes}) never applies to a death save. It passes
+// without the NoAbility fact, since seen no already refuses it; it fails
+// if Danger Sense's When or a death save's facts drift so that the two
+// meet.
 func (s *SaveSeenTestSuite) TestADyingCreatureHoldingDangerSenseMakesADeathSave() {
 	s.game = s.gameOf(abilitySite)
 	out, err := s.deathSaveHolding(dangerSenseHeld)
