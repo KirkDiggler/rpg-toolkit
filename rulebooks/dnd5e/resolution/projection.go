@@ -388,28 +388,29 @@ func wieldAll(
 // seam; the words are the sheet's ("1d8 bludgeoning damage · off-hand 1d4
 // piercing damage"), and with no status changing a weapon the two lines
 // are equal. A hand whose attack is refused ([ActionRefusal]) rolls
-// nothing, so it shows nothing: the refusal carries why.
+// nothing, so its part says why in the refusal's words ("unavailable:
+// Martial Arts cannot be used by this creature"), and the other hand's
+// part stays: a refused club never empties the line over a dagger that
+// rolls, and never shows the dagger's damage under the club's name.
 //
 // actions are wieldAll's kept attacks and slots the hands they were
 // compiled for, in the same order, less the refused ones.
 func wieldedDamageLine(actions []combatActions.Definition, slots []character.InventorySlot, refused []ActionRefusal) string {
-	bySlot := make(map[character.InventorySlot]combatActions.Definition, len(slots))
+	part := make(map[character.InventorySlot]string, len(slots))
 	next := 0
 	for _, slot := range slots {
-		if slices.ContainsFunc(refused, func(r ActionRefusal) bool { return r.Slot == slot }) {
+		if i := slices.IndexFunc(refused, func(r ActionRefusal) bool { return r.Slot == slot }); i >= 0 {
+			part[slot] = "unavailable: " + refused[i].Reason.Error()
 			continue
 		}
 		if next < len(actions) {
-			bySlot[slot] = actions[next]
+			part[slot] = damagePoolLine(actions[next].Attack)
 			next++
 		}
 	}
-	line := ""
-	if main, ok := bySlot[character.SlotMainHand]; ok {
-		line = damagePoolLine(main.Attack)
-	}
-	if off, ok := bySlot[character.SlotOffHand]; ok && line != "" {
-		line += " · off-hand " + damagePoolLine(off.Attack)
+	line := part[character.SlotMainHand]
+	if off, ok := part[character.SlotOffHand]; ok && line != "" {
+		line += " · off-hand " + off
 	}
 	return line
 }

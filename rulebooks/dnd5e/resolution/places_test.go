@@ -435,9 +435,12 @@ func (s *PlacesTestSuite) TestOutAndInAgainOnTheSameTurnDealsNothing() {
 	s.Equal(onTheEdge, s.moved(out).To)
 }
 
-// turnStart is the hero's turn starting, rolled with roller.
+// turnStart is the hero's turn starting, rolled with roller, seeded as a
+// host seeds it: the hero holds an economy, so her round is in CombatTurns
+// ([boundaryMachine.seeded]).
 func (s *PlacesTestSuite) turnStart(roller dice.Roller) Machine {
-	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)}, Roller: roller})
+	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)},
+		CombatTurns: map[string]int{heroID: 1}, Roller: roller})
 	s.Require().NoError(err)
 	return machine
 }
@@ -500,7 +503,7 @@ func (s *PlacesTestSuite) TestAnOfferOnTheTurnStartSaveIsTakenOrPauses() {
 
 	roller = &facesRoller{faces: []int{2}}
 	machine, err := NewBoundary(&BoundaryInput{Crossed: []encounter.Boundary{turn(encounter.TurnStarted, heroID)},
-		Roller: roller, Chooser: silentChooser{}})
+		CombatTurns: map[string]int{heroID: 1}, Roller: roller, Chooser: silentChooser{}})
 	s.Require().NoError(err)
 	out, err = s.run(machine, roller, world, places, party(resistance)...)
 	s.Require().NoError(err)

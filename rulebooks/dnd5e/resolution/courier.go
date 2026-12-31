@@ -86,9 +86,13 @@ func unfilled(holder string, st status.Status, subject string, err error) error 
 // does not have: a fighter given Martial Arts has no monk level, so
 // Martial Arts cannot say what die the fighter's dagger rolls. Error is the
 // player's words, in the voice of a [status.UseConflict]: the copy's title
-// and the rulebook's own words for the number ("Martial Arts cannot be used
-// by this creature: no number called \"monk_level\""), with no holder id,
-// status id or question in it; those stay on the fields. It is [ErrBadStep] and [status.ErrNoNumber] to errors.Is, so
+// alone ("Martial Arts cannot be used by this creature"). No id is in it:
+// not the holder's, the status's, the question's, nor the number's
+// ("monk_level"), which stays on Err for logs. A sentence that names the
+// number in words ("needs a monk level") waits on the rulebook giving the
+// number's name as a field (a typed missing-number error); this package
+// does not parse another module's text for it. It is [ErrBadStep] and
+// [status.ErrNoNumber] to errors.Is, so
 // a caller that refuses the whole interaction on a bad step still does,
 // and the projection can refuse only the one attack that needed the number
 // ([wieldAll]).
@@ -105,7 +109,7 @@ type unreadableStatus struct {
 }
 
 func (u *unreadableStatus) Error() string {
-	return fmt.Sprintf("%s cannot be used by this creature: %v", u.Title, u.Err)
+	return u.Title + " cannot be used by this creature"
 }
 
 // Unwrap is [ErrBadStep] and the rulebook's error, so errors.Is finds both
