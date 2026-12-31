@@ -335,7 +335,7 @@ func (s *BackgroundChoicesSuite) TestFullPublicPathRoundTrip() {
 	s.Require().NoError(draft.SetRace(&character.SetRaceInput{
 		RaceID: races.HalfElf,
 		Choices: character.RaceChoices{
-			Languages: []languages.Language{languages.Elvish},
+			Languages: []languages.Language{languages.Dwarvish},
 			Skills:    []skills.Skill{skills.Insight, skills.Perception},
 		},
 	}))
