@@ -1,6 +1,6 @@
 # Run — 2026-12-30 — one resource pool, the cleric's uses part 2: resolution pays a pool cost
 
-Slice [rpg-project#2002](https://github.com/KirkDiggler/rpg-project/issues/2002) of story [rpg-project#1947](https://github.com/KirkDiggler/rpg-project/issues/1947). Base: `rpg-toolkit` `main` at [`0ed638773`](https://github.com/KirkDiggler/rpg-toolkit/commit/0ed638773); `rulebooks/dnd5e` pinned at part 1's pushed [`566e388db`](https://github.com/KirkDiggler/rpg-toolkit/commit/566e388db45427f77a173e56b7bae578048cf9a2).
+Slice [rpg-project#2002](https://github.com/KirkDiggler/rpg-project/issues/2002) of story [rpg-project#1947](https://github.com/KirkDiggler/rpg-project/issues/1947). Base: `rpg-toolkit` `main` at [`0ed638773`](https://github.com/KirkDiggler/rpg-toolkit/commit/0ed638773); `rulebooks/dnd5e` pinned at part 1's pushed [`566e388db`](https://github.com/KirkDiggler/rpg-toolkit/commit/566e388db45427f77a173e56b7bae578048cf9a2), then at its review-round head [`1b5f379c6`](https://github.com/KirkDiggler/rpg-toolkit/commit/1b5f379c683f71b0b6854f5fafdaccbb3d7dabac).
 
 ## Shipped
 
@@ -22,7 +22,7 @@ Slice [rpg-project#2002](https://github.com/KirkDiggler/rpg-project/issues/2002)
 - A world list's status (`WithWorld`) is not heard by a test holder the way a shape (`WithShapes`) is; the new suite's two shapes use `shapesGame` — [rpg-toolkit#3190](https://github.com/KirkDiggler/rpg-toolkit/pull/3190).
 - The pin carries #3182's `OnlyItsPrice` (banked capacity); resolution's gift machine and `ARCHITECTURE.md` still say a turn slot — [gap](https://github.com/KirkDiggler/rpg-project/issues/2002#issuecomment-8238502781).
 - No rulebook offer names a held-status part at part 1's commit — [gap](https://github.com/KirkDiggler/rpg-project/issues/2002#issuecomment-8238502277).
-- `combat.SpendProfile.Pools` godoc and the `combat` type doc still say "expressible and unexercised in v1"; that is part 1's module — [rpg-project#2002 step 8](https://github.com/KirkDiggler/rpg-project/issues/2002).
+- `combat.SpendProfile.Pools` godoc said "expressible and unexercised in v1" at `566e388db`; part 1's review round brought it to the code at `1b5f379c6` — [rpg-project#2002 step 8](https://github.com/KirkDiggler/rpg-project/issues/2002).
 - Seven mutations of the production change, each killed and reverted: pool part dropped (`TestALightClericIsAskedAndAYesPaysTheReactionAndAUseAtTheDoor` and 10 more); nil price for a pool alone (`TestAnOfferThatCostsOnlyAPoolIsPricedAndPaid`); siblings blind to the pool (`TestOffersAtDifferentPoolsAreNotOneQuestion`); pool paid twice (`TestALightCleric…`, `TestATempestCleric…`, `TestASavedPause…`); payer at 0 uses asked (`TestAClericWhoCannotPayIsNotAsked/no_use_left`); pool paid on a decline (`TestADeclineSpendsNothing`); a monster's pool unchecked (`TestAMonsterHoldingTheStatusIsNotAsked`) — [rpg-toolkit#3190](https://github.com/KirkDiggler/rpg-toolkit/pull/3190).
 
 ## Mistaken
