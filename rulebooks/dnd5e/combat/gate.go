@@ -4,9 +4,12 @@
 package combat
 
 import (
+	"fmt"
+
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/capacity"
 )
 
 // Ledger is the account an action is paid out of.
@@ -177,9 +180,8 @@ func check(l Ledger, p *SpendProfile) error {
 		}
 	}
 	for key, amount := range p.Capacity {
-		if l.CapacityLeft(key) < amount {
-			return rpgerr.ResourceExhaustedf("%s: %d needed, %d left",
-				key, amount, l.CapacityLeft(key))
+		if left := l.CapacityLeft(key); left < amount {
+			return rpgerr.New(rpgerr.CodeResourceExhausted, capacityShortfall(key, amount, left))
 		}
 	}
 	for key, amount := range p.Pools {
@@ -200,4 +202,20 @@ func check(l Ledger, p *SpendProfile) error {
 	}
 
 	return nil
+}
+
+// capacityShortfall is a capacity running short, in a player's words from
+// the capacity's own nouns: "no flurry strike left" when one is owed and
+// none is held, else the count owed and the count left ("2 flurry strikes
+// needed, 1 left", "15 feet of movement needed, 10 left"). A key with no
+// words is said as itself.
+func capacityShortfall(key CapacityType, owed, left int) string {
+	noun := capacity.Nouns(key)[0]
+	if noun == "" {
+		return fmt.Sprintf("%s: %d needed, %d left", key, owed, left)
+	}
+	if owed == 1 && left <= 0 {
+		return "no " + noun + " left"
+	}
+	return fmt.Sprintf("%s needed, %d left", capacity.Words(key, owed), left)
 }

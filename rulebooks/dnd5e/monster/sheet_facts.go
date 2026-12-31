@@ -16,7 +16,9 @@ import "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 // already counted. Left unsaid, such a status depends and the read is
 // refused naming it; a status that sets a base (mage armor) still reads.
 // Shield is said from [Monster.HasShieldEquipped], which the monster does
-// know; Speed is the stat block's walking speed. The sheet saves no game: for these questions the caller that holds
+// know; Speed is the stat block's walking speed only: a fly, swim, climb or
+// burrow speed is not asked of the statuses and is not changed by them
+// (exhaustion's speed 0 grounds the walk alone). The sheet saves no game: for these questions the caller that holds
 // one asks ([Monster.ReadStatusesIn] is the runtime game the sheet's own
 // limits are read in). It reads the stat
 // block only and cannot fail; the Numbers map is the caller's.

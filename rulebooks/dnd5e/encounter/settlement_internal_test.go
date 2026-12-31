@@ -16,6 +16,53 @@ import (
 // fall, and its kind comes from the roster. White-box because no verb writes
 // the old shape any more: the beat is appended as a saved world would hold it.
 func TestAnOldDownBeatTakesItsKindFromTheRoster(t *testing.T) {
+	enc := settlementPair(t)
+	baseline, err := enc.NextStorySeq()
+	require.NoError(t, err)
+
+	_, err = enc.appendBeat(&record.AppendInput{
+		Audience: enc.rosterIDs(), Tags: map[string]string{"tag": "outcome"},
+		Payload: []byte(`{"beat":"down","member":"goblin"}`),
+	})
+	require.NoError(t, err)
+
+	settled, err := enc.Settlement(&SettlementInput{FromSeq: baseline})
+	require.NoError(t, err)
+	require.Len(t, settled.Falls, 1)
+	require.Equal(t, MemberID("goblin"), settled.Falls[0].Member)
+	require.Equal(t, KindMonster, settled.Falls[0].Kind, "the roster answers the kind the old beat did not carry")
+}
+
+// A transferred beat that does not say who moved, or names no clock it could
+// move to, is refused: a settlement that skipped it would say nobody left a
+// fight when the record says somebody moved (rpg-project#2074). White-box
+// because no verb writes either shape.
+func TestATransferBeatThatDoesNotSayWhatItMustIsRefused(t *testing.T) {
+	for name, payload := range map[string]string{
+		"no member":   `{"beat":"transferred","to":"world"}`,
+		"no clock":    `{"beat":"transferred","member":"goblin"}`,
+		"lunch clock": `{"beat":"transferred","member":"goblin","to":"lunch"}`,
+		"bad round":   `{"beat":"transferred","member":"goblin","to":"turn","round":"one"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			enc := settlementPair(t)
+			baseline, err := enc.NextStorySeq()
+			require.NoError(t, err)
+			_, err = enc.appendBeat(&record.AppendInput{
+				Audience: enc.rosterIDs(), Tags: map[string]string{"tag": "clock"},
+				Payload: []byte(payload),
+			})
+			require.NoError(t, err)
+
+			_, err = enc.Settlement(&SettlementInput{FromSeq: baseline})
+			require.ErrorIs(t, err, ErrInvalidData)
+		})
+	}
+}
+
+// settlementPair is alice and a goblin in plain sight, with nobody down.
+func settlementPair(t *testing.T) *Encounter {
+	t.Helper()
 	enc, err := NewEncounter(&SetupInput{
 		Field: FieldInput{Canvas: openAir(), Regions: []RegionInput{rectRegion("crypt", 0, 0, 12, 12)}},
 		Members: []MemberInput{
@@ -39,18 +86,5 @@ func TestAnOldDownBeatTakesItsKindFromTheRoster(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	baseline, err := enc.NextStorySeq()
-	require.NoError(t, err)
-
-	_, err = enc.appendBeat(&record.AppendInput{
-		Audience: enc.rosterIDs(), Tags: map[string]string{"tag": "outcome"},
-		Payload: []byte(`{"beat":"down","member":"goblin"}`),
-	})
-	require.NoError(t, err)
-
-	settled, err := enc.Settlement(&SettlementInput{FromSeq: baseline})
-	require.NoError(t, err)
-	require.Len(t, settled.Falls, 1)
-	require.Equal(t, MemberID("goblin"), settled.Falls[0].Member)
-	require.Equal(t, KindMonster, settled.Falls[0].Kind, "the roster answers the kind the old beat did not carry")
+	return enc
 }

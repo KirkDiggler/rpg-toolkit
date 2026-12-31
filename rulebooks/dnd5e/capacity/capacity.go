@@ -64,6 +64,16 @@ const (
 	// strike banked by a qualifying Attack action: each is spent on its own
 	// assembly, so a creature holding two of them spends the one it uses.
 	BonusMeleeAttack Type = "bonus_melee_attack"
+
+	// AttackActionTaken is the record that the Attack action was taken this
+	// turn (rpg-project#2060): the Attack action's price banks one, nothing
+	// spends it, and the turn's end empties it with the rest of the bank. A
+	// rule keyed on "when you take the Attack action" reads it (Flurry of
+	// Blows; in time two-weapon fighting, the Martial Arts bonus attack,
+	// Polearm Master and War Priest). It is a record ([IsRecord]), not
+	// capacity to spend, and is not action-banked: a creature that cannot
+	// act still took the action it took.
+	AttackActionTaken Type = "attack_action_taken"
 )
 
 // types is every capacity, in the order a person reads them.
@@ -76,6 +86,7 @@ var types = []Type{
 	DeathSave,
 	ObjectInteraction,
 	BonusMeleeAttack,
+	AttackActionTaken,
 }
 
 // words is each capacity's singular and plural. Movement is counted in
@@ -89,6 +100,7 @@ var words = map[Type][2]string{
 	DeathSave:              {"death save", "death saves"},
 	ObjectInteraction:      {"object interaction", "object interactions"},
 	BonusMeleeAttack:       {"bonus melee attack", "bonus melee attacks"},
+	AttackActionTaken:      {"Attack action taken", "Attack actions taken"},
 }
 
 // Types returns every capacity, in the order a person reads them. Callers
@@ -119,6 +131,13 @@ func IsActionBanked(t Type) bool {
 		return false
 	}
 }
+
+// IsRecord reports whether t is a record of something done this turn
+// rather than capacity to spend: banked by a price, spent by nothing, read
+// by a later price or check, emptied with the turn. A price's words do not
+// say it ([combat.GrantedWords]): it is not something the player is given.
+// The Attack action taken is the one record.
+func IsRecord(t Type) bool { return t == AttackActionTaken }
 
 // Nouns is t's singular and plural ("attack", "attacks"; movement in feet,
 // "foot of movement"), for a caller that says its own count, zero included

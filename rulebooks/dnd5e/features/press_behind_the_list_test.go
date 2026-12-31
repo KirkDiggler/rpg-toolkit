@@ -55,12 +55,13 @@ func (s *PressBehindTheListSuite) TestFlurryOfBlowsSpendsOneKiAndBanksTwoStrikes
 }
 
 // Flurry of Blows comes immediately after the Attack action (2014): a monk
-// who has not taken it this turn, so holds no Martial Arts bonus attack, is
-// refused in player words, and nothing is spent.
+// who has not taken it this turn holds no record of it, and is refused in
+// player words, and nothing is spent. A Martial Arts bonus attack held
+// without the record does not stand in for it.
 func (s *PressBehindTheListSuite) TestFlurryOfBlowsIsRefusedBeforeTheAttackAction() {
 	flurry := s.feature(refs.Features.FlurryOfBlows())
 	owner := newWellStockedOwner()
-	owner.capacity = map[combat.CapacityType]int{}
+	owner.capacity = map[combat.CapacityType]int{combat.CapacityMartialArtsBonusAttack: 1}
 
 	err := flurry.canPress(s.ctx, owner, FeatureInput{})
 	s.Require().Error(err)
@@ -70,6 +71,21 @@ func (s *PressBehindTheListSuite) TestFlurryOfBlowsIsRefusedBeforeTheAttackActio
 	s.Require().Error(flurry.press(s.ctx, owner, FeatureInput{}))
 	s.Equal(5, owner.ki)
 	s.Zero(owner.CapacityLeft(combat.CapacityFlurryStrike))
+}
+
+// The press reads the record of the Attack action, not the Martial Arts
+// bonus attack it may also bank (rpg-toolkit#3239's review): a monk who took
+// the Attack action with darts, in armour or with a shield banks no Martial
+// Arts bonus attack, and may still press.
+func (s *PressBehindTheListSuite) TestFlurryOfBlowsReadsTheAttackActionNotTheMartialArtsBank() {
+	flurry := s.feature(refs.Features.FlurryOfBlows())
+	owner := newWellStockedOwner()
+	owner.capacity = map[combat.CapacityType]int{combat.CapacityAttackActionTaken: 1}
+
+	s.Require().NoError(flurry.canPress(s.ctx, owner, FeatureInput{}))
+	s.Require().NoError(flurry.press(s.ctx, owner, FeatureInput{}))
+	s.Equal(2, owner.CapacityLeft(combat.CapacityFlurryStrike))
+	s.Equal(1, owner.CapacityLeft(combat.CapacityAttackActionTaken), "the record is read, never spent")
 }
 
 // With no ki the press is refused as exhausted, and nothing is banked.
