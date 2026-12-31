@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"maps"
 
-	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 )
@@ -35,10 +34,9 @@ import (
 type giftMachine struct {
 	ref     string
 	actorID string
-	// gives is the description's own gift of slots, and banks the capacity
-	// it banks, each cloned; the payment must equal both.
-	gives map[coreCombat.ActionType]int
-	banks map[combat.CapacityType]int
+	// price is the description's own cost, cloned: what it charges and
+	// what it gives. The payment must be exactly it.
+	price *combat.SpendProfile
 	words string
 }
 
@@ -61,8 +59,7 @@ func newGift(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	return &giftMachine{
 		ref:     ref,
 		actorID: in.AttackerID,
-		gives:   maps.Clone(definition.Cost.GrantSlots),
-		banks:   maps.Clone(definition.Cost.Grants),
+		price:   definition.Cost,
 		words:   combat.GrantedWords(definition.Cost),
 	}, nil
 }
@@ -90,12 +87,22 @@ func (m *giftMachine) Start(_ context.Context, cast *Participants) (Step, error)
 	}, nil
 }
 
-// validateOnlyItsPrice refuses a payment that is not exactly the gift the
+// validateOnlyItsPrice refuses a payment that is not exactly the price the
 // description states. The gift IS the cost, so a call that carried no cost, a
-// cost that charges nothing, another payer's, or a different gift (other
-// slots given, or other capacity banked) would report a gift that was never
-// given, since the words are the description's. It runs in Validate, before the world is loaded
-// and before anything is charged, because Start never sees the cost.
+// cost that charges nothing, another payer's, a different gift (other slots
+// given, or other capacity banked) or a different charge (another slot, no
+// pool, more of one) would report a gift that was never given, or given at a
+// price the rules did not set, since the words are the description's. It
+// runs in Validate, before the world is loaded and before anything is
+// charged, because Start never sees the cost.
+//
+// The door below has no description: [combat.Pay] charges whatever profile
+// it is handed, and [combat.SpendProfile.Validate] says only whether a
+// profile is well formed. So the cost's own check ([Cost.validate]) is asked
+// first, and a malformed payment (an entry at 0) is refused in its words;
+// the comparison with the description is this machine's, the one place that
+// holds the description, and its refusal names the part that differs
+// ([priceDiffers]).
 func (in *Input) validateOnlyItsPrice() error {
 	m, ok := in.Machine.(*giftMachine)
 	if !ok {
@@ -104,6 +111,9 @@ func (in *Input) validateOnlyItsPrice() error {
 	if in.Cost == nil || in.Cost.Profile == nil {
 		return fmt.Errorf("%w: %s is only its price and carries none", ErrBadAction, m.ref)
 	}
+	if err := in.Cost.validate(); err != nil {
+		return fmt.Errorf("%w: %s's payment: %w", ErrBadAction, m.ref, err)
+	}
 	if !chargesSomething(in.Cost.Profile) {
 		return fmt.Errorf("%w: %s is only its price and its price charges nothing", ErrBadAction, m.ref)
 	}
@@ -111,11 +121,37 @@ func (in *Input) validateOnlyItsPrice() error {
 		return fmt.Errorf("%w: %s is paid by the one who uses it: %q uses it, %q was named to pay",
 			ErrBadAction, m.ref, m.actorID, in.Cost.PayerID)
 	}
-	if !maps.Equal(in.Cost.Profile.GrantSlots, m.gives) || !maps.Equal(in.Cost.Profile.Grants, m.banks) {
+	paid := in.Cost.Profile
+	if !maps.Equal(paid.GrantSlots, m.price.GrantSlots) || !maps.Equal(paid.Grants, m.price.Grants) {
 		return fmt.Errorf("%w: %s gives %s and its payment gives %s", ErrBadAction, m.ref,
-			givenOrNothing(m.words), givenOrNothing(combat.GrantedWords(in.Cost.Profile)))
+			givenOrNothing(m.words), givenOrNothing(combat.GrantedWords(paid)))
+	}
+	if differs := priceDiffers(m.price, paid); differs != "" {
+		return fmt.Errorf("%w: %s %s", ErrBadAction, m.ref, differs)
 	}
 	return nil
+}
+
+// priceDiffers says how paid charges other than price: the first of its
+// slots, capacity, pools and requirements that differ, as "charges <part>
+// <price's> and its payment charges <part> <paid's>". Empty when they all
+// agree. With the gifts, compared before it ([Input.validateOnlyItsPrice]),
+// these are every part a [combat.SpendProfile] has.
+func priceDiffers(price, paid *combat.SpendProfile) string {
+	say := func(part string, want, got any) string {
+		return fmt.Sprintf("charges %s %v and its payment charges %s %v", part, want, part, got)
+	}
+	switch {
+	case !maps.Equal(price.Slots, paid.Slots):
+		return say("slots", price.Slots, paid.Slots)
+	case !maps.Equal(price.Capacity, paid.Capacity):
+		return say("capacity", price.Capacity, paid.Capacity)
+	case !maps.Equal(price.Pools, paid.Pools):
+		return say("pools", price.Pools, paid.Pools)
+	case !maps.Equal(price.Requires, paid.Requires):
+		return say("requirements", price.Requires, paid.Requires)
+	}
+	return ""
 }
 
 // givenOrNothing words an empty gift as "nothing" so a refusal reads.
