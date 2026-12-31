@@ -640,6 +640,44 @@ func offerHeld(reqs *choices.Requirements, held heldNow) {
 		}
 	}
 	reqs.Languages = asked
+	reqs.Equipment = offerToolEquipment(reqs.Equipment, held)
+}
+
+// offerToolEquipment is equipment with each question whose pick is a tool
+// proficiency ([toolGivingEquipment]) saying which of its tools a later
+// step already picked, in its label ("Choose your musical instrument
+// (Bagpipes is your Bard pick)"). A question it changes is a copy, and so
+// is the list; nothing is left out, for what an equipment question offers
+// is not trimmed.
+func offerToolEquipment(equipment []*choices.EquipmentRequirement, held heldNow) []*choices.EquipmentRequirement {
+	var out []*choices.EquipmentRequirement
+	for i, eq := range equipment {
+		if !slices.Contains(toolGivingEquipment, eq.ID) {
+			continue
+		}
+		var ids []shared.EquipmentID
+		for _, option := range eq.Options {
+			for _, category := range option.CategoryChoices {
+				for _, item := range category.Options {
+					ids = append(ids, item.ID)
+				}
+			}
+		}
+		later := laterPicks(shared.ChoiceToolProficiency, ids, held)
+		if len(later) == 0 {
+			continue
+		}
+		if out == nil {
+			out = slices.Clone(equipment)
+		}
+		noted := *eq
+		noted.Label = eq.Label + " (" + strings.Join(later, "; ") + ")"
+		out[i] = &noted
+	}
+	if out == nil {
+		return equipment
+	}
+	return out
 }
 
 // offerSkills is req with what is held left out ([offerHeld]): a copy when
