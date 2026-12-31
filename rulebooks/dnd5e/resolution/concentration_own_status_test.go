@@ -38,7 +38,9 @@ func (s *GiveStatusStatusesTestSuite) ownHoldGame() {
 // Bracing up by concentrating, and her Dodge gives dodging, which ends
 // Bracing. Her hold then ends members_empty, because Bracing was its only
 // member; the break is told with the reason Bracing ended, given_dodging,
-// and so is Bracing's removal under it. A kept giving the keeper's record
+// in its words, and Bracing's ending is told by the break alone: the break
+// names Bracing as its spell, so a removal of Bracing under it would tell
+// the one ending twice. A kept giving the keeper's record
 // ends (the cleric keeping Guarded on the hero, her record ended by a
 // giving of hush to her) ends its link: the cleric's hold is told
 // given_hush, as the record is, and the hero's Guarded under it let_go,
@@ -59,8 +61,9 @@ func (s *GiveStatusStatusesTestSuite) TestAStatusKeepingItselfUpTellsItsBreakWit
 	broke := out.ConcentrationBreaks[0]
 	s.Equal("Bracing", broke.Spell.Name)
 	s.Equal("given_dodging", broke.Reason, "the hold ended because Bracing did, and is told why Bracing did")
-	s.Require().Len(broke.Removed, 1)
-	s.Equal("given_dodging", broke.Removed[0].Reason)
+	s.Equal("Dodging was given to its holder", broke.Description)
+	s.Empty(broke.Removed, "Bracing is the spell the break names: its ending is told once, by the break, not again under it")
+	s.False(endedHas(out, heroID, status.RefOf("bracing").String()), "nor on Ended")
 
 	guarded, err := s.give(GiveStatusInput{Member: heroID, StatusID: "guarded", ApplicationID: "g-1"}, s.party(nil)...)
 	s.Require().NoError(err)

@@ -66,7 +66,7 @@ func (s *CastStatusTestSuite) TestAStormThatBreaksTheAttackersConcentrationCarri
 		s.Empty(out.ConcentrationChecks)
 		s.Empty(act.ConcentrationChecks)
 		s.Require().Len(act.ConcentrationBreaks, 1)
-		s.Equal("damage", act.ConcentrationBreaks[0].Reason)
+		s.Equal(string(status.ReasonDamaged), act.ConcentrationBreaks[0].Reason)
 		s.Equal(blessIdentity(), act.ConcentrationBreaks[0].Spell)
 		s.Require().NotNil(act.ConcentrationBreaks[0].Save)
 		s.False(act.ConcentrationBreaks[0].Save.Succeeded)

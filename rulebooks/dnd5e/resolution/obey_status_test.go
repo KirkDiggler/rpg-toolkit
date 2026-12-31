@@ -50,6 +50,7 @@ func (s *GiveStatusStatusesTestSuite) TestAGrovelEndsAStatusThatEndsWhenProneIsG
 	s.Equal(heroID, string(brk.Caster))
 	s.Equal("Bowed", brk.Spell.Name)
 	s.Equal("given_prone", brk.Reason)
-	s.Require().Len(brk.Removed, 1)
-	s.Equal("Bowed", brk.Removed[0].Name)
+	s.Equal("Prone was given to its holder", brk.Description)
+	s.Empty(brk.Removed, "Bowed is the spell the break names: its ending is told by the break, once")
+	s.False(endedHas(out.Resolved, heroID, status.RefOf("bowed").String()), "and not on Ended either")
 }

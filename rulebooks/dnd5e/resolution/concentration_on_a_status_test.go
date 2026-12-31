@@ -38,7 +38,7 @@ func (s *GiveStatusStatusesTestSuite) TestABrokenConcentrationOnASiteStatusNames
 	broke := out.ConcentrationBreaks[0]
 	s.Equal(encounter.MemberID(heroID), broke.Caster)
 	s.Equal(encounter.SpellIdentity{Ref: status.RefOf("song").String(), Name: "Song"}, broke.Spell)
-	s.Equal("damage", broke.Reason)
+	s.Equal(string(status.ReasonDamaged), broke.Reason)
 	s.Require().NotNil(broke.Save)
 	s.False(broke.Save.Succeeded)
 	s.NotContains(links(statusesOf(out, heroID)), "song", "the song ended with its concentration")
