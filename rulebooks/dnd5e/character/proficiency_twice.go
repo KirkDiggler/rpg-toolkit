@@ -98,10 +98,11 @@ type granted struct {
 	item bool
 }
 
-// grantsOf is what race, background and rows grant outright, skills and
-// tools and languages, each named by source, in that order. rows are each
+// grantsOf is what race (with its subrace's training, [races.Training]),
+// background and rows grant outright, skills and tools and languages, each
+// named by source, in that order. rows are each
 // level's grants with the name of what gave them.
-func grantsOf(race races.Race, background backgrounds.Background, rows []namedGrants) []granted {
+func grantsOf(race races.Race, subrace races.Subrace, background backgrounds.Background, rows []namedGrants) []granted {
 	var out []granted
 	add := func(kind shared.ChoiceCategory, source string, ids ...string) {
 		for _, id := range ids {
@@ -112,8 +113,8 @@ func grantsOf(race races.Race, background backgrounds.Background, rows []namedGr
 		add(shared.ChoiceSkills, race.Name(), strs(data.Skills)...)
 		add(shared.ChoiceLanguages, race.Name(), strs(data.Languages)...)
 	}
-	if grant := races.GetGrants(race); grant != nil {
-		add(shared.ChoiceToolProficiency, race.Name(), strs(grant.ToolProficiencies)...)
+	if _, _, tools := races.Training(race, subrace); len(tools) > 0 {
+		add(shared.ChoiceToolProficiency, raceSourceName(race, subrace), strs(tools)...)
 	}
 	if grant := backgrounds.GetGrants(background); grant != nil {
 		add(shared.ChoiceSkills, background.Name(), strs(grant.SkillProficiencies)...)
@@ -126,6 +127,16 @@ func grantsOf(race races.Race, background backgrounds.Background, rows []namedGr
 		add(shared.ChoiceLanguages, row.name, strs(g.languages)...)
 	}
 	return out
+}
+
+// raceSourceName is the words a player is shown for what a race's
+// training came from: the subrace when there is one ("Rock Gnome"), whose
+// row holds it with the race's, else the race.
+func raceSourceName(race races.Race, subrace races.Subrace) string {
+	if subrace != "" && subrace != races.SubraceNone {
+		return subrace.Name()
+	}
+	return race.Name()
 }
 
 // namedGrants is one level's rows with the name of what gave them.
@@ -149,7 +160,7 @@ func (c *Character) GrantedTwice() []GrantedTwice {
 			rows = append(rows, namedGrants{name: classes.SubClassName(c.subclassID), grants: levelRows.subclassGrants(c.subclassID, level)})
 		}
 	}
-	return twice(grantsOf(c.raceID, c.backgroundID, rows))
+	return twice(grantsOf(c.raceID, c.subraceID, c.backgroundID, rows))
 }
 
 // twice is each skill or tool in all that two different sources grant, in
@@ -317,7 +328,7 @@ func (d *Draft) granted() []granted {
 	if d.subclass != "" {
 		rows = append(rows, namedGrants{name: classes.SubClassName(d.subclass), grants: levelRows.subclassGrants(d.subclass, 1)})
 	}
-	return grantsOf(d.race, d.background, rows)
+	return grantsOf(d.race, d.subrace, d.background, rows)
 }
 
 // chosen is every skill, tool and language the draft's answers choose, each

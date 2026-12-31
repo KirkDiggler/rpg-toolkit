@@ -41,6 +41,9 @@ type SubraceData struct {
 	Skills  []skills.Skill
 	Weapons []proficiencies.Weapon
 	Armor   []proficiencies.Armor
+	// Tools is the tool proficiencies the subrace gives (the Rock Gnome's
+	// tinker's tools), read through [Training].
+	Tools []proficiencies.Tool
 }
 
 // Trait represents a racial trait or feature
@@ -369,6 +372,9 @@ var RaceData = map[Race]*Data{
 				AbilityIncreases: map[abilities.Ability]int{
 					abilities.CON: 1,
 				},
+				// Tinker: proficiency with tinker's tools. The devices it
+				// makes are not built.
+				Tools: []proficiencies.Tool{proficiencies.ToolTinker},
 				Traits: []Trait{
 					{
 						ID:          "artificers-lore",
@@ -507,21 +513,28 @@ func GetData(raceID Race) *Data {
 	return RaceData[raceID]
 }
 
-// Training is the weapon and armour proficiencies race and subrace give:
-// the race's Data.Weapons and the subrace's Weapons and Armor (Dwarven
-// Combat Training, the High Elf's swords and bows, the Mountain Dwarf's
-// armour). Nothing when the catalogue holds neither.
-func Training(race Race, subrace Subrace) ([]proficiencies.Weapon, []proficiencies.Armor) {
+// Training is the weapon, armour and tool proficiencies race and subrace
+// give: the race's Data.Weapons, the subrace's Weapons and Armor,
+// and the race's and subrace's Tools (Dwarven Combat Training, the High
+// Elf's swords and bows, the Mountain Dwarf's armour, the Rock Gnome's
+// tinker's tools). Nothing when the
+// catalogue holds neither. It is the one reader of them: creation's
+// proficiencies and the judge of a proficiency from two sources both ask
+// it.
+func Training(race Race, subrace Subrace) ([]proficiencies.Weapon, []proficiencies.Armor, []proficiencies.Tool) {
 	var weapons []proficiencies.Weapon
 	var armor []proficiencies.Armor
+	var tools []proficiencies.Tool
 	if data := RaceData[race]; data != nil {
 		weapons = append(weapons, data.Weapons...)
+		tools = append(tools, data.Tools...)
 	}
 	if sub := GetSubraceData(race, subrace); sub != nil {
 		weapons = append(weapons, sub.Weapons...)
 		armor = append(armor, sub.Armor...)
+		tools = append(tools, sub.Tools...)
 	}
-	return weapons, armor
+	return weapons, armor, tools
 }
 
 // GetSubraceData returns the subrace data for a given race and subrace
