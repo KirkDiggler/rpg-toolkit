@@ -216,6 +216,25 @@ func (s *CourierGrantTestSuite) TestAGrantHeardAtARestIsRefusedAndTheRestGoesOn(
 	s.Contains(left.Refused[0].Why, "has no turn to hold")
 }
 
+// Door: LongRest. A rester still holding an action economy (a long rest
+// taken straight out of a fight) is no different: the rest leaves the fight
+// before it hears anything, so a grant heard at the rest has no turn to bank
+// into and is refused and told, never banked into the economy the rest then
+// clears.
+func (s *CourierGrantTestSuite) TestAGrantHeardAtALongRestFromAFightIsStillRefused() {
+	sheet := s.member(heroID, status.Data{ID: "restful"}).Character
+	sheet.ActionEconomy = &character.ActionEconomyData{
+		TurnNumber: 1, ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1, MovementRemaining: 30,
+	}
+
+	long, err := LongRest(s.ctx, &LongRestInput{Character: sheet, Game: s.game})
+	s.Require().NoError(err)
+	s.Require().Len(long.Refused, 1, "the grant is refused and told")
+	s.Equal("restful", long.Refused[0].Status)
+	s.Contains(long.Refused[0].Why, "has no turn to hold")
+	s.Nil(long.Character.ActionEconomy, "the rest left the fight")
+}
+
 // Door: Boundary, twice. The hero and the ally both hold striking. Each
 // grant lands on its own holder's sheet at its own holder's turn start:
 // the hero's turn start grants the hero one and the ally none, and the

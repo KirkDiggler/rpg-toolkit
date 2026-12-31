@@ -62,3 +62,43 @@ func (s *CheckGateTestSuite) TestCunningActionHideMakesTheRealCheck() {
 		s.Equal(1, sheetOf(out, allyID).ActionEconomy.ActionsRemaining, "the action is not")
 	}
 }
+
+// baseHide is the rulebook's own description of the base Hide, as sheet's
+// character answers it (rpg-project#2033): the sheet describes it, not
+// this test.
+func (s *CheckGateTestSuite) baseHide(sheet *character.Data) *combatActions.Definition {
+	owner, err := character.LoadFromData(s.ctx, sheet, events.NewEventBus())
+	s.Require().NoError(err)
+	hide, described, err := owner.AbilityDefinition(*refs.CombatAbilities.Hide())
+	s.Require().NoError(err)
+	s.Require().True(described, "the sheet describes its base Hide")
+	return hide
+}
+
+// Door: Resolve with the base Hide as the sheet describes it. It is the
+// path that replaces the activation path's refusal
+// (TestTheBaseHideIsRefusedOnTheActivationPath): the same real check as
+// Cunning Action's, paid with the action instead of the bonus action.
+func (s *CheckGateTestSuite) TestTheDescribedBaseHideMakesTheRealCheck() {
+	for _, row := range []struct {
+		face   int
+		passed bool
+	}{{12, false}, {15, true}} {
+		cast := s.watched()
+		hide := s.baseHide(cast[0].Character)
+
+		out, err := s.use(hide, allyID, []int{row.face}, nil, cast...)
+
+		s.Require().NoError(err)
+		m := s.made(out)
+		s.Equal(skills.Stealth, m.Skill)
+		s.Equal(row.passed, m.Passed, "face %d", row.face)
+		if row.passed {
+			s.Contains(heldIDs(out, allyID), "hidden")
+		} else {
+			s.NotContains(heldIDs(out, allyID), "hidden", "a failed check gives nothing")
+		}
+		s.Equal(0, sheetOf(out, allyID).ActionEconomy.ActionsRemaining, "the action is spent either way")
+		s.Equal(1, sheetOf(out, allyID).ActionEconomy.BonusActionsRemaining, "the bonus action is not")
+	}
+}

@@ -19,7 +19,7 @@ import (
 //	drained  lowers its holder's hit point maximum by 5 until its holder
 //	         finishes a long rest: a wight's Life Drain's shape
 const restOrderSite = `{
-  "drained": {"again": "replace", "ends": [{"on": ["long_rest"], "why": "rested"}],
+  "drained": {"again": "replace", "ends": [{"on": ["long_rest_finished"], "why": "rested"}],
     "effects": [{"on": ["max_hit_points"], "do": [{"kind": "bonus", "amount": 5, "subtract": true}]}]}
 }`
 

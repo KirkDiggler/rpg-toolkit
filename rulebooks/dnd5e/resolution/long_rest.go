@@ -169,14 +169,23 @@ func longRestOn(
 		return nil, fmt.Errorf("%w: %q attached but is not in the cast", ErrBadParticipant, one.ID())
 	}
 
-	// The rest first ends what a rest ends, then recovers (rpg-project#2048).
+	// The rest leaves the fight first, then ends what a rest ends, then
+	// recovers (rpg-project#2048). Leaving first means each hearing reads
+	// the sheet a rest reads, with no turn: a grant heard at a rest has no
+	// turn to bank into and is refused and told, never banked into an
+	// economy the rest would then clear. ExitCombat ends and gives nothing
+	// itself, so nothing it does is a hearing's to see; ch.LongRest's own
+	// ExitCombat finds no economy and writes nothing.
+	if _, err := ch.ExitCombat(ctx, &character.ExitCombatInput{}); err != nil {
+		return nil, fmt.Errorf("resolution: long rest %q: %w", one.ID(), err)
+	}
 	// Each hearing carries what it caused before it returns. The long rest
 	// passing ([status.LongRest]) ends a rage, and the frenzy that ends with
-	// it gives its level of exhaustion; it makes whole a maximum lowered
-	// "until a long rest". Finishing the rest ([status.LongRestFinished])
-	// then takes a level of exhaustion, the frenzy's included. The sheet
-	// recovers last, so "full" hit points read the maximum the statuses
-	// left.
+	// it gives its level of exhaustion. Finishing the rest
+	// ([status.LongRestFinished]) then takes a level of exhaustion, the
+	// frenzy's included, and makes whole a maximum lowered until its holder
+	// finishes a long rest. The sheet recovers last, after both, so "full"
+	// hit points read the maximum the statuses left.
 	if err := hearAtEntry(ctx, cast, one.ID(), status.LongRest); err != nil {
 		return nil, err
 	}
