@@ -34,6 +34,9 @@ var (
 	statusMartialArts                      = statusRef("martial_arts")
 	statusOpenHandTechnique                = statusRef("open_hand_technique")
 	statusAssassinate                      = statusRef("assassinate")
+	statusWarPriest                        = statusRef("war_priest")
+	statusDiscipleOfLife                   = statusRef("disciple_of_life")
+	statusDragonAncestor                   = statusRef("dragon_ancestor")
 	statusSneakAttack                      = statusRef("sneak_attack")
 	statusFightingStyleArchery             = statusRef("fighting_style_archery")
 	statusFightingStyleDefense             = statusRef("fighting_style_defense")
@@ -113,6 +116,18 @@ func (n statusesNS) OpenHandTechnique() *core.Ref { return statusOpenHandTechniq
 // Assassinate is the ref of the assassinate status: the Assassin rogue's
 // Assassinate, at rogue 3.
 func (n statusesNS) Assassinate() *core.Ref { return statusAssassinate }
+
+// WarPriest is the ref of the war_priest status: the War Domain cleric's
+// War Priest, at cleric 1.
+func (n statusesNS) WarPriest() *core.Ref { return statusWarPriest }
+
+// DiscipleOfLife is the ref of the disciple_of_life status: the Life Domain
+// cleric's Disciple of Life, at cleric 1.
+func (n statusesNS) DiscipleOfLife() *core.Ref { return statusDiscipleOfLife }
+
+// DragonAncestor is the ref of the dragon_ancestor status: the Draconic
+// Bloodline sorcerer's Dragon Ancestor, at sorcerer 1.
+func (n statusesNS) DragonAncestor() *core.Ref { return statusDragonAncestor }
 
 // SneakAttack is the ref of the sneak_attack status: the rogue's Sneak Attack.
 func (n statusesNS) SneakAttack() *core.Ref { return statusSneakAttack }

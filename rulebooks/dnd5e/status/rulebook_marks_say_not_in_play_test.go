@@ -27,6 +27,8 @@ const notInPlay = status.NotInPlayWords + " "
 var marksReadByName = map[string]string{
 	refs.Statuses.NimbleEscape().ID: "monster/spend_profile.go prices a holder's Disengage at a bonus action; " +
 		"session/sheets.go (bonusDisengageOf) offers it as the holder's bonus-action Disengage",
+	refs.Statuses.DiscipleOfLife().ID: "character/casting.go (CastDefinition) adds 2 + the spell's level to its holder's " +
+		"healing spell of 1st level or higher",
 }
 
 // TestEveryMarkSaysWhetherItPlays holds the sheet's words honest: a status
