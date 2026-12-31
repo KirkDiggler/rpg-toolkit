@@ -13,11 +13,19 @@ This run is slice [rpg-project#2072](https://github.com/KirkDiggler/rpg-project/
   - a monster is refused a status it cannot answer (the Defense style), and is given one it can;
   - the landing guard says it watches calls, not writes to a held list.
 
+- **A rider its target cannot hold is told as not landing, and the blow lands** ([design note](https://github.com/KirkDiggler/rpg-project/issues/2072#issuecomment-8260614423); m4 of the same review).
+  - Before, a monster whose strike carried such a rider failed its whole resolution with `ErrGivingRefused`. Every retry drove the same strike, so the fight could never pass its turn.
+  - Now `courier.riderNotHeld` asks `status.Holdable` before a riding giving begins, at three doors: a strike's `OnHitStatuses`, an attack cast's hit statuses, and a failed save's statuses. A rider that cannot be held is told as a `RefusedStep` on `Output.Refused`, holder = the receiver, "cannot be held: …", and on the strike's outcome as `Given: false`.
+  - The rule is #1932's, for a second giving: a give that is the POINT of an action refuses it whole; a give that RIDES an outcome is told as not landing. Point gives and a status's own giving step still refuse at the landing.
+
 ## Evidence
 
 - `TestADashBanksTheSpeedHerStatusesGive`: a level-2 monk banks 30 with no status, 40 with Unarmored Movement, and 20 with exhaustion 2 as well. Her movement and the reported words follow.
 - `TestAMonsterIsRefusedAStatusItCannotAnswer` was checked against a mutant where only characters are asked at the give. That mutant fails the test.
+- `TestARiderItsTargetCannotHoldIsToldAndTheBlowLands`, `TestAnAttackCastsHitStatusItsTargetCannotHoldIsToldAndTheHitLands`, `TestAFailedSavesStatusItsSaverCannotHoldIsToldAndTheRestLands`: the blow, hit or failed save lands, a holdable rider beside the refused one lands, and the refusal is told to the receiver. Each failed first with `ErrGivingRefused`.
 - Mutants killed:
+  - each of the three doors not asking (1 fail each);
+  - the refusal not told, or told to the giver (3 fails each);
   - filling at the race's 30 (3 fails);
   - the gift reporting the unmeasured words (5 fails).
 
@@ -25,4 +33,6 @@ This run is slice [rpg-project#2072](https://github.com/KirkDiggler/rpg-project/
 
 - **The rulebook pin is a pseudo-version** of #3275's head until it is tagged.
 - **Session** reaches this door at its next bump.
+- **A cast's effects on a holder who cannot hold them** still refuse the whole cast (a point give). #1932's per-holder skip would extend to them. That waits on its own use case.
+- **Session's driven-turn test** (a monster's strike with such a rider passes `EndTurn`) is session's, at its bump.
 - **The base Dash action** (`combatabilities.Dash`) still banks the race's speed.

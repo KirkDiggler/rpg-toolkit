@@ -32,7 +32,9 @@ import (
 // outcome, where the legacy rider's contest is told. A gated save is told
 // once, on the first, as a [ContestOutcome] with what the hit gave as its
 // Imposed. A giving the target's statuses stopped is told with Given
-// false and nothing imposed.
+// false and nothing imposed; so is one the target cannot hold, which is
+// also told on [Output.Refused] ([courier.riderNotHeld]): the blow still
+// lands.
 
 // strikeOnHitSave is the target's save against what the hit gives.
 const strikeOnHitSave strikePhase = "on_hit_save"
@@ -139,6 +141,14 @@ func (m *strikeMachine) statusGiveOnHit(ctx context.Context, t *pendingTest) (St
 		if contest == nil || !contest.Succeeded {
 			mark := len(c.given)
 			apply := status.Apply{Status: g.ID, To: m.in.TargetID, With: maps.Clone(g.With)}
+			notHeld, err := c.riderNotHeld(from, apply)
+			if err != nil {
+				return nil, err
+			}
+			if notHeld {
+				m.outcome.Statuses = append(m.outcome.Statuses, told)
+				continue
+			}
 			if _, err := c.giveOne(ctx, from, apply, at); err != nil {
 				return nil, err
 			}

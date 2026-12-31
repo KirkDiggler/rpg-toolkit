@@ -415,26 +415,10 @@ func givenBy(s sourced, step status.Apply) string {
 // when the leaf refuses a deepening; [ErrAskHearDisagree] from
 // [courier.deepen].
 func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to string, parts map[string][]string) ([]sourced, error) {
-	with := maps.Clone(step.With)
-	if with == nil {
-		with = map[string]any{}
-	}
-	if _, said := with[status.GiverHole]; !said {
-		with[status.GiverHole] = s.Holder
-	}
-	giver, _ := with[status.GiverHole].(string)
-	if _, said := with[status.FromHole]; !said && !s.From.IsZero() {
-		with[status.FromHole] = s.From.String()
-	}
-	if err := c.fillLink(step, with); err != nil {
-		return nil, fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
-	}
-	given, err := c.game.Give(&status.GiveInput{ID: step.Status, With: with})
+	st, giver, err := c.built(s, step, to)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
+		return nil, err
 	}
-	st := given.Status
-	st.Link = step.Link
 	givenKey, err := givenKeyOf(st)
 	if err != nil {
 		return nil, fmt.Errorf("%s takes %s: %w", to, step.Status, err)
@@ -908,6 +892,79 @@ func (c *courier) takeStatus(to string, held status.Held, st status.Status) ([]s
 		return nil, held, nil, fmt.Errorf("%w: %s cannot be taken: %w", ErrBadStep, st.Name, err)
 	}
 	return dos, after, gone, nil
+}
+
+// built is the status s gives to to by step, as its landing builds it:
+// the giver and origin holes filled from s unless step's With says, the
+// link filled where the status reads one, given by the game under step's
+// link; and who gives it.
+//
+// Errors: [ErrGivingRefused] when the game cannot give it (a number its
+// resource is sized by, a hole it fills, that the giving does not supply).
+func (c *courier) built(s sourced, step status.Apply, to string) (status.Status, string, error) {
+	with := maps.Clone(step.With)
+	if with == nil {
+		with = map[string]any{}
+	}
+	if _, said := with[status.GiverHole]; !said {
+		with[status.GiverHole] = s.Holder
+	}
+	giver, _ := with[status.GiverHole].(string)
+	if _, said := with[status.FromHole]; !said && !s.From.IsZero() {
+		with[status.FromHole] = s.From.String()
+	}
+	if err := c.fillLink(step, with); err != nil {
+		return status.Status{}, "", fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
+	}
+	given, err := c.game.Give(&status.GiveInput{ID: step.Status, With: with})
+	if err != nil {
+		return status.Status{}, "", fmt.Errorf("%w: %s's %s gives %s to %s: %w", ErrGivingRefused, s.Holder, s.Status, step.Status, to, err)
+	}
+	st := given.Status
+	st.Link = step.Link
+	return st, giver, nil
+}
+
+// riderNotHeld asks, before a giving that RIDES another outcome begins,
+// whether its receiver can hold it ([status.Holdable] over the receiver's
+// sheet, the question the one landing asks, [courier.takeStatus]). One it
+// cannot hold is not given: it is told on [Output.Refused] as the
+// receiver's sheet's refusal, in its words, and the caller skips the
+// giving, so nothing is heard on Given and nothing is spent. A place, or a
+// receiver with no sheet in the cast, is asked nothing.
+//
+// THE RULE (rpg-project#2072, comment 8260614423), the one #1932 drew for
+// a second giving: a give that is the POINT of an action (a player's
+// chosen giving, an ability's or a cast's effect) refuses the action
+// whole; a give that RIDES another outcome (a strike's hit, a failed
+// save) is told as not landing for the receiver who cannot take it, and
+// the outcome it rode still happens. A monster's blow whose rider its
+// target cannot hold still lands, so its turn can pass. The rider doors
+// ask this; every other giving reaches the landing's refusal as an error.
+//
+// Errors: the building's ([courier.built]); a sheet question that fails
+// for another reason than holding.
+func (c *courier) riderNotHeld(s sourced, step status.Apply) (bool, error) {
+	facts, creature := sheetFactsOf(c.cast, step.To)
+	if !creature {
+		return false, nil
+	}
+	st, _, err := c.built(s, step, step.To)
+	if err != nil {
+		return false, err
+	}
+	refused := status.Holdable(st, facts)
+	if refused == nil {
+		return false, nil
+	}
+	if !errors.Is(refused, status.ErrCannotHold) {
+		return false, fmt.Errorf("%w: %s cannot be asked whether it holds %s: %w", ErrBadStep, c.cast.nameOf(step.To), step.Status, refused)
+	}
+	c.refused = append(c.refused, RefusedStep{
+		Holder: step.To, Status: step.Status, Name: copyTitle(st), Link: step.Link,
+		Why: "cannot be held: " + refused.Error(),
+	})
+	return true, nil
 }
 
 // heldLink is one holder's application: who holds it and its link.
