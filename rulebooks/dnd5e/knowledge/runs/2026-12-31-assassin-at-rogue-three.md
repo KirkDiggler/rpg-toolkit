@@ -27,7 +27,7 @@ This run is [rpg-project#2065](https://github.com/KirkDiggler/rpg-project/issues
 - **Main's proficiency tests advanced a rogue to 3 with no archetype, and the merge broke them.** rpg-toolkit#3246 landed while no archetype was offered, and its tests put a test-only Assassin row on the class. Merged here, rogue 3 requires an archetype, so they failed. They now take the Assassin and use its real row. ([rpg-project#2068](https://github.com/KirkDiggler/rpg-project/issues/2068))
 - **Measured against main with replace probes:**
   - the requirement matrix (12 classes × levels 1–3, with each subclass's grants): only the rogue changes;
-  - resolution's suite: identical at base and head, 1,998 pass. The 9 `TestMartialArtsDieSuite` cases that fail on main fail at both.
+  - resolution's suite, with a replace to rulebook main at `024163c28` and then to this branch: identical, 1,996 pass. The 11 that fail on main (`TestMartialArtsDieSuite` and `TestFailClosedStepSuite`) fail at both.
 
   ([rpg-project#2065](https://github.com/KirkDiggler/rpg-project/issues/2065))
 
