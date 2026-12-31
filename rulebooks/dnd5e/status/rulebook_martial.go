@@ -341,6 +341,25 @@ var martialOpenHandTechnique = Status{
 	Again: effects.Ignore,
 }
 
+// martialAssassinate is the Assassin rogue's level 3 Assassinate, given by
+// its subclass row (rpg-project#2065). It is a mark: a title and a detail,
+// no effect and no ending, because both its halves read facts nothing makes
+// yet: advantage on attack rolls against a creature that has not taken a
+// turn in the combat (rpg-project#2069), and a hit on a surprised creature
+// being a critical hit, which needs only surprise a rule can read
+// (rpg-project#2066): the critical itself is a crit range from 2 under that
+// condition ([CritRange]; resolution crits a hit whose face reaches the
+// range, and only a natural 20 always hits). Statuses are read live from
+// the rulebook, so its effects join this same status as those land; until
+// then its detail says it is not in play.
+var martialAssassinate = Status{
+	Name:  "assassinate",
+	Title: "Assassinate",
+	Detail: "Not yet implemented. Will give you advantage on attack rolls against any creature that has not taken a turn in the combat yet, " +
+		"and make any hit you score against a creature that is surprised a critical hit.",
+	Again: effects.Ignore,
+}
+
 // martialMartialArts is martial arts (2014): while its holder's weapon
 // attack is assembled, an unarmed strike or a monk weapon may use
 // Dexterity and rolls the Martial Arts die for the holder's monk level
@@ -414,7 +433,8 @@ var martialSneakAttack = Status{
 // sense, unarmored defense, improved critical, martial arts and sneak
 // attack (the inventory's order, with danger sense, which the inventory
 // does not list, after reckless attack), then the Way of the Open Hand's
-// open hand technique. Each is a fresh copy of its Go value's top level;
+// open hand technique, then the Assassin's assassinate and bonus
+// proficiencies. Each is a fresh copy of its Go value's top level;
 // the slices and maps inside are shared and must not be changed.
 func martialStatuses() []Status {
 	return []Status{
@@ -429,5 +449,6 @@ func martialStatuses() []Status {
 		martialMartialArts,
 		martialSneakAttack,
 		martialOpenHandTechnique,
+		martialAssassinate,
 	}
 }

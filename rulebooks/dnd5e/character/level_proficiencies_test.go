@@ -22,9 +22,10 @@ import (
 // LevelProficienciesSuite holds a level's proficiencies applied by Advance
 // through the applier creation uses (rpg-project#2068): granted outright
 // by a row (the Assassin's two kits at rogue 3) and chosen by an answer
-// (College of Lore's three skills of your choice). No real row past level
-// 1 grants or asks a proficiency yet, so each test puts a test-only row in
-// [levelRows] and the teardown puts the rulebook's back.
+// (College of Lore's three skills of your choice). The Assassin's kits are
+// the one real row past level 1 that grants a proficiency; every other case
+// puts a test-only row in [levelRows] and the teardown puts the rulebook's
+// back.
 type LevelProficienciesSuite struct {
 	suite.Suite
 	ctx  context.Context
@@ -51,25 +52,24 @@ func (s *LevelProficienciesSuite) at(draft *Draft, level int) *Character {
 	return char
 }
 
-// assassinRow is rogue 3 with a test-only row granting the Assassin's two
-// kits, plus any extra tools. The real Assassin row is rpg-toolkit#3241's,
-// and no archetype plays on this base, so rogue 3 asks nothing: the row is
-// the class's, which is the path a subclass row takes too
-// ([TestASubclassRowsProficienciesAreApplied]).
-func (s *LevelProficienciesSuite) assassinRow(extra ...proficiencies.Tool) {
+// rogueRowAdds is rogue 3 with a test-only class row granting tools, on top
+// of the real rows (the Assassin's kits come from its subclass row).
+func (s *LevelProficienciesSuite) rogueRowAdds(tools ...proficiencies.Tool) {
 	real := s.real
 	levelRows.grants = func(class classes.Class, level int) []classes.Grant {
 		if class == classes.Rogue && level == 3 {
-			return append(real.grants(class, level), classes.Grant{Level: 3, ToolProficiencies: append(
-				[]proficiencies.Tool{proficiencies.ToolDisguiseKit, proficiencies.ToolPoisoner}, extra...)})
+			return append(real.grants(class, level), classes.Grant{Level: 3, ToolProficiencies: tools})
 		}
 		return real.grants(class, level)
 	}
 }
 
-// takeRogueThree is char taking rogue 3, which asks nothing on this base.
+// takeRogueThree is char taking rogue 3 as an Assassin.
 func (s *LevelProficienciesSuite) takeRogueThree(char *Character) error {
-	_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage})
+	_, err := char.Advance(s.ctx, &AdvanceInput{
+		ClassID: classes.Rogue, HitPointMethod: HitPointMethodAverage,
+		Choices: []choices.ChoiceData{subclassChoice("rogue-archetype", classes.Assassin)},
+	})
 	return err
 }
 
@@ -111,10 +111,9 @@ func (s *LevelProficienciesSuite) reloaded(char *Character) *Data {
 	return again
 }
 
-// The Assassin's row grants its two kits at rogue 3: on the sheet beside
-// what creation gave, and through a save and a load.
+// The Assassin's real row grants its two kits at rogue 3: on the sheet
+// beside what creation gave, and through a save and a load.
 func (s *LevelProficienciesSuite) TestARowsToolsAreAppliedSavedAndLoaded() {
-	s.assassinRow()
 	char := s.at(newRogueDraft(s.T()), 2)
 	before := slices.Clone(char.toolProficiencies)
 
@@ -126,9 +125,9 @@ func (s *LevelProficienciesSuite) TestARowsToolsAreAppliedSavedAndLoaded() {
 }
 
 // A tool the row grants that the sheet already holds is held once: the
-// rogue's thieves' tools from level 1.
+// rogue's thieves' tools from level 1, granted again by a test-only row.
 func (s *LevelProficienciesSuite) TestAGrantAlreadyHeldIsHeldOnce() {
-	s.assassinRow(proficiencies.ToolThieves)
+	s.rogueRowAdds(proficiencies.ToolThieves)
 	char := s.at(newRogueDraft(s.T()), 2)
 	s.Require().Contains(char.toolProficiencies, proficiencies.ToolThieves)
 	before := slices.Clone(char.toolProficiencies)

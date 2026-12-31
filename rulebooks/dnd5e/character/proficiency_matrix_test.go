@@ -17,6 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/proficiencies"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
@@ -24,11 +25,12 @@ import (
 )
 
 // ProficiencyMatrixSuite holds every class's real ladder, levels 1 to 3 as
-// far as its first options are taken: no real row past level 1 grants or
-// asks a proficiency, so every level after the first leaves armor,
-// weapons, tools, skills, saving throws and languages as level 1 made them
-// (rpg-project#2068). The day a row grants one, its class's line here
-// changes, and that is the row's test to update.
+// far as its first options are taken, each level saved, loaded and
+// advanced: every level after the first leaves armor, weapons, tools,
+// skills, saving throws and languages as level 1 made them
+// (rpg-project#2068), except the rows in laterTools. The day another row
+// grants one, its class's line here changes, and that is the row's test to
+// update.
 type ProficiencyMatrixSuite struct {
 	suite.Suite
 	ctx context.Context
@@ -37,6 +39,12 @@ type ProficiencyMatrixSuite struct {
 func TestProficiencyMatrixSuite(t *testing.T) { suite.Run(t, new(ProficiencyMatrixSuite)) }
 
 func (s *ProficiencyMatrixSuite) SetupSuite() { s.ctx = context.Background() }
+
+// laterTools are the tool proficiencies a real row past level 1 adds, by
+// class and level: the Assassin's kits at rogue 3 (rpg-project#2065).
+var laterTools = map[classes.Class]map[int][]string{
+	classes.Rogue: {3: {"disguise-kit", "poisoner-kit"}},
+}
 
 func (s *ProficiencyMatrixSuite) TestNoRealLevelPastTheFirstChangesAProficiency() {
 	for _, class := range []classes.Class{
@@ -48,7 +56,11 @@ func (s *ProficiencyMatrixSuite) TestNoRealLevelPastTheFirstChangesAProficiency(
 		for _, later := range sheets[1:] {
 			s.Equal(first.ArmorProficiencies, later.ArmorProficiencies, "%s %d armor", class, later.Level)
 			s.Equal(first.WeaponProficiencies, later.WeaponProficiencies, "%s %d weapons", class, later.Level)
-			s.Equal(first.ToolProficiencies, later.ToolProficiencies, "%s %d tools", class, later.Level)
+			wantTools := append([]proficiencies.Tool(nil), first.ToolProficiencies...)
+			for _, tool := range laterTools[class][later.Level] {
+				wantTools = append(wantTools, proficiencies.Tool(tool))
+			}
+			s.ElementsMatch(wantTools, later.ToolProficiencies, "%s %d tools", class, later.Level)
 			s.Equal(first.Skills, later.Skills, "%s %d skills", class, later.Level)
 			s.Equal(first.SavingThrows, later.SavingThrows, "%s %d saves", class, later.Level)
 			s.Equal(first.Languages, later.Languages, "%s %d languages", class, later.Level)
