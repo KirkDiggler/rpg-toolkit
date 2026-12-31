@@ -373,7 +373,7 @@ func (s *EconomySuite) TestABankLeftOverFromLastTurnDoesNotMispriceThisOne() {
 
 	_, err := s.swing()
 	s.Require().NoError(err, "one swing of the two Extra Attack bought")
-	s.Require().Equal(1, s.storedEconomy().Granted["attacks"],
+	s.Require().Equal(1, s.storedEconomy().Granted[character.GrantedAttacks],
 		"and the other is still banked, which is the state that makes this case real")
 
 	s.nextTurn()

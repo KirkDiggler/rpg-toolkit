@@ -155,6 +155,9 @@ var resolutionSentinels = map[string]error{
 	// as an effect's: translated to ErrStatusCannotAnswer with %v.
 	"resolution.ErrStatusCannotAnswer": resolution.ErrStatusCannotAnswer,
 	"resolution.ErrBadActivation":      resolution.ErrBadActivation,
+	// A giving the rules refuse (a receiver that cannot hold the status):
+	// translated to ErrGivingRefused with %v.
+	"resolution.ErrGivingRefused": resolution.ErrGivingRefused,
 }
 
 // refSentinels is core's identifier vocabulary — what a malformed ref is
@@ -237,6 +240,7 @@ var sessionSentinels = map[string]error{
 	"ErrNoTurnDriver":             session.ErrNoTurnDriver,
 	"ErrUnlandedAct":              session.ErrUnlandedAct,
 	"ErrStatusCannotAnswer":       session.ErrStatusCannotAnswer,
+	"ErrGivingRefused":            session.ErrGivingRefused,
 	"ErrNotFound":                 session.ErrNotFound,
 	"ErrBadRepository":            session.ErrBadRepository,
 	"ErrNoSession":                session.ErrNoSession,

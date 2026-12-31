@@ -186,3 +186,29 @@ func TestWhatTheRestDoorsEndingsGiveIsToldToTheRester(t *testing.T) {
 	}
 	require.Equal(t, 1, n, "the exhaustion the rest gave is told to her, once")
 }
+
+// TestAGivingTheRulesRefuseIsRefusedByNameAtTheDoor: a status a held
+// status's step gives that its holder cannot hold (Unarmored Movement reads
+// a monk level a fighter does not have) is refused by the rules as given,
+// before anything changes (resolution.ErrGivingRefused,
+// rpg-project#2072). The door answers ErrGivingRefused, a refusal of the
+// rules: never "character data could not be loaded" (the sheet is fine),
+// never stale, never an error a host cannot name.
+func TestAGivingTheRulesRefuseIsRefusedByNameAtTheDoor(t *testing.T) {
+	session.WithRuleShapesForTest(t, map[string]json.RawMessage{
+		"fleet-at-rest": json.RawMessage(`{"title":"Fleet at rest","again":"replace","effects":[` +
+			`{"name":"fleet","on":["short_rest"],"do":[{"kind":"apply","status":"unarmored_movement","to":"holder"}]}]}`),
+	})
+	h := newHallTable(t, []string{"alice", "bob"}, holding(armedFighter("alice"), "fleet-at-rest"), armedFighter("bob"))
+	before := *h.characters.byID["alice"]
+
+	_, err := h.mgr.Rest(context.Background(), &session.RestInput{
+		Session: "sess", Kind: session.RestShort, Resters: []session.Rester{{Member: "alice"}, {Member: "bob"}},
+	})
+
+	require.ErrorIs(t, err, session.ErrGivingRefused)
+	require.NotErrorIs(t, err, session.ErrBadCharacter, "the sheet is fine; the rules refused the giving")
+	require.NotErrorIs(t, err, session.ErrStaleDeclaration)
+	require.ErrorContains(t, err, "monk_level", "the account names what the holder lacks")
+	require.Equal(t, before.Statuses, h.characters.byID["alice"].Statuses, "nothing was given")
+}

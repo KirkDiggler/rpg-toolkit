@@ -190,7 +190,7 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 			return encounter.SheetFacts{}, readErr
 		}
 		return encounter.SheetFacts{
-			SpeedFeet:         projected.Sheet.SpeedFeet,
+			SpeedFeet:         projected.Sheet.Speed.Feet,
 			Actions:           memberActionsOf(projected.Actions),
 			PassivePerception: passive,
 			// A character is never a watcher (design R9), so it re-arms

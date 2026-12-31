@@ -470,7 +470,7 @@ func characterStateFrom(projected *resolution.ProjectCharacterOutput) *Character
 		ID:               projected.Sheet.ID,
 		Name:             projected.Sheet.Name,
 		Level:            projected.Sheet.Level,
-		Speed:            projected.Sheet.SpeedFeet,
+		Speed:            projected.Sheet.Speed.Feet,
 		HitPoints:        projected.Sheet.HitPoints,
 		MaxHitPoints:     projected.Sheet.MaxHitPoints,
 		ArmorClass:       projected.ArmorClass.Total,

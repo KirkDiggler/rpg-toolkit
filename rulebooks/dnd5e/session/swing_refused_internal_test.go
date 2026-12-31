@@ -36,6 +36,16 @@ func TestEachRefusalKindIsToldAsItself(t *testing.T) {
 		})
 	}
 
+	t.Run("one for each of resolution's kinds", func(t *testing.T) {
+		var told []SwingRefusal
+		for _, kind := range resolution.RefusalKinds() {
+			var refused *SwingRefusedError
+			require.ErrorAs(t, swingRefused(steps, kind), &refused, "resolution's kind %q is told", kind)
+			told = append(told, refused.Kind)
+		}
+		require.Equal(t, SwingRefusals(), told, "session's list is resolution's, kind for kind, in order")
+	})
+
 	t.Run("an unknown kind", func(t *testing.T) {
 		err := swingRefused(steps, resolution.RefusalKind("a kind from a later resolution"))
 		require.ErrorIs(t, err, ErrInvalidWorld)

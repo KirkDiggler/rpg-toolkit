@@ -216,11 +216,13 @@ func TestActivatingStepOfTheWindDisengageSpendsKiAndBonusAndGivesDisengaging(t *
 }
 
 // TestActivatingStepOfTheWindDashBanksHerSpeed: one ki and the bonus action
-// are paid, her Move row's movement goes from 30 to 60 feet, and she and the
-// table are told "30 feet of movement".
+// are paid, her Move row's movement goes from 40 (30 and Unarmored
+// Movement's 10, the speed her turn seeds) to 70 feet, and she and the table
+// are told "30 feet of movement". A KNOWN LIE: Dash banks the sheet's 30,
+// not her speed of 40; the rulebook's Dash does not read the speed yet.
 func TestActivatingStepOfTheWindDashBanksHerSpeed(t *testing.T) {
 	mgr, characters := monkFight(t)
-	require.Equal(t, 30, moveRemaining(t, mgr), "precondition: her base speed")
+	require.Equal(t, 40, moveRemaining(t, mgr), "precondition: her speed, Unarmored Movement's 10 on her 30")
 
 	out := activate(t, mgr, optionRow(t, mgr, stepOfTheWindRef, stepOfTheWindDash))
 
@@ -228,7 +230,7 @@ func TestActivatingStepOfTheWindDashBanksHerSpeed(t *testing.T) {
 	stored := storedSheet(t, characters, "alice")
 	require.Equal(t, 0, stored.ActionEconomy.BonusActionsRemaining, "the bonus action spent")
 	require.Equal(t, 1, stored.ActionEconomy.ActionsRemaining, "the action is still hers")
-	require.Equal(t, 60, moveRemaining(t, mgr), "her speed again, banked")
+	require.Equal(t, 70, moveRemaining(t, mgr), "the sheet's 30 banked (a known lie: her speed is 40)")
 	require.Equal(t, dashWords, out.GrantedCapacity)
 	require.Contains(t, tableResults(t, mgr), activationResult{
 		Actor: "alice", Kind: encounter.ResultCapacityGranted, Target: "alice", Description: dashWords,

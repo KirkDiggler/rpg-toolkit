@@ -26,6 +26,13 @@ const (
 	SwingRefusedCannotAnswer SwingRefusal = "cannot_answer"
 )
 
+// SwingRefusals is every [SwingRefusal], in the order declared: one for each
+// of resolution's refusal kinds ([resolution.RefusalKinds]), which this
+// list is pinned against. Each call returns a new slice.
+func SwingRefusals() []SwingRefusal {
+	return []SwingRefusal{SwingRefusedConflict, SwingRefusedNoNumber, SwingRefusedCannotAnswer}
+}
+
 // SwingRefusedError is an attack the attacker's own statuses refuse, as
 // resolution tells it: which refusal it is, and its words, the rulebook's
 // ([resolution.RefusalWords] over the refusing steps). Session builds no

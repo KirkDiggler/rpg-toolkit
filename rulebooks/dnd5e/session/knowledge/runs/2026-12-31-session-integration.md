@@ -75,6 +75,18 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
 
 - **Every door that leaves a fight clears the economy.** Exit, End and a run an ending closes now clear each departing player through `exitCombatIfPlayer`, the clearing the settlement reads use, after the departure's sheets are staged (`exitCombatOfLeavers`). Failing first, with the reviewer's barbarian probe (her Rage spent the bonus action): Exit and End both left her economy on the stored sheet. End was not in the finding. Guard: `TestEveryDoorThatLeavesAFightClearsTheEconomy`, one test over the list: the fight dissolved, her death out of a fight that goes on, Exit while it goes on, End, an ending closing the run. A stance turn leaves by the same settlement read as her death.
 
+- **The third pair**, together: rulebooks/dnd5e v0.339.25 with resolution v0.117.23 (which pins exactly these) and encounter v0.349.9. Each red was fixed at its cause:
+  - compile: `Sheet.SpeedFeet` is `Sheet.Speed.Feet` (entities.go, sheets.go);
+  - a monk's turn banks 40 (Unarmored Movement reaches the turn), and Step of the Wind's Dash banks the sheet's 30 (pinned; Dash does not read the speed yet, a known lie);
+  - an untitled world status is shown by the title its copy saved ("Bull's strength", rpg-toolkit#3259);
+  - economy_test.go reads `character.GrantedAttacks`, not the literal "attacks";
+  - moved beats go only to witnesses (rpg-toolkit#3267). The gatehouse example drops 26 far-room walks alice does not see. The troupe transcript proves the reserves walked by the board (the pathfinder's distance to the gate falls), and that alice is told none of their steps.
+  - `Boundary.Surprised` is not wired; no stored crossing in a session fixture went red.
+- **A walk breaks where its witness missed a step** (`walkPiece`): `absorb` and `continues` join a step only when it is one axial hex from the last cell (`oneStepApart`). Failing first: seen, unseen, seen again folded to one path through the unseen cell. `TestAWalkBreaksWhereItsWitnessMissedAStep`.
+- **A giving the rules refuse is `ErrGivingRefused`** at every door (a `translateResolution` arm). Failing first at the Rest door: a fighter whose rule-shaped status gives Unarmored Movement at a short rest was answered `ErrBadCharacter` ("character data could not be loaded"). A monster's strike rider is unreachable at this rulebook: the one rider, the wolf's prone, every creature can hold.
+- **`SwingRefusals()`** is pinned equal to `resolution.RefusalKinds()`, kind for kind, in order.
+- **Sight on every moved beat** (`BenchmarkCastleSheets`, 30x, three runs, against the previous head): one step goes from 34.1 to 42.5 character reads and from 59.6 to 131.0 monster loads, about 30 to 37 ms per verb becoming 34 to 58 ms. One world round goes from 170.9 to 221.7 character reads and from 281.9 to 713.7 monster loads, about 81 to 92 ms becoming 95 to 105 ms.
+
 
 ## Found
 
@@ -136,6 +148,7 @@ Killed:
 - the second pair: the conflict kind lost, words not the rulebook's, the break's words dropped;
 - the review's mutants: the blocker found only through a conflict, every kind wrapping a conflict, no_number swapped with cannot_answer, an unknown kind passed off as a conflict, never "minus", a refused row left available, a refused row carrying no refusal, a named refusal answered stale, the parallel guard removed (9/9).
 - the leaving doors: Exit, End and the closed run not cleared, and the loop clearing none (4/4).
+- the third pair: absorb and continues each ignoring the gap, adjacency off by one, the giving arm dropped, session's list reordered (5/5).
 
 Survived, and named:
 - **The seat ignored in `levelGame`.** World words make only a flat `max_hit_points` amount (`changes: [{max_hit_points: N}]` compiles to `Bonus{Amount: N}`; no `amount_from`), and a flat raise reads the same before and after a level in either game. Only a level-scaled raise (draconic resilience's `sorcerer_level`) could tell them apart, and that is the rulebook's, in every game. It dies the day world words learn a level-scaled amount.

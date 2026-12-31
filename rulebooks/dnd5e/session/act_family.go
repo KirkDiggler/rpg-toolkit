@@ -351,7 +351,17 @@ func machinePiece(payload []byte) ([]piece, error) {
 }
 
 // walkPiece is one step. It extends an open walk only when mover, cause and
-// kind match; a new segment starts where the last one left the mover.
+// kind match and the step is one cell from where the walk last stood; a new
+// segment starts where the last one left the mover, again only when the
+// step is one cell from there.
+//
+// A STEP A WITNESS MISSED BREAKS THE WALK. A step is told only to those whose
+// sight reaches it where it lands (rpg-toolkit#3267), so a recipient can see
+// a walk, lose it and see it again. Joined across the gap, the path would
+// draw a straight line through cells the mover was never seen to cross; so
+// a step that is not a neighbour of the last cell starts its own piece,
+// from itself. Cells are the encounter's axial hex cells, so one cell apart
+// is a cube distance of 1 ([oneStepApart]), whichever way the hexes point.
 //
 // A beat from before the kind (rpg-project#825) derives it from `forced`
 // alone: true is displaced, anything else own. A cause never derives a kind:
@@ -378,7 +388,8 @@ func walkPiece(payload []byte) ([]piece, error) {
 		family: FamilyAct, body: walk,
 		absorb: func(open ActBody) (ActBody, bool) {
 			w, ok := open.(WalkAct)
-			if !ok || w.Mover != walk.Mover || w.Cause != walk.Cause || w.Kind != walk.Kind {
+			if !ok || w.Mover != walk.Mover || w.Cause != walk.Cause || w.Kind != walk.Kind ||
+				len(w.Path) == 0 || !oneStepApart(w.Path[len(w.Path)-1].Cell, step.Cell) {
 				return nil, false
 			}
 			w.Path = append(append([]WalkStep(nil), w.Path...), step)
@@ -386,7 +397,7 @@ func walkPiece(payload []byte) ([]piece, error) {
 		},
 		continues: func(prior ActBody) ActBody {
 			w, ok := prior.(WalkAct)
-			if !ok || w.Mover != walk.Mover || len(w.Path) == 0 {
+			if !ok || w.Mover != walk.Mover || len(w.Path) == 0 || !oneStepApart(w.Path[len(w.Path)-1].Cell, step.Cell) {
 				return walk
 			}
 			from := WalkStep{Cell: w.Path[len(w.Path)-1].Cell}
@@ -396,6 +407,12 @@ func walkPiece(payload []byte) ([]piece, error) {
 			}
 		},
 	})
+}
+
+// oneStepApart is whether two of the encounter's axial hex cells are
+// neighbours ([encounter.HexCellAt] hands out axial cells).
+func oneStepApart(from, to spatial.Position) bool {
+	return spatial.AxialToCube(from).Distance(spatial.AxialToCube(to)) == 1
 }
 
 // beatMoveKind reads a moved beat's kind: the stored word when there is one,

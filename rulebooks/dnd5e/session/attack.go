@@ -602,6 +602,13 @@ func translateResolution(err error) error {
 		return fmt.Errorf("%w: %v", ErrOutOfRange, err)
 	case errors.Is(err, resolution.ErrBadParticipant):
 		return fmt.Errorf("%w: %v", ErrBadCharacter, err)
+	case errors.Is(err, resolution.ErrGivingRefused):
+		// A giving the rules refuse: its receiver cannot hold the status (a
+		// step reads a number its sheet lacks), or the giving lacks what
+		// the status needs. Refused before anything changed, on every door
+		// that gives: a held status's step at a rest, a turn, a strike's
+		// rider, a cast, a used thing. Never the sheet's fault.
+		return fmt.Errorf("%w: %v", ErrGivingRefused, err)
 	case errors.Is(err, resolution.ErrStatusCannotAnswer):
 		// A held status's when, an effect's or an ending's, reads a fact the
 		// moment did not carry: refused, nothing changed.

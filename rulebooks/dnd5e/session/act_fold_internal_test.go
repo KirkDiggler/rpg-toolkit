@@ -282,6 +282,47 @@ func (s *ActFoldSuite) TestFoldWalkWithMidWalkReaction() {
 	s.Equal(entries[5].At, second.At)
 }
 
+// TestAWalkBreaksWhereItsWitnessMissedAStep: a step is told only to those
+// whose sight reaches it (rpg-toolkit#3267), so a witness can see a walk,
+// lose it and see it again. The steps she saw on either side of the gap are
+// two pieces of the walk, never one path: a path is cells a step apart,
+// and joining across the gap would draw a straight line through cells she
+// never saw it cross. The same holds when a walk resumes after an
+// interruption.
+func (s *ActFoldSuite) TestAWalkBreaksWhereItsWitnessMissedAStep() {
+	const walk = "move:01HZZZZZZZZZZZZZZZZZZZWALK"
+	// (3,0) is the step she missed: (2,0) and (4,0) are two cells apart.
+	a, b, d, e := cell(1, 0), cell(2, 0), cell(4, 0), cell(5, 0)
+
+	s.Run("seen, unseen, seen again", func() {
+		acts := foldActs("sess", "fighter", ownStory([]record.Entry{
+			s.step(walk, "gate-1", a), s.step(walk, "gate-1", b),
+			s.step(walk, "gate-1", d), s.step(walk, "gate-1", e),
+		}))
+		s.Require().Len(acts, 2, "two pieces of one walk")
+		s.Equal([]spatial.Position{a, b}, path(acts[0].Body.(WalkAct)))
+		s.Equal([]spatial.Position{d, e}, path(acts[1].Body.(WalkAct)), "the second piece starts where she saw it again")
+		s.Equal(walk, acts[1].Act, "the same walk")
+		s.Equal(2, acts[1].Segment)
+	})
+
+	s.Run("resumed after an interruption", func() {
+		acts := foldActs("sess", "fighter", ownStory([]record.Entry{
+			s.step(walk, "gate-1", a), s.step(walk, "gate-1", b),
+			s.beat(walk, map[string]any{
+				"beat": string(encounter.OutcomeStruck), "actor": "fighter", "targets": []string{"gate-1"},
+				"roll": 15, "total": 20, "against": 16, "amount": 6, "critical": false,
+				"attack":   map[string]string{"ref": "dnd5e:weapons:longsword", "name": "Longsword", "damage_type": "slashing"},
+				"reaction": map[string]string{"ref": "dnd5e:reactions:opportunity_attack", "name": "Opportunity Attack"},
+			}),
+			s.step(walk, "gate-1", d), s.step(walk, "gate-1", e),
+		}))
+		s.Require().Len(acts, 3)
+		s.Equal([]spatial.Position{d, e}, path(acts[2].Body.(WalkAct)),
+			"it resumes where she saw it again, not from where she lost it")
+	})
+}
+
 // TestResumeAfterASegmentFoldsTheSameSuffix is R31's point: resuming after
 // any segment's id yields exactly the acts that followed it.
 func (s *ActFoldSuite) TestResumeAfterASegmentFoldsTheSameSuffix() {

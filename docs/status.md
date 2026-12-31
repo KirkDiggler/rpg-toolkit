@@ -157,7 +157,11 @@ on the stored sheet, as a member of a fight that ended keeps none
 (`LeftFights`, `JoinedFights`), each member by its last move
 (rpg-project#2074). A player who leaves the run mid-fight (Exit, End, or an ending
 closing the run) keeps none either: those doors clear her through the same
-`exitCombatIfPlayer`. A level whose subclass is not available yet (a wizard's
+`exitCombatIfPlayer`. A turn banks the speed its statuses give (a monk 40 unarmored); a
+Dash banks the sheet's own speed. A step is told only to its witnesses, and
+a walk a witness lost and found again is two pieces, never a line through
+cells she did not see. A giving the rules refuse (a receiver that cannot
+hold the status) answers `ErrGivingRefused` at every door. A level whose subclass is not available yet (a wizard's
 Arcane Tradition) is taken without it, and NextLevel says so
 (`NextLevelOutput.NotAvailable`). The flurry strike is a row of the
 capacity table, offered by the same loop when strikes are banked; Flurry of

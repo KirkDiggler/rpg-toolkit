@@ -81,6 +81,15 @@ var (
 	// depends).
 	ErrStatusCannotAnswer = errors.New("a held status cannot answer here")
 
+	// ErrGivingRefused is a status the rules refuse to give: its receiver
+	// cannot hold it (a step reads a number the receiver's sheet does not
+	// have, [status.Holdable]), or the giving does not supply what the
+	// status needs. Nothing was given and nothing changed; the message
+	// names the receiver, the status and what is missing. A refusal of the
+	// rules, never stale: asking again gives the same answer. The
+	// translation of record for resolution's refusal (S2).
+	ErrGivingRefused = errors.New("the status cannot be given")
+
 	// ErrNotFound is what a repository returns when the requested ID does not
 	// exist. Implementations must return an error satisfying errors.Is against
 	// this sentinel — the manager distinguishes "no such session" (a clean

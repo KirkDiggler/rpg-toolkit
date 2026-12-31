@@ -285,8 +285,9 @@ func inertScene(t *testing.T, c inertCase) (*statusScene, status.Data) {
 
 // TestAnInertWorldStatusDoesNothingAndItsHolderActs: for each way, alice's
 // strength check at the door is one d20, not two; her wait is not
-// refused; the status is still held as saved; her row is titled by its id
-// and says why, as a word.
+// refused; the status is still held as saved; her row is titled by the
+// title her copy saved, never by its id (rpg-toolkit#3259), and says why,
+// as a word.
 func TestAnInertWorldStatusDoesNothingAndItsHolderActs(t *testing.T) {
 	for _, c := range inertCases {
 		t.Run(c.name, func(t *testing.T) {
@@ -308,7 +309,8 @@ func TestAnInertWorldStatusDoesNothingAndItsHolderActs(t *testing.T) {
 			}
 			require.Len(t, inert, 1, "her sheet shows one inert row")
 			require.Equal(t, string(c.why), inert[0].Inert, "saying why")
-			require.Equal(t, worldBulls, inert[0].Title, "titled by its id")
+			require.Equal(t, "Bull's strength", saved.Title, "precondition: her copy saved the title it was given under")
+			require.Equal(t, saved.Title, inert[0].Title, "titled as it was saved, never by its id")
 		})
 	}
 }
