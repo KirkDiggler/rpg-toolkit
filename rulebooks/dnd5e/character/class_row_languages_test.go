@@ -103,3 +103,68 @@ func (s *LevelOneRowsSuite) TestAFightersLanguagesAreTheRaceAndThePickOnly() {
 	s.Equal([]languages.Language{languages.Common, languages.Dwarvish}, data.Languages,
 		"the fighter's row names no language")
 }
+
+// TestAHighElfIsRaceCompleteOnlyWithOneValidPick: the progress check asks
+// what creation checks, the race's requirements and the subrace's, so the
+// draft never says "race done" for a race choice creation would refuse.
+func (s *LevelOneRowsSuite) TestAHighElfIsRaceCompleteOnlyWithOneValidPick() {
+	for name, tc := range map[string]struct {
+		picks    []languages.Language
+		complete bool
+	}{
+		"no pick":           {nil, false},
+		"one valid pick":    {[]languages.Language{languages.Draconic}, true},
+		"two picks":         {[]languages.Language{languages.Draconic, languages.Dwarvish}, false},
+		"an unknown pick":   {[]languages.Language{"not-a-language"}, false},
+		"a secret pick":     {[]languages.Language{languages.ThievesCant}, false},
+		"a language it has": {[]languages.Language{languages.Elvish}, false},
+	} {
+		s.Run(name, func() {
+			draft := levelOneDraftOf(s.T(), classes.Fighter)
+			s.Require().NoError(draft.SetRace(&SetRaceInput{
+				RaceID: races.Elf, SubraceID: races.HighElf, Choices: RaceChoices{Languages: tc.picks},
+			}))
+
+			s.Equal(tc.complete, draft.IsRaceComplete(), "race complete")
+			_, err := draft.ToCharacter(s.ctx, "high-elf-1", s.bus)
+			s.Equal(tc.complete, err == nil, "creation agrees with the progress check: %v", err)
+		})
+	}
+}
+
+// TestTheSubracesThatAskNothingAreUnchanged: a subrace with no choices of
+// its own is race-complete exactly when its parent race is.
+func (s *LevelOneRowsSuite) TestTheSubracesThatAskNothingAreUnchanged() {
+	for _, sub := range []races.Race{
+		races.WoodElf, races.DarkElf, races.MountainDwarf, races.HillDwarf,
+		races.LightfootHalfling, races.StoutHalfling, races.ForestGnome, races.RockGnome,
+	} {
+		s.Run(string(sub), func() {
+			bare := levelOneDraftOf(s.T(), classes.Fighter)
+			s.Require().NoError(bare.SetRace(&SetRaceInput{RaceID: sub.ParentRace()}))
+			with := levelOneDraftOf(s.T(), classes.Fighter)
+			s.Require().NoError(with.SetRace(&SetRaceInput{RaceID: sub.ParentRace(), SubraceID: sub}))
+
+			s.Equal(bare.IsRaceComplete(), with.IsRaceComplete())
+		})
+	}
+}
+
+// TestAPickOfALanguageTheRaceGivesIsRefused: a pick of a language the race
+// already speaks is refused, as a Knowledge Domain pick of a known language
+// is, rather than listed twice or silently dropped.
+func (s *LevelOneRowsSuite) TestAPickOfALanguageTheRaceGivesIsRefused() {
+	for race, given := range map[races.Race]languages.Language{
+		races.HighElf: languages.Elvish,
+		races.HalfElf: languages.Common,
+	} {
+		s.Run(string(race), func() {
+			draft := openPickDraft(s, race, given)
+
+			s.False(draft.IsRaceComplete())
+			_, err := draft.ToCharacter(s.ctx, "open-pick-1", s.bus)
+			s.Require().Error(err)
+			s.Contains(err.Error(), "You already speak "+languages.Display(given))
+		})
+	}
+}

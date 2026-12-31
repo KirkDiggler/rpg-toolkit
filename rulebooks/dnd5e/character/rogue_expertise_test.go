@@ -336,7 +336,7 @@ func (s *RogueExpertiseSuite) TestExpertiseValidAfterRaceSetLater() {
 	s.Require().NoError(draft.SetRace(&SetRaceInput{
 		RaceID: races.HalfElf,
 		Choices: RaceChoices{
-			Languages: []languages.Language{languages.Elvish},
+			Languages: []languages.Language{languages.Dwarvish},
 			Skills:    []skills.Skill{skills.Arcana, skills.Persuasion},
 		},
 	}))
@@ -377,7 +377,7 @@ func (s *RogueExpertiseSuite) TestExpertiseInvalidatedByLaterRaceChange() {
 	s.Require().NoError(draft.SetRace(&SetRaceInput{
 		RaceID: races.HalfElf,
 		Choices: RaceChoices{
-			Languages: []languages.Language{languages.Elvish},
+			Languages: []languages.Language{languages.Dwarvish},
 			Skills:    []skills.Skill{skills.Arcana, skills.Persuasion},
 		},
 	}))

@@ -6,10 +6,7 @@ import (
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/backgrounds"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
@@ -213,52 +210,6 @@ func (v *Validator) validateRequirements(requirements *Requirements, submissions
 	return result
 }
 
-// ValidateCharacterCreation validates all choices for character creation.
-//
-// Validates each source's Requirements against that source's own
-// submissions independently, rather than merging them into a single
-// Requirements struct first. A merge is lossy for fields like Tools: two
-// sources can each carry their own ToolRequirement (different ID,
-// different Options), and merging them into one struct can only keep one
-// source's ID/Options while summing both sources' Count — silently
-// validating against the wrong requirement. Per-source ChoiceIDs are
-// unique by construction, so validating each source's Requirements
-// against the shared Submissions pool naturally isolates that source's
-// own choices without needing to merge anything.
-func (v *Validator) ValidateCharacterCreation(
-	classID classes.Class,
-	raceID races.Race,
-	backgroundID backgrounds.Background,
-	submissions *Submissions,
-) *ValidationResult {
-	return v.validatePerSource(submissions,
-		GetClassRequirements(classID), GetRaceRequirements(raceID), GetBackgroundRequirements(backgroundID))
-}
-
-// validatePerSource validates each of reqs independently against the same
-// Submissions pool and combines the results. nil entries are skipped. A
-// choice answered more than once is refused once for the pool, before any
-// requirement is read, as [Validator.Validate] refuses it.
-func (v *Validator) validatePerSource(submissions *Submissions, reqs ...*Requirements) *ValidationResult {
-	if refused := answeredMoreThanOnce(submissions); refused != nil {
-		return refused
-	}
-	result := &ValidationResult{Valid: true, Errors: []ValidationError{}}
-
-	for _, req := range reqs {
-		if req == nil {
-			continue
-		}
-		sub := v.validateRequirements(req, submissions)
-		if !sub.Valid {
-			result.Valid = false
-			result.Errors = append(result.Errors, sub.Errors...)
-		}
-	}
-
-	return result
-}
-
 func (v *Validator) validateSkills(req *SkillRequirement, submissions *Submissions) *ValidationError {
 	// Find skill submissions
 	skillSubs := submissions.GetByCategory(shared.ChoiceSkills)
@@ -448,7 +399,8 @@ func (v *Validator) validateEquipmentCategory(
 // validateLanguages holds a language pick to its requirement: exactly Count
 // distinct known languages, each one a pick may choose (languages.IsPickable,
 // so never a secret language), and each among the requirement's Options when
-// it lists any. Options nil means any language a pick may choose.
+// it lists any, and none the character already speaks (Known). Options nil
+// means any language a pick may choose.
 func (v *Validator) validateLanguages(req *LanguageRequirement, submissions *Submissions) *ValidationError {
 	chosen := []shared.SelectionID{}
 	for _, sub := range submissions.GetByCategory(shared.ChoiceLanguages) {
@@ -475,6 +427,9 @@ func (v *Validator) validateLanguages(req *LanguageRequirement, submissions *Sub
 		// whether the pick is open or its options list it.
 		if !languages.IsPickable(id) {
 			return fail("A secret language is given, never picked: " + languages.Display(id))
+		}
+		if slices.Contains(req.Known, id) {
+			return fail("You already speak " + languages.Display(id) + ": choose a language you do not know")
 		}
 		// Options nil is an open pick: any language a pick may choose
 		// (languages.Pickable), which the check above has already held.

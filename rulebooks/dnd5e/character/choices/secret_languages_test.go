@@ -112,3 +112,61 @@ func (s *SecretLanguagesSuite) TestNoRequirementOffersASecretLanguage() {
 	}
 	s.Positive(seen, "the sweep reached the language requirements")
 }
+
+// RaceRequirementsSuite holds the one place that answers which race
+// requirements apply to a character: its race's, then its subrace's
+// (rpg-project#2003 review).
+type RaceRequirementsSuite struct {
+	suite.Suite
+}
+
+func TestRaceRequirementsSuite(t *testing.T) { suite.Run(t, new(RaceRequirementsSuite)) }
+
+// languageRequirements is every language requirement in reqs.
+func languageRequirements(reqs []*Requirements) []*LanguageRequirement {
+	var out []*LanguageRequirement
+	for _, r := range reqs {
+		out = append(out, r.Languages...)
+	}
+	return out
+}
+
+func (s *RaceRequirementsSuite) TestAHighElfIsAskedItsSubracesLanguage() {
+	langs := languageRequirements(RaceRequirementsFor(races.Elf, races.HighElf))
+
+	s.Require().Len(langs, 1)
+	s.Equal(HighElfLanguage, langs[0].ID)
+	s.Equal([]languages.Language{languages.Common, languages.Elvish}, langs[0].Known,
+		"the languages an Elf already speaks")
+}
+
+func (s *RaceRequirementsSuite) TestAnElfWithNoSubraceIsAskedNoLanguage() {
+	for _, none := range []races.Race{"", races.SubraceNone} {
+		s.Empty(languageRequirements(RaceRequirementsFor(races.Elf, none)), "%q", none)
+	}
+}
+
+func (s *RaceRequirementsSuite) TestTheSubracesThatAskNothingAddNothing() {
+	for _, sub := range []races.Race{
+		races.WoodElf, races.DarkElf, races.MountainDwarf, races.HillDwarf,
+		races.LightfootHalfling, races.StoutHalfling, races.ForestGnome, races.RockGnome,
+	} {
+		parent := sub.ParentRace()
+		s.Equal(RaceRequirementsFor(parent, ""), RaceRequirementsFor(parent, sub), sub)
+	}
+}
+
+func (s *RaceRequirementsSuite) TestAPickOfALanguageAlreadySpokenIsRefused() {
+	reqs := &Requirements{Languages: []*LanguageRequirement{{
+		ID: "open", Count: 1, Label: "Choose 1 language",
+		Known: []languages.Language{languages.Common, languages.Elvish},
+	}}}
+
+	refused := NewValidator().Validate(reqs, pick("open", languages.Elvish))
+	accepted := NewValidator().Validate(reqs, pick("open", languages.Dwarvish))
+
+	s.False(refused.Valid)
+	s.Require().Len(refused.Errors, 1)
+	s.Equal("You already speak Elvish: choose a language you do not know", refused.Errors[0].Message)
+	s.True(accepted.Valid, "%v", accepted.Errors)
+}

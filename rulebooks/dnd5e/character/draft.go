@@ -799,13 +799,12 @@ func (d *Draft) ValidateChoices() error {
 
 	// Validate choices
 	result := &choices.ValidationResult{Valid: true}
-	// A subrace asks its own choices (the High Elf's language), apart from
-	// its race's, so both are checked (rpg-project#2003).
-	var subraceRequirements *choices.Requirements
-	if d.subrace != "" {
-		subraceRequirements = choices.GetRaceRequirements(d.subrace)
-	}
-	for _, req := range []*choices.Requirements{requirements, choices.GetRaceRequirements(d.race), subraceRequirements, backgroundRequirements} {
+	// The race's requirements and its subrace's (the High Elf's language),
+	// from the one place the progress check reads too (rpg-project#2003).
+	sources := []*choices.Requirements{requirements}
+	sources = append(sources, choices.RaceRequirementsFor(d.race, d.subrace)...)
+	sources = append(sources, backgroundRequirements)
+	for _, req := range sources {
 		if req == nil {
 			continue
 		}
@@ -1447,26 +1446,24 @@ func (d *Draft) compileFeatures(characterID string) ([]features.Feature, error) 
 
 // Progress validation methods
 
-// IsRaceComplete checks if race selection and all race choices are complete
+// IsRaceComplete checks if race selection and all race choices are complete:
+// the race's and the subrace's, read from choices.RaceRequirementsFor.
 func (d *Draft) IsRaceComplete() bool {
 	if d.race == "" {
 		return false
 	}
 
-	// Get race requirements
-	reqs := choices.GetRaceRequirements(d.race)
-	if reqs == nil {
-		return true // No choices required
-	}
-
-	// Create submissions from draft choices
+	// The race's requirements and its subrace's, from the one place
+	// creation's validation reads too, so the draft never reports a race
+	// complete that creation would refuse (rpg-project#2003).
 	subs := d.getRaceSubmissions()
-
-	// Validate
 	validator := choices.NewValidator()
-	result := validator.Validate(reqs, subs)
-
-	return result.Valid
+	for _, reqs := range choices.RaceRequirementsFor(d.race, d.subrace) {
+		if !validator.Validate(reqs, subs).Valid {
+			return false
+		}
+	}
+	return true
 }
 
 // IsClassComplete checks if class selection and all class choices are complete
