@@ -11,6 +11,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
@@ -104,4 +105,48 @@ func (s *SubraceRowsSuite) TestASavedDarkElfDraftIsRefusedAtEveryDoor() {
 	_, err := loaded.ToCharacter(context.Background(), "drow", events.NewEventBus())
 	s.Require().Error(err)
 	s.Contains(err.Error(), words)
+}
+
+// Dwarven Toughness: a Hill Dwarf's hit point maximum is 1 higher for each
+// level she has, the raise read from the level record, so a level taken
+// raises it again and the raise is never stored in the base. A Hill Dwarf
+// monk from the monk's scores (Con 13 and the Dwarf's +2: 15, +2): 8 + 2
+// at level 1, and the toughness 1; Advance takes her to 3 with average hit
+// points (5 + 2 a level), the toughness 1 a level; save and load change
+// nothing. A Mountain Dwarf has none.
+func (s *SubraceRowsSuite) TestAHillDwarfsToughnessRaisesHerMaximumEveryLevel() {
+	draft := newMonkDraft(s.T())
+	s.Require().NoError(draft.SetRace(&SetRaceInput{RaceID: races.Dwarf, SubraceID: races.HillDwarf,
+		Choices: RaceChoices{Tools: toolSelections([]string{"smith-tools"})}}))
+	char, err := draft.ToCharacter(context.Background(), "hill-dwarf-monk", events.NewEventBus())
+	s.Require().NoError(err)
+	s.Equal(8+2+1, char.GetMaxHitPoints(), "level 1: the toughness's 1")
+	s.Equal(char.GetMaxHitPoints(), char.GetHitPoints(), "she is created at her maximum")
+	s.Equal(8+2, mustToData(s.T(), char).MaxHitPoints, "the base holds no raise")
+
+	char.experience = ExperienceThresholdForLevel(3)
+	for i, want := range []int{8 + 2 + 7 + 2, 8 + 2 + 7 + 7 + 3} {
+		in := &AdvanceInput{ClassID: classes.Monk, HitPointMethod: HitPointMethodAverage}
+		if i == 1 {
+			in.Choices = []choices.ChoiceData{monasticTradition(classes.OpenHand)}
+		}
+		_, err = char.Advance(context.Background(), in)
+		s.Require().NoError(err)
+		s.Equal(want, char.GetMaxHitPoints(), "level %d: the toughness is 1 a level, the earlier levels' included", char.GetLevel())
+		s.Equal(want, char.GetHitPoints(), "current hit points follow the maximum")
+	}
+
+	reloaded, err := Load(context.Background(), mustToData(s.T(), char))
+	s.Require().NoError(err)
+	s.Equal(char.GetMaxHitPoints(), reloaded.GetMaxHitPoints(), "save and load change nothing")
+	before, after := mustToData(s.T(), char), mustToData(s.T(), reloaded)
+	after.UpdatedAt = before.UpdatedAt
+	s.Equal(before, after, "the saved sheet is the same, the raise in none of it")
+
+	mountain := newMonkDraft(s.T())
+	s.Require().NoError(mountain.SetRace(&SetRaceInput{RaceID: races.Dwarf, SubraceID: races.MountainDwarf,
+		Choices: RaceChoices{Tools: toolSelections([]string{"smith-tools"})}}))
+	m, err := mountain.ToCharacter(context.Background(), "mountain-dwarf-monk", events.NewEventBus())
+	s.Require().NoError(err)
+	s.Equal(8+2, m.GetMaxHitPoints(), "a Mountain Dwarf has no toughness")
 }

@@ -61,8 +61,10 @@ func givenFrom(giving classes.StatusRef, from *core.Ref) classes.StatusRef {
 	return classes.StatusRef{ID: giving.ID, With: with}
 }
 
-// raceSenses is the givings of the senses race's and subrace's traits list,
-// each with its feet ([races.Trait.Feet]), recording the race it came from.
+// raceSenses is the givings of the statuses race's and subrace's traits
+// list, recording the race they came from: each sense with its feet
+// ([races.Trait.Feet]), and each trait that names a status
+// ([races.Trait.Status]: the Hill Dwarf's dwarven_toughness).
 func raceSenses(race races.Race, subrace races.Subrace) []classes.StatusRef {
 	data := races.GetData(race)
 	if data == nil {
@@ -77,6 +79,9 @@ func raceSenses(race races.Race, subrace races.Subrace) []classes.StatusRef {
 	for _, trait := range traits {
 		if trait.Feet > 0 {
 			out = append(out, givenFrom(classes.StatusRef{ID: trait.ID, With: map[string]any{status.NumberFeet: trait.Feet}}, from))
+		}
+		if trait.Status != "" {
+			out = append(out, givenFrom(classes.StatusRef{ID: trait.Status}, from))
 		}
 	}
 	return out
