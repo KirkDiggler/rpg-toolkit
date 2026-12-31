@@ -23,10 +23,13 @@ import (
 //
 //	striking  grants one bonus melee attack at its holder's turn start
 //	rushed    grants one bonus melee attack as it is taken
+//	offering  offers its holder something at its turn start, after striking
 const grantSite = `"striking": {"title": "Striking", "again": "replace", "effects": [
     {"on": ["turn_start"], "do": [{"kind": "grant", "capacity": {"bonus_melee_attack": 1}}]}]},
   "restful": {"title": "Restful", "again": "replace", "effects": [
     {"on": ["long_rest", "short_rest"], "do": [{"kind": "grant", "capacity": {"bonus_melee_attack": 1}}]}]},
+  "offering": {"title": "Offering", "again": "replace", "effects": [
+    {"on": ["turn_start"], "do": [{"kind": "offer", "to": "holder", "for": "go"}]}]},
   "rushed": {"title": "Rushed", "again": "replace", "effects": [
     {"on": ["taken"], "do": [{"kind": "grant", "capacity": {"bonus_melee_attack": 1}}]}]},
   `
@@ -202,4 +205,64 @@ func (s *CourierGrantTestSuite) TestAGrantHeardAtARestIsRefusedAndTheRestGoesOn(
 	s.Require().NoError(err)
 	s.Require().Len(short.Refused, 1)
 	s.Contains(short.Refused[0].Why, "has no turn to hold")
+}
+
+// Door: Boundary, twice. The hero and the ally both hold striking. Each
+// grant lands on its own holder's sheet at its own holder's turn start:
+// the hero's turn start grants the hero one and the ally none, and the
+// ally's turn start grants the ally one and writes nothing to the hero.
+// Catches: a grant keyed by the status rather than by its holder.
+func (s *CourierGrantTestSuite) TestTwoHoldersOfOneGrantEachHoldTheirOwn() {
+	both := []Participant{s.member(heroID, status.Data{ID: "striking"}), s.member(allyID, status.Data{ID: "striking"})}
+	out, err := s.resolveTurns(heroID, 1, both...)
+	s.Require().NoError(err)
+	heroSheet := sheetOf(out, heroID)
+	s.Equal(1, s.bonusMelee(heroSheet), "the hero's own turn start grants the hero")
+	s.Equal(0, s.bonusMelee(sheetOf(out, allyID)), "the hero's turn start grants the ally nothing")
+	s.Empty(out.Refused)
+
+	allyHeld := heldOr(out, allyID, []status.Data{{ID: "striking"}})
+	out, err = s.resolveTurns(allyID, 1, hero(heroSheet), s.member(allyID, allyHeld...))
+	s.Require().NoError(err)
+	s.Equal(1, s.bonusMelee(sheetOf(out, allyID)), "the ally's own turn start grants the ally")
+	s.Nil(sheetOf(out, heroID), "the ally's turn start writes nothing to the hero: its one stands, neither doubled nor emptied")
+}
+
+// resolveTurns is subject's turn start in round, the hero and the ally
+// fighting, over cast.
+func (s *CourierGrantTestSuite) resolveTurns(subject string, round int, cast ...Participant) (*Output, error) {
+	machine, err := NewBoundary(&BoundaryInput{
+		Crossed:     []encounter.Boundary{{Kind: encounter.TurnStarted, Subject: encounter.MemberID(subject), Round: round}},
+		CombatTurns: map[string]int{heroID: round, allyID: round},
+	})
+	s.Require().NoError(err)
+	return s.resolve(machine, cast...)
+}
+
+// Door: Boundary, paused, then Resume. The wolf holds striking and then
+// offering; its turn starts. Its grant is refused (a monster's sheet has
+// no attack that spends it), then offering pauses the boundary. The
+// paused output carries the refusal made before the pause; the resume
+// carries on after the offer and does not repeat it. A refusal is told
+// once, on the output of the call that made it.
+func (s *CourierGrantTestSuite) TestARefusalBeforeAPauseIsToldOnThePausedOutputOnly() {
+	held := []status.Data{{ID: "striking"}, {ID: "offering"}}
+	machine, err := NewBoundary(&BoundaryInput{
+		Crossed: []encounter.Boundary{{Kind: encounter.TurnStarted, Subject: heroID, Round: 1}},
+	})
+	s.Require().NoError(err)
+	out, err := s.resolve(machine, s.member(heroID, held...), s.member(allyID))
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Posed, "offering paused the turn start")
+	s.Require().Len(out.Refused, 1, "the refusal before the pause is told with the pause")
+	s.Equal("striking", out.Refused[0].Status)
+
+	for _, answer := range []Answer{Take(""), Decline()} {
+		m, err := Resume(&ResumeInput{Pause: *out.Posed, Answer: answer, Roller: &sequenceRoller{}})
+		s.Require().NoError(err)
+		resumed, err := s.resolve(m, s.member(heroID, heldOr(out, heroID, held)...), s.member(allyID))
+		s.Require().NoError(err)
+		s.Nil(resumed.Posed, "the turn start completes")
+		s.Empty(resumed.Refused, "the resume does not tell the refusal again")
+	}
 }

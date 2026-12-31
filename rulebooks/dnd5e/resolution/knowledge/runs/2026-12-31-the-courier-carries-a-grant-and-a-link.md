@@ -52,5 +52,15 @@ Each test was written first and failed for its stated reason; each drives a real
 
 ## Gaps (named, not built)
 
-- A pause loses the refusals made before it, as it loses passed offers.
 - Departure and a check keep their own outputs, and a grant refused there is not told.
+
+## Review round 1
+
+The round is in two parts. The two Important findings wait on the rulebook to answer what it owns (rpg-project#2040): which kinds are steps, and whether a status reads `$link`. This round adds only the pins.
+
+- A malformed grant fails loudly. `TestAMalformedGrantIsRefusedLoudly` kills the mutant that skips the courier's `Check`. With that mutant, the monster's sheet refused the grant and the refusal was told.
+- The no-sheet refusal and its link are pinned by `TestAGrantWithNoSheetToHoldItIsToldWithItsLink`. It kills two mutants: the no-sheet refusal kept silent, and `Link` emptied.
+- Two holders of one grant each hold their own: `TestTwoHoldersOfOneGrantEachHoldTheirOwn`. It kills the mutant that grants to the cast's first character.
+- A refusal made before a pause is told on the paused output, and the resume does not repeat it: `TestARefusalBeforeAPauseIsToldOnThePausedOutputOnly`. The earlier Gaps line said a pause loses its refusals. It was wrong and is removed.
+- `RefusedStep.Why` is named as words only. No reader branches on it yet. The first reader that must branch brings a typed reason, owned by the sheet that refuses.
+- Found while pinning: an offer to a monster at its turn start does not pause the boundary. That is the existing offer path, not this PR.

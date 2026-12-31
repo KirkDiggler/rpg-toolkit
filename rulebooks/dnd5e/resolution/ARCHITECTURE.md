@@ -233,8 +233,13 @@ to a sheet.
   - a monster (no monster attack spends a granted capacity yet);
   - a character outside a fight, or at a rest (no turn to hold it);
   - a holder with no sheet in the call.
-- A grant that `status.Grant.Check` refuses was written wrong past Decode
-  (`ErrBadStep`).
+- `RefusedStep.Why` is words to show, not a reason to branch on. The first
+  reader that must tell one refusal from another brings a typed reason.
+- A refusal is told once, on the call that made it. A paused output carries
+  the refusals made before its pause, and the resume does not repeat them.
+- A grant that `status.Grant.Check` refuses was written wrong past Decode.
+  The courier refuses it (`ErrBadStep`) before any sheet hears it, so it is
+  never told as a sheet's refusal.
 
 ## Driven activations
 
