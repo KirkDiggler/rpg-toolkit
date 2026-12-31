@@ -1394,6 +1394,11 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   (`Definition.SpentCapacity`, the one action-banked key of `Cost.Capacity`;
   none is none, and two is an error, never none), not a field beside it; `status.FacetSpends` is that fact's vocabulary (each
   action-banked capacity, or `none`), which resolution sets and a when reads.
+  The Attack action's first swing says it spends an attack (rpg-project#2060):
+  `asOnePayment` sums the action and the strike without netting, and the
+  gate lets a price spend what the same price banks, netting the two when it
+  pays, so the sheet ends byte for byte as before
+  (`TestTheFirstSwingLeavesTheSheetAsTheNettedPriceDid`).
   A monk with two light weapons is not offered the two-weapon attack:
   `CostOfAttack` picks Martial Arts (rpg-project#2063). A capacity with a choice inside it (Polearm Master's other
   end), and a reaction-timed one, are written down, not built. Session still

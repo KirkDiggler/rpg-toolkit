@@ -533,15 +533,15 @@ func (s *CharacterAttackTestSuite) TestAssembleOffHandAttackRevalidatesEquipment
 	s.Contains(err.Error(), "two light melee weapons")
 }
 
-func (s *CharacterAttackTestSuite) TestCostOfSwing_FirstSwingNetsTheAttackGrant() {
+func (s *CharacterAttackTestSuite) TestCostOfSwing_FirstSwingSpendsTheAttackItsActionBanks() {
 	fighter := s.load(s.martialHero())
 
 	profile, err := CostOfSwing(fighter)
 
 	s.Require().NoError(err)
 	s.Equal(1, profile.Slots[coreCombat.ActionStandard])
-	s.NotContains(profile.Capacity, combat.CapacityAttack)
-	s.NotContains(profile.Grants, combat.CapacityAttack)
+	s.Equal(1, profile.Capacity[combat.CapacityAttack])
+	s.Equal(1, profile.Grants[combat.CapacityAttack])
 	s.Require().NoError(profile.Validate())
 }
 
@@ -555,8 +555,8 @@ func (s *CharacterAttackTestSuite) TestCostOfSwing_ExtraAttackLeavesLaterCapacit
 
 	s.Require().NoError(err)
 	s.Equal(1, profile.Slots[coreCombat.ActionStandard])
-	s.Equal(1, profile.Grants[combat.CapacityAttack])
-	s.NotContains(profile.Capacity, combat.CapacityAttack)
+	s.Equal(2, profile.Grants[combat.CapacityAttack], "the action banks two")
+	s.Equal(1, profile.Capacity[combat.CapacityAttack], "and the swing spends one")
 }
 
 func (s *CharacterAttackTestSuite) TestCostOfSwing_AlreadyBankedAttackCostsOnlyCapacity() {
