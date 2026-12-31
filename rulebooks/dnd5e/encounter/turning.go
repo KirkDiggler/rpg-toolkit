@@ -4,6 +4,7 @@
 package encounter
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 
@@ -109,10 +110,9 @@ func (e *Encounter) turnUntils(holds func(Trigger) (string, bool), at uint64) er
 // SYMMETRIC, because a pair is a pair. Two neutral monster factions that come
 // to blows turn on each other by this same call, with no player involved.
 //
-// blow is the deed this attack is: a pair the attack turns forms its fight
-// with the blow in it, in the one formation ([deedBlow]).
-func (e *Encounter) aggression(blow *deedBlow, at uint64) error {
-	actor, target := blow.actor, blow.target
+// blow is the swing this attack is, or nil for a cast: a pair a swing turns
+// forms its fight with the blow in it, in the one formation ([deedBlow]).
+func (e *Encounter) aggression(actor, target MemberID, blow *deedBlow, at uint64) error {
 	ma, ok := e.members[actor]
 	if !ok {
 		return nil
@@ -381,10 +381,11 @@ func (e *Encounter) firstContactWithNewEnemies(
 // [Encounter.classify] forms on contact, and contact is sight: a pair where
 // only the player sees is a drop, and a drop forms nothing. A creature struck
 // from the dark stood outside any fight while it bled, hostile and unaware.
-// The blow itself is the contact. A hostile attack that landed — hit or miss,
-// as [hostileIntent] reads an attack roll; a spell through the same door —
-// engages the attacker and its target whether the target saw it coming or
-// not. trigger.go's contactDrop named this as the designed behaviour,
+// The blow itself is the contact. A recorded swing — hit or miss: a miss
+// forming the fight is read from the aggression law, which counts an attack
+// roll as hostile either way ([hostileIntent]), not from R3's words — engages
+// the attacker and its target whether the target saw it coming or not. A
+// cast does not, yet ([Encounter.landAttack]). trigger.go's contactDrop named this as the designed behaviour,
 // "attacking from here counting as initiation".
 //
 // # Everything else is the one formation
@@ -394,8 +395,11 @@ func (e *Encounter) firstContactWithNewEnemies(
 // brought face to face, and a pair already hostile forms by the same door.
 // A running fight is joined rather than started twice, watchers come in, and
 // who is surprised is read from current view: the struck target that holds
-// no opposing member in sight is caught, and the attacker, who sees its
-// target, never is.
+// no opposing member in sight is caught, and an attacker who sees its target
+// is not. An attacker who sees nobody (a blind swing) is read the same way
+// and is marked caught; whether the blow's actor is ever surprised is a call
+// on rpg-project#2066, pinned as found. A joiner is never marked caught, so
+// a blow while any fight runs catches nobody (a finding, also there).
 //
 // It engages nothing when the pair is not opposed, when either is out of
 // contact (a blow that put its target down starts no fight with a body), or
@@ -404,9 +408,6 @@ func (e *Encounter) firstContactWithNewEnemies(
 // one fight.
 type deedBlow struct {
 	actor, target MemberID
-	// asked is set once a formation has read the blow, so the deed knows
-	// whether a pair already hostile still needs its own.
-	asked bool
 }
 
 // is reports whether the unordered pair x, y is this blow's. A nil blow is
@@ -418,8 +419,8 @@ func (b *deedBlow) is(x, y MemberID) bool {
 	return (x == b.actor && y == b.target) || (x == b.target && y == b.actor)
 }
 
-// contactInto adds the attacker's first contact with its target to deltas
-// and marks the blow asked. A nil blow adds nothing.
+// contactInto adds the attacker's first contact with its target to deltas.
+// A nil blow adds nothing.
 //
 // It filters nothing, because classify already does: it pairs only members
 // in contact, so a target the blow put down (or an attacker that is) forms
@@ -430,11 +431,25 @@ func (b *deedBlow) contactInto(deltas map[MemberID]*IntelDelta) {
 	if b == nil {
 		return
 	}
-	b.asked = true
 	delta, ok := deltas[b.actor]
 	if !ok || delta == nil {
 		delta = &IntelDelta{}
 		deltas[b.actor] = delta
 	}
 	delta.FirstContact = append(delta.FirstContact, perception.Presence{ID: b.target})
+}
+
+// inOneFight reports whether both members are in a fight: one fight runs at
+// a time (rpg-toolkit#963), so both in one is both in the same.
+func (e *Encounter) inOneFight(a, b MemberID) (bool, error) {
+	for _, id := range []MemberID{a, b} {
+		bubble, err := e.bubbleFor(id)
+		if err != nil && !errors.Is(err, errNotInBubble) {
+			return false, err
+		}
+		if bubble == nil {
+			return false, nil
+		}
+	}
+	return true, nil
 }

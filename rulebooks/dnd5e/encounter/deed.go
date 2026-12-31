@@ -323,22 +323,42 @@ func (e *Encounter) landFell(fallen MemberID) error {
 // reads `enemy: none` on a camp that is already at war. The audience is asked
 // afterwards for the same reason it is asked at all — a fight forming is a
 // sight refresh, and the witnesses of the deed are the ones there are now.
-func (e *Encounter) landAttack(actor MemberID, targets []MemberID) error {
+//
+// A SWING FROM THE DROP STARTS THE FIGHT, A CAST NOT YET (rpg-project#2066,
+// under #785 R3; [deedBlow]). swing is true for a recorded strike or miss:
+// its blow is a contact, so the pair forms (or joins) a fight whether the
+// target saw it coming or not. A cast passes false and keeps the path it had:
+// hostile casts are out of this first version, and an area cast's recipients
+// would each land a deed of their own, so the first would form the fight and
+// the rest join it uncaught, where one formation for the whole cast is owed.
+func (e *Encounter) landAttack(actor MemberID, targets []MemberID, swing bool) error {
 	var target MemberID
 	if len(targets) > 0 {
 		target = targets[0]
 	}
 
-	blow := &deedBlow{actor: actor, target: target}
+	var blow *deedBlow
+	if swing {
+		blow = &deedBlow{actor: actor, target: target}
+	}
 	unturned := e.stanceTable()
-	if err := e.aggression(blow, uint64(e.clock.ToData().HighWater)); err != nil {
+	if err := e.aggression(actor, target, blow, uint64(e.clock.ToData().HighWater)); err != nil {
 		return err
 	}
-	if !blow.asked {
+	if blow != nil {
 		// A pair already hostile has no stance to turn, so nothing formed
-		// above: the blow forms its own fight, by the same door.
-		if err := e.formOnStance(unturned, unturned, blow); err != nil {
+		// above: the blow forms its own fight, by the same door — unless the
+		// two already share the one fight (a swing inside a fight, or a pair
+		// the turning just brought in together), where there is nothing to
+		// form and the swing asks nothing more.
+		together, err := e.inOneFight(actor, target)
+		if err != nil {
 			return err
+		}
+		if !together {
+			if err := e.formOnStance(unturned, unturned, blow); err != nil {
+				return err
+			}
 		}
 	}
 	if target != "" && target != actor {

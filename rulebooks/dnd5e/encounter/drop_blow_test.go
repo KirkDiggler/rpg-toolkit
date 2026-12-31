@@ -223,11 +223,17 @@ func (s *DropBlowSuite) TestAnAllyWhoNoticedHerComesInNotCaught() {
 	s.Equal(map[encounter.MemberID]bool{alice: false, dbGoblin: true, dbAlly: false}, startsOf(s.T(), log))
 }
 
-// A fight already running elsewhere: bob and the kobold met at first light.
-// Policy is one fight per encounter, so the blow's pair JOINS that fight as
-// stragglers rather than forming a second, and a joiner is never surprised:
-// the struck goblin comes into the running fight unaware but not marked so.
-func (s *DropBlowSuite) TestABlowNearAFightAlreadyRunningJoinsIt() {
+// A FINDING, NOT A RULE (the review of rpg-toolkit#3269, item 3). A fight
+// already running elsewhere: bob and the kobold met at first light. One
+// fight runs per encounter, and classify answers "join" before it reads
+// surprise whenever any fight exists, so the blow's pair joins as stragglers
+// and the struck goblin, as unaware as any, is not marked caught. The rule
+// owed is "a joiner who was already in contact is not surprised"; the one
+// built is "nobody, if anything is fighting", an accident of the one-fight
+// policy that forecloses an ambush in another room, reinforcements struck
+// unaware and an Assassin's opener while anything fights. Left, named on
+// rpg-project#2066; this pins today.
+func (s *DropBlowSuite) TestABlowNearAFightAlreadyRunningJoinsItUncaught() {
 	log := &boundaryLog{}
 	enc := s.open(dropScene{extra: []encounter.MemberInput{
 		{ID: bob, Kind: encounter.KindPlayer, Position: tombSeat(tombChamberOrigin, 11, 7)},
@@ -335,6 +341,71 @@ func (s *DropBlowSuite) TestABlindSwingAtANeutralCreatureThatSeesHerMarksHerSurp
 	s.blow(enc, encounter.OutcomeStruck, dbGoblin)
 
 	s.Equal(map[encounter.MemberID]bool{alice: true, dbGoblin: false}, startsOf(s.T(), log))
+}
+
+// A FINDING (the review, item 5): a deed names one target, so a swing
+// recorded against two engages only the first. The second is struck and
+// stays on the world clock, in no fight. Pinned as found, not chosen.
+func (s *DropBlowSuite) TestTheSecondTargetOfOneSwingStaysOutsideTheFight() {
+	log := &boundaryLog{}
+	enc := s.open(dropScene{extra: []encounter.MemberInput{
+		{ID: dbAlly, Kind: encounter.KindMonster, Position: tombSeat(tombChamberOrigin, 7, tombDoorRow)},
+	}}, log)
+	s.toTheDrop(enc)
+
+	_, err := recordOne(enc, &encounter.RecordInput{
+		Kind: encounter.OutcomeStruck, Actor: alice, Targets: []encounter.MemberID{dbGoblin, dbAlly},
+		Values: map[encounter.OutcomeValue]int{encounter.ValueAmount: 3},
+	})
+	s.Require().NoError(err)
+
+	s.Equal(encounter.ClockTurn, s.clock(enc, dbGoblin))
+	s.Equal(encounter.ClockWorld, s.clock(enc, dbAlly), "struck, and in no fight")
+}
+
+// Catches casts taken into this first version: a hostile cast from the drop
+// keeps the path it had (the lead's pick 3: attacks only). The goblin hit by
+// a spell attack it never saw coming is in no fight and nobody hears a start,
+// exactly as before. An area cast's second recipient would join a fight the
+// first started, uncaught; one formation per cast is owed when casts come in.
+func (s *DropBlowSuite) TestAHostileCastFromTheDropStartsNoFightYet() {
+	log := &boundaryLog{}
+	enc := s.open(dropScene{}, log)
+	s.toTheDrop(enc)
+
+	save := failedSave()
+	save.Saver = dbGoblin
+	hurt := psychicDamage()
+	hurt.Target = dbGoblin
+	_, err := enc.RecordCast(&encounter.RecordCastInput{
+		Actor: alice, Spell: viciousMockery,
+		Targets: []encounter.CastTargetResult{{
+			Target: dbGoblin, Save: save, Results: []encounter.ActivationResult{hurt},
+		}},
+	})
+	s.Require().NoError(err)
+
+	s.Equal(encounter.ClockWorld, s.clock(enc, alice))
+	s.Equal(encounter.ClockWorld, s.clock(enc, dbGoblin))
+	s.Empty(startsOf(s.T(), log))
+}
+
+// Catches a swing inside a running fight paying for a formation it cannot
+// make (the review of rpg-toolkit#3269: +8% on the in-fight swing): the pair
+// already shares the one fight, so the miss asks who is in contact exactly
+// as often as it did on main before blows formed fights, measured there:
+// twice.
+func (s *DropBlowSuite) TestASwingInsideTheFightAsksNothingMore() {
+	standing := &countingStanding{}
+	enc := s.open(dropScene{participation: standing, extra: []encounter.MemberInput{
+		{ID: dbKobold, Kind: encounter.KindMonster, Position: tombSeat(tombEntranceOrigin, 1, tombDoorRow)},
+	}}, &boundaryLog{})
+	s.Require().Equal(encounter.ClockTurn, s.clock(enc, dbKobold), "precondition: they are fighting")
+
+	before := standing.calls
+	s.blow(enc, encounter.OutcomeMissed, dbKobold)
+
+	s.Equal(2, standing.calls-before, "as on main: the swing inside the fight forms nothing")
 }
 
 // startsOf is each combat-started boundary's Surprised, by subject; a

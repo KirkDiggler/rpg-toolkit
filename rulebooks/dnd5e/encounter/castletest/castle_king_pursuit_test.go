@@ -212,16 +212,7 @@ func TestMadKingGateGuardPursuesTheRememberedHero(t *testing.T) {
 	// Re-aimed by rpg-project#836 (R4 A): gate-1 is posted, so a guard who
 	// never saw the hero holds the gate rather than walking the loop. The
 	// claim is the same: he never hunts what he never saw.
-	//
-	// Re-aimed again by rpg-project#2066 (under #785 R3: "the fight forms
-	// inside the deed"): the spear from hiding is contact, so gate-1 is in a
-	// fight with the hero from the blow, caught. In the fight he still never
-	// sees the hero and never leaves the gatehouse, which is this test's
-	// claim. What changed is the world-clock walk back beneath the gate: on
-	// the fight's turns his table paces the gatehouse rather than returning
-	// to the crossing. That is the castle's fight content, a finding on the
-	// PR that re-aimed this, not a choice made here.
-	t.Run("a guard that never saw the hero never hunts him", func(t *testing.T) {
+	t.Run("a guard that never saw the hero goes back to hold the gate", func(t *testing.T) {
 		t.Parallel()
 		s := openThePursuit(t, spatial.Position{X: -7, Y: 7})
 		require.Equal(t, pursuitHide, s.at(hero), "precondition: the hero starts in hiding")
@@ -229,14 +220,20 @@ func TestMadKingGateGuardPursuesTheRememberedHero(t *testing.T) {
 		require.False(t, held, "precondition: gate-1 has never seen the hero")
 		s.struck(kingGate1, false)
 		require.True(t, s.hostile(hero, kingGate1), "precondition: the spear turned gate-1")
-		require.Equal(t, encounter.ClockTurn, clockKind(t, s.enc, kingGate1), "the blow is contact: gate-1 is in the fight")
 
-		for round := 0; round < 8; round++ {
-			s.endTurn()
+		for round := 0; round < 8 && s.at(kingGate1) != beneathTheGate; round++ {
+			start := s.enc.ToData().Clock.HighWater
+			if clockKind(t, s.enc, hero) == encounter.ClockTurn {
+				s.endTurn()
+			} else {
+				require.True(t, s.pace(pursuitHide, castleCell(-7, 8), 12,
+					func() bool { return s.enc.ToData().Clock.HighWater > start }), "a round passes")
+			}
 			_, held := s.sightState(kingGate1)
 			require.False(t, held, "round %d: still never seen", round)
 			require.Equal(t, labelOf(t, westBeatPost), labelOf(t, s.at(kingGate1)),
 				"round %d: he stays in the gatehouse", round)
 		}
+		require.Equal(t, beneathTheGate, s.at(kingGate1), "he holds the crossing")
 	})
 }

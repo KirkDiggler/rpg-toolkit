@@ -91,7 +91,9 @@ half). A blow from the drop starts the fight (rpg-project#2066, under
 rpg-project#785 R3): a landed hostile attack, hit or miss, engages its target
 whether the target saw it coming or not, after the blow, in the one formation,
 and the start says the struck target was caught; a blow that kills outright
-starts nothing.
+starts nothing; a cast does not yet. Held for a ruling: such a fight never ends
+when nobody perceives an opponent, which breaks the castle post (rpg-project#836
+R4 A).
 An area membership that ends is told with words (rpg-project#2071, encounter
 half). Walking out of an area ("its holder walked out of it") and an area
 removed for no stated reason ("its area went away") are encounter's own

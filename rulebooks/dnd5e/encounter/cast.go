@@ -466,7 +466,7 @@ func (e *Encounter) RecordCast(in *RecordCastInput) (*RecordCastOutput, error) {
 		if !hostileIntent(target) {
 			continue
 		}
-		if err := e.landAttack(in.Actor, []MemberID{target.Target}); err != nil {
+		if err := e.landAttack(in.Actor, []MemberID{target.Target}, false); err != nil {
 			return nil, fmt.Errorf("record cast: %w", err)
 		}
 	}
