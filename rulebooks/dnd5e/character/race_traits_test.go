@@ -75,14 +75,12 @@ var raceTraits2014 = map[races.Race][]raceTrait{
 		{name: "Languages", state: plays, built: speaks(languages.Common, languages.Dwarvish)},
 	},
 	races.HillDwarf: {
-		{name: "Ability Score Increase (Wis +1)", state: notBuilt, built: raised(abilities.WIS, 1),
-			why: "a subrace's ability increases are not applied: creation adds only the race's"},
+		{name: "Ability Score Increase (Wis +1)", state: plays, built: raised(abilities.WIS, 1)},
 		{name: "Dwarven Toughness", state: described, row: "dwarven-toughness",
 			why: "+1 hit point maximum per level: hit points do not read it"},
 	},
 	races.MountainDwarf: {
-		{name: "Ability Score Increase (Str +2)", state: notBuilt, built: raised(abilities.STR, 2),
-			why: "a subrace's ability increases are not applied: creation adds only the race's"},
+		{name: "Ability Score Increase (Str +2)", state: plays, built: raised(abilities.STR, 2)},
 		{name: "Dwarven Armor Training", state: plays, built: wears(proficiencies.ArmorLight, proficiencies.ArmorMedium)},
 	},
 	races.Elf: {
@@ -96,8 +94,7 @@ var raceTraits2014 = map[races.Race][]raceTrait{
 		{name: "Languages", state: plays, built: speaks(languages.Common, languages.Elvish)},
 	},
 	races.HighElf: {
-		{name: "Ability Score Increase (Int +1)", state: notBuilt, built: raised(abilities.INT, 1),
-			why: "a subrace's ability increases are not applied: creation adds only the race's"},
+		{name: "Ability Score Increase (Int +1)", state: plays, built: raised(abilities.INT, 1)},
 		{name: "Elf Weapon Training", state: plays, built: wields(proficiencies.WeaponLongsword,
 			proficiencies.WeaponShortsword, proficiencies.WeaponShortbow, proficiencies.WeaponLongbow)},
 		{name: "Cantrip (one wizard cantrip)", state: notBuilt, built: asksCantrip,
@@ -105,26 +102,24 @@ var raceTraits2014 = map[races.Race][]raceTrait{
 		{name: "Extra Language", state: plays, built: picksLanguage},
 	},
 	races.WoodElf: {
-		{name: "Ability Score Increase (Wis +1)", state: notBuilt, built: raised(abilities.WIS, 1),
-			why: "a subrace's ability increases are not applied: creation adds only the race's"},
+		{name: "Ability Score Increase (Wis +1)", state: plays, built: raised(abilities.WIS, 1)},
 		{name: "Elf Weapon Training", state: plays, built: wields(proficiencies.WeaponLongsword,
 			proficiencies.WeaponShortsword, proficiencies.WeaponShortbow, proficiencies.WeaponLongbow)},
-		{name: "Fleet of Foot", state: described, row: "fleet-of-foot",
-			why: "speed 35: the sheet's speed is the race's 30; the subrace has no speed"},
+		{name: "Fleet of Foot", state: plays, row: "fleet-of-foot", built: speed(35)},
 		{name: "Mask of the Wild", state: described, row: "mask-of-the-wild",
 			why: "hide when lightly obscured by nature: hiding does not read it"},
 	},
 	races.DarkElf: {
 		{name: "Ability Score Increase (Cha +1)", state: notBuilt, built: raised(abilities.CHA, 1),
-			why: "the subrace is offered with no data at all"},
+			why: notOfferedWhy},
 		{name: "Superior Darkvision", state: notBuilt, built: hasRow("superior-darkvision"),
-			why: "the subrace is offered with no data at all"},
+			why: notOfferedWhy},
 		{name: "Sunlight Sensitivity", state: notBuilt, built: hasRow("sunlight-sensitivity"),
-			why: "the subrace is offered with no data at all"},
+			why: notOfferedWhy},
 		{name: "Drow Magic", state: notBuilt, built: hasRow("drow-magic"),
-			why: "the subrace is offered with no data at all"},
+			why: notOfferedWhy},
 		{name: "Drow Weapon Training", state: notBuilt, built: wields(proficiencies.WeaponRapier, proficiencies.WeaponShortsword),
-			why: "the subrace is offered with no data at all"},
+			why: notOfferedWhy},
 	},
 	races.Halfling: {
 		{name: "Ability Score Increase (Dex +2)", state: plays, built: raised(abilities.DEX, 2)},
@@ -136,14 +131,12 @@ var raceTraits2014 = map[races.Race][]raceTrait{
 		{name: "Languages", state: plays, built: speaks(languages.Common, languages.Halfling)},
 	},
 	races.LightfootHalfling: {
-		{name: "Ability Score Increase (Cha +1)", state: notBuilt, built: raised(abilities.CHA, 1),
-			why: "a subrace's ability increases are not applied: creation adds only the race's"},
+		{name: "Ability Score Increase (Cha +1)", state: plays, built: raised(abilities.CHA, 1)},
 		{name: "Naturally Stealthy", state: described, row: "naturally-stealthy",
 			why: "hide behind a larger creature: hiding does not read it"},
 	},
 	races.StoutHalfling: {
-		{name: "Ability Score Increase (Con +1)", state: notBuilt, built: raised(abilities.CON, 1),
-			why: "a subrace's ability increases are not applied: creation adds only the race's"},
+		{name: "Ability Score Increase (Con +1)", state: plays, built: raised(abilities.CON, 1)},
 		{name: "Stout Resilience", state: described, row: "stout-resilience",
 			why: "advantage on saves against poison and resistance to poison damage: no status gives it"},
 	},
@@ -174,16 +167,14 @@ var raceTraits2014 = map[races.Race][]raceTrait{
 		{name: "Languages", state: plays, built: speaks(languages.Common, languages.Gnomish)},
 	},
 	races.ForestGnome: {
-		{name: "Ability Score Increase (Dex +1)", state: notBuilt, built: raised(abilities.DEX, 1),
-			why: "a subrace's ability increases are not applied: creation adds only the race's"},
+		{name: "Ability Score Increase (Dex +1)", state: plays, built: raised(abilities.DEX, 1)},
 		{name: "Natural Illusionist", state: described, row: "natural-illusionist",
 			why: "the minor illusion cantrip: not given to the sheet"},
 		{name: "Speak with Small Beasts", state: described, row: "speak-with-small-beasts",
 			why: "talk with small beasts: nothing reads it"},
 	},
 	races.RockGnome: {
-		{name: "Ability Score Increase (Con +1)", state: notBuilt, built: raised(abilities.CON, 1),
-			why: "a subrace's ability increases are not applied: creation adds only the race's"},
+		{name: "Ability Score Increase (Con +1)", state: plays, built: raised(abilities.CON, 1)},
 		{name: "Artificer's Lore", state: described, row: "artificers-lore",
 			why: "double proficiency on History checks about magic items: no check reads it"},
 		{name: "Tinker", state: described, row: "tinker",
@@ -229,12 +220,35 @@ var raceTraits2014 = map[races.Race][]raceTrait{
 	},
 }
 
+// notOfferedWhy is why the Dark Elf is in the survey and not offered: a
+// subrace with no row is not offered (as a subclass with none is not), and
+// its traits are not invented here (rpg-project#2089).
+const notOfferedWhy = "not offered: the subrace has no row, and its 2014 traits are not written"
+
 // Every race and subrace the game offers is in the table, and the table
-// names no other.
+// names no other but one it lists as not offered, every trait of which is
+// not built, says why, and has no row; a draft is refused it in words.
 func (s *RaceTraitsSuite) TestEveryOfferedRaceIsSurveyed() {
-	offered := sortedRaces()
-	surveyed := sortedKeys(raceTraits2014)
-	s.Equal(offered, surveyed)
+	var surveyedOffered []races.Race
+	for _, race := range sortedKeys(raceTraits2014) {
+		if races.Offered(race) {
+			surveyedOffered = append(surveyedOffered, race)
+			continue
+		}
+		parent, subrace := splitRace(race)
+		s.Nil(races.GetSubraceData(parent, subrace), "%s is not offered: it has no row", race)
+		for _, tr := range raceTraits2014[race] {
+			s.Equal(notBuilt, tr.state, "%s %s: a race not offered builds nothing", race, tr.name)
+			s.Equal(notOfferedWhy, tr.why, "%s %s", race, tr.name)
+		}
+		draft, err := NewDraft(&DraftConfig{ID: "not-offered", PlayerID: "p"})
+		s.Require().NoError(err)
+		s.EqualError(draft.SetRace(&SetRaceInput{RaceID: parent, SubraceID: subrace}),
+			race.Name()+" is not available yet", "a draft is refused it")
+	}
+	s.Equal(sortedRaces(), surveyedOffered)
+	s.Contains(sortedKeys(raceTraits2014), races.DarkElf, "the Dark Elf is listed, as not offered")
+	s.False(races.Offered(races.DarkElf))
 }
 
 // Each trait is what the table says: played (and so built on the sheet),
@@ -242,6 +256,9 @@ func (s *RaceTraitsSuite) TestEveryOfferedRaceIsSurveyed() {
 // on the sheet, with why).
 func (s *RaceTraitsSuite) TestEveryTraitIsWhatTheSurveySays() {
 	for race, traits := range raceTraits2014 {
+		if !races.Offered(race) {
+			continue // no sheet can be made of it (TestEveryOfferedRaceIsSurveyed)
+		}
 		sheet := raceTraitSheet(s, race)
 		for _, tr := range traits {
 			if tr.row != "" {
