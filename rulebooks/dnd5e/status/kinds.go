@@ -731,6 +731,8 @@ func (g Grant) Check() error {
 		switch n := g.Capacity[key]; {
 		case !capacity.Is(key):
 			return fmt.Errorf("%q is no capacity", key)
+		case capacity.IsRecord(key):
+			return fmt.Errorf("%q is a record, never a grant: it says what was done this turn, and only doing it banks one", key)
 		case !grantBuilt(key):
 			return fmt.Errorf("%q is not built as a grant: no status grants the turn's own capacity (movement, the object interaction, a death save) yet, as a status giving movement each turn, like Haste's doubled speed, would", key)
 		case n < 1:

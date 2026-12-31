@@ -24,6 +24,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // effectPolicy decides what a load does with a persisted blob it cannot make
@@ -139,7 +140,7 @@ func loadSheet(d *Data, policy effectPolicy) (*Character, error) {
 		subclassID:          d.SubclassID,
 		backgroundID:        d.BackgroundID,
 		appearance:          customization.CloneAppearance(d.Appearance),
-		statuses:            cloneStatuses(d.Statuses),
+		statuses:            status.CloneAll(d.Statuses),
 		createdAt:           d.CreatedAt,
 		abilityScores:       d.AbilityScores,
 		hitPoints:           d.HitPoints,

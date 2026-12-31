@@ -208,7 +208,7 @@ func TestASecondSalveOnOneTurnIsRefusedAndSpendsNoCharge(t *testing.T) {
 
 	_, err = useHeal(t, c, "salve-1")
 	require.Error(t, err)
-	assert.Equal(t, "bonus_action: 1 needed, 0 left", err.Error())
+	assert.Equal(t, "no bonus action left", err.Error())
 	assert.Equal(t, 2, chargesOf(c, "salve-1"), "the refused use spent nothing")
 	entries := healEntries(c)
 	require.Len(t, entries, 1)

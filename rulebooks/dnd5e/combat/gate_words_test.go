@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 )
@@ -30,6 +31,36 @@ func TestACapacityShortfallIsSaidInPlayerWords(t *testing.T) {
 		ledger := newSpyLedger()
 		ledger.capacity[tc.key] = tc.held
 		price := &combat.SpendProfile{Capacity: map[combat.CapacityType]int{tc.key: tc.owed}}
+
+		err := combat.Pay(ledger, price)
+
+		require.Error(t, err, tc.want)
+		require.Equal(t, rpgerr.CodeResourceExhausted, rpgerr.GetCode(err), tc.want)
+		require.EqualError(t, err, tc.want)
+		require.Zero(t, ledger.writes, "a refusal writes nothing")
+	}
+}
+
+// A turn slot that runs short is refused in a player's words, from the
+// slot's own nouns: "no bonus action left" when one is owed and none is
+// held, and the count otherwise. Never the slot's key ("bonus_action: 1
+// needed, 0 left").
+func TestASlotShortfallIsSaidInPlayerWords(t *testing.T) {
+	for _, tc := range []struct {
+		slot       coreCombat.ActionType
+		owed, held int
+		want       string
+	}{
+		{coreCombat.ActionStandard, 1, 0, "no action left"},
+		{coreCombat.ActionBonus, 1, 0, "no bonus action left"},
+		{coreCombat.ActionReaction, 1, 0, "no reaction left"},
+		{coreCombat.ActionStandard, 2, 1, "2 actions needed, 1 left"},
+		{coreCombat.ActionBonus, 2, 0, "2 bonus actions needed, 0 left"},
+		{coreCombat.ActionReaction, 2, 1, "2 reactions needed, 1 left"},
+	} {
+		ledger := newSpyLedger()
+		ledger.slots[tc.slot] = tc.held
+		price := &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{tc.slot: tc.owed}}
 
 		err := combat.Pay(ledger, price)
 

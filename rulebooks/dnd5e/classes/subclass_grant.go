@@ -26,9 +26,10 @@ import (
 // Draconic Bloodline's level 1 row, giving draconic_resilience, which
 // creation gives from the row; and the Way of the Open Hand's
 // open_hand_technique at monk level 3, a mark until an attack can say it
-// came from Flurry of Blows (rpg-project#2056); and the Assassin's Bonus
-// Proficiencies and Assassinate at rogue level 3, both marks until their
-// tools exist (rpg-project#2065).
+// came from Flurry of Blows (rpg-project#2056); and the Assassin's row at
+// rogue level 3: Bonus Proficiencies as the disguise kit and the poisoner's
+// kit, which Advance applies, and Assassinate, a mark until its tools exist
+// (rpg-project#2065).
 func GetSubclassGrants(sub Subclass) []Grant {
 	switch sub {
 	case Champion:

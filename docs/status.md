@@ -174,16 +174,20 @@ turn ("Flurry of Blows comes right after you take the Attack action this
 turn"), read from the Attack action's own record: `CostOfAttack` banks one
 `capacity.AttackActionTaken` with every Attack action (so does the Attack
 ability, and the character's bridge carries it both ways), a spend profile
-that costs it does not validate, the turn's end empties it, and a price's
+that costs it does not validate, a status that grants it does not decode
+("is a record, never a grant"), the turn's end empties it, and a price's
 words do not say it (`capacity.IsRecord`). It is a record of this turn only:
 Sneak Attack's once per turn and "has not taken a turn in this fight"
 (rpg-project#2069) outlive the holder's turn and need another home.
 A monk with darts, in armour or with a shield, who banks no Martial Arts bonus
 attack, may flurry. A third strike is refused "no flurry strike left": every
-capacity shortfall at the gate is said from the capacity's own nouns. With
+capacity and slot shortfall at the gate is said from its own nouns ("no bonus
+action left", "2 actions needed, 1 left"); a pool's is still said by its key
+until a pool carries a title (rpg-project#2079). With
 Flurry taken off the list for the test only (`internal/notinplay`, whose
-`Unlist` panics outside a test binary: being internal does not keep the
-rulebook's other packages out), a monk's
+`Unlist` panics outside a test binary, and which no non-test file but the
+not-in-play list imports, `TestOnlyTheListImportsThisPackageOutsideTests`:
+being internal does not keep the rulebook's other packages out), a monk's
 whole turn plays at levels 2 and 3 (`TestAMonksWholeFlurryTurn`), so the flip
 is proven before it is made. The strikes are the
 capacity table's flurry strike entry: one flurry strike and no slot
@@ -1279,6 +1283,16 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   each `Ended` row's and each concentration break's removal's
   `Description`, and `PlaceEnded`'s. An ending it cannot word is refused,
   never told blank (resolution half). Session copies them next.
+- **An inert status keeps the name it was last saved under (rpg-project#2073).**
+  A saved status keeps one word, `Data.Title`, unless that is its id or the
+  title the rulebook gives its copy (a typed one, "Fire Immunity",
+  included). A sheet copies its statuses with `status.Data.Clone`, the one
+  copy, so a character's and a monster's saves keep it. It is the name last
+  saved, not last shown: a rename followed by a deletion before the next
+  save shows the old name. A status that plays is still read live; only
+  the inert load reads it. A status gone, broken or clashed is titled by it;
+  a changed one, whose entry compiles, by the entry's name as it now is. A
+  save from before titles were kept is titled by its id; nothing migrates.
 - **The rulebook says who handles each status do, and whether a status
   reads its link; resolution asks it.** `status.RoleOf(d)` answers
   `RoleStep` (the courier carries it out) or `RoleAnswer` (whoever asked or

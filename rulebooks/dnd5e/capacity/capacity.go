@@ -68,12 +68,21 @@ const (
 	// AttackActionTaken is the record that the Attack action was taken this
 	// turn (rpg-project#2060): the Attack action's price and the Attack
 	// ability bank one, no cost may spend it (a profile costing it does not
-	// validate), and the turn's end empties it with the rest of the bank. A
+	// validate), no status may grant it (a grant of it does not decode), and
+	// the turn's end empties it with the rest of the bank. A
 	// rule keyed on "when you take the Attack action" reads it (Flurry of
 	// Blows; in time two-weapon fighting, the Martial Arts bonus attack,
 	// Polearm Master and War Priest). It is a record ([IsRecord]), not
 	// capacity to spend, and is not action-banked: a creature that cannot
 	// act still took the action it took.
+	//
+	// Its two writers bank different things with it. The price
+	// (character.CostOfAttack, the path resolution pays) also banks the
+	// Martial Arts bonus attack, or else the off-hand attack, when the sheet
+	// qualifies; the Attack combat ability (combatabilities.Attack) banks
+	// only the attacks and this record. The ability's path is test-only
+	// today: session's offers skip it and rpg-api has no ActivateAbility
+	// call. Each banks one record per Attack action.
 	//
 	// It is the wrong home for a fact that outlives its holder's own turn.
 	// Sneak Attack's once per turn counts every creature's turn, but the

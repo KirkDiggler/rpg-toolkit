@@ -313,11 +313,12 @@ The subclass choice offers only the subclasses that play
 for a choice made at creation, the subclass's creation modifications. Every
 reader of a class's requirements (creation, `NextLevelRequirements`,
 `Advance`) gets the same narrowed choice. A held-back subclass is refused as
-"… is not available yet". A class none of whose subclasses plays (bard, druid,
+"… is not available yet". A class none of whose subclasses plays (druid,
 wizard today) is not asked: its level is taken, and the requirement
 (`SubclassRequirement.NotAvailable`) and the sheet
 (`Character.SubclassNotAvailable`) say "Choosing your Arcane Tradition is not
-available yet." Nothing is owed later. The chosen
+available yet." Nothing is owed later. Bard 3 would be taken the same way,
+but is refused first for its 2nd-level spell (this build has none). The chosen
 subclass is saved as `Data.SubclassID`, and each status its rows give records
 the subclass as what it came from: a Champion's `improved_critical` is saved
 with `"from": "ref:dnd5e:subclasses:champion"`. `StatusesAtLevel` gives the
