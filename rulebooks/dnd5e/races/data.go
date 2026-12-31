@@ -52,6 +52,10 @@ type Trait struct {
 	// a trait that is not. A sense's ID is the rulebook status a character
 	// of the race is born holding, given with Feet (status.DarkvisionID).
 	Feet int
+	// Status is the rulebook status a character of the race is born
+	// holding for a trait that plays as one and is no sense (Dwarven
+	// Toughness, dwarven_toughness); empty for a trait that is not.
+	Status string
 }
 
 // Choice represents a choice the player must make
@@ -139,6 +143,7 @@ var RaceData = map[Race]*Data{
 						ID:          "dwarven-toughness",
 						Name:        "Dwarven Toughness",
 						Description: "Your hit point maximum increases by 1, and increases by 1 every time you gain a level",
+						Status:      "dwarven_toughness",
 					},
 				},
 			},

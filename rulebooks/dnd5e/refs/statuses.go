@@ -28,6 +28,7 @@ var (
 	statusRecklessAttack                   = statusRef("reckless_attack")
 	statusDangerSense                      = statusRef("danger_sense")
 	statusDraconicResilience               = statusRef("draconic_resilience")
+	statusDwarvenToughness                 = statusRef("dwarven_toughness")
 	statusUnarmoredDefense                 = statusRef("unarmored_defense")
 	statusUnarmoredMovement                = statusRef("unarmored_movement")
 	statusImprovedCritical                 = statusRef("improved_critical")
@@ -96,6 +97,9 @@ func (n statusesNS) DangerSense() *core.Ref { return statusDangerSense }
 
 // DraconicResilience is the ref of the draconic_resilience status: the Draconic Bloodline sorcerer's unarmored armor class and raised hit point maximum.
 func (n statusesNS) DraconicResilience() *core.Ref { return statusDraconicResilience }
+
+// DwarvenToughness is the ref of the dwarven_toughness status: the Hill Dwarf's hit point maximum raised by 1 a level.
+func (n statusesNS) DwarvenToughness() *core.Ref { return statusDwarvenToughness }
 
 // UnarmoredDefense is the ref of the unarmored_defense status: Unarmored Defense's armor class.
 func (n statusesNS) UnarmoredDefense() *core.Ref { return statusUnarmoredDefense }

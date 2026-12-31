@@ -76,8 +76,9 @@ var raceTraits2014 = map[races.Race][]raceTrait{
 	},
 	races.HillDwarf: {
 		{name: "Ability Score Increase (Wis +1)", state: plays, built: raised(abilities.WIS, 1)},
-		{name: "Dwarven Toughness", state: described, row: "dwarven-toughness",
-			why: "+1 hit point maximum per level: hit points do not read it"},
+		{name: "Dwarven Toughness", state: plays, row: "dwarven-toughness", built: func(t *traitSheet) bool {
+			return holdsStatus("dwarven_toughness")(t) && t.char.GetMaxHitPoints() == t.data.MaxHitPoints+t.char.GetLevel()
+		}},
 	},
 	races.MountainDwarf: {
 		{name: "Ability Score Increase (Str +2)", state: plays, built: raised(abilities.STR, 2)},
