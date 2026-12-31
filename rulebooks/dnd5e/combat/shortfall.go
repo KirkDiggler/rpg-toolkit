@@ -177,7 +177,8 @@ func poolShort(key coreResources.ResourceKey, owed, left int) Short {
 
 // requirementShort is a requirement not met, in words from the capacity's
 // nouns: "no Attack action taken yet" when one is needed and none is
-// present, else "2 attacks needed, 1 so far". A key with no words is said
+// present, else "needs 2 attacks this turn, 1 so far" ("needs 2 Attack
+// actions taken this turn, 0 so far"). A key with no words is said
 // as itself.
 func requirementShort(key CapacityType, owed, present int) Short {
 	short := Short{Kind: ShortRequirement, Which: string(key), Owed: owed, Left: present}
@@ -188,7 +189,7 @@ func requirementShort(key CapacityType, owed, present int) Short {
 	case owed == 1 && present <= 0:
 		short.Words = "no " + noun + " yet"
 	default:
-		short.Words = fmt.Sprintf("%s needed, %d so far", capacity.Words(key, owed), present)
+		short.Words = fmt.Sprintf("needs %s this turn, %d so far", capacity.Words(key, owed), present)
 	}
 	return short
 }

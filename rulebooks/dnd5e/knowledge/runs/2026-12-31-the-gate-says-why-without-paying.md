@@ -28,7 +28,7 @@ This run is part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-projec
 
 ## Found
 
-- **The gate's order was random.** It ranged over Go maps, so a price short of two slots or two pools named either one. It is fixed now: slots in a turn's order, then each map by key, which is session's own order. ([rpg-project#2082](https://github.com/KirkDiggler/rpg-project/issues/2082))
+- **The gate's order was random.** It ranged over Go maps, so a price short of two slots or two pools named either one. It is fixed now: slots in a turn's order, then each map by key, which is session's own order in combat. **Corrected:** out of combat it is not: session has no turn step, and the gate answers `ShortTurn` first (one session test moves at the switch, `TestCapacityShortfallShowsTheFirstKeyInStableOrder`). ([rpg-project#2082](https://github.com/KirkDiggler/rpg-project/issues/2082))
 - **No rulebook price requires anything through the gate yet.** Flurry of Blows reads the Attack action's record in its own press (`canPress`), with its own words. When Flurry's press is priced with `Requires`, the gate's words "no Attack action taken yet" meet Flurry's own "Flurry of Blows comes right after you take the Attack action this turn": one of them has to be the voice. ([rpg-project#2060](https://github.com/KirkDiggler/rpg-project/issues/2060))
 - **Not reached by the sweep:** monster stat-block prices, and named abilities a thing gives (Second Wind from an item). Neither has a registry to walk. ([rpg-project#2082](https://github.com/KirkDiggler/rpg-project/issues/2082))
 

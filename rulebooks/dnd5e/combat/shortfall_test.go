@@ -56,11 +56,17 @@ func (s *ShortfallSuite) TestEachKindIsTypedAndWorded() {
 		{"a requirement", &combat.SpendProfile{Requires: map[combat.CapacityType]int{combat.CapacityAttackActionTaken: 1}},
 			combat.Short{Kind: combat.ShortRequirement, Which: "attack_action_taken", Owed: 1, Left: 0, Words: "no Attack action taken yet"}},
 		{"two of a requirement", &combat.SpendProfile{Requires: map[combat.CapacityType]int{combat.CapacityAttack: 2}},
-			combat.Short{Kind: combat.ShortRequirement, Which: "attack", Owed: 2, Left: 0, Words: "2 attacks needed, 0 so far"}},
+			combat.Short{Kind: combat.ShortRequirement, Which: "attack", Owed: 2, Left: 0, Words: "needs 2 attacks this turn, 0 so far"}},
+		{"a requirement partly met", &combat.SpendProfile{Requires: map[combat.CapacityType]int{combat.CapacityAttackActionTaken: 3}},
+			combat.Short{Kind: combat.ShortRequirement, Which: "attack_action_taken", Owed: 3, Left: 1,
+				Words: "needs 3 Attack actions taken this turn, 1 so far"}},
 	}
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
 			l := newSpyLedger()
+			if tc.want.Kind == combat.ShortRequirement {
+				l.capacity[combat.CapacityType(tc.want.Which)] = tc.want.Left
+			}
 			short, isShort, err := combat.Shortfall(l, tc.profile)
 			s.Require().NoError(err)
 			s.Require().True(isShort)
@@ -154,4 +160,35 @@ func (s *ShortfallSuite) TestAnUnaskablePriceIsAnError() {
 	_, short, err := combat.Shortfall(newSpyLedger(), nil)
 	s.NoError(err)
 	s.False(short, "a nil price is free")
+}
+
+// Between kinds the order is fixed too: a price short of every kind names
+// the slot, then with the slot paid the capacity, then the pool, then the
+// requirement.
+func (s *ShortfallSuite) TestTheOrderBetweenKindsIsFixed() {
+	profile := &combat.SpendProfile{
+		Slots:    map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1},
+		Capacity: map[combat.CapacityType]int{combat.CapacityFlurryStrike: 1},
+		Pools:    map[coreResources.ResourceKey]int{"ki": 1},
+		Requires: map[combat.CapacityType]int{combat.CapacityAttackActionTaken: 1},
+	}
+	l := newSpyLedger()
+	for _, step := range []struct {
+		kind combat.ShortKind
+		fill func()
+	}{
+		{combat.ShortSlot, func() { l.slots[coreCombat.ActionBonus] = 1 }},
+		{combat.ShortCapacity, func() { l.capacity[combat.CapacityFlurryStrike] = 1 }},
+		{combat.ShortPool, func() { l.pools["ki"] = 1 }},
+		{combat.ShortRequirement, func() { l.capacity[combat.CapacityAttackActionTaken] = 1 }},
+	} {
+		short, isShort, err := combat.Shortfall(l, profile)
+		s.Require().NoError(err)
+		s.Require().True(isShort, step.kind)
+		s.Equal(step.kind, short.Kind)
+		step.fill()
+	}
+	_, isShort, err := combat.Shortfall(l, profile)
+	s.Require().NoError(err)
+	s.False(isShort, "paid in full")
 }
