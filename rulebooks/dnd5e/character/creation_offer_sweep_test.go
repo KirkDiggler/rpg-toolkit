@@ -428,4 +428,3 @@ func sortedRaces() []races.Race {
 func sortedBackgrounds() []backgrounds.Background {
 	return sortedKeys(backgrounds.BackgroundData)
 }
-
