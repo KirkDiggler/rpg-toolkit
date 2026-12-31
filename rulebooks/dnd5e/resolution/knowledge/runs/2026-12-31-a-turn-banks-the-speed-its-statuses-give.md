@@ -41,3 +41,20 @@ Slice [rpg-project#2072](https://github.com/KirkDiggler/rpg-project/issues/2072)
   - a second `Take` in `deepen` (killed by the guard);
   - `sheetQuestion` with no facts;
   - a monster with no sheet facts.
+
+## Third round: the tags, RefusalKinds, one list of numbers
+
+- **Pins:** rulebook v0.339.25 (#3264 merged) and encounter v0.349.9, as real tags in one commit.
+- **What the bump met**, each fixed by its cause:
+  - **#3259 status words (12 reds):** an untitled status is now named ("Ember", "Helped", "Never Authored"), a rulebook status by its title, an ability by its name ("Dexterity", "Wisdom").
+  - **#3251:** the cleric fixture took the Hermit's own Medicine and Religion; its skills are now Insight and History.
+  - **Not red:** `keen`, "Walking speed", "cannot move or act".
+  - **#3270:** resolution never read `choices.GrantedProficiencies`.
+  - **Encounter v0.349.9:** resolution holds `encounter.Boundary` as data (`Crossed`) but reads neither `Surprised` nor moved beats, so nothing changes here. #3266's facets are not wired: that is a later PR.
+- **`RefusalKinds()`** (its own commit): the closed set a host pins its list against. An AST test holds it to every declared constant.
+- **One list of numbers (review 6574623846 M1):** `statusHolderNumbers` reads `SheetFacts.Numbers`, with proficiency among them, plus save_dc for a caster. Its test was red before the change.
+- **The landing guard:** it now requires Holdable to be asked about the same expression Take lands. It already walks closures and calls nested in arguments (two scratch landings, both red), so the closure's two false greens are the rulebook copy's alone. What it cannot see is written in the guard: a method value.
+- **Mutants:** Holdable asked about another status, and a Take of another status inside a closure. Both killed.
+- **Session** at #3211's head (46f61ee3a), with a replace onto this branch:
+  - only two things are new: compile breaks at entities.go:473 and sheets.go:193 (`SpeedFeet` → `Speed.Feet`), and `TestActivatingStepOfTheWindDashBanksHerSpeed`, whose precondition expects 30 but a monk banks 40, the speed her statuses give;
+  - the rest is the rulebook and encounter bump alone, red without this branch too: `Example_theGatehouseActs` and `TestCastleTroupeActsTranscript` (monster walks missing, castle_acts_test.go:570), `TestAnInertWorldStatusDoesNothingAndItsHolderActs` ("Bull's strength", titled by its name), `TestEconomySuite/TestABankLeftOverFromLastTurnDoesNotMispriceThisOne` (economy_test.go:376).
