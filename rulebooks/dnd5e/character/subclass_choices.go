@@ -28,8 +28,13 @@ func compileSubclassChoices(subclass classes.Subclass, submitted []choices.Submi
 	result := make([]choices.ChoiceData, 0, len(submitted))
 	for _, sub := range submitted {
 		category, ok := allowed[sub.ChoiceID]
-		if !ok || category != sub.Category || seen[sub.ChoiceID] {
-			return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "invalid subclass choice %s", sub.ChoiceID)
+		if !ok || category != sub.Category {
+			return nil, rpgerr.New(rpgerr.CodeInvalidArgument,
+				choices.NotDeclared(shared.SourceSubclass, sub.Category))
+		}
+		if seen[sub.ChoiceID] {
+			return nil, rpgerr.New(rpgerr.CodeInvalidArgument,
+				choices.AnsweredTwice(shared.SourceSubclass, category))
 		}
 		seen[sub.ChoiceID] = true
 		record := choices.ChoiceData{Source: shared.SourceSubclass, Category: category, ChoiceID: sub.ChoiceID}
