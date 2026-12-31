@@ -149,7 +149,7 @@ func (s *SaveSeenTestSuite) TestALevelTwoBarbariansHostRaisedSaveHasNoAdvantage(
 		D20Source: dnd5eEvents.RollSource{Ref: refs.Spells.ViciousMockery(), Name: "Test Save", SourceID: courierClericID},
 		Roller:    roller, Chooser: takeEveryOffer{},
 	})
-	out := s.resolveSeen(machine, roller, s.member(heroID, s.barbarianTwo()...), s.member(allyID), caster(s.member(courierClericID)))
+	out := s.resolveSeen(machine, roller, s.member(heroID, s.barbarianTwo()...), s.member(allyID), s.member(courierClericID))
 	outcome, ok := out.Outcome.(SaveOutcome)
 	s.Require().True(ok)
 	s.Equal(3, outcome.Result.Roll, "seen no: the 3 stands")
@@ -170,7 +170,7 @@ func (s *SaveSeenTestSuite) TestALevelTwoBarbariansSaveFromAnOffMapSourceIsRefus
 	s.Require().NoError(err)
 	_, err = Resolve(s.ctx, &Input{
 		World: s.world(), Machine: machine, Game: s.game,
-		Participants: []Participant{s.member(heroID, append(s.barbarianTwo(), shake)...), s.member(allyID), caster(s.member(courierClericID))},
+		Participants: []Participant{s.member(heroID, append(s.barbarianTwo(), shake)...), s.member(allyID), s.member(courierClericID)},
 		Capabilities: encounter.Capabilities{
 			Initiative: orderAsGiven{}, Driver: passDriver{}, Participation: everyoneParticipates{},
 			Sight: s.sight, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},

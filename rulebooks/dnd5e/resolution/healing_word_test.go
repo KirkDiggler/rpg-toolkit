@@ -171,7 +171,7 @@ func (s *CastActionTestSuite) TestCostedCastRequiresCompleteDeclaration() {
 			out, err := s.spellAttempt(caster, d, cost, roll)
 			want := ErrBadCost
 			if missing == "payer" {
-				want = ErrBadAction // the one payer check, in preflight ([Input.validateDescribedPayer])
+				want = ErrBadAction // the one payer check, in preflight ([Input.validatePayer])
 			}
 			s.ErrorIs(err, want)
 			s.Nil(out)

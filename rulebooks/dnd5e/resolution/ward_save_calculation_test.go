@@ -18,7 +18,7 @@ func (s *StrikeCourierTestSuite) TestAStoppedSwingsWardSaveCarriesItsCalculation
 	in := s.strike()
 	in.Chooser = answersOnly{audience: heroID}
 	s.roll(2, 1)
-	o, out := s.strikeAt(in, s.member(heroID, status.Data{ID: "resistance"}), s.member(allyID, ward), caster(s.member(courierClericID)))
+	o, out := s.strikeAt(in, s.member(heroID, status.Data{ID: "resistance"}), s.member(allyID, ward), s.member(courierClericID))
 	s.Empty(s.roller.faces)
 	s.Require().NotNil(o.Warded)
 	save := o.Warded.Save
