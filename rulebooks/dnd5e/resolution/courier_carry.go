@@ -942,8 +942,7 @@ func (c *courier) built(s sourced, step status.Apply, to string) (status.Status,
 // target cannot hold still lands, so its turn can pass. The rider doors
 // ask this; every other giving reaches the landing's refusal as an error.
 //
-// Errors: the building's ([courier.built]); a sheet question that fails
-// for another reason than holding.
+// Errors: the building's ([courier.built]).
 func (c *courier) riderNotHeld(s sourced, step status.Apply) (bool, error) {
 	st, refused, err := c.riderRefusal(s, step)
 	if err != nil || refused == nil {
@@ -961,8 +960,7 @@ func (c *courier) riderNotHeld(s sourced, step status.Apply) (bool, error) {
 // it can, or when the receiver is a place or has no sheet in the cast). A
 // door asks it alone to know, before a die, whether any rider could land.
 //
-// Errors: the building's ([courier.built]); a sheet question that fails
-// for another reason than holding ([ErrBadStep]).
+// Errors: the building's ([courier.built]).
 func (c *courier) riderRefusal(s sourced, step status.Apply) (st status.Status, refusal error, err error) {
 	facts, creature := sheetFactsOf(c.cast, step.To)
 	if !creature {
@@ -972,11 +970,9 @@ func (c *courier) riderRefusal(s sourced, step status.Apply) (st status.Status, 
 	if err != nil {
 		return status.Status{}, nil, err
 	}
-	refusal = status.Holdable(st, facts)
-	if refusal != nil && !errors.Is(refusal, status.ErrCannotHold) {
-		return status.Status{}, nil, fmt.Errorf("%w: %s cannot be asked whether it holds %s: %w", ErrBadStep, c.cast.nameOf(step.To), step.Status, refusal)
-	}
-	return st, refusal, nil
+	// Every error Holdable returns is its refusal ([status.ErrCannotHold]
+	// wraps each): there is no other failure to tell apart from it.
+	return st, status.Holdable(st, facts), nil
 }
 
 // heldLink is one holder's application: who holds it and its link.
