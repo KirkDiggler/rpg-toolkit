@@ -227,9 +227,6 @@ func (d *Draft) SetRace(input *SetRaceInput) error {
 	if err := subraceOf(input.RaceID, input.SubraceID); err != nil {
 		return err
 	}
-	if input.SubraceID != "" && !races.Offered(input.SubraceID) {
-		return rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is not available yet", input.SubraceID.Name())
-	}
 
 	// Clear all existing race choices before recording new ones
 	// This prevents accumulation when changing races
@@ -306,8 +303,13 @@ type raceAsks struct {
 // subraceOf refuses a subrace that is not one of race's own, in a
 // player's words (rpg-project#2038): a subrace of another race is named
 // ("Wood Elf is not a subrace of Dragonborn"), and one that is no subrace
-// at all is quoted as sent. No subrace refuses nothing. Which race a
-// subrace belongs to is the races package's [races.Race.ParentRace].
+// at all is quoted as sent, and one with no row is not offered ("Dark Elf
+// (Drow) is not available yet", [races.Offered]). No subrace refuses
+// nothing. Which race a subrace belongs to is the races package's
+// [races.Race.ParentRace]. Every door that reads a draft's subrace asks it
+// here: SetRace, ValidateChoices (so ToCharacter) and IsRaceComplete, so a
+// saved draft naming a subrace no longer offered is refused in the same
+// words.
 func subraceOf(race races.Race, subrace races.Subrace) error {
 	if subrace == "" {
 		return nil
@@ -317,6 +319,9 @@ func subraceOf(race races.Race, subrace races.Subrace) error {
 	}
 	if subrace.ParentRace() != race {
 		return rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is not a subrace of %s", subrace.Name(), race.Name())
+	}
+	if !races.Offered(subrace) {
+		return rpgerr.Newf(rpgerr.CodeInvalidArgument, "%s is not available yet", subrace.Name())
 	}
 	return nil
 }

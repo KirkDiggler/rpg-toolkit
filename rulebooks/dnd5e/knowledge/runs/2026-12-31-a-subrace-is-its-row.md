@@ -15,7 +15,10 @@ This run builds items 1, 4 and 8 of [rpg-project#2089](https://github.com/KirkDi
   - A Wood Elf monk's Unarmored Movement adds its 10 to 35, for 45 at monk 2 (`TestAWoodElfMonkWalksThirtyFiveAndTenMore`).
 - **The Dark Elf is not offered (item 8).**
   - `races.Offered(race)` is true for a race the catalogue holds, and for a subrace with a row under its race.
-  - `SetRace` refuses a subrace with no row: "Dark Elf (Drow) is not available yet".
+  - `subraceOf`, the one subrace judge, refuses a subrace with no row: "Dark Elf (Drow) is not available yet". It runs at every door that accepts a draft: `SetRace`, `ValidateChoices` (and so `ToCharacter`) and `IsRaceComplete`. A saved draft naming the Dark Elf is refused in the same words at all three (`TestASavedDarkElfDraftIsRefusedAtEveryDoor`).
+  - The first push checked `Offered` in `SetRace` only, so a saved Dark Elf draft validated and finalized into an Elf under the Dark Elf's name (review 6578867092). The check now sits in `subraceOf`.
+  - The other readers of a draft's subrace, found by grep, compute views and accept nothing: the offers (`RaceRequirementsFor`), `races.Training`, `races.AbilityIncreases`, `StatusesAtLevel` and the source names. Each is reached through a door only after `subraceOf`.
+  - `character.Load` of a saved Dark Elf character is left as it is: it loads as an Elf at speed 30. Characters are created new until beta.
   - The race survey keeps the Dark Elf. Every one of its traits is not built, for the same reason: "not offered: the subrace has no row, and its 2014 traits are not written".
   - No Drow data is invented.
 - **The race guard went red first.** `TestRaceTraitsSuite` failed on each of the eight increases and on Fleet of Foot, then passed once the readers were in place. Each of those rows has moved to "plays".

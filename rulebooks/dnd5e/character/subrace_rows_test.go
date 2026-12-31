@@ -86,3 +86,22 @@ func (s *SubraceRowsSuite) TestAStoutHalflingsConstitutionReachesHerHitPoints() 
 	s.Equal(14, data.AbilityScores[abilities.CON])
 	s.Equal(8+2, data.MaxHitPoints)
 }
+
+// A saved draft naming the Dark Elf (the subrace was offered until it had
+// no row) is refused at every door in the same words: its race is not
+// complete, its choices do not validate, and it does not finalize into an
+// Elf with none of the subrace's traits under the Dark Elf's name.
+func (s *SubraceRowsSuite) TestASavedDarkElfDraftIsRefusedAtEveryDoor() {
+	draft := newMonkDraft(s.T())
+	s.Require().NoError(draft.SetRace(&SetRaceInput{RaceID: races.Elf, SubraceID: races.WoodElf}))
+	saved := draft.ToData()
+	saved.Subrace = races.DarkElf
+	loaded := LoadDraftFromData(saved)
+
+	const words = "Dark Elf (Drow) is not available yet"
+	s.False(loaded.IsRaceComplete(), "its race is not complete")
+	s.EqualError(loaded.ValidateChoices(), words)
+	_, err := loaded.ToCharacter(context.Background(), "drow", events.NewEventBus())
+	s.Require().Error(err)
+	s.Contains(err.Error(), words)
+}
