@@ -989,3 +989,63 @@ func (s *SneakSuite) TestASnuckBeatWithNothingDimmedOmitsIt() {
 	s.Require().Len(beats, 1)
 	s.NotContains(beats[0], "dimmed")
 }
+
+// rogueSteps is every cell a member's story tells the rogue stepped to.
+func (s *SneakSuite) rogueSteps(audience encounter.MemberID) []spatial.Position {
+	story, err := s.enc.Story(&encounter.StoryInput{Audience: audience})
+	s.Require().NoError(err)
+	var out []spatial.Position
+	for _, entry := range story {
+		var body struct {
+			Beat     string           `json:"beat"`
+			Member   string           `json:"member"`
+			Position spatial.Position `json:"position"`
+		}
+		s.Require().NoError(json.Unmarshal(entry.Payload, &body))
+		if body.Beat == encounter.BeatMoved && body.Member == string(sneakRogue) {
+			out = append(out, body.Position)
+		}
+	}
+
+	return out
+}
+
+// TestABeatenWatcherIsToldNoStepTheSneakerTakes: the moved beat is told to
+// who sees the step land, on the one sight answer (rpg-project#2076), so a
+// watcher the rogue beat is told none of the rogue's steps, into its zone
+// or deeper; the onlooker, who sees the rogue by ordinary sight, is told
+// every step, with its cell. You do not hide from anyone who can see you.
+func (s *SneakSuite) TestABeatenWatcherIsToldNoStepTheSneakerTakes() {
+	s.open(sneakOptions{knightSight: 6, extra: []encounter.MemberInput{onlooker()}}, true)
+	s.sneak(true)
+	s.walkTo(sneakInside)
+	s.walkTo(cellAt(11, 5))
+	s.Require().Len(s.stealth.asked, 1)
+	v, _ := s.verdict(sneakKnight)
+	s.Require().True(v.Beaten, "control: the rogue beat the knight")
+	s.Require().False(s.seesLive(sneakKnight, sneakRogue))
+
+	s.Empty(s.rogueSteps(sneakKnight), "the knight is told no step of the rogue it was beaten by")
+	steps := s.rogueSteps(sneakRogue)
+	s.Contains(steps, sneakInside)
+	s.Contains(steps, cellAt(11, 5))
+	s.Equal(steps, s.rogueSteps(sneakOnlooker), "the onlooker sees the rogue, so it is told every step")
+}
+
+// TestAWatcherWhoSeesIsToldTheStep: the rogue not sneaking is seen by
+// ordinary sight, so the knight is told the step into its sight with its
+// cell. A sneaker who loses the roll is seen too: the crossing step is the
+// roll's to decide, so the knight learns the cell from its own sight (its
+// testimony, and the sighted beat), not from a beat told before the roll.
+func (s *SneakSuite) TestAWatcherWhoSeesIsToldTheStep() {
+	s.open(sneakOptions{})
+	s.walkTo(sneakInside)
+	s.Contains(s.rogueSteps(sneakKnight), sneakInside, "seen by ordinary sight, told by the beat")
+
+	s.open(sneakOptions{}, false)
+	s.sneak(true)
+	s.walkTo(sneakInside)
+	s.Require().True(s.seesLive(sneakKnight, sneakRogue), "control: the roll was lost")
+	s.NotContains(s.rogueSteps(sneakKnight), sneakInside, "the crossing is not told before its roll")
+	requireKnownLocation(s.T(), s.holding(sneakKnight, sneakRogue).Payload, sneakInside)
+}

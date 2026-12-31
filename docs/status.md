@@ -95,6 +95,11 @@ to encounter and ride only their own beat (rpg-project#2057 and #2059,
 encounter half). Resolution words every ending (rpg-project#2059, resolution
 half); nothing sends `Origin` or `Deepened` yet, and session copies the
 fields, each its own PR.
+A fight's start says who it surprised (`encounter.Boundary.Surprised`, on a
+`combat_started` at formation; a joiner never is; kept through a boundary
+pause), for the surprised / yet-to-act statuses (rpg-project#2066, encounter
+half). A swing from the drop starts no fight at all, hostile or neutral
+target: the opening ambush is not yet an initiation (finding tests pin it).
 An area membership that ends is told with words (rpg-project#2071, encounter
 half). Walking out of an area ("its holder walked out of it") and an area
 removed for no stated reason ("its area went away") are encounter's own
