@@ -833,18 +833,27 @@ func (d *Draft) ValidateChoices() error {
 			continue
 		}
 		// The whole record, judged as an answered bundle is
-		// (rpg-project#2052). A choice no requirement of its source asks
-		// for is Unasked's, below.
-		if req := d.equipmentRequirementOf(choice); req != nil {
-			if _, err := judgedEquipmentRecord(choice, req); err != nil {
+		// (rpg-project#2052). A record no equipment requirement of its own
+		// source asks for is refused in the words NotAskedBySource gives,
+		// below: an id its source asks for some other kind of answer is
+		// one too, and nothing else would read it.
+		req := d.equipmentRequirementOf(choice)
+		if req == nil {
+			// An id this build cannot resolve is still the broken record
+			// it was before anything asked whose record it is.
+			if err := equipmentResolves(choice); err != nil {
 				return err
 			}
+			return rpgerr.New(rpgerr.CodeInvalidArgument, choices.NotAskedWords(choice),
+				rpgerr.WithMeta("category", string(choice.Category)),
+				rpgerr.WithMeta("source", string(choice.Source)),
+				rpgerr.WithMeta("choice_id", string(choice.ChoiceID)))
 		}
-		for _, equipID := range choice.EquipmentSelection {
-			if _, err := equipment.GetByID(equipID); err != nil {
-				return rpgerr.Newf(rpgerr.CodeNotFound,
-					"invalid equipment ID in stored choices: %s", equipID)
-			}
+		if _, err := judgedEquipmentRecord(choice, req); err != nil {
+			return err
+		}
+		if err := equipmentResolves(choice); err != nil {
+			return err
 		}
 	}
 
@@ -866,13 +875,14 @@ func (d *Draft) ValidateChoices() error {
 	if err := subraceOf(d.race, d.subrace); err != nil {
 		return err
 	}
-	// An answer no requirement asks for is refused before any requirement
-	// is read: each Validate sees only its own source's requirements, so
-	// only all of them together can tell that an answer matches none
-	// (rpg-project#2008). Every answer is read, an empty one included, so
+	// An answer its own source does not ask for is refused before any
+	// requirement is read (rpg-project#2008): an id another source asks is
+	// no answer of this one's, because each requirement is found by its own
+	// source and a re-sourced record would be read by nothing
+	// (rpg-project#2052). Every answer is read, an empty one included, so
 	// an empty answer nothing asks reads as unasked rather than as if the
 	// choice existed (rpg-project#2046).
-	if unasked := choices.Unasked(choices.AnswersFrom(d.choices), sources...); unasked != nil {
+	if unasked := choices.NotAskedBySource(d.choices, d.askedBySource()); unasked != nil {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, unasked.Message,
 			rpgerr.WithMeta("category", string(unasked.Category)),
 			rpgerr.WithMeta("source", string(unasked.Source)),
@@ -936,6 +946,49 @@ func (d *Draft) ValidateChoices() error {
 	}
 
 	return nil
+}
+
+// equipmentResolves is nil when every equipment id choice records is one
+// this build knows, and a not-found error naming the first that is not.
+func equipmentResolves(choice choices.ChoiceData) error {
+	for _, equipID := range choice.EquipmentSelection {
+		if _, err := equipment.GetByID(equipID); err != nil {
+			return rpgerr.Newf(rpgerr.CodeNotFound, "invalid equipment ID in stored choices: %s", equipID)
+		}
+	}
+	return nil
+}
+
+// askedBySource is the choice ids each source asks this draft for, the
+// ones a recorded answer under that source may carry:
+//   - the class, its level-1 requirements;
+//   - the subclass, the ids its subclass adds to them (a Knowledge cleric's
+//     skills, which double only as the subclass's record);
+//   - the race and the subrace, the race's and subrace's ids together, since
+//     a subrace's answer is recorded under the race (the High Elf's
+//     language);
+//   - the background, its requirements.
+//
+// Any other source asks nothing.
+func (d *Draft) askedBySource() map[shared.ChoiceSource][]choices.ChoiceID {
+	classIDs := choices.GetClassRequirementsWithSubclass(d.class, 1, "").ChoiceIDs()
+	var subclassIDs []choices.ChoiceID
+	for _, id := range choices.GetClassRequirementsWithSubclass(d.class, 1, d.subclass).ChoiceIDs() {
+		if !slices.Contains(classIDs, id) {
+			subclassIDs = append(subclassIDs, id)
+		}
+	}
+	var raceIDs []choices.ChoiceID
+	for _, reqs := range choices.RaceRequirementsFor(d.race, d.subrace) {
+		raceIDs = append(raceIDs, reqs.ChoiceIDs()...)
+	}
+	return map[shared.ChoiceSource][]choices.ChoiceID{
+		shared.SourceClass:      classIDs,
+		shared.SourceSubclass:   subclassIDs,
+		shared.SourceRace:       raceIDs,
+		shared.SourceSubrace:    raceIDs,
+		shared.SourceBackground: choices.GetBackgroundRequirements(d.background).ChoiceIDs(),
+	}
 }
 
 // equipmentRequirementOf is the equipment requirement a recorded choice
@@ -1333,7 +1386,9 @@ func (d *Draft) compileInventory(bgGrant *backgrounds.Grant) ([]InventoryItem, e
 		}
 		req := d.equipmentRequirementOf(choice)
 		if req == nil {
-			continue
+			// ValidateChoices' refusal, returned: a record no equipment
+			// requirement of its source asks for is never dropped.
+			return nil, rpgerr.New(rpgerr.CodeInvalidArgument, choices.NotAskedWords(choice))
 		}
 		option, err := judgedEquipmentRecord(choice, req)
 		if err != nil {
