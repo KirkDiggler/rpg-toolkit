@@ -194,8 +194,10 @@ const liveSite = `{
 }`
 
 // TestLive is Example_live: numbers are read from the sheet as the status
-// fires, and a number the sheet does not have refuses the firing, naming
-// it.
+// fires, and a number the sheet does not have refuses the firing. The
+// refusal's words name the status; the number it could not read is
+// carried on the error ([unreadableStatus.Err]), for logs, not in the
+// words a player reads.
 func (s *CourierBenchTestSuite) TestLive() {
 	s.scene.game = s.scene.gameOf(liveSite)
 	damage := generic.Event{Subject: status.Damage}
@@ -207,8 +209,11 @@ func (s *CourierBenchTestSuite) TestLive() {
 
 	_, _, err = s.raise(heroID, damage, nil, nil, s.scene.member(heroID, status.Data{ID: "backstab"}))
 	s.Require().Error(err, "the barbarian's sheet has no rogue level")
-	s.ErrorContains(err, "rogue_level")
 	s.ErrorContains(err, "backstab")
+	s.NotContains(err.Error(), "rogue_level", "no id in the words")
+	var unread *unreadableStatus
+	s.Require().ErrorAs(err, &unread)
+	s.ErrorContains(unread.Err, "rogue_level", "the number is named on the error")
 }
 
 // wildSite is Example_wild's sanctuary and mirror_image.
