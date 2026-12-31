@@ -402,9 +402,6 @@ func (m *strikeMachine) statusAbsorb(ctx context.Context, bus events.EventBus, a
 				return nil, err
 			}
 		}
-		if st.phase == strikeAttack {
-			answers = m.fromTheWield(status.Attack, answers)
-		}
 		if err := st.pending.join(answers, phaseBeforeDie); err != nil {
 			return nil, err
 		}
@@ -584,11 +581,11 @@ func savingThrowOf(t *pendingTest) *saves.SavingThrowResult {
 // Errors: the event's; [ErrStatusCannotAnswer]; an offered ability the
 // attacker's numbers do not have ([ErrBadStep]).
 func (m *strikeMachine) statusWield(cast *Participants) error {
-	w, err := wieldedAttack(cast, m.in.AttackerID, m.in.Definition)
+	attack, err := wieldedProfile(cast, m.in.AttackerID, m.in.Definition)
 	if err != nil {
 		return err
 	}
-	m.attack, m.held = w.attack, w.held
+	m.attack = attack
 	return nil
 }
 

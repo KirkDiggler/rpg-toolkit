@@ -115,7 +115,7 @@ func (m *strikeMachine) statusMode() generic.Value {
 func (m *strikeMachine) statusDealBlow(ctx context.Context, bus events.EventBus, answers []sourced) (Step, error) {
 	st := m.status
 	c := m.cast.courier
-	if err := st.blow.join(m.fromTheWield(status.Damage, answers), phaseDamage); err != nil {
+	if err := st.blow.join(answers, phaseDamage); err != nil {
 		return nil, err
 	}
 	components, err := c.dealtBlow(ctx, st.blow, st.primary)

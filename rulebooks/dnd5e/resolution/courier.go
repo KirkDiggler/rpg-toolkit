@@ -60,19 +60,6 @@ type sourced struct {
 	// Title is what a player is shown for the held copy that did Do
 	// ([copyTitle]); empty for a step no held copy made.
 	Title string
-	// At is which of the status's effects did Do, and which of that
-	// effect's dos it is; nil for a do no effect's answer did (what a
-	// status does as it ends, a door's own step). A strike reads it to
-	// take a bonus its wield already decided ([heldBonus]).
-	At *effectAt
-}
-
-// effectAt names one do of one held status's effects: Effect is the
-// effect's place in the status's Effects, Do the do's place in that
-// effect's.
-type effectAt struct {
-	Effect int `json:"effect"`
-	Do     int `json:"do"`
 }
 
 // heldSourced is the do d of the held status st, held by holder: its
@@ -304,19 +291,7 @@ type spoken struct {
 	status  status.Status
 	answers []status.Answer
 	dos     []status.Do
-	// ats is, beside each of dos, the effect and do it is ([effectAt]);
-	// nil for what the status did as it ended.
-	ats []*effectAt
-	why generic.Value
-}
-
-// at is the [effectAt] of the do at i, or nil when it has none (a spoken
-// built of what a status did as it ended names none).
-func (sp spoken) at(i int) *effectAt {
-	if i < len(sp.ats) {
-		return sp.ats[i]
-	}
-	return nil
+	why     generic.Value
 }
 
 // hear raises at's event at everything its holder holds and carries what
@@ -363,10 +338,8 @@ func (c *courier) ask(at courierEvent) ([]sourced, error) {
 		if err != nil {
 			return nil, unfilled(at.Holder, sp.status, string(e.Subject), err)
 		}
-		for i, d := range filled {
-			one := c.heldSourced(at.Holder, sp.status, d)
-			one.At = sp.at(i)
-			out = append(out, one)
+		for _, d := range filled {
+			out = append(out, c.heldSourced(at.Holder, sp.status, d))
 		}
 	}
 	return out, nil
@@ -499,9 +472,8 @@ func (c *courier) fillSpoken(holder string, e generic.Event, spoke []spoken) (an
 		if err != nil {
 			return nil, nil, unfilled(holder, sp.status, string(e.Subject), err)
 		}
-		for i, d := range filled {
+		for _, d := range filled {
 			one := c.heldSourced(holder, sp.status, d)
-			one.At = sp.at(i)
 			step, err := isStep(d)
 			if err != nil {
 				return nil, nil, fmt.Errorf("%s's %s on %q: %w", holder, sp.status.Name, e.Subject, err)
@@ -594,7 +566,7 @@ func splitAnswers(before status.Held, only int, subject generic.Subject, said []
 		if only >= 0 && i != only {
 			continue
 		}
-		for j, effect := range st.Effects {
+		for _, effect := range st.Effects {
 			if !hearsSubject(effect, subject) {
 				continue
 			}
@@ -606,9 +578,6 @@ func splitAnswers(before status.Held, only int, subject generic.Subject, said []
 			out[i].answers = append(out[i].answers, a)
 			if a.State == generic.Applies {
 				out[i].dos = append(out[i].dos, a.Do...)
-				for k := range a.Do {
-					out[i].ats = append(out[i].ats, &effectAt{Effect: j, Do: k})
-				}
 			}
 		}
 	}
@@ -658,7 +627,6 @@ func attribute(before status.Held, only int, subject generic.Subject, said []sta
 			if spoke[i].why != generic.Done {
 				last, _, _ := status.Held{spoke[i].status}.Leave(func(status.Status) bool { return true }, spoke[i].why)
 				spoke[i].dos = append(spoke[i].dos, last...)
-				spoke[i].ats = append(spoke[i].ats, make([]*effectAt, len(last))...)
 			}
 		}
 		named = append(named, spoke[i].dos...)

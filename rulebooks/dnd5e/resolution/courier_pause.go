@@ -102,8 +102,6 @@ type sourcedData struct {
 	// From is the step's origin ([sourced.From]) as its text
 	// ([status.Origin.String]); empty when it has none.
 	From string `json:"from,omitempty"`
-	// At is the step's [sourced.At]; empty when it has none.
-	At *effectAt `json:"at,omitempty"`
 }
 
 // frozenFrame is a [courierFrame] as data.
@@ -1039,7 +1037,7 @@ func encodeSourced(dos []sourced) ([]sourcedData, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%w: freeze %s's %s: %w", ErrBadFrozen, d.Holder, d.Status, err)
 		}
-		one := sourcedData{Source: d.source(), Do: raw, At: d.At}
+		one := sourcedData{Source: d.source(), Do: raw}
 		if !d.From.IsZero() {
 			one.From = d.From.String()
 		}
@@ -1056,7 +1054,7 @@ func decodeSourced(data []sourcedData) ([]sourced, error) {
 		if err != nil || len(dos) != 1 {
 			return nil, fmt.Errorf("%w: thaw %s's %s: %v", ErrBadFrozen, d.Source.Holder, d.Source.Status, err)
 		}
-		one := sourced{Holder: d.Source.Holder, Status: d.Source.Status, Link: d.Source.Link, Do: dos[0], At: d.At}
+		one := sourced{Holder: d.Source.Holder, Status: d.Source.Status, Link: d.Source.Link, Do: dos[0]}
 		if d.From != "" {
 			from, err := status.ParseOrigin(d.From)
 			if err != nil {
