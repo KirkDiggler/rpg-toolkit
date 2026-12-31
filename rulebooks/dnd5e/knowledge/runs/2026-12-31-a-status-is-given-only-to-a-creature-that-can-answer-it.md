@@ -42,3 +42,17 @@ Slice [rpg-project#2072](https://github.com/KirkDiggler/rpg-project/issues/2072)
   - the speed-dice check emptied;
   - `ReadSheet` asking speed or armor class with no facts;
   - the thing's door not calling `AnyoneCanHold`.
+
+## Second round: the give sites cannot drift
+
+- **A guard, not a list.** `TestEveryGivingAsksWhetherItsHolderCanHoldIt` parses every function in this module, skipping the nested modules, which carry their own guards. Each function that calls `Game.Give` with a `GiveInput` must call `Holdable` or `AnyoneCanHold`, or be named in `notAsked` with its reason. A new giving that asks neither turns it red, and so does a `notAsked` entry no giving needs. `notAsked` holds three:
+  - `status.(*Game).load`: **LoadHeld's decision.** A load is not a giving. A saved status is read back as it was given, holdable or not, and a read that cannot answer it is the reader's to refuse. What a refusing turn start does is resolution's call (rpg-project#2072).
+  - `character.giveStatuses`: the class, subclass, fighting-style and race rows. `TestEveryRowsStatusIsHoldableByTheCharacterItIsGivenTo` sweeps every class and subclass at levels 1–20, every style, and every race and subrace. It needed `classes.Subclasses(class)`.
+  - `monsters.mustGive`: the catalog. `TestEveryCatalogMonsterCanHoldWhatItHolds` checks every monster against its own `SheetFacts`.
+- **The truer shape, named, not built.** The single door that knows the holder is the sheet's own landing: a character or monster holding a status by asking `Holdable` with its own `SheetFacts`. Play does not land statuses there. The courier lands them on `status.Held` (mechanics' `Held.Give/Take`), and the sheet takes them back on write-back. So each module keeps one helper and its AST guard, and this module's helper is `Holdable` itself.
+- **The race's part has words** (#3262's M1): the first line of every speed breakdown is titled `SheetSpeedTitle`, "Walking speed", by `SpeedOf`, not by a caller.
+- **Mutants**, each tried and restored, all killed:
+  - the thing's door without `AnyoneCanHold` (killed by the guard and the door test);
+  - a goblin made holding `unarmored_movement` (killed by the catalog sweep);
+  - the row sweep's sheet without the class level (killed at monk 2);
+  - the base part untitled.

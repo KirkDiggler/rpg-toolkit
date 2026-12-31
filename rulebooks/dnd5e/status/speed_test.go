@@ -44,7 +44,7 @@ func (s *SpeedSuite) TestAddingComesBeforeHalving() {
 
 	s.Equal(20, got.Feet)
 	s.Equal([]status.SpeedPart{
-		{Add: 30},
+		{Title: status.SheetSpeedTitle, Add: 30},
 		{Status: "quick", Title: "Quick", Add: 10},
 		{Status: "tired", Title: "Tired", Num: 1, Den: 2},
 	}, got.Parts)
@@ -73,7 +73,7 @@ func (s *SpeedSuite) TestNothingAddsNoLine() {
 		status.SpeedSaid{Status: "b", Do: status.Scale{Num: 2, Den: 2}},
 		status.SpeedSaid{Status: "c", Do: status.Mode{Toward: status.ModeAdvantage}})
 
-	s.Equal(&status.SpeedRead{Feet: 25, Parts: []status.SpeedPart{{Add: 25}}}, got)
+	s.Equal(&status.SpeedRead{Feet: 25, Parts: []status.SpeedPart{{Title: status.SheetSpeedTitle, Add: 25}}}, got)
 }
 
 // A speed cannot be dice, typed, or scaled by a broken fraction, and needs
@@ -137,7 +137,7 @@ func (s *SpeedSuite) TestExhaustionHalvesSpeedFromTheSecondLevel() {
 		got, err := s.sheet([]status.Data{exhausted(level)}, status.SaysNo, status.SaysNo, nil)
 		s.Require().NoError(err)
 		s.Equal(status.SpeedRead{Feet: 15, Parts: []status.SpeedPart{
-			{Add: 30}, {Status: "exhaustion", Title: "Exhaustion", Num: 1, Den: 2},
+			{Title: status.SheetSpeedTitle, Add: 30}, {Status: "exhaustion", Title: "Exhaustion", Num: 1, Den: 2},
 		}}, got, "level %d", level)
 	}
 }
@@ -150,7 +150,7 @@ func (s *SpeedSuite) TestExhaustionLeavesSpeedZeroFromTheFifthLevel() {
 		got, err := s.sheet([]status.Data{exhausted(level)}, status.SaysNo, status.SaysNo, nil)
 		s.Require().NoError(err)
 		s.Equal(status.SpeedRead{Feet: 0, Parts: []status.SpeedPart{
-			{Add: 30},
+			{Title: status.SheetSpeedTitle, Add: 30},
 			{Status: "exhaustion", Title: "Exhaustion", Num: 1, Den: 2},
 			{Status: "exhaustion", Title: "Exhaustion", Num: 0, Den: 1},
 		}}, got, "level %d", level)
@@ -183,7 +183,7 @@ func (s *SpeedSuite) TestAnExhaustedMonkAddsThenHalves() {
 	got, err := s.sheet([]status.Data{unarmoredMovement, exhausted(2)}, status.SaysNo, status.SaysNo, map[string]int{"monk_level": 2})
 	s.Require().NoError(err)
 	s.Equal(status.SpeedRead{Feet: 20, Parts: []status.SpeedPart{
-		{Add: 30},
+		{Title: status.SheetSpeedTitle, Add: 30},
 		{Status: "unarmored_movement", Title: "Unarmored Movement", Add: 10},
 		{Status: "exhaustion", Title: "Exhaustion", Num: 1, Den: 2},
 	}}, got)
