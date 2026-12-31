@@ -102,7 +102,7 @@ func (s *CastStatusTestSuite) TestACastByAHolderOfAnInertWorldStatusKeepsIt() {
 			written, err := json.Marshal(site)
 			s.Require().NoError(err)
 			s.scenes.game = s.scenes.worldGameOf(string(written), c.world)
-			cast := []Participant{s.scenes.member(heroID), s.scenes.member(allyID), s.scenes.member(courierClericID, status.Data{ID: "marker"}, c.saved)}
+			cast := []Participant{s.scenes.member(heroID), s.scenes.member(allyID), caster(s.scenes.member(courierClericID, status.Data{ID: "marker"}, c.saved))}
 
 			out, err := s.castIn(spells.ShieldOfFaith, "faith-1", []string{allyID}, "", dice.NewRoller(), cast...)
 			s.Require().NoError(err)
