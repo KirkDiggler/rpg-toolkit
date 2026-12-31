@@ -288,11 +288,13 @@ func (s *ActivationTestSuite) TestAnEffectIsRefusedBeforePaymentWhenItCannotLand
 // A MONSTER CANNOT PAY IT: a monster has no count to pay Second Wind's use
 // from, so the gate refuses the whole price as ErrCannotPay. This is what step
 // 2 of rpg-project#1131 changes: a monster's counts are not on its sheet yet.
+// The wolf uses it, since an effect is paid by the one who uses it
+// (rpg-project#2035).
 func (s *ActivationTestSuite) TestAMonsterAsPayerOfAnEffectsCostIsRefused() {
 	data := s.fighterAt(1, 4, 12)
 	definition := s.secondWindDescription(data)
 	machine, err := NewAction(&ActionInput{
-		Definition: *definition, AttackerID: activationFighterID, Roller: fixedRoller{face: 6},
+		Definition: *definition, AttackerID: wolfID, Roller: fixedRoller{face: 6},
 	})
 	s.Require().NoError(err)
 

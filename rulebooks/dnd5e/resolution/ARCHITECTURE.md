@@ -412,8 +412,8 @@ cost's own words.
 | machine | reference price | where it comes from | held |
 |---|---|---|---|
 | gift (`gift.go`), only its price | the description's cost | `Definition.Cost` at `NewAction` | yes; a nil cost is also refused, as before |
-| ability with an effect (`effect.go`) | the description's cost | `Definition.Cost` at `NewAction` | yes |
-| cast (`action.go`, `newCast`) | the spell description's cost | `Definition.Cost` at `NewAction` | yes |
+| ability with an effect (`effect.go`) | the description's cost | `Definition.Cost` at `NewAction` | yes; paid by its user only |
+| cast (`action.go`, `newCast`) | the spell description's cost | `Definition.Cost` at `NewAction` | yes; paid by its caster only |
 | cast rebuilt from a pause (`pose_cast_status.go`) | the frozen price | the pause (`samePrice`) | already: paid at its first door |
 | a character's swing (strike from an Attack profile) | the sheet's price | `character.CostOfSwing`: one banked attack, or the Attack action netted in | no, named: `Definition.Cost` is not its price |
 | a monster's action (strike or sequence) | one action when it states no cost | `monster.CostOfAction` | no, named |
@@ -421,10 +421,20 @@ cost's own words.
 | activations (`activation.go`): a combat ability, a thing's use, a driven Dash | the feature's own or the stat block's | `monster.CostOfDash`, the feature path | no description to hold to |
 | movement, boundary, contest, save, give status, obey, stand up, close place | none from a description | the caller's own | not applicable |
 
-A nil `Input.Cost` is still the door's free action ("only a caller that
-compiled a price passes one"): a described machine run with none is not held
-and charges nothing (`TestADescribedAbilityRunWithNoCostIsNotHeld`). Every
-session door that runs a described machine sends the description's cost.
+A nil `Input.Cost` is the door's free action only for a description whose
+price charges nothing. A held machine whose price charges something, sent no
+cost, is refused (`ErrBadAction`, `TestADescribedAbilityRunWithNoCostIsRefused`);
+a free description still runs with none (`TestAFreeDescriptionRunsWithNoCost`).
+Every session door that runs a described machine sends the description's cost,
+and this is what holds a host to it.
+
+An effect is paid by the one who uses it, as a gift and a cast are
+(`Input.validateEffectPayer`, `TestADescribedAbilityPaidByAnotherIsRefused`).
+
+A scene that runs a priced description to test something else pays its price
+through one fixture, `paidHonestly` (`honest_cost_test.go`): its actor pays the
+description's own price, and its sheet is made able to pay and no more. A scene
+that tests the payment builds its cost by hand.
 
 Not built, named: a price that varies by choice (a cast at a higher slot, a
 smite's slot level) needs the reference to take the choice. No price varies
