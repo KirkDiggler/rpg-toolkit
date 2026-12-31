@@ -14,6 +14,8 @@ These are what [rpg-toolkit#3270](https://github.com/KirkDiggler/rpg-toolkit/pul
 - **Direct pins for the Tempest and Light domains and the Death row.** `TestTheTempestDomainsRowIsOnTheSheet` and `TestTheLightDomainsFeatureIsOnTheSheet` check the sheet: proficiencies, the feature, and the feature's status recording the feature. `TestTheDeathDomainsRowGivesMartialWeapons` checks the Death row. ([rpg-project#2083](https://github.com/KirkDiggler/rpg-project/issues/2083))
 - **Sorcerer 3 and Ranger 2 are refused in `Advance`'s own words**, pinned whole ("sorcerer level 3 requires choosing from the 2nd-level spells sorcerer knows, and this build has none"). ([rpg-project#2077](https://github.com/KirkDiggler/rpg-project/issues/2077))
 
+- **The race guard's "plays" means on the sheet ([review 6576907963](https://github.com/KirkDiggler/rpg-toolkit/pull/3277#pullrequestreview-6576907963)'s leftovers, [rpg-project#2088](https://github.com/KirkDiggler/rpg-project/issues/2088)).** `TestRaceTraitsSuite`'s Dwarf tool, Half-Elf skills and extra-language checks only checked that the offer asked. They now check that the answer the sheet was made with is on it, so a race pick that stops reaching the sheet fails (killed for tools, skills and languages). The Half-Elf's "two others +1" was checked by `return false` and could never go red. It is now a real absence check (two abilities besides Charisma raised by one), and building it fails the guard.
+
 ## Found
 
 - **The widened sweep finds two more offers that are then refused**, both by the last-options answer. They are listed as `knownGaps`, and each must still strand a draft, so a fix fails the sweep until its entry is removed.
