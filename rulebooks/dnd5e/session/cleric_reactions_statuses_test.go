@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -23,8 +24,8 @@ import (
 // Warding Flare is a lone offer with no choices (its row has no options and a
 // bare take takes it); Wrath of the Storm is one ask whose choices are its
 // offers' full For strings; Wrath is asked after the hit's damage; and
-// a reaction's uses are counted in its status's own pool, not the sheet's
-// resources.
+// a reaction's uses are the sheet's pool of the status's name, which its
+// offer costs (rpg-project#1964); the status holds no count.
 
 // The choice ids of Wrath of the Storm's one ask on statuses.
 const (
@@ -41,19 +42,19 @@ func (s *CastSuite) reloadOnStatuses(driver session.TurnDriver) {
 	s.onStatusesDriven(driver)
 }
 
-// usesLeft is the uses left in the pool of the status id the stored member
-// holds; it fails the test when the member does not hold it.
+// usesLeft is the uses left of the reaction status id on the stored
+// member's sheet: the sheet's pool of the same name, which the status's
+// offer costs (rpg-project#1964); the status itself holds no count. It fails
+// the test when the sheet holds no such pool.
 func (s *CastSuite) usesLeft(member, id string) int {
 	s.T().Helper()
 	stored, err := s.characters.GetCharacter(context.Background(), member)
 	s.Require().NoError(err)
-	for _, held := range stored.Statuses {
-		if held.ID == id {
-			return held.Have["uses"]
-		}
+	pool, ok := stored.Resources[coreResources.ResourceKey(id)]
+	if !ok {
+		s.FailNow("the member's sheet holds no " + id + " pool")
 	}
-	s.FailNow("the member holds no " + id)
-	return 0
+	return pool.Current
 }
 
 // statusReactRow is the member's react row for the status id, which must be shown.
@@ -111,7 +112,7 @@ func (s *CastSuite) TestAWalkTriggeredFlareWaitsForASeatedClericAndIsTakenForAnU
 // TestFlareDuringOpportunityAttackResumesWithoutRepeatingStepOnStatuses is
 // TestFlareDuringOpportunityAttackResumesWithoutRepeatingStep on statuses:
 // the walk pauses before the step, and a bare take after a reload spends one
-// use of the status's pool, tells the one swing and finishes the step,
+// use of the sheet's pool, tells the one swing and finishes the step,
 // paying its movement once.
 func (s *CastSuite) TestFlareDuringOpportunityAttackResumesWithoutRepeatingStepOnStatuses() {
 	s.scene(s.flareSheet(), 1, 15, 2, 1)
@@ -140,7 +141,7 @@ func (s *CastSuite) TestFlareDuringOpportunityAttackResumesWithoutRepeatingStepO
 // TestFlareBeforeSpellAttackResumesAcrossAReloadOnStatuses is
 // TestFlareBeforeSpellAttackUsesSharedCastContinuation on statuses: the cast
 // waits on the flare unrolled, and a bare take after a reload lands the one
-// cast, paid once, with one use spent from the status's pool.
+// cast, paid once, with one use spent from the sheet's pool.
 func (s *CastSuite) TestFlareBeforeSpellAttackResumesAcrossAReloadOnStatuses() {
 	s.sceneWithAllies(castingBardWithSpells("aaron", spells.InflictWounds), []*character.Data{s.flareSheet()}, 6, 15, 1, 1, 1, 1)
 	s.onStatuses()
@@ -272,7 +273,7 @@ func (s *CastSuite) TestFlareLethalResumeCommitsDefeatAndClosesWindowOnStatuses(
 // whose choices are the two offers' For strings. A choice not offered and a
 // bare take (the ask has choices) are refused and change nothing; an answer
 // after a reload lands the hit once and the chosen damage on the fighter
-// (none when held), spending one use from the status's pool only when taken.
+// (none when held), spending one use from the sheet's pool only when taken.
 func (s *CastSuite) TestWrathPublicAttackReactPersistsWithoutRepeatingHitOnStatuses() {
 	for _, choice := range []string{"thunder", "lightning", "thunder-save", "hold"} {
 		s.Run(choice, func() {
@@ -391,7 +392,7 @@ func (s *CastSuite) TestWrathMonsterTurnReloadResumesWithoutSecondStrikeOnStatus
 // Wounds' hit on the cleric is asked about after its damage; lightning taken
 // after a reload records one cast, the reactor's one take of it and the
 // save it caused, the slot paid once and
-// one use spent from the status's pool.
+// one use spent from the sheet's pool.
 func (s *CastSuite) TestWrathAfterSpellAttackRecordsOneCastAndReactionOnStatuses() {
 	// The spell's 15 hits and its 3d10 (1, 1, 1) is rolled before the
 	// storm's save (1) and 2d8 (1, 1).
@@ -871,7 +872,7 @@ func (s *CastSuite) attackRow(member string) session.Declaration {
 // TestAnUnseatedClericsWrathIsTakenAtOnceAndToldOnStatuses: with no seat
 // (nobody to ask), the skeleton's hit on the cleric does not pause; her
 // Wrath of the Storm is taken inside the call (its first choice), one use
-// is spent from the status's pool, and the take is told once as her own
+// is spent from the sheet's pool, and the take is told once as her own
 // beat, ahead of the save it caused.
 func (s *CastSuite) TestAnUnseatedClericsWrathIsTakenAtOnceAndToldOnStatuses() {
 	// The swing's damage die (5) is rolled before the storm's save (2) and

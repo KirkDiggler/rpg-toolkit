@@ -4,9 +4,8 @@ import (
 	"context"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // TestWrathsRowListsItsChoicesAndABareTakeIsRefused: on statuses the
@@ -61,14 +60,13 @@ func (s *CastSuite) TestWrathsRowListsItsChoicesAndABareTakeIsRefused() {
 	s.Empty(s.flareReactionRows(), "nothing is asked any more")
 }
 
-// wrathUses is the uses the cleric's Wrath of the Storm status has left, as
-// saved: on statuses the pool is the domain status's own.
+// wrathUses is the uses of Wrath of the Storm the cleric has left, as
+// saved: the sheet's wrath_of_the_storm pool, which the status's offers cost
+// (rpg-project#1964).
 func (s *CastSuite) wrathUses() int {
-	for _, held := range s.characters.byID["cleric"].Statuses {
-		if held.ID == refs.Features.WrathOfTheStorm().ID {
-			return held.Have[status.NumberUses]
-		}
+	pool, ok := s.characters.byID["cleric"].Resources[resources.WrathOfTheStorm]
+	if !ok {
+		s.FailNow("the cleric's sheet holds no Wrath of the Storm pool")
 	}
-	s.FailNow("the cleric holds no Wrath of the Storm")
-	return 0
+	return pool.Current
 }
