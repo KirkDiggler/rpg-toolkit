@@ -70,6 +70,9 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
 
 - **Which beat speaks for a break** (rpg-project#2071): the concentration-ended beat speaks for the hold; each status the break took off is its own removal row, worded by its own ending. The caster's concentrating row is never among them (resolution's `removedUnder`), so one ending is told once. Resolution does not word a break yet, so the act's words are empty until it does.
 - **A contest removal's Description is not copied.** `ImposedEffect.Description` is "<name> ends", a sentence of its own, not the clause read after "<Title> ended: ". No door sets a contest removal.
+- **The interim review's findings** (review 6574612421, `bf79e879a`). A swing refused for any reason but a conflict (martial_arts on a fighter holding a club) answered the Attack verb "declaration is stale": the gate found a blocker's refusal only through `ErrConflictingOffers`, which only a conflict carries since the second pair. The gate now finds any `SwingRefusedError` blocker of the verb. A wield-refused row is unavailable and carries its refusal (`refuseSwing`): pressed, it could otherwise have struck the unwielded attack. Guard: `TestPressingARefusedRowAnswersItsRefusalNeverStale`, at the one gate for Attack, Move, Activate, Cast, DeathSave and EndTurn. Each refusal kind is pinned and an unknown kind fails closed; a taken die reads "minus" (Bane); `WithRuleShapesForTest` sets the environment so a parallel caller panics.
+- **Not widened: a row short of its price stays stale.** About fifty tests pin "a now-unavailable echoed offer is stale before resolution's payment door" (economy spent, slots empty, charges gone). That is the world moving since the read, and it stays stale. Only a refusal from the rules answers as itself.
+
 
 ## Found
 
@@ -128,7 +131,8 @@ Killed:
 - the ending words: endedPlaces, placeEnding and the removal dropping words, the concentration act dropping words, tellEnded dropping a row's words;
 - the level words: NotAvailable not carried;
 - the flurry proof: the not-in-play refusal never built (stale again), the capacity loop skipped;
-- the second pair: the conflict kind lost, words not the rulebook's, the break's words dropped.
+- the second pair: the conflict kind lost, words not the rulebook's, the break's words dropped;
+- the review's mutants: the blocker found only through a conflict, every kind wrapping a conflict, no_number swapped with cannot_answer, an unknown kind passed off as a conflict, never "minus", a refused row left available, a refused row carrying no refusal, a named refusal answered stale, the parallel guard removed (9/9).
 
 Survived, and named:
 - **The seat ignored in `levelGame`.** World words make only a flat `max_hit_points` amount (`changes: [{max_hit_points: N}]` compiles to `Bonus{Amount: N}`; no `amount_from`), and a flat raise reads the same before and after a level in either game. Only a level-scaled raise (draconic resilience's `sorcerer_level`) could tell them apart, and that is the rulebook's, in every game. It dies the day world words learn a level-scaled amount.
@@ -141,6 +145,9 @@ Survived, and named:
 - **A leaver marked changed by a giving alone.** frenzied's own ending already marks her changed.
 
 ## Mistaken
+
+- **The second time a refusal was answered stale** (first the flurry press, then any non-conflict swing). Both times a refusal reached the gate by a path the gate did not look on. The fix this time is at the gate, verb by verb, not at the refusal.
+- **A false comment** (write.go, `exitDepartedCombatants`): "a member who exited the run was settled by its own door". Nothing settles her: Exit never clears the economy, and the settlement read finds no roster entry. The comment now says what is true. The behaviour is a known lie.
 
 - A mutation run reported "survived" for mutants that did not build (a variable left unused). Rerun with build failures caught.
 - The first shield fix on the attack duel did nothing: `rewound()` writes the fixture sheets back after the launch. Both places now hold the shield.

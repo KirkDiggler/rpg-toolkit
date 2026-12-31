@@ -126,7 +126,11 @@ row is described from the attack as the statuses wield it (resolution's
 `WieldAttacks`, rpg-project#2061): its information and its effect rows name
 the die and the ability the strike rolls, and a swing the statuses refuse says
 why in the rulebook's words (`RefusalWords`), with its kind on the seam
-(`SwingRefusedError.Kind`). The row's information states its "Attack bonus" and, when a held
+(`SwingRefusedError.Kind`). Such a row is unavailable, and pressing it, or
+the Attack verb a refused main hand blocks, answers with that refusal of
+whatever kind, never "declaration is stale"; a row short of its price is
+still stale. A player who exits the run mid-fight keeps the fight's action
+economy on the stored sheet (the exit door clears nothing). The row's information states its "Attack bonus" and, when a held
 status adds to the blow, its "Damage bonus", as resolution totals them
 (`WieldedAttack.AttackBonus`, `DamageBonus`); a status's dice are listed
 beside the total by its title, never counted. The sheet's
