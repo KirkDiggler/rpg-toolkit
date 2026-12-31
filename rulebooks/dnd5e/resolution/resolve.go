@@ -466,6 +466,12 @@ type Participants struct {
 	// courier holds the statuses this call's participants hold, loaded from
 	// the input's game. Nil when the call was given no game.
 	courier *courier
+
+	// paid is the price the door charged in this call, as it charged it:
+	// a grant measured in speeds already filled ([measuredAtSpeed]). Nil
+	// until the door pays, and for a call that pays nothing. A machine that
+	// reports what its price gave reads it here, never measures again.
+	paid *combat.SpendProfile
 }
 
 // Character returns the loaded character with this ID.
