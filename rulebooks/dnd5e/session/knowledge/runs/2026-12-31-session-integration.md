@@ -33,9 +33,13 @@ Part of [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/194
 - **`CheckOutput.Given`** (`bb58df4ab`): held in `saveCheckDirty`, told at the commit with the held takes. No rulebook status or authored word gives on a roll, so the proof is internal, with a status in the rules' shape.
 - **rpg-project#2057** (`9f3883ad4`): Origin and Deepened copied in activationResults, the cast outcome and tellGivings; the reader reads origin, deepened and an ending's description. Survive, named: an activation's and a cast's Deepened copy (nothing deepens through those doors today).
 - **rpg-project#2061** (`15ade780e` resolution v0.117.17, `d95e4f1b0`): Afford asks `WieldAttacks` once for every compiled Attack; the information and the effect rows read the wielded answer; a refused swing says why and carries no rows (internal proof: unreachable at levels 1 to 5). The set-aside cases are truth now (unarmed 1d4 + DEX, level-5 dagger 1d6, the bonus strike 1d4 + DEX; a raging monk's Rage row does not apply). Left, named: the row's bonus (Archery, Rage, Dueling) is added at the roll; the sheet's weapon line does not cross the seam.
+- **The capacity pair**, together: rulebooks/dnd5e v0.338.0 with resolution v0.117.18 (`f071e122e`), encounter stays v0.349.4. Green unchanged. Not past v0.338.0: v0.339.0 is the monk's Open Hand row.
+- **rpg-project#2058** (`f49d671e4`): the three `grantedAttack` branches are one loop over `Character.AttackCapacityRows`; `grantedAttack` is deleted. A row the rulebook cannot price or assemble is ErrBadAttack. Green unchanged.
+- **rpg-project#2064** (`c3f0e7d5c`): a member who leaves a fight that goes on keeps no economy. `exitDepartedCombatants`, at commit beside `exitDissolvedCombatants`, clears every player a turn clock held when the scope opened (or the last commit landed) whom `ClockOf` now puts on the world clock. It reads the encounter's answer, never a beat. Proof: a barbarian dies out of a fight the fighter keeps fighting, and her stored sheet holds no economy (red before).
+- **A refused granted row stays available, with why** (ruled): session describes an offer and never changes one. The honest end state is resolution or the rulebook saying the row cannot be made, availability from the refusal's owner. Unreachable at levels 1 to 5 today.
 - **rpg-project#2017.**
   - A status a held status's step gave that no door's outcome told (`Output.Given`, `BoundaryOutcome.Given`, the rests' `Given`) is told through `TellGiven` (`tellGivings`), after the endings; a first rest's once the rester stands (`restTold`, beside the refused steps).
-  - The bonus melee attack a held status banks is an Attack row of its own, by the capacity's CanMake/CostOf/Assemble, outside the Martial Arts / off-hand chain. The three capacities share one compile (`grantedAttack`).
+  - The bonus melee attack a held status banks is an Attack row of its own, by the capacity's CanMake/CostOf/Assemble, outside the Martial Arts / off-hand chain. (Since rpg-project#2058, one loop over the rulebook's table.)
   - A departure's `Given` and `Refused` are told as a rest's, just before the encounter takes the leaver off the board. A refused step is shown by `RefusedStep.Name`, and a refusal naming nothing is refused.
   - Proven on a Berserker levelled 2 to 3 through LevelUp: Frenzy's row (bonus, self, rage charges), its press told as Frenzied and Raging, no bonus row on the frenzy turn and one after, its use spending the bonus action and the bank, both rows for a two-weapon fighter, and the exhaustion told at a turn's end, at a blow that drops her, at the fight's end, and at a first rest at Launch and at Join, and as she leaves the run.
 
@@ -98,7 +102,9 @@ Killed:
 - givings: `land` not telling, the boundary's `Given` not read, `Output.Given` not read, Launch's and Join's first rest dropping theirs;
 - the bonus row chained as an `else if` (the two-weapon test), the bonus row removed, the turn's seed dropped;
 - a departure's `Given` dropped, Exit not telling it, a refused step shown by id, the no-name refusal dropped;
-- rechecked with the land suite in the filter: land not telling `Refused`, Why dropped, a first rest's refusals dropped.
+- rechecked with the land suite in the filter: land not telling `Refused`, Why dropped, a first rest's refusals dropped;
+- the capacity loop: no rows, the first row only;
+- the departure clearing: no call, the clock read inverted, the snapshot inverted, no snapshot at open.
 
 Survived, and named:
 - **The seat ignored in `levelGame`.** World words make only a flat `max_hit_points` amount (`changes: [{max_hit_points: N}]` compiles to `Bonus{Amount: N}`; no `amount_from`), and a flat raise reads the same before and after a level in either game. Only a level-scaled raise (draconic resilience's `sorcerer_level`) could tell them apart, and that is the rulebook's, in every game. It dies the day world words learn a level-scaled amount.
@@ -109,6 +115,7 @@ Survived, and named:
 - **The short rest's givings.** A frenzied sheet entering a run is first-admission rested, so no short rest reaches a held frenzy through the doors.
 - **The Max filter on a told giving.** No test reaches exhaustion 6.
 - **A leaver marked changed by a giving alone.** frenzied's own ending already marks her changed.
+- **The re-snapshot after a pace commit** (`fightingAtCommit`). No test walks a member into and out of a fight inside one verb.
 
 ## Mistaken
 

@@ -99,7 +99,7 @@ and an ending's `Description` to a host. Nothing feeds an ending's
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. The integration branch (rpg-toolkit#3211) pins
-rulebooks/dnd5e v0.337.26, resolution v0.117.17 and encounter v0.349.4. A
+rulebooks/dnd5e v0.338.0, resolution v0.117.18 and encounter v0.349.4. A
 party launched in sight of a hostile is in a fight at launch, and a launch
 place acts on that fight's first turn start. A status a held status's step
 gives that no door's outcome tells (`Output.Given`, `BoundaryOutcome.Given`,
@@ -123,9 +123,12 @@ cause. A long rest ends what it ends, then recovers (rpg-project#2048): a
 plain rest drains one exhaustion level, and a frenzied one leaves the level
 where it was.
 An ending's reason reaches the table as an id (`members_empty`) until an
-ending carries words (rpg-project#2059). The three bonus attack rows share one
-compile in session (`grantedAttack`) until the rulebook's table of attack
-capacities (rpg-project#2058) replaces all three. A level 2 monk's bonus slot shows
+ending carries words (rpg-project#2059). Every granted attack row is one loop over
+the rulebook's table of attack capacities (`Character.AttackCapacityRows`,
+rpg-project#2058). A member who leaves a fight that goes on (dead out of
+the order, or opposed to nobody after a stance turns) keeps no action economy
+on the stored sheet, as a member of a fight that ended keeps none
+(rpg-project#2064). A level 2 monk's bonus slot shows
 "Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
 Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
 Dash" and "Cunning Action: Disengage", with no pool spent (the session's
