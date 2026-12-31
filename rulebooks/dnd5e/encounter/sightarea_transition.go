@@ -50,11 +50,13 @@ func areaHolds(area SightArea, point spatial.Position, _ spatial.Grid) bool {
 // passes one cell and two area sets.
 //
 // The reason a membership ends is told from the area set, not the member: a
-// member who walked out "left area"; a member whose area went away, or whose
-// area's label changed under them, saw the area end: for ended, the
-// ending's own reason when the caller names one, else "area ended".
+// member who walked out "left area", in this module's own words
+// ([walkedOut]); a member whose area went away, or whose area's label
+// changed under them, saw the area end: for ended, the ending's own reason
+// and the remover's words for it when the caller names one, else "area
+// ended" in this module's own words ([areaWentAway]).
 func (e *Encounter) sightAreaTransitions(
-	member MemberID, from, to spatial.Position, before, after map[string]SightArea, ended string,
+	member MemberID, from, to spatial.Position, before, after map[string]SightArea, ended areaEnding,
 ) ([]sightAreaTransition, error) {
 	ids := make([]string, 0, len(before)+len(after))
 	for id := range before {
@@ -75,18 +77,18 @@ func (e *Encounter) sightAreaTransitions(
 		is := hasNow && now.Told != "" && e.inSightArea(now, to)
 		same := hadWas && hasNow && was.Ref == now.Ref && was.Told == now.Told
 		if in && (!is || !same) {
-			reason := "left area"
+			why := walkedOut
 			if !same {
-				reason = areaEnded(ended)
+				why = ended.told()
 			}
-			transition, err := e.makeSightAreaTransition(member, was, false, reason, from, to, before, after)
+			transition, err := e.makeSightAreaTransition(member, was, false, why, from, to, before, after)
 			if err != nil {
 				return nil, err
 			}
 			out = append(out, transition)
 		}
 		if is && (!in || !same) {
-			transition, err := e.makeSightAreaTransition(member, now, true, "", from, to, before, after)
+			transition, err := e.makeSightAreaTransition(member, now, true, areaEnding{}, from, to, before, after)
 			if err != nil {
 				return nil, err
 			}
@@ -101,7 +103,7 @@ func (e *Encounter) sightAreaTransitions(
 // an ended area told for ended ([Encounter.sightAreaTransitions]).
 // Computed before the change is applied, so a refusal leaves both the area
 // set and the story untouched.
-func (e *Encounter) areaChangeTransitions(before, after map[string]SightArea, ended string) ([]sightAreaTransition, error) {
+func (e *Encounter) areaChangeTransitions(before, after map[string]SightArea, ended areaEnding) ([]sightAreaTransition, error) {
 	members, err := e.Members()
 	if err != nil {
 		return nil, fmt.Errorf("area membership: %w", err)
@@ -134,20 +136,20 @@ func (e *Encounter) appendSightAreaTransitions(transitions []sightAreaTransition
 // set, records even a walk that enters and leaves an area before the host
 // saves.
 func (e *Encounter) appendStepAreaTransitions(member MemberID, from, to spatial.Position) error {
-	transitions, err := e.sightAreaTransitions(member, from, to, e.sightAreas, e.sightAreas, "")
+	transitions, err := e.sightAreaTransitions(member, from, to, e.sightAreas, e.sightAreas, areaEnding{})
 	if err != nil {
 		return err
 	}
 	return e.appendSightAreaTransitions(transitions)
 }
 
-func (e *Encounter) makeSightAreaTransition(member MemberID, area SightArea, entered bool, reason string, from, to spatial.Position, before, after map[string]SightArea) (sightAreaTransition, error) {
+func (e *Encounter) makeSightAreaTransition(member MemberID, area SightArea, entered bool, ending areaEnding, from, to spatial.Position, before, after map[string]SightArea) (sightAreaTransition, error) {
 	kind := ResultStatusEnded
 	if entered {
 		kind = ResultStatusGiven
 	}
 	result, err := e.prepareActivationResult("area membership", 0, ActivationResult{
-		Kind: kind, Address: &StatusAddress{MemberID: member, StatusKey: StatusKey{StatusRef: area.Ref, Link: toldLink(area.ID)}}, Name: area.Told, Reason: reason,
+		Kind: kind, Address: &StatusAddress{MemberID: member, StatusKey: StatusKey{StatusRef: area.Ref, Link: toldLink(area.ID)}}, Name: area.Told, Reason: ending.reason, Description: ending.words,
 	})
 	if err != nil {
 		return sightAreaTransition{}, err
@@ -201,11 +203,27 @@ func toldLink(areaID string) string {
 	return hex.EncodeToString(sum[:16])
 }
 
-// areaEnded is the reason an ended area is told for: reason, or "area
-// ended" when none is named.
-func areaEnded(reason string) string {
-	if reason == "" {
-		return "area ended"
+// areaEnding is why a membership ended: its reason id and its words, a
+// clause that reads after "<Told> ended: ". Zero on an entering, which has
+// neither.
+type areaEnding struct {
+	reason string
+	words  string
+}
+
+// walkedOut is a member walking out of an area that stays: this module's
+// own fact, geometry and no rule, so it is worded here.
+var walkedOut = areaEnding{reason: "left area", words: "its holder walked out of it"}
+
+// areaWentAway is an area removed for no stated reason: all this module
+// knows is that it went away, which is its own fact, worded here.
+var areaWentAway = areaEnding{reason: "area ended", words: "its area went away"}
+
+// told is the ending an ended area is told with: the remover's reason and
+// its words as given, or [areaWentAway] when no reason is named.
+func (a areaEnding) told() areaEnding {
+	if a.reason == "" {
+		return areaWentAway
 	}
-	return reason
+	return a
 }

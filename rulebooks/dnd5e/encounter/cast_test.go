@@ -853,7 +853,7 @@ func (s *RecordCastSuite) TestRecordCastClosedShapes() {
 	)
 	s.Equal([]string{"Mover", "Route"}, structFieldNames(encounter.CastPush{}))
 	s.Equal(
-		[]string{"Caster", "Spell", "Reason", "Save", "Removed"},
+		[]string{"Caster", "Spell", "Reason", "Description", "Save", "Removed"},
 		structFieldNames(encounter.ConcentrationBreak{}),
 	)
 	s.Equal([]string{"Spell", "Save"}, structFieldNames(encounter.ConcentrationCheck{}))
