@@ -51,6 +51,7 @@ var subjectWords = map[effects.Subject]string{
 	effects.Taken:     "as it is given",
 	FightStart:        "when a fight starts",
 	FightEnd:          "when the fight ends",
+	LeftFight:         "when its holder is out of the fight",
 	RunEnd:            "when the run ends",
 	Relocated:         "when it is moved to another place",
 	Lapsed:            "when a count runs out",
