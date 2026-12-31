@@ -348,8 +348,19 @@ func (s *OpposedFightsSuite) TestAGuardWhoTurnedOnTheThugsJoinsThePartysFight() 
 		"precondition: the party is fighting the thug, and the captain is civil to both")
 	s.Require().Equal(encounter.ClockWorld, s.clockOf(enc, ofCaptain))
 
-	_, err := enc.Hold(&encounter.HoldInput{Member: ofCaptain, Target: ofOrders})
+	from, err := enc.NextStorySeq()
 	s.Require().NoError(err)
+	_, err = enc.Hold(&encounter.HoldInput{Member: ofCaptain, Target: ofOrders})
+	s.Require().NoError(err)
+
+	s.Run("the settlement says the captain joined a running fight (rpg-project#2074)", func() {
+		settled, serr := enc.Settlement(&encounter.SettlementInput{FromSeq: from})
+		s.Require().NoError(serr)
+		s.Require().Len(settled.JoinedFights, 1)
+		s.Equal(ofCaptain, settled.JoinedFights[0].Member)
+		s.Empty(settled.LeftFights)
+		s.Empty(settled.FightsEnded)
+	})
 
 	s.Run("the captain joined the running fight, last in the order", func() {
 		s.Equal([]encounter.MemberID{alice, ofThug, ofCaptain}, s.order(enc, alice),
