@@ -5,6 +5,7 @@ package character
 
 import (
 	"encoding/json"
+	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -162,6 +163,8 @@ func (s *LevelOneRowsSuite) TestALevelIsRefusedWhenTheMaximumCannotBeRead() {
 	s.Require().Error(err, "a world's status with no game: the maximum cannot be read")
 	s.Contains(err.Error(), "hit point maximum")
 	s.Contains(err.Error(), "feasted")
+	s.Equal(rpgerr.CodeInternal, rpgerr.GetCode(err),
+		"the host did not give the character its game: a wiring fault, not the player's bad request")
 	s.Equal(1, char.GetLevel(), "nothing is committed")
 	s.Equal(9, char.GetHitPoints(), "current is not moved by a growth nobody could read")
 }

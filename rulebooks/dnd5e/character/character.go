@@ -1064,8 +1064,10 @@ func (c *Character) effectiveMaxHitPoints() (int, error) {
 
 // maximumSheet is what the effective hit point maximum is read from: the
 // stored base, the level record (which names the numbers a raise reads,
-// "sorcerer_level") and the held statuses. A level is read as the sheet it
-// will make before anything is committed.
+// "sorcerer_level") and the held statuses. A level builds the sheet it will
+// make once, reads its maximum before anything is committed, and commits
+// that same value ([Character.commitLevel]), so what was read is what is
+// written.
 type maximumSheet struct {
 	base   int
 	levels []LevelEntry
@@ -1096,20 +1098,30 @@ func (c *Character) maximumOf(sheet maximumSheet) (int, error) {
 // [Character.hitPointsFollowTheMaximum] applies.
 //
 // Errors: either maximum cannot be read (a world's status held and the
-// character not given its game, [Character.ReadStatusesIn]). Growth is then
+// character not given its game, [Character.ReadStatusesIn]), coded
+// [rpgerr.CodeInternal]. Growth is then
 // unknown, and a caller refuses rather than move current hit points by a
 // guess: the base-only fallback of [Character.GetMaxHitPoints] would drop
 // a raise's growth for good.
 func (c *Character) maximumGrowth(before, after maximumSheet) (int, error) {
 	from, err := c.maximumOf(before)
 	if err != nil {
-		return 0, fmt.Errorf("the hit point maximum cannot be read, so its growth is unknown: %w", err)
+		return 0, unreadableMaximum(err)
 	}
 	to, err := c.maximumOf(after)
 	if err != nil {
-		return 0, fmt.Errorf("the hit point maximum cannot be read, so its growth is unknown: %w", err)
+		return 0, unreadableMaximum(err)
 	}
 	return to - from, nil
+}
+
+// unreadableMaximum is [Character.maximumGrowth]'s refusal, coded
+// [rpgerr.CodeInternal]: the host did not give the character the game its
+// statuses play in ([Character.ReadStatusesIn]), a wiring fault and not the
+// player's bad request.
+func unreadableMaximum(err error) error {
+	return rpgerr.WrapWithCode(err, rpgerr.CodeInternal,
+		"the hit point maximum cannot be read, so its growth is unknown")
 }
 
 // hitPointsFollowTheMaximum is the one rule for current hit points when the
