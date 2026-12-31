@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/fightingstyles"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/languages"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -93,15 +92,6 @@ func (s *NotOfferedSuite) TestEveryKindNamesAKnownThingAndQuotesAnUnknownOne() {
 			reqs:     &Requirements{Spellbook: &SpellbookRequirement{ID: choice, Count: 1, Options: []spells.Spell{spells.MagicMissile}}},
 			category: shared.ChoiceSpells, known: spells.Shield,
 			knownSays: "Shield is not offered", unknownSays: `There is no spell called "not-a-thing"`,
-		},
-		{
-			name: "equipment from a category",
-			reqs: &Requirements{EquipmentCategories: []*EquipmentCategoryRequirement{{
-				ID: choice, Choose: 1, Type: shared.EquipmentTypeTool,
-				Categories: []shared.EquipmentCategory{equipment.CategoryMusicalInstruments},
-			}}},
-			category: shared.ChoiceEquipment, known: "longsword",
-			knownSays: "Longsword is not offered", unknownSays: `There is no equipment called "not-a-thing"`,
 		},
 	}
 	for _, tc := range cases {

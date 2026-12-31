@@ -15,18 +15,13 @@ import (
 )
 
 // CategoryChoiceOptionsTestSuite verifies that category-choice options are the
-// same concrete items accepted by the category validator.
+// same concrete items the bundle-pick judge accepts.
 type CategoryChoiceOptionsTestSuite struct {
 	suite.Suite
-	validator *Validator
 }
 
 func TestCategoryChoiceOptionsSuite(t *testing.T) {
 	suite.Run(t, new(CategoryChoiceOptionsTestSuite))
-}
-
-func (s *CategoryChoiceOptionsTestSuite) SetupTest() {
-	s.validator = NewValidator()
 }
 
 func (s *CategoryChoiceOptionsTestSuite) TestExpansionMatchesValidatorForEveryClassCategoryChoice() {
@@ -43,7 +38,7 @@ func (s *CategoryChoiceOptionsTestSuite) TestExpansionMatchesValidatorForEveryCl
 				}
 
 				s.Equal(expected, expanded,
-					"category choice %q must enumerate exactly the IDs the validator accepts", choice.Label)
+					"category choice %q must enumerate exactly the IDs the judge accepts", choice.Label)
 			}
 		})
 	}
@@ -205,20 +200,13 @@ func (s *CategoryChoiceOptionsTestSuite) TestOptionsAreDetailedDeterministicAndD
 	}
 }
 
+// categorySelectionValid is whether the judge every bundle pick goes
+// through ([BundlePicksRefusal]) takes id as the one pick of choice.
 func (s *CategoryChoiceOptionsTestSuite) categorySelectionValid(choice EquipmentCategoryChoice, id shared.EquipmentID) bool {
-	requirements := &Requirements{EquipmentCategories: []*EquipmentCategoryRequirement{{
-		ID:         "category-choice-options-test",
-		Choose:     1,
-		Type:       choice.Type,
-		Categories: choice.Categories,
-	}}}
-	submissions := NewSubmissions()
-	submissions.Add(Submission{
-		Category: shared.ChoiceEquipment,
-		ChoiceID: "category-choice-options-test",
-		Values:   []shared.SelectionID{id},
-	})
-	return s.validator.Validate(requirements, submissions).Valid
+	choice.Choose = 1
+	refusal, err := BundlePicksRefusal(&EquipmentOption{CategoryChoices: []EquipmentCategoryChoice{choice}}, []shared.EquipmentID{id})
+	s.Require().NoError(err)
+	return refusal == ""
 }
 
 var implementedClasses = []classes.Class{

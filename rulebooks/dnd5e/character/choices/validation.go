@@ -118,14 +118,6 @@ func (v *Validator) validateRequirements(requirements *Requirements, submissions
 		}
 	}
 
-	// Validate equipment category choices
-	for _, catReq := range requirements.EquipmentCategories {
-		if err := v.validateEquipmentCategory(catReq, submissions); err != nil {
-			result.Valid = false
-			result.Errors = append(result.Errors, *err)
-		}
-	}
-
 	// Validate languages
 	if requirements.Languages != nil {
 		for _, langReq := range requirements.Languages {
@@ -217,6 +209,7 @@ func (v *Validator) validateSkills(req *SkillRequirement, submissions *Submissio
 	// Count skills chosen for THIS specific requirement
 	totalChosen := 0
 	chosenSkills := make(map[skills.Skill]bool)
+	var inOrder []skills.Skill
 	found := false
 
 	for _, sub := range skillSubs {
@@ -225,6 +218,7 @@ func (v *Validator) validateSkills(req *SkillRequirement, submissions *Submissio
 			totalChosen += len(sub.Values)
 			for _, skillID := range sub.Values {
 				chosenSkills[skillID] = true
+				inOrder = append(inOrder, skillID)
 			}
 		}
 	}
@@ -261,8 +255,9 @@ func (v *Validator) validateSkills(req *SkillRequirement, submissions *Submissio
 			allowedSkills[skill] = true
 		}
 
-		// Check each chosen skill is allowed
-		for skillID := range chosenSkills {
+		// Check each chosen skill is allowed, in the order chosen, so the
+		// refusal names the first one every time
+		for _, skillID := range inOrder {
 			if !allowedSkills[skillID] {
 				return &ValidationError{
 					Category: shared.ChoiceSkills,
@@ -271,9 +266,21 @@ func (v *Validator) validateSkills(req *SkillRequirement, submissions *Submissio
 				}
 			}
 		}
+		return nil
 	}
-	// If req.Options is nil, any skill is allowed (no validation needed)
 
+	// Options nil is an open pick (the half-elf's): any skill, and only a
+	// skill, held to the catalogue as an open language pick is
+	// (rpg-project#2046): "" or an invented id is no skill.
+	for _, skillID := range inOrder {
+		if _, err := skills.GetByID(skillID); err != nil {
+			return &ValidationError{
+				Category: shared.ChoiceSkills,
+				ChoiceID: req.ID,
+				Message:  notOffered(kindSkill, skillID),
+			}
+		}
+	}
 	return nil
 }
 
@@ -332,58 +339,6 @@ func EligibleEquipment(
 	categories []shared.EquipmentCategory,
 ) ([]equipment.Equipment, error) {
 	return equipment.GetByCategory(equipType, categories)
-}
-
-func (v *Validator) validateEquipmentCategory(
-	req *EquipmentCategoryRequirement,
-	submissions *Submissions,
-) *ValidationError {
-	// Check if this equipment category choice was made
-	equipSubs := submissions.GetByCategory(shared.ChoiceEquipment)
-
-	found := false
-	for _, sub := range equipSubs {
-		if sub.ChoiceID == req.ID {
-			found = true
-
-			// Validate the number of choices
-			if len(sub.Values) != req.Choose {
-				return &ValidationError{
-					Category: shared.ChoiceEquipment,
-					ChoiceID: req.ID,
-					Message:  fmt.Sprintf("Must choose exactly %d items, got %d", req.Choose, len(sub.Values)),
-				}
-			}
-
-			// Each chosen item must be from the allowed categories, judged in
-			// the one place a category pick is judged.
-			refusal, err := CategoryPickRefusal(req.Type, req.Categories, sub.Values)
-			if err != nil {
-				return &ValidationError{
-					Category: shared.ChoiceEquipment,
-					ChoiceID: req.ID,
-					Message:  fmt.Sprintf("Failed to validate equipment categories: %v", err),
-				}
-			}
-			if refusal != "" {
-				return &ValidationError{
-					Category: shared.ChoiceEquipment,
-					ChoiceID: req.ID,
-					Message:  refusal,
-				}
-			}
-		}
-	}
-
-	if !found {
-		return &ValidationError{
-			Category: shared.ChoiceEquipment,
-			ChoiceID: req.ID,
-			Message:  fmt.Sprintf("%s required", req.Label),
-		}
-	}
-
-	return nil
 }
 
 // validateLanguages holds a language pick to its requirement: exactly Count

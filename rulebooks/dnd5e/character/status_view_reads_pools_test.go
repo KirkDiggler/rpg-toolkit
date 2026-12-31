@@ -54,7 +54,21 @@ func levelOneDraftAs(t *testing.T, class classes.Class, pick func(offered []clas
 		Choices: RaceChoices{Languages: []languages.Language{languages.Dwarvish}},
 	}))
 	require.NoError(t, draft.SetBackground(&SetBackgroundInput{BackgroundID: backgrounds.Hermit}))
+	require.NoError(t, draft.SetClass(levelOneClassInput(t, class, pick)), "%s takes its first options", class)
+	require.NoError(t, draft.SetAbilityScores(&SetAbilityScoresInput{
+		Scores: shared.AbilityScores{
+			abilities.STR: 14, abilities.DEX: 14, abilities.CON: 14,
+			abilities.INT: 14, abilities.WIS: 14, abilities.CHA: 14,
+		},
+		Method: "standard-array",
+	}))
+	return draft
+}
 
+// levelOneClassInput is the SetClass answer levelOneDraftAs gives: the
+// class's first options, with the subclass named by pick.
+func levelOneClassInput(t *testing.T, class classes.Class, pick func(offered []classes.Subclass) classes.Subclass) *SetClassInput {
+	t.Helper()
 	reqs := choices.GetClassRequirements(class)
 	require.NotNil(t, reqs, "%s has level-1 requirements", class)
 
@@ -96,15 +110,7 @@ func levelOneDraftAs(t *testing.T, class classes.Class, pick func(offered []clas
 		}
 		answer.Equipment = append(answer.Equipment, selection)
 	}
-	require.NoError(t, draft.SetClass(input), "%s takes its first options", class)
-	require.NoError(t, draft.SetAbilityScores(&SetAbilityScoresInput{
-		Scores: shared.AbilityScores{
-			abilities.STR: 14, abilities.DEX: 14, abilities.CON: 14,
-			abilities.INT: 14, abilities.WIS: 14, abilities.CHA: 14,
-		},
-		Method: "standard-array",
-	}))
-	return draft
+	return input
 }
 
 // firstSkills answers a skill requirement with the first skills it offers.
