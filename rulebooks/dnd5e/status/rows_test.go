@@ -87,11 +87,13 @@ func (s *RowsSuite) TestRagingOnASwingListsWhatItCarries() {
 }
 
 // Exhaustion on a speed question says what it does to the speed in words:
-// halved from the second level, and also 0 from the fifth.
+// halved from the second level, and also 0 from the fifth. A scale names
+// what it scales ([Scale]'s words say "speed"), so the row adds no "to its
+// speed" after it: "speed halved", read aloud, is the sentence.
 func (s *RowsSuite) TestExhaustionSaysWhatItDoesToSpeed() {
 	for level, want := range map[int][]string{
-		2: {"fighter:exhaustion#0:slowed applies: speed halved to its speed"},
-		5: {"fighter:exhaustion#0:slowed applies: speed halved to its speed", "fighter:exhaustion#0:stopped applies: speed 0 to its speed"},
+		2: {"fighter:exhaustion#0:slowed applies: speed halved"},
+		5: {"fighter:exhaustion#0:slowed applies: speed halved", "fighter:exhaustion#0:stopped applies: speed 0"},
 	} {
 		held, err := s.game.LoadHeld([]status.Data{{ID: "exhaustion", Have: map[string]int{status.ExhaustionLevel: level}}})
 		s.Require().NoError(err)
