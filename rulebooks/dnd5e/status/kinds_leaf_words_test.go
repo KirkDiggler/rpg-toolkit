@@ -167,7 +167,8 @@ func (s *LeafWordsSuite) TestTheNewFieldsRoundTrip() {
 	s.Equal([]effects.Subject{status.TurnStart}, one.Effects[0].OncePer)
 }
 
-// Rows show a status by its title, and by its id when it has none.
+// Rows show a status by its title (in words made from its id when it has
+// none: TestAnUntitledStatusIsNamedInWords).
 func (s *LeafWordsSuite) TestRowsShowTheTitle() {
 	held := status.Held{given(s.T(), s.game, "raging", nil)}
 	attack := event(status.Damage, facts{status.FacetReach: status.Melee, status.FacetAbility: status.Str})

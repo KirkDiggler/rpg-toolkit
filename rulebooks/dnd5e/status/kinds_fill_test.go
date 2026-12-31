@@ -78,7 +78,7 @@ func (s *FillSuite) TestSayDo() {
 		{status.Stop{}, "stops it"},
 		{status.Apply{Status: "prone", To: "saver"}, "gives prone to saver"},
 		{status.End{Link: "bless#1", To: "everyone"}, "ends bless#1 on everyone"},
-		{status.AskSave{To: "target", Ability: status.Str, DC: 13}, "target saves with str against 13"},
+		{status.AskSave{To: "target", Ability: status.Str, DC: 13}, "target saves with Strength against 13"},
 		{status.AskRoll{To: "holder", Against: 10}, "holder rolls against 10"},
 		{status.Offer{For: "trip attack"}, "offers trip attack"},
 		{status.MakeAttack{To: "mover"}, "attacks mover"},
@@ -99,7 +99,7 @@ func (s *FillSuite) TestRows() {
 	held := status.Held{{Name: "bless", Title: "Bless"}, {Name: "rage"}}
 	s.Equal([]status.Row{
 		{ID: "fighter:bless#0:", Who: "fighter", Status: "bless", Title: "Bless", State: effects.Applies, Does: "+1d4, advantage", Takes: status.TakesNow},
-		{ID: "fighter:rage#1:", Who: "fighter", Status: "rage", Title: "rage", State: effects.Depends, Does: "+2", Takes: status.TakesNow, Why: "ability is missing"},
+		{ID: "fighter:rage#1:", Who: "fighter", Status: "rage", Title: "Rage", State: effects.Depends, Does: "+2", Takes: status.TakesNow, Why: "ability is missing"},
 	}, status.Rows(&status.RowsInput{Who: "fighter", Held: held, Answers: answers}), "the title, or the id when there is none")
 }
 
