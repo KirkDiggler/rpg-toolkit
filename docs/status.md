@@ -172,6 +172,15 @@ says what it gives and which parts do not play, before the pick
 three cleric domains' code-given parts are not in it yet (rpg-project#2083),
 nor are 2014 features with no row (rpg-project#2084).
 
+**The gate says why a price cannot be paid, without paying (rpg-project#2082).**
+`combat.Shortfall` is the gate's one check: the first entry a price cannot pay,
+typed (`ShortTurn`, `ShortSlot`, `ShortCapacity`, `ShortPool`,
+`ShortRequirement`), counted and in words, in a fixed order. `Pay` refuses with
+the same words under a code by kind; `CanPay` is false exactly when there is
+one. Pools are said by their key (`SaidAsKey`) until the pool lane gives them a
+title (rpg-project#2079). Session still writes its own offer text
+(`session/afford.go` `shortfallForPay`) until it reads this answer.
+
 **Flurry of Blows (rpg-project#2060), the rulebook half.** Behind the list, the
 press is 1 ki and the bonus action and banks two flurry strikes for the turn
 (the turn's end empties the bank). It is refused before the Attack action this
