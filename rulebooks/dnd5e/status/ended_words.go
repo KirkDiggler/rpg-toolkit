@@ -4,6 +4,7 @@
 package status
 
 import (
+	"encoding/json"
 	"fmt"
 
 	effects "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
@@ -41,18 +42,26 @@ type EndedWordsOutput struct {
 // that holds every reason to a line. A world status ends only with these
 // reasons (an author's ends_on words compile to them), so these lines word
 // its endings too.
+//
+// A reason one status hands on to the statuses it ends (a lasting spell's
+// [WhyAsEnded], a kept record's [keptPassesOn]) is read on its targets, so
+// its line names no holder: "a rest ended it" is true of the caster who
+// rested and of the ally whose Bless went with the spell. next_turn is a
+// holder's next turn in a fight, one world round outside one, and a
+// keeper's next turn on a kept record's receivers: "a round passed" is
+// true of all three.
 var endedWords = map[effects.Value]string{
 	ReasonRunEnded:            "the run ended",
-	ReasonRested:              "its holder rested",
+	ReasonRested:              "a rest ended it",
 	ReasonFightStarted:        "a fight began",
 	ReasonFightEnded:          "the fight ended",
 	ReasonRelocated:           "its holder was moved elsewhere",
-	ReasonNextTurn:            "its holder's next turn began",
+	ReasonNextTurn:            "a round passed",
 	ReasonDroppedToZero:       "its holder dropped to 0 hit points",
 	ReasonDamaged:             "its holder took damage",
 	ReasonExpired:             "its time ran out",
 	ReasonConsumed:            "it was used up",
-	ReasonDeparted:            "its holder left the run",
+	ReasonDeparted:            "the one holding or keeping it left the run",
 	ReasonRecast:              "a new casting took its place",
 	ReasonMembersEmpty:        "nothing it kept up remains",
 	ReasonNoCombatActivity:    "its holder neither attacked nor was hurt since their last turn",
@@ -74,12 +83,20 @@ var endedWords = map[effects.Value]string{
 }
 
 // endedWordsOf words a reason one rulebook status's own way, where the
-// line in [endedWords] would say less: Frenzied ends when nothing else
-// carries its link, and the one thing that does is the rage it came with.
+// line in [endedWords] would say less or would not be true of it:
+//   - Frenzied ends when nothing else carries its link, and the one thing
+//     that does is the rage it came with;
+//   - concentrating's "lost" ending writes damaged but fires on a failed
+//     concentration save, so damage alone did not end it;
+//   - hidden and helped are used up by their holder's attack.
+//
 // Each key is a rulebook status and each reason one [endedWords] has; the
 // tests hold both.
 var endedWordsOf = map[string]map[effects.Value]string{
-	"frenzied": {ReasonMembersEmpty: "the rage it came with ended"},
+	"frenzied":      {ReasonMembersEmpty: "the rage it came with ended"},
+	"concentrating": {ReasonDamaged: "its holder failed to keep concentrating"},
+	"hidden":        {ReasonConsumed: "its holder attacked"},
+	"helped":        {ReasonConsumed: "its holder attacked"},
 }
 
 // EndedWords is why a status ended, in words ([EndedWordsOutput.Words]):
@@ -89,15 +106,19 @@ var endedWordsOf = map[string]map[effects.Value]string{
 // included ("Feasted was given to its holder"), so no reader builds words
 // from an id.
 //
-// It never falls back to the id. Errors: a nil input; no Status; no Why; a
-// Why with no words; a GivenBy on a Why other than [ReasonGiven]; a GivenBy
-// g does not have or cannot say ([Game.SayGiven]'s refusal).
+// It never falls back to the id. Errors: a nil input; no Status; a Status g
+// does not have ([Game.Has]: a typo would lose the status's own line); no
+// Why; a Why with no words; a GivenBy on a Why other than [ReasonGiven]; a
+// GivenBy g does not have, cannot say, or that has no title.
 func (g *Game) EndedWords(in *EndedWordsInput) (*EndedWordsOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("ended words: no ending to word")
 	}
 	if in.Status == "" {
 		return nil, fmt.Errorf("ended words: no status for reason %q", in.Why)
+	}
+	if !g.Has(in.Status) {
+		return nil, fmt.Errorf("ended words: status %q is not one this game has", in.Status)
 	}
 	if in.Why == "" {
 		return nil, fmt.Errorf("ended words: status %q ended with no reason", in.Status)
@@ -107,11 +128,11 @@ func (g *Game) EndedWords(in *EndedWordsInput) (*EndedWordsOutput, error) {
 			return nil, fmt.Errorf("ended words: status %q ended %q, not by a giving, yet names %q as given",
 				in.Status, in.Why, in.GivenBy)
 		}
-		said, err := g.SayGiven(in.GivenBy)
+		title, err := g.titleOf(in.GivenBy)
 		if err != nil {
 			return nil, fmt.Errorf("ended words: status %q ended by giving %q: %w", in.Status, in.GivenBy, err)
 		}
-		return &EndedWordsOutput{Words: said.Name + " was given to its holder"}, nil
+		return &EndedWordsOutput{Words: title + " was given to its holder"}, nil
 	}
 	if words, ok := endedWordsOf[in.Status][in.Why]; ok {
 		return &EndedWordsOutput{Words: words}, nil
@@ -121,4 +142,33 @@ func (g *Game) EndedWords(in *EndedWordsInput) (*EndedWordsOutput, error) {
 		return nil, fmt.Errorf("ended words: status %q ended %q, a reason with no words", in.Status, in.Why)
 	}
 	return &EndedWordsOutput{Words: words}, nil
+}
+
+// titleOf is the status id's title as g says it ([Game.SayGiven]'s Name: a
+// world status's author name, a rulebook status's Title), refusing one with
+// no title, where SayGiven would name it by its id.
+func (g *Game) titleOf(id string) (string, error) {
+	said, err := g.SayGiven(id)
+	if err != nil {
+		return "", err
+	}
+	if g.world != nil {
+		if _, ok := g.world.words[id]; ok {
+			return said.Name, nil
+		}
+	}
+	t, _, err := g.lookup(id)
+	if err != nil {
+		return "", err
+	}
+	var read struct {
+		Title string `json:"title"`
+	}
+	if err := json.Unmarshal(t.text, &read); err != nil {
+		return "", fmt.Errorf("status %q: %w", id, err)
+	}
+	if read.Title == "" {
+		return "", fmt.Errorf("status %q has no title to name it by", id)
+	}
+	return read.Title, nil
 }

@@ -1217,7 +1217,10 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   every reason the leaf reports has a line, and a sweep fails on a new reason
   without one. A status a giving ended is worded from the given status's
   title. The words read after "<Title> ended: " for holder and observer
-  alike. Nothing reads them yet: resolution copies them onto its endings
+  alike, and a reason one status hands on to the statuses it ends (a
+  lasting spell's, a kept record's) names no holder, so it reads true on its
+  targets. A status the game does not have, and a giver with no title, are
+  refused. Nothing reads them yet: resolution copies them onto its endings
   next, and the record carries them since rpg-toolkit#3232.
 - **The rulebook says who handles each status do, and whether a status
   reads its link; resolution asks it.** `status.RoleOf(d)` answers

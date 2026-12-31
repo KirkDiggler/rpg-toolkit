@@ -89,3 +89,70 @@ func TestEveryEndingOfEveryRulebookStatusIsWorded(t *testing.T) {
 		}
 	}
 }
+
+// endedLines is every line a player can read: every reason's and every
+// override's, named for a failure.
+func endedLines() map[string]string {
+	lines := map[string]string{}
+	for why, words := range endedWords {
+		lines[string(why)] = words
+	}
+	for name, overrides := range endedWordsOf {
+		for why, words := range overrides {
+			lines[name+"/"+string(why)] = words
+		}
+	}
+	return lines
+}
+
+// TestEveryLineSpeaksInTheVoiceItClaims: every line is a clause that reads
+// after "<Title> ended: " for its holder and for anyone who saw it: it
+// starts lower case, ends with no stop, and never says "you".
+func TestEveryLineSpeaksInTheVoiceItClaims(t *testing.T) {
+	for name, words := range endedLines() {
+		require.NotEmpty(t, words, name)
+		first := words[:1]
+		require.Equal(t, strings.ToLower(first), first, "%s starts upper case: %q", name, words)
+		require.False(t, strings.HasSuffix(words, "."), "%s ends with a stop: %q", name, words)
+		for _, word := range strings.Fields(strings.ToLower(words)) {
+			word = strings.Trim(word, ",;:'")
+			require.NotContains(t, []string{"you", "your", "yours", "you're", "yourself"}, word,
+				"%s speaks to the reader: %q", name, words)
+		}
+	}
+}
+
+// TestAPassedOnReasonReadsTrueForWhoeverItPassesTo: a reason one status's
+// ending hands to the statuses it ends (a lasting spell's [WhyAsEnded], a
+// kept record's [keptPassesOn]) is read on its targets, whose holder is not
+// the one who rested or whose turn came: its line names no holder.
+func TestAPassedOnReasonReadsTrueForWhoeverItPassesTo(t *testing.T) {
+	passed := map[effects.Value]bool{}
+	for why := range keptPassesOn {
+		passed[why] = true
+	}
+	for _, st := range Rulebook() {
+		passesOn := false
+		for _, effect := range st.Effects {
+			for _, do := range effect.Do {
+				if end, ok := do.(End); ok && end.Why == WhyAsEnded {
+					passesOn = true
+				}
+			}
+		}
+		if !passesOn {
+			continue
+		}
+		for _, ending := range st.Ends {
+			// What ends with nothing left carrying its link passes its
+			// reason to no one.
+			if ending.Why != ReasonMembersEmpty {
+				passed[ending.Why] = true
+			}
+		}
+	}
+	require.NotEmpty(t, passed)
+	for why := range passed {
+		require.NotContains(t, endedWords[why], "its holder", "passed-on reason %q names a holder", why)
+	}
+}
