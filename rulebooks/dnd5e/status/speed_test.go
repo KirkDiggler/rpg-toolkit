@@ -144,8 +144,9 @@ func (s *SpeedSuite) TestExhaustionHalvesSpeedFromTheSecondLevel() {
 
 // Door: ReadSheet. From the fifth level exhaustion leaves speed 0 (2014:
 // "speed reduced to 0"), beside its "cannot move": an Unarmored Movement
-// monk too. A Dash still banks the race's speed; the "cannot move" is
-// what stops the creature.
+// monk too. A Dash, measured in this speed, banks nothing
+// (combat.SpendProfile.AtSpeed); the "cannot move" is what stops the
+// creature.
 func (s *SpeedSuite) TestExhaustionLeavesSpeedZeroFromTheFifthLevel() {
 	for _, level := range []int{5, 6} {
 		got, err := s.sheet([]status.Data{exhausted(level)}, status.SaysNo, status.SaysNo, nil)
