@@ -83,6 +83,14 @@ for why it ended (`Description`, allowed, not yet required). All are opaque
 to encounter and ride only their own beat (rpg-project#2057 and #2059,
 encounter half). Nothing sends them yet: resolution words endings and session
 copies the fields, each its own PR.
+An area membership that ends is told with words (rpg-project#2071, encounter
+half). Walking out of an area ("its holder walked out of it") and an area
+removed for no stated reason ("its area went away") are encounter's own
+facts, worded by it. An area removed for a reason carries the remover's
+words (`RemoveSightAreaInput.Description`), and words with no reason are
+refused. A concentration break may carry words too
+(`ConcentrationBreak.Description`). All are allowed, not yet required: the
+resolution and session halves send them next.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. It pins rulebooks/dnd5e v0.337.4 with resolution
