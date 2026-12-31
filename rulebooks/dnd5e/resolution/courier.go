@@ -75,9 +75,21 @@ func (c *courier) heldSourced(holder string, st status.Status, d status.Do) sour
 // level) is a fact about this holder, not a broken rulebook, and is said
 // in the player's words ([unreadableStatus]); anything else is a step this
 // build cannot read, said in the engine's.
-func unfilled(holder string, st status.Status, subject string, err error) error {
+//
+// dos are the status's dos on subject; the ones that cannot be filled are
+// the step the refusal names ([unreadableStatus.Step]).
+func unfilled(holder string, st status.Status, dos []status.Do, numbers map[string]int, subject string, err error) error {
 	if errors.Is(err, status.ErrNoNumber) {
-		return &unreadableStatus{Holder: holder, Title: copyTitle(st), Subject: subject, Err: err}
+		var said []string
+		for _, d := range dos {
+			if _, one := status.FillFor(st, []status.Do{d}, numbers); one != nil {
+				said = append(said, status.SayDo(d))
+			}
+		}
+		return &unreadableStatus{
+			Holder: holder, Status: st.Name, Title: copyTitle(st), Link: st.Link,
+			Step: strings.Join(said, ", "), Subject: subject, Err: err,
+		}
 	}
 	return fmt.Errorf("%w: %s's %s on %q: %w", ErrBadStep, holder, st.Name, subject, err)
 }
@@ -99,8 +111,15 @@ func unfilled(holder string, st status.Status, subject string, err error) error 
 type unreadableStatus struct {
 	// Holder is the id of the creature holding the status.
 	Holder string
+	// Status is the status's name ("martial_arts").
+	Status string
 	// Title is the held copy's title, as a player is shown it ([copyTitle]).
 	Title string
+	// Link is the held copy's link; empty for one held under none.
+	Link string
+	// Step is, in words ([status.SayDo]), what the status would have done
+	// that reads the missing number.
+	Step string
 	// Subject is the question the status was answering ("weapon").
 	Subject string
 	// Err is the rulebook's: it names the number ("no number called
@@ -109,12 +128,25 @@ type unreadableStatus struct {
 }
 
 func (u *unreadableStatus) Error() string {
-	return u.Title + " cannot be used by this creature"
+	return u.Title + " " + unreadableWhy
+}
+
+// unreadableWhy is why an [unreadableStatus] is refused, in a player's
+// words, without the status's title.
+const unreadableWhy = "cannot be used by this creature"
+
+// refusedSteps is the refusal as a player reads it: the one copy, the step
+// that reads the number, and why.
+func (u *unreadableStatus) refusedSteps() []RefusedStep {
+	return []RefusedStep{{Holder: u.Holder, Status: u.Status, Name: u.Title, Link: u.Link, Step: u.Step, Why: unreadableWhy}}
 }
 
 // Unwrap is [ErrBadStep] and the rulebook's error, so errors.Is finds both
 // and [status.ErrNoNumber] through it.
 func (u *unreadableStatus) Unwrap() []error { return []error{ErrBadStep, u.Err} }
+
+// refusalKind is [RefusedNoNumber].
+func (u *unreadableStatus) refusalKind() RefusalKind { return RefusedNoNumber }
 
 // copyTitle is what a player is shown for the one copy st: its own Title
 // (typed at its giving, "Poison Immunity"), or its name when it has none.
@@ -341,7 +373,7 @@ func (c *courier) ask(at courierEvent) ([]sourced, error) {
 	for _, sp := range spoke {
 		filled, err := status.FillFor(sp.status, sp.dos, e.Numbers)
 		if err != nil {
-			return nil, unfilled(at.Holder, sp.status, string(e.Subject), err)
+			return nil, unfilled(at.Holder, sp.status, sp.dos, e.Numbers, string(e.Subject), err)
 		}
 		for _, d := range filled {
 			out = append(out, c.heldSourced(at.Holder, sp.status, d))
@@ -447,7 +479,7 @@ func (c *courier) said(holder string, held status.Held, only int, e generic.Even
 	} else {
 		said = held.AskAt(only, e)
 	}
-	if err := answerable(holder, e.Subject, said); err != nil {
+	if err := answerable(holder, held, e.Subject, said); err != nil {
 		return nil, err
 	}
 	return said, nil
@@ -458,14 +490,74 @@ func (c *courier) said(holder string, held status.Held, only int, e generic.Even
 // (Answer.Ending, which the leaf says only when its When Depends). A
 // missing fact refuses the firing; it never fires as though false.
 //
-// Errors: [ErrStatusCannotAnswer], naming the status and the fact.
-func answerable(holder string, subject generic.Subject, said []status.Answer) error {
+// held is what was asked, so the refusal names the copy that answered by
+// its own title.
+//
+// Errors: [ErrStatusCannotAnswer] (a [*cannotAnswer]), naming the status
+// and the fact.
+func answerable(holder string, held status.Held, subject generic.Subject, said []status.Answer) error {
 	for _, a := range said {
-		if a.State == generic.Depends {
-			return fmt.Errorf("%w: %s's %s cannot answer %q: %s", ErrStatusCannotAnswer, holder, a.Status, subject, a.Why)
+		if a.State != generic.Depends {
+			continue
 		}
+		refusal := &cannotAnswer{Holder: holder, Status: a.Status, Link: a.Link, Subject: string(subject), Why: a.Why,
+			Words: status.WhyInWords(a, "")}
+		if a.At >= 0 && a.At < len(held) {
+			refusal.Title = copyTitle(held[a.At])
+		}
+		if refusal.Title == "" {
+			refusal.Title = a.Status
+		}
+		said := make([]string, 0, len(a.Do))
+		for _, d := range a.Do {
+			said = append(said, status.SayDo(d))
+		}
+		refusal.Step = strings.Join(said, ", ")
+		return refusal
 	}
 	return nil
+}
+
+// cannotAnswer is [ErrStatusCannotAnswer] for one held copy: its answer to
+// Subject Depends on a fact the event leaves out. Its Error is the engine's
+// words, naming ids, as it always was; [cannotAnswer.refusedSteps] is how a
+// player reads it.
+type cannotAnswer struct {
+	// Holder is the id of the creature holding the status.
+	Holder string
+	// Status is the status's name ("shillelagh").
+	Status string
+	// Title is the held copy's title ([copyTitle]).
+	Title string
+	// Link is the held copy's link; empty for one held under none.
+	Link string
+	// Step is, in words ([status.SayDo]), what the effect that could not
+	// answer would do; empty for an ending, which does nothing but end.
+	Step string
+	// Subject is the question asked ("weapon").
+	Subject string
+	// Why is the leaf's: the fact that is missing ("weapon_slot is missing").
+	// The engine's words ([cannotAnswer.Error]) carry it.
+	Why string
+	// Words is why in a player's words, from the rulebook's words for the
+	// missing fact ([status.WhyInWords]): "Depends on which hand holds the
+	// weapon". The refused step carries it, never Why.
+	Words string
+}
+
+func (c *cannotAnswer) Error() string {
+	return fmt.Sprintf("%s: %s's %s cannot answer %q: %s", ErrStatusCannotAnswer.Error(), c.Holder, c.Status, c.Subject, c.Why)
+}
+
+// Unwrap is [ErrStatusCannotAnswer], so errors.Is finds it.
+func (c *cannotAnswer) Unwrap() error { return ErrStatusCannotAnswer }
+
+// refusalKind is [RefusedCannotAnswer].
+func (c *cannotAnswer) refusalKind() RefusalKind { return RefusedCannotAnswer }
+
+// refusedSteps is the refusal as a player reads it.
+func (c *cannotAnswer) refusedSteps() []RefusedStep {
+	return []RefusedStep{{Holder: c.Holder, Status: c.Status, Name: c.Title, Link: c.Link, Step: c.Step, Why: c.Words}}
 }
 
 // fillSpoken fills each status's dos with e's numbers and the numbers it
@@ -475,7 +567,7 @@ func (c *courier) fillSpoken(holder string, e generic.Event, spoke []spoken) (an
 	for _, sp := range spoke {
 		filled, err := status.FillFor(sp.status, sp.dos, e.Numbers)
 		if err != nil {
-			return nil, nil, unfilled(holder, sp.status, string(e.Subject), err)
+			return nil, nil, unfilled(holder, sp.status, sp.dos, e.Numbers, string(e.Subject), err)
 		}
 		for _, d := range filled {
 			one := c.heldSourced(holder, sp.status, d)
