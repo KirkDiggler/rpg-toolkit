@@ -175,6 +175,23 @@ type MoveDirective struct {
 	// Provokes says whether the move offers opportunity attacks as it goes.
 	// Zero is false: being thrown is not walking out of a reach.
 	Provokes bool
+
+	// Dash says the walk RUNS: the mover spends its action to Dash, and the
+	// route is asked for the movement the run adds. A compelled walk whose
+	// compulsion's Pace is [status.PaceDash] sets it (turned; Command's flee,
+	// 2014 "by the fastest available means"). Only on a Turn budget: a push
+	// has no action to spend. The board charges and walks it; whoever hands
+	// the walk to the encounter carries it as [encounter.Routed.Dash].
+	Dash bool
+
+	// Cornered is what the mover does when its walk can get no farther:
+	// [status.CorneredDodge] (its action spent to Dodge) or
+	// [status.CorneredStand] (it stands, its turn done), the compulsion's own
+	// Cornered. Only on a Turn budget, and empty on a push. THIS PACKAGE DOES
+	// NOT DECIDE THAT THE MOVER IS CORNERED: only the board knows the room.
+	// The encounter reads it where its routed walk finds no path (the Routed
+	// arm's empty route, which today stands the mover with a stayed beat).
+	Cornered generic.Value
 }
 
 // ImposedEffect names one consequence a contest delivered, or would have
@@ -551,6 +568,12 @@ func validateMove(directive *MoveDirective) error {
 	if directive.AnchorID == "" {
 		return fmt.Errorf("%w: a move must name the anchor it is measured from", ErrBadAction)
 	}
+	if (directive.Dash || directive.Cornered != "") && !directive.Turn {
+		return fmt.Errorf("%w: a run or a cornered answer is a compelled turn's walk, not a push", ErrBadAction)
+	}
+	if c := directive.Cornered; c != "" && c != status.CorneredDodge && c != status.CorneredStand {
+		return fmt.Errorf("%w: cornered cannot be %q: dodge or stand", ErrBadAction, c)
+	}
 
 	return nil
 }
@@ -571,7 +594,11 @@ func describeMove(directive MoveDirective) string {
 		budget = "their own turn's movement"
 	}
 
-	return fmt.Sprintf("%s %s move of %s", articleFor(string(directive.Policy)), directive.Policy, budget)
+	described := fmt.Sprintf("%s %s move of %s", articleFor(string(directive.Policy)), directive.Policy, budget)
+	if directive.Dash {
+		described += ", dashing"
+	}
+	return described
 }
 
 // articleFor is "an" before a vowel sound and "a" otherwise, judged on the

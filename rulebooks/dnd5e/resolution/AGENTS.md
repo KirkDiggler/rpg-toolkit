@@ -25,14 +25,18 @@ which part is [`../CLAUDE.md`](../CLAUDE.md).
   `Pause` ([`pause.go`](./pause.go)), `NewAction`
   ([`action.go`](./action.go)), `NewMovement` ([`movement.go`](./movement.go)),
   `NewBoundary` ([`boundary.go`](./boundary.go)).
-- **The words a compelled creature obeys.** `Obey` ([`obey.go`](./obey.go)) —
-  one order's turn, answered in the same `ImposedEffect` vocabulary a cast's
+- **What a compelled creature does.** `Obey` ([`obey.go`](./obey.go)) —
+  one compelled turn, answered in the same `ImposedEffect` vocabulary a cast's
   consequences travel in, so the composition applies it the way it applies a
-  cast's. The set of words is CLOSED here and unexported, because what
-  "approach" means — toward the caster, on this turn's movement, provoking — is
-  a rule; content declares only the menu a client may choose from. The two
-  lists have to agree and nothing makes them, so a test pins content's menu
-  against the arms.
+  cast's. It is handed the rulebook's `status.Compelled` whole. A Direction
+  drives the turn; without one, the Word is an act (rpg-project#1949, call
+  21b). A walk is read from the data (toward or away from By, `Dash` for a
+  run, `Cornered` for what the board does when it can get no farther, which
+  only the board decides), so an author's wordless compulsion is obeyed. The
+  acts are CLOSED here and unexported (grovel), because what an act means is a
+  rule. A compulsion whose word and data disagree is refused in words; the
+  shipped walks' bridge words are only checked against their data. Tests pin
+  Command's menu and every rulebook compulsion against what Obey carries out.
 - **The target step** ([`target_step.go`](./target_step.go)). Every damage
   source — a strike's blow, a contest's damage — delivers through
   `receiveDamage`: the dealt fold (the source's rules), a made save's halving,
