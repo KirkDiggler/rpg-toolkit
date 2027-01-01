@@ -729,18 +729,16 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 		return nil, err
 	}
 
-	// Cleric domain grants are additional to chosen preparations and cantrips.
-	if d.class == classes.Cleric {
-		knownSpells, err = appendSpellGrants(knownSpells, choices.ClericSpellGrants(d.subclass, 1))
-		if err != nil {
-			return nil, err
-		}
-		if mods := choices.GetSubclassModifications(d.subclass); mods != nil {
-			knownCantrips, err = appendSpellGrants(knownCantrips, mods.GrantedCantrips)
-			if err != nil {
-				return nil, err
-			}
-		}
+	// What the subclass's level-1 rows grant outright (a cleric domain's
+	// spells and the Light domain's cantrip) is additional to what was
+	// chosen ([choices.GrantedSpells]).
+	knownSpells, err = appendSpellGrants(knownSpells, choices.GrantedSpells(d.subclass, 1))
+	if err != nil {
+		return nil, err
+	}
+	knownCantrips, err = appendSpellGrants(knownCantrips, choices.GrantedCantrips(d.subclass, 1))
+	if err != nil {
+		return nil, err
 	}
 
 	// What the character holds from creation, given from the rulebook's

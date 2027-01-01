@@ -12,8 +12,6 @@ import (
 // rows, on the sheet, each saying it does not play. What each waits on:
 //
 //   - Song of Rest (bard 2): hit dice spent at a short rest.
-//   - Bonus Proficiencies (College of Lore 3): a question that follows the
-//     college chosen at the same level.
 //   - Cutting Words (College of Lore 3): an offer on another creature's roll.
 
 // bardJackOfAllTrades is the bard's level 2 Jack of All Trades: half her
@@ -52,15 +50,6 @@ var bardSongOfRest = Status{
 	Again: effects.Ignore,
 }
 
-// bardLoreBonusProficiencies is the College of Lore's level 3 Bonus
-// Proficiencies, a mark: three skills of the bard's choice.
-var bardLoreBonusProficiencies = Status{
-	Name:   "lore_bonus_proficiencies",
-	Title:  "Bonus Proficiencies",
-	Detail: NotInPlayWords + " Will let you choose three skills to gain proficiency in.",
-	Again:  effects.Ignore,
-}
-
 // bardCuttingWords is the College of Lore's level 3 Cutting Words, a mark.
 var bardCuttingWords = Status{
 	Name:  "cutting_words",
@@ -71,8 +60,9 @@ var bardCuttingWords = Status{
 }
 
 // bardStatuses is the bard's features as the rulebook's statuses: Jack of
-// All Trades (playing) and Song of Rest at bard 2, and the College of Lore's Bonus
-// Proficiencies and Cutting Words at bard 3.
+// All Trades (playing) and Song of Rest at bard 2, and the College of
+// Lore's Cutting Words at bard 3. Lore's Bonus Proficiencies is a question,
+// asked by the college's requirement row (rpg-project#1949), not a mark.
 func bardStatuses() []Status {
-	return []Status{bardJackOfAllTrades, bardSongOfRest, bardLoreBonusProficiencies, bardCuttingWords}
+	return []Status{bardJackOfAllTrades, bardSongOfRest, bardCuttingWords}
 }
