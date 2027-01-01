@@ -407,6 +407,16 @@ type castMachine struct {
 	staleTargetPolicy StaleTargetPolicy
 }
 
+// names reports whether this cast NAMES its recipients, which is what
+// "targeted" means (rpg-project#1949, call 25a, Kirk 2027-01-01: "area
+// affects are on the area, no targeting"). A creature is targeted when a
+// cast or an attack names it; an area cast's recipients are derived from
+// its footprint ([combatActions.CastTargetArea]) and are CAUGHT, not
+// targeted. A profile is one or the other whole
+// ([combatActions.CastProfile.Validate] binds Area to the area rule), so
+// how the recipients arrived is the whole answer.
+func (m *castMachine) names() bool { return !m.derivedTargets }
+
 func (m *castMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
 	m.cast = cast
 	return m.statusStart(ctx, cast)
