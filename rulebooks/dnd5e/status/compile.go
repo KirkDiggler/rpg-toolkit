@@ -1534,7 +1534,7 @@ func whomOf(whom string) (by, said, why string) {
 	words := strings.Fields(whom)
 	for _, keyword := range []string{"giver", "given"} {
 		if words[0] != keyword && strings.EqualFold(words[0], keyword) {
-			return "", "", fmt.Sprintf("is written %s: whom's words are lower-case (giver, given <name>); a creature's id is not one of them", keyword)
+			return "", "", fmt.Sprintf("is whom's word in another case: write it %s (whom's words are lower-case: giver, given <name>)", keyword)
 		}
 	}
 	switch {

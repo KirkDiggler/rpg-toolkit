@@ -195,7 +195,16 @@ const (
 	// Targeted is the holder being chosen as the target of a spell, before
 	// anything is rolled, with FacetAttacker (the caster), FacetBy,
 	// FacetSpell and FacetHarms. (An attack's targeting is [Attacked], in the
-	// order [DeclaresAttack] gives.) The targeting is
+	// order [DeclaresAttack] gives.) Targeted means the cast NAMES the
+	// holder. A creature merely caught in a spell's area (a burst, a cone, a
+	// line) is not targeted and does not hear it: an area's effects are on
+	// the area, and nobody in it is targeted (call 25a, rpg-toolkit#3325).
+	// What a caught creature's statuses do hear is its own saving throw
+	// ([Save], which carries no spell fact today), the damage it takes
+	// ([Damaged], [Hurt]) and any status the spell gives it ([Given], and
+	// the status's own [effects.Taken]). No moment says "caught in an area"
+	// yet: that is a named gap, built when a use case brings it. The
+	// targeting is
 	// pending while its steps are carried out: a [Stop] among its answers,
 	// or among the answers of a [SaveResult], [RollResult] or [Choice] fired
 	// back while it is pending (sanctuary: the attacker saves, and on a
