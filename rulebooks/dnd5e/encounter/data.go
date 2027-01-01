@@ -3772,6 +3772,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		striker:       input.Striker,
 		disengager:    input.Disengager,
 		dasher:        input.Dasher,
+		dodger:        input.Dodger,
 		activator:     input.Activator,
 		mover:         input.Mover,
 		announcer:     input.Announcer,

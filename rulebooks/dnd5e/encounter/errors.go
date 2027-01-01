@@ -913,4 +913,11 @@ var (
 	// default); a [Routed] turn that names displaced (a turn walks on its own
 	// legs); or a stored word this build does not write.
 	ErrBadMoveKind = errors.New("encounter: a walk names a move kind its site cannot carry")
+
+	// ErrBadCornered is a [Routed] turn whose [Routed.Cornered] names an
+	// answer this composition does not carry out ([CorneredStand],
+	// [CorneredDodge], or the zero value). The same malformed-intent class as
+	// an unknown [MoveKind]: it aborts the caller's verb rather than ending
+	// the turn, because no view could have made it a decision.
+	ErrBadCornered = errors.New("encounter: a compelled walk names a cornered answer nobody carries out")
 )

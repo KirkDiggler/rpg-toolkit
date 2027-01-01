@@ -25,6 +25,7 @@ func TestRebindBindsEveryCapability(t *testing.T) {
 	caps := wakeCapabilities(&askedDriver{inner: BehaviorDriver{}})
 	caps.Disengager = quietDisengager{}
 	caps.Dasher = quietDasher{}
+	caps.Dodger = quietDodger{}
 	caps.Activator = quietActivator{}
 	caps.CheckResolver = RefusingCheckResolver{}
 	caps.Witness = nobodyPerceives{}
@@ -87,6 +88,12 @@ func (quietDisengager) Disengage(context.Context, *Encounter, MemberID) error { 
 type quietDasher struct{}
 
 func (quietDasher) Dash(context.Context, *Encounter, MemberID) error { return nil }
+
+// quietDodger is a Dodger that does nothing, so the optional actor has a value
+// to be bound.
+type quietDodger struct{}
+
+func (quietDodger) Dodge(context.Context, *Encounter, MemberID) error { return nil }
 
 // quietActivator is an Activator that does nothing, so the optional actor has a
 // value to bind.
