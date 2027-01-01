@@ -35,8 +35,9 @@ import (
 type OfferGivesSuite struct {
 	suite.Suite
 	ctx context.Context
-	// answered is each subclass's answers to the questions its
-	// modifications add, as levelOne gave them.
+	// answered is each subclass's answers to the questions its requirement
+	// row asks, at creation as levelOne gave them and at a level with the
+	// pick.
 	answered map[classes.Subclass][]string
 }
 
@@ -571,7 +572,7 @@ func proficiencyIDs(c *Character) []string {
 
 // classProficiencyIDs are the armour, weapon and tool proficiencies c's
 // class, background and other answers give without a subclass: what the
-// same draft holds at level 1 when its subclass's modifications are left
+// same draft holds at level 1 when its subclass's questions are left
 // out, read from the class's rows and the sheet's other sources.
 func classProficiencyIDs(c *Character) []string {
 	var out []string

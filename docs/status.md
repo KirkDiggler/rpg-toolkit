@@ -224,9 +224,14 @@ feature work takes it off the list, and its words, press and row flip
 together. Subclasses with no rows are not offered; a level whose
 subclasses all lack them (druid 2, wizard 2) is taken without one and the
 sheet says the choice is not available yet. Bard 3 asks Expertise (applied
-by the rule creation uses) and offers the College of Lore, whose Bonus
-Proficiencies and Cutting Words are marks, as are bard 2's Jack of All
-Trades and Song of Rest; the level is still refused for its 2nd-level spell
+by the rule creation uses) and offers the College of Lore, which asks its
+Bonus Proficiencies (any three skills, held ones left out) with the pick,
+from the college's own requirement row, and gives Cutting Words as a mark,
+as are bard 2's Jack of All Trades and Song of Rest. A subclass's questions
+live on its requirement rows, level-tagged, read at creation and at a
+level-up alike (`choices.GetSubclassRequirementsGainedAtLevel`; an offered
+subclass's questions are `SubclassRequirement.Asks`), and its granted
+spells on its grant rows; the level is still refused for its 2nd-level spell
 (this build has none, rpg-project#1951). An offered subclass
 says what it gives and which parts do not play, before the pick
 (`SubclassRequirement.Gives`, derived from the same rows the level gives;

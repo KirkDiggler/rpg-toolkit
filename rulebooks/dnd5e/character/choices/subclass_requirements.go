@@ -33,7 +33,9 @@ type SubclassLevelRequirements struct {
 	EquipmentOptions map[ChoiceID][]EquipmentOption
 }
 
-// subclassRows is every subclass's rows. A subclass with none asks nothing.
+// subclassRows is every subclass's rows, built fresh on each call so what
+// a caller trims from one is never the table. A subclass with none asks
+// nothing.
 func subclassRows(sub classes.Subclass) []SubclassLevelRequirements {
 	switch sub {
 	case classes.NatureDomain:
@@ -122,7 +124,8 @@ func subclassRowAt(sub classes.Subclass, classLevel int) *SubclassLevelRequireme
 }
 
 // GetSubclassRequirementsGainedAtLevel is what sub asks AT classLevel, its
-// row's questions, built fresh so a caller may trim them; nil when the
+// row's questions, built fresh so a caller may trim them ([subclassRows]
+// builds its rows each time it is read); nil when the
 // subclass asks nothing then. classLevel is the level in the subclass's
 // class.
 func GetSubclassRequirementsGainedAtLevel(sub classes.Subclass, classLevel int) *Requirements {
@@ -130,15 +133,14 @@ func GetSubclassRequirementsGainedAtLevel(sub classes.Subclass, classLevel int) 
 	if row == nil || len(row.ChoiceIDs()) == 0 {
 		return nil
 	}
-	out := &Requirements{}
-	addSubclassQuestions(out, &row.Requirements)
-	return out
+	return &row.Requirements
 }
 
 // ApplySubclassRequirements adds what sub asks at classLevel to reqs, its
 // class's questions at that level: its own questions after the class's, and
 // the options it adds to the class's equipment questions. Everything is
-// copied, so the rows are never edited through reqs.
+// built fresh per call ([subclassRows] builds its rows each time it is
+// read, as a class's rows are), so a caller trimming reqs edits no table.
 func ApplySubclassRequirements(reqs *Requirements, sub classes.Subclass, classLevel int) {
 	row := subclassRowAt(sub, classLevel)
 	if reqs == nil || row == nil {
@@ -148,52 +150,22 @@ func ApplySubclassRequirements(reqs *Requirements, sub classes.Subclass, classLe
 	for reqID, options := range row.EquipmentOptions {
 		for i, eq := range reqs.Equipment {
 			if eq.ID == reqID {
-				reqs.Equipment[i].Options = append(reqs.Equipment[i].Options, cloneEquipmentOptions(options)...)
+				reqs.Equipment[i].Options = append(reqs.Equipment[i].Options, options...)
 				break
 			}
 		}
 	}
 }
 
-// addSubclassQuestions appends copies of asked's questions to reqs: its
-// cantrips, skills, languages, and tools when reqs asks none.
+// addSubclassQuestions appends asked's questions to reqs: its cantrips,
+// skills, languages, and tools when reqs asks none.
 func addSubclassQuestions(reqs, asked *Requirements) {
-	for _, req := range asked.AdditionalCantrips {
-		clone := *req
-		clone.Options = slices.Clone(req.Options)
-		reqs.AdditionalCantrips = append(reqs.AdditionalCantrips, &clone)
+	reqs.AdditionalCantrips = append(reqs.AdditionalCantrips, asked.AdditionalCantrips...)
+	reqs.AdditionalSkills = append(reqs.AdditionalSkills, asked.AdditionalSkills...)
+	reqs.Languages = append(reqs.Languages, asked.Languages...)
+	if reqs.Tools == nil {
+		reqs.Tools = asked.Tools
 	}
-	for _, req := range asked.AdditionalSkills {
-		clone := *req
-		clone.Options = slices.Clone(req.Options)
-		reqs.AdditionalSkills = append(reqs.AdditionalSkills, &clone)
-	}
-	for _, req := range asked.Languages {
-		clone := *req
-		clone.Options = slices.Clone(req.Options)
-		reqs.Languages = append(reqs.Languages, &clone)
-	}
-	if asked.Tools != nil && reqs.Tools == nil {
-		clone := *asked.Tools
-		reqs.Tools = &clone
-	}
-}
-
-// cloneEquipmentOptions prevents a requirement-enrichment pass from mutating
-// the shared subclass definition used to construct later character choices.
-func cloneEquipmentOptions(options []EquipmentOption) []EquipmentOption {
-	cloned := make([]EquipmentOption, len(options))
-	for i, option := range options {
-		cloned[i] = option
-		cloned[i].Items = append([]EquipmentItem(nil), option.Items...)
-		cloned[i].CategoryChoices = make([]EquipmentCategoryChoice, len(option.CategoryChoices))
-		for j, choice := range option.CategoryChoices {
-			cloned[i].CategoryChoices[j] = choice
-			cloned[i].CategoryChoices[j].Categories = append([]shared.EquipmentCategory(nil), choice.Categories...)
-			cloned[i].CategoryChoices[j].Options = append([]EquipmentItem(nil), choice.Options...)
-		}
-	}
-	return cloned
 }
 
 // GrantedSpells is every leveled spell sub's grant rows give outright up to

@@ -577,9 +577,6 @@ func (c *Character) offerKnown(reqs *choices.Requirements) {
 	if reqs.Cantrips != nil {
 		reqs.Cantrips.Options = withoutKnown(reqs.Cantrips.Options, c.knownCantrips)
 	}
-	for _, req := range reqs.AdditionalCantrips {
-		req.Options = withoutKnown(req.Options, c.knownCantrips)
-	}
 	if reqs.Spellbook != nil {
 		reqs.Spellbook.Options = withoutKnown(reqs.Spellbook.Options, c.knownSpells)
 	}
@@ -1097,8 +1094,9 @@ func refuseAlreadyKnown(characterID string, held, chosen []*core.Ref, role strin
 // skills, tools and languages (a subclass's skills among them: the College
 // of Lore's three), and expertise (the bard's at 3, by the rule creation
 // applies, [expertOnto]). Every other kind is refused — a skill question at
-// a rank (the Knowledge domain's, asked only at creation), equipment — until a level that asks for it arrives with the
-// compiler that applies it (R4.4c). It is the shape [checkGrantsApplicable] already has
+// a rank (the Knowledge domain's, asked only at creation), equipment —
+// until a level that asks for it arrives with the compiler that applies it
+// (R4.4c). It is the shape [checkGrantsApplicable] already has
 // for the other half of a level, and for the same reason: failing closed and
 // loudly beats a sheet that is quietly missing half a level.
 func checkRequirementsApplicable(

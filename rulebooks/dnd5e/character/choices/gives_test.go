@@ -17,7 +17,7 @@ import (
 )
 
 // GivesSuite holds what an offer says it gives (rpg-project#2081): each
-// part a grant and a subclass's creation modifications give, in a player's
+// part a grant gives and each question a subclass's row asks, in a player's
 // words, and whether it plays.
 type GivesSuite struct{ suite.Suite }
 
@@ -39,8 +39,7 @@ func (s *GivesSuite) TestTheBerserkersFrenzyPlays() {
 	}, SubclassGives(classes.Berserker, 3))
 }
 
-// A subclass chosen at creation says what its row and its modifications
-// give at that level: the Trickery Domain's Blessing of the Trickster (its
+// A subclass chosen at creation says what its rows give at that level: the Trickery Domain's Blessing of the Trickster (its
 // row, rpg-project#2083) and its two domain spells, none in play yet.
 func (s *GivesSuite) TestTheTrickeryDomainsSpellsDoNotPlay() {
 	s.Equal([]Given{
@@ -186,7 +185,7 @@ func (s *GivesSuite) TestEveryOfferedSubclassSaysWhatItGives() {
 }
 
 // The doors agree: creation, the level and the level with the subclass's
-// modifications all carry the same offer.
+// questions all carry the same offer.
 func (s *GivesSuite) TestTheDoorsAgree() {
 	creation := GetClassRequirements(classes.Cleric).Subclass
 	level := GetClassRequirementsGainedAtLevel(classes.Cleric, 1).Subclass

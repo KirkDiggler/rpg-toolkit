@@ -11,6 +11,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 )
 
 // subclass_plays_test.go: the subclass choice offers exactly the subclasses
@@ -160,4 +161,17 @@ func (s *SubclassPlaysTestSuite) TestNoAnswerIsOwedWhereNothingIsOffered() {
 func (s *SubclassPlaysTestSuite) TestTheClassTableIsNotEdited() {
 	_ = GetClassRequirementsGainedAtLevel(classes.Monk, 3)
 	s.True(slices.Contains(classes.ClassData[classes.Monk].Subclasses, classes.Shadow))
+}
+
+// A subclass's rows grant its spells up to the level, cantrips apart from
+// leveled spells: a Life cleric at 3 holds the first pair and the third-level
+// pair; the Light domain's light is a cantrip, and the paid cantrip choice
+// does not offer it.
+func (s *SubclassPlaysTestSuite) TestGrantedSpellsAreCumulativeAndKeptOutOfThePaidChoice() {
+	s.Equal([]spells.Spell{spells.Bless, spells.CureWounds, spells.LesserRestoration, spells.SpiritualWeapon},
+		GrantedSpells(classes.LifeDomain, 3))
+	s.Equal([]spells.Spell{spells.Light}, GrantedCantrips(classes.LightDomain, 1))
+	s.Empty(GrantedCantrips(classes.LifeDomain, 1))
+	s.NotContains(GetClassRequirementsWithSubclass(classes.Cleric, 1, classes.LightDomain).Cantrips.Options, spells.Light)
+	s.Contains(GetClassRequirementsWithSubclass(classes.Cleric, 1, classes.LifeDomain).Cantrips.Options, spells.Light)
 }
