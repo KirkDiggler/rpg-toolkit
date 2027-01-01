@@ -27,6 +27,13 @@ type HeldBack struct {
 var heldBack = []HeldBack{
 	{Place: PlaceEndsAfterGiven, Word: wordTurns},
 	{Place: PlaceMaintenance, Word: wordTurnsHalve},
+	// Until resolution's heal step gives [Heal.Regains]: today it heals the
+	// Amount, which heal_to leaves zero (rpg-project#1949).
+	{Place: PlaceWhenGiven, Word: wordHealTo},
+	// Until the reaction offers ask [CanReact]: today they ask acting only,
+	// so an authored "cannot react" would be told and not done
+	// (rpg-project#1949).
+	{Place: PlaceChange, Word: wordCannot, Value: "react"},
 }
 
 // HeldBackWords returns the list of words and values held back from sites, in
@@ -85,6 +92,27 @@ func checkReleased(raw json.RawMessage) error {
 				var written string
 				if json.Unmarshal(value, &written) == nil && isHeldValue(PlaceMaintenance, word, written) {
 					return refuse(pathAt(wordMaintenance, i, word, -1), heldBackSentence, pathAt(wordMaintenance, i, word, -1), written)
+				}
+			}
+		}
+	}
+	var acts []json.RawMessage
+	if json.Unmarshal(top[wordWhenGiven], &acts) == nil {
+		for i, act := range acts {
+			var alone string
+			if json.Unmarshal(act, &alone) == nil {
+				if isHeldWord(PlaceWhenGiven, alone) {
+					return refuse(pathAt(wordWhenGiven, i, alone, -1), heldBackSentence, pathAt(wordWhenGiven, i, alone, -1), alone)
+				}
+				continue
+			}
+			var fields map[string]json.RawMessage
+			if json.Unmarshal(act, &fields) != nil {
+				continue
+			}
+			for _, word := range slices.Sorted(maps.Keys(fields)) {
+				if isHeldWord(PlaceWhenGiven, word) {
+					return refuse(pathAt(wordWhenGiven, i, word, -1), heldBackSentence, pathAt(wordWhenGiven, i, word, -1), word)
 				}
 			}
 		}

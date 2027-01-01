@@ -412,15 +412,18 @@ func (c *Character) GetSkillModifier(skill skills.Skill) int {
 }
 
 // PassivePerception returns the character's passive Perception score
-// (10 + Perception skill modifier), or zero when the character cannot notice
-// or its held statuses cannot be read. Implements combat.Combatant.
+// (10 + Perception skill modifier, with what her held statuses add to a
+// Perception check: Jack of All Trades when she is untrained in it, the
+// same number [Character.SkillChecks] shows), or zero when the character
+// cannot notice or its held statuses cannot be read. Implements
+// combat.Combatant.
 // A host that reads the creature's statuses asks [status.SheetRead.PassivePerception]
 // with this number: a status that takes noticing away is read there.
 func (c *Character) PassivePerception() int {
 	if !c.canNotice() {
 		return 0
 	}
-	return 10 + c.GetSkillModifier(skills.Perception)
+	return 10 + c.GetSkillModifier(skills.Perception) + sumSourced(c.skillBonuses(skills.Perception))
 }
 
 // GetSavingThrowModifier returns the total modifier for a saving throw

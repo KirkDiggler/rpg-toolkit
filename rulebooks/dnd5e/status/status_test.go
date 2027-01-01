@@ -306,7 +306,7 @@ func (s *statusSuite) TestRefusalsNameThePathAndTheWords() {
 		"when the kind can't use":    {strings.Replace(cook, `"ability":"charisma"`, `"attack":"melee"`, 1), "changes[0].when.attack: advantage cannot be narrowed by attack; it can use ability", "changes[0].when.attack"},
 		"resistance takes no when":   {strings.Replace(cook, `"advantage":"checks"`, `"resistance":["fire"]`, 1), "changes[0].when.ability: resistance cannot be narrowed by ability; it can use nothing", "changes[0].when.ability"},
 		"cannot takes no when":       {strings.Replace(cook, `"advantage":"checks"`, `"cannot":["move"]`, 1), "changes[0].when: cannot takes no when; it is in force while held", "changes[0].when"},
-		"cannot an unknown thing":    {strings.Replace(cook, `"advantage":"checks","when":{"ability":"charisma"}`, `"cannot":["fly"]`, 1), `changes[0].cannot[0]: "fly" is not one of: "move", "act", "notice", "see", "speak"`, "changes[0].cannot[0]"},
+		"cannot an unknown thing":    {strings.Replace(cook, `"advantage":"checks","when":{"ability":"charisma"}`, `"cannot":["fly"]`, 1), `changes[0].cannot[0]: "fly" is not one of: "move", "act", "react", "notice", "see", "speak"`, "changes[0].cannot[0]"},
 		"cannot nothing":             {strings.Replace(cook, `"advantage":"checks","when":{"ability":"charisma"}`, `"cannot":[]`, 1), `changes[0].cannot: must be a non-empty list of: "move"`, "changes[0].cannot"},
 		"cannot move twice":          {strings.Replace(cook, `"advantage":"checks","when":{"ability":"charisma"}`, `"cannot":["move","move"]`, 1), `changes[0].cannot[1]: "move" is listed twice`, "changes[0].cannot[1]"},
 		"cannot a single word":       {strings.Replace(cook, `"advantage":"checks","when":{"ability":"charisma"}`, `"cannot":"move"`, 1), `changes[0].cannot: must be a non-empty list of: "move"`, "changes[0].cannot"},
@@ -323,7 +323,7 @@ func (s *statusSuite) TestRefusalsNameThePathAndTheWords() {
 		"unknown top-level word":     {strings.Replace(cook, `"again":"refused"`, `"again":"refused","lasts":"forever"`, 1), "the status: unknown word lasts; one of: name, changes, maintenance, when_given, again", "lasts"},
 		"no changes":                 {strings.Replace(cook, `[{"advantage":"checks","when":{"ability":"charisma"}}]`, `[]`, 1), "changes: needs at least one change", "changes"},
 		"unknown change list":        {strings.Replace(cook, `"advantage":"checks"`, `"inspiration":"checks"`, 1), "a change is one of: advantage, disadvantage, resistance, damage, max_hit_points, initiative", "changes[0].inspiration"},
-		"unknown when_given word":    {strings.Replace(cook, `"again":"refused"`, `"again":"refused","when_given":[{"feed":2}]`, 1), "when_given[0].feed: not something done when given; one of: heal, fade_out, words, rounds, relocate, fade_in", "when_given[0].feed"},
+		"unknown when_given word":    {strings.Replace(cook, `"again":"refused"`, `"again":"refused","when_given":[{"feed":2}]`, 1), "when_given[0].feed: not something done when given; one of: heal, heal_to, fade_out, words, rounds, relocate, fade_in", "when_given[0].feed"},
 		"when_given not a list":      {strings.Replace(cook, `"again":"refused"`, `"again":"refused","when_given":{"heal":2}`, 1), "when_given: must be a list", "when_given"},
 		"two acts in one entry":      {strings.Replace(cook, `"again":"refused"`, `"again":"refused","when_given":[{"heal":2,"feed":1}]`, 1), "when_given[0]: one act per entry", "when_given[0]"},
 		"when_given without changes": {strings.Replace(strings.Replace(cook, `[{"advantage":"checks","when":{"ability":"charisma"}}]`, `[]`, 1), `"again":"refused"`, `"again":"refused","when_given":[{"heal":2}]`, 1), "changes: needs at least one change", "changes"},
@@ -419,6 +419,10 @@ func whenGivenExample(w status.Word) (string, []status.WhenGivenAct) {
 			return `"` + w.Word + `"`, []status.WhenGivenAct{{Kind: status.WhenGivenKind(w.Word)}}
 		}
 		return `"fade_out","fade_in"`, []status.WhenGivenAct{out, in}
+	case status.ShapeOneOf:
+		// heal_to, its one value: up to half.
+		return `{"` + w.Word + `":"` + w.Values[0].Word + `"}`,
+			[]status.WhenGivenAct{{Kind: status.WhenGivenKind(w.Word), Ceiling: &status.Ceiling{Numerator: 1, Denominator: 2}}}
 	}
 	return `{"` + w.Word + `":3}`, []status.WhenGivenAct{{Kind: status.WhenGivenKind(w.Word), Amount: 3}}
 }
@@ -488,7 +492,7 @@ func (s *statusSuite) TestTheFadesKeepTheirOrder() {
 // word that takes none is written alone, text is non-empty text, and a number
 // is bounded as heal's is.
 func (s *statusSuite) TestAWhenGivenEntryIsReadStrictly() {
-	const words = "heal, fade_out, words, rounds, relocate, fade_in"
+	const words = "heal, heal_to, fade_out, words, rounds, relocate, fade_in"
 	for name, tc := range map[string]struct{ entries, says, path string }{
 		"a string that is no word":     {`"x"`, `when_given[0]: "x" is not something done when given; one of: ` + words, "when_given[0]"},
 		"a valued word written alone":  {`"heal"`, "when_given[0]: heal takes a value: write heal: <value>", "when_given[0]"},
@@ -530,7 +534,7 @@ func (s *statusSuite) TestTheTableTellsAFormTheNewWhenGivenWords() {
 		}
 	}
 	shapes := map[string]status.Shape{
-		"heal": status.ShapePositiveWholeNumber, "fade_out": status.ShapeAlone, "words": status.ShapeText,
+		"heal": status.ShapePositiveWholeNumber, "heal_to": status.ShapeOneOf, "fade_out": status.ShapeAlone, "words": status.ShapeText,
 		"rounds": status.ShapePositiveWholeNumber, "relocate": status.ShapeAlone, "fade_in": status.ShapeAlone,
 	}
 	var order []string
@@ -545,7 +549,7 @@ func (s *statusSuite) TestTheTableTellsAFormTheNewWhenGivenWords() {
 			s.Nil(w.Bounds, w.Word)
 		}
 	}
-	s.Equal([]string{"heal", "fade_out", "words", "rounds", "relocate", "fade_in"}, order)
+	s.Equal([]string{"heal", "heal_to", "fade_out", "words", "rounds", "relocate", "fade_in"}, order)
 	s.Equal(status.Shape("alone"), status.ShapeAlone)
 }
 

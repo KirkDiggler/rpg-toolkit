@@ -670,7 +670,14 @@ func SayDo(do Do) string {
 	case LeaveAt:
 		return fmt.Sprintf("left at %d hit points", do.HP)
 	case Heal:
-		if do.AmountFrom != "" {
+		switch {
+		case do.Ceiling != nil && do.Amount == 0 && do.AmountFrom == "":
+			return "heals up to " + do.Ceiling.Words()
+		case do.Ceiling != nil && do.AmountFrom != "":
+			return "heals, no higher than " + do.Ceiling.Words()
+		case do.Ceiling != nil:
+			return fmt.Sprintf("heals %d, no higher than %s", do.Amount, do.Ceiling.Words())
+		case do.AmountFrom != "":
 			return "heals"
 		}
 		return fmt.Sprintf("heals %d", do.Amount)

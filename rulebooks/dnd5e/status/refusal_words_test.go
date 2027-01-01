@@ -47,13 +47,13 @@ func refusalsThatList() []struct{ name, doc, released, whole string } {
 			`status: not a status this engine can run: maintenance[0].ends_on: must be one of: "run", "rest", "fight starts", "fight ends", "relocated", "next turn", "dropped to zero", "damaged", "doused"`},
 		{"cannot unknown value", `{"name":"X","changes":[{"cannot":["fly"]}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`,
 			`status: not a status this engine can run: changes[0].cannot[0]: "fly" is not one of: "move", "act", "notice", "see", "speak"`,
-			`status: not a status this engine can run: changes[0].cannot[0]: "fly" is not one of: "move", "act", "notice", "see", "speak"`},
+			`status: not a status this engine can run: changes[0].cannot[0]: "fly" is not one of: "move", "act", "react", "notice", "see", "speak"`},
 		{"cannot not a list", `{"name":"X","changes":[{"cannot":"move"}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`,
 			`status: not a status this engine can run: changes[0].cannot: must be a non-empty list of: "move", "act", "notice", "see", "speak"`,
-			`status: not a status this engine can run: changes[0].cannot: must be a non-empty list of: "move", "act", "notice", "see", "speak"`},
+			`status: not a status this engine can run: changes[0].cannot: must be a non-empty list of: "move", "act", "react", "notice", "see", "speak"`},
 		{"cannot empty list", `{"name":"X","changes":[{"cannot":[]}],"maintenance":[{"ends_on":"run"}],"again":"refused"}`,
 			`status: not a status this engine can run: changes[0].cannot: must be a non-empty list of: "move", "act", "notice", "see", "speak"`,
-			`status: not a status this engine can run: changes[0].cannot: must be a non-empty list of: "move", "act", "notice", "see", "speak"`},
+			`status: not a status this engine can run: changes[0].cannot: must be a non-empty list of: "move", "act", "react", "notice", "see", "speak"`},
 	}
 }
 

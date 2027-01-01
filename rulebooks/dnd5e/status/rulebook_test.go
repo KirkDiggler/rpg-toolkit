@@ -128,7 +128,7 @@ var (
 	rulebookStyles = []string{"fighting_style_archery", "fighting_style_defense", "fighting_style_dueling",
 		"fighting_style_great_weapon_fighting", "fighting_style_protection", "fighting_style_two_weapon_fighting"}
 	rulebookTraits        = []string{"immunity", "vulnerability", "pack_tactics", "undead_fortitude", "nimble_escape"}
-	rulebookCleric        = []string{"warding_flare", "wrath_of_the_storm", "war_priest", "disciple_of_life"}
+	rulebookCleric        = []string{"warding_flare", "wrath_of_the_storm", "war_priest", "disciple_of_life", "turned"}
 	rulebookBard          = []string{"jack_of_all_trades", "song_of_rest", "rest_song", "lore_bonus_proficiencies", "cutting_words"}
 	rulebookSorcerer      = []string{"draconic_resilience", "dragon_ancestor"}
 	rulebookRaces         = []string{"dwarven_toughness"}

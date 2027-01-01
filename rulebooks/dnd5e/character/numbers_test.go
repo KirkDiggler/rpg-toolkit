@@ -60,9 +60,24 @@ func (s *NumbersSuite) TestTheModifiersAreTheSheetsScores() {
 	numbers := s.finalize(newRogueDraft(s.T())).Numbers()
 
 	s.Equal(map[string]int{
-		"rogue_level": 1, "level": 1, "proficiency": 2,
+		"rogue_level": 1, "level": 1, "proficiency": 2, "half_proficiency": 1,
 		"str_mod": -1, "dex_mod": 3, "con_mod": 2, "int_mod": 1, "wis_mod": 2, "cha_mod": 0,
 	}, numbers)
+}
+
+// Half the proficiency bonus is rounded down: 1 at proficiency 2 and at
+// proficiency 3 (level 5), 2 at proficiency 4 (level 9).
+func (s *NumbersSuite) TestHalfProficiencyIsRoundedDown() {
+	for level, want := range map[int][2]int{1: {2, 1}, 5: {3, 1}, 9: {4, 2}} {
+		data := mustToData(s.T(), s.finalize(newRogueDraft(s.T())))
+		data.Levels = syntheticLevels(classes.Rogue, level)
+		data.Level = level
+		loaded, err := Load(s.ctx, data)
+		s.Require().NoError(err)
+		numbers := loaded.Numbers()
+		s.Equal(want[0], numbers["proficiency"], "level %d", level)
+		s.Equal(want[1], numbers["half_proficiency"], "level %d", level)
+	}
 }
 
 func (s *NumbersSuite) TestEachClassNamesItsOwnLevel() {

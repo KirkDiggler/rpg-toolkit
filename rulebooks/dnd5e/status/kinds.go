@@ -650,11 +650,70 @@ type LeaveAt struct {
 }
 
 // Heal is a step: the holder regains Amount hit points, or the number
-// AmountFrom names if it is set (see [Fill]), never above its maximum. Its
-// kind is "heal".
+// AmountFrom names if it is set (see [Fill]), never above its maximum, and
+// never above Ceiling when it is set. A heal with a ceiling and no amount
+// heals up to the ceiling: an author's shrine that mends to half (the
+// author's when_given heal_to). [Heal.Regains] is how many hit points it
+// gives; whoever carries the step out gives that. Its kind is "heal".
 type Heal struct {
-	Amount     int    `json:"amount,omitempty"`
-	AmountFrom string `json:"amount_from,omitempty"`
+	Amount     int      `json:"amount,omitempty"`
+	AmountFrom string   `json:"amount_from,omitempty"`
+	Ceiling    *Ceiling `json:"ceiling,omitempty"`
+}
+
+// Regains is how many hit points a holder with current of maximum regains
+// from this heal, its AmountFrom already filled ([Fill]): Amount, or the
+// room under Ceiling when Amount is zero; never more than the room to its
+// maximum, nor to its ceiling; never below zero.
+func (h Heal) Regains(current, maximum int) int {
+	room := maximum - current
+	amount := h.Amount
+	if h.Ceiling != nil {
+		room = min(room, h.Ceiling.Room(current, maximum))
+		if amount == 0 {
+			amount = room
+		}
+	}
+	return max(0, min(amount, room))
+}
+
+// Ceiling is how high a heal may bring its recipient: Numerator over
+// Denominator of its hit point maximum, rounded down. A cast's heal carries
+// one ([healing.Declaration], the Life cleric's Preserve Life: "no higher
+// than half its hit point maximum", 2014 PHB p.60), and so does a status's
+// heal step ([Heal], an author's shrine that mends to half). It lives here
+// so both can: healing imports status (through events), and status cannot
+// import healing.
+type Ceiling struct {
+	Numerator   int `json:"numerator"`
+	Denominator int `json:"denominator"`
+}
+
+// Validate reports whether c is a fraction below the whole: a numerator of
+// at least one, smaller than a positive denominator. A ceiling at the whole
+// maximum is every heal's, so it is left out rather than written.
+func (c Ceiling) Validate() error {
+	if c.Numerator < 1 || c.Denominator < 1 || c.Numerator >= c.Denominator {
+		return fmt.Errorf("healing ceiling %d/%d must be a fraction below the whole maximum: leave it out for a heal to the maximum",
+			c.Numerator, c.Denominator)
+	}
+	return nil
+}
+
+// Room is how many hit points a recipient with current of maximum may regain
+// under c: up to c of its maximum, rounded down, less what it has, and zero
+// once it has that much.
+func (c Ceiling) Room(current, maximum int) int {
+	return max(0, maximum*c.Numerator/c.Denominator-current)
+}
+
+// Words is the ceiling as an author and a player read it: "half its hit
+// point maximum", or "3/4 of its hit point maximum".
+func (c Ceiling) Words() string {
+	if c.Numerator == 1 && c.Denominator == 2 {
+		return "half its hit point maximum"
+	}
+	return fmt.Sprintf("%d/%d of its hit point maximum", c.Numerator, c.Denominator)
 }
 
 // Pass is a step: Rounds rounds of the world pass for the holder, as the
