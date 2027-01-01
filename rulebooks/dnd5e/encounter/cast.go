@@ -228,6 +228,19 @@ type CastTargetResult struct {
 	// with Missed, Save, and Results. Nil is the ordinary, unwarded case.
 	Warded  *WardedDetail
 	Results []ActivationResult
+	// Untold is set when the caster cannot perceive this target (resolution's
+	// Unperceived, sampled for the caster when it cast). Its deed lands exactly
+	// as any target's does: the aggression law turns its faction, its own mind
+	// holds the attack when it saw it, and its sheet change is recorded. What
+	// watchers are told leaves it out: the cast beat neither names nor counts
+	// it, no watcher's mind holds a deed naming it, and its save and results
+	// are told to it alone, after every told beat of the cast, so what
+	// everyone else is told reads exactly as a cast without it
+	// (rpg-project#1949, Kirk's ruling 22a; the first slice of
+	// rpg-toolkit#940). An untold target carries only a save and results: a
+	// miss, a ward or an attack roll is the caster's own roll against it, and
+	// is refused with Untold.
+	Untold bool
 }
 
 // RecordCastInput is one cast transaction: one caster, one spell, and an
@@ -379,9 +392,21 @@ type concentrationEndedPayload struct {
 // (see EndTurn's ErrTurnPaused).
 //
 // AUDIENCE IS EVERYONE for every shape, the pre-v1 full-data rule every
-// other beat here keeps, including the save's numbers. When per-recipient
-// beats arrive (rpg-toolkit#940) that becomes a beatClass rather than a
-// special case.
+// other beat here keeps, including the save's numbers, BUT AN UNTOLD
+// TARGET ([CastTargetResult.Untold], ruling 22a): the cast beat names and
+// counts the told targets only, and an untold target's save and results are
+// told to it alone, appended after every told beat so what the rest are told
+// keeps the seqs and order of a cast without it. Its deed still lands
+// ([Encounter.landAttack]), with the testimony on the target alone.
+//
+// This is "untold for everyone", the first slice of rpg-toolkit#940. When
+// per-watcher telling arrives it becomes "untold for those who do not
+// perceive it": the flag stays the caller's word for "the caster did not
+// perceive this target", and [Encounter.audienceFor] widens the train's
+// audience from the target alone to the target and those who perceive it,
+// and narrows the cast beat per watcher. Nothing here is thrown away: the
+// split of told from untold, the train's place at the end and the deed's
+// landing are what that change reads.
 //
 // noticeDown runs exactly once after all transaction beats, never between
 // them, so a damaged member who drops is noticed once for the whole cast.
@@ -434,9 +459,13 @@ func (e *Encounter) RecordCast(in *RecordCastInput) (*RecordCastOutput, error) {
 	at := uint64(e.clock.ToData().HighWater)
 	seqs := make([]uint64, 0, len(prepared))
 	for i, beat := range prepared {
+		audience := e.audienceFor(subjectBeat, beat.subjects...)
+		if beat.fixedAudience {
+			audience = beat.told
+		}
 		appended, appendErr := e.appendBeat(&record.AppendInput{
 			At:       at,
-			Audience: e.audienceFor(subjectBeat, beat.subjects...),
+			Audience: audience,
 			Tags:     map[string]string{"tag": "outcome"},
 			Payload:  beat.payload,
 		})
@@ -466,7 +495,7 @@ func (e *Encounter) RecordCast(in *RecordCastInput) (*RecordCastOutput, error) {
 		if !hostileIntent(target) {
 			continue
 		}
-		if err := e.landAttack(in.Actor, []MemberID{target.Target}, false); err != nil {
+		if err := e.landAttack(in.Actor, []MemberID{target.Target}, false, target.Untold); err != nil {
 			return nil, fmt.Errorf("record cast: %w", err)
 		}
 	}
@@ -590,7 +619,9 @@ func (e *Encounter) prepareCast(in *RecordCastInput) ([]preparedActivationBeat, 
 	if _, ok := e.members[in.Actor]; !ok {
 		return nil, fmt.Errorf("record cast: actor %q: %w", in.Actor, ErrNotMember)
 	}
-	targets := make([]MemberID, len(in.Targets))
+	// targets is the TOLD targets, in caller order: the cast beat every
+	// watcher is told names and counts only these ([CastTargetResult.Untold]).
+	targets := make([]MemberID, 0, len(in.Targets))
 	seenTargets := make(map[MemberID]struct{}, len(in.Targets))
 	for i, target := range in.Targets {
 		if target.Target == "" {
@@ -627,8 +658,14 @@ func (e *Encounter) prepareCast(in *RecordCastInput) ([]preparedActivationBeat, 
 		if target.Warded != nil && (target.Save != nil || len(target.Results) != 0 || target.Attack != nil) {
 			return nil, fmt.Errorf("record cast: target %d %q warded but carries a save or results: %w", i, target.Target, ErrInvalidData)
 		}
+		if target.Untold && (target.Missed || target.Warded != nil || target.Attack != nil) {
+			return nil, fmt.Errorf("record cast: target %d %q: an untold target carries only a save and results: "+
+				"a miss, a ward or an attack roll is the caster's own roll against it: %w", i, target.Target, ErrInvalidData)
+		}
 		seenTargets[target.Target] = struct{}{}
-		targets[i] = target.Target
+		if !target.Untold {
+			targets = append(targets, target.Target)
+		}
 	}
 	if in.Spell.Ref == "" {
 		return nil, fmt.Errorf("record cast: spell ref: %w", ErrInvalidData)
@@ -664,85 +701,25 @@ func (e *Encounter) prepareCast(in *RecordCastInput) ([]preparedActivationBeat, 
 		payload:  castBytes,
 		subjects: castSubjects,
 	})
+	// AN UNTOLD TARGET'S TRAIN IS TOLD TO IT ALONE, AND LAST: after every
+	// beat the watchers are told, concentration's included, so the told beats
+	// keep the seqs and the order a cast without it would give them, and no
+	// gap opens inside what a watcher reads. The record keeps the train.
+	var untold []preparedActivationBeat
 
 	for targetIndex, target := range in.Targets {
-		if target.Missed {
-			missBytes, marshalErr := json.Marshal(castMissedPayload{
-				Beat: BeatCastMissed, Actor: in.Actor, Target: target.Target, Spell: spell,
-			})
-			if marshalErr != nil {
-				return nil, fmt.Errorf("record cast: target %d miss payload: %w", targetIndex, marshalErr)
-			}
-			prepared = append(prepared, preparedActivationBeat{
-				payload: missBytes, subjects: []MemberID{in.Actor, target.Target},
-			})
+		train, trainErr := e.prepareCastTrain(in.Actor, spell, targetIndex, target)
+		if trainErr != nil {
+			return nil, trainErr
+		}
+		if !target.Untold {
+			prepared = append(prepared, train...)
 			continue
 		}
-		if target.Warded != nil {
-			wardedBytes, wardedSubjects, wardedErr := e.prepareWardedBeat(
-				fmt.Sprintf("record cast: target %d", targetIndex), in.Actor, target.Target, target.Warded, spell,
-			)
-			if wardedErr != nil {
-				return nil, wardedErr
-			}
-			prepared = append(prepared, preparedActivationBeat{
-				payload: wardedBytes, subjects: wardedSubjects,
-			})
-			continue
+		for i := range train {
+			train[i].told, train[i].fixedAudience = []MemberID{target.Target}, true
 		}
-
-		if target.Attack != nil {
-			attack := target.Attack
-			if target.Save != nil || (attack.Kind != OutcomeStruck && attack.Kind != OutcomeMissed) ||
-				attack.Actor != in.Actor || len(attack.Targets) != 1 || attack.Targets[0] != target.Target ||
-				attack.Attack == nil || attack.Attack.Ref != in.Spell.Ref || attack.Attack.Name != in.Spell.Name ||
-				attack.Reaction != nil || len(attack.ConcentrationChecks) != 0 || len(attack.ConcentrationBreaks) != 0 ||
-				(attack.Kind == OutcomeMissed && len(target.Results) != 0) {
-				return nil, fmt.Errorf("record cast: target %d attack contradicts cast: %w", targetIndex, ErrInvalidData)
-			}
-			attackBeats, attackErr := e.prepareRecord(attack)
-			if attackErr != nil {
-				return nil, attackErr
-			}
-			prepared = append(prepared, attackBeats...)
-		}
-		if target.Save != nil {
-			savedBytes, savedSubjects, saveErr := e.prepareSaveBeat(
-				fmt.Sprintf("record cast: target %d", targetIndex), in.Actor, target.Save, spell,
-			)
-			if saveErr != nil {
-				return nil, saveErr
-			}
-			if target.Save.Saver != target.Target {
-				return nil, fmt.Errorf(
-					"record cast: target %d %q has save for %q: %w",
-					targetIndex, target.Target, target.Save.Saver, ErrInvalidData,
-				)
-			}
-			prepared = append(prepared, preparedActivationBeat{
-				payload: savedBytes, subjects: savedSubjects,
-			})
-		}
-
-		for resultIndex, result := range target.Results {
-			resultPayload, validationErr := e.prepareActivationResult(
-				fmt.Sprintf("record cast: target %d", targetIndex), resultIndex, result,
-			)
-			if validationErr != nil {
-				return nil, validationErr
-			}
-			resultBytes, marshalErr := json.Marshal(activationResultPayload{
-				Beat: BeatActivationResult, Actor: in.Actor, Result: resultPayload,
-			})
-			if marshalErr != nil {
-				return nil, fmt.Errorf(
-					"record cast: target %d result %d payload: %w", targetIndex, resultIndex, marshalErr,
-				)
-			}
-			prepared = append(prepared, preparedActivationBeat{
-				payload: resultBytes, subjects: []MemberID{in.Actor, activationResultTarget(result)},
-			})
-		}
+		untold = append(untold, train...)
 	}
 
 	checkBeats, checkErr := e.prepareConcentrationChecks("record cast", in.Actor, in.ConcentrationChecks)
@@ -757,6 +734,92 @@ func (e *Encounter) prepareCast(in *RecordCastInput) ([]preparedActivationBeat, 
 	}
 	prepared = append(prepared, breakBeats...)
 
+	return append(prepared, untold...), nil
+}
+
+// prepareCastTrain validates and marshals one target's beats: its miss, its
+// ward, or its attack, save and results, in that order.
+func (e *Encounter) prepareCastTrain(
+	actor MemberID, spell spellIdentityPayload, targetIndex int, target CastTargetResult,
+) ([]preparedActivationBeat, error) {
+	var prepared []preparedActivationBeat
+	if target.Missed {
+		missBytes, marshalErr := json.Marshal(castMissedPayload{
+			Beat: BeatCastMissed, Actor: actor, Target: target.Target, Spell: spell,
+		})
+		if marshalErr != nil {
+			return nil, fmt.Errorf("record cast: target %d miss payload: %w", targetIndex, marshalErr)
+		}
+		prepared = append(prepared, preparedActivationBeat{
+			payload: missBytes, subjects: []MemberID{actor, target.Target},
+		})
+		return prepared, nil
+	}
+	if target.Warded != nil {
+		wardedBytes, wardedSubjects, wardedErr := e.prepareWardedBeat(
+			fmt.Sprintf("record cast: target %d", targetIndex), actor, target.Target, target.Warded, spell,
+		)
+		if wardedErr != nil {
+			return nil, wardedErr
+		}
+		prepared = append(prepared, preparedActivationBeat{
+			payload: wardedBytes, subjects: wardedSubjects,
+		})
+		return prepared, nil
+	}
+
+	if target.Attack != nil {
+		attack := target.Attack
+		if target.Save != nil || (attack.Kind != OutcomeStruck && attack.Kind != OutcomeMissed) ||
+			attack.Actor != actor || len(attack.Targets) != 1 || attack.Targets[0] != target.Target ||
+			attack.Attack == nil || attack.Attack.Ref != spell.Ref || attack.Attack.Name != spell.Name ||
+			attack.Reaction != nil || len(attack.ConcentrationChecks) != 0 || len(attack.ConcentrationBreaks) != 0 ||
+			(attack.Kind == OutcomeMissed && len(target.Results) != 0) {
+			return nil, fmt.Errorf("record cast: target %d attack contradicts cast: %w", targetIndex, ErrInvalidData)
+		}
+		attackBeats, attackErr := e.prepareRecord(attack)
+		if attackErr != nil {
+			return nil, attackErr
+		}
+		prepared = append(prepared, attackBeats...)
+	}
+	if target.Save != nil {
+		savedBytes, savedSubjects, saveErr := e.prepareSaveBeat(
+			fmt.Sprintf("record cast: target %d", targetIndex), actor, target.Save, spell,
+		)
+		if saveErr != nil {
+			return nil, saveErr
+		}
+		if target.Save.Saver != target.Target {
+			return nil, fmt.Errorf(
+				"record cast: target %d %q has save for %q: %w",
+				targetIndex, target.Target, target.Save.Saver, ErrInvalidData,
+			)
+		}
+		prepared = append(prepared, preparedActivationBeat{
+			payload: savedBytes, subjects: savedSubjects,
+		})
+	}
+
+	for resultIndex, result := range target.Results {
+		resultPayload, validationErr := e.prepareActivationResult(
+			fmt.Sprintf("record cast: target %d", targetIndex), resultIndex, result,
+		)
+		if validationErr != nil {
+			return nil, validationErr
+		}
+		resultBytes, marshalErr := json.Marshal(activationResultPayload{
+			Beat: BeatActivationResult, Actor: actor, Result: resultPayload,
+		})
+		if marshalErr != nil {
+			return nil, fmt.Errorf(
+				"record cast: target %d result %d payload: %w", targetIndex, resultIndex, marshalErr,
+			)
+		}
+		prepared = append(prepared, preparedActivationBeat{
+			payload: resultBytes, subjects: []MemberID{actor, activationResultTarget(result)},
+		})
+	}
 	return prepared, nil
 }
 
