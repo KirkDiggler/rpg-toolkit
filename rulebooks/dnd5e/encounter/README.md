@@ -168,18 +168,23 @@ sight and held testimony the receipt represents; it does not assign a player
 Story audience. Do not serve a raw Record, or follow the `source_seq`
 reference to disclose the attributed action, to a player.
 
-`opening` is the cut after the opening pass's own sight and learning, before
-world payment. `wake` is the corresponding cut of the paid wake's final pass
-within the same command. No extra look runs, and nested concealment and
-reaction refreshes keep their existing paths. A wake resumed by a later
-command does not carry this provenance.
+`opening` starts with the opening pass's sight and learning, before world
+payment. `wake` starts with the paid wake's final pass within the same
+command. If that refresh tells a seat about **this door** standing open for
+the first time, its existing reveal look contributes another receipt in
+that phase, after the reveal beat. Keep both cuts in Record sequence order:
+the earlier receipt never includes the later, newly authorized knowledge.
+No extra look runs; unrelated discoveries and reaction refreshes do not
+inherit this provenance. A wake resumed by a later command does not carry it.
 
 `visible` is the axial seen-now set from that pass's sweep, including known
-cells that return to view. If the floor sweep skips, this field is absent,
-not an empty view. Fixed layout still arrives through `cells_revealed` and
-concealment reveals. An optional `door` gives only the target door's ID,
-held state, current channels (empty for memory), and observation time, which
-can be zero. A withheld or unheld door contributes no testimony. No key,
+cells that return to view. An absent `visible` means the floor sweep skipped:
+while folding the ordered receipts, keep the prior visible set, not an empty
+view. Fixed layout still arrives through `cells_revealed` and concealment
+reveals. An optional `door` gives only the target door's ID, held state,
+current channels (empty for memory), and observation time, which can be zero.
+An absent door means no permitted testimony at that cut; it does not prove
+invisibility or preclude a later authorized observation. No key,
 actor, or lock approaches ride these entries; the attributed action keeps
 its existing audience.
 

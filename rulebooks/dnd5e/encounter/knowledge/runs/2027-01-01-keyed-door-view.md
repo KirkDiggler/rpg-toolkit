@@ -4,12 +4,13 @@ Slice [rpg-toolkit#3298](https://github.com/KirkDiggler/rpg-toolkit/issues/3298)
 
 ## Shipped
 
-- Encounter retains each opening observer's seen-now set and held target-door state, with a separate synchronous paid-wake cut, as developer-Record receipts — [rpg-toolkit#3299](https://github.com/KirkDiggler/rpg-toolkit/pull/3299).
+- Encounter retains each opening observer's seen-now set and held target-door state, including an ordered receipt from that door's existing reveal look and a separate synchronous paid-wake cut — [rpg-toolkit#3299](https://github.com/KirkDiggler/rpg-toolkit/pull/3299).
 - Tests compare both cuts to encounter reads, change the scene before save/reload, verify seat and door masking, exercise skipped floor sweeps, and pin the ordinary Record window — [rpg-toolkit#3299](https://github.com/KirkDiggler/rpg-toolkit/pull/3299).
 
 ## Decided
 
-- Reuse the gameplay sweep and held testimony; retain neither fixed atlas data nor the actor/key/approaches, and leave the existing alpha2 action and player Story routing alone — [slice scope](https://github.com/KirkDiggler/rpg-toolkit/issues/3298).
+- Retain the actual gameplay sweep and held testimony because a fresh read of the door would substitute current truth for what the seat held, and `cells_revealed` describes learned layout, not previously known cells returning to sight. Keep the attributed alpha2 action and player Story routing separate so a member who sees the door does not learn an unseen actor, key, or approaches — [slice scope](https://github.com/KirkDiggler/rpg-toolkit/issues/3298).
+- Keep the first, still-masked cut and append a separate receipt after the existing same-door reveal, rather than overwriting the first cut with what the seat learns next. The order preserves the actual authorization boundary and the next look's own testimony without charging another sweep or correlating unrelated reveals — [review closure scope](https://github.com/KirkDiggler/rpg-toolkit/issues/3298#issuecomment-8269262632).
 
 ## Found
 
@@ -21,3 +22,4 @@ Slice [rpg-toolkit#3298](https://github.com/KirkDiggler/rpg-toolkit/issues/3298)
 ## Mistaken
 
 - The initial zero-time fixture tried to seed a party member's prop from site content; encounter correctly refused it. A real `Hold` does not spend a world round and is the fixture's key acquisition — [rpg-toolkit#3299](https://github.com/KirkDiggler/rpg-toolkit/pull/3299).
+- The first review head saved only the pre-concealment opening cut; the privacy fixture used a witness that found nobody. The regression now supplies a perceiver and an unrelated reveal, checks real boundaries and final receipt order after reload, and fails when the target re-look is not retained — [Important review finding](https://github.com/KirkDiggler/rpg-toolkit/pull/3299#discussion_r5113806799).

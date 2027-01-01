@@ -217,9 +217,12 @@
 // held target-door testimony in the developer [Encounter.ReadRecord] as
 // `unlock_observation`. The opening look precedes world payment. The look
 // at the end of the paid wake, if it has eligible observers, is its own cut.
-// A skipped floor sweep contributes no visible set. The receipt carries no
-// atlas or attributed action and never enters any [Encounter.Story]. It is
-// subject to the same save-time retention as every other Record entry.
+// When the same door standing open makes a seat learn its concealment, the
+// reveal's existing look contributes a later receipt to the same phase,
+// after the reveal beat. It cannot add testimony to the earlier cut.
+// A skipped floor sweep contributes no visible set and does not clear an
+// earlier one. The receipt carries no atlas or attributed action and never
+// enters any [Encounter.Story]. Normal save-time Record retention applies.
 //
 // READS ADVANCE A SHARED FOLD. The known-cells fold is carried forward over
 // the append-only journal, so [Encounter.AtlasFor], [Encounter.VisibleCellsFor]

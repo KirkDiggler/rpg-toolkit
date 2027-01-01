@@ -47,6 +47,9 @@ are not player Story entries or a second atlas. The existing attributed
 unlock still supplies the alpha2 action, and `cells_revealed` still supplies
 new layout. The receipt writer neither asks for another sweep nor promotes a
 layout reveal to a sighting or a private observation to party knowledge.
+When the same door reveals its concealment to a seat, that reveal's existing
+look contributes a later receipt in the same phase. It does not revise the
+earlier cut or attribute unrelated reveal looks to the unlock.
 
 <details>
 <summary>Proof</summary>
@@ -55,6 +58,7 @@ layout reveal to a sighting or a private observation to party knowledge.
 |---|---|
 | Previously known cells can come back into view; the retained opening and wake cuts survive reload after the gate closes. | `TestKeyedUnlockRetainsObserverView` |
 | An unrevealed door remains withheld, and seeing the door without its actor does not widen the attributed action's audience. Receipts enter neither input to shared Story. | `TestKeyedUnlockObservationPrivacy` |
+| The masked, revealed and wake cuts fold in order after reload; the reveal uses its existing look, an unrelated reveal is not attributed to the unlock, and a skipped wake sweep leaves the earlier visible set intact. | `TestKeyedUnlockRetainsSecretDoorRevealInOrder` |
 | Quiet and unchanged wake passes do not cause extra seat sweeps; refusal and roll-window verdicts record no receipt. | `TestKeyedUnlockUsesExistingSweep` |
 | The existing save-time Record window applies. | `TestKeyedUnlockReceiptsFollowRecordRetention` |
 

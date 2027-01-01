@@ -16,13 +16,20 @@ import (
 // kind. It has no alpha2 act family. See [Encounter.ReadRecord].
 const unlockObservationTag = "unlock_observation"
 
-// unlockLook is explicit provenance for one existing look. It is passed only
-// to the unlock's opening look and the final look of the wake it directly
-// pays for, never to nested refreshes, or persisted as pending work.
+// unlockLook is explicit provenance for an existing look: the opening, the
+// final look of its paid wake, or a seat's re-look on perceiving this same
+// door open. It is never ambient or persisted across commands.
 type unlockLook struct {
 	door      DoorID
 	sourceSeq uint64
 	phase     string
+
+	// A re-look belongs only to the seat newly told about this door, even if
+	// rebuild visits another observer. Snapshot inside the pass, but append
+	// after the reveal has been told rather than backdating its testimony.
+	revealSeat MemberID
+	revealBody json.RawMessage
+	revealAt   uint64
 }
 
 type unlockObservation struct {
@@ -72,6 +79,10 @@ func (e *Encounter) retainUnlockObservation(look *unlockLook, observer MemberID,
 	body, err := json.Marshal(row)
 	if err != nil {
 		return fmt.Errorf("unlock observation: %w", err)
+	}
+	if look.revealSeat != "" {
+		look.revealBody, look.revealAt = body, at
+		return nil
 	}
 	return e.appendRecordOnly(unlockObservationTag, body, at)
 }

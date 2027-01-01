@@ -347,3 +347,164 @@ func TestKeyedUnlockUsesExistingSweep(t *testing.T) {
 		}
 	})
 }
+
+// unlockWitness supplies the host's perceiver verdict; encounter still runs
+// every disclosure, learning sweep and testimony update itself.
+type unlockWitness func(*PerceiversInput) []MemberID
+
+func (f unlockWitness) Perceivers(in *PerceiversInput) ([]MemberID, error) { return f(in), nil }
+
+func TestKeyedUnlockRetainsSecretDoorRevealInOrder(t *testing.T) {
+	const targetSecret, otherSecret, otherDoor = "hidden-gate", "other-hidden-door", "aside"
+	in := unlockViewHall(t, SharingOwn)
+	in.Members = append(in.Members, MemberInput{ID: "carol", Kind: KindPlayer, Position: spatial.Position{X: 2, Y: 3}})
+	in.Field.Doors = append(in.Field.Doors, DoorInput{ID: otherDoor, State: DoorIsOpen(), Edges: []DoorEdge{{
+		From: HexCellAt(HexesArePointyTop(), 2, 3), To: HexCellAt(HexesArePointyTop(), 3, 3),
+	}}})
+	in.Field.Concealments = []ConcealmentInput{
+		{ID: targetSecret, Doors: []DoorID{lkGateA}, Cells: []spatial.Position{{X: 4, Y: 2}},
+			Checks: []CheckApproach{{Ability: "wis", DC: 10}}},
+		{ID: otherSecret, Doors: []DoorID{otherDoor}, Checks: []CheckApproach{{Ability: "wis", DC: 10}}},
+	}
+	in.CheckResolver = searchFindsNothing{}
+	var scene *Encounter
+	var masked, opening []spatial.Position
+	var openingDoor DoorSighting
+	in.Witness = unlockWitness(func(ask *PerceiversInput) []MemberID {
+		if scene == nil {
+			return nil
+		}
+		if ask.Door == lkGateA {
+			if masked == nil {
+				require.True(t, scene.hiddenDoorTo("bob", lkGateA))
+				masked = unlockCells(t, scene, "bob")
+			}
+			return []MemberID{"bob"}
+		}
+		return []MemberID{"carol"}
+	})
+	in.Announcer = unlockRoundObserver(func(e *Encounter, boundaries []Boundary) {
+		for _, b := range boundaries {
+			if b.Kind == WorldRoundPassed && b.WorldRound == 1 {
+				opening, openingDoor = unlockCells(t, e, "bob"), unlockSighting(t, e, "bob")
+				// Exercise a paid wake that looks at the same scene but whose
+				// floor sweep skips. It must not erase the corrected opening view.
+				e.everyoneLooks = true
+			}
+		}
+	})
+	e, err := NewEncounter(in)
+	require.NoError(t, err)
+	keyHold(t, e, "alice", hkServant)
+	require.NoError(t, e.revealConcealmentTo("alice", e.field.concealmentOf(targetSecret), "found it", 0))
+	var looks [][]MemberID
+	e.rebuildProbe = func(ids []MemberID) { looks = append(looks, slices.Clone(ids)) }
+	before := maps.Clone(e.sightSweepsRun)
+	scene = e
+
+	out, err := keyUnlock(e, keyWay, true)
+	require.NoError(t, err)
+	require.NotEqual(t, masked, opening, "the nested reveal actually changes Bob's field of view")
+	require.Equal(t, opening, unlockCells(t, e, "bob"), "the wake has the same visibility")
+	require.False(t, e.hiddenDoorTo("bob", lkGateA))
+	require.True(t, e.hiddenDoorTo("carol", lkGateA))
+	require.False(t, e.hiddenDoorTo("carol", otherDoor), "the unrelated door ran its real nested look")
+	require.Len(t, looks, 4, "opening, two existing reveal looks, paid wake")
+	require.ElementsMatch(t, e.rosterIDs(), looks[0])
+	require.Equal(t, []MemberID{"bob"}, looks[1])
+	require.Equal(t, []MemberID{"carol"}, looks[2])
+	require.ElementsMatch(t, e.rosterIDs(), looks[3])
+	require.Equal(t, before["bob"]+2, e.sightSweepsRun["bob"], "only opening and target reveal sweep")
+
+	_, err = e.CloseDoor(&CloseDoorInput{Door: lkGateA, Actor: "alice"})
+	require.NoError(t, err)
+	_, err = e.Relocate(&RelocateInput{
+		Moves: []Relocation{{Member: "bob", To: e.field.cellAt(spatial.Position{X: 5, Y: 2})}},
+		Cause: RelocationCause{Ref: core.Ref{Module: "dnd5e", Type: "consequences", ID: "test-relocation"}},
+	})
+	require.NoError(t, err)
+	blob, err := json.Marshal(e.ToData())
+	require.NoError(t, err)
+	var saved EncounterData
+	require.NoError(t, json.Unmarshal(blob, &saved))
+	loaded, err := LoadEncounter(&LoadEncounterInput{Data: saved, Capabilities: in.Capabilities})
+	require.NoError(t, err)
+	require.Equal(t, DoorClosed, unlockSighting(t, loaded, "bob").Door.State.Kind())
+	require.NotEqual(t, opening, unlockCells(t, loaded, "bob"))
+
+	read, err := loaded.ReadRecord(&ReadRecordInput{})
+	require.NoError(t, err)
+	var bob []retainedUnlockView
+	var bobSeq []uint64
+	var bobReveal uint64
+	carol := 0
+	for _, entry := range read.Entries {
+		if entry.Seq <= out.Seq {
+			continue
+		}
+		if entry.Tags["tag"] == "reveal" && slices.Equal(entry.Audience, []MemberID{"bob"}) {
+			var reveal struct {
+				Beat        string `json:"beat"`
+				Concealment string `json:"concealment"`
+			}
+			require.NoError(t, json.Unmarshal(entry.Payload, &reveal))
+			if reveal.Beat == BeatConcealmentRevealed && reveal.Concealment == targetSecret {
+				require.Zero(t, bobReveal, "target concealment is told once")
+				bobReveal = entry.Seq
+			}
+		}
+		if entry.Tags["tag"] != "unlock_observation" {
+			continue
+		}
+		var view retainedUnlockView
+		require.NoError(t, json.Unmarshal(entry.Payload, &view))
+		require.Empty(t, entry.Audience)
+		require.Equal(t, out.Seq, view.SourceSeq)
+		switch view.Recipient {
+		case "bob":
+			bob, bobSeq = append(bob, view), append(bobSeq, entry.Seq)
+		case "carol":
+			carol++
+			require.Nil(t, view.Door, "an unrelated reveal must not inherit the unlock source")
+			require.NotContains(t, view.Visible, e.field.cellAt(spatial.Position{X: 4, Y: 2}))
+			require.Equal(t, "opening", view.Phase)
+		}
+	}
+	require.Len(t, bob, 3, "retain the masked opening, the authorized reveal, and the unchanged wake look")
+	require.Equal(t, 1, carol, "an unrelated reveal must not inherit the unlock source")
+	require.Equal(t, "opening", bob[0].Phase)
+	require.Equal(t, masked, bob[0].Visible)
+	require.Nil(t, bob[0].Door, "the earlier receipt must not contain later testimony")
+	require.Less(t, bobSeq[0], bobReveal)
+	require.Less(t, bobReveal, bobSeq[1])
+	require.Equal(t, "opening", bob[1].Phase)
+	require.Equal(t, opening, bob[1].Visible)
+	require.Equal(t, "wake", bob[2].Phase)
+	require.Nil(t, bob[2].Visible, "the wake did not repeat the sweep")
+	var folded []spatial.Position
+	for i, row := range bob {
+		if row.Visible != nil {
+			folded = row.Visible
+		}
+		if i == 0 {
+			require.Equal(t, masked, folded)
+			continue
+		}
+		require.Equal(t, opening, folded)
+		require.NotNil(t, row.Door)
+		require.Equal(t, openingDoor.Door.ID, row.Door.ID)
+		require.Equal(t, openingDoor.Door.State.Kind(), row.Door.State)
+		require.Equal(t, openingDoor.CurrentVia, row.Door.CurrentVia)
+		require.NotNil(t, row.Door.At)
+		require.Equal(t, openingDoor.At, *row.Door.At)
+	}
+	require.Zero(t, openingDoor.At)
+
+	story, err := loaded.Story(&StoryInput{Audience: "bob", AfterSeq: out.Seq})
+	require.NoError(t, err)
+	require.True(t, slices.ContainsFunc(story, func(row record.Entry) bool { return row.Seq == bobReveal }))
+	for _, row := range story {
+		require.NotEqual(t, out.Seq, row.Seq, "the existing reveal does not widen the original action's audience")
+		require.NotEqual(t, "unlock_observation", row.Tags["tag"])
+	}
+}

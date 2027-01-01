@@ -2433,7 +2433,7 @@ func (e *Encounter) refreshSightRecording(
 	// Its reveal beats land after the verb's own beat (the law above) and
 	// before any fight the refresh starts; a CLOSED encounter mints no new
 	// knowledge, which the early return above already said.
-	if err := e.sweepConcealment(); err != nil {
+	if err := e.sweepConcealmentRecording(look); err != nil {
 		return nil, nil, err
 	}
 
@@ -2778,7 +2778,7 @@ func (e *Encounter) rebuildPerceptsRecording(observers []MemberID, look *unlockL
 	var visibleBySeat map[MemberID][]spatial.Position
 	for _, member := range observerMembers {
 		var visible *[]spatial.Position
-		if look != nil && e.revealsTo(member) {
+		if look != nil && (look.revealSeat == "" || look.revealSeat == member) && e.revealsTo(member) {
 			if visibleBySeat == nil {
 				visibleBySeat = make(map[MemberID][]spatial.Position)
 			}
@@ -2810,8 +2810,8 @@ func (e *Encounter) rebuildPerceptsRecording(observers []MemberID, look *unlockL
 	e.lastLook = clockReading
 
 	// At this cut, all personal holdings and floor sweeps of this pass
-	// have landed. Concealment consequences and nested looks still belong
-	// to their existing paths; they cannot overwrite this receipt.
+	// have landed. A subsequent authorized reveal may make its own receipt,
+	// but cannot overwrite this pass's earlier testimony.
 	if len(visibleBySeat) > 0 {
 		for _, member := range observerMembers {
 			if visible, captured := visibleBySeat[member]; captured {
