@@ -31,7 +31,7 @@ Story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949)
     - Unaffected is now a bool. The reason moves to `UnaffectedWhy`, which is documented as the truth's reason and never what the caster is told.
     - `Targets` holds the truth only because the record needs it. Its safe reading is through the audience point, or through `CasterTold`.
 - **m2. Words.**
-  - A refusal names a recipient only when the caster perceives it. Otherwise it says "a creature it catches", which neither names nor counts it.
+  - A requirement the world cannot answer refuses her cast only for a recipient she perceives, and that refusal names it. A recipient she does not perceive is left unaffected in the truth, with its reason, and she is told nothing of it. A refusal would itself tell her something unseen is there.
   - What she observes of an unaffected creature is "unaffected". The senses stay on the truth.
 - **m3.** Two reads are pinned: her sight of the target, not its sight of her, and `known` read as failing closed.
 - **m4.** A rolled zero under a ceiling heals nothing. This is pinned.
@@ -54,7 +54,10 @@ Story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949)
 - **The encounter (rpg-toolkit#940).**
   - `RecordCast` writes one cast beat naming every target to `audienceFor(subjectBeat, …)`, which is everyone. So an ally who cannot see the hidden undead learns of it, and session has no verb that gives the caster a different beat.
   - The encounter's `CastTargetResult` has to carry each target's `Unperceived`, so the one audience point can decide for every watcher.
-  - Until it does, session builds `RecordCast` from `CasterTold()`. That fails closed: an unperceived target is narrated to nobody, though its sheet is still saved.
+  - **HARD CONDITION.** Session must not take this resolution's affects read into a cast record until the encounter can land a target's deed while leaving that target out of what a watcher is told. The record cannot simply drop the target: `RecordCast` lands the aggression law (rpg-project#493 R5) and the `attacked` deed for each target in `in.Targets` (encounter cast.go:463–470). A hidden turned undead left out of the record is still turned and still flees, but its neutral faction never turns on the caster and its mind never holds the attack. The shape this needs is a per-target "untold" on `CastTargetResult`, the first slice of rpg-toolkit#940. Which shape to use is Kirk's pick (call 22). Until then nothing that ships declares `Affects`, so none of this is reachable.
+- **Follow-ups for rpg-toolkit#940:**
+  - A value that a player-facing path holds should carry only the targets she is told of. The truth should be a separate input to the record.
+  - `Unperceived` is sampled only for casts that declare `Affects`. So an invisible creature caught by any other area cast is still named to the caster. That was already true before this PR.
 - **Session:**
   - The `LiveWorld` fakes gain `HearsVoiceOf` and `VoiceHearers`. `*encounter.Encounter` already has both.
   - The caster's preview and record read `CasterTold()`, never raw `Targets`.
@@ -84,6 +87,7 @@ Story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949)
   - 2 on m1/m2.
   - Both halves of the turned arm.
 - Repair mutants, all killed (18): known ignored, direction reversed, type always read, a refusal naming the hidden, the told copy carrying the reason or the hidden, the preflight preparing the unaffected, zero under a ceiling, price never asking react, the flag not carried, and the earlier affects set re-run.
+- Closure mutants, all killed (6): a hidden recipient's unknown type or hearing refusing the cast, a recipient she sees going silent, a hidden unknown taken as affected.
 - Gates: `go test -race ./...`, `golangci-lint`, `go fmt`, `go mod tidy` with a clean tree.
 
 — platform agent, on behalf of KirkDiggler

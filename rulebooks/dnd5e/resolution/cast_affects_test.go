@@ -230,46 +230,60 @@ func (s *CastActionTestSuite) TestAnUndeadThatNeitherSeesNorHearsIsNotAffected()
 }
 
 // TestARequirementTheWorldCannotAnswerRefuses: the hearing read cannot be
-// answered for an undead that does not see the bard, so the cast is
-// refused in words before anything is paid; a creature type the sheet
-// does not say refuses too. A refusal names the creature only when the
-// bard perceives it: one she cannot see is "a creature it catches".
-// Catches: an unknown read as a pass, or as "not affected"; a refusal that
-// names (and so reveals) a creature she does not perceive.
+// answered for an undead the bard sees (it does not see her), so her cast
+// is refused in words, naming it, before anything is paid; a creature type
+// the sheet does not say refuses too. Catches: an unknown read as a pass,
+// or as "not affected", for a creature she perceives.
 func (s *CastActionTestSuite) TestARequirementTheWorldCannotAnswerRefuses() {
 	seen := map[[2]string]bool{{bardID, wolfID}: true}
+	out, err := s.turn(&perceivingWorld{sees: seen, hearsUnknown: true}, s.undeadWolf(), wolfID)
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.ErrorContains(err, "Turning asks whether Wolf perceives its caster: the world cannot say by hearing")
+	s.Nil(out)
+
+	out, err = s.turn(&perceivingWorld{sees: seen, hears: map[string]bool{wolfID: true}}, s.namelessWolf(), wolfID)
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.ErrorContains(err, "Turning affects only undead, and the creature type of Wolf is not known")
+	s.Nil(out)
+}
+
+// TestAnUnanswerableCreatureSheCannotSeeIsLeftUnaffectedSilently is
+// rpg-toolkit#3311 closure m1: the same two unanswerable reads for an
+// undead the bard does not perceive do not refuse her cast (a refusal
+// would itself tell her something unseen is there): the creature is
+// unaffected in the truth, with its reason, and her copy says nothing of
+// it. Catches: a refusal over a creature she cannot perceive, or the
+// creature turned on a read nobody could answer.
+func (s *CastActionTestSuite) TestAnUnanswerableCreatureSheCannotSeeIsLeftUnaffectedSilently() {
 	for name, tc := range map[string]struct {
-		sees     map[[2]string]bool
-		named    bool
-		contains string
+		world *perceivingWorld
+		wolf  *monster.Data
+		why   string
 	}{
-		"hidden":  {nil, false, "a creature it catches"},
-		"in view": {seen, true, "Wolf"},
+		"hearing unknown": {&perceivingWorld{hearsUnknown: true}, s.undeadWolf(), "whether it perceives the caster is not known"},
+		"type unknown":    {&perceivingWorld{hears: map[string]bool{wolfID: true}}, s.namelessWolf(), "its creature type is not known"},
 	} {
 		s.Run(name, func() {
-			out, err := s.turn(&perceivingWorld{sees: tc.sees, hearsUnknown: true}, s.undeadWolf(), wolfID)
-			s.Require().ErrorIs(err, ErrBadAction)
-			s.ErrorContains(err, "cannot say by hearing")
-			s.ErrorContains(err, tc.contains)
-			if !tc.named {
-				s.NotContains(err.Error(), "Wolf", "the refusal does not name what she cannot perceive")
-			}
-			s.Nil(out)
-
-			nameless := s.undeadWolf()
-			nameless.CreatureType = ""
-			nameless.Ref = &core.Ref{Module: "test", Type: "monsters", ID: "thing"}
-			out, err = s.turn(&perceivingWorld{sees: tc.sees, hears: map[string]bool{wolfID: true}}, nameless, wolfID)
-			s.Require().ErrorIs(err, ErrBadAction)
-			s.ErrorContains(err, "creature type is not known")
-			s.ErrorContains(err, "affects only undead", "the types it asks are named, never an empty list")
-			s.ErrorContains(err, tc.contains)
-			if !tc.named {
-				s.NotContains(err.Error(), "Wolf")
-			}
-			s.Nil(out)
+			out, err := s.turn(tc.world, tc.wolf, wolfID)
+			s.Require().NoError(err, "her cast is not refused over what she cannot see")
+			s.False(turnedOn(out))
+			cast := s.castOutcomeOf(out)
+			wolf := s.targetOf(cast, wolfID)
+			s.True(wolf.Unaffected)
+			s.Contains(wolf.UnaffectedWhy, tc.why)
+			s.True(wolf.Unperceived)
+			s.Empty(cast.CasterTold().Targets, "and she is told nothing of it")
 		})
 	}
+}
+
+// namelessWolf is the undead wolf with no creature type on its sheet and
+// a ref outside the catalogue, so nothing says its type.
+func (s *CastActionTestSuite) namelessWolf() *monster.Data {
+	wolf := s.undeadWolf()
+	wolf.CreatureType = ""
+	wolf.Ref = &core.Ref{Module: "test", Type: "monsters", ID: "thing"}
+	return wolf
 }
 
 // TestAHearingOnlyCastAsksNoCreatureType is rpg-toolkit#3311 review I1: a

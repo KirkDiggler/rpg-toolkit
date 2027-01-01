@@ -42,7 +42,9 @@ import (
 // A requirement resolution cannot answer never passes: a creature type the
 // sheet does not say, a cast that asks perception with no world lent, a
 // sense the world cannot answer for a recipient no other sense reached.
-// Each refuses the cast whole, before anything is paid, in words.
+// No world, or such a recipient the caster perceives, refuses the cast
+// whole, before anything is paid, in words; such a recipient she does not
+// perceive is left unaffected, silently to her.
 //
 // # The seam: the caster is not told of what she does not perceive
 //
@@ -77,12 +79,16 @@ type affecting struct {
 // can hear you") asks nothing of a creature type, so a custom monster whose
 // sheet names none is asked nothing about it.
 //
+// A REQUIREMENT THE WORLD CANNOT ANSWER never passes. For a recipient the
+// caster perceives it refuses her cast, naming it. For one she does not
+// perceive it does not refuse: a refusal would itself tell her something
+// unseen is there. That recipient is unaffected in the truth, its reason
+// on UnaffectedWhy, and she is told nothing of it ([CastOutcome.CasterTold]).
+//
 // Errors: [ErrBadWorld] with no world lent (whom the caster perceives, and
 // whom perceives her, cannot be answered); [ErrBadAction] for a recipient
-// with no sheet, a creature type the cast asks and the sheet does not say,
-// or a sense the world cannot answer. A refusal names the recipient only
-// when the caster perceives it; one she does not is "a creature it
-// catches", never named and never counted ([recipientWords]).
+// with no sheet, or, for a recipient she perceives, a creature type the
+// cast asks and the sheet does not say, or a sense the world cannot answer.
 func (m *castMachine) statusAffects(ctx context.Context, cast *Participants, ids []string) (map[string]affecting, error) {
 	affects := m.profile.Affects
 	if affects == nil || len(ids) == 0 {
@@ -105,8 +111,13 @@ func (m *castMachine) statusAffects(ctx context.Context, cast *Participants, ids
 				return nil, err
 			}
 			if kind == "" {
-				return nil, fmt.Errorf("%w: %s affects only %s, and %s's creature type is not known",
-					ErrBadAction, spell, strings.Join(affects.CreatureTypes, " or "), recipientWords(cast, id, a.unperceived))
+				if a.unperceived {
+					a.unaffected, a.why = true, "its creature type is not known"
+					out[id] = a
+					continue
+				}
+				return nil, fmt.Errorf("%w: %s affects only %s, and the creature type of %s is not known",
+					ErrBadAction, spell, strings.Join(affects.CreatureTypes, " or "), cast.nameOf(id))
 			}
 			if !slices.Contains(affects.CreatureTypes, kind) {
 				a.unaffected, a.why = true, "not "+strings.Join(affects.CreatureTypes, " or ")
@@ -116,8 +127,13 @@ func (m *castMachine) statusAffects(ctx context.Context, cast *Participants, ids
 		}
 		perceives, err := perceivesCaster(live, affects.PerceivesCaster, caster, encounter.MemberID(id), hears)
 		if err != nil {
+			if a.unperceived {
+				a.unaffected, a.why = true, "whether it perceives the caster is not known: "+err.Error()
+				out[id] = a
+				continue
+			}
 			return nil, fmt.Errorf("%w: %s asks whether %s perceives its caster: %w",
-				ErrBadAction, spell, recipientWords(cast, id, a.unperceived), err)
+				ErrBadAction, spell, cast.nameOf(id), err)
 		}
 		if !perceives {
 			a.unaffected, a.why = true, "does not "+senseWords(affects.PerceivesCaster)+" the caster"
@@ -125,16 +141,6 @@ func (m *castMachine) statusAffects(ctx context.Context, cast *Participants, ids
 		out[id] = a
 	}
 	return out, nil
-}
-
-// recipientWords is how a refusal the caster reads names recipient id: by
-// its name when she perceives it, and as "a creature it catches" when she
-// does not, so the words neither name nor count what she cannot perceive.
-func recipientWords(cast *Participants, id string, unperceived bool) string {
-	if unperceived {
-		return "a creature it catches"
-	}
-	return cast.nameOf(id)
 }
 
 // spellWords is the cast as a player reads it: the spell's name, or its
