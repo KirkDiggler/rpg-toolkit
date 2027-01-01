@@ -66,6 +66,9 @@ type statusCastTarget struct {
 	// noEffect is a heal's "No effect on <type>" for a target its
 	// exclusions name, or "" ([preparedHealing.prepare]).
 	noEffect string
+	// unaffected is why the cast does not affect this target, in words,
+	// or "" ([castMachine.statusAffects]).
+	unaffected string
 }
 
 // statusStart is Start on the statuses path: the preflight, and the first
@@ -144,6 +147,22 @@ func (m *castMachine) statusLetGo(ctx context.Context) error {
 // Errors: a target's check; a strike's preflight.
 func (m *castMachine) statusPreflight(ctx context.Context, cast *Participants, from int) ([]statusCastTarget, error) {
 	targets := make([]statusCastTarget, len(m.targets))
+	ids := make([]string, 0, len(m.targets))
+	for _, target := range m.targets[min(from, len(m.targets)):] {
+		ids = append(ids, target.targetID)
+	}
+	affected, err := m.statusAffects(ctx, cast, ids)
+	if err != nil {
+		return nil, err
+	}
+	for id, a := range affected {
+		if a.unperceived {
+			if m.unperceived == nil {
+				m.unperceived = map[string]bool{}
+			}
+			m.unperceived[id] = true
+		}
+	}
 	for i := from; i < len(m.targets); i++ {
 		target := m.targets[i]
 		missed, err := m.statusCheckTarget(ctx, cast, target.targetID)
@@ -151,6 +170,10 @@ func (m *castMachine) statusPreflight(ctx context.Context, cast *Participants, f
 			return nil, fmt.Errorf("target %d %q: %w", i, target.targetID, err)
 		}
 		targets[i].missed = missed
+		targets[i].unaffected = affected[target.targetID].unaffected
+		if targets[i].unaffected != "" {
+			continue
+		}
 		if !missed {
 			if targets[i].noEffect, err = m.statusPrepare(cast, target.targetID); err != nil {
 				return nil, fmt.Errorf("target %d %q: %w", i, target.targetID, err)
@@ -433,7 +456,12 @@ func (m *castMachine) statusTarget(targets []statusCastTarget, index int) Step {
 	targetID := m.targets[index].targetID
 	next := func() Step { return m.statusTarget(targets, index+1) }
 	if targets[index].missed {
-		m.outcome.Targets = append(m.outcome.Targets, CastTargetOutcome{TargetID: targetID, Missed: true})
+		m.told(CastTargetOutcome{TargetID: targetID, Missed: true})
+		return next()
+	}
+	if targets[index].unaffected != "" {
+		// Caught and not affected: it hears nothing of the cast.
+		m.told(CastTargetOutcome{TargetID: targetID, Unaffected: targets[index].unaffected})
 		return next()
 	}
 	if targets[index].strike != nil {
@@ -491,7 +519,7 @@ func (m *castMachine) statusStruck(ctx context.Context, targetID string, out Out
 	result := CastTargetOutcome{TargetID: targetID}
 	if struck.Warded != nil {
 		result.Warded = struck.Warded
-		m.outcome.Targets = append(m.outcome.Targets, result)
+		m.told(result)
 		return nil
 	}
 	result.Attack = &struck
@@ -521,7 +549,7 @@ func (m *castMachine) statusStruck(ctx context.Context, targetID string, out Out
 		}
 		result.Applied = append(result.Applied, m.statusApplied(mark)...)
 	}
-	m.outcome.Targets = append(m.outcome.Targets, result)
+	m.told(result)
 	return nil
 }
 
@@ -553,7 +581,7 @@ func (m *castMachine) statusTargetedFacts(ctx context.Context, targetID string) 
 // ([castMachine.statusDeliver]). noEffect is a heal's exclusion, or "".
 func (m *castMachine) statusReach(ctx context.Context, targetID, noEffect string, answers []sourced, savesBefore int) error {
 	if len(status.Of[status.Stop](dosOf(answers))) > 0 {
-		m.outcome.Targets = append(m.outcome.Targets, CastTargetOutcome{TargetID: targetID, Warded: m.statusWard(savesBefore)})
+		m.told(CastTargetOutcome{TargetID: targetID, Warded: m.statusWard(savesBefore)})
 		return nil
 	}
 	if m.profile.Save == nil {
@@ -669,7 +697,7 @@ func (m *castMachine) statusDelivered(ctx context.Context, result CastTargetOutc
 	if result.Save != nil {
 		result.Save.Imposed = result.Applied
 	}
-	m.outcome.Targets = append(m.outcome.Targets, result)
+	m.told(result)
 	return nil
 }
 
@@ -753,6 +781,13 @@ func (m *castMachine) statusDeliver(ctx context.Context, targetID, noEffect stri
 		}
 	}
 	return applied, nil
+}
+
+// told adds result, one target's outcome, to the cast's, marked when the
+// caster does not perceive the target ([CastTargetOutcome.Unperceived]).
+func (m *castMachine) told(result CastTargetOutcome) {
+	result.Unperceived = m.unperceived[result.TargetID]
+	m.outcome.Targets = append(m.outcome.Targets, result)
 }
 
 // statusWard is the ward that lost the spell: the last save made since

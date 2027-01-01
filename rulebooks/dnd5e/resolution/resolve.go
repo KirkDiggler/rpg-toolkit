@@ -779,6 +779,11 @@ type LiveWorld interface {
 	StanceBetween(a, b encounter.MemberID) (encounter.Stance, error)
 	// SeesWithin is the live visibility and reach answer.
 	SeesWithin(observer, subject encounter.MemberID, rangeFeet int) (bool, bool)
+	// HearsVoiceOf and VoiceHearers are the encounter's voice read:
+	// whether a listener hears a speaker at her ordinary voice, and
+	// everyone who does. A cast's affects ask them (cast_affects.go).
+	HearsVoiceOf(listener, speaker encounter.MemberID) (hears, known bool)
+	VoiceHearers(speaker encounter.MemberID) ([]encounter.MemberID, bool)
 	// View is what a member holds of the others: its perception.
 	View(in *encounter.ViewInput) ([]perception.Holding, error)
 	// BelievedAim is where a caster believes a known creature stands.

@@ -34,6 +34,16 @@ const (
 	wordApproach = "approach"
 	wordFlee     = "flee"
 	wordGrovel   = "grovel"
+	// wordTurned is the word a held turned status compels (rpg-project#1949):
+	// the holder runs from its giver. Its walk is Flee's, the same away
+	// move of its own turn's movement by the path the encounter gives, and
+	// the same provoking. Two halves of the turned rule are not this arm's
+	// and are not faked here: it Dashes (the walk's budget doubled, which
+	// is the turn's economy, the composition's to grant before it walks),
+	// and with nowhere to go it takes Dodge (Kirk ruled 2026-12-31; whether
+	// it has anywhere to go is the encounter's path, known once the walk
+	// is tried). Both wait on the composition's compelled turn.
+	wordTurned = "turned"
 )
 
 // ObeyInput is one compelled creature's turn: who is compelled, by whom, which
@@ -197,7 +207,7 @@ func newObey(in *ObeyInput) (Machine, error) {
 		return nil, fmt.Errorf("%w: %q was compelled by nobody", ErrBadAction, in.Member)
 	}
 	switch in.Word {
-	case wordApproach, wordFlee, wordGrovel:
+	case wordApproach, wordFlee, wordGrovel, wordTurned:
 	default:
 		return nil, fmt.Errorf("%w: %q is not a word anything knows how to obey", ErrBadAction, in.Word)
 	}
@@ -211,7 +221,7 @@ func (m *obeyMachine) Start(_ context.Context, cast *Participants) (Step, error)
 	switch m.in.Word {
 	case wordApproach:
 		return Done{Outcome: ObeyOutcome{Effects: []ImposedEffect{m.walk(combatActions.MoveToward)}}}, nil
-	case wordFlee:
+	case wordFlee, wordTurned:
 		return Done{Outcome: ObeyOutcome{Effects: []ImposedEffect{m.walk(combatActions.MoveAway)}}}, nil
 	case wordGrovel:
 		return m.grovel(cast)

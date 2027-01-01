@@ -675,7 +675,7 @@ func (c *courier) canPay(chooser string, cost *Cost, pool generic.Cost) (bool, e
 	if downAt(c.cast, chooser) {
 		return false, nil
 	}
-	if err := cannotAct(c.cast, cost); errors.Is(err, ErrCannotAct) {
+	if err := cannotAct(c.cast, cost); errors.Is(err, ErrCannotAct) || errors.Is(err, ErrCannotReact) {
 		return false, nil
 	} else if err != nil {
 		return false, err

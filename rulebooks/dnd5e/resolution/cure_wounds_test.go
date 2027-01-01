@@ -35,7 +35,7 @@ func TestHealingPublicationFailureDoesNotPromiseRollback(t *testing.T) {
 	_, err = dnd5eEvents.HealingAppliedTopic.On(bus).Subscribe(ctx, func(context.Context, dnd5eEvents.HealingAppliedEvent) error { return fault })
 	require.NoError(t, err)
 	heal := preparedHealing{targetID: bardID, declaration: healing.Declaration{Dice: "1d8"}, roller: facedRoller{other: 5}, source: dnd5eEvents.RollSource{Ref: refs.Spells.CureWounds(), Name: "Cure Wounds", SourceID: "cleric-1"}}
-	require.ErrorIs(t, heal.deliver(ctx, bus, ""), fault)
+	require.ErrorIs(t, heal.deliver(ctx, bus, &Participants{}, ""), fault)
 	written, err := sheet.ToData()
 	require.NoError(t, err)
 	require.Equal(t, 6, written.HitPoints, "a later subscriber failure does not undo live HP mutation")

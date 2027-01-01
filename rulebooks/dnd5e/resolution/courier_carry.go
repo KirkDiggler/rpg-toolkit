@@ -794,7 +794,15 @@ func (c *courier) act(ctx context.Context, s sourced) error {
 		if err := c.writeHeld(c.cast, s.Holder); err != nil {
 			return err
 		}
-		healed, err := healMember(ctx, c.bus, *status.RefOf(s.Status), c.titleOf(s.source()), s.Holder, s.Holder, d.Amount)
+		// What it gives is [status.Heal.Regains] of the holder as it stands
+		// now: the amount, never above its maximum, nor its ceiling when the
+		// step has one; the arithmetic a cast's ceiling uses too
+		// ([preparedHealing.ceiled]).
+		current, maximum, ok := sheetHitPoints(c.cast, s.Holder)
+		if !ok {
+			return fmt.Errorf("%w: %s's %s heals a holder with no sheet", ErrBadStep, s.Holder, s.Status)
+		}
+		healed, err := healMember(ctx, c.bus, *status.RefOf(s.Status), c.titleOf(s.source()), s.Holder, s.Holder, d.Regains(current, maximum))
 		if err != nil {
 			return fmt.Errorf("%s's %s heals: %w", s.Holder, s.Status, err)
 		}

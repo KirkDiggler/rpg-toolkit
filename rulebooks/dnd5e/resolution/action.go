@@ -321,6 +321,17 @@ type CastTargetOutcome struct {
 	// Applied stay empty; other targets in the same multi-target cast are
 	// unaffected. Nil when no ward applied.
 	Warded *WardOutcome
+
+	// Unaffected is why the cast, caught this creature, does not affect
+	// it, in words ("not undead", "does not see or hear the caster"):
+	// the cast's [combatActions.CastAffects]. Nothing else is set; the
+	// creature heard nothing of the cast. Empty when it was affected.
+	Unaffected string
+	// Unperceived is set when the caster does not perceive this creature:
+	// a cast that reads who perceives her ([combatActions.CastAffects])
+	// can reach a listener she cannot see. What she may be told is
+	// [CastOutcome.CasterTold]; this outcome stays the truth.
+	Unperceived bool
 }
 
 // CastOutcome is one paid cast with every target outcome in caller order.
@@ -354,8 +365,11 @@ type castMachine struct {
 	// each attack cast's strike's.
 	chooser StatusChooser
 
-	spell         core.Ref
-	spellName     string
+	spell     core.Ref
+	spellName string
+	// unperceived is each recipient the caster does not perceive, read
+	// with the cast's affects ([castMachine.statusAffects]).
+	unperceived   map[string]bool
 	casterID      string
 	option        string
 	profile       combatActions.CastProfile
