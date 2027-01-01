@@ -224,6 +224,7 @@ const (
 	wordDrawnOn  = "drawn_on"
 
 	wordHeal     = "heal"
+	wordHealTo   = "heal_to"
 	wordFadeOut  = "fade_out"
 	wordWords    = "words"
 	wordRounds   = "rounds"
@@ -375,6 +376,8 @@ var table = []entry{
 	{place: PlaceChange, word: wordCannot, shape: ShapeListOf, label: "the holder cannot {value}", values: []value{
 		{word: "move", label: "cannot move by its own will", to: "move"},
 		{word: "act", label: "cannot act", to: "act"},
+		{word: "react", label: "cannot take reactions", to: "react"},
+
 		{word: "notice", label: "notices nothing", to: "notice"},
 		{word: "see", label: "cannot see", to: "see"},
 		{word: "speak", label: "cannot speak", to: "speak"},
@@ -446,6 +449,11 @@ var table = []entry{
 	{place: PlaceEndsAfterGiven, word: wordRounds, shape: ShapePositiveWholeNumber, label: "how many rounds of the world pass once it is given"},
 
 	{place: PlaceWhenGiven, word: wordHeal, shape: ShapePositiveWholeNumber, label: "heals the holder by {value} when given"},
+	// heal_to heals up to a ceiling ([Ceiling]): a shrine that mends to half.
+	// Held back until the heal step's carrier gives [Heal.Regains].
+	{place: PlaceWhenGiven, word: wordHealTo, shape: ShapeOneOf, label: "heals the holder up to {value} when given", values: []value{
+		{word: "half", label: "heals the holder up to half its hit point maximum when given", to: "half"},
+	}},
 	{place: PlaceWhenGiven, word: wordFadeOut, shape: ShapeAlone, label: "fades the holder's screen to black when given"},
 	{place: PlaceWhenGiven, word: wordWords, shape: ShapeText, label: `shows the holder the words "{value}" when given`},
 	{place: PlaceWhenGiven, word: wordRounds, shape: ShapePositiveWholeNumber, label: "lets {value} rounds of the world pass when given"},

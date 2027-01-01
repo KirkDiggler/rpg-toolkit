@@ -168,6 +168,9 @@ type WhenGivenKind string
 const (
 	// WhenGivenHeal heals the holder by the act's Amount of hit points.
 	WhenGivenHeal WhenGivenKind = wordHeal
+	// WhenGivenHealTo heals the holder up to the act's Ceiling ([Heal] with
+	// a ceiling and no amount).
+	WhenGivenHealTo WhenGivenKind = wordHealTo
 	// WhenGivenFadeOut fades the holder's screen to black.
 	WhenGivenFadeOut WhenGivenKind = wordFadeOut
 	// WhenGivenWords shows the holder the act's Text on the faded screen.
@@ -190,7 +193,12 @@ type WhenGivenAct struct {
 	Amount int
 	// Text is what a words act shows; empty for every other kind.
 	Text string
+	// Ceiling is heal_to's ceiling; nil for every other kind.
+	Ceiling *Ceiling
 }
+
+// ceilings is the ceiling each heal_to value names.
+var ceilings = map[string]Ceiling{"half": {Numerator: 1, Denominator: 2}}
 
 // read is the author's input read and judged for [CompileStatus]: the id, the words (released ones only unless the input
 // allows the unreleased), the status, and the input's Until, with every
@@ -657,6 +665,13 @@ func (c *compiler) act(raw jsontext.Value, path string, place Place) error {
 			if act.Text, err = text(value, path+"."+word); err != nil {
 				return err
 			}
+		case ShapeOneOf:
+			v, err := c.lx.oneOf(e, value, path+"."+word)
+			if err != nil {
+				return err
+			}
+			ceiling := ceilings[v.to]
+			act.Ceiling = &ceiling
 		default:
 			if act.Amount, err = number(e, value, path+"."+word); err != nil {
 				return err

@@ -65,9 +65,12 @@ func (s *statusSuite) TestAllWordsHoldsTheReleasedTableAndExactlyTheHeldBackMore
 		}
 	}
 	s.ElementsMatch([]string{
-		"ends after given turns", "maintenance rule turns_halve_when_given",
+		"ends after given turns", "maintenance rule turns_halve_when_given", "when given heal_to",
 	}, moreRows)
-	s.Empty(moreValues, "every value of a released word is released")
+	s.ElementsMatch([]string{
+		"change cannot=react",     // a held value of a released word
+		"when given heal_to=half", // the value of a held word
+	}, moreValues, "every value of a released word is released but the held ones")
 }
 
 func contains(list []string, s string) bool {
@@ -85,6 +88,8 @@ func (s *statusSuite) TestTheHeldBackListIsPinnedExactly() {
 	s.Equal([]status.HeldBack{
 		{Place: status.PlaceEndsAfterGiven, Word: "turns"},
 		{Place: status.PlaceMaintenance, Word: "turns_halve_when_given"},
+		{Place: status.PlaceWhenGiven, Word: "heal_to"},
+		{Place: status.PlaceChange, Word: "cannot", Value: "react"},
 	}, status.HeldBackWords())
 }
 

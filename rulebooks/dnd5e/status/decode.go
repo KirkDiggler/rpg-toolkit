@@ -517,6 +517,10 @@ func checkDoValues(d Do) error {
 		if d.Den < 1 || d.Num < 0 {
 			return fmt.Errorf("scale %d/%d: den must be at least 1 and num at least 0", d.Num, d.Den)
 		}
+	case Heal:
+		if d.Ceiling != nil {
+			return d.Ceiling.Validate()
+		}
 	case Relocate:
 		if strings.TrimSpace(d.To) == "" {
 			return errors.New("relocate names no place")

@@ -548,6 +548,15 @@ const (
 	// leaves actions and bonus actions. Turned takes it (the cleric's Turn
 	// Undead, and the paladin's Turn the Unholy, its second giver); the
 	// reaction offers' price is what asks it.
+	//
+	// NOT combat.Member's CanReact(), which asks whether a reaction SLOT is
+	// left this turn (the ledger: spent or not). This word asks whether a
+	// status FORBIDS reacting, slot or no slot. A reaction needs both. The
+	// sheet's slot read folds in what forbids acting today (a character's
+	// SlotsLeft asks CanAct); when the reaction offers move to this word,
+	// the reaction slot read folds in [CannotReactOf] the same way, so the
+	// slot question and this one cannot disagree. Until then nothing asks
+	// it, which is why an author's cannot: react is held back.
 	CanReact effects.Value = "react"
 	// CanNotice is a FacetWhat value: perceiving at all, seeing and
 	// hearing (asleep, unconscious). A creature that cannot notice
