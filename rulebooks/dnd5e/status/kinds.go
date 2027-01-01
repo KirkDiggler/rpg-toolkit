@@ -485,6 +485,12 @@ const CompelGrovel = "grovel"
 // name, in the order a refusal lists them: what a driver carries out.
 var compelActs = []string{CompelGrovel}
 
+// CompelActs is the closed set of acts [Compelled.Check] lets a Word with
+// no Direction name, in the order a refusal lists them: a copy, so a
+// driver reads the set (and guards that it carries out each) and cannot
+// change it.
+func CompelActs() []string { return slices.Clone(compelActs) }
+
 // Check is the one rule for a compulsion's shape ([Compelled]), in the
 // rulebook's words; nil when a driver can carry it out. It refuses:
 //

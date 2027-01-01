@@ -1501,7 +1501,8 @@ func (c *compiler) compelled(e entry, raw jsontext.Value, at string) (map[string
 // giver's hole when whom is not written or says "giver"; "given <name>" as
 // the hole name, a value the giving names (an author never writes "$",
 // [notAHole]); any other text as a creature's id. An empty whom, or a
-// "given" naming nothing, is refused.
+// "given" naming nothing, or a "Giver" or "Given" in another case
+// ([whomOf]), is refused.
 func compelledWhom(fields map[string]jsontext.Value, at string) (string, error) {
 	raw, ok := fields[wordWhom]
 	if !ok {
@@ -1511,9 +1512,9 @@ func compelledWhom(fields map[string]jsontext.Value, at string) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	by, _, ok := whomOf(whom)
-	if !ok {
-		return "", refuse(at+"."+wordWhom, "%s.%s: %q names no value; write giver, a creature's id, or given <name>", at, wordWhom, strings.TrimSpace(whom))
+	by, _, why := whomOf(whom)
+	if why != "" {
+		return "", refuse(at+"."+wordWhom, "%s.%s: %q %s", at, wordWhom, strings.TrimSpace(whom), why)
 	}
 	return by, nil
 }
@@ -1521,18 +1522,28 @@ func compelledWhom(fields map[string]jsontext.Value, at string) (string, error) 
 // whomOf reads an author's whom (written non-empty): the [Compelled] By it
 // stands for and how it is said. "giver" is the giver's hole, the one who
 // gave it; "given <name>" is the hole name, a value the giving names; any
-// other text is a creature's id, said as written. False for a "given" that
-// does not name one value.
-func whomOf(whom string) (by, said string, ok bool) {
+// other text is a creature's id, said as written. why, when not empty, is
+// why whom is refused: a "given" that does not name one value, or a first
+// word that is "giver" or "given" in another case ("Giver"). That is
+// refused rather than folded: an id is read as written, case and all, so
+// "Giver" read as the giver would be the one text whose case is ignored,
+// and read as an id it would be a creature the author never meant; a
+// refusal says which word to write, and surprises no one.
+func whomOf(whom string) (by, said, why string) {
 	whom = strings.TrimSpace(whom)
 	words := strings.Fields(whom)
+	for _, keyword := range []string{"giver", "given"} {
+		if words[0] != keyword && strings.EqualFold(words[0], keyword) {
+			return "", "", fmt.Sprintf("is written %s: whom's words are lower-case (giver, given <name>); a creature's id is not one of them", keyword)
+		}
+	}
 	switch {
 	case whom == "giver":
-		return "$" + GiverHole, "the one who gave it", true
+		return "$" + GiverHole, "the one who gave it", ""
 	case words[0] != "given":
-		return whom, whom, true
+		return whom, whom, ""
 	case len(words) != 2:
-		return "", "", false
+		return "", "", "names no value; write giver, a creature's id, or given <name>"
 	}
-	return "$" + words[1], "the one its giving names as " + words[1], true
+	return "$" + words[1], "the one its giving names as " + words[1], ""
 }

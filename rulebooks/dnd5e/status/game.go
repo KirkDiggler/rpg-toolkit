@@ -212,6 +212,11 @@ func (g *Game) give(in *GiveInput) (*GiveOutput, error) {
 			return nil, also{fmt.Errorf("%s: sets its holder down where its giving says, and this giving names no place", in.ID), ErrNothingGiven}
 		}
 	}
+	for _, name := range t.whoms {
+		if _, ok := in.With[name]; !ok {
+			return nil, also{fmt.Errorf("%s: is compelled by %q, and this giving gives no %s", in.ID, "given "+name, name), ErrNothingGiven}
+		}
+	}
 	if _, _, err := fromOf(in.With); err != nil {
 		return nil, fmt.Errorf("%s: %w", in.ID, err)
 	}
@@ -789,6 +794,7 @@ func checkShape(name string, text []byte) error {
 	if err := json.Unmarshal(text, &tree); err != nil {
 		return err
 	}
+	var kept []func() // what writes a kept hole back after the walk
 	if top, ok := tree.(map[string]any); ok {
 		resources, _ := top["resources"].(map[string]any)
 		for _, r := range resources {
@@ -809,7 +815,7 @@ func checkShape(name string, text []byte) error {
 					d["to"] = strings.TrimPrefix(v, "$")
 				}
 				if d["kind"] == "compelled" {
-					standInCompelled(d)
+					kept = append(kept, standInCompelled(d))
 				}
 			}
 		}
@@ -817,6 +823,9 @@ func checkShape(name string, text []byte) error {
 	tree, err := walkHoles(tree, func(string) (any, bool) { return nil, true })
 	if err != nil {
 		return err
+	}
+	for _, keep := range kept {
+		keep()
 	}
 	stood, err := json.Marshal(tree)
 	if err != nil {
@@ -831,16 +840,17 @@ func checkShape(name string, text []byte) error {
 // whom stands as named ("$giver" is someone); a direction stands as
 // toward, so a pace or a cornered written beside a direction hole is not
 // read as having no direction; a pace stands as walk and a cornered as
-// stand, so a hole counts as said; a word stands as an act
-// ([CompelGrovel]) with no way beside it, and as no word beside one, so
-// the word-and-way rules judge only what is written and the giving's fill
-// is checked again ([Compelled.Check]).
-func standInCompelled(d map[string]any) {
-	word := ""
-	if direction, _ := d["direction"].(string); direction == "" {
-		word = CompelGrovel // no way: a word hole stands as an act
+// stand, so a hole counts as said. A word hole is kept as written: it
+// returns what writes the hole back once every other hole is walked to
+// nothing, so [Compelled.Check] passes it as open and, when it answers
+// nobody, names the hole the author wrote ("compelled to $word by
+// nobody"), never a stand-in. The giving's fill is checked again.
+func standInCompelled(d map[string]any) (keep func()) {
+	keep = func() {}
+	if word, _ := d["word"].(string); strings.HasPrefix(word, "$") {
+		keep = func() { d["word"] = word }
 	}
-	standIns := map[string]string{"by": "-", "word": word, "direction": string(CompelToward),
+	standIns := map[string]string{"by": "-", "direction": string(CompelToward),
 		"pace": string(PaceWalk), "cornered": string(CorneredStand)}
 	for key, standIn := range standIns {
 		v, ok := d[key].(string)
@@ -852,6 +862,7 @@ func standInCompelled(d map[string]any) {
 		}
 		d[key] = standIn
 	}
+	return keep
 }
 
 // hears reports whether an effect or an ending of w is on the event on,

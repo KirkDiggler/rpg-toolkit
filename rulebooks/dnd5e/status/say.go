@@ -541,9 +541,9 @@ func sayWhom(raw jsontext.Value, written bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	_, said, ok := whomOf(whom)
-	if !ok {
-		return "", refuse(wordCompelled+"."+wordWhom, "%s.%s: %q names no value", wordCompelled, wordWhom, strings.TrimSpace(whom))
+	_, said, why := whomOf(whom)
+	if why != "" {
+		return "", refuse(wordCompelled+"."+wordWhom, "%s.%s: %q %s", wordCompelled, wordWhom, strings.TrimSpace(whom), why)
 	}
 	return said, nil
 }
