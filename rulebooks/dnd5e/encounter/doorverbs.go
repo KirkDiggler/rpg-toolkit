@@ -557,7 +557,7 @@ func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 	}
 	var look *unlockLook
 	if in.Applied.Key != "" && landed == nil {
-		look = &unlockLook{door: door.id, phase: "opening", replayEvidence: new([]uint64)}
+		look = newUnlockLook(door.id)
 	}
 	changed, err := e.setDoorStateTold(door, next, in.Actor, extra, told, look)
 	if err != nil {

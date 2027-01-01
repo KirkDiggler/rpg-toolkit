@@ -13,7 +13,8 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-const walkReplayCutTag = "walk_replay_cut"
+// WalkReplayCutTag identifies private standalone movement evidence.
+const WalkReplayCutTag = "walk_replay_cut"
 
 // walkReplayCapture lasts only for one opted-in step. The before holdings
 // are used to prove an uninterrupted sightline and check coverage; they do
@@ -39,7 +40,8 @@ func (e *Encounter) beginWalkReplay() (*walkReplayCapture, error) {
 	return out, nil
 }
 
-type walkCut struct {
+// WalkReplayCut is the retained origin and result of a standalone step.
+type WalkReplayCut struct {
 	Schema    int                `json:"schema"`
 	Recipient MemberID           `json:"recipient"`
 	Source    uint64             `json:"source_seq"`
@@ -48,10 +50,11 @@ type walkCut struct {
 	To        spatial.Position   `json:"to"`
 	Own       bool               `json:"own"`
 	Visible   []spatial.Position `json:"visible,omitempty"`
-	Sight     *walkCutSight      `json:"sight,omitempty"`
+	Sight     *WalkReplaySight   `json:"sight,omitempty"`
 }
 
-type walkCutSight struct {
+// WalkReplaySight is the delivered sight of a witness of both endpoints.
+type WalkReplaySight struct {
 	Payload   json.RawMessage      `json:"seen"`
 	Confirmed uint64               `json:"confirmed_at"`
 	Via       []perception.Channel `json:"current_via"`
@@ -90,7 +93,7 @@ func (e *Encounter) retainWalkReplay(action executedAction, source, at uint64) e
 		if !reflect.DeepEqual(otherBefore, otherAfter) {
 			continue
 		}
-		cut := walkCut{Schema: 1, Recipient: member, Source: source, Mover: mover, From: action.from, To: action.to,
+		cut := WalkReplayCut{Schema: 1, Recipient: member, Source: source, Mover: mover, From: action.from, To: action.to,
 			Own: member == mover, Visible: visible}
 		if cut.Own && len(visible) == 0 {
 			continue // cannot certify own visibility after a placement changed
@@ -103,13 +106,13 @@ func (e *Encounter) retainWalkReplay(action executedAction, source, at uint64) e
 			if err != nil {
 				return fmt.Errorf("retain witnessed landing: %w", err)
 			}
-			cut.Sight = &walkCutSight{Payload: payload, Confirmed: newMover.Confirmed, Via: newMover.CurrentVia}
+			cut.Sight = &WalkReplaySight{Payload: payload, Confirmed: newMover.Confirmed, Via: newMover.CurrentVia}
 		}
 		body, err := json.Marshal(cut)
 		if err != nil {
 			return fmt.Errorf("encode walk cut: %w", err)
 		}
-		if err := e.appendRecordOnly(walkReplayCutTag, body, at); err != nil {
+		if err := e.appendRecordOnly(WalkReplayCutTag, body, at); err != nil {
 			return err
 		}
 	}

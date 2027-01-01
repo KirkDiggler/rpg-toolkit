@@ -4,12 +4,16 @@
 package encounter
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/play/record"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -51,16 +55,8 @@ func TestKeyedReplayCutRetainsCompleteAuthorizedAtlasAtFloor(t *testing.T) {
 		if entry.Tags["tag"] != "unlock_replay_cut" {
 			continue
 		}
-		var cut struct {
-			Recipient MemberID `json:"recipient"`
-			SourceSeq uint64   `json:"source_seq"`
-			FloorSeq  uint64   `json:"floor_seq"`
-			Atlas     *struct {
-				*Atlas
-				Orientation string
-			} `json:"atlas"`
-		}
-		require.NoError(t, json.Unmarshal(entry.Payload, &cut))
+		cut, err := ReadUnlockReplayCut(entry)
+		require.NoError(t, err)
 		if cut.Recipient != "bob" || cut.FloorSeq == 0 {
 			continue
 		}
@@ -74,10 +70,12 @@ func TestKeyedReplayCutRetainsCompleteAuthorizedAtlasAtFloor(t *testing.T) {
 		require.NotEqual(t, -1, idx)
 		require.Equal(t, []MemberID{"bob"}, read.Entries[idx].Audience)
 		require.Contains(t, string(read.Entries[idx].Payload), `"beat":"cells_revealed"`)
-		require.NotNil(t, cut.Atlas)
-		require.Equal(t, "pointy", cut.Atlas.Orientation)
-		cut.Atlas.Atlas.Orientation = HexesArePointyTop()
-		require.Equal(t, &after, cut.Atlas.Atlas)
+		require.Equal(t, OrientationPointyTop, cut.Atlas.Orientation.Kind())
+		require.Equal(t, after, cut.Atlas)
+		invalid := entry
+		invalid.Payload = []byte(strings.Replace(string(entry.Payload), `"Orientation":"pointy"`, `"Orientation":"unrecognized"`, 1))
+		_, err = ReadUnlockReplayCut(invalid)
+		require.ErrorIs(t, err, ErrInvalidData)
 		require.NotContains(t, string(entry.Payload), string(hkServant), "no key can be inferred from fixed geometry")
 	}
 	require.Equal(t, 1, cuts, "retain the matching complete atlas at Bob's direct floor cut")
@@ -146,4 +144,75 @@ func TestKeyedReplaySightDistinguishesSkippedSweepFromUnsupportedWake(t *testing
 		require.True(t, *cut.Unsupported, "confirming the otherwise unchanged creature sightings at the new tick needs results beyond the target-door receipt")
 	}
 	require.True(t, sawWake, "a skipped sweep is an affirmative observation, not missing evidence")
+}
+
+type keyedPauseAnnouncer struct{ paused bool }
+
+func (a *keyedPauseAnnouncer) Announce(_ context.Context, _ *Encounter, crossed []Boundary) error {
+	for _, b := range crossed {
+		if b.Kind == WorldRoundPassed && !a.paused {
+			a.paused = true
+			return fmt.Errorf("test boundary: %w", ErrAnnouncePaused)
+		}
+	}
+	return nil
+}
+
+func TestKeyedReplayPausedWakeDoesNotCertifyClosure(t *testing.T) {
+	in := unlockViewHall(t, SharingOwn)
+	in.Announcer = &keyedPauseAnnouncer{}
+	e, err := NewEncounter(in)
+	require.NoError(t, err)
+	keyHold(t, e, "alice", hkServant)
+	opened, err := keyUnlock(e, keyWay, true)
+	require.NoError(t, err)
+	require.True(t, e.Paused())
+	read, err := e.ReadRecord(&ReadRecordInput{})
+	require.NoError(t, err)
+	idx := slices.IndexFunc(read.Entries, func(row record.Entry) bool { return row.Tags["tag"] == UnlockReplayEndTag })
+	require.NotEqual(t, -1, idx)
+	end, err := ReadUnlockReplayEnd(read.Entries[idx])
+	require.NoError(t, err)
+	require.Equal(t, opened.Seq, end.SourceSeq)
+	require.False(t, end.Complete)
+}
+
+func TestKeyedReplayNewCreatureIsNotCoveredByTargetDoor(t *testing.T) {
+	in := unlockViewHall(t, SharingOwn)
+	in.Members = []MemberInput{in.Members[0],
+		{ID: "bob", Kind: KindPlayer, Position: spatial.Position{X: 2, Y: 2}},
+		{ID: "goblin", Kind: KindMonster, Position: spatial.Position{X: 5, Y: 2}}}
+	e, err := NewEncounter(in)
+	require.NoError(t, err)
+	keyHold(t, e, "alice", hkServant)
+	opened, err := keyUnlock(e, keyWay, true)
+	require.NoError(t, err)
+	read, err := e.ReadRecord(&ReadRecordInput{})
+	require.NoError(t, err)
+	for _, row := range read.Entries {
+		if row.Tags["tag"] != UnlockReplaySightTag {
+			continue
+		}
+		cut, err := ReadUnlockReplaySight(row)
+		require.NoError(t, err)
+		if cut.Recipient != "bob" || cut.Phase != "opening" {
+			continue
+		}
+		require.Equal(t, opened.Seq, cut.SourceSeq)
+		require.True(t, cut.Swept)
+		require.True(t, cut.Target)
+		require.True(t, cut.Unsupported)
+		idx := slices.IndexFunc(read.Entries, func(row record.Entry) bool { return row.Seq == cut.MarkerSeq })
+		require.NotEqual(t, -1, idx)
+		require.Contains(t, string(read.Entries[idx].Payload), `"gained":["goblin"]`)
+		return
+	}
+	t.Fatal("no opening coverage for Bob")
+}
+
+func TestKeyedReplaySightRefusesUnmappedCorrection(t *testing.T) {
+	look := newUnlockLook("gate")
+	look.replaySight = make(map[MemberID]UnlockReplaySight)
+	look.inspectReplaySight("bob", &perception.Delta{}, true, true, false)
+	require.True(t, look.replaySight["bob"].Unsupported)
 }

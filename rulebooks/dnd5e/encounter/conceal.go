@@ -320,7 +320,7 @@ func (e *Encounter) sweepConcealmentRecording(look *unlockLook) error {
 				}
 				var revealLook *unlockLook
 				if look != nil && doorID == look.door && e.revealsTo(p) {
-					revealLook = &unlockLook{door: doorID, sourceSeq: look.sourceSeq, phase: look.phase, revealSeat: p, replayEvidence: look.replayEvidence}
+					revealLook = look.forReveal(p)
 				}
 				if rerr := e.revealConcealmentRecording(p, c, "perceived its door standing open", at, revealLook); rerr != nil {
 					return rerr
@@ -467,7 +467,7 @@ func (e *Encounter) revealConcealmentRecording(member MemberID, c *concealment, 
 		return err
 	}
 	if look != nil && look.revealBody != nil {
-		return e.appendReplayEvidence(look, unlockObservationTag, look.revealBody, look.revealAt)
+		return e.appendReplayEvidence(look, UnlockObservationTag, look.revealBody, look.revealAt)
 	}
 	return nil
 }

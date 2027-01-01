@@ -2490,7 +2490,7 @@ func (e *Encounter) rebuildPerceptsRecording(observers []MemberID, look *unlockL
 
 func (e *Encounter) rebuildPerceptsCollecting(observers []MemberID, look *unlockLook, replay *walkReplayCapture) (map[MemberID]*IntelDelta, error) {
 	if look != nil {
-		look.replaySight = make(map[MemberID]unlockReplaySight)
+		look.replaySight = make(map[MemberID]UnlockReplaySight)
 	}
 	// One pass, one memo of the field's shared answers (rpg-toolkit#2097),
 	// dropped when the pass returns: see [sightPassMemo].

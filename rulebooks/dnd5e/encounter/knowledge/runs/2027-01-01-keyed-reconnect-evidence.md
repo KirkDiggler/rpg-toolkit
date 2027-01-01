@@ -4,12 +4,15 @@ Slice [rpg-api#1438](https://github.com/KirkDiggler/rpg-api/issues/1438) of [rpg
 
 ## Shipped
 
-- Local only: retained complete recipient atlas results at keyed floor cuts and explicit sight coverage and operation closure in the existing Record; no PR, release, or service enablement — [rpg-api#1438](https://github.com/KirkDiggler/rpg-api/issues/1438).
+- Draft [#3315](https://github.com/KirkDiggler/rpg-toolkit/pull/3315): retained complete recipient atlas results at keyed floor cuts and explicit sight coverage and operation closure in the existing Record; no release or service enablement — [rpg-api#1438](https://github.com/KirkDiggler/rpg-api/issues/1438).
 
 ## Decided
 
 - Take the same-cut owner result rather than a live reread or cursor-side state cache; use normal shared entry-count retention, without changing configured limits — [rpg-api#1438 evidence gap](https://github.com/KirkDiggler/rpg-api/issues/1438#issuecomment-8273765484).
 - Retain a standalone voluntary approach's real executed ends and changed personal result instead of treating the legacy landing as a whole alpha3 movement delivery — [rpg-api#1438](https://github.com/KirkDiggler/rpg-api/issues/1438).
+
+- Scope the cut to an `EndWalk` step in a `move:` act. Session only opts in at the start of a one-cell path; multi-cell paths are unsupported. Any intervening refresh beat withholds every cut, including the mover’s, rather than dropping an observer transition.
+- Encounter owns decoding of all retained shapes; decoding never replaces source or audience checks. Review coverage pins paused closure, first creature sight, positive sweep/target and remembered origin.
 
 ## Found
 

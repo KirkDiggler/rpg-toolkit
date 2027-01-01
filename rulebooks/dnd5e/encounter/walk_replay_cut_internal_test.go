@@ -4,7 +4,6 @@
 package encounter
 
 import (
-	"encoding/json"
 	"slices"
 	"testing"
 
@@ -47,15 +46,10 @@ func TestWalkReplayCutRequiresWitnessOfBothEnds(t *testing.T) {
 				if e.Tags["tag"] != "walk_replay_cut" {
 					continue
 				}
-				var cut struct {
-					Recipient MemberID         `json:"recipient"`
-					Source    uint64           `json:"source_seq"`
-					From      spatial.Position `json:"from"`
-					To        spatial.Position `json:"to"`
-				}
 				require.Empty(t, e.Audience)
 				require.Equal(t, act.Act, e.Tags[ActTag])
-				require.NoError(t, json.Unmarshal(e.Payload, &cut))
+				cut, err := ReadWalkReplayCut(e)
+				require.NoError(t, err)
 				require.Equal(t, step.Seq, cut.Source)
 				require.Equal(t, from, cut.From)
 				require.Equal(t, to, cut.To)
@@ -65,4 +59,25 @@ func TestWalkReplayCutRequiresWitnessOfBothEnds(t *testing.T) {
 			require.Equal(t, tc.witnessCut, observed["bob"], "a landing alone cannot authorize the origin or a direct walk")
 		})
 	}
+}
+
+func TestWalkReplayRejectsRememberedOrigin(t *testing.T) {
+	light := &lightsUp{seeing: map[MemberID]bool{"alice": true, "bob": true}}
+	in := postedSetup(light, MemberInput{ID: "bob", Kind: KindPlayer, Position: spatial.Position{X: 2, Y: 1}})
+	from, to := spatial.Position{X: 1, Y: 1}, spatial.Position{X: 1, Y: 2}
+	in.Members[0].Position = from
+	e, err := NewEncounter(in)
+	require.NoError(t, err)
+	old, err := e.intelLog.On(sightMember("bob"), sightMember("alice"))
+	require.NoError(t, err)
+	_, err = e.OpenAct(&OpenActInput{Verb: "move"})
+	require.NoError(t, err)
+	_, err = e.Step(&StepInput{Member: "alice", To: to, EndWalk: true, RetainWalkCut: true})
+	require.NoError(t, err)
+	landing, err := e.intelLog.On(sightMember("bob"), sightMember("alice"))
+	require.NoError(t, err)
+	action := executedAction{from: from, to: to}
+	require.True(t, continuousWalkSight(old, landing, action))
+	old.CurrentVia = nil // retain the valid origin payload, but only as memory
+	require.False(t, continuousWalkSight(old, landing, action))
 }

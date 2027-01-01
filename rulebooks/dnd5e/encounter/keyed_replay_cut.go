@@ -13,9 +13,12 @@ import (
 )
 
 const (
-	unlockReplayCutTag   = "unlock_replay_cut"
-	unlockReplaySightTag = "unlock_replay_sight"
-	unlockReplayEndTag   = "unlock_replay_end"
+	// UnlockReplayCutTag identifies a private retained atlas.
+	UnlockReplayCutTag = "unlock_replay_cut"
+	// UnlockReplaySightTag identifies private observation coverage.
+	UnlockReplaySightTag = "unlock_replay_sight"
+	// UnlockReplayEndTag identifies the private operation closure.
+	UnlockReplayEndTag = "unlock_replay_end"
 )
 
 // unlockReplayAtlas belongs to one direct layout change, not to every look.
@@ -47,14 +50,14 @@ func (e *Encounter) retainUnlockAtlas(look *unlockLook, member MemberID, seq, at
 	if err != nil {
 		return fmt.Errorf("retain keyed floor cut: %w", err)
 	}
-	return e.appendReplayEvidence(look, unlockReplayCutTag, body, at)
+	return e.appendReplayEvidence(look, UnlockReplayCutTag, body, at)
 }
 
-// unlockReplaySight certifies what can be represented by an opening's target
+// UnlockReplaySight certifies what can be represented by an opening's target
 // door testimony and visible-floor result. A change to any other holding is
 // not covered by those results. A skipped sweep is an affirmative no-write
 // to visibility, not a replacement with an empty set.
-type unlockReplaySight struct {
+type UnlockReplaySight struct {
 	Schema      int      `json:"schema"`
 	Recipient   MemberID `json:"recipient"`
 	SourceSeq   uint64   `json:"source_seq"`
@@ -66,7 +69,7 @@ type unlockReplaySight struct {
 }
 
 func (look *unlockLook) inspectReplaySight(member MemberID, delta *perception.Delta, swept, corrected, timeMoved bool) {
-	cut := unlockReplaySight{
+	cut := UnlockReplaySight{
 		Schema: 1, Recipient: member, SourceSeq: look.sourceSeq, Phase: look.phase,
 		Swept: swept, Unsupported: corrected,
 	}
@@ -111,7 +114,7 @@ func (e *Encounter) retainReplaySight(look *unlockLook, member MemberID, marker,
 	if err != nil {
 		return fmt.Errorf("retain keyed sight cut: %w", err)
 	}
-	return e.appendReplayEvidence(look, unlockReplaySightTag, body, at)
+	return e.appendReplayEvidence(look, UnlockReplaySightTag, body, at)
 }
 
 // The enclosing operation's closing receipt names all the private observations
@@ -128,7 +131,9 @@ func (e *Encounter) appendReplayEvidence(look *unlockLook, tag string, body json
 	return nil
 }
 
-type unlockReplayEnd struct {
+// UnlockReplayEnd identifies a keyed operation and the evidence it retained.
+// An incomplete operation may have paused with additional effects pending.
+type UnlockReplayEnd struct {
 	Schema    int      `json:"schema"`
 	SourceSeq uint64   `json:"source_seq"`
 	Complete  bool     `json:"complete"`
@@ -136,11 +141,11 @@ type unlockReplayEnd struct {
 }
 
 func (e *Encounter) retainUnlockEnd(look *unlockLook) error {
-	body, err := json.Marshal(unlockReplayEnd{
+	body, err := json.Marshal(UnlockReplayEnd{
 		Schema: 1, SourceSeq: look.sourceSeq, Complete: !e.Paused(), Evidence: *look.replayEvidence,
 	})
 	if err != nil {
 		return fmt.Errorf("retain keyed operation closure: %w", err)
 	}
-	return e.appendRecordOnly(unlockReplayEndTag, body, uint64(e.clock.ToData().HighWater))
+	return e.appendRecordOnly(UnlockReplayEndTag, body, uint64(e.clock.ToData().HighWater))
 }
