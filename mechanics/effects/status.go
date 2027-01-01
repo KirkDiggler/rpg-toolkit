@@ -252,11 +252,8 @@ func (c Status[D]) Check() error {
 	if err := c.checkDeepens(); err != nil {
 		return err
 	}
-	switch {
-	case c.Again == MostPotent && c.PotentBy == "":
-		return fmt.Errorf("again is %q and compares nothing: name the given value it compares in potent_by", MostPotent)
-	case c.Again != MostPotent && c.PotentBy != "":
-		return fmt.Errorf("compares %q, which only again %q does: a %q giving compares nothing", c.PotentBy, MostPotent, c.Again)
+	if err := c.checkPotentBy(); err != nil {
+		return err
 	}
 	named := map[string]bool{}
 	for i, effect := range c.Effects {
@@ -339,6 +336,18 @@ func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 func (c Status[D]) with(pool pools.Pool, marks map[string]bool) Status[D] {
 	c.Resources, c.Marks = pool, marks
 	return c
+}
+
+// checkPotentBy reports what is wrong with c's Again MostPotent and its
+// PotentBy together: either without the other.
+func (c Status[D]) checkPotentBy() error {
+	switch {
+	case c.Again == MostPotent && c.PotentBy == "":
+		return fmt.Errorf("again is %q and compares nothing: name the given value it compares in potent_by", MostPotent)
+	case c.Again != MostPotent && c.PotentBy != "":
+		return fmt.Errorf("compares %q, which only again %q does: a %q giving compares nothing", c.PotentBy, MostPotent, c.Again)
+	}
+	return nil
 }
 
 // checkDeepens reports what is wrong with c's Again Deepen and its
