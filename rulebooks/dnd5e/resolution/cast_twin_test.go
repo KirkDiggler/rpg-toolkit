@@ -292,8 +292,14 @@ func (s *CastTwinTestSuite) TestAMonsterRecipientIsReplacedTheSameWay() {
 // nothing ends, and the sheet reads in application order, the first word
 // first.
 func (s *CastTwinTestSuite) TestTwoCastersEachKeepTheirOwnCommandAndTheFirstAppliedWins() {
-	given, err := s.scenes.game.Give(&status.GiveInput{ID: "commanded", With: map[string]any{
-		status.GiverHole: wolfID, spells.CommandWordParameter: spells.CommandWordFlee, status.NumberTurnEnds: spells.CommandTurnEnds}})
+	// The wolf's flee is given as Command's own option gives it: its word and
+	// its compulsion's data (rpg-project#1949, call 21b), from the spell's
+	// WithByOption, so the fixture carries what a cast writes.
+	with := map[string]any{status.GiverHole: wolfID, status.NumberTurnEnds: spells.CommandTurnEnds}
+	for k, v := range commandOption(spells.CommandWordFlee) {
+		with[k] = v
+	}
+	given, err := s.scenes.game.Give(&status.GiveInput{ID: "commanded", With: with})
 	s.Require().NoError(err)
 	wolfs, err := status.ToData(given.Status)
 	s.Require().NoError(err)

@@ -5,85 +5,80 @@ package resolution
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
-// The words this package knows how to obey.
+// THE COMPULSION IS DATA (rpg-project#1949, call 21b). A Direction drives
+// the turn; without one, the Word is an act. So the walk is read from the
+// compulsion's Direction, Pace and Cornered, and the word switch holds only
+// acts: Grovel (it falls prone), the one act any status compels today.
 //
 // DECLARED HERE RATHER THAN IMPORTED FROM CONTENT, and the direction is the
-// point: what "approach" MEANS — toward the caster, on this turn's movement,
-// provoking — is a rule, and rules are this package's (ADR-0045 puts the
-// declaration in content and the execution here). Content declares the MENU:
-// which ids a client may choose from and what a person reads beside each one.
-//
-// The two lists have to agree, and nothing in the type system makes them.
-// TestEveryWordOnCommandsMenuIsAWordThisPackageObeys is what makes a
-// disagreement loud, because the failure otherwise is silent and looks like
-// nothing: a creature under an order this package has no arm for would spend
-// its turn standing exactly where a creature under no order stands.
-//
-// Unexported because Obey is the only door onto them. A caller that could name
-// a word would be a second authority on what the word does.
-const (
-	wordApproach = "approach"
-	wordFlee     = "flee"
-	wordGrovel   = "grovel"
-	// wordTurned is the word a held turned status compels (rpg-project#1949):
-	// the holder runs from its giver. Its walk is Flee's, the same away
-	// move of its own turn's movement by the path the encounter gives, and
-	// the same provoking. Two halves of the turned rule are not this arm's
-	// yet. It Dashes: the encounter already walks and prices a run
-	// (encounter.Routed.Dash, paid through the host's Dasher), and what is
-	// missing is a run flag on [MoveDirective] set here and session's
-	// compelled intent passing it on; how a compulsion says it runs is
-	// call 21 (the compelled-turn picture), so it is not built here. With
-	// nowhere to go it takes Dodge (Kirk ruled 2026-12-31): today an empty
-	// route stands the creature still with a stayed beat and ends its
-	// turn, and the Dodge in its place is the encounter's to add.
-	wordTurned = "turned"
-)
+// point: what an act MEANS is a rule, and rules are this package's (ADR-0045
+// puts the declaration in content and the execution here). Unexported
+// because Obey is the only door onto them.
+const wordGrovel = "grovel"
 
-// ObeyInput is one compelled creature's turn: who is compelled, by whom, which
-// word, and the interaction the word happens inside.
+// bridgeWords are the shipped walks' old words, which the rulebook still
+// writes beside their data until its own last step drops them
+// (rpg-project#1949 comment 8290048814, follow-on 4). Obey reads the DATA;
+// a bridge word is only checked against it, because a compulsion whose two
+// halves disagree would otherwise be obeyed by whichever half was read. Any
+// other word beside a Direction is an act beside a walk, and refused. When
+// the rulebook drops the words this list goes, and a Word beside a Direction
+// is refused outright.
+var bridgeWords = map[string]effects.Value{
+	"approach": status.CompelToward,
+	"flee":     status.CompelAway,
+	"turned":   status.CompelAway,
+}
+
+// ObeyInput is one compelled creature's turn: who is compelled, the
+// compulsion it holds, what holds it there, and the interaction the turn
+// happens inside.
 type ObeyInput struct {
 	// Interaction is the cast, the world and the seams, built exactly as a verb
 	// builds them for any other resolution. Obey supplies the machine, so
 	// Interaction.Machine must be nil: the word IS the machine here.
 	//
-	// A WHOLE INTERACTION RATHER THAN A BAG OF SHEETS, because one of the three
-	// words applies a condition, and a condition is applied by publishing on a
-	// bus that only this package may create (ADR-0038). Approach and Flee
-	// publish nothing and would be happy with less; a second, thinner door for
-	// them would be a second answer to "what does the word do", which is the
-	// one thing a closed vocabulary exists to prevent.
+	// A WHOLE INTERACTION RATHER THAN A BAG OF SHEETS, because an act
+	// (Grovel) applies a status, and a status is given by publishing on a
+	// bus that only this package may create (ADR-0038). A walk publishes
+	// nothing and would be happy with less; a second, thinner door for it
+	// would be a second answer to "what does the compulsion do".
 	Interaction *Input
 
 	// Member is the compelled creature, and the recipient of anything the word
 	// leaves behind.
 	Member string
 
-	// CasterID is who gave the order. Approach and Flee are measured from them,
-	// which is why the compulsion stored it rather than deriving it later: the
-	// caster may be dead, unconscious or across the map by the time the turn
-	// comes round, and the anchor is still the anchor.
-	CasterID string
+	// Compulsion is the compulsion the member's sheet holds, exactly as
+	// [status.ReadSheetOf] reads it ([status.SheetRead.Compelled]): the
+	// rulebook's own type, so a caller hands it over whole and translates
+	// nothing. By is whom a walk is measured from: stored rather than derived
+	// later, because the giver may be dead, unconscious or across the map by
+	// the time the turn comes round, and the anchor is still the anchor.
+	// Direction, Pace and Cornered are the walk; Word is an act. A compulsion
+	// this package cannot carry out is refused rather than passed over,
+	// because a compelled creature whose turn did nothing would look exactly
+	// like a creature that was never compelled.
+	Compulsion status.Compelled
 
-	// Word is which order was given: one of the ids the compulsion stored, which
-	// are the ids the Command profile's menu lists. An id this package has no arm for is refused rather than passed
-	// over, because a compelled creature whose word did nothing would spend its
-	// turn looking exactly like a creature that was never compelled.
-	Word string
-
-	// Source is what the effects name as their cause — the Commanded condition,
-	// for everything that obeys today. It is the caller's to state for the same
-	// reason publishCondition's source is: this package does not guess what put
-	// somebody under an order.
+	// Source is what the effects name as their cause: the held status that
+	// compels the member ([status.SheetRead.CompelledBy]), turned for a
+	// turned creature, commanded for a commanded one, an author's own for
+	// theirs. REQUIRED, and never defaulted to Command: this package does
+	// not guess what put somebody under an order, and a walk narrated with
+	// the wrong cause tells an observer the wrong story.
 	Source core.Ref
 }
 
@@ -114,8 +109,10 @@ type ObeyOutput struct {
 //
 // # It moves nobody
 //
-// Exactly as imposeMove moves nobody. Approach and Flee come back as an
-// [ImposedMove] naming a policy, an anchor and a budget, and the cells are read
+// Exactly as imposeMove moves nobody. A walk (any compulsion with a
+// Direction: Command's approach and flee, turned, an author's own) comes back
+// as an [ImposedMove] naming a policy, an anchor, a budget, whether it runs
+// and what it does cornered, and the cells are read
 // from the field under encounter's own fold — so a compelled walk obeys the
 // same refusals a chosen step does and there is no second author of passability
 // (rpg-project#431 §2). Grovel is the exception, and it is the one this package
@@ -124,18 +121,21 @@ type ObeyOutput struct {
 //
 // # Every word ends the turn, and that is not one of these effects
 //
-// The text ends the turn for all three orders, and nothing below says so. Ending
+// The text ends the turn for every compulsion, and nothing below says so. Ending
 // a turn is the composition's, and it reaches it as the terminal nature of the
 // intent the driver returns rather than as a fourth kind of consequence this
 // package would then be describing without owning.
 //
-// # Why the words are a closed switch here and not content
+// # A walk is data; only an act is a word
 //
-// Because each one is a RULE — what "approach" means is "toward the caster, on
-// this turn's movement, provoking" — and a rule is this package's to hold
-// (ADR-0045 puts the DECLARATION in content, and content declares the menu).
-// A word the switch has no arm for is [ErrBadAction] naming the word; Halt is
-// deliberately absent (design §7.4).
+// A Direction drives the turn; without one, the Word is an act
+// (rpg-project#1949, call 21b). What a walk means, "toward or away from By,
+// walking or running, on this turn's movement, provoking", is read from the
+// compulsion's data, so an author's compulsion with no word is obeyed like a
+// shipped one. An act is a RULE this package holds in a closed switch
+// (ADR-0045): an act with no arm is [ErrBadAction] naming the word; Halt is
+// deliberately absent (design §7.4). A compulsion whose word and data
+// disagree is refused ([checkCompulsion]).
 func Obey(ctx context.Context, in *ObeyInput) (*ObeyOutput, error) {
 	machine, err := newObey(in)
 	if err != nil {
@@ -151,7 +151,7 @@ func Obey(ctx context.Context, in *ObeyInput) (*ObeyOutput, error) {
 
 	outcome, ok := out.Outcome.(ObeyOutcome)
 	if !ok {
-		return nil, fmt.Errorf("%w: obeying %q produced %T", ErrBadStep, in.Word, out.Outcome)
+		return nil, fmt.Errorf("%w: obeying %q produced %T", ErrBadStep, in.Source.ID, out.Outcome)
 	}
 
 	return &ObeyOutput{Effects: outcome.Effects, Resolved: out}, nil
@@ -178,9 +178,9 @@ func (m *obeyMachine) statusGrovel(cast *Participants) (Step, error) {
 	return Gather{name: "impose prone", run: func(ctx context.Context, _ events.EventBus) (Step, error) {
 		c := cast.courier
 		mark := len(c.given)
-		from := sourced{Holder: m.in.CasterID, Status: m.in.Source.ID, From: status.OriginOfRef(&m.in.Source)}
+		from := sourced{Holder: m.in.Compulsion.By, Status: m.in.Source.ID, From: status.OriginOfRef(&m.in.Source)}
 		apply := status.Apply{Status: proneStatus, To: m.in.Member}
-		if _, err := c.giveOne(ctx, from, apply, courierEvent{Holder: m.in.CasterID}); err != nil {
+		if _, err := c.giveOne(ctx, from, apply, courierEvent{Holder: m.in.Compulsion.By}); err != nil {
 			return nil, err
 		}
 		return Done{Outcome: ObeyOutcome{Effects: appliedStatuses(c, mark)}}, nil
@@ -191,8 +191,8 @@ func (m *obeyMachine) statusGrovel(cast *Participants) (Step, error) {
 // path.
 var proneStatus = refs.Statuses.Prone().ID
 
-// newObey validates the order and refuses a word nothing can obey, before any
-// interaction is opened.
+// newObey validates the order and refuses a compulsion nothing can carry
+// out, before any interaction is opened.
 func newObey(in *ObeyInput) (Machine, error) {
 	if in == nil {
 		return nil, ErrNilInput
@@ -206,38 +206,95 @@ func newObey(in *ObeyInput) (Machine, error) {
 	if in.Member == "" {
 		return nil, fmt.Errorf("%w: nobody was compelled", ErrBadAction)
 	}
-	if in.CasterID == "" {
-		return nil, fmt.Errorf("%w: %q was compelled by nobody", ErrBadAction, in.Member)
+	if err := checkCompulsion(in.Compulsion); err != nil {
+		return nil, fmt.Errorf("%w: %q %w", ErrBadAction, in.Member, err)
 	}
-	switch in.Word {
-	case wordApproach, wordFlee, wordGrovel, wordTurned:
-	default:
-		return nil, fmt.Errorf("%w: %q is not a word anything knows how to obey", ErrBadAction, in.Word)
+	if in.Source.ID == "" {
+		return nil, fmt.Errorf("%w: %q's compelled turn names no cause: the held status that compels it is its source", ErrBadAction, in.Member)
 	}
 
 	return &obeyMachine{in: in}, nil
 }
 
-// Start is pure: the two walking words describe themselves and finish, and the
-// one that leaves something behind builds it here and publishes it in a step.
+// checkCompulsion refuses, in words, a compulsion this package cannot carry
+// out. The rulebook's Game.Check refuses the same shapes at the giving; this
+// package does not trust that, because what it is handed may come from
+// anywhere, and a contradiction obeyed by whichever half was read is worse
+// than a refusal. The sentences are the rulebook's, so a person reads one
+// story wherever it is refused.
+func checkCompulsion(c status.Compelled) error {
+	if c.By == "" {
+		return errors.New("was compelled by nobody")
+	}
+	if c.Word == "" && c.Direction == "" {
+		return errors.New("compels nothing: it names no word and no direction")
+	}
+	sets := []struct {
+		field string
+		value effects.Value
+		set   []effects.Value
+		say   string
+	}{
+		{"direction", c.Direction, []effects.Value{status.CompelToward, status.CompelAway}, "toward or away"},
+		{"pace", c.Pace, []effects.Value{status.PaceWalk, status.PaceDash}, "walk or dash"},
+		{"cornered", c.Cornered, []effects.Value{status.CorneredDodge, status.CorneredStand}, "dodge or stand"},
+	}
+	for _, one := range sets {
+		if one.value != "" && !slices.Contains(one.set, one.value) {
+			return fmt.Errorf("is compelled, and its %s cannot be %q: %s", one.field, one.value, one.say)
+		}
+	}
+	if c.Direction == "" {
+		if c.Pace != "" || c.Cornered != "" {
+			return fmt.Errorf("is compelled, says a pace (%q) or what it does cornered (%q) and no direction to go in", c.Pace, c.Cornered)
+		}
+		if c.Word == wordGrovel {
+			return nil
+		}
+		if _, walks := bridgeWords[c.Word]; walks {
+			return fmt.Errorf("is compelled, and %q is not an act anything knows how to obey: a walk is read from its direction, and it has none", c.Word)
+		}
+		return fmt.Errorf("is compelled, and %q is not an act anything knows how to obey", c.Word)
+	}
+	if c.Pace == "" || c.Cornered == "" {
+		return fmt.Errorf("is compelled, goes %s and does not say both its pace (%q) and what it does cornered (%q): a direction needs both",
+			c.Direction, c.Pace, c.Cornered)
+	}
+	if c.Word == "" {
+		return nil
+	}
+	goes, walks := bridgeWords[c.Word]
+	if !walks {
+		return fmt.Errorf("is compelled, and the word %q is an act and it also goes %s: a direction drives the turn, so an act takes none", c.Word, c.Direction)
+	}
+	if goes != c.Direction {
+		return fmt.Errorf("is compelled, and the word %q goes %s and its direction says %s: the word and the data must agree", c.Word, goes, c.Direction)
+	}
+	return nil
+}
+
+// Start is pure: a walk describes itself and finishes, and the act that
+// leaves something behind builds it here and publishes it in a step. A
+// Direction drives the turn, whatever word stands beside it; without one,
+// the word is an act.
 func (m *obeyMachine) Start(_ context.Context, cast *Participants) (Step, error) {
-	switch m.in.Word {
-	case wordApproach:
-		return Done{Outcome: ObeyOutcome{Effects: []ImposedEffect{m.walk(combatActions.MoveToward)}}}, nil
-	case wordFlee, wordTurned:
-		return Done{Outcome: ObeyOutcome{Effects: []ImposedEffect{m.walk(combatActions.MoveAway)}}}, nil
+	c := m.in.Compulsion
+	if c.Direction != "" {
+		return Done{Outcome: ObeyOutcome{Effects: []ImposedEffect{m.walk(c)}}}, nil
+	}
+	switch c.Word {
 	case wordGrovel:
 		return m.grovel(cast)
 	default:
-		// newObey closed the vocabulary before the interaction opened, so this
+		// newObey closed the acts before the interaction opened, so this
 		// is a defect in this file rather than a bad order. It refuses instead
 		// of finishing empty, because a compelled turn that imposed nothing
 		// looks exactly like a turn nobody was compelled on.
-		return nil, fmt.Errorf("%w: %q reached the machine with no arm", ErrBadAction, m.in.Word)
+		return nil, fmt.Errorf("%w: %q reached the machine with no arm", ErrBadAction, c.Word)
 	}
 }
 
-// walk describes the move the word asks for.
+// walk describes the move the compulsion's data asks for.
 //
 // The budget is the TURN, because the whole of a compelled turn is the walk:
 // "moves toward you by the shortest and most direct route" and "spends its turn
@@ -250,15 +307,28 @@ func (m *obeyMachine) Start(_ context.Context, cast *Participants) (Step, error)
 // does, and the reach gets its swing.
 //
 // Pays nothing, because the turn IS the price. There is no PaysTurn and no arm
-// in payForMove for one.
-func (m *obeyMachine) walk(policy combatActions.MovePolicy) ImposedEffect {
+// in payForMove for one. A run's Dash is the creature's action, charged by
+// whoever walks it (the encounter, before it routes), not a price this
+// package pays.
+//
+// Dash and Cornered are the compulsion's Pace and Cornered, carried for the
+// board. Whether the creature IS cornered is not decided here: only the
+// board knows the room, so it reads Cornered when its route has nowhere
+// farther to go.
+func (m *obeyMachine) walk(c status.Compelled) ImposedEffect {
+	policy := combatActions.MoveToward
+	if c.Direction == status.CompelAway {
+		policy = combatActions.MoveAway
+	}
 	source := m.in.Source
 	directive := &MoveDirective{
 		Policy:   policy,
-		AnchorID: m.in.CasterID,
+		AnchorID: c.By,
 		Turn:     true,
 		Pays:     combatActions.PaysNothing,
 		Provokes: true,
+		Dash:     c.Pace == status.PaceDash,
+		Cornered: c.Cornered,
 	}
 
 	return ImposedEffect{
@@ -272,7 +342,7 @@ func (m *obeyMachine) walk(policy combatActions.MovePolicy) ImposedEffect {
 
 // grovel puts the creature prone, here, on this interaction's bus.
 //
-// APPLIED RATHER THAN DESCRIBED, and the asymmetry with the two walking words
+// APPLIED RATHER THAN DESCRIBED, and the asymmetry with a walk
 // is the division this package already draws: a condition is finished when this
 // package is done with it and a move is not. "Falls prone and then ends its
 // turn" is a condition landing, so it lands the way every other condition

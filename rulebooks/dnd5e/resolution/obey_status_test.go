@@ -38,7 +38,7 @@ func (s *GiveStatusStatusesTestSuite) TestAGrovelEndsAStatusThatEndsWhenProneIsG
 			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
 		},
-	}, Member: heroID, CasterID: courierClericID, Word: wordGrovel, Source: *refs.Statuses.Commanded()})
+	}, Member: heroID, Compulsion: status.Compelled{Word: wordGrovel, By: courierClericID}, Source: *refs.Statuses.Commanded()})
 	s.Require().NoError(err)
 
 	held := links(statusesOf(out.Resolved, heroID))
@@ -58,36 +58,30 @@ func (s *GiveStatusStatusesTestSuite) TestAGrovelEndsAStatusThatEndsWhenProneIsG
 	s.False(endedHas(out.Resolved, heroID, status.RefOf("bowed").String()), "told under the break, not again on Ended")
 }
 
-// TestEveryWordARulebookStatusCompelsIsObeyed: each word a rulebook status
-// compels on its holder's sheet (turned's "turned"; commanded's word is
+// TestEveryCompulsionARulebookStatusHoldsIsObeyed: each rulebook status
+// that compels its holder with no word hole (turned; commanded's word is
 // Command's menu, held by TestEveryWordOnCommandsMenuIsAWordThisPackageObeys)
-// reaches an arm. Catches: a held turned whose turn is refused as a word
-// nothing obeys, which would stop its holder's turn in play.
-func (s *ObeyTestSuite) TestEveryWordARulebookStatusCompelsIsObeyed() {
-	var words []string
+// is given, read off its holder's sheet and obeyed from its data, its cause
+// its own ref. Catches: a held turned whose turn is refused, which would
+// stop its holder's turn in play.
+func (s *ObeyTestSuite) TestEveryCompulsionARulebookStatusHoldsIsObeyed() {
+	var ids []string
 	for _, st := range status.Rulebook() {
 		for _, e := range st.Effects {
 			for _, do := range e.Do {
 				if c, ok := do.(status.Compelled); ok && !strings.HasPrefix(c.Word, "$") {
-					words = append(words, c.Word)
+					ids = append(ids, st.Name)
 				}
 			}
 		}
 	}
-	s.Require().Contains(words, "turned", "the rulebook's turned compels its word")
-	for _, word := range words {
-		s.Run(word, func() {
-			fixtures := s.fixtures()
-			out, err := Obey(s.ctx, &ObeyInput{
-				Interaction: s.interaction(fixtures,
-					Participant{Character: fixtures.saver(14)}, Participant{Character: fixtures.bard(1)}),
-				Member: heroID, CasterID: bardID, Word: word, Source: *refs.Statuses.Commanded(),
-			})
-			s.Require().NoError(err)
-			s.Require().NotEmpty(out.Effects)
-			s.Require().NotNil(out.Effects[0].Move)
-			s.Equal(combatActions.MoveAway, out.Effects[0].Move.Policy, "it runs from its giver")
-			s.Equal(bardID, out.Effects[0].Move.AnchorID)
+	s.Require().Contains(ids, "turned", "the rulebook's turned compels its holder")
+	for _, id := range ids {
+		s.Run(id, func() {
+			moved := s.obeyed(s.heldCompulsion(rulebookGame(), id, nil), *status.RefOf(id))
+			s.Equal(status.RefOf(id).String(), moved.Ref.String())
+			s.Equal(combatActions.MoveAway, moved.Move.Policy, "it runs from its giver")
+			s.Equal(bardID, moved.Move.AnchorID)
 		})
 	}
 }
