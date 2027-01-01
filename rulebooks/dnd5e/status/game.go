@@ -620,6 +620,9 @@ func (g *Game) checkAsking(ids []string, holds bool) []error {
 		for _, problem := range onQuestions(w) {
 			bad("%s", problem)
 		}
+		for _, problem := range onBystanders(w) {
+			bad("%s", problem)
+		}
 		if holds {
 			for _, asked := range asksOf(w) {
 				if _, ok := textOf(asked); !ok {
@@ -666,6 +669,18 @@ func (g *Game) checkAsking(ids []string, holds bool) []error {
 						continue
 					}
 					with, _ := do["with"].(map[string]any)
+					if by, _ := do["with_by"].(map[string]any); len(by) > 0 {
+						with = maps.Clone(with)
+						if with == nil {
+							with = map[string]any{}
+						}
+						for _, key := range slices.Sorted(maps.Keys(by)) {
+							if _, twice := with[key]; twice {
+								bad("effect %d applies %q and writes %q in both with and with_by", i, target, key)
+							}
+							with[key] = by[key]
+						}
+					}
 					wants := map[string]bool{}
 					for _, m := range hole.FindAllSubmatch(t.text, -1) {
 						wants[string(m[1])] = true
@@ -841,7 +856,7 @@ func (w written) hears(on effects.Subject, what any, fact effects.Facet, value e
 // events. A leave_at may also come back from the result of a step that
 // damaged asked for (undead fortitude's save).
 var homes = map[string][]effects.Subject{
-	"base": {ArmorClass}, "scale": {Speed}, "cannot": {Can}, "use": {Wield}, "crit_range": {Attack},
+	"base": {ArmorClass}, "scale": {Speed, HitDice}, "cannot": {Can}, "use": {Wield}, "crit_range": {Attack},
 	"leave_at": {Damaged, DroppedToZero, SaveResult, RollResult, Choice}, "compelled": {Sheet},
 	"resistance": {Damaged}, "immunity": {Damaged}, "vulnerability": {Damaged}, "reroll": {Damage},
 	"obscures": {Sight}, "sees_through": {Sight},
@@ -849,7 +864,7 @@ var homes = map[string][]effects.Subject{
 
 // questions are the events that are only ever asked, never heard: a step
 // on one is never carried out.
-var questions = wordSet(ArmorClass, Sheet, Speed, AbilityScore, MaxHitPoints, Initiative, Can, Appearance, Wield, Damaged, Sight)
+var questions = wordSet(ArmorClass, Sheet, Speed, AbilityScore, MaxHitPoints, HitDice, Initiative, Can, Appearance, Wield, Damaged, Sight)
 
 // onQuestions is what is wrong with an effect or ending of w that is meant
 // to happen on a question, which is asked and never heard: a drain or fill
@@ -993,6 +1008,10 @@ func numbersRead(d Do) []string {
 		names = []string{d.AmountFrom}
 	case CritRange:
 		names = []string{d.FromNumber}
+	case Apply:
+		for _, key := range slices.Sorted(maps.Keys(d.WithBy)) {
+			names = append(names, d.WithBy[key].Number)
+		}
 	case SeesThrough:
 		names = []string{d.FeetFrom}
 	case Use:
@@ -1143,7 +1162,8 @@ var numberKeys = []string{"amount_from", "die_from", "dc_from", "rounds_from", "
 
 // withKeys is every key a giving of the status written as text may carry:
 // a hole's name, a resource's From, a number an effect's step reads (its
-// *_from fields and the Number of its steps tables), a number a change
+// *_from fields and the Number of its steps tables, an apply's with_by's
+// among them), a number a change
 // drains or fills by, and [GiverHole], [LinkHole] and [FromHole], which
 // every giving may carry. It reads the text as written, holes unfilled, so a game's
 // check and a giving read it alike.
@@ -1195,6 +1215,13 @@ func withKeys(text []byte) (map[string]bool, error) {
 			for _, key := range []string{"by", "dice_by", "dice_at_least_by"} {
 				if steps, ok := do[key].(map[string]any); ok {
 					name(steps["number"])
+				}
+			}
+			if by, ok := do["with_by"].(map[string]any); ok {
+				for _, steps := range by {
+					if steps, ok := steps.(map[string]any); ok {
+						name(steps["number"])
+					}
 				}
 			}
 		}

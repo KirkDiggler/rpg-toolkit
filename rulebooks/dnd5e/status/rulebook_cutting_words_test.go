@@ -34,14 +34,22 @@ var cuttingWordsOffer = status.Offer{To: "holder", For: "cutting words",
 	Costs: effects.Cost{status.TurnCost: {status.CostReaction: 1}, status.PoolCost: {"inspiration": 1}},
 	Label: "Cutting Words",
 	Says: "Use your reaction and a Bardic Inspiration use to subtract your Bardic Inspiration die from this roll. " +
-		"You see the roll, not yet whether it succeeds."}
+		"You see the d20's face, not the roll's total, nor yet whether it succeeds."}
 
-// rolled is another creature's d20 of kind, rolled and pending, as the
-// bard hears it: seen, within 60 feet, and able to hear her, each as
-// given; an empty value leaves the fact out.
+// rolled is an enemy's d20 of kind, rolled and pending, as the bard hears
+// it: seen, within 60 feet, and able to hear her, each as given; an empty
+// value leaves the fact out. The roller is not her ally ([rolledBy] says
+// otherwise).
 func rolled(kind, seen, within, heard effects.Value) effects.Event {
+	return rolledBy(status.No, kind, seen, within, heard)
+}
+
+// rolledBy is [rolled] with the roller's stance toward her (roller_ally)
+// as given; an empty value leaves it out.
+func rolledBy(ally, kind, seen, within, heard effects.Value) effects.Event {
 	f := facts{status.FacetRollKind: kind, status.FacetRoller: "ogre-1"}
-	for facet, v := range map[effects.Facet]effects.Value{status.FacetSeen: seen, status.FacetWithin60ft: within, status.FacetHolderHeard: heard} {
+	for facet, v := range map[effects.Facet]effects.Value{status.FacetSeen: seen, status.FacetWithin60ft: within,
+		status.FacetHolderHeard: heard, status.FacetRollerAlly: ally} {
 		if v != "" {
 			f[facet] = v
 		}
@@ -57,14 +65,14 @@ func (s *CuttingWordsSuite) TestItPlaysAndSaysSo() {
 	st := s.bard[0]
 	s.False(status.SaysNotInPlay(st), "no longer a mark")
 	s.Equal("Cutting Words", st.Title)
-	s.Equal("When a creature you can see within 60 feet that can hear you makes an attack roll or an ability check, "+
+	s.Equal("When a creature you can see within 60 feet, not your ally, that can hear you makes an attack roll or an ability check, "+
 		"you may use your reaction and a Bardic Inspiration use to subtract your Bardic Inspiration die from its roll, "+
 		"after it rolls and before you know whether it succeeds. Damage rolls: not yet.", st.Detail)
 	s.Empty(st.Resources)
 }
 
-// An attack roll and an ability check she sees, within 60 feet, by a
-// creature that can hear her, are offered; the offer spends nothing.
+// An attack roll and an ability check she sees, within 60 feet, by an
+// enemy that can hear her, are offered; the offer spends nothing.
 func (s *CuttingWordsSuite) TestAnAttackOrACheckIsOffered() {
 	for _, kind := range []effects.Value{status.RollAttack, status.RollCheck} {
 		dos, after, gone := s.bard.Hear(rolled(kind, status.Yes, status.Yes, status.Yes))
@@ -80,7 +88,8 @@ func (s *CuttingWordsSuite) TestASaveIsNotOffered() {
 	s.Empty(asked(s.bard, rolled(status.RollSave, status.Yes, status.Yes, status.Yes)))
 }
 
-// Each of "you can see", "within 60 feet" and "that can hear you" holds the
+// Each of "you can see", "within 60 feet", "that can hear you" and "not
+// your ally" (the designs' "a hostile bard on an enemy's roll") holds the
 // offer back when it is no, and answers Depends, offering nothing, when the
 // courier leaves it out: the courier refuses that firing in words (law 9).
 func (s *CuttingWordsSuite) TestEachConditionHoldsItBack() {
@@ -88,6 +97,7 @@ func (s *CuttingWordsSuite) TestEachConditionHoldsItBack() {
 		"unseen":       rolled(status.RollAttack, status.No, status.Yes, status.Yes),
 		"past 60 feet": rolled(status.RollAttack, status.Yes, status.No, status.Yes),
 		"cannot hear":  rolled(status.RollAttack, status.Yes, status.Yes, status.No),
+		"her ally":     rolledBy(status.Yes, status.RollAttack, status.Yes, status.Yes, status.Yes),
 	} {
 		s.Empty(asked(s.bard, e), name)
 		s.Equal(effects.DoesNotApply, s.bard.Ask(e)[0].State, name)
@@ -96,6 +106,7 @@ func (s *CuttingWordsSuite) TestEachConditionHoldsItBack() {
 		"seen unsaid":     rolled(status.RollAttack, "", status.Yes, status.Yes),
 		"distance unsaid": rolled(status.RollAttack, status.Yes, "", status.Yes),
 		"hearing unsaid":  rolled(status.RollAttack, status.Yes, status.Yes, ""),
+		"stance unsaid":   rolledBy("", status.RollAttack, status.Yes, status.Yes, status.Yes),
 	} {
 		s.Equal(effects.Depends, s.bard.Ask(e)[0].State, name)
 	}
@@ -127,8 +138,8 @@ func (s *CuttingWordsSuite) TestTheYesSubtractsHerDie() {
 }
 
 // The moment is a word an author writes too: a status in text shaped like
-// Bend Luck (any creature's attack roll, check or save, seen) decodes, its
-// facts are closed yes/no words, and a value they do not hold is refused.
+// Bend Luck (any creature's attack roll, check or save, seen) decodes, and
+// each of its yes/no facts refuses a value it does not hold.
 func (s *CuttingWordsSuite) TestTheMomentIsAnAuthorsWord() {
 	bendLuck := `{"again":"ignore","effects":[` +
 		`{"on":["other_rolled"],"when":[{"roll_kind":["attack","check","save"],"seen":["yes"],"within_60ft":["yes"],` +
@@ -137,7 +148,9 @@ func (s *CuttingWordsSuite) TestTheMomentIsAnAuthorsWord() {
 		`{"on":["choice"],"when":[{"for":["bend luck"],"choice":["yes"]}],"do":[{"kind":"bonus","dice":"1d4","subtract":true}]}]}`
 	_, err := status.Decode("bend_luck", []byte(bendLuck))
 	s.Require().NoError(err)
-	_, err = status.Decode("bad_range", []byte(`{"again":"ignore","effects":[`+
-		`{"on":["other_rolled"],"when":[{"within_60ft":["maybe"]}],"do":[{"kind":"bonus","amount":1}]}]}`))
-	s.Require().Error(err, "within_60ft is yes or no")
+	for _, fact := range []string{"within_60ft", "holder_heard", "roller_ally"} {
+		_, err = status.Decode("bad_"+fact, []byte(`{"again":"ignore","effects":[`+
+			`{"on":["other_rolled"],"when":[{"`+fact+`":["maybe"]}],"do":[{"kind":"bonus","amount":1}]}]}`))
+		s.Require().Error(err, "%s is yes or no", fact)
+	}
 }

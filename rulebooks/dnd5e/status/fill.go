@@ -22,7 +22,8 @@ import (
 // FromNumber replaces its From; a [SeesThrough]'s FeetFrom replaces its
 // Feet; a [Count]'s RoundsFrom replaces its Rounds;
 // a [DealDamage]'s or a [Heal]'s AmountFrom
-// replaces its Amount. A step below the lowest written leaves the value as
+// replaces its Amount; an [Apply]'s WithBy writes each picked value into
+// its With. A step below the lowest written leaves the value as
 // written. ([Base]'s AmountFrom is read by [ArmorClassOf].)
 //
 // Each field Fill reads (and an AskSave's DCHalf and DCPlus with its
@@ -141,6 +142,31 @@ func Fill(dos []Do, numbers map[string]int) ([]Do, error) {
 				do.FeetFrom = ""
 			}
 			out[i] = do
+		case Apply:
+			if len(do.WithBy) > 0 {
+				with := maps.Clone(do.With)
+				if with == nil {
+					with = map[string]any{}
+				}
+				for _, key := range slices.Sorted(maps.Keys(do.WithBy)) {
+					by := do.WithBy[key]
+					n, _, err := steps(&by)
+					if err != nil {
+						return nil, err
+					}
+					if len(by.Dice) > 0 {
+						if v := stepped(by.Dice, n, ""); v != "" {
+							with[key] = v
+						}
+						continue
+					}
+					if v, ok := steppedOK(by.Amount, n); ok {
+						with[key] = v
+					}
+				}
+				do.With, do.WithBy = with, nil
+			}
+			out[i] = do
 		case Count:
 			if do.RoundsFrom != "" {
 				n, ok, err := number(do.RoundsFrom)
@@ -193,6 +219,18 @@ func stepped[V any](at map[int]V, n int, was V) V {
 		}
 	}
 	return was
+}
+
+// steppedOK is the value at the highest step of at not above n, and
+// whether any step is that low.
+func steppedOK(at map[int]int, n int) (int, bool) {
+	v, ok := 0, false
+	for _, step := range slices.Sorted(maps.Keys(at)) {
+		if step <= n {
+			v, ok = at[step], true
+		}
+	}
+	return v, ok
 }
 
 // GiverHole is the one hole the courier fills itself when a status gives

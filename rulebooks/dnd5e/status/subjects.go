@@ -91,8 +91,21 @@ const (
 	OtherTurnStart effects.Subject = "other_turn_start"
 	// OtherTurnEnd is another creature's turn ending.
 	OtherTurnEnd effects.Subject = "other_turn_end"
-	// ShortRest is the holder finishing a short rest.
+	// ShortRest is the holder's short rest being taken: every short-rest
+	// ending is on it, and it is heard before the rest's recovery (hit
+	// dice spent, pools refilled). It names the part [PartHearers]: who
+	// hears the holder as the rest is taken, the holder among them, which
+	// Song of Rest gives its song to. The host fills it; a step naming it
+	// on a hearing that leaves it out is refused, never given to nobody.
+	// What finishing the rest gives back is [ShortRestFinished].
 	ShortRest effects.Subject = "short_rest"
+	// ShortRestFinished is the holder finishing a short rest: heard after
+	// [ShortRest] and after the rest's recovery, so a status that lasts
+	// until the rest is over (rest_song) is still held when the hit dice are
+	// rolled ([HitDice]). It is modelled on [LongRestFinished]; its next
+	// user is Arcane Recovery, whose slots are chosen when a short rest
+	// finishes. The host hears it once the recovery is done.
+	ShortRestFinished effects.Subject = "short_rest_finished"
 	// LongRest is the holder's long rest passing: whatever lasts less than
 	// it is over, so every rest ending is on it, and so is every count
 	// that a rest clears (Sneak Attack's once per turn end or long rest).
@@ -196,6 +209,16 @@ const (
 	// MaxHitPoints is the holder's hit point maximum being worked out: a
 	// question. Its [Bonus] amounts add to the maximum.
 	MaxHitPoints effects.Subject = "max_hit_points"
+	// HitDice is the holder's spent hit dice being rolled at a short rest:
+	// a question, asked with no facts and the holder's numbers, and only
+	// when at least one hit die is spent. A [Bonus] answers with dice or an
+	// amount added once to what the dice heal (Song of Rest's die); a
+	// [Scale] multiplies the whole, after every bonus, rounding down once
+	// (a Periapt of Wound Closure's doubling). Each answer joins the
+	// healing's calculation as its own line, named by its status and
+	// sourced to its giver ([Game.ReadHitDice]). A floor on each die (the
+	// Durable feat's) is no answer here yet.
+	HitDice effects.Subject = "hit_dice"
 	// Can is the question "may the holder do this?", with FacetWhat one of
 	// CanMove, CanAct, CanNotice or CanSpeak. A [Cannot] answer that names
 	// it takes it away. See [CannotAny].
@@ -244,17 +267,35 @@ const (
 	// Words does not), FacetRoller (who rolled), FacetRollerAlly (the
 	// roller's stance toward the holder), FacetSeen (the holder sees the
 	// roller), FacetWithin60ft (the roller is within 60 feet of the holder)
-	// and FacetHolderHeard (the roller can hear the holder), and the numbers
-	// [NumberRoll] (the d20's kept face) and [NumberRollTotal] (the roll with
-	// every modifier added so far). The roll is pending: an [Offer] heard
+	// and FacetHolderHeard (the roller can hear the holder), and no other
+	// fact ([bystanderCarries]: a status narrowed by another is refused by
+	// [Game.Check]); and the number [NumberRoll] (the d20's kept face). The
+	// roll is pending: an [Offer] heard
 	// here is put to its chooser before the outcome is decided, and the
 	// [Bonus] and [Mode] answers of the [Choice] it brings back apply to the
 	// ROLLER's pending roll: Cutting Words' subtracted die.
 	//
-	// What the chooser may be shown is the roll as the roller has it (its
-	// kind, its face and its total so far), never what it is rolled against
-	// (an armor class, a DC) nor whether it succeeds: 2014 has the choice
-	// made after the roll and before the outcome is known.
+	// What the chooser may be shown is the roll's kind and its d20 face,
+	// never its total, what it is rolled against (an armor class, a DC) nor
+	// whether it succeeds: 2014 has the choice made after the roll and
+	// before the outcome is known. The post-roll design's R7 keeps the
+	// target number out of a window: "The target AC is not on it. ... a
+	// window that leaked it would tell a player whether their swing lands
+	// before they choose, which is the whole decision." R7's window shows
+	// the ROLLER their own total; a bystander's is another matter, for the
+	// same reason:
+	//   - On an attack roll the total leaks the outcome: an attack on the
+	//     holder's ally is rolled against an armor class the holder knows,
+	//     so the total says hit or miss. It also shows the roller's attack
+	//     bonus (total less face), which its stat block hides. Face only.
+	//   - On an ability check the DC is hidden, but the total still shows
+	//     the roller's modifier, and in a contest against the holder's ally
+	//     (a grapple) it is compared with a roll the holder has seen, which
+	//     tells the outcome. The same reasoning: face only.
+	//   - A saving throw (Bend Luck's) shows the roller's save modifier the
+	//     same way: face only.
+	// So the moment carries no total. A user that wants one (an ally's roll,
+	// whose modifiers the holder knows) brings its own ruling.
 	//
 	// A roll's damage is not this moment: damage dice rolled and pending
 	// are a moment of their own, not yet written (the dealer's own, which
@@ -319,6 +360,14 @@ const (
 // cast opened gives under the cast's link, and the courier names the
 // caster as it does for the cast.
 const PartOccupant = "occupant"
+
+// PartHearers is the part a [ShortRest] names: everyone who hears the
+// holder as the rest is taken, the holder among them (the encounter's
+// VoiceHearers). Song of Rest's [Apply] reaches them with To "hearers".
+// Resolution fills it on the short rest's hearing; a hearing that leaves
+// it out refuses the giving, naming the part, so a song is never given to
+// nobody in silence.
+const PartHearers = "hearers"
 
 // The facts 5e names about an event. An event carries every one that
 // applies; an effect's "when" names only the ones it cares about. A "when"
@@ -645,10 +694,10 @@ const (
 var (
 	subjects = wordSet(Attack, Attacked, AttackProceeds, Damage, Damaged, Save, Check, Hit,
 		AbilityScore, Speed, ArmorClass, Sheet,
-		TurnStart, TurnEnd, OtherTurnStart, OtherTurnEnd, ShortRest, LongRest, LongRestFinished,
+		TurnStart, TurnEnd, OtherTurnStart, OtherTurnEnd, ShortRest, ShortRestFinished, LongRest, LongRestFinished,
 		Cast, CastSeen, Inspire, Doused, StoodUp, LeftReach, Given, LinkEnded,
 		SaveResult, RollResult, Choice, effects.Ends,
-		FightStart, FightEnd, LeftFight, RunEnd, Relocated, Lapsed, DroppedToZero, Initiative, MaxHitPoints,
+		FightStart, FightEnd, LeftFight, RunEnd, Relocated, Lapsed, DroppedToZero, Initiative, MaxHitPoints, HitDice,
 		Can, Appearance, Wield, Rolled, OtherAttacked, OtherRolled, LeavingReach, Targeted, effects.Taken,
 		Hurt, DeclaresAttack, Sight, Entered, Left, OccupantTurnStart, OccupantRound)
 	facets = wordSet(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType,
@@ -709,14 +758,9 @@ const (
 	// on [Damaged], the component as dealt; on [Hurt] and [DroppedToZero],
 	// the blow's total.
 	NumberDamage = "damage"
-	// NumberRoll is "roll": on [Rolled] and the [Choice] fired back from an
-	// offer made there, the d20's kept face.
+	// NumberRoll is "roll": on [Rolled] and [OtherRolled], and the
+	// [Choice] fired back from an offer made there, the d20's kept face.
 	NumberRoll = "roll"
-	// NumberRollTotal is "roll_total": on [OtherRolled], the roll with
-	// every modifier added so far (the d20's face, the roller's bonuses
-	// and any bonus already taken), what the chooser is shown; never what
-	// it is rolled against.
-	NumberRollTotal = "roll_total"
 	// NumberWeaponDie is "weapon_die": on [Damage] and [Attack] for a weapon
 	// attack, the number of faces of the primary weapon component's damage
 	// die (12 for a greataxe's 1d12; a versatile weapon's die as wielded).

@@ -161,8 +161,9 @@ type Cause string
 
 // The causes no When decides, one per place the walk refuses an effect.
 const (
-	// CauseOverlap means an older status of the same name with Again
-	// Overlap is held, and only the oldest answers.
+	// CauseOverlap means another copy of the same name with Again Overlap
+	// answers (the oldest, or the most potent when its copies are ranked
+	// by PotentBy), or that no copy can because they cannot be ranked.
 	CauseOverlap Cause = "overlap"
 	// CauseOncePer means the effect has already done its things since the
 	// last of its OncePer events.

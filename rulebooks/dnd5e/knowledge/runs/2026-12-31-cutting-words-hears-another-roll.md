@@ -9,13 +9,13 @@ This is the rulebook part of the College of Lore's Cutting Words ([rpg-project#1
   - Its facts:
     - `roll_kind`: attack, check or save. It carries saves for Bend Luck; Cutting Words does not read them.
     - `roller` (new).
-    - `roller_ally` (new): the roller's stance toward the holder. Carried but not read, since 2014 lets her cut any creature's roll.
+    - `roller_ally` (new): the roller's stance toward the holder. Cutting Words offers only when it is No (second push, below).
     - `seen`: the holder sees the roller.
     - `within_60ft` (new).
     - `holder_heard` (new): the roller can hear the holder, `holder_seen`'s twin for hearing.
-  - Its numbers: `roll` (the face) and `roll_total` (new).
+  - Its number: `roll` (the face). The first push also carried `roll_total`; the second removed it (below).
 - **The answer needs no new kind.** A Choice's `Bonus{Subtract}` already says it. The new piece is the contract that `OtherRolled`'s Choice applies its answers to the ROLLER's pending roll. `OtherAttacked` already does this for a Mode before the roll (Protection). No bystander moment after the roll existed.
-- **`cutting_words` plays.** It costs the reaction and one `inspiration` use (`PoolCost`, the pool Bardic Inspiration spends). The die comes from her bard level (`Steps`: 1d6, 1d8 at 5, 1d10 at 10, 1d12 at 15). She is shown the roll as the roller has it, never the AC or DC it is rolled against, nor the outcome.
+- **`cutting_words` plays.** It costs the reaction and one `inspiration` use (`PoolCost`, the pool Bardic Inspiration spends). The die comes from her bard level (`Steps`: 1d6, 1d8 at 5, 1d10 at 10, 1d12 at 15). She is shown the roll's kind and its d20 face, never its total, the AC or DC it is rolled against, nor the outcome.
 - **Damage: not yet, in its words.** A damage roll needs a pending-damage moment (dice rolled, not dealt) that is not written. It would have two forms: the dealer's own, for Valor's Combat Inspiration, and a bystander's, for Cutting Words. A roll whose outcome is known (Silvery Barbs) is a later moment again.
 - **Charm immunity.** 2014 makes a creature immune to being charmed immune to Cutting Words. There is no charm-immunity fact, so it is named and not invented.
 
@@ -29,7 +29,7 @@ This is the rulebook part of the College of Lore's Cutting Words ([rpg-project#1
   - `within_60ft` (the roller→holder distance);
   - `holder_heard` (`Encounter.HearsVoiceOf(roller, holder)`);
   - `roller_ally` when the stance is known;
-  - the numbers `roll` and `roll_total`.
+  - the number `roll`, and no total.
 - In resolution's own PR, the Choice's `Bonus` joins the roller's pending roll as a subtracted die, and the pause shows the roll without its target.
 
 ## Evidence
@@ -52,3 +52,22 @@ This is the rulebook part of the College of Lore's Cutting Words ([rpg-project#1
   - No shipped sheet holds `cutting_words`.
 - **Gates:** module `fmt`/`tidy`/`golangci-lint` (0 issues) and `go test -race` are green. The root checks give 187, 28 and 53.
 - **Consumers:** `resolution` at `main` is green against `main` and against the head. It needs rpg-toolkit#3306's one-line `SkillChecks` adaptation at `jack_of_all_trades_test.go:65`.
+
+## Second push — matching the designs, after review 6581082211
+
+This push merges `origin/main` after rpg-toolkit#3308 (Song of Rest). The bard prose is rewritten: Jack, Song of Rest and Cutting Words all play, and Lore's skills are a question on the college's row. The push then matches rulings already made.
+
+- **A hostile bard on an enemy's roll.** Both bard designs say Cutting Words is "a hostile bard on an enemy's roll" (the bard level-1 design; the post-roll design's R5 and shelf). So the offer's when reads `roller_ally: no`, and her allies' rolls never prompt her. An unsaid stance answers Depends.
+- **Face only (post-roll R7).** R7: "The target AC is not on it. … a window that leaked it would tell a player whether their swing lands before they choose, which is the whole decision."
+  - On an attack against her ally, the total says hit or miss, because she knows the AC. It also shows the roller's attack bonus.
+  - On a check, the total shows the roller's modifier, and in a contest with her ally it tells the outcome.
+  - On a save, the total shows the save modifier.
+  - So `roll_total` is removed. The moment carries the face (`roll`) only.
+- **The check knows what a bystander's moment carries.** `bystanderCarries` in `status/bystander_facts.go` is a table, and `Game.Check` refuses an effect or ending narrowed by a fact outside it, naming the fact and the row.
+  - `other_rolled`: roll_kind, roller, roller_ally, seen, within_60ft, holder_heard.
+  - `other_attacked`: the attack's facts as resolution assembles them, target_holds, and the bystander's target_ally, beside_holder, seen, shield and armored.
+  - The review's three probes are now refused in words: `within_30ft` and `armored` on other_rolled, and `roller_ally` on other_attacked.
+- **The baked distance.** `within_60ft` is a fixed fact, so a second user at 30 ft is refused at load, which is honest. Follow-up: a real distance on a bystander's moment that a when can bound. It is not built here.
+- **c12 pinned.** `holder_heard` and `roller_ally` each refuse "maybe", beside `within_60ft`. (`seen` is not a closed yes/no word in decode today; that is not widened here.)
+
+Evidence for this push is in the PR body.
