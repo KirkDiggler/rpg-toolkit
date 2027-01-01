@@ -423,7 +423,11 @@ func (c *Character) PassivePerception() int {
 	if !c.canNotice() {
 		return 0
 	}
-	return 10 + c.GetSkillModifier(skills.Perception) + sumSourced(c.skillBonuses(skills.Perception))
+	bonuses, err := c.skillBonuses(skills.Perception)
+	if err != nil {
+		return 0
+	}
+	return 10 + c.GetSkillModifier(skills.Perception) + sumSourced(bonuses)
 }
 
 // GetSavingThrowModifier returns the total modifier for a saving throw
