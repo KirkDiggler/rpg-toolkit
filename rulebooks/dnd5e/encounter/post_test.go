@@ -621,7 +621,7 @@ func TestARevealedFootprintDoorBringsItsCrossings(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, enc.revealConcealmentTo("alice", enc.field.concealmentOf("secret-gate"), "test", 0))
-	require.NoError(t, enc.appendCellsRevealedBeat("alice", before))
+	require.NoError(t, enc.appendCellsRevealedBeat("alice", before, nil))
 
 	// crossingsIn is every doorway of the leaf a payload's list carries,
 	// requiring each is marked a crossing.

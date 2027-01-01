@@ -106,7 +106,7 @@ func (e *Encounter) refreshChangedStanding(state *participationState) (map[Membe
 	// skips a member a sight refresh already wrote. The rebuild's own Changed
 	// lists are the answer (rpg-toolkit#2073 review, found by F2).
 	subjects := changedSubjects(deltas)
-	if err = e.appendSightedBeats(deltas, subjects, uint64(e.clock.ToData().HighWater)); err != nil {
+	if err = e.appendSightedBeats(deltas, subjects, uint64(e.clock.ToData().HighWater), nil); err != nil {
 		return nil, err
 	}
 	return deltas, nil

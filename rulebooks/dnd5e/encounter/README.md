@@ -177,6 +177,23 @@ the earlier receipt never includes the later, newly authorized knowledge.
 No extra look runs; unrelated discoveries and reaction refreshes do not
 inherit this provenance. A wake resumed by a later command does not carry it.
 
+A direct keyed layout change also retains `unlock_replay_cut`, linking the
+same recipient's complete permitted atlas to that exact floor or reveal
+entry. This reuses the after-atlas that produced the delta; a skipped sweep
+or unchanged floor writes no atlas. `unlock_replay_sight` records whether
+the sweep ran and identifies the sight notification the target-door receipt
+can cover. Other object/creature observation changes are marked unsupported,
+not explained by the target door. `unlock_replay_end` names the exact
+ordered private evidence entries the operation retained and refuses to
+certify a paused operation as complete. A surviving closure does not make
+missing or trimmed evidence replayable. All three rows are Record-only and
+count against the ordinary entry-count retention window. Use
+`ReadUnlockObservation`, `ReadUnlockReplayCut`, `ReadUnlockReplaySight`,
+and `ReadUnlockReplayEnd` to decode them. The cut reader restores the
+encounter orientation; the caller still verifies the original links and
+Story audience. A layout receipt can link to `concealment_revealed`; that
+does not certify that a consumer can replay the secret learned there.
+
 `visible` is the axial seen-now set from that pass's sweep, including known
 cells that return to view. An absent `visible` means the floor sweep skipped:
 while folding the ordered receipts, keep the prior visible set, not an empty
@@ -192,6 +209,22 @@ The normal save and load preserve receipts within the Record window. These
 entries consume Record sequence numbers and count toward finite retention;
 the source sequence can itself age out. A live view never reconstructs an
 expired receipt.
+
+## Reading a standalone walk cut
+
+A host can request `StepInput.RetainWalkCut` for a standalone voluntary
+world-clock step (`EndWalk`, a player mover outside a bubble, and an
+open `move:` act). An ineligible step returns the ordinary `StepOutput`
+without a receipt. `ReadWalkReplayCut` decodes the private receipt.
+`walk_replay_cut` binds the executed ends to the original
+movement beat for the mover or a direct recipient with current testimony at
+both ends. Its witness sight is the result of the existing sight pass; the
+mover gets the actual swept visibility. Additional observed changes,
+interruptions, door crossings, or a clock change do not get a cut. A
+landing witness with no current origin does not authorize a Walk stretch.
+If any observer transition produces another beat in the step refresh,
+no seat receives a cut, including the mover.
+The receipt is private Record input, not an additional player beat.
 
 ## Writing a creature's table
 

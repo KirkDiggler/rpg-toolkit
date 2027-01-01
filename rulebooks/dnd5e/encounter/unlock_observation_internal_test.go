@@ -265,26 +265,40 @@ func TestKeyedUnlockObservationPrivacy(t *testing.T) {
 }
 
 func TestKeyedUnlockReceiptsFollowRecordRetention(t *testing.T) {
-	in := unlockViewHall(t, SharingOwn)
-	in.Retention = 1
-	e, err := NewEncounter(in)
-	require.NoError(t, err)
-	keyHold(t, e, "alice", hkServant)
-	out, err := keyUnlock(e, keyWay, true)
-	require.NoError(t, err)
-	entries, _ := retainedUnlockViews(t, e)
-	require.Len(t, entries, 2, "the live verb never trims its own receipts")
+	for _, window := range []struct {
+		entries int
+		tags    []string
+	}{
+		{entries: 1, tags: []string{"unlock_replay_end"}},
+		{entries: 2, tags: []string{"clock", "unlock_replay_end"}},
+	} {
+		in := unlockViewHall(t, SharingOwn)
+		in.Retention = window.entries
+		e, err := NewEncounter(in)
+		require.NoError(t, err)
+		keyHold(t, e, "alice", hkServant)
+		out, err := keyUnlock(e, keyWay, true)
+		require.NoError(t, err)
+		entries, _ := retainedUnlockViews(t, e)
+		require.Len(t, entries, 2, "the live verb never trims its own receipts")
 
-	loaded, err := LoadEncounter(&LoadEncounterInput{Data: e.ToData(), Capabilities: in.Capabilities})
-	require.NoError(t, err)
-	entries, _ = retainedUnlockViews(t, loaded)
-	require.Empty(t, entries, "the subsequent tick filled the finite Record window")
-	read, err := loaded.ReadRecord(&ReadRecordInput{})
-	require.NoError(t, err)
-	require.Len(t, read.Entries, 1)
-	require.Equal(t, "clock", read.Entries[0].Tags["tag"])
-	_, err = loaded.Story(&StoryInput{Audience: "alice", AfterSeq: out.Seq})
-	require.ErrorIs(t, err, ErrTrimmed)
+		loaded, err := LoadEncounter(&LoadEncounterInput{Data: e.ToData(), Capabilities: in.Capabilities})
+		require.NoError(t, err)
+		entries, _ = retainedUnlockViews(t, loaded)
+		require.Empty(t, entries, "the subsequent tick and closure filled the finite Record window")
+		read, err := loaded.ReadRecord(&ReadRecordInput{})
+		require.NoError(t, err)
+		var tags []string
+		for _, row := range read.Entries {
+			tags = append(tags, row.Tags["tag"])
+			if row.Tags["tag"] == "unlock_replay_end" {
+				require.Empty(t, row.Audience, "the surviving closure is not a player fact")
+			}
+		}
+		require.Equal(t, window.tags, tags)
+		_, err = loaded.Story(&StoryInput{Audience: "alice", AfterSeq: out.Seq})
+		require.ErrorIs(t, err, ErrTrimmed, "a surviving closure does not make a trimmed source an empty success")
+	}
 }
 
 func TestKeyedUnlockUsesExistingSweep(t *testing.T) {
