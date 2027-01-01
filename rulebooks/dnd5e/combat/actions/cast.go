@@ -189,6 +189,11 @@ type CastProfile struct {
 	// where the rows become a grid. One row and one input is the shape the
 	// aimed cell already proved.
 	Options []CastOption `json:"options,omitempty"`
+
+	// Affects narrows whom the cast lands on among its recipients: the
+	// creature types it affects, and the senses by which a recipient must
+	// perceive its caster ([CastAffects]). Nil affects every recipient.
+	Affects *CastAffects `json:"affects,omitempty"`
 }
 
 // CastOption is one entry on a cast's menu: what the request sends back, and
@@ -330,10 +335,16 @@ func (p CastProfile) Validate() error {
 		}
 	}
 
+	if p.Affects != nil {
+		if err := p.Affects.Validate(); err != nil {
+			return err
+		}
+	}
+
 	if p.Area != nil && p.Area.Place != nil {
 		if p.Area.Footprint.Origin != AreaOriginPoint || p.Save != nil || p.Attack != nil || p.Healing != nil ||
 			p.Stabilize || len(p.Damage) > 0 || len(p.DamageIfInjured) > 0 || len(p.Effects) > 0 ||
-			p.Move != nil || len(p.Options) > 0 || p.Area.Catches != AreaCatchesEveryone {
+			p.Move != nil || len(p.Options) > 0 || p.Area.Catches != AreaCatchesEveryone || p.Affects != nil {
 			return fmt.Errorf("a cast that opens a place requires a footprint at a point and gives nothing else: what the place does is its status's")
 		}
 		if p.Concentrating == nil && p.Lasting == nil {
@@ -342,7 +353,7 @@ func (p CastProfile) Validate() error {
 	}
 
 	if p.Attack != nil {
-		if p.Attack.Category != AttackCategorySpell || p.Save != nil || p.Healing != nil || p.Stabilize || len(p.Damage) > 0 || len(p.DamageIfInjured) > 0 || len(p.Effects) > 0 || p.Maintained() || p.Area != nil || len(p.HealingExcludes) > 0 {
+		if p.Attack.Category != AttackCategorySpell || p.Save != nil || p.Healing != nil || p.Stabilize || len(p.Damage) > 0 || len(p.DamageIfInjured) > 0 || len(p.Effects) > 0 || p.Maintained() || p.Area != nil || len(p.HealingExcludes) > 0 || p.Affects != nil {
 			return fmt.Errorf("spell attack cast must carry only its attack and optional on-hit movement")
 		}
 		if p.MinTargets != 1 || p.MaxTargets != 1 || (p.Target != CastTargetOneCreature && p.Target != CastTargetTouch) {
@@ -511,6 +522,10 @@ func (p CastProfile) Clone() CastProfile {
 	}
 	if p.Options != nil {
 		clone.Options = append([]CastOption(nil), p.Options...)
+	}
+	if p.Affects != nil {
+		affects := p.Affects.Clone()
+		clone.Affects = &affects
 	}
 	return clone
 }

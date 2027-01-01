@@ -542,6 +542,13 @@ const (
 	// CanAct is a FacetWhat value: taking actions, bonus actions and
 	// reactions.
 	CanAct effects.Value = "act"
+	// CanReact is a FacetWhat value: taking reactions alone. A status that
+	// takes acting away ([CanAct]) takes reacting with it, so a reader of
+	// reacting counts both ([CannotAny]); one that takes only reacting
+	// leaves actions and bonus actions. Turned takes it (the cleric's Turn
+	// Undead, and the paladin's Turn the Unholy, its second giver); the
+	// reaction offers' price is what asks it.
+	CanReact effects.Value = "react"
 	// CanNotice is a FacetWhat value: perceiving at all, seeing and
 	// hearing (asleep, unconscious). A creature that cannot notice
 	// perceives nothing, by sight or without it.

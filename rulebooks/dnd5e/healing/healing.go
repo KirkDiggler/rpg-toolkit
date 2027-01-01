@@ -30,10 +30,43 @@ type Modifier struct {
 
 // Declaration is one homogeneous pool and its sourced fixed contributions. A
 // declaration with no Dice and at least one modifier is a fixed heal: it rolls
-// nothing and gives exactly what its modifiers say.
+// nothing and gives exactly what its modifiers say. Ceiling, when set, is how
+// high the heal may bring its recipient ([Ceiling]); nil heals up to the
+// recipient's maximum, as every heal does.
 type Declaration struct {
 	Dice      string
 	Modifiers []Modifier
+	Ceiling   *Ceiling `json:",omitempty"`
+}
+
+// Ceiling is how high a heal may bring its recipient: Numerator over
+// Denominator of its hit point maximum, rounded down. The Life cleric's
+// Preserve Life is one half ("no higher than half its hit point maximum",
+// 2014 PHB p.60); an author's place that heals a creature only so far
+// (a shrine that mends to half, through a status's heal step) is its second
+// user. The heal is worked out as ever; the one who delivers it gives the
+// recipient no more than [Ceiling.Room].
+type Ceiling struct {
+	Numerator   int
+	Denominator int
+}
+
+// Validate reports whether c is a fraction below the whole: a numerator of
+// at least one, smaller than a positive denominator. A ceiling at the whole
+// maximum is every heal's, so it is left out rather than written.
+func (c Ceiling) Validate() error {
+	if c.Numerator < 1 || c.Denominator < 1 || c.Numerator >= c.Denominator {
+		return fmt.Errorf("healing ceiling %d/%d must be a fraction below the whole maximum: leave it out for a heal to the maximum",
+			c.Numerator, c.Denominator)
+	}
+	return nil
+}
+
+// Room is how many hit points a recipient with current of maximum may regain
+// under c: up to c of its maximum, rounded down, less what it has, and zero
+// once it has that much.
+func (c Ceiling) Room(current, maximum int) int {
+	return max(0, maximum*c.Numerator/c.Denominator-current)
 }
 
 var notation = regexp.MustCompile(`^([1-9][0-9]*)d([1-9][0-9]*)$`)
@@ -62,6 +95,11 @@ func (d Declaration) Validate() error {
 	if _, _, err := d.pool(); err != nil {
 		return err
 	}
+	if d.Ceiling != nil {
+		if err := d.Ceiling.Validate(); err != nil {
+			return err
+		}
+	}
 	for _, modifier := range d.Modifiers {
 		value := modifier.Amount
 		if err := events.ValidateRollCalculation(&events.RollCalculation{
@@ -77,6 +115,10 @@ func (d Declaration) Validate() error {
 func (d Declaration) Clone() Declaration {
 	clone := d
 	clone.Modifiers = append([]Modifier(nil), d.Modifiers...)
+	if d.Ceiling != nil {
+		ceiling := *d.Ceiling
+		clone.Ceiling = &ceiling
+	}
 	for i := range clone.Modifiers {
 		if ref := clone.Modifiers[i].Source.Ref; ref != nil {
 			copied := *ref

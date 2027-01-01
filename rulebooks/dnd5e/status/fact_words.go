@@ -123,7 +123,7 @@ var factWords = map[effects.Facet]FactWords{
 	FacetYourTurn: twoVoices(yesNoWords("Depends on whether it is your turn", "It is your turn", "It is not your turn"),
 		yesNoWords("Depends on whether it is {holder}'s turn", "It is {holder}'s turn", "It is not {holder}'s turn")),
 	FacetWhat: {Unknown: "Depends on what is asked", Is: map[effects.Value]string{
-		CanMove: "It is about moving", CanAct: "It is about acting", CanNotice: "It is about noticing",
+		CanMove: "It is about moving", CanAct: "It is about acting", CanReact: "It is about reacting", CanNotice: "It is about noticing",
 		CanSee: "It is about seeing", CanSpeak: "It is about speaking", CanUnequip: "It is about putting gear away"}},
 	FacetCount: {Unknown: "Depends on which count ran out", Other: "A different count ran out"},
 	FacetRollKind: {Unknown: "Depends on which d20 is rolled", Is: map[effects.Value]string{

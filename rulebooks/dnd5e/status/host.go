@@ -219,7 +219,7 @@ func (r SheetRead) cannotNotice() bool {
 }
 
 // sheetCans are the things [ReadSheet] asks [Can] about.
-var sheetCans = []effects.Value{CanMove, CanAct, CanNotice, CanSee, CanSpeak}
+var sheetCans = []effects.Value{CanMove, CanAct, CanReact, CanNotice, CanSee, CanSpeak}
 
 // ErrNotInGame is a held status the game reading it does not have: a
 // world's status read over [RulebookGame], which only a game with its
