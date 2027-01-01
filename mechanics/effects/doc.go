@@ -14,8 +14,9 @@
 // effect would do and changes nothing, Preview adds what would be done and
 // what would end, Hear fires an event and returns what
 // was done, what is held afterwards and what ended, Take gives a status by
-// its Again (replace, stack, overlap, ignore or deepen, which fills the
-// held copy's named count rather than adding one), Leave ends statuses with a
+// its Again (replace, stack, overlap, whose one answering copy is the
+// first given or, ranked by PotentBy, the most potent, ignore or deepen,
+// which fills the held copy's named count rather than adding one), Leave ends statuses with a
 // reason, and Pay takes a Cost all or nothing. A status given hears Taken; a
 // Fleeting one acts on it and is not held. A status ends when a drain, an
 // effect's or Pay's, empties a resource named in EndsWhenEmpty, so a count may
