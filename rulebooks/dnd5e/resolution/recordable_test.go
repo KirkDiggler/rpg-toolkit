@@ -60,6 +60,8 @@ var (
 //   - A posed pause that asks about a roll shows its arithmetic: an
 //     [Ask] with a roll or a total carries a calculation that agrees
 //     with them (a host refuses to open a posed roll's window without one).
+//     A face-only ask ([Ask.FaceOnly], another creature's roll) is the
+//     one exception, and it must show no total and no calculation.
 func unrecordable(out any) []string {
 	v := reflect.ValueOf(out)
 	if v.Kind() != reflect.Pointer || v.IsNil() {
@@ -84,6 +86,12 @@ func unrecordable(out any) []string {
 // arithmetic, or "".
 func checkAsk(ask Ask) string {
 	if ask.Roll == 0 && ask.Total == 0 {
+		return ""
+	}
+	if ask.FaceOnly {
+		if ask.Total != 0 || ask.Calculation != nil {
+			return fmt.Sprintf("a face-only ask of a roll of %d shows a total %d or a calculation", ask.Roll, ask.Total)
+		}
 		return ""
 	}
 	if ask.Calculation == nil {

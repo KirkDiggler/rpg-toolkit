@@ -36,7 +36,11 @@ import (
 //  6. other_attacked, heard by every other participant, never the attacker,
 //     after attack_proceeds so a protector's reaction is never spent on an
 //     attack a ward stopped (protection's Mode goes on the attacker's roll);
-//  7. the d20 ([courier.rollTest]), then rolled, heard by the attacker;
+//     a bystander whose status cannot answer is refused alone
+//     ([courier.hearBystander]);
+//  7. the d20 ([courier.rollTest]), then rolled, heard by the attacker,
+//     and other_rolled, heard by every other participant in cast order
+//     ([courier.afterTheRoll]: Cutting Words), before the test settles;
 //  8. the hit settled with [pendingTest] CritFrom; on a hit, hit, heard by
 //     the target: a Stop cancels the hit, and the armor class is read again
 //     and the hit settled again;
@@ -75,7 +79,9 @@ const (
 	strikeOthers strikePhase = "other_attacked"
 	// strikeDie is the d20, thrown.
 	strikeDie strikePhase = "die"
-	// strikeRolled is rolled, heard by the attacker.
+	// strikeRolled is the after-the-roll moment: rolled, heard by the
+	// attacker (other 0), then other_rolled, heard by each other
+	// participant in cast order (other i, the i-th; [courier.afterTheRoll]).
 	strikeRolled strikePhase = "rolled"
 	// strikeHit is hit, heard by the target.
 	strikeHit strikePhase = "hit"
@@ -347,10 +353,31 @@ func (m *strikeMachine) statusHear(ctx context.Context) ([]sourced, error) {
 		if err != nil {
 			return nil, err
 		}
-		holder = others[st.other]
-		if event, err = statusOtherAttackedEvent(in, holder); err != nil {
+		event, err := statusOtherAttackedEvent(in, others[st.other])
+		if err != nil {
 			return nil, err
 		}
+		h, err := c.hearBystander(ctx, courierEvent{Holder: others[st.other], Event: event, Parts: m.statusParts()})
+		if err != nil {
+			return nil, err
+		}
+		return h.Answers, nil
+	case strikeRolled:
+		in, err := m.statusAttackInput(ctx)
+		if err != nil {
+			return nil, err
+		}
+		base, err := statusAttackEvent(in)
+		if err != nil {
+			return nil, err
+		}
+		h, _, err := c.afterTheRoll(ctx, rolledD20{
+			Kind: status.RollAttack, Roller: m.in.AttackerID, Base: base, Face: st.pending.Die.Face, Parts: m.statusParts(),
+		}, st.other)
+		if err != nil {
+			return nil, err
+		}
+		return h.Answers, nil
 	default:
 		in, err := m.statusAttackInput(ctx)
 		if err != nil {
@@ -385,13 +412,6 @@ func (m *strikeMachine) statusAttackEvent(in *statusAttackInput) (string, generi
 	case strikeProceeds:
 		e, err := statusAttackProceedsEvent(in)
 		return m.in.TargetID, e, err
-	case strikeRolled:
-		base, err := statusAttackEvent(in)
-		if err != nil {
-			return "", generic.Event{}, err
-		}
-		e, err := statusRolledEvent(status.RollAttack, base, st.pending.Die.Face)
-		return m.in.AttackerID, e, err
 	case strikeHit:
 		e, err := statusHitEvent(in, m.outcome.Critical)
 		return m.in.TargetID, e, err
@@ -462,11 +482,18 @@ func (m *strikeMachine) statusAbsorb(ctx context.Context, bus events.EventBus, a
 		if err := m.cast.courier.rollTest(ctx, st.pending, src, bonus, m.attack.AttackBonus); err != nil {
 			return nil, fmt.Errorf("roll attack: %w", err)
 		}
-		st.phase = strikeRolled
+		st.phase, st.other = strikeRolled, 0
 		return nextPhase{}, nil
 	case strikeRolled:
 		if err := st.pending.join(answers, phaseAfterDie); err != nil {
 			return nil, err
+		}
+		// The roller has heard rolled (st.other 0); each bystander hears
+		// other_rolled in turn ([courier.afterTheRoll]) before the test
+		// settles, so a cut lands before the outcome is decided.
+		if st.other < len(m.cast.courier.rollBystanders(m.in.AttackerID)) {
+			st.other++
+			return nextPhase{}, nil
 		}
 		if err := m.cast.courier.settleTest(ctx, st.pending); err != nil {
 			return nil, err

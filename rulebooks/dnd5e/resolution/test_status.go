@@ -69,7 +69,9 @@ const (
 	// stageEvent is the roller hearing its test's event (save or check),
 	// the die not yet thrown.
 	stageEvent testStage = "event"
-	// stageRolled is the roller hearing rolled, the die thrown.
+	// stageRolled is the after-the-roll moment, the die thrown: the roller
+	// hearing rolled, then each other creature other_rolled
+	// ([openTest.After], [courier.afterTheRoll]).
 	stageRolled testStage = "rolled"
 	// stageSettled is the test settled.
 	stageSettled testStage = "settled"
@@ -89,6 +91,11 @@ type openTest struct {
 	// Base is the rolled hearing's place on the courier's stack of
 	// hearings, kept for the resume.
 	Base int `json:"base,omitempty"`
+	// After is the after-the-roll hearing the test stands at: 0 the
+	// roller's own rolled, i the i-th bystander's other_rolled
+	// ([courier.afterTheRoll]). Only the roller's is watched by the stop
+	// rule ([courier.pastTheDC]).
+	After int `json:"after,omitempty"`
 }
 
 // rolledHearing is a door's test whose rolled hearing is being carried,
@@ -99,9 +106,16 @@ type rolledHearing struct {
 }
 
 // watchRolled has the courier watch open's rolled hearing, the frame at
-// base, until the returned func is called.
+// base, until the returned func is called. Only the roller's own rolled
+// hearing is watched: a test standing at a bystander's other_rolled
+// ([openTest.After] past 0), resumed there, is carried on with no watch
+// at all, so the roller's stop rule never decides a bystander's offer.
 func (c *courier) watchRolled(open *openTest, base int) func() {
 	before := c.rolled
+	if open.After > 0 {
+		c.rolled = nil
+		return func() { c.rolled = before }
+	}
 	open.Base = base
 	c.rolled = &rolledHearing{open: open, base: base}
 	return func() { c.rolled = before }
@@ -181,8 +195,9 @@ func (c *courier) useDoor(in *doorTest) func() {
 
 // carryTest carries open from the hearing it stands at to settled: the
 // roller hears its event and what it answers joins before the die; the die
-// is thrown; the roller hears rolled and what it answers joins after it;
-// the test settles. resumed, when not nil, is what a resumed hearing
+// is thrown; the roller hears rolled, then each other creature hears
+// other_rolled ([courier.afterTheRoll], the strike's path too), and what
+// each answers joins after the die; the test settles. resumed, when not nil, is what a resumed hearing
 // gathered at open's stage ([courier.resumeTest]), joined in place of
 // hearing it again. A pause ([courierPaused]) leaves open at the hearing
 // that paused, for its door to freeze.
@@ -196,21 +211,14 @@ func (c *courier) carryTest(ctx context.Context, in *doorTest, open *openTest, r
 	for open.Stage != stageSettled {
 		answers := resumed
 		if !heard {
-			e := in.Event
+			var h hearing
+			var err error
 			if open.Stage == stageRolled {
-				rolled, err := statusRolledEvent(in.Kind, in.Event, t.Die.Face)
-				if err != nil {
-					return err
-				}
-				e = rolled
-			}
-			var stop func()
-			if open.Stage == stageRolled {
-				stop = c.watchRolled(open, len(c.frames))
-			}
-			h, err := c.hear(ctx, courierEvent{Holder: in.Roller, Event: e, Parts: in.Parts})
-			if stop != nil {
-				stop()
+				h, _, err = c.afterTheRoll(ctx, rolledD20{
+					Kind: in.Kind, Roller: in.Roller, Base: in.Event, Face: t.Die.Face, Parts: in.Parts, open: open,
+				}, open.After)
+			} else {
+				h, err = c.hear(ctx, courierEvent{Holder: in.Roller, Event: in.Event, Parts: in.Parts})
 			}
 			if err != nil {
 				return err
@@ -235,6 +243,10 @@ func (c *courier) carryTest(ctx context.Context, in *doorTest, open *openTest, r
 				return err
 			}
 			open.Joined = 0
+			if open.After < len(c.rollBystanders(in.Roller)) {
+				open.After++
+				continue
+			}
 			if err := c.settleTest(ctx, t); err != nil {
 				return err
 			}
