@@ -135,8 +135,14 @@ type restResult struct {
 // no resters or a rester named twice (ErrBadRest), a rester the run does not
 // hold as a player (ErrNoMember, ErrNotACharacter), and any rester in a fight
 // (ErrInBubble — the design's "in a fight"). Then each rester's short rest
-// is resolved in the order asked, over the run's other sheets as they stand
-// at that moment, and saved; the rest is recorded once with every rester,
+// is resolved, givers first ([Manager.giversFirst]: a sheet that gives to
+// its hearers as its rest passes, a bard's Song of Rest) and otherwise in
+// the order asked, over the run's other sheets as they stand at that moment,
+// with the run's encounter telling who hears a singer (ShortRestInput.Voices),
+// and saved; Rested reports them in that order. A rest's round counts
+// (the song's hour for a hearer who did not rest) are NOT landed: the
+// encounter keys a count's timer with no holder, so two hearers' hours would
+// share one timer (call 23, rpg-project#1949); the rest is recorded once with every rester,
 // which jumps the clock; the sight areas a broken concentration leaves
 // standing are closed after the record, so the story tells the rest before
 // the area ends; one commit; one report.
@@ -175,8 +181,12 @@ func (m *Manager) Rest(ctx context.Context, in *RestInput) (*RestOutput, error) 
 	// ([pendingSheets]) and saved together once every rester has resolved.
 	sheets := m.sheetsFor(scope)
 	pending := &pendingSheets{}
-	results := make([]restResult, 0, len(in.Resters))
-	for _, rester := range in.Resters {
+	resters, err := m.giversFirst(ctx, scope, sheets, pending, in.Resters)
+	if err != nil {
+		return nil, fmt.Errorf("rest: %w", err)
+	}
+	results := make([]restResult, 0, len(resters))
+	for _, rester := range resters {
 		result, err := m.restOne(ctx, scope, sheets, pending, rester)
 		if err != nil {
 			return nil, fmt.Errorf("rest: %w", err)
@@ -241,6 +251,42 @@ func (m *Manager) Rest(ctx context.Context, in *RestInput) (*RestOutput, error) 
 		})
 	}
 	return out, nil
+}
+
+// giversFirst is resters with every one whose sheet gives to its hearers as
+// its short rest passes ([resolution.GivesAtShortRest]: a bard's Song of
+// Rest) moved to the front, each group in the order asked. A song is given
+// as its giver's rest begins and paid as each hearer's rest recovers, so a
+// hearer rested before the giver would rest without it. The session asks
+// the rules which sheets give and names no status.
+//
+// Errors: a rester's sheet that will not load; the read's refusal (a status
+// that cannot answer), as [ErrBadCharacter].
+func (m *Manager) giversFirst(
+	ctx context.Context, scope *writeScope, sheets sheetStore, pending *pendingSheets, resters []Rester,
+) ([]Rester, error) {
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
+	givers := make([]Rester, 0, len(resters))
+	rest := make([]Rester, 0, len(resters))
+	for _, rester := range resters {
+		record, err := pending.load(ctx, sheets, "rester", rester.Member)
+		if err != nil {
+			return nil, err
+		}
+		gives, err := resolution.GivesAtShortRest(ctx, game, record)
+		if err != nil {
+			return nil, fmt.Errorf("rester %q: %w: %v", rester.Member, ErrBadCharacter, err)
+		}
+		if gives {
+			givers = append(givers, rester)
+		} else {
+			rest = append(rest, rester)
+		}
+	}
+	return append(givers, rest...), nil
 }
 
 // validateRestInput refuses a rest request that is wrong in itself, before any
@@ -326,6 +372,9 @@ func (m *Manager) restOne(
 		Places:    placesOf(scope.data),
 		// A seated monster with no stat block is passed over ([reachOf]).
 		NotHandedIn: notHandedIn(record, others, placesOf(scope.data), passed),
+		// Who hears the rester, asked only when a status she holds gives to
+		// every hearer (Song of Rest): the run's own encounter answers it.
+		Voices: scope.enc,
 	})
 	if err != nil {
 		return restResult{}, translateRest(rester.Member, err)
@@ -504,7 +553,8 @@ func translateRest(member string, err error) error {
 	if invalid := holderNotHandedIn(err); invalid != nil {
 		return fmt.Errorf("rester %q: %w", member, invalid)
 	}
-	if errors.Is(err, resolution.ErrBadParticipant) || errors.Is(err, resolution.ErrNoRoller) {
+	if errors.Is(err, resolution.ErrBadParticipant) || errors.Is(err, resolution.ErrNoRoller) ||
+		errors.Is(err, resolution.ErrUnknownHearers) {
 		return fmt.Errorf("rester %q: %w: %v", member, ErrInvalidSession, err)
 	}
 	if !errors.Is(err, resolution.ErrNilInput) {

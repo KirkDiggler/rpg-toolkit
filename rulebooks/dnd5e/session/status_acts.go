@@ -246,22 +246,34 @@ func (s *writeScope) holdGiven(given []resolution.ImposedEffect) {
 }
 
 // tellHeldTakes tells every telling [writeScope.holdTakes] kept, then every
-// giving [writeScope.holdGiven] kept, once each, into the verb's encounter
-// ([recordTakes], [tellGivings]).
+// giving [writeScope.holdGiven] kept, then every step a check refused
+// (writeScope.heldRefused), once each, into the verb's encounter
+// ([recordTakes], [tellGivings], [tellRefused]).
 //
-// Errors: [recordTakes]'s and [tellGivings]'.
+// Errors: [recordTakes]'s, [tellGivings]', the world game's and
+// [tellRefused]'s.
 func (s *writeScope) tellHeldTakes() error {
 	if s.enc == nil {
 		return nil
 	}
-	told, given := s.heldTakes, s.heldGiven
-	s.heldTakes, s.heldGiven = nil, nil
+	told, given, refused := s.heldTakes, s.heldGiven, s.heldRefused
+	s.heldTakes, s.heldGiven, s.heldRefused = nil, nil, nil
 	if len(told) > 0 {
 		if err := recordTakes(s.enc, told); err != nil {
 			return err
 		}
 	}
-	return tellGivings(s.enc, given)
+	if err := tellGivings(s.enc, given); err != nil {
+		return err
+	}
+	if len(refused) == 0 {
+		return nil
+	}
+	game, err := s.game()
+	if err != nil {
+		return err
+	}
+	return tellRefused(s.enc, game, refused)
 }
 
 // tellRefused tells each held status's step its holder's sheet refused in a

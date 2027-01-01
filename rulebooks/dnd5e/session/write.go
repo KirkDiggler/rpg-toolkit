@@ -1190,6 +1190,10 @@ type writeScope struct {
 	// heldGiven are the statuses a held status's step gave on a check's
 	// roll ([resolution.CheckOutput.Given]), kept and told with heldTakes.
 	heldGiven []resolution.ImposedEffect
+	// heldRefused are the bystanders' steps a check could not hear
+	// ([resolution.CheckOutput.Refused]: a status reading how far off the
+	// checker is, cast with no world), kept and told after heldGiven.
+	heldRefused []resolution.RefusedStep
 	// explorationSharing is each staged member's resolved discovery audience,
 	// written once by prepareExploration from the host's character
 	// configuration and read by joinInputFor. A missing entry is private.

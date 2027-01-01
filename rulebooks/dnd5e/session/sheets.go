@@ -330,7 +330,10 @@ func characterSheetReads(ctx context.Context, id string, record *character.Data,
 
 type heldReads struct {
 	cannotMove, cannotSpeak, cannotAct, cannotNotice []string
-	statuses, heldConditions                         []string
+	// cannotReact is what takes reacting, by title: read for a reaction's
+	// greyed row ([wordReactShortfall]), told to no encounter.
+	cannotReact              []string
+	statuses, heldConditions []string
 }
 
 type monsterReads struct {
@@ -350,7 +353,13 @@ func characterHeldReads(ctx context.Context, id string, record *character.Data, 
 	if err != nil {
 		return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
 	}
-	return read.read.PassivePerception(sheet.PassivePerception()), read.heldReads(), nil
+	// The sheet's own number fails closed ([character.Character.ReadPassivePerception]):
+	// a zero read from statuses that cannot be read would let every Stealth beat her.
+	own, err := sheet.ReadPassivePerception()
+	if err != nil {
+		return 0, heldReads{}, fmt.Errorf("character %q: %w: passive Perception: %v", id, ErrBadCharacter, err)
+	}
+	return read.read.PassivePerception(own), read.heldReads(), nil
 }
 
 // monsterHeldReads reads passive Perception and held facts from one load:
@@ -366,7 +375,11 @@ func monsterHeldReads(ctx context.Context, id string, record *monster.Data, game
 	if err != nil {
 		return monsterReads{}, fmt.Errorf("monster %q: %w: %v", id, ErrBadNPC, err)
 	}
-	return monsterReads{passive: read.read.PassivePerception(sheet.PassivePerception()), heldReads: read.heldReads()}, nil
+	own, err := sheet.ReadPassivePerception() // fails closed, as the character's does
+	if err != nil {
+		return monsterReads{}, fmt.Errorf("monster %q: %w: passive Perception: %v", id, ErrBadNPC, err)
+	}
+	return monsterReads{passive: read.read.PassivePerception(own), heldReads: read.heldReads()}, nil
 }
 
 // bonusDisengageOf names the trait that lets a monster Disengage as a bonus
@@ -560,6 +573,7 @@ func (r *statusSheet) heldReads() heldReads {
 		cannotSpeak:  r.titles(r.read.Cannot[status.CanSpeak]),
 		cannotAct:    r.titles(r.read.Cannot[status.CanAct]),
 		cannotNotice: r.titles(r.read.Cannot[status.CanNotice]),
+		cannotReact:  r.titles(r.read.Cannot[status.CanReact]),
 	}
 	seen := map[string]bool{}
 	for i, d := range r.saved {

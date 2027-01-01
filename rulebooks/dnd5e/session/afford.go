@@ -862,6 +862,14 @@ func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, g
 		{coreCombat.ActionReaction, CurrencyReaction},
 	} {
 		needed := profile.Slots[entry.slotKey]
+		// A REACTION A STATUS TAKES is greyed with what takes it, slot left
+		// or not: the price door refuses it (resolution.ErrCannotReact), and
+		// the sheet's slot count does not fold it in.
+		if entry.slotKey == coreCombat.ActionReaction && needed > 0 && game != nil {
+			if why := wordReactShortfall(sheet, game); why != nil {
+				return payShortfall{Shortfall: *why}
+			}
+		}
 		if left := sheet.SlotsLeft(entry.slotKey); left < needed {
 			if refusal := wordActShortfall(sheet, game); refusal != nil {
 				return payShortfall{Shortfall: heldShortfall(refusal), refusal: refusal}

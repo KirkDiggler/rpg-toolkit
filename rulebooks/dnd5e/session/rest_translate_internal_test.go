@@ -14,11 +14,14 @@ import (
 
 // TestARestThatTheRunBrokeIsAnInvalidSession: a world with no die, and a hold
 // whose effect sits on a member the run does not hold, are the run's fault —
-// neither the request nor any one sheet is bad.
+// neither the request nor any one sheet is bad. So is a song whose hearers
+// the run's encounter cannot tell.
 func TestARestThatTheRunBrokeIsAnInvalidSession(t *testing.T) {
 	for name, cause := range map[string]error{
 		"no die":               resolution.ErrNoRoller,
 		"a hold on a stranger": resolution.ErrBadParticipant,
+		// A song whose hearers the run's encounter cannot tell (rpg-toolkit#3314).
+		"hearers not told": resolution.ErrUnknownHearers,
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := translateRest("bob", fmt.Errorf("resolution: short rest: %w", cause))

@@ -8,9 +8,10 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // compelledDriver answers for a member under a compulsion and hands every
@@ -110,7 +111,7 @@ func (d compelledDriver) Act(view encounter.MonsterView) (encounter.Decision, er
 	if err != nil {
 		return encounter.Decision{}, err
 	}
-	intent, err := compelledIntent(view.Self, out.Effects)
+	intent, err := compelledIntent(view.Self, commanded.cause, out.Effects)
 	if err != nil {
 		return encounter.Decision{}, err
 	}
@@ -118,9 +119,13 @@ func (d compelledDriver) Act(view encounter.MonsterView) (encounter.Decision, er
 	return encounter.Decision{Intent: intent}, nil
 }
 
-// compulsion is the order a compelled turn obeys: the word, and who gave it.
+// compulsion is the order a compelled turn obeys: the word, who gave it, and
+// the held status that compels it, by its ref ([status.RefOf] of the sheet
+// read's CompelledBy): Command's commanded, or the rulebook's turned. The
+// cause is what the obeyed word and every cell of its walk name.
 type compulsion struct {
 	word, caster string
+	cause        core.Ref
 }
 
 // compulsionOn reads the member's stored sheet and finds the compulsion if
@@ -148,7 +153,10 @@ func (d compelledDriver) compulsionOn(member encounter.MemberID) (compulsion, bo
 	if read.read.Compelled == nil {
 		return compulsion{}, false, nil
 	}
-	return compulsion{word: read.read.Compelled.Word, caster: read.read.Compelled.By}, true, nil
+	return compulsion{
+		word: read.read.Compelled.Word, caster: read.read.Compelled.By,
+		cause: *status.RefOf(read.read.CompelledBy),
+	}, true, nil
 }
 
 // obey asks resolution what the word means, on an interaction built exactly as
@@ -213,7 +221,7 @@ func (d compelledDriver) obey(
 		Member:      string(member),
 		CasterID:    commanded.caster,
 		Word:        commanded.word,
-		Source:      *refs.Statuses.Commanded(),
+		Source:      commanded.cause,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("compelled turn %q: %w", member, translateResolution(err))
@@ -286,12 +294,13 @@ var alreadySpent = map[resolution.ImposedEffectKind]bool{
 // its turn" is carried by the intent's nature rather than restated as a step,
 // so there is one place that decides it.
 //
-// The cause is the compulsion, on every beat the walk appends. Required by the
+// The cause is the compulsion (the held status that compels, cause), on
+// every beat the walk appends. Required by the
 // composition, and required for the honest reason: a creature that spent its
 // whole turn walking somewhere it did not choose, narrated with no cause, is
 // an observer being told it walked off of its own accord.
 func compelledIntent(
-	member encounter.MemberID, effects []resolution.ImposedEffect,
+	member encounter.MemberID, cause core.Ref, effects []resolution.ImposedEffect,
 ) (encounter.TurnIntent, error) {
 	var move *resolution.MoveDirective
 	for i := range effects {
@@ -333,7 +342,7 @@ func compelledIntent(
 	return encounter.Routed{
 		Policy: policy,
 		Anchor: encounter.MemberID(move.AnchorID),
-		Cause:  *refs.Statuses.Commanded(),
+		Cause:  cause,
 		// THE ONE ROUTED INTENT THAT IS COMPELLED: the creature's own legs,
 		// under the caster's word (rpg-project#825, design R1). Every other
 		// Routed this package builds (routedToEncounter) is the creature's own.
