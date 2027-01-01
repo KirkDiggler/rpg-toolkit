@@ -99,6 +99,14 @@ type LongRestOutput struct {
 	// Result is character.LongRest's answer by value: Result.Refilled names
 	// every resource the rest refilled, as fresh refs, for the rest beat.
 	Result character.LongRestOutput
+
+	// StatusRoundCountChanges is every round count the rest began, scaled
+	// or cleared, in order, as [Output.StatusRoundCountChanges] (the same
+	// shape): a counted status the rest ends (a song, rested) clears its
+	// count, and one a rest step gives begins its own; a count begun and
+	// cleared within the rest keeps only its clearing ([NetRoundCounts]).
+	// Empty when no count changed.
+	StatusRoundCountChanges []StatusRoundCountChange
 }
 
 // LongRest strictly loads and attaches the resting character and affected holders,
@@ -179,7 +187,12 @@ func longRestOn(
 	// hit points read the maximum the statuses left. ch.LongRest's own
 	// ExitCombat finds no economy and writes nothing.
 	var result *character.LongRestOutput
-	if err := restInOrder(ctx, cast, ch, func() error {
+	//
+	// A long rest is heard with no parts: no status gives to the rest's
+	// hearers at a long rest (Song of Rest sings at a short one), so none
+	// is asked of an encounter; a step that named them would be refused in
+	// words ("names "hearers", who is not here"), never given to nobody.
+	if err := restInOrder(ctx, cast, ch, nil, func() error {
 		var err error
 		result, err = ch.LongRest(ctx)
 		return err
@@ -211,7 +224,8 @@ func longRestOn(
 		Ended:               ended,
 		Refused:             cast.courier.refusedSteps(),
 
-		Given: cast.courier.untoldGivings(),
+		Given:                   cast.courier.untoldGivings(),
+		StatusRoundCountChanges: NetRoundCounts(cast.counts...),
 	}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {
@@ -234,8 +248,9 @@ func longRestOn(
 }
 
 // restInOrder is the one order both rests take (rpg-project#2048, #2064):
-// the rester leaves the fight, then each of hearings is heard in turn, then
-// recover recovers the sheet. Leaving first means each hearing reads the
+// the rester leaves the fight, then each of hearings is heard in turn
+// (with parts, the parts of the happening a step may name), then recover
+// recovers the sheet. Leaving first means each hearing reads the
 // sheet a rest reads, with no turn: a grant heard at a rest has no turn to
 // bank into and is refused and told, never banked into an economy the rest
 // would then clear. ExitCombat ends and gives nothing itself, so nothing it
@@ -246,13 +261,14 @@ func longRestOn(
 //
 // Errors: ExitCombat's, a hearing's, or recover's, as they come.
 func restInOrder(
-	ctx context.Context, cast *Participants, ch *character.Character, recover func() error, hearings ...generic.Subject,
+	ctx context.Context, cast *Participants, ch *character.Character, parts map[string][]string,
+	recover func() error, hearings ...generic.Subject,
 ) error {
 	if _, err := ch.ExitCombat(ctx, &character.ExitCombatInput{}); err != nil {
 		return err
 	}
 	for _, hearing := range hearings {
-		if err := hearAtEntry(ctx, cast, ch.GetID(), hearing); err != nil {
+		if err := hearAtEntry(ctx, cast, ch.GetID(), hearing, parts); err != nil {
 			return err
 		}
 	}

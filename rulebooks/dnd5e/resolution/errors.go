@@ -188,6 +188,13 @@ var (
 	// its id and what filled its holes, and only the game says what it is.
 	// Every call is given the game.
 	ErrNoGame = errors.New("resolution: statuses are held and no game was given")
+
+	// ErrUnknownHearers refuses a short rest whose rester holds a status
+	// that gives to everyone who hears the rester (Song of Rest's
+	// [status.PartHearers]) when who hears cannot be told: no
+	// [ShortRestInput.Voices] was handed in, or the encounter cannot tell.
+	// Nothing is spent and no record is returned.
+	ErrUnknownHearers = errors.New("resolution: who hears the rester cannot be told")
 )
 
 // The courier's refusals.
