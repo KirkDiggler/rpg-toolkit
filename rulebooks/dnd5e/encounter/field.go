@@ -1895,6 +1895,12 @@ type StepInput struct {
 	// EndWalk requires a standable destination for a voluntary walk endpoint.
 	EndWalk bool
 
+	// RetainWalkCut asks for an evidence receipt for a standalone voluntary
+	// world step: EndWalk, a player mover outside a bubble, and an open
+	// move: act. Unsupported or interrupted steps still return the ordinary
+	// StepOutput without a private Record receipt.
+	RetainWalkCut bool
+
 	// Reach is the cells the host measures Speak with ([SpeakInput.Range]).
 	// Nothing in this composition reads it any more: a step measured an
 	// address with it (rpg-project#923), and no address is left.

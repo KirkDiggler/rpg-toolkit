@@ -432,8 +432,11 @@ type Output struct {
 	// [BoundaryOutcome.Saved] and leaves this one empty, as it does for Ended.
 	Saved []SaveToTell
 
-	// StatusRoundCountChanges lists every count that began or was scaled on
-	// this interaction's bus, in publication order, including at a boundary.
+	// StatusRoundCountChanges lists every count that began, was scaled or
+	// was cleared on this interaction's bus, in publication order, including
+	// at a boundary, netted: a count begun and cleared within the
+	// interaction (a status given and ended in it) keeps only its clearing
+	// ([NetRoundCounts]).
 	// The caller arms or scales its timers as described by [StatusRoundCountChange].
 	// Empty when no count changed. An error returns no output or count facts.
 	StatusRoundCountChanges []StatusRoundCountChange
@@ -720,7 +723,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Passed:                  cast.courier.passedOffers(),
 		Refused:                 cast.courier.refusedSteps(),
 		Saved:                   saved,
-		StatusRoundCountChanges: append(counts, cast.counts...),
+		StatusRoundCountChanges: NetRoundCounts(append(counts, cast.counts...)...),
 		NextTurnsAwaited:        nextTurns,
 	}
 	witness(cast.courier, in.Machine, out)
@@ -779,6 +782,11 @@ type LiveWorld interface {
 	StanceBetween(a, b encounter.MemberID) (encounter.Stance, error)
 	// SeesWithin is the live visibility and reach answer.
 	SeesWithin(observer, subject encounter.MemberID, rangeFeet int) (bool, bool)
+	// HearsVoiceOf and VoiceHearers are the encounter's voice read:
+	// whether a listener hears a speaker at her ordinary voice, and
+	// everyone who does. A cast's affects ask them (cast_affects.go).
+	HearsVoiceOf(listener, speaker encounter.MemberID) (hears, known bool)
+	VoiceHearers(speaker encounter.MemberID) ([]encounter.MemberID, bool)
 	// View is what a member holds of the others: its perception.
 	View(in *encounter.ViewInput) ([]perception.Holding, error)
 	// BelievedAim is where a caster believes a known creature stands.

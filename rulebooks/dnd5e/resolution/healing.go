@@ -61,7 +61,13 @@ func healable(cast *Participants, targetID string) (string, error) {
 	return creatureType, nil
 }
 
-func (h *preparedHealing) deliver(ctx context.Context, bus events.EventBus, noEffect string) error {
+// deliver publishes the heal to the target: no effect (zero, labelled)
+// when noEffect names why, otherwise the declaration's roll, held to its
+// ceiling when it declares one ([ceiled]).
+//
+// Errors: the roll's; a ceiling on a target with no sheet ([ErrBadAction]);
+// the bus's.
+func (h *preparedHealing) deliver(ctx context.Context, bus events.EventBus, cast *Participants, noEffect string) error {
 	var calculation *dnd5eEvents.RollCalculation
 	if noEffect != "" {
 		zero := 0
@@ -74,12 +80,49 @@ func (h *preparedHealing) deliver(ctx context.Context, bus events.EventBus, noEf
 		if err != nil {
 			return fmt.Errorf("resolve healing: %w", err)
 		}
+		if calculation, err = h.ceiled(cast, calculation); err != nil {
+			return err
+		}
 	}
 	ref := *h.source.Ref
 	return dnd5eEvents.HealingReceivedTopic.On(bus).Publish(ctx, dnd5eEvents.HealingReceivedEvent{
 		TargetID: h.targetID, Amount: calculation.Total, Calculation: calculation,
 		Source: ref.ID, SourceRef: &ref, SourceName: h.source.Name,
 	})
+}
+
+// ceiled is calculation held to the declaration's ceiling (the Life
+// cleric's Preserve Life: "no higher than half its hit point maximum"): what
+// the target regains is [status.Heal.Regains] of the rolled total under the
+// ceiling, the one arithmetic a status's heal step uses too, and a total
+// the ceiling lowers carries one more component saying so, by the
+// ceiling's words, so the calculation still sums to what is published. A
+// declaration with no ceiling, or a total of zero or less, is unchanged:
+// a zero under a ceiling is no heal, never "heal up to the ceiling" (that
+// is heal_to's reading of a zero Amount, rpg-toolkit#3307 review m1,
+// which a rolled heal must not take).
+//
+// Errors: a ceiling on a target with no sheet ([ErrBadAction]).
+func (h *preparedHealing) ceiled(cast *Participants, calculation *dnd5eEvents.RollCalculation) (*dnd5eEvents.RollCalculation, error) {
+	ceiling := h.declaration.Ceiling
+	if ceiling == nil || calculation.Total <= 0 {
+		return calculation, nil
+	}
+	current, maximum, ok := sheetHitPoints(cast, h.targetID)
+	if !ok {
+		return nil, fmt.Errorf("%w: a heal held to %s has no sheet for %q", ErrBadAction, ceiling.Words(), h.targetID)
+	}
+	regains := status.Heal{Amount: calculation.Total, Ceiling: ceiling}.Regains(current, maximum)
+	if regains == calculation.Total {
+		return calculation, nil
+	}
+	held := *calculation
+	held.Components = append(slices.Clone(calculation.Components), dnd5eEvents.RollComponent{
+		Source:   dnd5eEvents.RollSource{Ref: h.source.Ref, Name: h.source.Name, SourceID: h.source.SourceID, Label: "no higher than " + ceiling.Words()},
+		Modifier: new(regains - calculation.Total),
+	})
+	held.Total = regains
+	return &held, nil
 }
 
 // TouchReach answers physical reach using the encounter's live positional facts.

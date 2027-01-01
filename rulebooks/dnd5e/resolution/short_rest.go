@@ -7,9 +7,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -62,6 +64,23 @@ type ShortRestInput struct {
 	// nor named here refuses the call with [ErrHolderNotHandedIn]. An id
 	// also handed in is [ErrBadParticipant].
 	NotHandedIn []HolderNotHandedIn
+
+	// Voices is the encounter the rest is taken in, asked who hears the
+	// rester ([VoiceHearing]) when a status the rester holds gives to
+	// everyone who does: a bard's Song of Rest gives its song to every
+	// hearer, the bard among them ([status.PartHearers]). Asked only then;
+	// a rest no held status sings in never reads it. A song with no Voices
+	// to ask, or one that cannot tell, refuses the rest
+	// ([ErrUnknownHearers]): guessing "the bard alone" would silently take
+	// the song from every ally a host forgot to wire.
+	Voices VoiceHearing
+}
+
+// VoiceHearing is the one question a short rest asks its encounter: who
+// hears speaker at her ordinary voice, speaker included, and whether that
+// can be told. [encounter.Encounter] answers it ([LiveWorld.VoiceHearers]).
+type VoiceHearing interface {
+	VoiceHearers(speaker encounter.MemberID) ([]encounter.MemberID, bool)
 }
 
 // ShortRestOutput contains the rested record and the root rulebook's complete
@@ -117,6 +136,17 @@ type ShortRestOutput struct {
 	// hold. The resting character is [ShortRestOutput.Character].
 	DirtyCharacters []*character.Data
 	DirtyMonsters   []*monster.Data
+
+	// StatusRoundCountChanges is every round count the rest began, scaled
+	// or cleared, in order, as [Output.StatusRoundCountChanges] (the same
+	// shape), netted ([NetRoundCounts]): a song given to a hearer begins
+	// its hour; a song that paid and ended here clears its hour. A count
+	// begun and cleared within this rest (the bard's own song) keeps only
+	// its clearing. A host resting a party joins the rests' lists in the
+	// order the rests were taken, nets them again with [NetRoundCounts], and
+	// lands the result once, before it passes the rest's hour, so the hour
+	// of a song nobody spent runs in it. Empty when no count changed.
+	StatusRoundCountChanges []StatusRoundCountChange
 }
 
 // ShortRest strictly clones, loads, attaches, rests, snapshots, and tears
@@ -133,7 +163,15 @@ type ShortRestOutput struct {
 // (rpg-project#542 R5). No runtime character or event bus crosses this data
 // boundary.
 //
+// A status the rester holds that gives as the rest is taken gives before
+// any hit die is rolled, to the rest's hearers when it names them
+// ([ShortRestInput.Voices]); after the sheet recovers, the rester's
+// statuses hear [status.ShortRestFinished], so a song heard for this rest
+// pays on its roll and then ends.
+//
 // Returns [ErrNilInput], [ErrNoRoller] when dice are asked with no roller,
+// [ErrUnknownHearers] when a held status gives to the rest's hearers and
+// who hears cannot be told,
 // [ErrBadParticipant] for a record that is not one sheet (or a holder both
 // handed in and named in NotHandedIn), [ErrHolderNotHandedIn] (a
 // [HolderNotHandedInError]) for a hold that reaches a holder not passed in
@@ -234,14 +272,23 @@ func restAnHour(
 	ctx context.Context, cast *Participants, ch *character.Character, in *ShortRestInput,
 ) (*ShortRestOutput, error) {
 	// The long rest's order ([restInOrder], rpg-project#2064): leave the
-	// fight, hear the rest pass ([status.ShortRest]), then recover. A short
-	// rest has no finish to hear; nothing stands in for one.
+	// fight, hear the rest pass ([status.ShortRest], with its hearers), then
+	// recover. A song is given as the rest passes, so it is held before any
+	// hit die is rolled. The rest is finished ([status.ShortRestFinished])
+	// only after the sheet recovers: a song ends then, once it has paid.
+	parts, err := restParts(cast, ch.GetID(), in)
+	if err != nil {
+		return nil, fmt.Errorf("resolution: short rest %q: %w", ch.GetID(), err)
+	}
 	var result *character.ShortRestOutput
-	if err := restInOrder(ctx, cast, ch, func() error {
+	if err := restInOrder(ctx, cast, ch, parts, func() error {
 		var err error
 		result, err = ch.ShortRest(ctx, &character.ShortRestInput{HitDice: in.HitDice, Roller: in.Roller})
 		return err
 	}, status.ShortRest); err != nil {
+		return nil, fmt.Errorf("resolution: short rest %q: %w", ch.GetID(), err)
+	}
+	if err := hearAtEntry(ctx, cast, ch.GetID(), status.ShortRestFinished, nil); err != nil {
 		return nil, fmt.Errorf("resolution: short rest %q: %w", ch.GetID(), err)
 	}
 
@@ -268,7 +315,129 @@ func restAnHour(
 		Ended:               ended,
 		Refused:             cast.courier.refusedSteps(),
 		Given:               cast.courier.untoldGivings(),
+		// The courier's counts are all there is: nothing on a rest's bus
+		// publishes a count ([Output.StatusRoundCountChanges] also reads the
+		// bus, for a Resolve's attached sheets).
+		StatusRoundCountChanges: NetRoundCounts(cast.counts...),
 	}
 	witness(cast.courier, nil, out)
 	return out, nil
+}
+
+// restParts is the parts rester's short rest is heard with. When a status
+// rester holds gives, as the rest passes, to the rest's hearers
+// ([status.PartHearers]), the encounter is asked who hears rester (in.Voices):
+// rester first, then every other hearer it names. A hearer named in
+// in.NotHandedIn holds nothing (a seated monster with no sheet) and is
+// passed over. Otherwise no hearer is asked for and the parts are empty.
+//
+// Errors: [ErrUnknownHearers] when hearers are asked for and in.Voices is
+// nil or cannot tell; a [HolderNotHandedInError] for a hearer neither handed
+// in nor named in in.NotHandedIn, naming the status that gives to it;
+// whatever asking the rester's statuses returns.
+func restParts(cast *Participants, rester string, in *ShortRestInput) (map[string][]string, error) {
+	parts := map[string][]string{}
+	if cast.courier == nil {
+		return parts, nil
+	}
+	singer, sings, err := givesToHearers(cast.courier, rester)
+	if err != nil {
+		return nil, err
+	}
+	if !sings {
+		return parts, nil
+	}
+	if in.Voices == nil {
+		return nil, fmt.Errorf("%w: %s gives to everyone who hears %s, and no encounter was handed in to tell who does",
+			ErrUnknownHearers, singer.Status, rester)
+	}
+	heard, known := in.Voices.VoiceHearers(encounter.MemberID(rester))
+	if !known {
+		return nil, fmt.Errorf("%w: %s gives to everyone who hears %s, and the encounter cannot tell who does",
+			ErrUnknownHearers, singer.Status, rester)
+	}
+	hearers := []string{rester}
+	for _, id := range heard {
+		who := string(id)
+		if slices.Contains(hearers, who) {
+			continue
+		}
+		if _, named := cast.courier.notHandedIn[who]; named {
+			continue
+		}
+		if !slices.Contains(cast.courier.cast.order, who) {
+			link := singer.Do.(status.Apply).Link
+			return nil, &HolderNotHandedInError{Missing: []string{who}, Givers: []string{rester}, Link: link, Status: singer.Status}
+		}
+		hearers = append(hearers, who)
+	}
+	parts[status.PartHearers] = hearers
+	return parts, nil
+}
+
+// givesToHearers is the step of rester's held statuses that gives, as
+// rester's short rest passes, to the rest's hearers ([status.PartHearers]),
+// and whether there is one: the first, when several do. Asking changes
+// nothing.
+//
+// Errors: a held status that cannot answer the rest ([ErrStatusCannotAnswer],
+// in the game's words).
+func givesToHearers(c *courier, rester string) (sourced, bool, error) {
+	asked, err := c.ask(courierEvent{Holder: rester, Event: generic.Event{
+		Subject: status.ShortRest, Facts: generic.Facts{},
+	}})
+	if err != nil {
+		return sourced{}, false, err
+	}
+	at := slices.IndexFunc(asked, func(a sourced) bool {
+		give, ok := a.Do.(status.Apply)
+		return ok && give.To == status.PartHearers
+	})
+	if at < 0 {
+		return sourced{}, false, nil
+	}
+	return asked[at], true, nil
+}
+
+// GivesAtShortRest is whether a status record holds gives, as its short
+// rest passes, to everyone who hears it ([status.PartHearers]): today, a
+// bard's Song of Rest. It is the question [ShortRest] asks before it asks
+// the encounter who hears, put to a sheet alone.
+//
+// A host resting a party one rester at a time rests the sheets this names
+// first, so every hearer holds the song before rolling its hit dice (a
+// stable sort: the host needs to know no rule and no status id). When a
+// song is given by an act instead of the rest (a Perform act, where order
+// is by design), the same read tells the host who gives.
+//
+// It attaches record alone on a surface of its own and tears it down;
+// nothing is written and no encounter is asked.
+//
+// Errors: [ErrNilInput] for no record; [ErrNoGame] for no game; a record
+// that will not load; a held status that cannot answer the rest
+// ([ErrStatusCannotAnswer], in the game's words).
+func GivesAtShortRest(ctx context.Context, game *status.Game, record *character.Data) (gives bool, err error) {
+	if record == nil {
+		return false, ErrNilInput
+	}
+	surf := newSurface(events.NewEventBus())
+	defer func() {
+		if tearErr := surf.teardown(ctx); tearErr != nil {
+			gives, err = false, errors.Join(err, fmt.Errorf("resolution: teardown: %w", tearErr))
+		}
+	}()
+	one := Participant{Character: cloneCharacterData(record)}
+	cast, err := attachAll(ctx, surf, &attachAllInput{
+		Participants: []Participant{one}, Roller: refusingRoller{}, Game: game,
+	})
+	if err != nil {
+		// No game is refused here ([ErrNoGame]); with one, the attach
+		// always builds the courier asked below.
+		return false, err
+	}
+	_, gives, err = givesToHearers(cast.courier, one.ID())
+	if err != nil {
+		return false, fmt.Errorf("resolution: does %q give at a short rest: %w", one.ID(), err)
+	}
+	return gives, nil
 }

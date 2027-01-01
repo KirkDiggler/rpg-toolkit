@@ -411,23 +411,47 @@ func (c *Character) GetSkillModifier(skill skills.Skill) int {
 	return modifier
 }
 
-// PassivePerception returns the character's passive Perception score
-// (10 + Perception skill modifier, with what her held statuses add to a
-// Perception check: Jack of All Trades when she is untrained in it, the
-// same number [Character.SkillChecks] shows), or zero when the character
-// cannot notice or its held statuses cannot be read. Implements
-// combat.Combatant.
+// ReadPassivePerception is the character's passive Perception score: 10
+// plus her Perception modifier, with what her held statuses add to a
+// Perception check (Jack of All Trades when she is untrained in it, the
+// same number [Character.SkillChecks] shows), or zero when a held status
+// takes noticing away. What only the roll can say is not in it, and is
+// named on the Perception row ([SkillCheck].Left).
+//
+// Errors: her held statuses cannot be read (one the reading game does not
+// have, [status.ErrNotInGame]; a step reading a number the sheet lacks). A
+// caller that uses the score as a number to beat refuses in words on it:
+// a zero would let every Stealth beat her.
+//
 // A host that reads the creature's statuses asks [status.SheetRead.PassivePerception]
 // with this number: a status that takes noticing away is read there.
-func (c *Character) PassivePerception() int {
-	if !c.canNotice() {
-		return 0
+func (c *Character) ReadPassivePerception() (int, error) {
+	cannot, err := c.CannotNotice()
+	if err != nil {
+		return 0, err
 	}
-	bonuses, err := c.skillBonuses(skills.Perception)
+	if cannot.CannotNotice {
+		return 0, nil
+	}
+	read, err := c.skillBonuses(skills.Perception)
+	if err != nil {
+		return 0, err
+	}
+	return 10 + c.GetSkillModifier(skills.Perception) + sumSourced(read.Bonuses), nil
+}
+
+// PassivePerception is [Character.ReadPassivePerception] without its
+// error, as [combat.Combatant] asks it: zero when her held statuses cannot
+// be read, which is a silent blindness to a caller that uses it as the
+// number to beat (resolution's watcher, session's listening). It stays only
+// while the interface needs it: every caller moves to
+// ReadPassivePerception and refuses in words, and then it goes.
+func (c *Character) PassivePerception() int {
+	passive, err := c.ReadPassivePerception()
 	if err != nil {
 		return 0
 	}
-	return 10 + c.GetSkillModifier(skills.Perception) + sumSourced(bonuses)
+	return passive
 }
 
 // GetSavingThrowModifier returns the total modifier for a saving throw
@@ -615,6 +639,12 @@ func (c *Character) ShortRest(ctx context.Context, input *ShortRestInput) (*Shor
 // fell below zero, so each die heals at least zero on its own (PHB p.186) and
 // the record says which die the floor lifted.
 func (c *Character) rollHitDice(ctx context.Context, count int, roller dice.Roller) (*dnd5eEvents.RollCalculation, error) {
+	// Asked before a die is thrown, so a status the sheet cannot read
+	// refuses the rest before anything is rolled or spent.
+	answers, err := c.hitDiceAnswers()
+	if err != nil {
+		return nil, err
+	}
 	faces, err := roller.RollN(ctx, count, c.hitDice)
 	if err != nil {
 		return nil, rpgerr.Wrapf(err, "failed to roll hit dice")
@@ -670,6 +700,11 @@ func (c *Character) rollHitDice(ctx context.Context, count int, roller dice.Roll
 			},
 			Modifier: &lift,
 		})
+	}
+
+	components, err = c.hitDiceStatusLines(ctx, components, answers, roller)
+	if err != nil {
+		return nil, err
 	}
 
 	calculation := dnd5eEvents.NewRollCalculation(components)

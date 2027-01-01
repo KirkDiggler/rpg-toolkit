@@ -48,9 +48,10 @@ type StatusChooser interface {
 // legacy posed window shows it ([Ask.Calculation]). Before the die it is
 // ask as it is, and so is an ask that already shows its roll: the courier
 // put it on the test it was made on ([courier.offerStep]), a status's save
-// inside the door's own test.
+// inside the door's own test. An ask made on another creature's roll
+// shows the face alone ([Ask.FaceOnly]): never its total.
 func askAt(ask Ask, t *pendingTest) Ask {
-	if t == nil || t.Die == nil || ask.Calculation != nil {
+	if t == nil || t.Die == nil || ask.Calculation != nil || ask.FaceOnly {
 		return ask
 	}
 	ask.Roll, ask.Total = t.Die.Face, t.Die.Total
@@ -260,6 +261,7 @@ func (c *courier) offerStep(ctx context.Context, s sourced, offer status.Offer, 
 			continue
 		}
 		ask := c.askOf(s.source(), chooser, at.Event)
+		ask.FaceOnly = at.Event.Subject == status.OtherRolled
 		if c.rolled != nil {
 			// Made on a roll: the ask shows that roll, a status's save
 			// inside a door's test included.
@@ -675,7 +677,7 @@ func (c *courier) canPay(chooser string, cost *Cost, pool generic.Cost) (bool, e
 	if downAt(c.cast, chooser) {
 		return false, nil
 	}
-	if err := cannotAct(c.cast, cost); errors.Is(err, ErrCannotAct) {
+	if err := cannotAct(c.cast, cost); errors.Is(err, ErrCannotAct) || errors.Is(err, ErrCannotReact) {
 		return false, nil
 	} else if err != nil {
 		return false, err

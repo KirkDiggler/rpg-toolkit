@@ -1386,7 +1386,7 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 	// created by some refresh and this is the first one, so a recipient who
 	// applies nothing but these beats has the whole picture from the opening
 	// beat onward — which is the property the perception stream is for.
-	if serr := e.appendSightedBeats(firstLight, nil, uint64(e.clock.ToData().HighWater)); serr != nil {
+	if serr := e.appendSightedBeats(firstLight, nil, uint64(e.clock.ToData().HighWater), nil); serr != nil {
 		return nil, fmt.Errorf("newencounter first light: %w", serr)
 	}
 
@@ -2111,6 +2111,9 @@ func (e *Encounter) appendMovementBeat(action executedAction, audience []MemberI
 		return nil, fmt.Errorf("moved beat: %w", err)
 	}
 	audience = e.frontierAudience(action, audience)
+	if action.replay != nil {
+		action.replay.audience = audience
+	}
 	// Both ends of a step are cells the next look is asked of
 	// ([Encounter.pendingCells]), whoever's look that is.
 	e.noteChanged(action.from, action.to)
@@ -2400,7 +2403,13 @@ func (e *Encounter) refreshSightDeclaring(
 func (e *Encounter) refreshSightRecording(
 	observers, declared []MemberID, look *unlockLook,
 ) (map[MemberID]*IntelDelta, *FormedBubble, error) {
-	deltas, err := e.rebuildPerceptsRecording(observers, look)
+	return e.refreshSightCollecting(observers, declared, look, nil)
+}
+
+func (e *Encounter) refreshSightCollecting(
+	observers, declared []MemberID, look *unlockLook, replay *walkReplayCapture,
+) (map[MemberID]*IntelDelta, *FormedBubble, error) {
+	deltas, err := e.rebuildPerceptsCollecting(observers, look, replay)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -2411,7 +2420,7 @@ func (e *Encounter) refreshSightRecording(
 	// beat that records the cause (see sightedbeat.go). Appended even on a
 	// closed encounter: the percepts were rebuilt, so the transitions are
 	// real whether or not a fight can follow them.
-	if err := e.appendSightedBeats(deltas, declared, uint64(e.clock.ToData().HighWater)); err != nil {
+	if err := e.appendSightedBeats(deltas, declared, uint64(e.clock.ToData().HighWater), look); err != nil {
 		return nil, nil, err
 	}
 	// And a sighting wakes the observer whose state listens for one
@@ -2476,6 +2485,13 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 }
 
 func (e *Encounter) rebuildPerceptsRecording(observers []MemberID, look *unlockLook) (map[MemberID]*IntelDelta, error) {
+	return e.rebuildPerceptsCollecting(observers, look, nil)
+}
+
+func (e *Encounter) rebuildPerceptsCollecting(observers []MemberID, look *unlockLook, replay *walkReplayCapture) (map[MemberID]*IntelDelta, error) {
+	if look != nil {
+		look.replaySight = make(map[MemberID]UnlockReplaySight)
+	}
 	// One pass, one memo of the field's shared answers (rpg-toolkit#2097),
 	// dropped when the pass returns: see [sightPassMemo].
 	defer e.beginSightPass()()
@@ -2778,14 +2794,14 @@ func (e *Encounter) rebuildPerceptsRecording(observers []MemberID, look *unlockL
 	var visibleBySeat map[MemberID][]spatial.Position
 	for _, member := range observerMembers {
 		var visible *[]spatial.Position
-		if look != nil && (look.revealSeat == "" || look.revealSeat == member) && e.revealsTo(member) {
+		if (replay != nil || (look != nil && (look.revealSeat == "" || look.revealSeat == member))) && e.revealsTo(member) {
 			if visibleBySeat == nil {
 				visibleBySeat = make(map[MemberID][]spatial.Position)
 			}
 			var cells []spatial.Position
 			visible = &cells
 		}
-		if err := e.discoverCells(member, geometry, opacity, visible); err != nil {
+		if err := e.discoverCells(member, geometry, opacity, visible, look); err != nil {
 			return nil, err
 		}
 		if visible != nil {
@@ -2806,13 +2822,19 @@ func (e *Encounter) rebuildPerceptsRecording(observers []MemberID, look *unlockL
 			return nil, err
 		}
 		deltas[member].KnowledgeChanged = deltas[member].KnowledgeChanged || corrected
+		if visible, captured := visibleBySeat[member]; captured && look != nil {
+			look.inspectReplaySight(member, delta, visible != nil, corrected, clockReading > e.lastLook)
+		}
 	}
 	e.lastLook = clockReading
 
 	// At this cut, all personal holdings and floor sweeps of this pass
 	// have landed. A subsequent authorized reveal may make its own receipt,
 	// but cannot overwrite this pass's earlier testimony.
-	if len(visibleBySeat) > 0 {
+	if replay != nil {
+		replay.visible = visibleBySeat
+	}
+	if look != nil && len(visibleBySeat) > 0 {
 		for _, member := range observerMembers {
 			if visible, captured := visibleBySeat[member]; captured {
 				if err := e.retainUnlockObservation(look, member, visible, clockReading); err != nil {

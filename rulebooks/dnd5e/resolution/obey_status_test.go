@@ -6,8 +6,10 @@ package resolution
 import (
 	"encoding/json"
 	"maps"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -54,4 +56,38 @@ func (s *GiveStatusStatusesTestSuite) TestAGrovelEndsAStatusThatEndsWhenProneIsG
 	s.Require().Len(brk.Removed, 1, "Bowed's own row is kept (rpg-project#2071)")
 	s.Equal("Bowed", brk.Removed[0].Name)
 	s.False(endedHas(out.Resolved, heroID, status.RefOf("bowed").String()), "told under the break, not again on Ended")
+}
+
+// TestEveryWordARulebookStatusCompelsIsObeyed: each word a rulebook status
+// compels on its holder's sheet (turned's "turned"; commanded's word is
+// Command's menu, held by TestEveryWordOnCommandsMenuIsAWordThisPackageObeys)
+// reaches an arm. Catches: a held turned whose turn is refused as a word
+// nothing obeys, which would stop its holder's turn in play.
+func (s *ObeyTestSuite) TestEveryWordARulebookStatusCompelsIsObeyed() {
+	var words []string
+	for _, st := range status.Rulebook() {
+		for _, e := range st.Effects {
+			for _, do := range e.Do {
+				if c, ok := do.(status.Compelled); ok && !strings.HasPrefix(c.Word, "$") {
+					words = append(words, c.Word)
+				}
+			}
+		}
+	}
+	s.Require().Contains(words, "turned", "the rulebook's turned compels its word")
+	for _, word := range words {
+		s.Run(word, func() {
+			fixtures := s.fixtures()
+			out, err := Obey(s.ctx, &ObeyInput{
+				Interaction: s.interaction(fixtures,
+					Participant{Character: fixtures.saver(14)}, Participant{Character: fixtures.bard(1)}),
+				Member: heroID, CasterID: bardID, Word: word, Source: *refs.Statuses.Commanded(),
+			})
+			s.Require().NoError(err)
+			s.Require().NotEmpty(out.Effects)
+			s.Require().NotNil(out.Effects[0].Move)
+			s.Equal(combatActions.MoveAway, out.Effects[0].Move.Policy, "it runs from its giver")
+			s.Equal(bardID, out.Effects[0].Move.AnchorID)
+		})
+	}
 }

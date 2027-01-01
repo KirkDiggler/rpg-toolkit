@@ -669,7 +669,7 @@ func (m *activationMachine) deliverCast(cast *Participants, noEffect string) Ste
 			}()
 
 			if m.cast.healing != nil {
-				if err := m.cast.healing.deliver(ctx, bus, noEffect); err != nil {
+				if err := m.cast.healing.deliver(ctx, bus, cast, noEffect); err != nil {
 					return nil, err
 				}
 			}

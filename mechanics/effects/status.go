@@ -116,9 +116,17 @@ const (
 	Replace Again = "replace"
 	// Stack keeps both, and both answer.
 	Stack Again = "stack"
-	// Overlap holds each one given, and only the one given first does
-	// anything. When that one ends, the next takes over. Each still ends
-	// by its own rules. Two clerics' blessings overlap.
+	// Overlap holds each one given, and only one of them does anything:
+	// the one given first. When that one ends, the next takes over. Each
+	// still ends by its own rules. Two clerics' blessings overlap.
+	//
+	// With PotentBy set, the one that does anything is instead the most
+	// potent held, by the value PotentBy names in each copy's Given
+	// ([Potency]): the 2014 rule that same-named effects do not stack and
+	// the most potent applies while their durations overlap. A weaker copy
+	// waits, held, and takes over when the stronger ends. Two bards' songs
+	// answer with the larger die; two paladins' auras with the larger
+	// bonus. See [Held.Outranks].
 	Overlap Again = "overlap"
 	// Ignore means a second giving is ignored: nothing changes and nothing
 	// fires, not even Taken.
@@ -163,7 +171,7 @@ type Status[D any] struct {
 	// one casting of a spell. The leaf carries it and never reads it.
 	Link string
 	// Given is what it was given with: the values that filled its holes.
-	// The leaf carries it and never reads it.
+	// The leaf carries it and reads only the value PotentBy names.
 	Given map[string]any
 	// Again is what happens when it is given to someone who holds one of
 	// its name.
@@ -171,6 +179,10 @@ type Status[D any] struct {
 	// Deepens is what a second giving fills on the held copy when Again is
 	// Deepen; the zero value otherwise.
 	Deepens Deepening
+	// PotentBy, on an Overlap status, names the value in Given by which
+	// its copies are ranked ("die"): the most potent answers rather than
+	// the first. Empty ranks them by when they were given.
+	PotentBy string
 	// Resources is the status's own pool.
 	Resources pools.Pool
 	// EndsWhenEmpty names resources; the status ends when a drain leaves any
@@ -199,7 +211,8 @@ type Status[D any] struct {
 // Deepen (including the empty value, unless the status is fleeting); a
 // Deepen with no Deepens, or a Deepens without Deepen (a fleeting status
 // included); a Deepens naming a resource c does not declare, or filling by
-// anything but a fixed number of at least 1; an effect with OncePer and no Name, or two
+// anything but a fixed number of at least 1; a PotentBy on a status whose
+// Again is not Overlap (a fleeting status included); an effect with OncePer and no Name, or two
 // effects with one Name; an ending with Unless and no Name, two endings
 // with one Name, one with Grace and no Unless, or one whose Why is a
 // reason the leaf keeps (Emptied, Ended, Replaced, Done); a fleeting status with an
@@ -232,6 +245,9 @@ func (c Status[D]) Check() error {
 		return fmt.Errorf("unknown again %q", c.Again)
 	}
 	if err := c.checkDeepens(); err != nil {
+		return err
+	}
+	if err := c.checkPotentBy(); err != nil {
 		return err
 	}
 	named := map[string]bool{}
@@ -315,6 +331,15 @@ func (c Status[D]) Fire(e Event) (do []D, after Status[D], ended bool) {
 func (c Status[D]) with(pool pools.Pool, marks map[string]bool) Status[D] {
 	c.Resources, c.Marks = pool, marks
 	return c
+}
+
+// checkPotentBy reports a PotentBy on a status whose Again is not
+// Overlap, which holds no copies to rank.
+func (c Status[D]) checkPotentBy() error {
+	if c.PotentBy != "" && c.Again != Overlap {
+		return fmt.Errorf("ranks its copies by %q, which only again %q does: a %q giving holds no copies to rank", c.PotentBy, Overlap, c.Again)
+	}
+	return nil
 }
 
 // checkDeepens reports what is wrong with c's Again Deepen and its

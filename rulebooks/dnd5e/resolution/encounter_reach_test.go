@@ -42,7 +42,12 @@ const encounterPath = "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encoun
 // StanceBetween joins for the execution frame (rpg-project#520): it is the
 // fold IsHostile and IsAllied themselves read — membership, factions and the
 // run's own graph — and consults no capability.
-var encounterReach = []string{"BelievedAim", "Canvas", "IsAllied", "IsHostile", "PlacesAt", "PlacesAtCell", "SeesWithin", "StanceBetween", "ToData", "View", "WorldView"}
+// HearsVoiceOf and VoiceHearers join for a cast's affects (rpg-project#1949):
+// the encounter's voice read folds its partitions and reads Sheets,
+// Participation and Sight, as SeesWithin reads Sight — reads, never a
+// standing consult or a turn-driving seam; session's Sheets capability
+// must stay a read for this to hold.
+var encounterReach = []string{"BelievedAim", "Canvas", "HearsVoiceOf", "IsAllied", "IsHostile", "PlacesAt", "PlacesAtCell", "SeesWithin", "StanceBetween", "ToData", "View", "VoiceHearers", "WorldView"}
 
 // TestResolveTouchesTheEncounterThroughTwoMethods is the half of the reentrancy
 // invariant that only this package can hold.

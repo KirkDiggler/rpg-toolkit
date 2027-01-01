@@ -325,8 +325,15 @@ subclasses all lack them (druid 2, wizard 2) is taken without one and the
 sheet says the choice is not available yet. Bard 3 asks Expertise (applied
 by the rule creation uses) and offers the College of Lore, which asks its
 Bonus Proficiencies (any three skills, held ones left out) with the pick,
-from the college's own requirement row, and gives Cutting Words as a mark,
-as is bard 2's Song of Rest. A subclass's questions live on its
+from the college's own requirement row, and gives Cutting Words, which
+plays in the rulebook: an offer on an enemy's attack roll or ability
+check, seen and pending (`status.OtherRolled`, the bystander's
+after-the-roll moment, which shows her the d20's face and never the
+total), whose yes subtracts her Bardic Inspiration die from the roller's
+roll for her reaction and an inspiration use. Resolution does not raise
+that moment yet (its own PR next), so no one is offered it in a fight;
+damage rolls are not yet, and its words say so. Bard 2's Song of Rest
+plays in the rulebook too (below). A subclass's questions live on its
 requirement rows, level-tagged, read at creation and at a level-up alike
 (`choices.GetSubclassRequirementsGainedAtLevel`; an offered subclass's
 questions are `SubclassRequirement.Asks`), and its granted spells on its
@@ -336,8 +343,12 @@ words before any row is read. Bard 2's Jack of All Trades plays: half the profic
 on initiative, one effect on the check question (facts `ability` and
 `proficient`, `status.CheckFacts`) that the sheet's skills and passive
 Perception show by name and the roll adds (resolution's check door fills
-`proficient` next; until it does, a bard's check there is refused in words
-rather than given a wrong bonus); the level is still refused for its 2nd-level spell
+`proficient`, rpg-toolkit#3307). What of a status only the roll can say (an
+effect waiting on a fact the sheet is not asked, a die) is named on the
+skill row (`SkillCheck.Left`) and not counted; a read that cannot be made
+is an error, passive Perception's too (`Character.ReadPassivePerception`;
+the int `PassivePerception` still says 0 for the combatant interface until
+resolution's watcher and session's listening read the error); the level is still refused for its 2nd-level spell
 (this build has none, rpg-project#1951). An offered subclass
 says what it gives and which parts do not play, before the pick
 (`SubclassRequirement.Gives`, derived from the same rows the level gives;
@@ -1037,6 +1048,8 @@ See "Paused / on hold" below.
 
 ## Recently landed (last 30 days, highlights)
 
+- **Overlap ranked by potency, `PotentBy` (rpg-project#1949, `mechanics/effects`).** An Overlap status may name a given value its copies are ranked by. Every copy is held and the most potent answers: whole numbers by value, dice by average, and on a tie the later copy (the PHB errata, remembered, one line to flip). When the answering copy ends, the next most potent takes over, firing nothing. A number against dice, a missing value, a non-finite or oversized value are refused in words, and Take refuses such a giving. `Held.Outranks` says whether a giving would answer. Overlap without `PotentBy` is unchanged. The rulebook needs `potent_by` in its decode before `rest_song` uses it; no Again switch changes, and its compiler should hold a `potent_by` hole to one kind so Take's new refusal (a number against dice) cannot come after a door has paid. Run record: `mechanics/effects/knowledge/runs/2026-12-31-overlap-potent-by.md`.
+- **Song of Rest plays, rulebook half (rpg-project#1949).** The character's short rest asks its held statuses `status.HitDice` when at least one hit die is spent; each answer is a line of the healing's calculation named by its status and sourced to its giver (a bonus's dice and amount, then a scale over the whole). `short_rest_finished` is declared. `rest_song` carries the bard's die, answers `hit_dice`, ends when the rest is finished or on a long rest, and lasts 600 rounds as data; a second song keeps the first (a "keep the greater" `Again` mode is a `mechanics/effects` PR). `song_of_rest` gives it on the bard's `short_rest` to the event's `hearers` part, the die by bard level through the new `Apply.WithBy`. At resolution's next dnd5e bump every bard at level 2+ is refused a short rest (`ErrBadStep`, "names \"hearers\", who is not here") until that bump fills `hearers` and hears `short_rest_finished`. Durable's per-die floor has no answer yet. Run record: `rulebooks/dnd5e/knowledge/runs/2026-12-31-song-of-rest-plays.md`.
 - **A monk weapon takes the Martial Arts die when it is higher (rpg-project#2036, dnd5e half).** `status.Use` gains an at-least die (`DiceAtLeast`, stepped by `DiceAtLeastBy`), and `Use.DamageDice(own)` decides in one place the dice a weapon rolls under a Use, in two stages: a replacement `Dice` is the weapon's normal damage, then the at-least die is rolled instead when higher (by average; a tie keeps the normal damage), so a monk's Shillelagh club is held to the Martial Arts die. `UseOf` keeps the two side by side, folds two at-least dice to the higher, and keeps two different replacements a conflict. A missing number is `status.ErrNoNumber`. Martial Arts says it in one effect for the unarmed strike and every monk weapon. The higher die is the default; the rule's choice is the player's (rpg-project#2041). Nothing changes at levels 1–3. Resolution's `wieldedAttack` honours it at its next dnd5e bump; until then it ignores the new field, so nothing is replaced that should stay. At that bump, resolution's `wieldAll` refuses one attack (not the sheet) on `status.ErrNoNumber`.
 - **One judge of a category pick, and the creation review's smaller findings (rpg-project#2046).** The top-level category requirement (`choices.EquipmentCategoryRequirement`, `Requirements.EquipmentCategories`) is deleted: no content produced one, and a bundle option's `CategoryChoices` says the same thing. `choices.BundlePicksRefusal` judges a bundle's picks (the count, then each category choice through `CategoryPickRefusal`) for an answer as set and a bundle as saved, so a saved bundle reads "Club is not offered" instead of its ids. Expertise in a skill the character lacks reads "Expertise needs a skill you are proficient in: Intimidation is not one", still at finalize. A half-elf's open skill pick is held to the skill catalogue (`There is no skill called ""`). An empty answer nothing asks reads as unasked. Session's next dnd5e bump drops its loop over `EquipmentCategories` (`session/next_level.go`).
 - **A saved equipment record is judged whole (rpg-project#2052).** `choices.BundleRecordRefusal` is the one judge of a bundle's record, answered or saved: the option's items exactly, in order, then its picks (through `BundlePicksRefusal`). A record short of its kit, with an item swapped, or with ids after a kit that takes no picks is refused as "Chain mail is Chain Mail, and this choice holds Chain Mail, Plate Armor, Plate Armor"; picks sent with such a kit as it is answered are refused the same way, not dropped. `compileInventory` judges each record itself and returns the refusal, so no saved record panics `ToCharacter` (the unknown option, the short record and the unknown id panics are gone; the panics left are on rules data). A tool refusal names the first pick given, as a skill refusal does. A recorded answer must be asked by its OWN source (`choices.NotAskedBySource`, replacing the cross-source `Unasked` at creation). The class asks its level-1 ids, the subclass the ids it adds, the race and subrace their ids together, and the background its own. So a class record saved under the background, or a background's under the class, is refused as "Your background does not ask you to choose equipment: Chain Mail" at both doors. `compileInventory` returns that refusal rather than dropping the record. Before this, the items vanished and a Knowledge cleric's domain skills lost their expertise. Not walked: a record whose category contradicts its requirement in other ways, and the level record (`Data.Levels`), which is not re-judged on load. `refs.Rules.Untrained` is deleted. Four loops pick a refusal's words in map order outside creation: `feature_options.go`, `status_view.go`, `load.go` and `equip_price.go`. None needs an issue, because none can be reached with two bad things in one request.

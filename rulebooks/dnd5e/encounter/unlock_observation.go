@@ -12,9 +12,9 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-// unlockObservationTag names a developer Record receipt, not a player beat
+// UnlockObservationTag names a developer Record receipt, not a player beat
 // kind. It has no alpha2 act family. See [Encounter.ReadRecord].
-const unlockObservationTag = "unlock_observation"
+const UnlockObservationTag = "unlock_observation"
 
 // unlockLook is explicit provenance for an existing look: the opening, the
 // final look of its paid wake, or a seat's re-look on perceiving this same
@@ -30,18 +30,34 @@ type unlockLook struct {
 	revealSeat MemberID
 	revealBody json.RawMessage
 	revealAt   uint64
+
+	// Read only by the sight marker writer for this pass. It is replaced on
+	// each rebuild and is never carried across a save or an unrelated look.
+	replaySight    map[MemberID]UnlockReplaySight
+	replayEvidence *[]uint64 // shared with the same operation’s nested reveal looks
 }
 
-type unlockObservation struct {
+func newUnlockLook(door DoorID) *unlockLook {
+	return &unlockLook{door: door, phase: "opening", replayEvidence: new([]uint64)}
+}
+
+func (look *unlockLook) forReveal(seat MemberID) *unlockLook {
+	return &unlockLook{door: look.door, sourceSeq: look.sourceSeq, phase: look.phase,
+		revealSeat: seat, replayEvidence: look.replayEvidence}
+}
+
+// UnlockObservation is a private recipient look at a keyed cut, never an audience grant.
+type UnlockObservation struct {
 	Schema    int                    `json:"schema"`
 	Recipient MemberID               `json:"recipient"`
 	SourceSeq uint64                 `json:"source_seq"`
 	Phase     string                 `json:"phase"`
 	Visible   []spatial.Position     `json:"visible,omitempty"`
-	Door      *unlockDoorObservation `json:"door,omitempty"`
+	Door      *UnlockDoorObservation `json:"door,omitempty"`
 }
 
-type unlockDoorObservation struct {
+// UnlockDoorObservation is the observed state, currency and time of the target door.
+type UnlockDoorObservation struct {
 	ID         DoorID               `json:"id"`
 	State      DoorStateKind        `json:"state"`
 	CurrentVia []perception.Channel `json:"current_via"`
@@ -53,7 +69,7 @@ type unlockDoorObservation struct {
 // it does not teach an empty map. A held door can be remembered (no current
 // channels), while a door still withheld cannot be named at all.
 func (e *Encounter) retainUnlockObservation(look *unlockLook, observer MemberID, visible []spatial.Position, at uint64) error {
-	row := unlockObservation{Schema: 1, Recipient: observer, SourceSeq: look.sourceSeq, Phase: look.phase, Visible: visible}
+	row := UnlockObservation{Schema: 1, Recipient: observer, SourceSeq: look.sourceSeq, Phase: look.phase, Visible: visible}
 	if !e.hiddenDoorTo(observer, look.door) {
 		held, err := e.intelLog.On(sightMember(observer), sightDoor(look.door))
 		if err != nil && !errors.Is(err, perception.ErrNotHeld) {
@@ -69,7 +85,7 @@ func (e *Encounter) retainUnlockObservation(look *unlockLook, observer MemberID,
 			if err := json.Unmarshal(held.Payload, &state); err != nil {
 				return fmt.Errorf("unlock observation door testimony: %w", ErrInvalidData)
 			}
-			row.Door = &unlockDoorObservation{ID: state.ID, State: state.State,
+			row.Door = &UnlockDoorObservation{ID: state.ID, State: state.State,
 				CurrentVia: append([]perception.Channel{}, held.CurrentVia...), At: held.Observed}
 		}
 	}
@@ -84,5 +100,5 @@ func (e *Encounter) retainUnlockObservation(look *unlockLook, observer MemberID,
 		look.revealBody, look.revealAt = body, at
 		return nil
 	}
-	return e.appendRecordOnly(unlockObservationTag, body, at)
+	return e.appendReplayEvidence(look, UnlockObservationTag, body, at)
 }

@@ -423,6 +423,7 @@ var (
 		FacetMonkWeapon: yesNo, FacetShield: yesNo, FacetWithin5ft: yesNo, FacetWithin30ft: yesNo, FacetHalved: yesNo, FacetHolderSeen: yesNo,
 		FacetTargetAlly: yesNo, FacetBesideHolder: yesNo, FacetHarms: yesNo, FacetToZero: yesNo,
 		FacetRadiant: yesNo, FacetYourTurn: yesNo, FacetForced: yesNo, FacetProficient: yesNo,
+		FacetRollerAlly: yesNo, FacetWithin60ft: yesNo, FacetHolderHeard: yesNo,
 		FacetSpends: spentCapacities(),
 	}
 )

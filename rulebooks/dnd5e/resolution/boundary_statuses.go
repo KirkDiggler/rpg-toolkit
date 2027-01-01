@@ -27,8 +27,10 @@ import (
 //	a Lapse       Lapsed (count) at the statuses of its link, held by its member
 //	a world round OccupantRound at each place, for each occupant outside a fight,
 //	              after every lapse, sealed ([boundaryMachine.hearWorldRound])
-//	a rest        ShortRest at the rester; or LongRest, then LongRestFinished,
-//	              each carried before the next ([hearAtEntry], [LongRest])
+//	a rest        ShortRest at the rester, with its hearers, then after the
+//	              sheet recovers ShortRestFinished ([ShortRest]); or LongRest,
+//	              then LongRestFinished, each carried before the next
+//	              ([hearAtEntry], [LongRest])
 //	a departure   RunEnd at the leaver ([hearAtEntry], from [endRunThenRead])
 //
 // A boundary's hearings pause as a strike's do: an offer heard at a
@@ -204,12 +206,12 @@ func (m *boundaryMachine) hearOne(ctx context.Context, part boundaryPart, b enco
 
 // hearPlain raises subject, with no facts, at holder alone, sealed: an
 // entry that is no machine cannot pause ([hearAtEntry]).
-func hearPlain(ctx context.Context, c *courier, holder string, subject generic.Subject) error {
+func hearPlain(ctx context.Context, c *courier, holder string, subject generic.Subject, parts map[string][]string) error {
 	if len(c.heldBy(holder)) == 0 {
 		return nil
 	}
 	e := generic.Event{Subject: subject, Facts: generic.Facts{}}
-	_, err := c.sealedHear(ctx, courierEvent{Holder: holder, Event: e})
+	_, err := c.sealedHear(ctx, courierEvent{Holder: holder, Event: e, Parts: parts})
 	return err
 }
 
@@ -343,19 +345,23 @@ func roundOccupants(live LiveWorld, members []string, combatTurns map[string]int
 	return inside
 }
 
-// hearAtEntry raises subject ([status.ShortRest], [status.LongRest],
-// [status.LongRestFinished] or [status.RunEnd]) at holder's statuses for an
-// entry that is not a machine, and writes what changed back to the sheets,
+// hearAtEntry raises subject ([status.ShortRest], [status.ShortRestFinished],
+// [status.LongRest], [status.LongRestFinished] or [status.RunEnd]) at
+// holder's statuses for an entry that is not a machine, with parts the
+// parts of the happening a step may name (a short rest's
+// [status.PartHearers]; nil for the others), and writes what changed back to the sheets,
 // so the entry's own snapshot of holder carries it. What ended is the courier's ([courier.endedResults]). A
 // call with no courier hears nothing.
 //
 // Errors: whatever hearing returns, naming the subject and holder; a status
 // that cannot be saved.
-func hearAtEntry(ctx context.Context, cast *Participants, holder string, subject generic.Subject) error {
+func hearAtEntry(
+	ctx context.Context, cast *Participants, holder string, subject generic.Subject, parts map[string][]string,
+) error {
 	if cast.courier == nil {
 		return nil
 	}
-	if err := hearPlain(ctx, cast.courier, holder, subject); err != nil {
+	if err := hearPlain(ctx, cast.courier, holder, subject, parts); err != nil {
 		return fmt.Errorf("resolution: %s for %q: %w", subject, holder, err)
 	}
 	return cast.courier.writeBack(cast)

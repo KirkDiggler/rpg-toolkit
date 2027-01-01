@@ -154,7 +154,7 @@ func (m *castMachine) statusHeal(ctx context.Context, targetID, noEffect string)
 	if err != nil {
 		return ImposedEffect{}, fmt.Errorf("watch healing applied: %w", err)
 	}
-	deliverErr := m.statusHealing(targetID).deliver(ctx, bus, noEffect)
+	deliverErr := m.statusHealing(targetID).deliver(ctx, bus, m.cast, noEffect)
 	if err := errors.Join(deliverErr, bus.Unsubscribe(ctx, id)); err != nil {
 		return ImposedEffect{}, err
 	}
@@ -200,7 +200,11 @@ func (m *castMachine) statusMove(ctx context.Context, targetID string) (ImposedE
 	ref := m.spell
 	effect := ImposedEffect{Kind: ImposedMove, Ref: &ref, Description: describeMove(*move), RecipientID: targetID, Move: move}
 	if move.Pays != combatActions.PaysNothing {
-		if !target.CanReact() {
+		left, err := reactionLeft(m.cast, targetID, target)
+		if err != nil {
+			return ImposedEffect{}, false, err
+		}
+		if !left {
 			effect.NotTaken = noReactionToSpend
 			return effect, true, nil
 		}

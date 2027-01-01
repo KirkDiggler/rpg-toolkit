@@ -416,17 +416,22 @@ func sourced(held Held, subject effects.Subject, ask func(effects.Event) ([]Answ
 	return out, nil
 }
 
-// askSheet is held's answers to e, each one's steps filled from numbers
-// with the numbers its own status was given over them. Held.Ask says once for each effect on
-// e's subject, status by status in order, so each answer is matched to the
-// status that said it by walking held the same way; the leaf says an
-// ending whose When depends after every effect's answer, and a sheet
-// question has no fact to give it, so such an ending fails the read as an
-// effect that depends does.
-func askSheet(held Held, e effects.Event, numbers map[string]int) ([]Answer, error) {
-	// A status no player is told of ([Game.Quiet]) answers nothing
-	// ([Decode] refuses an answer on it), so it says nothing here: no
-	// sheet question needs it left out.
+// askHeld is held's answers to e, each answer that applies or depends
+// with its steps filled from numbers with the numbers its own status was given over them
+// ([FillFor]). It is the one loop every sheet read asks through: the sheet's
+// own questions ([askSheet]) and the roll's check ([Game.ReadCheck]).
+// Held.Ask says once for each effect on e's subject, status by status in
+// order, so each answer is matched to the status that said it by walking
+// held the same way; the leaf says every ending whose When depends after
+// the effects' answers, and those are returned after them. An answer that
+// Depends is returned filled (so what it would do can be said), for the
+// asker to rule on. A read that
+// cannot be made is an error: an answer that does not fill, and more
+// effects than answers.
+//
+// A status no player is told of ([Game.Quiet]) answers nothing ([Decode]
+// refuses an answer on it), so it says nothing here and no asker names it.
+func askHeld(held Held, e effects.Event, numbers map[string]int) ([]Answer, error) {
 	answers := held.Ask(e)
 	at := 0
 	for _, st := range held {
@@ -439,10 +444,7 @@ func askSheet(held Held, e effects.Event, numbers map[string]int) ([]Answer, err
 			}
 			a := &answers[at]
 			at++
-			if a.State == effects.Depends {
-				return nil, fmt.Errorf("status: %q cannot be read on the sheet: its %q on %s depends: %s", st.Name, a.Effect, e.Subject, a.Why)
-			}
-			if a.State != effects.Applies {
+			if a.State != effects.Applies && a.State != effects.Depends {
 				continue
 			}
 			filled, err := FillFor(st, a.Do, numbers)
@@ -452,10 +454,30 @@ func askSheet(held Held, e effects.Event, numbers map[string]int) ([]Answer, err
 			a.Do = filled
 		}
 	}
-	for _, a := range answers[at:] {
+	return answers, nil
+}
+
+// askSheet is [askHeld] for one of the sheet's own questions, which the
+// sheet asks with every fact it is ever asked with ([askedWith]): no later
+// roll asks it again with more, so what the sheet reads is the answer, and
+// there is nothing to leave to a roll. An answer or an ending that Depends
+// there is a broken read, and an error naming the status and the fact.
+// [Game.Check] refuses such an effect in a game before it is held (it
+// narrows the question by a fact the question is never asked with), so only
+// a held list built outside a game reaches this refusal.
+func askSheet(held Held, e effects.Event, numbers map[string]int) ([]Answer, error) {
+	answers, err := askHeld(held, e, numbers)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range answers {
+		if a.State != effects.Depends {
+			continue
+		}
 		if a.Ending {
 			return nil, fmt.Errorf("status: %q cannot be read on the sheet: its ending %q on %s depends: %s", a.Status, a.Effect, e.Subject, a.Why)
 		}
+		return nil, fmt.Errorf("status: %q cannot be read on the sheet: its %q on %s depends: %s", a.Status, a.Effect, e.Subject, a.Why)
 	}
 	return answers, nil
 }
@@ -682,71 +704,132 @@ func CheckFacts(ability Ability, proficient bool) effects.Facts {
 	return effects.Facts{FacetAbility: ability, FacetProficient: yesOrNo(proficient)}
 }
 
+// CheckRead is what a creature's held statuses do to an ability check
+// ([Check]) as a sheet can show it: the flat amounts the roll adds, each
+// status once, and, named, what only the roll can say.
+type CheckRead struct {
+	// Bonuses is each status's flat amount, by its title, in the order
+	// held: what the roll adds as a flat line, its statuses' effects that
+	// apply taken together.
+	Bonuses []Sourced
+	// Left is each effect the sheet's number does not count because only
+	// the roll can say it, in the order held: one that waits on a fact the
+	// sheet is not asked (whether she is seen), and a die, which is rolled.
+	Left []LeftToRoll
+}
+
+// LeftToRoll is one held status's effect a sheet number does not count,
+// because only the roll can say it: its status, the status's title, what it does
+// ([SayDo]'s words: "-3", "+1d4") and why it was left, in a player's words
+// ([Game.WhyInWords] for the fact it waits on, or [WhyRolled]).
+type LeftToRoll struct {
+	Status, Title string
+	Does, Why     string
+}
+
+// WhyRolled is why a sheet leaves a die to the roll: it is rolled there.
+const WhyRolled = "Rolled at the check"
+
 // ReadCheck loads saved over g ([Game.LoadHeld]) and asks the held
-// statuses what they add to an ability check asked with facts
-// ([CheckFacts]), each answer's steps filled from numbers: each status's
-// flat bonus, by its title, in the order held.
+// statuses what they do to an ability check asked with facts
+// ([CheckFacts]), each answer's steps filled from numbers ([askHeld]).
 //
-// WHAT ONLY THE ROLL CAN SAY IS NO SHEET BONUS, and is skipped by itself:
-// an answer that Depends on a fact the sheet is not asked (whether she is
-// seen), and a bonus with a die or a type, which is rolled. Every other
-// status's bonus still shows, so the sheet never shows a wrong number: it
-// shows what it can say and leaves the rest to the roll. A mode
-// (exhaustion's disadvantage, rage's advantage on Strength) is the roll's
-// too. A held status that is not the rulebook's and cannot play in g loads
-// inert and adds nothing.
+// THE CHECK IS THE ROLL'S QUESTION, which the sheet asks with less than
+// the roll has. So the sheet shows what the roll adds as a flat line, and
+// NAMES what only the roll can say ([CheckRead].Left), never counting it
+// and never failing on it:
+//   - an answer that Depends on a fact the sheet is not asked (whether she
+//     is seen), with what it does in words;
+//   - a bonus's dice, which the roll rolls; a flat amount beside a die is
+//     shown, as the roll adds it as its own line.
+//
+// A typed bonus adds as an untyped one, as the roll adds it: a test is not
+// damage. A mode (exhaustion's disadvantage, rage's advantage on Strength)
+// is the roll's too, and is not named here. So the sheet's number is what
+// the roll adds before what the row names: when nothing is named, it is
+// exactly what the roll adds. A held status that is not the rulebook's and
+// cannot play in g loads inert and adds nothing.
 //
 // A read that cannot be made is an error the caller sees: what
 // [Game.LoadHeld] refuses, and a step that reads a number the sheet does
 // not have. Out of play, where no game is handed, read with
 // [RulebookCheck].
-func (g *Game) ReadCheck(saved []Data, numbers map[string]int, facts effects.Facts) ([]Sourced, error) {
+func (g *Game) ReadCheck(saved []Data, numbers map[string]int, facts effects.Facts) (CheckRead, error) {
 	held, err := g.LoadHeld(saved)
 	if err != nil {
-		return nil, err
+		return CheckRead{}, err
 	}
-	e := effects.Event{Subject: Check, Facts: facts}
-	answers := held.Ask(e)
-	var out []Sourced
-	at := 0
-	for _, st := range held {
-		for _, effect := range st.Effects {
-			if !slices.Contains(effect.On, Check) {
-				continue
+	answers, err := askHeld(held, effects.Event{Subject: Check, Facts: facts}, numbers)
+	if err != nil {
+		return CheckRead{}, err
+	}
+	var out CheckRead
+	for _, a := range answers {
+		switch a.State {
+		case effects.Depends:
+			// An ending that depends does nothing to the number and says no
+			// bonus, so it is not named: its ending is the roll's business.
+			if does := sayBonuses(Of[Bonus](a.Do)); does != "" {
+				out.Left = append(out.Left, LeftToRoll{Status: a.Status, Title: answerTitle(held, a), Does: does, Why: g.WhyInWords(a, "")})
 			}
-			if at >= len(answers) {
-				return nil, fmt.Errorf("status: %q has more effects on %s than answers", st.Name, Check)
+		case effects.Applies:
+			t := TallyTest(Of[Bonus](a.Do))
+			if t.Amount != 0 {
+				if n := len(out.Bonuses); n > 0 && out.Bonuses[n-1].Status == a.Status {
+					out.Bonuses[n-1].Amount += t.Amount
+				} else {
+					out.Bonuses = append(out.Bonuses, Sourced{Status: a.Status, Title: answerTitle(held, a), Amount: t.Amount})
+				}
 			}
-			a := answers[at]
-			at++
-			if a.State != effects.Applies {
-				continue // does not apply, or Depends on what only the roll says
+			if dice := sayDice(t); dice != "" {
+				out.Left = append(out.Left, LeftToRoll{Status: a.Status, Title: answerTitle(held, a), Does: dice, Why: WhyRolled})
 			}
-			filled, err := FillFor(st, a.Do, numbers)
-			if err != nil {
-				return nil, fmt.Errorf("status: %q on %s: %w", st.Name, Check, err)
-			}
-			ft := Tally(Of[Bonus](filled))
-			if ft.Amount == 0 || len(ft.Dice)+len(ft.Kept)+len(ft.Minus)+len(ft.Typed) > 0 {
-				continue // nothing, or a die or a type: rolled, the roll's
-			}
-			amount := ft.Amount
-			if n := len(out); n > 0 && out[n-1].Status == a.Status {
-				out[n-1].Amount += amount
-				continue
-			}
-			out = append(out, Sourced{Status: a.Status, Title: answerTitle(held, a), Amount: amount})
 		}
 	}
 	return out, nil
 }
 
+// TallyTest is [Tally] for a test (an ability check, a save, an attack
+// roll), which is not damage: a typed bonus adds as an untyped one, so
+// Typed is always empty. It is the rule the roll's courier adds a test's
+// bonuses by, written once for the sheet and the roll.
+func TallyTest(pushes []Bonus) Tallied {
+	untyped := make([]Bonus, len(pushes))
+	for i, p := range pushes {
+		p.Type = ""
+		untyped[i] = p
+	}
+	return Tally(untyped)
+}
+
+// sayBonuses is bonuses in [SayDo]'s words, joined by ", ".
+func sayBonuses(bonuses []Bonus) string {
+	said := make([]string, 0, len(bonuses))
+	for _, b := range bonuses {
+		said = append(said, SayDo(b))
+	}
+	return strings.Join(said, ", ")
+}
+
+// sayDice is t's dice in words, each signed ("+1d4", "-1d6"), joined by
+// ", "; empty when it has none.
+func sayDice(t Tallied) string {
+	var said []string
+	for _, d := range append(append([]string{}, t.Dice...), t.Kept...) {
+		said = append(said, "+"+d)
+	}
+	for _, d := range t.Minus {
+		said = append(said, "-"+d)
+	}
+	return strings.Join(said, ", ")
+}
+
 // RulebookCheck is [Game.ReadCheck] over [RulebookGame], for a sheet with
 // no game: a held status the rulebook does not have fails closed
 // ([ErrNotInGame]).
-func RulebookCheck(saved []Data, numbers map[string]int, facts effects.Facts) ([]Sourced, error) {
+func RulebookCheck(saved []Data, numbers map[string]int, facts effects.Facts) (CheckRead, error) {
 	if err := rulebookOnly(saved); err != nil {
-		return nil, err
+		return CheckRead{}, err
 	}
 	return RulebookGame().ReadCheck(saved, numbers, facts)
 }

@@ -179,3 +179,54 @@ func countNames(st status.Status) []string {
 	}
 	return names
 }
+
+// countKey is what names one count to the host: its member, its giving and
+// its name.
+type countKey struct{ member, application, name string }
+
+// NetRoundCounts is changes with every count begun and then cleared taken
+// out: a clearing of {Member, ApplicationID, CountName} drops every
+// beginning of that count since the last clearing of it, and every scaling
+// of it between them, and stays itself. What is left is what a host should
+// land; it keeps its order, and nothing left is nil.
+//
+// Every entry nets its own list with it ([Output], [ShortRestOutput],
+// [LongRestOutput]): a status given and ended in one call (a bard's own
+// song, paid and ended in her rest) asks for no beginning. A host that
+// lands several calls together runs it again over their lists joined in
+// the order the calls were made: a party's short rest, where a song is
+// begun in the bard's rest and cleared in the hearer's later one, lands
+// only the songs still held.
+//
+// The clearing stays because stopping a count that is not running is no
+// error for a host, while dropping it could leave running a count an
+// earlier call began under the same key. A beginning after a clearing is a
+// new count and stays; a beginning, or a scaling, with no clearing after it
+// stays.
+func NetRoundCounts(changes ...StatusRoundCountChange) []StatusRoundCountChange {
+	drop := make([]bool, len(changes))
+	open := map[countKey][]int{} // every beginning and scaling since the key's last clearing
+	for i, c := range changes {
+		key := countKey{c.Member, c.ApplicationID, c.CountName}
+		switch {
+		case c.Cleared:
+			for _, j := range open[key] {
+				drop[j] = true
+			}
+			delete(open, key)
+		case c.Rounds > 0:
+			open[key] = append(open[key], i)
+		default:
+			if run, ok := open[key]; ok {
+				open[key] = append(run, i)
+			}
+		}
+	}
+	var out []StatusRoundCountChange
+	for i, c := range changes {
+		if !drop[i] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
