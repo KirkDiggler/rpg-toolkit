@@ -276,6 +276,33 @@ One roll has one account.
 The encounter tells a standalone status save to the saver and those who see them, and tells a concentration check to every member.
 On shared view, `Acts` also gives party members the entries they read through friends; on own view, they read only their own story.
 
+## Projecting a keyed opening
+
+`projectKeyedOpening` reads one unlock act for one player from the original
+encounter Record and that player's authorized Story over the same window.
+It uses the existing Act decoders for attributed action, layout, reveals and
+world ticks. `Via` still identifies what comes through a friend; it never
+updates the recipient's personal visibility. The source link verifies which
+opening a receipt describes, not who may read the opener or key.
+
+The projection keeps the retained floor evidence before the opening apart
+from ordered observations and Story entries during it. It keeps two looks
+in the same phase when the Record contains both, with the reveal in between.
+An omitted floor sweep keeps the last set in this opening, if any; an
+omitted door means no testimony at that cut. Observation time zero is valid.
+A reveal can come from another door in the same concealment without leaving
+a second keyed look; the projection renders neither this absence nor a wake
+resumed by a later command from the live world. A missing source fails the
+projection, but the record has no expected receipt count to detect silent
+loss of a complete receipt. First-light floor and any earlier trimmed floor
+are not reconstructed from Story deltas.
+
+This fold is internal: the manager's live and catch-up delivery contracts do
+not call or expose it. `TestKeyedOpeningByRecipient`,
+`TestKeyedOpeningRevealOrder`, `TestKeyedOpeningRevealOrderSkippedSweep`, and
+`TestKeyedOpeningSourceGap` exercise actual unlock entries before save and
+after reloading, as well as malformed retained input.
+
 ## Reading it
 
 Start with `doc.go` for the laws, then `example_session_test.go` — the
