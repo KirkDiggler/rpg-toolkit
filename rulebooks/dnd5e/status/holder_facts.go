@@ -36,8 +36,9 @@ type asked struct {
 //   - Armor class and speed are asked with armored and shield
 //     ([FacetArmored], [FacetShield]), each as the sheet says it
 //     ([SheetFacts]).
-//   - How the creature is seen, what compels its turn, its initiative bonus
-//     and its hit point maximum are asked with no facts.
+//   - How the creature is seen, what compels its turn, its initiative bonus,
+//     its hit point maximum and what its spent hit dice heal are asked with
+//     no facts.
 //   - Sight is asked with no facts and no numbers ([ReadSheet]'s
 //     blindsight).
 //   - [Can] is asked with what alone for each of move, act, notice, see and
@@ -55,6 +56,7 @@ var askedWith = map[effects.Subject]asked{
 	Sheet:        {numbers: true},
 	Initiative:   {numbers: true},
 	MaxHitPoints: {numbers: true},
+	HitDice:      {numbers: true},
 	Sight:        {},
 	Can:          {facets: []effects.Facet{FacetWhat}, numbers: true},
 }
