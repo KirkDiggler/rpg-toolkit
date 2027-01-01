@@ -214,7 +214,13 @@ func (g *Game) give(in *GiveInput) (*GiveOutput, error) {
 	}
 	for _, name := range t.whoms {
 		if _, ok := in.With[name]; !ok {
-			return nil, also{fmt.Errorf("%s: is compelled by %q, and this giving gives no %s", in.ID, "given "+name, name), ErrNothingGiven}
+			// Said as the status was written: "given leader" in an
+			// author's words, "$leader" in a shape's.
+			written := "$" + name
+			if t.authored {
+				written = "given " + name
+			}
+			return nil, also{fmt.Errorf("%s: is compelled by %q, and this giving gives no %s", in.ID, written, name), ErrNothingGiven}
 		}
 	}
 	if _, _, err := fromOf(in.With); err != nil {

@@ -52,6 +52,10 @@ type template struct {
 	// by is written as, other than the giver's ([compelledWhoms]): whom it
 	// answers, a value its giving names. Never written after templateOf.
 	whoms []string
+	// authored is whether text is a world entry compiled from an author's
+	// words ([world.compile]) rather than a status handed in as a shape: a
+	// refusal speaks the form the status was written in.
+	authored bool
 }
 
 // compelledWhoms is the name of each hole, in order and once, that a

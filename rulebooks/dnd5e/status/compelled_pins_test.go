@@ -41,10 +41,13 @@ func (s *CompelledDataSuite) luredGame() *status.Game {
 }
 
 // Door: the author's path, at its giving. An author's compulsion whose
-// whom its giving names as no one is refused by Compelled.Check, and one
-// whose giving leaves the value out is refused in the author's words
-// (given leader), never as a "$" hole. Catches: Check skipped on an
-// authored status; a "$" the author never wrote in the sentence.
+// whom its giving names as no one is refused by Compelled.Check. Handed
+// in as a shape (compelled is held back from a world's list, so a shape
+// is how it is given today), one whose giving leaves the value out is
+// refused in the shape's form, "$leader", the hole as the shape writes it;
+// the author's form is pinned in compelled_refusal_form_internal_test.go.
+// Catches: Check skipped on an authored status; a form the status was not
+// written in.
 func (s *CompelledDataSuite) TestAnAuthorsCompulsionIsCheckedAtItsGiving() {
 	g := s.luredGame()
 	var err error
@@ -55,7 +58,7 @@ func (s *CompelledDataSuite) TestAnAuthorsCompulsionIsCheckedAtItsGiving() {
 	}
 	s.ErrorContains(give(map[string]any{"leader": ""}), "compelled goes toward nobody")
 	err = give(map[string]any{})
-	s.Require().EqualError(err, `lured: is compelled by "given leader", and this giving gives no leader`)
+	s.Require().EqualError(err, `lured: is compelled by "$leader", and this giving gives no leader`)
 	s.True(errors.Is(err, status.ErrNothingGiven), "a giving that left it out")
 	s.NoError(give(map[string]any{"leader": "wolf-7"}))
 
@@ -106,8 +109,8 @@ func (s *CompelledDataSuite) TestWhomsWordsAreRefusedInAnotherCase() {
 		_, err := status.CompileStatus(&status.CompileInput{ID: "lured", Status: json.RawMessage(doc), AllowUnreleased: true})
 		return err
 	}
-	s.ErrorContains(compile(`"Giver"`), `changes[0].compelled.whom: "Giver" is written giver: whom's words are lower-case (giver, given <name>); a creature's id is not one of them`)
-	s.ErrorContains(compile(`"GIVEN leader"`), `changes[0].compelled.whom: "GIVEN leader" is written given: whom's words are lower-case (giver, given <name>); a creature's id is not one of them`)
+	s.ErrorContains(compile(`"Giver"`), `changes[0].compelled.whom: "Giver" is whom's word in another case: write it giver (whom's words are lower-case: giver, given <name>)`)
+	s.ErrorContains(compile(`"GIVEN leader"`), `changes[0].compelled.whom: "GIVEN leader" is whom's word in another case: write it given (whom's words are lower-case: giver, given <name>)`)
 	s.NoError(compile(`"giver"`))
 	s.NoError(compile(`"given leader"`))
 	s.NoError(compile(`"Siren-1"`), "a creature's id keeps its case")
@@ -115,5 +118,5 @@ func (s *CompelledDataSuite) TestWhomsWordsAreRefusedInAnotherCase() {
 	doc := `{"name": "Lured", "changes": [{"compelled": {"moves": "toward", "pace": "dash", "cornered": "dodge", "whom": "Giver"}}],
 	  "maintenance": [{"ends_on": "next turn"}], "again": "starts over"}`
 	_, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: "lured", Status: json.RawMessage(doc)})
-	s.ErrorContains(err, `compelled.whom: "Giver" is written giver`, "Say reads whom as the compiler does")
+	s.ErrorContains(err, `compelled.whom: "Giver" is whom's word in another case: write it giver`, "Say reads whom as the compiler does")
 }

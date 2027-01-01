@@ -67,7 +67,7 @@ var subjectWords = map[effects.Subject]string{
 	OtherAttacked:     "when another creature is attacked",
 	OtherRolled:       "once another creature's d20 is rolled",
 	LeavingReach:      "when it leaves another creature's reach",
-	Targeted:          "when it is targeted by a spell",
+	Targeted:          "when a spell names it as a target (not when it is only caught in a spell's area)",
 	Sight:             "when it looks",
 	Entered:           "when a creature enters it",
 	Left:              "when a creature leaves it",
