@@ -157,6 +157,7 @@ func statusCheckDone(cast *Participants, f *frozenCheckStatus) (*CheckOutput, er
 	}
 	out.ReachDropped = cast.courier.reachDrops()
 	out.Given = cast.courier.untoldGivings()
+	out.Refused = cast.courier.refusedSteps()
 	return out, nil
 }
 
@@ -202,6 +203,7 @@ func statusCheckPose(cast *Participants, f *frozenCheckStatus, err error) (*Chec
 	}
 	out.ReachDropped = cast.courier.reachDrops()
 	out.Given = cast.courier.untoldGivings()
+	out.Refused = cast.courier.refusedSteps()
 	return out, nil
 }
 

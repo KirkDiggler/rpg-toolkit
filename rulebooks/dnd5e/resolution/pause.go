@@ -115,6 +115,16 @@ type Ask struct {
 	// keep record behind them (rpg-project#462 R5). Whatever the answer adds
 	// lands on the resumed outcome's own calculation, not here.
 	Calculation *dnd5eEvents.RollCalculation `json:"calculation,omitempty"`
+
+	// FaceOnly says the ask is made on ANOTHER creature's roll
+	// ([status.OtherRolled]: Cutting Words): Roll is that d20's face, and
+	// Total and Calculation are deliberately absent, never filled. What
+	// it is rolled against and whether it succeeds are not hers to see
+	// before she chooses, and the total would tell her (on an attack, the
+	// armor class of her own ally is known to her) and show the roller's
+	// hidden bonus (the post-roll design's R7). A host opens this window
+	// showing the face alone.
+	FaceOnly bool `json:"face_only,omitempty"`
 }
 
 // Offer is the one shape of what is offered, whichever chain declared it.
@@ -390,7 +400,8 @@ func samePrice(frozen, stated *Cost) error {
 // pauseKindOf is the moment a status's offer made on e is put at: before
 // an attack's d20 ([PauseBeforeRoll]: the attack declared, attacked, seen
 // by a third creature); on a d20 kept ([PausePostRoll] for an attack,
-// [PauseCheckRoll] for a check, [PauseSaveRoll] for a save); after a hit
+// [PauseCheckRoll] for a check, [PauseSaveRoll] for a save), the roller's
+// own or a bystander's ([status.OtherRolled]); after a hit
 // ([PausePostHit]: the hit, its damage, the hurt, the drop to zero); and
 // otherwise a plain [PauseStatusOffer] (a turn's edge, a cast, a place).
 // The offer itself is the pause's Ask.
@@ -400,7 +411,7 @@ func pauseKindOf(e generic.Event) PauseKind {
 		return PauseBeforeRoll
 	case status.Hit, status.Damage, status.Damaged, status.Hurt, status.DroppedToZero:
 		return PausePostHit
-	case status.Rolled:
+	case status.Rolled, status.OtherRolled:
 		switch e.Facts[status.FacetRollKind] {
 		case status.RollAttack:
 			return PausePostRoll
