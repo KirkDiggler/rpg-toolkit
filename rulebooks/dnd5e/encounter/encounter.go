@@ -321,7 +321,7 @@ type Encounter struct {
 	dueAt map[MemberID]uint64
 
 	// lapses is which status timers are due at which world round, keyed by
-	// the host's application and count. lapseAt holds each record and IS
+	// holder and the host's application and count. lapseAt holds each record and IS
 	// saved ([EncounterData.Lapses]); the heap is rebuilt from it at load.
 	lapses  machine.Due[statusLapseKey]
 	lapseAt map[statusLapseKey]StatusLapseData

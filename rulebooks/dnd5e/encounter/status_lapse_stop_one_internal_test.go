@@ -70,13 +70,17 @@ func TestStatusLapseStopOneCountRefusesHalfANaming(t *testing.T) {
 	require.Len(t, rec.lapsesSeen(), 2)
 }
 
-func TestStatusLapseStopOneCountRefusesAnotherHolder(t *testing.T) {
-	enc, _ := lapseScene(t)
+// A count is its holder's (ruling 23a): alice holds no count of bob's
+// application, so stopping hers stops nothing and is no error (it was
+// refused as "held by bob, not alice" while the key had no holder).
+func TestStatusLapseStopOneCountLeavesAnotherHoldersCount(t *testing.T) {
+	enc, rec := lapseScene(t)
 	armCount(t, enc, countedApplication, namedCount, 2)
-	err := stopOneCount(enc, "alice", namedCount)
-	require.ErrorIs(t, err, ErrInvalidData)
-	require.Contains(t, err.Error(), `held by "bob", not "alice"`)
+	require.NoError(t, stopOneCount(enc, "alice", namedCount))
 	require.Len(t, enc.WorldView().Lapses, 1, "the count keeps running")
+	raise(t, enc, 2)
+	require.Equal(t, []Boundary{{Kind: StatusLapsed, Subject: "bob", Application: countedApplication, Count: namedCount}},
+		rec.lapsesSeen(), "and lapses on time")
 }
 
 func TestStatusLapseClearWithNeitherNameStillClearsEveryCount(t *testing.T) {
