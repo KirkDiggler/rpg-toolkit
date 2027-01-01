@@ -4,7 +4,7 @@ Slice [rpg-toolkit#3301](https://github.com/KirkDiggler/rpg-toolkit/issues/3301)
 
 ## Shipped
 
-- The `feat/story-keyed-stack` review changes add a private projection over original Record entries and authorized Story, with four focused tests and the session README; no dependency or compatibility changes are part of this stack layer — [slice #3301](https://github.com/KirkDiggler/rpg-toolkit/issues/3301).
+- The `feat/story-keyed-stack` review changes add a private projection over original Record entries and authorized Story, with four focused tests and the session README; no dependency or compatibility changes are part of this stack layer — [stacked PR #3313](https://github.com/KirkDiggler/rpg-toolkit/pull/3313).
 
 ## Decided
 
