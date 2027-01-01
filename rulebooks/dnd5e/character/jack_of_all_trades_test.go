@@ -111,10 +111,10 @@ func (s *JackOfAllTradesSuite) TestABareCheckIsAsked() {
 	char := s.bard(2)
 	untrained, err := char.CheckBonuses(abilities.STR, false)
 	s.Require().NoError(err)
-	s.Equal([]status.Sourced{jack}, untrained)
+	s.Equal(status.CheckRead{Bonuses: []status.Sourced{jack}}, untrained)
 	trained, err := char.CheckBonuses(abilities.CHA, true)
 	s.Require().NoError(err)
-	s.Empty(trained)
+	s.Zero(trained)
 }
 
 // remarkableAthlete is a test fixture shaped like the Champion's
@@ -175,22 +175,23 @@ func (s *JackOfAllTradesSuite) TestExpertiseGetsNoJack() {
 	s.Equal(15, char.PassivePerception())
 }
 
-// A held check bonus the sheet cannot show (gated on whether she is seen,
-// or a die beside a flat 1) is not shown, nor is a mode (poisoned's
-// disadvantage), and none hides Jack: the sheet never shows a wrong number.
-func (s *JackOfAllTradesSuite) TestAnUnshowableBonusHidesNothing() {
-	unshowable := []status.Status{
-		{Name: "seen_bonus", Title: "Seen Bonus", Again: effects.Ignore, Effects: []status.Effect{{
+// What only the roll can say is named on the row and not counted: a
+// penalty when she is seen, and a die (the flat 1 beside it is counted, as
+// the roll adds it). A mode (poisoned's disadvantage) is the roll's and not
+// named. None hides Jack, and her passive Perception is what the row counts.
+func (s *JackOfAllTradesSuite) TestTheRowNamesWhatItLeftToTheRoll() {
+	rolled := []status.Status{
+		{Name: "seen_penalty", Title: "Seen Penalty", Again: effects.Ignore, Effects: []status.Effect{{
 			Name: "seen checks", On: []effects.Subject{status.Check},
-			When: []effects.When{{status.FacetSeen: {status.Yes}}}, Do: []status.Do{status.Bonus{Amount: 2}}}}},
+			When: []effects.When{{status.FacetSeen: {status.Yes}}}, Do: []status.Do{status.Bonus{Amount: 3, Subtract: true}}}}},
 		{Name: "dice_bonus", Title: "Dice Bonus", Again: effects.Ignore, Effects: []status.Effect{{
 			Name: "dice checks", On: []effects.Subject{status.Check}, Do: []status.Do{status.Bonus{Amount: 1, Dice: "1d4"}}}}},
 	}
-	game, err := status.NewGame(&status.GameInput{Rulebook: append(status.Rulebook(), unshowable...)})
+	game, err := status.NewGame(&status.GameInput{Rulebook: append(status.Rulebook(), rolled...)})
 	s.Require().NoError(err)
 	char := s.bard(2)
 	char.ReadStatusesIn(game)
-	for _, st := range unshowable {
+	for _, st := range rolled {
 		given, err := game.Give(&status.GiveInput{ID: st.Name})
 		s.Require().NoError(err)
 		data, err := status.ToData(given.Status)
@@ -198,16 +199,24 @@ func (s *JackOfAllTradesSuite) TestAnUnshowableBonusHidesNothing() {
 		char.SetStatuses(append(char.Statuses(), data))
 	}
 	char.SetStatuses(append(char.Statuses(), status.Data{ID: "poisoned"}))
+	left := []status.LeftToRoll{
+		{Status: "seen_penalty", Title: "Seen Penalty", Does: "-3", Why: "Depends on whether you can see it"},
+		{Status: "dice_bonus", Title: "Dice Bonus", Does: "+1d4", Why: status.WhyRolled},
+	}
+	dice := status.Sourced{Status: "dice_bonus", Title: "Dice Bonus", Amount: 1}
 	rows, err := char.SkillChecks()
 	s.Require().NoError(err)
 	for _, row := range rows {
+		s.Equal(left, row.Left, row.Skill)
 		if row.Proficiency == shared.NotProficient {
-			s.Equal([]status.Sourced{jack}, row.Bonuses, row.Skill)
+			s.Equal([]status.Sourced{jack, dice}, row.Bonuses, row.Skill)
 		} else {
-			s.Empty(row.Bonuses, row.Skill)
+			s.Equal([]status.Sourced{dice}, row.Bonuses, row.Skill)
 		}
 	}
-	s.Equal(12, char.PassivePerception(), "10, Wis 1, Jack 1: nothing else")
+	passive, err := char.ReadPassivePerception()
+	s.Require().NoError(err)
+	s.Equal(13, passive, "10, Wis 1, Jack 1, the die's flat 1")
 }
 
 // A sheet whose statuses cannot be read at all says so: the skill rows are
@@ -223,9 +232,10 @@ func (s *JackOfAllTradesSuite) TestABrokenReadIsAnError() {
 }
 
 // A check bonus that cannot be read (a number the sheet lacks) leaves her
-// passive Perception unread, zero, as a sheet whose statuses cannot be read
-// says it, rather than a number missing what the statuses add.
-func (s *JackOfAllTradesSuite) TestAnUnreadableCheckLeavesPassivePerceptionUnread() {
+// passive Perception unread: an error naming the number, never a zero that
+// lets every Stealth beat her. The int the combatant interface asks still
+// says zero, as it must until its callers read the error.
+func (s *JackOfAllTradesSuite) TestAnUnreadableCheckIsAnErrorOnPassivePerception() {
 	broken := status.Status{Name: "broken_bonus", Title: "Broken Bonus", Again: effects.Ignore,
 		Effects: []status.Effect{{Name: "checks", On: []effects.Subject{status.Check},
 			Do: []status.Do{status.Bonus{AmountFrom: "no_such_number"}}}}}
@@ -238,7 +248,19 @@ func (s *JackOfAllTradesSuite) TestAnUnreadableCheckLeavesPassivePerceptionUnrea
 	char := s.bard(2)
 	char.ReadStatusesIn(game)
 	char.SetStatuses(append(char.Statuses(), data))
+	_, err = char.ReadPassivePerception()
+	s.Require().Error(err)
+	s.Contains(err.Error(), "no_such_number")
 	s.Equal(0, char.PassivePerception())
 	_, err = char.SkillChecks()
 	s.Require().Error(err)
+}
+
+// A held status the reading game does not have is an error on her passive
+// Perception too, not the zero a status taking noticing away gives.
+func (s *JackOfAllTradesSuite) TestAnUnreadableStatusIsAnErrorOnPassivePerception() {
+	char := s.bard(2)
+	char.SetStatuses(append(char.Statuses(), status.Data{ID: "no_such_status"}))
+	_, err := char.ReadPassivePerception()
+	s.Require().ErrorIs(err, status.ErrNotInGame)
 }
