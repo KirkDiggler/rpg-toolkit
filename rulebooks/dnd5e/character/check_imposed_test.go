@@ -121,7 +121,9 @@ func (s *CheckImposedSuite) TestASkillRowsModifierCarriesItsTraining() {
 	}, armor.Plate, "")
 
 	modifiers := map[skills.Skill]int{}
-	for _, row := range char.SkillChecks() {
+	rows, err := char.SkillChecks()
+	s.Require().NoError(err)
+	for _, row := range rows {
 		modifiers[row.Skill] = row.Modifier
 	}
 
@@ -136,7 +138,8 @@ func (s *CheckImposedSuite) TestASkillRowsModifierCarriesItsTraining() {
 func (s *CheckImposedSuite) TestTheSkillRowsShowTheDisadvantageBesideTheModifier() {
 	char := s.wearing(armor.Plate, "")
 
-	rows := char.SkillChecks()
+	rows, err := char.SkillChecks()
+	s.Require().NoError(err)
 
 	s.Len(rows, len(skills.List()))
 	for _, row := range rows {
