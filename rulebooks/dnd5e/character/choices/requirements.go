@@ -173,7 +173,7 @@ type FightingStyleRequirement struct {
 type ExpertiseRequirement struct {
 	ID    ChoiceID `json:"id"` // Unique identifier
 	Count int      `json:"count"`
-	Label string   `json:"label"` // e.g., "Choose 2 skills or thieves' tools for expertise"
+	Label string   `json:"label"` // e.g., "Choose 2 skills for expertise"
 }
 
 // SubclassRequirement defines subclass choice requirements
@@ -358,7 +358,7 @@ func rogueLevelRequirements() []LevelRequirements {
 			Expertise: &ExpertiseRequirement{
 				ID:    RogueExpertise1,
 				Count: 2,
-				Label: "Choose 2 skills or thieves' tools for expertise",
+				Label: "Choose 2 skills for expertise",
 			},
 		},
 	}}
