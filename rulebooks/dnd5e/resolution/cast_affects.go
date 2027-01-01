@@ -32,9 +32,10 @@ import (
 //     caught): the encounter's voice read, the caster speaking at her
 //     ordinary voice where she stands.
 //
-// A recipient the cast does not affect is told so in words
-// ([CastTargetOutcome.Unaffected]) and hears nothing of the cast: no
-// targeted event, no save, nothing delivered.
+// A recipient the cast does not affect is marked so
+// ([CastTargetOutcome.Unaffected], its reason on UnaffectedWhy, the truth's)
+// and hears nothing of the cast: no targeted event, no save, nothing
+// delivered.
 //
 // # What it refuses
 //
@@ -53,10 +54,12 @@ import (
 // truth while a preview asks what the actor saw; [CastOutcome.CasterTold]
 // is the outcome as she may read it.
 
-// affecting is one recipient's answer: why the cast does not affect it
-// ("" when it does), and whether the caster does not perceive it.
+// affecting is one recipient's answer: whether the cast does not affect
+// it and why (the truth's reason, never what the caster is told), and
+// whether the caster does not perceive it.
 type affecting struct {
-	unaffected  string
+	unaffected  bool
+	why         string
 	unperceived bool
 }
 
@@ -64,10 +67,22 @@ type affecting struct {
 // whether the caster perceives it; empty when the cast names no
 // [combatActions.CastAffects] (it affects every recipient, as before).
 //
+// THE CASTER'S SIGHT FAILS CLOSED: a recipient is perceived only when the
+// world answers, and answers yes, that she sees it ([LiveWorld.SeesWithin]
+// with her as the observer). An answer the world cannot give is a creature
+// she does not perceive.
+//
+// THE TYPE IS READ ONLY WHEN THE CAST NAMES TYPES. A cast that asks only
+// how the recipient perceives its caster (Vicious Mockery's "if the target
+// can hear you") asks nothing of a creature type, so a custom monster whose
+// sheet names none is asked nothing about it.
+//
 // Errors: [ErrBadWorld] with no world lent (whom the caster perceives, and
 // whom perceives her, cannot be answered); [ErrBadAction] for a recipient
-// with no sheet, a creature type the sheet does not say, or a sense the
-// world cannot answer.
+// with no sheet, a creature type the cast asks and the sheet does not say,
+// or a sense the world cannot answer. A refusal names the recipient only
+// when the caster perceives it; one she does not is "a creature it
+// catches", never named and never counted ([recipientWords]).
 func (m *castMachine) statusAffects(ctx context.Context, cast *Participants, ids []string) (map[string]affecting, error) {
 	affects := m.profile.Affects
 	if affects == nil || len(ids) == 0 {
@@ -84,29 +99,42 @@ func (m *castMachine) statusAffects(ctx context.Context, cast *Participants, ids
 	for _, id := range ids {
 		sees, known := live.SeesWithin(caster, encounter.MemberID(id), math.MaxInt)
 		a := affecting{unperceived: !sees || !known}
-		kind, err := creatureTypeOf(cast, id)
-		if err != nil {
-			return nil, err
-		}
-		if kind == "" {
-			return nil, fmt.Errorf("%w: %s affects only %s, and %s's creature type is not known",
-				ErrBadAction, spell, strings.Join(affects.CreatureTypes, " or "), cast.nameOf(id))
-		}
-		if len(affects.CreatureTypes) > 0 && !slices.Contains(affects.CreatureTypes, kind) {
-			a.unaffected = "not " + strings.Join(affects.CreatureTypes, " or ")
-			out[id] = a
-			continue
+		if len(affects.CreatureTypes) > 0 {
+			kind, err := creatureTypeOf(cast, id)
+			if err != nil {
+				return nil, err
+			}
+			if kind == "" {
+				return nil, fmt.Errorf("%w: %s affects only %s, and %s's creature type is not known",
+					ErrBadAction, spell, strings.Join(affects.CreatureTypes, " or "), recipientWords(cast, id, a.unperceived))
+			}
+			if !slices.Contains(affects.CreatureTypes, kind) {
+				a.unaffected, a.why = true, "not "+strings.Join(affects.CreatureTypes, " or ")
+				out[id] = a
+				continue
+			}
 		}
 		perceives, err := perceivesCaster(live, affects.PerceivesCaster, caster, encounter.MemberID(id), hears)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s asks whether %s perceives its caster: %w", ErrBadAction, spell, cast.nameOf(id), err)
+			return nil, fmt.Errorf("%w: %s asks whether %s perceives its caster: %w",
+				ErrBadAction, spell, recipientWords(cast, id, a.unperceived), err)
 		}
 		if !perceives {
-			a.unaffected = "does not " + senseWords(affects.PerceivesCaster) + " the caster"
+			a.unaffected, a.why = true, "does not "+senseWords(affects.PerceivesCaster)+" the caster"
 		}
 		out[id] = a
 	}
 	return out, nil
+}
+
+// recipientWords is how a refusal the caster reads names recipient id: by
+// its name when she perceives it, and as "a creature it catches" when she
+// does not, so the words neither name nor count what she cannot perceive.
+func recipientWords(cast *Participants, id string, unperceived bool) string {
+	if unperceived {
+		return "a creature it catches"
+	}
+	return cast.nameOf(id)
 }
 
 // spellWords is the cast as a player reads it: the spell's name, or its
@@ -200,18 +228,24 @@ func creatureTypeOf(cast *Participants, id string) (string, error) {
 	return "", fmt.Errorf("%w: no sheet for cast recipient %q", ErrBadAction, id)
 }
 
-// CasterTold is the outcome as its caster may read it: every recipient
-// she perceives, and none she does not ([CastTargetOutcome.Unperceived]),
-// so she is neither named nor counted a creature she cannot perceive. What
-// the cast did to each stays on the outcome itself, the truth the sheets
-// were written from.
+// CasterTold is the outcome as its caster may read it, and the one copy
+// resolution hands out for her eyes: every recipient she perceives and
+// none she does not ([CastTargetOutcome.Unperceived]), so she is neither
+// named nor counted a creature she cannot perceive, and no recipient's
+// [CastTargetOutcome.UnaffectedWhy] (what she observes of an unaffected
+// creature is that it was unaffected, not its senses). Targets stays the
+// truth the sheets were written from and the record's input; who of the
+// record's audience may read each target is the audience point's
+// (rpg-toolkit#940), decided from each target's Unperceived.
 func (o CastOutcome) CasterTold() CastOutcome {
 	told := o
 	told.Targets = make([]CastTargetOutcome, 0, len(o.Targets))
 	for _, target := range o.Targets {
-		if !target.Unperceived {
-			told.Targets = append(told.Targets, target)
+		if target.Unperceived {
+			continue
 		}
+		target.UnaffectedWhy = ""
+		told.Targets = append(told.Targets, target)
 	}
 	return told
 }

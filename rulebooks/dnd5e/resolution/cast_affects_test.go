@@ -24,6 +24,7 @@ import (
 type perceivingWorld struct {
 	LiveWorld
 	sees         map[[2]string]bool
+	seesUnknown  map[[2]string]bool
 	hears        map[string]bool
 	hearsUnknown bool
 	oneAsks      int
@@ -31,8 +32,14 @@ type perceivingWorld struct {
 }
 
 // SeesWithin is the scene's sight, at any range.
+// A pair in seesUnknown answers a yes the world does not stand behind
+// (known false): a read that honours only the yes fails open.
 func (w *perceivingWorld) SeesWithin(observer, subject encounter.MemberID, _ int) (bool, bool) {
-	return w.sees[[2]string{string(observer), string(subject)}], true
+	pair := [2]string{string(observer), string(subject)}
+	if w.seesUnknown[pair] {
+		return true, false
+	}
+	return w.sees[pair], true
 }
 
 // HearsVoiceOf is the scene's hearing of one listener.
@@ -84,10 +91,23 @@ func turning() combatActions.Definition {
 // turn resolves the turning by the bard over members in world, the wolf
 // an undead unless the scene's wolf says otherwise; the save is a 2.
 func (s *CastActionTestSuite) turn(world *perceivingWorld, wolf *monster.Data, members ...string) (*Output, error) {
+	return s.turnWith(nil, world, wolf, members...)
+}
+
+// turnWith is [CastActionTestSuite.turn] with the turning's profile
+// changed by mutate first (nil changes nothing).
+func (s *CastActionTestSuite) turnWith(mutate func(*combatActions.CastProfile), world *perceivingWorld, wolf *monster.Data, members ...string) (*Output, error) {
 	f := s.fixtures()
 	d := turning()
+	if mutate != nil {
+		mutate(d.Cast)
+	}
 	roller := facedRoller{d20: 2, other: 1}
-	machine, err := NewAction(&ActionInput{ApplicationID: "turn-1", Definition: d, AttackerID: bardID, AreaMembers: members, Roller: roller})
+	action := &ActionInput{ApplicationID: "turn-1", Definition: d, AttackerID: bardID, AreaMembers: members, Roller: roller}
+	if d.Cast.Area == nil {
+		action.AreaMembers, action.TargetIDs = nil, members
+	}
+	machine, err := NewAction(action)
 	s.Require().NoError(err)
 	caps := encounter.Capabilities{
 		Initiative:    orderAsGiven{},
@@ -165,17 +185,20 @@ func (s *CastActionTestSuite) TestAHiddenUndeadThatHearsIsTurnedAndNotToldToTheC
 	cast := s.castOutcomeOf(out)
 	wolf := s.targetOf(cast, wolfID)
 	s.Require().NotNil(wolf.Save, "it saved, and failed")
-	s.Empty(wolf.Unaffected)
+	s.False(wolf.Unaffected)
 	s.True(wolf.Unperceived, "she does not perceive it")
 
 	hero := s.targetOf(cast, heroID)
-	s.Equal("not undead", hero.Unaffected)
+	s.True(hero.Unaffected)
+	s.Equal("not undead", hero.UnaffectedWhy, "the truth keeps its reason")
 	s.Nil(hero.Save, "a creature the cast does not affect makes no save")
 	s.Empty(hero.Applied)
 	s.False(hero.Unperceived)
 
 	told := cast.CasterTold()
 	s.Equal([]string{heroID}, targetIDs(told), "her record names only the one she perceives")
+	s.True(told.Targets[0].Unaffected, "she sees it was unaffected")
+	s.Empty(told.Targets[0].UnaffectedWhy, "and is not told why")
 	s.Equal(1, world.setAsks, "several caught: the set is asked once")
 	s.Zero(world.oneAsks)
 }
@@ -194,11 +217,12 @@ func (s *CastActionTestSuite) TestAnUndeadThatNeitherSeesNorHearsIsNotAffected()
 			s.Require().NoError(err)
 			wolf := s.targetOf(s.castOutcomeOf(out), wolfID)
 			if name == "neither" {
-				s.Equal("does not see or hear the caster", wolf.Unaffected)
+				s.True(wolf.Unaffected)
+				s.Equal("does not see or hear the caster", wolf.UnaffectedWhy)
 				s.False(turnedOn(out))
 				return
 			}
-			s.Empty(wolf.Unaffected, "any one sense is enough")
+			s.False(wolf.Unaffected, "any one sense is enough")
 			s.True(turnedOn(out))
 			s.LessOrEqual(world.setAsks, 0, "one caught: asked of it alone")
 		})
@@ -208,21 +232,102 @@ func (s *CastActionTestSuite) TestAnUndeadThatNeitherSeesNorHearsIsNotAffected()
 // TestARequirementTheWorldCannotAnswerRefuses: the hearing read cannot be
 // answered for an undead that does not see the bard, so the cast is
 // refused in words before anything is paid; a creature type the sheet
-// does not say refuses too. Catches: an unknown read as a pass, or as
-// "not affected".
+// does not say refuses too. A refusal names the creature only when the
+// bard perceives it: one she cannot see is "a creature it catches".
+// Catches: an unknown read as a pass, or as "not affected"; a refusal that
+// names (and so reveals) a creature she does not perceive.
 func (s *CastActionTestSuite) TestARequirementTheWorldCannotAnswerRefuses() {
-	out, err := s.turn(&perceivingWorld{hearsUnknown: true}, s.undeadWolf(), wolfID)
-	s.Require().ErrorIs(err, ErrBadAction)
-	s.ErrorContains(err, "cannot say by hearing")
-	s.Nil(out)
+	seen := map[[2]string]bool{{bardID, wolfID}: true}
+	for name, tc := range map[string]struct {
+		sees     map[[2]string]bool
+		named    bool
+		contains string
+	}{
+		"hidden":  {nil, false, "a creature it catches"},
+		"in view": {seen, true, "Wolf"},
+	} {
+		s.Run(name, func() {
+			out, err := s.turn(&perceivingWorld{sees: tc.sees, hearsUnknown: true}, s.undeadWolf(), wolfID)
+			s.Require().ErrorIs(err, ErrBadAction)
+			s.ErrorContains(err, "cannot say by hearing")
+			s.ErrorContains(err, tc.contains)
+			if !tc.named {
+				s.NotContains(err.Error(), "Wolf", "the refusal does not name what she cannot perceive")
+			}
+			s.Nil(out)
 
-	nameless := s.undeadWolf()
-	nameless.CreatureType = ""
-	nameless.Ref = &core.Ref{Module: "test", Type: "monsters", ID: "thing"}
-	out, err = s.turn(&perceivingWorld{hears: map[string]bool{wolfID: true}}, nameless, wolfID)
-	s.Require().ErrorIs(err, ErrBadAction)
-	s.ErrorContains(err, "creature type is not known")
-	s.Nil(out)
+			nameless := s.undeadWolf()
+			nameless.CreatureType = ""
+			nameless.Ref = &core.Ref{Module: "test", Type: "monsters", ID: "thing"}
+			out, err = s.turn(&perceivingWorld{sees: tc.sees, hears: map[string]bool{wolfID: true}}, nameless, wolfID)
+			s.Require().ErrorIs(err, ErrBadAction)
+			s.ErrorContains(err, "creature type is not known")
+			s.ErrorContains(err, "affects only undead", "the types it asks are named, never an empty list")
+			s.ErrorContains(err, tc.contains)
+			if !tc.named {
+				s.NotContains(err.Error(), "Wolf")
+			}
+			s.Nil(out)
+		})
+	}
+}
+
+// TestAHearingOnlyCastAsksNoCreatureType is rpg-toolkit#3311 review I1: a
+// cast that asks only whether its recipient hears the caster (Vicious
+// Mockery's shape) asks nothing of a creature type, so a custom monster
+// whose sheet names none is turned when it hears her and not refused.
+// Catches: the type read on a cast that named no types.
+func (s *CastActionTestSuite) TestAHearingOnlyCastAsksNoCreatureType() {
+	custom := s.undeadWolf()
+	custom.CreatureType = ""
+	custom.Ref = &core.Ref{Module: "test", Type: "monsters", ID: "thing"}
+	out, err := s.turnWith(func(p *combatActions.CastProfile) {
+		p.Affects = &combatActions.CastAffects{PerceivesCaster: []combatActions.Sense{combatActions.SenseHearing}}
+	}, &perceivingWorld{hears: map[string]bool{wolfID: true}}, custom, wolfID)
+	s.Require().NoError(err)
+	s.True(turnedOn(out), "it hears her, and type was never asked")
+}
+
+// TestTheCastersSightDecidesWhatSheIsToldAndFailsClosed pins the two reads
+// the seam turns on (rpg-toolkit#3311 review m3): an undead that sees the
+// bard while she cannot see it is unperceived (the read is hers of it, not
+// its of her), and a sight answer the world does not stand behind is
+// unperceived too. Catches: the direction reversed, and `known` ignored
+// (an unanswerable read taken as perceived fails open).
+func (s *CastActionTestSuite) TestTheCastersSightDecidesWhatSheIsToldAndFailsClosed() {
+	for name, world := range map[string]*perceivingWorld{
+		"it sees her, she cannot see it": {sees: map[[2]string]bool{{wolfID, bardID}: true}},
+		"her sight of it is unknown": {seesUnknown: map[[2]string]bool{{bardID, wolfID}: true},
+			hears: map[string]bool{wolfID: true}},
+	} {
+		s.Run(name, func() {
+			out, err := s.turn(world, s.undeadWolf(), wolfID)
+			s.Require().NoError(err)
+			s.True(turnedOn(out), "it perceives her, so it is turned")
+			cast := s.castOutcomeOf(out)
+			s.True(s.targetOf(cast, wolfID).Unperceived)
+			s.Empty(cast.CasterTold().Targets, "and she is told of nobody")
+		})
+	}
+}
+
+// TestAnUnaffectedTargetIsNotPreparedForTheCast is rpg-toolkit#3311 review
+// m8: a cast caught a creature it does not affect, and whatever the cast
+// would prepare for a recipient is not prepared for that one (here a
+// stabilizing, which refuses a monster), so the cast is not refused over a
+// creature it never reaches. Catches: the preflight preparing an
+// unaffected target.
+func (s *CastActionTestSuite) TestAnUnaffectedTargetIsNotPreparedForTheCast() {
+	out, err := s.turnWith(func(p *combatActions.CastProfile) {
+		p.Save, p.Effects, p.Area = nil, nil, nil
+		p.Target, p.RangeFeet, p.MinTargets, p.MaxTargets = combatActions.CastTargetTouch, 5, 1, 1
+		p.Stabilize = true
+		p.Affects = &combatActions.CastAffects{CreatureTypes: []string{"humanoid"}}
+	}, &perceivingWorld{}, s.fixtures().wolfData(), wolfID)
+	s.Require().NoError(err)
+	wolf := s.targetOf(s.castOutcomeOf(out), wolfID)
+	s.True(wolf.Unaffected)
+	s.Empty(wolf.Applied)
 }
 
 // TestAffectsWithNoWorldRefuses is the read's own door: with no world

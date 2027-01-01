@@ -38,11 +38,14 @@ const (
 	// the holder runs from its giver. Its walk is Flee's, the same away
 	// move of its own turn's movement by the path the encounter gives, and
 	// the same provoking. Two halves of the turned rule are not this arm's
-	// and are not faked here: it Dashes (the walk's budget doubled, which
-	// is the turn's economy, the composition's to grant before it walks),
-	// and with nowhere to go it takes Dodge (Kirk ruled 2026-12-31; whether
-	// it has anywhere to go is the encounter's path, known once the walk
-	// is tried). Both wait on the composition's compelled turn.
+	// yet. It Dashes: the encounter already walks and prices a run
+	// (encounter.Routed.Dash, paid through the host's Dasher), and what is
+	// missing is a run flag on [MoveDirective] set here and session's
+	// compelled intent passing it on; how a compulsion says it runs is
+	// call 21 (the compelled-turn picture), so it is not built here. With
+	// nowhere to go it takes Dodge (Kirk ruled 2026-12-31): today an empty
+	// route stands the creature still with a stayed beat and ends its
+	// turn, and the Dodge in its place is the encounter's to add.
 	wordTurned = "turned"
 )
 

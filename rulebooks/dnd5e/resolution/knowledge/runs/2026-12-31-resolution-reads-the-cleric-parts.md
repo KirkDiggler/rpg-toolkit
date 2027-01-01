@@ -5,7 +5,7 @@ Story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949)
 ## Shipped
 
 - **A cast's `Affects` is read** (`cast_affects.go`).
-  - **Creature types.** A character is humanoid. A monster says its own type. A caught creature of another type gets `CastTargetOutcome.Unaffected` ("not undead") and hears nothing of the cast: no targeted event, no save, nothing delivered.
+  - **Creature types.** A character is humanoid. A monster says its own type. A caught creature of another type is `CastTargetOutcome.Unaffected` (its reason, "not undead", on `UnaffectedWhy`) and hears nothing of the cast: no targeted event, no save, nothing delivered.
   - **`perceives_caster`.** Sight is asked through `SeesWithin`, with the recipient looking at the caster at any range. Hearing is asked through the encounter's voice read, now lent on `LiveWorld` the same way sight is. With one recipient caught, `HearsVoiceOf` is asked; with several, `VoiceHearers` is asked once. Any one sense is enough. A creature that perceives by none is unaffected ("does not see or hear the caster").
   - **An unanswerable requirement refuses the whole cast, in words, before it is paid.** The cases are: no world lent (`ErrBadWorld`), a creature type the sheet does not say, and a sense the world cannot answer when no other sense said yes. It never passes.
 - **The seam.** Each outcome says whether the caster perceives the recipient: `Unperceived` is her own sight of it, at any range. `CastOutcome.CasterTold()` is the outcome as she may read it, so a hidden undead is neither named nor counted. The outcome itself stays the truth that the sheets were written from. This follows `target_holds`: the rule is asked of the truth, and what the actor is told is asked of what she saw.
@@ -19,22 +19,61 @@ Story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949)
 - **`Obey` has the word "turned".** The holder runs from its giver. The walk is Flee's: an away move using its own turn's movement, along the path the encounter gives, provoking. A pin reads every word the rulebook's statuses compel, so the next such word cannot be left unobeyed.
 - **m1 and m2 from review 6580789209 are pinned.** Expert counts as proficient (no Jack on an expert skill). A monster skill listed at +0 is trained.
 
+## Repair after review 6581054913
+
+- **I1. The creature type is read only when the cast names types.** A hearing-only cast (Vicious Mockery's shape) now turns a custom monster that has no type. Before, it refused with "affects only , and …". The type refusal now always names the types it asks for.
+- **m1. The seam now fails closed.**
+  - `Targets` stays the truth. It is the record's input, and the affected creature's own beat needs it.
+  - Each target carries `Unperceived`, sampled when the cast lands. It is the caster's own sight of the target, and an answer the world cannot give counts as not perceived. Nobody can recompute it after the creatures move.
+  - The record's one audience point decides from that flag which watcher may read each target (rpg-toolkit#940). That is the encounter's change to make, not this module's.
+  - `CastOutcome.CasterTold()` is the only copy handed out for her eyes. It drops every unperceived target and every `UnaffectedWhy`.
+  - The unsafe parts are the ones you have to ask for:
+    - Unaffected is now a bool. The reason moves to `UnaffectedWhy`, which is documented as the truth's reason and never what the caster is told.
+    - `Targets` holds the truth only because the record needs it. Its safe reading is through the audience point, or through `CasterTold`.
+- **m2. Words.**
+  - A refusal names a recipient only when the caster perceives it. Otherwise it says "a creature it catches", which neither names nor counts it.
+  - What she observes of an unaffected creature is "unaffected". The senses stay on the truth.
+- **m3.** Two reads are pinned: her sight of the target, not its sight of her, and `known` read as failing closed.
+- **m4.** A rolled zero under a ceiling heals nothing. This is pinned.
+- **m8.** The preflight skips preparing an unaffected target. This is pinned with a stabilizing, which would otherwise refuse the monster.
+- **Shield.** A reaction offer shaped like Shield is not asked of a turned holder. The Shield spell itself is not castable as a reaction at this pin.
+- **m5.** The turned picture is corrected. `encounter.Routed.Dash` exists and is priced through the host's `Dasher`. A turned run needs only a run flag on `MoveDirective` and one session line, and it is not built here because call 21 decides the shape. Only the cornered Dodge needs encounter work.
+
 ## Not here, named
 
-- **Turned's Dash and its cornered Dodge** wait on the encounter's compelled turn. Dash doubles the walk's budget, and that is the turn's economy, so the composition must grant it before the walk. "Nowhere to go" is the encounter's path, known only once the walk is tried; Kirk ruled on 2026-12-31 that a cornered turned creature Dodges. Resolution does not fake either one.
+- **Turned's Dash and its cornered Dodge** wait on call 21, the compelled-turn picture.
+  - The encounter already walks and prices a run (`Routed.Dash`).
+  - The Dodge in place of an empty route is the encounter's to add. Kirk ruled on 2026-12-31 that a cornered turned creature Dodges.
 - **Rulebook follow-ups:**
   - (a) Release `heal_to` and `cannot: react` from `held_back.go`, since resolution now gives `Regains` and asks `react`.
   - (b) The sheet's `SlotsLeft(Reaction)` should fold in `CannotReactOf`, as it already folds in `CannotAct`.
   - (c) Review m1 on #3302: `Fill` clears `AmountFrom`, so an `amount_from` heal that fills to 0 under a ceiling reads as `heal_to`. This is unreachable at this pin, because no status builds a `Heal` with `AmountFrom`. Resolution's cast path does not depend on it: a Total of 0 or less is never ceiled.
 
-## Session must pass
+## Session and encounter must pass
 
-- The `LiveWorld` fakes gain `HearsVoiceOf` and `VoiceHearers`. `*encounter.Encounter` already has both.
-- The caster's record and preview of a cast read `CastOutcome.CasterTold()`. A beat naming an `Unperceived` target does not go to the caster.
-- An `Unaffected` target is told as its words, or left untold. It carries no save and no results.
-- The compelled driver passes the turned status as `Source` for the word "turned".
-- Carried from #3307's m3: `status.IsBookkeeping` becomes `Game.Quiet`/`Game.QuietHeld`, `status.View` becomes `Game.View`, and `QuietHeld` copies leave `HeldStatuses` before a sighting.
-- `ErrCannotReact` is new. It wraps `ErrCannotPay`.
+- **The encounter (rpg-toolkit#940).**
+  - `RecordCast` writes one cast beat naming every target to `audienceFor(subjectBeat, …)`, which is everyone. So an ally who cannot see the hidden undead learns of it, and session has no verb that gives the caster a different beat.
+  - The encounter's `CastTargetResult` has to carry each target's `Unperceived`, so the one audience point can decide for every watcher.
+  - Until it does, session builds `RecordCast` from `CasterTold()`. That fails closed: an unperceived target is narrated to nobody, though its sheet is still saved.
+- **Session:**
+  - The `LiveWorld` fakes gain `HearsVoiceOf` and `VoiceHearers`. `*encounter.Encounter` already has both.
+  - The caster's preview and record read `CasterTold()`, never raw `Targets`.
+  - An `Unaffected` target carries no save and no results. Tell it as "unaffected", never its `UnaffectedWhy`.
+  - Error words: a refusal's text now names only creatures the caster perceives. Session passes it through as is, and must not add names.
+  - `afford.go` `shortfallForPay` / `wordActShortfall` reads only the act statuses. A reaction refused by `ErrCannotReact` (slot left, turned held) greys as "action cannot be paid for" with no reason. Kirk's "greyed with a note" ruling needs it to say turned. It should ask react statuses as well.
+  - `TestSelectorProjectionClassifiesEveryDefinitionField` will name six definition fields, carried from #3302:
+    - `CastAffects.CreatureTypes`
+    - `CastAffects.PerceivesCaster`
+    - `CastProfile.Affects`
+    - `healing.Declaration.Ceiling`
+    - `Ceiling.Numerator`
+    - `Ceiling.Denominator`
+  - The compelled driver passes the turned status as `Source` for "turned". It currently passes Commanded.
+  - Carried from #3307's m3:
+    - `status.IsBookkeeping` becomes `Game.Quiet` / `Game.QuietHeld`;
+    - `status.View` becomes `Game.View`;
+    - `QuietHeld` copies leave `HeldStatuses` before a sighting.
+  - `ErrCannotReact` is new. It wraps `ErrCannotPay`.
 
 ## Evidence
 
@@ -44,6 +83,7 @@ Story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949)
   - 7 on react.
   - 2 on m1/m2.
   - Both halves of the turned arm.
+- Repair mutants, all killed (18): known ignored, direction reversed, type always read, a refusal naming the hidden, the told copy carrying the reason or the hidden, the preflight preparing the unaffected, zero under a ceiling, price never asking react, the flag not carried, and the earlier affects set re-run.
 - Gates: `go test -race ./...`, `golangci-lint`, `go fmt`, `go mod tidy` with a clean tree.
 
 — platform agent, on behalf of KirkDiggler

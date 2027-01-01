@@ -7,6 +7,11 @@ import (
 	"encoding/json"
 	"maps"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
+
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/healing"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -63,6 +68,23 @@ func (s *CastStatusTestSuite) TestACastHealIsHeldToItsCeiling() {
 	above := heal(8, half)
 	s.Equal(8, above.After, "already above half: nothing regained")
 	s.Equal(0, above.Amount)
+}
+
+// TestARolledZeroUnderACeilingHealsNothing is rpg-toolkit#3311 review m4: a
+// cast heal whose roll comes to zero (a modifier below the die) under a
+// ceiling heals nothing. Catches: a zero total read as heal_to's "up to the
+// ceiling" (#3302's m1, reached from a cast).
+func (s *CastStatusTestSuite) TestARolledZeroUnderACeilingHealsNothing() {
+	party := s.party(nil)
+	party[0].Character.HitPoints = 3
+	d := s.definition(spells.HealingWord)
+	d.Cast.Healing.Ceiling = &status.Ceiling{Numerator: 1, Denominator: 2}
+	d.Cast.Healing.Modifiers = append(d.Cast.Healing.Modifiers, healing.Modifier{Source: dnd5eEvents.RollSource{Ref: &core.Ref{Module: "test", Type: "statuses", ID: "cursed"}, Name: "Cursed"}, Amount: -20})
+	out, err := s.castDefined(d, "", []string{heroID}, "", facedRoller{d20: 10, other: 4}, party...)
+	s.Require().NoError(err)
+	healed := s.castOf(out).Targets[0].Applied[0]
+	s.Equal(0, healed.Amount, "a zero roll is no heal")
+	s.Equal(3, healed.After, "not up to half")
 }
 
 // mendedWords heals its holder up to half its maximum when given: the

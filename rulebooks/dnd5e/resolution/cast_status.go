@@ -66,9 +66,10 @@ type statusCastTarget struct {
 	// noEffect is a heal's "No effect on <type>" for a target its
 	// exclusions name, or "" ([preparedHealing.prepare]).
 	noEffect string
-	// unaffected is why the cast does not affect this target, in words,
-	// or "" ([castMachine.statusAffects]).
-	unaffected string
+	// unaffected is set when the cast does not affect this target, why its
+	// reason ([castMachine.statusAffects]).
+	unaffected bool
+	why        string
 }
 
 // statusStart is Start on the statuses path: the preflight, and the first
@@ -170,8 +171,8 @@ func (m *castMachine) statusPreflight(ctx context.Context, cast *Participants, f
 			return nil, fmt.Errorf("target %d %q: %w", i, target.targetID, err)
 		}
 		targets[i].missed = missed
-		targets[i].unaffected = affected[target.targetID].unaffected
-		if targets[i].unaffected != "" {
+		targets[i].unaffected, targets[i].why = affected[target.targetID].unaffected, affected[target.targetID].why
+		if targets[i].unaffected {
 			continue
 		}
 		if !missed {
@@ -459,9 +460,9 @@ func (m *castMachine) statusTarget(targets []statusCastTarget, index int) Step {
 		m.told(CastTargetOutcome{TargetID: targetID, Missed: true})
 		return next()
 	}
-	if targets[index].unaffected != "" {
+	if targets[index].unaffected {
 		// Caught and not affected: it hears nothing of the cast.
-		m.told(CastTargetOutcome{TargetID: targetID, Unaffected: targets[index].unaffected})
+		m.told(CastTargetOutcome{TargetID: targetID, Unaffected: true, UnaffectedWhy: targets[index].why})
 		return next()
 	}
 	if targets[index].strike != nil {
