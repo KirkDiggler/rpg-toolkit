@@ -1895,6 +1895,11 @@ type StepInput struct {
 	// EndWalk requires a standable destination for a voluntary walk endpoint.
 	EndWalk bool
 
+	// RetainWalkCut asks for an evidence receipt for a standalone voluntary
+	// world step. It does not turn an unsupported or interrupted step into
+	// a replayable delivery. The receipt is private Record data.
+	RetainWalkCut bool
+
 	// Reach is the cells the host measures Speak with ([SpeakInput.Range]).
 	// Nothing in this composition reads it any more: a step measured an
 	// address with it (rpg-project#923), and no address is left.

@@ -57,8 +57,9 @@ type executedAction struct {
 	// because a step and the beat that narrates it are one thing, and three
 	// unrelated call sites passing an empty Ref forever would be ceremony
 	// standing in for a fact.
-	cause core.Ref
-	kind  MoveKind
+	cause  core.Ref
+	kind   MoveKind
+	replay *walkReplayCapture
 }
 
 // Step moves a member ONE STEP to a dungeon-absolute cell and says what
@@ -147,6 +148,14 @@ func (e *Encounter) Step(in *StepInput) (*StepOutput, error) {
 		}
 	}
 
+	var replay *walkReplayCapture
+	if in.RetainWalkCut && in.EndWalk && bubble == nil && member.Kind == KindPlayer {
+		var readErr error
+		replay, readErr = e.beginWalkReplay()
+		if readErr != nil {
+			return nil, readErr
+		}
+	}
 	action, err := e.stepMember(member, in.To, in.EndWalk)
 	if err != nil {
 		// A BODY STOPS THE STEP AND HEARS IT (rpg-project#842, D1/D5): the
@@ -158,6 +167,7 @@ func (e *Encounter) Step(in *StepInput) (*StepOutput, error) {
 		}
 		return nil, fmt.Errorf("step: %w", err)
 	}
+	action.replay = replay
 	// A player's step is their own: it turns them along it (facing.go).
 	e.turnAlong(action)
 
@@ -196,7 +206,8 @@ func (e *Encounter) Step(in *StepInput) (*StepOutput, error) {
 	// THE STEP COSTS ITS REACH (rpg-project#762): the beat goes to its
 	// audience, but the look is only of those within sight of where the mover
 	// stood or stands — nobody else could see anything move.
-	intelDeltas, formed, err := e.refreshCostingReach([]spatial.Position{action.from, action.to}, in.Member)
+	e.noteChanged(action.from, action.to)
+	intelDeltas, formed, err := e.refreshSightCollecting([]MemberID{in.Member}, nil, nil, replay)
 	if err != nil {
 		return nil, fmt.Errorf("step refresh sight: %w", err)
 	}
@@ -249,6 +260,10 @@ func (e *Encounter) Step(in *StepInput) (*StepOutput, error) {
 		if e.outcome != nil {
 			fired = e.outcome
 		}
+	}
+
+	if err := e.retainWalkReplay(action, moved.Seq, at); err != nil {
+		return nil, err
 	}
 
 	out := &StepOutput{

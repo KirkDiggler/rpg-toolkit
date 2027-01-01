@@ -9,10 +9,12 @@ Slice [rpg-api#1438](https://github.com/KirkDiggler/rpg-api/issues/1438) of [rpg
 ## Decided
 
 - Take the same-cut owner result rather than a live reread or cursor-side state cache; use normal shared entry-count retention, without changing configured limits — [rpg-api#1438 evidence gap](https://github.com/KirkDiggler/rpg-api/issues/1438#issuecomment-8273765484).
+- Retain a standalone voluntary approach's real executed ends and changed personal result instead of treating the legacy landing as a whole alpha3 movement delivery — [rpg-api#1438](https://github.com/KirkDiggler/rpg-api/issues/1438).
 
 ## Found
 
 - The keyed fixture adds five private entries: two atlas results (11,868 and 11,872 encoded payload bytes), two sight coverage records (137 and 135 bytes) and one closure (75 bytes), totalling 24,087 JSON payload bytes before Record envelope or storage overhead. The existing scope of the sight pass is unchanged. Session Launch uses `encounter.RetentionUnbounded`; finite retained windows can expire earlier in multi-entry keyed actions — [rpg-api#1438](https://github.com/KirkDiggler/rpg-api/issues/1438).
+- The real pre-opening approach with the local session selector adds two private payloads (1,042 bytes for Alice's position and sweep; 323 bytes for Bob's witnessed approach and captured sight) before Record overhead; landing-only can still appear in legacy Story but cannot establish an alpha3 anchor — [rpg-api#1438](https://github.com/KirkDiggler/rpg-api/issues/1438).
 
 ## Mistaken
 

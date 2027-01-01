@@ -205,6 +205,17 @@ entries consume Record sequence numbers and count toward finite retention;
 the source sequence can itself age out. A live view never reconstructs an
 expired receipt.
 
+## Reading a standalone walk cut
+
+A host can request `StepInput.RetainWalkCut` for a standalone voluntary
+world-clock step. `walk_replay_cut` binds the executed ends to the original
+movement beat for the mover or a direct recipient with current testimony at
+both ends. Its witness sight is the result of the existing sight pass; the
+mover gets the actual swept visibility. Additional observed changes,
+interruptions, door crossings, or a clock change do not get a cut. A
+landing witness with no observed origin does not authorize a Walk stretch.
+The receipt is private Record input, not an additional player beat.
+
 ## Writing a creature's table
 
 **A creature's whole policy is an authored table.** There is no behaviour code
