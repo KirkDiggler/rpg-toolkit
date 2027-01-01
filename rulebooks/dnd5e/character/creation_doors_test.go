@@ -312,10 +312,10 @@ func (s *ProficiencyTwiceSuite) TestAClassAskedAgainAfterTheBackgroundCompletes(
 // that speaks some of them leaves the rulebook's own question, which every
 // Knowledge cleric is asked, as it was.
 func (s *ProficiencyTwiceSuite) TestAnOfferNeverChangesTheRulebooksQuestion() {
-	before := *choices.GetSubclassModifications(classes.KnowledgeDomain).AdditionalLanguages[0]
+	before := *choices.GetSubclassRequirementsGainedAtLevel(classes.KnowledgeDomain, 1).Languages[0]
 	draft := clericOf(s.T(), classes.KnowledgeDomain, nil)
 	asked := draft.ClassRequirements()
 	s.Require().NotEmpty(asked.Languages)
 	s.Contains(asked.Languages[0].Label, "already yours", "the draft's own offer is trimmed")
-	s.Equal(before, *choices.GetSubclassModifications(classes.KnowledgeDomain).AdditionalLanguages[0])
+	s.Equal(before, *choices.GetSubclassRequirementsGainedAtLevel(classes.KnowledgeDomain, 1).Languages[0])
 }
