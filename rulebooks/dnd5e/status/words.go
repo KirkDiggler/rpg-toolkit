@@ -232,6 +232,7 @@ const (
 	wordMoves     = "moves"
 	wordPace      = "pace"
 	wordCornered  = "cornered"
+	wordWhom      = "whom"
 
 	wordHeal     = "heal"
 	wordHealTo   = "heal_to"
@@ -397,15 +398,17 @@ var table = []entry{
 	{place: PlaceChange, word: wordDrawnOn, shape: ShapeText, label: "drawn on it: {value}"},
 	{place: PlaceChange, word: wordWhen, shape: ShapeEntries, holds: PlaceWhen, label: "narrows the change it sits beside"},
 	// compelled is an object of three words, every one required, and no
-	// when: while held, the holder's turns are taken over (call 21b). Its
-	// whom is the one who gave it, so a status no one gave is refused at
-	// its giving.
+	// when, with an optional whom: while held, the holder's turns are
+	// taken over (call 21b). Whom is the one who gave it unless it names
+	// another, so a status no one gave is refused at its giving.
 	{place: PlaceChange, word: wordCompelled, shape: ShapeEntries, holds: PlaceCompelled,
-		label: "its turns are compelled: it goes {moves}, {pace}, and {cornered} when it can get no farther"},
+		label: "its turns are compelled by {whom}: it goes {moves}, {pace}, and {cornered} when it can get no farther"},
 	{place: PlaceCompelled, word: wordMoves, shape: ShapeOneOf, label: "which way it goes", values: []value{
-		{word: "away", label: "away from the one who gave it", to: string(CompelAway)},
-		{word: "toward", label: "toward the one who gave it", to: string(CompelToward)},
+		{word: "away", label: "away from whom it answers", to: string(CompelAway)},
+		{word: "toward", label: "toward whom it answers", to: string(CompelToward)},
 	}},
+	{place: PlaceCompelled, word: wordWhom, shape: ShapeText,
+		label: "whom it answers, and goes toward or away from: giver (the one who gave it, when whom is not written), a creature's id, or given <name>, a value its giving names"},
 	{place: PlaceCompelled, word: wordPace, shape: ShapeOneOf, label: "how fast it goes", values: []value{
 		{word: "walk", label: "walking", to: string(PaceWalk)},
 		{word: "dash", label: "dashing", to: string(PaceDash)},

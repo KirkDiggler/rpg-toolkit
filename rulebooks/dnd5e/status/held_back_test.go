@@ -66,7 +66,7 @@ func (s *statusSuite) TestAllWordsHoldsTheReleasedTableAndExactlyTheHeldBackMore
 	}
 	s.ElementsMatch([]string{
 		"ends after given turns", "maintenance rule turns_halve_when_given", "when given heal_to",
-		"change compelled", "compelled moves", "compelled pace", "compelled cornered",
+		"change compelled", "compelled moves", "compelled pace", "compelled cornered", "compelled whom",
 	}, moreRows)
 	s.ElementsMatch([]string{
 		"change cannot=react",     // a held value of a released word
@@ -97,6 +97,7 @@ func (s *statusSuite) TestTheHeldBackListIsPinnedExactly() {
 		{Place: status.PlaceCompelled, Word: "moves"},
 		{Place: status.PlaceCompelled, Word: "pace"},
 		{Place: status.PlaceCompelled, Word: "cornered"},
+		{Place: status.PlaceCompelled, Word: "whom"},
 	}, status.HeldBackWords())
 }
 

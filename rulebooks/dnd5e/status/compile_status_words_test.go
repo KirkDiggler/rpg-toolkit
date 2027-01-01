@@ -312,6 +312,10 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 	c["compelled/pace=dash"] = compelled("away", "dash", "stand", status.Compelled{Direction: status.CompelAway, Pace: status.PaceDash, Cornered: status.CorneredStand})
 	c["compelled/cornered=stand"] = c["change/compelled"]
 	c["compelled/cornered=dodge"] = compelled("away", "walk", "dodge", status.Compelled{Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: status.CorneredDodge})
+	c["compelled/whom"] = compileStatusWordCase{
+		doc:   compileStatusDoc(`{"compelled":{"moves":"toward","pace":"dash","cornered":"dodge","whom":"siren-1"}}`, ""),
+		check: s.change(status.Effect{On: subjects(status.Sheet), Do: []status.Do{status.Compelled{By: "siren-1", Direction: status.CompelToward, Pace: status.PaceDash, Cornered: status.CorneredDodge}}}),
+	}
 	c["change/when"] = compileStatusWordCase{doc: compileStatusDoc(`{"advantage":"attacks","when":{"ability":"strength","attack":"melee"}}`, ""),
 		check: s.change(status.Effect{On: subjects(status.Attack), When: []effects.When{{status.FacetAbility: {"str"}, status.FacetReach: {status.Melee}}},
 			Do: []status.Do{status.Mode{Toward: status.ModeAdvantage}}})}
