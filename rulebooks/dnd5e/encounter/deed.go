@@ -331,7 +331,14 @@ func (e *Encounter) landFell(fallen MemberID) error {
 // hostile casts are out of this first version, and an area cast's recipients
 // would each land a deed of their own, so the first would form the fight and
 // the rest join it uncaught, where one formation for the whole cast is owed.
-func (e *Encounter) landAttack(actor MemberID, targets []MemberID, swing bool) error {
+//
+// AN UNTOLD TARGET'S DEED IS ITS OWN (rpg-project#1949, ruling 22a;
+// [CastTargetResult.Untold]). untold is true for a cast's recipient the
+// caster cannot perceive: the law turns its pair and the blow lands as for
+// any target, and the testimony lands on the target alone, when it is a
+// witness. Every other witness, the caster included, would hold a deed
+// naming a creature nobody is told of.
+func (e *Encounter) landAttack(actor MemberID, targets []MemberID, swing, untold bool) error {
 	var target MemberID
 	if len(targets) > 0 {
 		target = targets[0]
@@ -376,6 +383,9 @@ func (e *Encounter) landAttack(actor MemberID, targets []MemberID, swing bool) e
 	where, witnesses, err := e.audienceOf(actor)
 	if err != nil {
 		return err
+	}
+	if untold {
+		witnesses = slices.DeleteFunc(witnesses, func(id core.EntityID) bool { return id != target })
 	}
 
 	return e.landDeed(DeedAttack, actor, target, where, witnesses)

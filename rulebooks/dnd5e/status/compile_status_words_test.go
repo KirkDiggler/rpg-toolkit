@@ -297,6 +297,25 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 		check: s.change(status.Effect{On: subjects(status.Appearance), Do: []status.Do{status.Show{Does: "dnd5e:activities:slumped"}}})}
 	c["change/drawn_on"] = compileStatusWordCase{doc: compileStatusDoc(`{"drawn_on":"dnd5e:visuals:flames"}`, ""),
 		check: s.change(status.Effect{On: subjects(status.Appearance), Do: []status.Do{status.Show{Drawn: "dnd5e:visuals:flames"}}})}
+	compelled := func(moves, pace, cornered string, want status.Compelled) compileStatusWordCase {
+		want.By = "giver-1"
+		return compileStatusWordCase{
+			doc:   compileStatusDoc(fmt.Sprintf(`{"compelled":{"moves":%q,"pace":%q,"cornered":%q}}`, moves, pace, cornered), ""),
+			with:  map[string]any{status.GiverHole: "giver-1"},
+			check: s.change(status.Effect{On: subjects(status.Sheet), Do: []status.Do{want}}),
+		}
+	}
+	c["change/compelled"] = compelled("away", "walk", "stand", status.Compelled{Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: status.CorneredStand})
+	c["compelled/moves=away"] = c["change/compelled"]
+	c["compelled/moves=toward"] = compelled("toward", "walk", "stand", status.Compelled{Direction: status.CompelToward, Pace: status.PaceWalk, Cornered: status.CorneredStand})
+	c["compelled/pace=walk"] = c["change/compelled"]
+	c["compelled/pace=dash"] = compelled("away", "dash", "stand", status.Compelled{Direction: status.CompelAway, Pace: status.PaceDash, Cornered: status.CorneredStand})
+	c["compelled/cornered=stand"] = c["change/compelled"]
+	c["compelled/cornered=dodge"] = compelled("away", "walk", "dodge", status.Compelled{Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: status.CorneredDodge})
+	c["compelled/whom"] = compileStatusWordCase{
+		doc:   compileStatusDoc(`{"compelled":{"moves":"toward","pace":"dash","cornered":"dodge","whom":"siren-1"}}`, ""),
+		check: s.change(status.Effect{On: subjects(status.Sheet), Do: []status.Do{status.Compelled{By: "siren-1", Direction: status.CompelToward, Pace: status.PaceDash, Cornered: status.CorneredDodge}}}),
+	}
 	c["change/when"] = compileStatusWordCase{doc: compileStatusDoc(`{"advantage":"attacks","when":{"ability":"strength","attack":"melee"}}`, ""),
 		check: s.change(status.Effect{On: subjects(status.Attack), When: []effects.When{{status.FacetAbility: {"str"}, status.FacetReach: {status.Melee}}},
 			Do: []status.Do{status.Mode{Toward: status.ModeAdvantage}}})}

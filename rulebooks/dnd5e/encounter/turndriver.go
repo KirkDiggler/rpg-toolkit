@@ -760,6 +760,13 @@ type Routed struct {
 	// movement the run buys, and costs what a dashing Move costs.
 	Dash bool
 
+	// Cornered is what the walker does when its route has no step — the
+	// compulsion's own answer (rpg-project#1949, call 21b): [CorneredDodge]
+	// or [CorneredStand]. The zero value stands, as every routed walk did
+	// before it had an answer. See [CorneredAnswer] for what "cornered"
+	// means and what a Dodge costs.
+	Cornered CorneredAnswer
+
 	// Kind is how this walk moves the body ([MoveKind]), and the zero value
 	// is own: a table chase, a search, a patrol rejoin is the creature's own
 	// walk however it was routed. Only a compulsion's intent (Command, the
@@ -768,6 +775,44 @@ type Routed struct {
 	// is never read off [Routed.Cause]: a cause names what moved the body,
 	// not how.
 	Kind MoveKind
+}
+
+// CorneredAnswer is what a [Routed] walker does when it is CORNERED: when it
+// has movement to spend and its route still has no step, because no cell it
+// can reach and stand on this turn is strictly farther from whom it flees
+// ([MoveAway]) or nearer whom it approaches ([MoveToward]). A walker that gets
+// ANY distance is not cornered, however short of its reach it stops (Kirk's
+// 21x: ending farther away is enough for now).
+//
+// TWO EMPTY ROUTES ARE NOT CORNERED, and stand whatever the answer
+// ([Encounter.whyStill]): a walker sent toward its anchor that is already
+// beside it (or on its authored cell) has ARRIVED, and has obeyed; and a
+// walker with no movement this turn (a speed of nothing: grappled,
+// restrained) CANNOT MOVE. 2014's turned creature that is grappled tries to
+// escape before it Dodges; that escape is a named gap, not built, and it
+// stands. The answer is the compulsion's data, handed in by the host
+// (rpg-project#1949, call 21b); this module decides only that the walker is
+// cornered, because only the board knows the room.
+type CorneredAnswer string
+
+const (
+	// CorneredStand stands: the stayed beat names the cause and the route's
+	// own sentence, and the turn ends. The zero value answers the same.
+	CorneredStand CorneredAnswer = "stand"
+
+	// CorneredDodge takes the Dodge: on a turn the walker's sheet pays an
+	// action for it through the host's [Dodger], ask, then spend, then tell,
+	// as a run is paid through the [Dasher]; the stayed beat then says it
+	// dodged. A Dodge the turn cannot pay for (no action left, or no Dodger
+	// wired) is refused in words and the walker stands. On the world clock a
+	// cornered walker stands whatever its answer: a round of the world carries
+	// no action to pay with and no swing to dodge.
+	CorneredDodge CorneredAnswer = "dodge"
+)
+
+// known is whether this composition carries the answer out.
+func (c CorneredAnswer) known() bool {
+	return c == "" || c == CorneredStand || c == CorneredDodge
 }
 
 // isTurnIntent marks Routed as a TurnIntent.
@@ -1137,6 +1182,28 @@ type Dasher interface {
 	// Dash has member's sheet pay for a run. An error is a MALFUNCTION and
 	// aborts the caller's whole verb, as a [Disengager]'s does.
 	Dash(ctx context.Context, enc *Encounter, member MemberID) error
+}
+
+// Dodger has one member's sheet take the Dodge — the ask the composition makes
+// when a compelled [Routed] walker is cornered and its answer is
+// [CorneredDodge] (rpg-project#1949, call 21b), on a turn whose sheet still has
+// an action to pay with ([SheetFacts.Turn]).
+//
+// THE DECISION IS THE COMPOSITION'S, THE PRICE AND THE STATUS ARE THE SHEET'S,
+// as a [Dasher]'s are. This module knows the walker is cornered; it cannot
+// know what a Dodge costs or what it does in the rules (C1), so the
+// implementation spends the action and gives the dodging status, on the sheet.
+//
+// ASK, THEN SPEND, THEN TELL. A Dodger that fails aborts the caller's whole
+// verb with nothing told. The implementation records nothing: the stayed beat
+// says the walker dodged.
+//
+// OPTIONAL, like [Dasher]. A nil Dodger refuses the Dodge on a turn, in words,
+// and the walker stands.
+type Dodger interface {
+	// Dodge has member's sheet take the Dodge. An error is a MALFUNCTION and
+	// aborts the caller's whole verb, as a [Dasher]'s does.
+	Dodge(ctx context.Context, enc *Encounter, member MemberID) error
 }
 
 // Activator has one member use a named ability and tells what it did.

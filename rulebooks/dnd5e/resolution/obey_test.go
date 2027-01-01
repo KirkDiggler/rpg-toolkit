@@ -71,33 +71,38 @@ func (s *ObeyTestSuite) interaction(fixtures *ContestDamageTestSuite, participan
 
 func commandedRef() core.Ref { return *refs.Statuses.Commanded() }
 
-// A WALKING WORD DESCRIBES AND MOVES NOBODY, exactly as a shove does. The
+// A COMPELLED WALK DESCRIBES AND MOVES NOBODY, exactly as a shove does. The
 // policy and the anchor are the whole of what the rules say; which cells those
 // are is read off the field by whoever owns the board.
-func (s *ObeyTestSuite) TestAWalkingWordDescribesTheWalkAndWalksNobody() {
+func (s *ObeyTestSuite) TestACompelledWalkDescribesTheWalkAndWalksNobody() {
 	for _, tc := range []struct {
-		word   string
-		policy combatActions.MovePolicy
-		reads  string
+		name       string
+		compulsion func() status.Compelled
+		source     core.Ref
+		policy     combatActions.MovePolicy
+		reads      string
 	}{
-		{wordApproach, combatActions.MoveToward, "a toward move of their own turn's movement"},
-		{wordFlee, combatActions.MoveAway, "an away move of their own turn's movement"},
-		{wordTurned, combatActions.MoveAway, "an away move of their own turn's movement"},
+		{"approach", func() status.Compelled { return s.commanded(spells.CommandWordApproach) }, commandedRef(),
+			combatActions.MoveToward, "a toward move of their own turn's movement"},
+		{"flee", func() status.Compelled { return s.commanded(spells.CommandWordFlee) }, commandedRef(),
+			combatActions.MoveAway, "an away move of their own turn's movement, dashing"},
+		{"turned", func() status.Compelled { return s.heldCompulsion(rulebookGame(), "turned", nil) }, *status.RefOf("turned"),
+			combatActions.MoveAway, "an away move of their own turn's movement, dashing"},
 	} {
-		s.Run(tc.word, func() {
+		s.Run(tc.name, func() {
 			fixtures := s.fixtures()
 			out, err := Obey(s.ctx, &ObeyInput{
 				Interaction: s.interaction(fixtures,
 					Participant{Character: fixtures.saver(14)}, Participant{Character: fixtures.bard(1)}),
-				Member: heroID, CasterID: bardID, Word: tc.word, Source: commandedRef(),
+				Member: heroID, Compulsion: tc.compulsion(), Source: tc.source,
 			})
 			s.Require().NoError(err)
 
-			s.Require().Len(out.Effects, 1, "a walking word imposes the walk and nothing else")
+			s.Require().Len(out.Effects, 1, "a compelled walk imposes the walk and nothing else")
 			moved := out.Effects[0]
 			s.Equal(ImposedMove, moved.Kind)
 			s.Equal(heroID, moved.RecipientID)
-			s.Equal(refs.Statuses.Commanded(), moved.Ref, "the compulsion is what caused it")
+			s.Equal(tc.source, *moved.Ref, "the compulsion is what caused it")
 			s.Require().NotNil(moved.Move)
 			s.Equal(tc.policy, moved.Move.Policy)
 			s.Equal(bardID, moved.Move.AnchorID, "measured from whoever gave the order")
@@ -119,8 +124,8 @@ func (s *ObeyTestSuite) TestGrovelPutsTheCreatureProne() {
 	bus := events.NewEventBus()
 
 	machine, err := newObey(&ObeyInput{
-		Interaction: &Input{Game: rulebookGame()}, Member: heroID, CasterID: bardID,
-		Word: wordGrovel, Source: commandedRef(),
+		Interaction: &Input{Game: rulebookGame()}, Member: heroID,
+		Compulsion: status.Compelled{Word: status.CompelGrovel, By: bardID}, Source: commandedRef(),
 	})
 	s.Require().NoError(err)
 	interaction := s.interaction(fixtures,
@@ -161,7 +166,7 @@ func (s *ObeyTestSuite) TestGrovellingWhileAlreadyProneLeavesOneProne() {
 	out, err := Obey(s.ctx, &ObeyInput{
 		Interaction: s.interaction(fixtures,
 			Participant{Character: s.lyingDown(fixtures)}, Participant{Character: fixtures.bard(1)}),
-		Member: heroID, CasterID: bardID, Word: wordGrovel, Source: commandedRef(),
+		Member: heroID, Compulsion: status.Compelled{Word: status.CompelGrovel, By: bardID}, Source: commandedRef(),
 	})
 	s.Require().NoError(err)
 
@@ -176,30 +181,36 @@ func (s *ObeyTestSuite) TestGrovellingWhileAlreadyProneLeavesOneProne() {
 	s.Equal(1, s.countProne(fixtures.sheet(out.Resolved, heroID).Statuses))
 }
 
-// FAIL CLOSED ON A WORD NOTHING CAN OBEY. A compelled turn that imposed nothing
-// looks exactly like a turn nobody was compelled on, so an order this package
-// has no arm for is refused before any interaction opens.
+// Door: Obey, on the other side of the line from a refused shape. A CALLER'S
+// mistake is a real error and still fails the verb, before any interaction
+// opens: no input, no interaction, a machine already chosen, nobody
+// compelled, no cause or a cause that is not a ref (the stand is told under
+// the cause, so a compulsion that cannot stand cannot be told either). A
+// compulsion's own shape is the other side: it stands, told why
+// (TestACompulsionThatCannotBeObeyedIsRefusedInWords). Catches: a caller's
+// bug answered as a stand, which would hide it in the story.
 func (s *ObeyTestSuite) TestAnOrderNothingKnowsHowToObeyIsRefused() {
+	flee := status.Compelled{Word: "flee", By: bardID, Direction: status.CompelAway, Pace: status.PaceDash, Cornered: status.CorneredStand}
 	for _, tc := range []struct {
 		name     string
 		in       *ObeyInput
 		contains string
 	}{
-		{"a word with no arm", &ObeyInput{
-			Interaction: &Input{Game: rulebookGame()}, Member: heroID, CasterID: bardID, Word: "halt",
-		}, `"halt" is not a word`},
-		{"no word at all", &ObeyInput{
-			Interaction: &Input{Game: rulebookGame()}, Member: heroID, CasterID: bardID,
-		}, `"" is not a word`},
 		{"nobody compelled", &ObeyInput{
-			Interaction: &Input{Game: rulebookGame()}, CasterID: bardID, Word: wordFlee,
+			Interaction: &Input{Game: rulebookGame()}, Compulsion: flee, Source: commandedRef(),
 		}, "nobody was compelled"},
-		{"compelled by nobody", &ObeyInput{
-			Interaction: &Input{Game: rulebookGame()}, Member: heroID, Word: wordFlee,
-		}, "compelled by nobody"},
+		{"no cause", &ObeyInput{
+			Interaction: &Input{Game: rulebookGame()}, Member: heroID, Compulsion: flee,
+		}, "names no cause: the held status that compels it is its source"},
+		{"a cause that is no ref", &ObeyInput{
+			Interaction: &Input{Game: rulebookGame()}, Member: heroID, Compulsion: flee, Source: core.Ref{ID: "commanded"},
+		}, "names a cause that is not a ref"},
+		{"a cause with no shape to stand on", &ObeyInput{
+			Interaction: &Input{Game: rulebookGame()}, Member: heroID, Compulsion: status.Compelled{Word: "$word"},
+		}, "names no cause"},
 		{"a machine somebody else chose", &ObeyInput{
 			Interaction: &Input{Game: rulebookGame(), Machine: NewSave(&SaveInput{})}, Member: heroID,
-			CasterID: bardID, Word: wordFlee,
+			Compulsion: flee, Source: commandedRef(),
 		}, "its own machine"},
 	} {
 		s.Run(tc.name, func() {
@@ -216,7 +227,7 @@ func (s *ObeyTestSuite) TestAnOrderNothingKnowsHowToObeyIsRefused() {
 	})
 
 	s.Run("no interaction to obey inside", func() {
-		_, err := Obey(s.ctx, &ObeyInput{Member: heroID, CasterID: bardID, Word: wordFlee})
+		_, err := Obey(s.ctx, &ObeyInput{Member: heroID, Compulsion: flee, Source: commandedRef()})
 		s.Require().ErrorIs(err, ErrNilInput)
 	})
 }
@@ -228,7 +239,8 @@ func (s *ObeyTestSuite) TestAnOrderNothingKnowsHowToObeyIsRefused() {
 //
 // It runs OBEY rather than newObey, because the vocabulary is written twice —
 // the door's refusal and the machine's switch — and a word admitted by one and
-// unhandled by the other is exactly the drift this is for.
+// unhandled by the other is exactly the drift this is for. Each option is
+// given as a cast gives it, its word and its data, and read off the sheet.
 func (s *ObeyTestSuite) TestEveryWordOnCommandsMenuIsAWordThisPackageObeys() {
 	definition := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.Command, SpellSaveDC: 13})
 	s.Require().NotNil(definition)
@@ -240,7 +252,7 @@ func (s *ObeyTestSuite) TestEveryWordOnCommandsMenuIsAWordThisPackageObeys() {
 			out, err := Obey(s.ctx, &ObeyInput{
 				Interaction: s.interaction(fixtures,
 					Participant{Character: fixtures.saver(14)}, Participant{Character: fixtures.bard(1)}),
-				Member: heroID, CasterID: bardID, Word: option.ID, Source: commandedRef(),
+				Member: heroID, Compulsion: s.commanded(option.ID), Source: commandedRef(),
 			})
 			s.Require().NoError(err, "content offers %q and this package has no arm for it", option.ID)
 			s.NotEmpty(out.Effects, "and every word imposes something")

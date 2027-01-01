@@ -125,6 +125,12 @@ type Actors struct {
 	// the world asks nobody. See [Dasher].
 	Dasher Dasher
 
+	// Dodger has a cornered compelled walker's sheet take the Dodge on a turn
+	// (rpg-project#1949, call 21b). OPTIONAL, and not checked by
+	// [Capabilities.Validate]: nil refuses every such Dodge, told, and the
+	// walker stands. See [Dodger].
+	Dodger Dodger
+
 	// Activator has a member use a named ability on its turn and tells what
 	// it did (rpg-toolkit ADR-0051). OPTIONAL, and not checked by
 	// [Capabilities.Validate]: nil means no ability is payable in any driver's

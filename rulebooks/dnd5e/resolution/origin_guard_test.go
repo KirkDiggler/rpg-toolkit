@@ -224,7 +224,7 @@ func TestEveryDoorsGivingRecordsAnOrigin(t *testing.T) {
 					Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 					Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
 				},
-			}, Member: heroID, CasterID: courierClericID, Word: wordGrovel, Source: commanded})
+			}, Member: heroID, Compulsion: status.Compelled{Word: status.CompelGrovel, By: courierClericID}, Source: commanded})
 			require.NoError(t, err)
 			return out.Resolved, heroID, "prone", nil
 		}},

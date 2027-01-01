@@ -321,7 +321,7 @@ type Encounter struct {
 	dueAt map[MemberID]uint64
 
 	// lapses is which status timers are due at which world round, keyed by
-	// the host's application and count. lapseAt holds each record and IS
+	// holder and the host's application and count. lapseAt holds each record and IS
 	// saved ([EncounterData.Lapses]); the heap is rebuilt from it at load.
 	lapses  machine.Due[statusLapseKey]
 	lapseAt map[statusLapseKey]StatusLapseData
@@ -396,6 +396,10 @@ type Encounter struct {
 	// dasher has a member's sheet pay for a run on a turn. OPTIONAL — nil
 	// refuses the run, told; see [Dasher].
 	dasher Dasher
+
+	// dodger has a cornered walker's sheet take the Dodge on a turn.
+	// OPTIONAL — nil refuses the Dodge, told; see [Dodger].
+	dodger Dodger
 
 	// activator has a member use a named ability on its turn. OPTIONAL — nil
 	// makes every ability unpayable in a view and refuses an Activate intent,
@@ -1152,6 +1156,7 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 		striker:             in.Striker,
 		disengager:          in.Disengager,
 		dasher:              in.Dasher,
+		dodger:              in.Dodger,
 		activator:           in.Activator,
 		mover:               in.Mover,
 		announcer:           in.Announcer,

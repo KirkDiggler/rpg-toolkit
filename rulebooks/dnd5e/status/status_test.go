@@ -122,6 +122,8 @@ func documents(words []status.Word) map[string]string {
 			}
 		}
 	}
+	out["change compelled"] = base(`{"compelled":{"moves":"away","pace":"walk","cornered":"stand"}}`, rule, again)
+	out["compelled whom"] = base(`{"compelled":{"moves":"toward","pace":"walk","cornered":"stand","whom":"giver"}}`, rule, again)
 	out["two rules, two whens"] = base(`{"advantage":"attacks against you","when":{"ability":"dexterity","attack":"melee"}},{"resistance":["fire","cold"]}`, `{"ends_on":"rest"},{"ends_on":"next turn"}`, again)
 	return out
 }
@@ -196,6 +198,7 @@ func (s *statusSuite) TestWordsTellAFormWhatEachTakes() {
 		"changes": status.PlaceChange, "maintenance": status.PlaceMaintenance,
 		"when_given": status.PlaceWhenGiven, "when": status.PlaceWhen, "ends_after_given": status.PlaceEndsAfterGiven, "save_when": status.PlaceSaveWhen,
 		"occupants": status.PlaceOccupants, "damage": status.PlaceOccupantDamage, "save": status.PlaceOccupantSave,
+		"compelled": status.PlaceCompelled,
 	}
 	var required, requiredWith, narrows []string
 	for _, w := range words {

@@ -4,6 +4,7 @@
 package status
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -435,14 +436,172 @@ type Cannot struct {
 }
 
 // Compelled is an answer on [Sheet], read by whoever drives the holder's
-// turn: the holder is compelled to obey Word (commanded's "approach",
-// "flee" and the rest; the word is resolution's to carry out), as By (the
-// caster's id, written "$giver") commanded. [CompelledBy] picks the one
-// that drives the turn. Its kind is "compelled".
+// turn: what the holder's turn is compelled to be, as By commanded.
+// [CompelledBy] picks the one that drives the turn. Its kind is
+// "compelled".
+//
+// THE COMPULSION'S SHAPE IS DATA (rpg-project#1949, call 21b): whom
+// (By), which way (Direction), how fast (Pace) and what it does when it
+// can get no farther (Cornered). One general driver reads it, so a
+// world's author writes a compulsion ("cowed": away, walking, standing
+// when cornered) without a word anyone must teach a driver:
+//
+//   - By is whom it is measured from: the giver ("$giver", filled by the
+//     courier) or a named creature (an id, or a hole the giving fills).
+//   - Direction is [CompelToward] or [CompelAway]: toward By, or as far
+//     from By as the holder can get. Empty is no walk.
+//   - Pace is [PaceWalk] (its speed) or [PaceDash] (its action spent to
+//     Dash). It says nothing without a Direction.
+//   - Cornered is [CorneredDodge] (its action spent to Dodge) or
+//     [CorneredStand] (it stands, its turn done), when it can get no
+//     farther. It says nothing without a Direction.
+//
+// THE RULE: a Direction drives the turn; without one, the Word is an act.
+//
+// Word is an ACT that is more than a walk, one of a closed set the
+// rulebook names ([CompelGrovel], commanded's: it falls prone), which
+// resolution carries out. Until resolution and session read the data,
+// every shipped walk keeps its old Word beside it as a bridge ("approach",
+// "flee", "turned"; see compelWalkWords), so nothing they do changes.
+//
+// [Compelled.Check] is the ONE rule for a compulsion's shape, read by
+// [Game.Check], at the giving (on what a giving fills) and on the author's
+// path alike, and by a driver on what it is handed, so a shape is refused
+// where it is written and never first at the turn.
 type Compelled struct {
-	Word string `json:"word,omitempty"`
-	By   string `json:"by,omitempty"`
+	Word      string        `json:"word,omitempty"`
+	By        string        `json:"by,omitempty"`
+	Direction effects.Value `json:"direction,omitempty"`
+	Pace      effects.Value `json:"pace,omitempty"`
+	Cornered  effects.Value `json:"cornered,omitempty"`
 }
+
+// CompelGrovel is the one act a [Compelled] Word names today (commanded's
+// "grovel": the holder falls prone and ends its turn), which resolution
+// carries out.
+const CompelGrovel = "grovel"
+
+// compelActs is the closed set of acts a Word without a Direction may
+// name, in the order a refusal lists them: what a driver carries out.
+var compelActs = []string{CompelGrovel}
+
+// CompelActs is the closed set of acts [Compelled.Check] lets a Word with
+// no Direction name, in the order a refusal lists them: a copy, so a
+// driver reads the set (and guards that it carries out each) and cannot
+// change it.
+func CompelActs() []string { return slices.Clone(compelActs) }
+
+// Check is the one rule for a compulsion's shape ([Compelled]), in the
+// rulebook's words; nil when a driver can carry it out. It refuses:
+//
+//   - one that compels nothing (no Word, no Direction);
+//   - a Direction, Pace or Cornered outside its set;
+//   - a Pace or Cornered with no Direction;
+//   - a Word with no Direction that is not an act ([compelActs]): a bridge
+//     word ("approach") is a walk, read from a Direction it does not have,
+//     and any other word is an act nothing carries out;
+//   - an act, or a Direction, with no By (whom it answers, or whom the way
+//     is measured from);
+//   - a Direction without both its Pace and its Cornered (no silent
+//     default, as an author's compelled change);
+//   - an act word beside a Direction, and a bridge word whose Direction is
+//     not its own.
+//
+// A hole ("$direction") is open: it is checked when the giving fills it.
+// Once resolution and session read the data, the bridge words go and Check
+// refuses any Word beside a Direction (the follow-on, rulebook step).
+func (d Compelled) Check() error {
+	one := func(field string, v effects.Value, set ...effects.Value) error {
+		if !open(v) && !slices.Contains(set, v) {
+			return fmt.Errorf("%s cannot be %q", field, v)
+		}
+		return nil
+	}
+	if d.Word == "" && d.Direction == "" {
+		return errors.New("compelled compels nothing: it names no word and no direction")
+	}
+	if err := one("direction", d.Direction, CompelToward, CompelAway); err != nil {
+		return fmt.Errorf("%w: toward or away", err)
+	}
+	if err := one("pace", d.Pace, PaceWalk, PaceDash); err != nil {
+		return fmt.Errorf("%w: walk or dash", err)
+	}
+	if err := one("cornered", d.Cornered, CorneredDodge, CorneredStand); err != nil {
+		return fmt.Errorf("%w: dodge or stand", err)
+	}
+	nobody := strings.TrimSpace(d.By) == ""
+	if d.Direction == "" {
+		if d.Pace != "" || d.Cornered != "" {
+			return fmt.Errorf("compelled says a pace (%q) or what it does cornered (%q) and no direction to go in", d.Pace, d.Cornered)
+		}
+		return d.checkAct(nobody)
+	}
+	if nobody {
+		return fmt.Errorf("compelled goes %s nobody: it names no one to measure from (by: $giver, or a creature)", d.Direction)
+	}
+	if d.Pace == "" || d.Cornered == "" {
+		return fmt.Errorf("compelled goes %s and does not say both its pace (%q) and what it does cornered (%q): a direction needs both (pace: walk or dash; cornered: dodge or stand)",
+			d.Direction, d.Pace, d.Cornered)
+	}
+	word, direction := effects.Value(d.Word), d.Direction
+	if open(word) || open(direction) {
+		return nil
+	}
+	goes, walks := compelWalkWords[d.Word]
+	if !walks {
+		return fmt.Errorf("compelled's word %q is an act and it also goes %s: a direction drives the turn, so an act takes none", d.Word, direction)
+	}
+	if goes != direction {
+		return fmt.Errorf("compelled's word %q goes %s and its direction says %s: the word and the data must agree", d.Word, goes, direction)
+	}
+	return nil
+}
+
+// checkAct refuses a compulsion with no Direction whose Word is not an act
+// a driver carries out, or that names nobody it answers.
+func (d Compelled) checkAct(nobody bool) error {
+	word := effects.Value(d.Word)
+	switch _, walks := compelWalkWords[d.Word]; {
+	case open(word):
+	case walks:
+		return fmt.Errorf("compelled's word %q is a walk and it says no direction: a walk is read from its direction (toward or away), its pace and what it does cornered", d.Word)
+	case !slices.Contains(compelActs, d.Word):
+		return fmt.Errorf("compelled's word %q is not an act this rulebook carries out: the acts are %s, or give a direction", d.Word, strings.Join(compelActs, ", "))
+	}
+	if nobody {
+		return fmt.Errorf("compelled to %s by nobody: an act names whom it answers (by: $giver, or a creature)", d.Word)
+	}
+	return nil
+}
+
+// compelWalkWords are the bridge words: a shipped compulsion's old Word for
+// a walk, kept beside its data until resolution reads the data, each with
+// the one Direction its data may take. Any other Word beside a Direction
+// is an act and refused. The follow-on empties this list.
+var compelWalkWords = map[string]effects.Value{
+	"approach": CompelToward,
+	"flee":     CompelAway,
+	"turned":   CompelAway,
+}
+
+// The words of a [Compelled]'s data.
+const (
+	// CompelToward is a Direction: toward the one it is measured from.
+	CompelToward effects.Value = "toward"
+	// CompelAway is a Direction: as far from the one it is measured from
+	// as the holder can get.
+	CompelAway effects.Value = "away"
+	// PaceWalk is a Pace: the holder's own speed.
+	PaceWalk effects.Value = "walk"
+	// PaceDash is a Pace: the holder's action spent to Dash.
+	PaceDash effects.Value = "dash"
+	// CorneredDodge is a Cornered: with nowhere farther to go, the holder
+	// spends its action to Dodge.
+	CorneredDodge effects.Value = "dodge"
+	// CorneredStand is a Cornered: with nowhere farther to go, the holder
+	// stands, its turn done.
+	CorneredStand effects.Value = "stand"
+)
 
 // Base is an answer on [ArmorClass]: a whole armor class formula, not a
 // bonus: Amount plus each number named in AmountFrom ("dex_mod",

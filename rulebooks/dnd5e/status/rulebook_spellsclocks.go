@@ -332,8 +332,10 @@ var spellsclocksSanctuaryImmune = Status{
 }
 
 // spellsclocksCommanded is Command's compulsion on the creature that
-// failed its save: whoever drives its turn reads the word ($word) and the
-// caster it is measured from ($giver). It lasts to its own first turn end
+// failed its save: whoever drives its turn reads it ([Compelled]) as the
+// caster's chosen option writes it: the word ($word), its direction,
+// pace and cornered ($direction, $pace, $cornered: empty for a word that
+// is an act, grovel), measured from the caster ($giver). It lasts to its own first turn end
 // (the number "turn_ends" given with it, the content's one, spells/cast.go
 // CommandTurnEnds: its "turns" pool is sized by the giving, [Game.Give]),
 // the fight, or a rest.
@@ -351,7 +353,9 @@ var spellsclocksCommanded = Status{
 	EndsWhenEmpty: []string{"turns"},
 	Ends:          spellsclocksEnds(spellsclocksRecast("commanded")),
 	Effects: []Effect{
-		{Name: "word", On: []effects.Subject{Sheet}, Do: []Do{Compelled{Word: "$word", By: "$giver"}}},
+		{Name: "word", On: []effects.Subject{Sheet}, Do: []Do{Compelled{
+			Word: "$word", By: "$giver", Direction: "$direction", Pace: "$pace", Cornered: "$cornered",
+		}}},
 		{Name: "clock", On: []effects.Subject{TurnEnd}, Change: spellsclocksDrain("turns")},
 	},
 }

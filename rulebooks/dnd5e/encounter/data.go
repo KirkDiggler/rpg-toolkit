@@ -83,7 +83,7 @@ type EncounterData struct {
 	// joins the fight is placed against them. A fight saved without them is
 	// refused on load, never loaded as if nobody had rolled.
 	Initiative []BubbleInitiativeData `json:"initiative,omitempty"`
-	// Lapses is each armed status timer, sorted by application and count,
+	// Lapses is each armed status timer, sorted by application, count and holder,
 	// with its due round of world time. Omitted when none is armed.
 	Lapses []StatusLapseData `json:"lapses,omitempty"`
 	// RollWindows is every open roll window whose roll is a check
@@ -3772,6 +3772,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		striker:       input.Striker,
 		disengager:    input.Disengager,
 		dasher:        input.Dasher,
+		dodger:        input.Dodger,
 		activator:     input.Activator,
 		mover:         input.Mover,
 		announcer:     input.Announcer,

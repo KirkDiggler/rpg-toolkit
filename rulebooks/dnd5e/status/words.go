@@ -48,6 +48,10 @@ const (
 	// PlaceOccupantSave is the object an occupants' save holds: the ability,
 	// how hard, and what a success takes.
 	PlaceOccupantSave Place = "occupant save"
+	// PlaceCompelled is the object a compelled change holds: which way the
+	// holder goes from the one who gave the status, how fast, and what it
+	// does when it can get no farther ([Compelled]).
+	PlaceCompelled Place = "compelled"
 )
 
 // Shape is what an authored word takes as its value.
@@ -222,6 +226,13 @@ const (
 	// (one at a time) or what is drawn on it (these stack). Each takes an id.
 	wordBodyDoes = "body_does"
 	wordDrawnOn  = "drawn_on"
+	// wordCompelled is a change that takes over the holder's turns
+	// ([Compelled]): an object of moves, pace and cornered.
+	wordCompelled = "compelled"
+	wordMoves     = "moves"
+	wordPace      = "pace"
+	wordCornered  = "cornered"
+	wordWhom      = "whom"
 
 	wordHeal     = "heal"
 	wordHealTo   = "heal_to"
@@ -386,6 +397,26 @@ var table = []entry{
 	{place: PlaceChange, word: wordBodyDoes, shape: ShapeText, label: "its body does {value}"},
 	{place: PlaceChange, word: wordDrawnOn, shape: ShapeText, label: "drawn on it: {value}"},
 	{place: PlaceChange, word: wordWhen, shape: ShapeEntries, holds: PlaceWhen, label: "narrows the change it sits beside"},
+	// compelled is an object of three words, every one required, and no
+	// when, with an optional whom: while held, the holder's turns are
+	// taken over (call 21b). Whom is the one who gave it unless it names
+	// another, so a status no one gave is refused at its giving.
+	{place: PlaceChange, word: wordCompelled, shape: ShapeEntries, holds: PlaceCompelled,
+		label: "its turns are compelled by {whom}: it goes {moves}, {pace}, and {cornered} when it can get no farther"},
+	{place: PlaceCompelled, word: wordMoves, shape: ShapeOneOf, label: "which way it goes", values: []value{
+		{word: "away", label: "away from whom it answers", to: string(CompelAway)},
+		{word: "toward", label: "toward whom it answers", to: string(CompelToward)},
+	}},
+	{place: PlaceCompelled, word: wordWhom, shape: ShapeText,
+		label: "whom it answers, and goes toward or away from: giver (the one who gave it, when whom is not written), a creature's id, or given <name>, a value its giving names (written lower-case; today a host or the rulebook's own content names that value, and no giving an author writes does). Two ids cannot be named here: one spelled giver in any case, and one whose first word is given in any case"},
+	{place: PlaceCompelled, word: wordPace, shape: ShapeOneOf, label: "how fast it goes", values: []value{
+		{word: "walk", label: "walking", to: string(PaceWalk)},
+		{word: "dash", label: "dashing", to: string(PaceDash)},
+	}},
+	{place: PlaceCompelled, word: wordCornered, shape: ShapeOneOf, label: "what it does when it can get no farther", values: []value{
+		{word: "dodge", label: "dodges", to: string(CorneredDodge)},
+		{word: "stand", label: "stands still", to: string(CorneredStand)},
+	}},
 
 	{place: PlaceWhen, word: wordAbility, shape: ShapeOneOf, label: "only when the ability is {value}", values: whenAbilityValues()},
 	{place: PlaceWhen, word: wordAttack, shape: ShapeOneOf, label: "only for {value} attacks", values: []value{
@@ -505,6 +536,7 @@ var changeWhen = map[string][]string{
 	wordCannot:     nil,
 	wordBodyDoes:   nil,
 	wordDrawnOn:    nil,
+	wordCompelled:  nil,
 }
 
 // changeKind is the effect part kind each fixed-number change word maps to.

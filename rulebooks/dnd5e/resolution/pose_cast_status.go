@@ -93,20 +93,25 @@ const (
 // outcome so far, the turn's price of a yes, and the frozen courier or the
 // strike's own frozen header.
 type frozenCastStatus struct {
-	Definition        combatActions.Definition `json:"definition"`
-	CasterID          string                   `json:"caster_id"`
-	Option            string                   `json:"option,omitempty"`
-	Link              string                   `json:"link,omitempty"`
-	Targets           []string                 `json:"targets"`
-	DerivedTargets    bool                     `json:"derived_targets,omitempty"`
-	StaleTargetPolicy StaleTargetPolicy        `json:"stale_target_policy,omitempty"`
-	Phase             castPhase                `json:"phase"`
-	Hearer            string                   `json:"hearer,omitempty"`
-	Index             int                      `json:"index"`
-	Outcome           CastOutcome              `json:"outcome"`
-	Cost              *Cost                    `json:"cost,omitempty"`
-	Courier           *frozenCourier           `json:"courier,omitempty"`
-	Inner             json.RawMessage          `json:"inner,omitempty"`
+	Definition combatActions.Definition `json:"definition"`
+	CasterID   string                   `json:"caster_id"`
+	Option     string                   `json:"option,omitempty"`
+	Link       string                   `json:"link,omitempty"`
+	Targets    []string                 `json:"targets"`
+	// Caught is, for each of Targets in order, whether that recipient was
+	// caught in the cast's area rather than named ([castTargetMachine.caught]).
+	// Always as long as Targets: a frame without it is refused, never read
+	// as every recipient named.
+	Caught            []bool            `json:"caught"`
+	DerivedTargets    bool              `json:"derived_targets,omitempty"`
+	StaleTargetPolicy StaleTargetPolicy `json:"stale_target_policy,omitempty"`
+	Phase             castPhase         `json:"phase"`
+	Hearer            string            `json:"hearer,omitempty"`
+	Index             int               `json:"index"`
+	Outcome           CastOutcome       `json:"outcome"`
+	Cost              *Cost             `json:"cost,omitempty"`
+	Courier           *frozenCourier    `json:"courier,omitempty"`
+	Inner             json.RawMessage   `json:"inner,omitempty"`
 	// Save is a target's save where it stands, for [castPhaseSave].
 	Save *openTest `json:"save,omitempty"`
 	// Pools are the damage pools read before the save, and NoEffect a
@@ -131,14 +136,15 @@ type frozenCastStatus struct {
 // outcome so far.
 func (m *castMachine) statusFrozen(phase castPhase, hearer string, index int) frozenCastStatus {
 	targets := make([]string, len(m.targets))
+	caught := make([]bool, len(m.targets))
 	for i, t := range m.targets {
-		targets[i] = t.targetID
+		targets[i], caught[i] = t.targetID, t.caught
 	}
 	profile := m.profile.Clone()
 	waiting := m.outcome
 	return frozenCastStatus{
 		Definition: combatActions.Definition{Ref: m.spell, Name: m.spellName, Cast: &profile},
-		CasterID:   m.casterID, Option: m.option, Link: m.statusLink, Targets: targets,
+		CasterID:   m.casterID, Option: m.option, Link: m.statusLink, Targets: targets, Caught: caught,
 		DerivedTargets: m.derivedTargets, StaleTargetPolicy: m.staleTargetPolicy,
 		Phase: phase, Hearer: hearer, Index: index, Outcome: waiting,
 	}
@@ -265,6 +271,17 @@ func frozenCastLink(m *castMachine, f frozenCastStatus) error {
 	return nil
 }
 
+// castTargetsOf is a frozen cast's recipients, each with whether it was
+// caught ([castTargetMachine.caught]), in order. The caller has checked that
+// Caught is as long as Targets.
+func castTargetsOf(f frozenCastStatus) []castTargetMachine {
+	targets := make([]castTargetMachine, len(f.Targets))
+	for i, id := range f.Targets {
+		targets[i] = castTargetMachine{targetID: id, caught: f.Caught[i]}
+	}
+	return targets
+}
+
 func resumeCastStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 	var f frozenCastStatus
 	if err := decodeState(h, &f); err != nil {
@@ -273,10 +290,17 @@ func resumeCastStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 	if f.Definition.Cast == nil || f.CasterID == "" || f.Index < 0 || f.Index >= max(len(f.Targets), 1) {
 		return nil, fmt.Errorf("%w: invalid cast continuation", ErrBadFrozen)
 	}
-	targets := make([]castTargetMachine, len(f.Targets))
-	for i, id := range f.Targets {
-		targets[i] = castTargetMachine{targetID: id}
+	if len(f.Caught) != len(f.Targets) {
+		return nil, fmt.Errorf("%w: a frozen cast marks %d of its %d recipients named or caught", ErrBadFrozen, len(f.Caught), len(f.Targets))
 	}
+	// No profile [combatActions.CastProfile.Validate] admits both names its
+	// targets and catches one, so a caught mark on a named cast is a frame
+	// this build could not have written. Lift this with the first mixed
+	// profile.
+	if !f.DerivedTargets && slices.Contains(f.Caught, true) {
+		return nil, fmt.Errorf("%w: a frozen cast names its targets and marks one caught", ErrBadFrozen)
+	}
+	targets := castTargetsOf(f)
 	m := &castMachine{
 		spell: f.Definition.Ref, spellName: f.Definition.Name, casterID: f.CasterID, option: f.Option,
 		profile: f.Definition.Cast.Clone(), statusLink: f.Link, targets: targets,

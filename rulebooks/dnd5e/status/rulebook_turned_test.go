@@ -42,7 +42,7 @@ func (s *TurnedSuite) TestTheSheetSaysItIsCompelledAndCannotReact() {
 	read, err := status.ReadSheet(held, status.SheetFacts{})
 	s.Require().NoError(err)
 	s.Require().NotNil(read.Compelled)
-	s.Equal(status.Compelled{Word: "turned", By: "c1"}, *read.Compelled)
+	s.Equal(status.Compelled{Word: "turned", By: "c1", Direction: status.CompelAway, Pace: status.PaceDash, Cornered: status.CorneredDodge}, *read.Compelled)
 	s.Equal("turned", read.CompelledBy)
 	s.Equal(map[effects.Value][]string{status.CanReact: {"turned"}}, read.Cannot,
 		"reacting is taken, moving and acting are not")
@@ -81,7 +81,7 @@ func (s *TurnedSuite) TestASecondTurningStartsOver() {
 	s.Len(gone, 1)
 	read, err := status.ReadSheet(after, status.SheetFacts{})
 	s.Require().NoError(err)
-	s.Equal(status.Compelled{Word: "turned", By: "c2"}, *read.Compelled, "the later cleric is who it runs from")
+	s.Equal(status.Compelled{Word: "turned", By: "c2", Direction: status.CompelAway, Pace: status.PaceDash, Cornered: status.CorneredDodge}, *read.Compelled, "the later cleric is who it runs from")
 }
 
 // Catches acting taken without reacting: a status that takes acting away

@@ -139,7 +139,7 @@ func (s *WorldRoundSuite) TestAPlaceHoldsACount() {
 func (s *WorldRoundSuite) TestAPlacesCountIsClearedAndScaledAsAMembersIs() {
 	enc := s.open()
 	s.arm(enc, ArmStatusLapseInput{Place: wrPit, Application: "pit-fire", Rounds: 4})
-	out, err := enc.ScaleStatusLapse(&ScaleStatusLapseInput{Application: "pit-fire", Times: 1, Over: 2})
+	out, err := enc.ScaleStatusLapse(&ScaleStatusLapseInput{Place: wrPit, Application: "pit-fire", Times: 1, Over: 2})
 	s.Require().NoError(err)
 	s.Equal(uint64(2), out.RoundsLeft)
 
@@ -217,4 +217,20 @@ func (s *WorldRoundSuite) TestAHeldWorldRoundAndAPlacesLapseAreAPauseThisBuildWr
 	s.ErrorIs(validateBoundaryPause(pause(CrossingData{Kind: TurnStarted}), members), ErrInvalidData, "a turn is still about somebody")
 	s.ErrorIs(validateBoundaryPause(pause(CrossingData{Kind: StatusLapsed, Application: "x"}), members), ErrInvalidData,
 		"a lapse names its member or its place")
+}
+
+// A place and a member holding one application and count are two holders
+// (ruling 23a): each lapses, and scaling one leaves the other.
+func (s *WorldRoundSuite) TestAPlaceAndAMemberAreTwoHolders() {
+	enc := s.open()
+	s.arm(enc, ArmStatusLapseInput{Place: wrPit, Application: "pit-fire", Count: "touched", Rounds: 2})
+	s.arm(enc, ArmStatusLapseInput{Member: "bob", Application: "pit-fire", Count: "touched", Rounds: 2})
+	out, err := enc.ScaleStatusLapse(&ScaleStatusLapseInput{Place: wrPit, Application: "pit-fire", Count: "touched", Times: 1, Over: 2})
+	s.Require().NoError(err)
+	s.Equal(uint64(1), out.RoundsLeft)
+
+	s.Require().NoError(enc.spendWorldAction("alice"))
+	s.Require().NoError(enc.spendWorldAction("alice"))
+	s.Equal([]Boundary{{Kind: StatusLapsed, Place: wrPit, Application: "pit-fire", Count: "touched", WorldRound: 1}, round(1)}, s.rec.calls[0])
+	s.Equal([]Boundary{{Kind: StatusLapsed, Subject: "bob", Application: "pit-fire", Count: "touched", WorldRound: 2}, round(2)}, s.rec.calls[1])
 }

@@ -104,7 +104,7 @@ func TestScaleStatusLapseRoundsDownInFreeRoam(t *testing.T) {
 			raise(t, enc, 5)
 			clock := enc.WorldView().Clock
 			out, err := enc.ScaleStatusLapse(&ScaleStatusLapseInput{
-				Application: countedApplication, Count: namedCount, Times: tc.times, Over: tc.over, Cause: scaleCause,
+				Member: "bob", Application: countedApplication, Count: namedCount, Times: tc.times, Over: tc.over, Cause: scaleCause,
 			})
 			require.NoError(t, err)
 			require.Equal(t, &ScaleStatusLapseOutput{Found: true, RoundsLeft: tc.want}, out)
@@ -129,7 +129,7 @@ func TestScaleStatusLapseAnnouncesImmediatelyWhenNoneRemain(t *testing.T) {
 			armCount(t, enc, countedApplication, "", 3)
 			armCount(t, enc, countedApplication, namedCount, tc.rounds)
 			clock := enc.WorldView().Clock
-			in := &ScaleStatusLapseInput{Application: countedApplication, Count: namedCount, Times: tc.times, Over: 2, Cause: scaleCause}
+			in := &ScaleStatusLapseInput{Member: "bob", Application: countedApplication, Count: namedCount, Times: tc.times, Over: 2, Cause: scaleCause}
 			out, err := enc.ScaleStatusLapse(in)
 			require.NoError(t, err)
 			require.Equal(t, &ScaleStatusLapseOutput{Found: true}, out)
@@ -153,7 +153,7 @@ func TestScaleStatusLapseTwiceDuringAFight(t *testing.T) {
 	arm(t, enc, "bob", countedApplication, 8)
 	before := enc.WorldView()
 	for _, want := range []uint64{4, 2} {
-		out, err := enc.ScaleStatusLapse(&ScaleStatusLapseInput{Application: countedApplication, Times: 1, Over: 2})
+		out, err := enc.ScaleStatusLapse(&ScaleStatusLapseInput{Member: "bob", Application: countedApplication, Times: 1, Over: 2})
 		require.NoError(t, err)
 		require.Equal(t, &ScaleStatusLapseOutput{Found: true, RoundsLeft: want}, out)
 	}
@@ -195,7 +195,7 @@ func TestScaleStatusLapseAfterSavingAndLoadingCounts(t *testing.T) {
 	rec := &lapseAnnouncer{}
 	loaded, err := LoadEncounter(&LoadEncounterInput{Data: *joined, Capabilities: lapseCapabilities(rec)})
 	require.NoError(t, err)
-	out, err := loaded.ScaleStatusLapse(&ScaleStatusLapseInput{Application: countedApplication, Count: namedCount, Times: 1, Over: 2})
+	out, err := loaded.ScaleStatusLapse(&ScaleStatusLapseInput{Member: "bob", Application: countedApplication, Count: namedCount, Times: 1, Over: 2})
 	require.NoError(t, err)
 	require.Equal(t, &ScaleStatusLapseOutput{Found: true, RoundsLeft: 3}, out)
 	raise(t, loaded, 3)
@@ -209,7 +209,7 @@ func TestScaleStatusLapseMissingCountIsANoop(t *testing.T) {
 	enc, rec := lapseScene(t)
 	arm(t, enc, "bob", countedApplication, 2)
 	before := enc.WorldView()
-	out, err := enc.ScaleStatusLapse(&ScaleStatusLapseInput{Application: countedApplication, Count: namedCount, Times: 1, Over: 2})
+	out, err := enc.ScaleStatusLapse(&ScaleStatusLapseInput{Member: "bob", Application: countedApplication, Count: namedCount, Times: 1, Over: 2})
 	require.NoError(t, err)
 	require.Equal(t, &ScaleStatusLapseOutput{}, out)
 	require.Equal(t, before.Lapses, enc.WorldView().Lapses)
@@ -225,7 +225,7 @@ func TestScaleStatusLapseRefusesRatiosBeforeMutation(t *testing.T) {
 		times, over int
 	}{{"zero divisor", 0, 0}, {"negative divisor", 0, -1}, {"negative multiplier", -1, 2}, {"would lengthen", 3, 2}} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := enc.ScaleStatusLapse(&ScaleStatusLapseInput{Application: countedApplication, Times: tc.times, Over: tc.over})
+			_, err := enc.ScaleStatusLapse(&ScaleStatusLapseInput{Member: "bob", Application: countedApplication, Times: tc.times, Over: tc.over})
 			require.ErrorIs(t, err, ErrInvalidData)
 			require.ErrorContains(t, err, "a lapse scale needs 0 <= times <= over and over >= 1")
 			require.Equal(t, before.Lapses, enc.WorldView().Lapses)
@@ -254,7 +254,7 @@ func TestScaleStatusLapseDeletesBeforeAnnouncingEvenOnFailure(t *testing.T) {
 		}, crossed)
 		return ErrRefusingAnnouncer
 	})
-	_, err := enc.ScaleStatusLapse(&ScaleStatusLapseInput{Application: countedApplication, Count: namedCount, Times: 1, Over: 2, Cause: scaleCause})
+	_, err := enc.ScaleStatusLapse(&ScaleStatusLapseInput{Member: "bob", Application: countedApplication, Count: namedCount, Times: 1, Over: 2, Cause: scaleCause})
 	require.ErrorIs(t, err, ErrRefusingAnnouncer)
 	require.Equal(t, 1, calls)
 }

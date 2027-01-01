@@ -187,7 +187,7 @@ func (s *FightCountSuite) TestScalingAFightersCountReadsTheFightsRound() {
 	s.wrap()
 	arm(s.T(), s.enc, "bob", fightApplication, 6)
 	s.Require().Equal(uint64(2+6), s.at())
-	out, err := s.enc.ScaleStatusLapse(&ScaleStatusLapseInput{Application: fightApplication, Times: 1, Over: 2})
+	out, err := s.enc.ScaleStatusLapse(&ScaleStatusLapseInput{Member: "bob", Application: fightApplication, Times: 1, Over: 2})
 	s.Require().NoError(err)
 	s.Equal(&ScaleStatusLapseOutput{Found: true, RoundsLeft: 3}, out)
 	s.Equal(uint64(2+3), s.at())

@@ -802,6 +802,16 @@ func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
 		} else {
 			part["params"] = map[string]any{"drawn": id}
 		}
+	case wordCompelled:
+		params, err := c.compelled(e, fields[kind], at)
+		if err != nil {
+			return err
+		}
+		if _, ok := fields[wordWhen]; ok {
+			return refuse(path+"."+wordWhen, "%s.%s: compelled takes no when; it is in force while held", path, wordWhen)
+		}
+		part["kind"] = wordCompelled
+		part["params"] = params
 	case wordDamage, wordMaxHP, wordInitiative:
 		n, err := number(e, fields[kind], at)
 		if err != nil {
@@ -1455,4 +1465,85 @@ func saveAbility(save *UntilSave) (string, error) {
 		return "", refuse("", "until.save.dc: must be a whole number from %d to %d", UntilSaveDCMin, UntilSaveDCMax)
 	}
 	return v.to, nil
+}
+
+// compelled reads a compelled change's object: moves, pace and cornered,
+// every one required (an author never gets a silent default in what a
+// compulsion does), as the [Compelled] data they map to, and whom it
+// answers ([compelledWhom]).
+func (c *compiler) compelled(e entry, raw jsontext.Value, at string) (map[string]any, error) {
+	fields, err := c.lx.fields(raw, at, e.holds, wordCompelled)
+	if err != nil {
+		return nil, err
+	}
+	hints := map[string]string{wordMoves: "away or toward", wordPace: "walk or dash", wordCornered: "dodge or stand"}
+	params := map[string]any{}
+	for _, word := range []string{wordMoves, wordPace, wordCornered} {
+		if _, ok := fields[word]; !ok {
+			return nil, refuse(at+"."+word, "%s.%s: is missing; write %s: <%s>", at, word, word, hints[word])
+		}
+		entry, _ := lookup(e.holds, word)
+		v, err := c.lx.oneOf(entry, fields[word], at+"."+word)
+		if err != nil {
+			return nil, err
+		}
+		params[word] = v.to
+	}
+	whom, err := compelledWhom(fields, at)
+	if err != nil {
+		return nil, err
+	}
+	params[wordWhom] = whom
+	return params, nil
+}
+
+// compelledWhom is a compelled change's whom as a [Compelled]'s By: the
+// giver's hole when whom is not written or says "giver"; "given <name>" as
+// the hole name, a value the giving names (an author never writes "$",
+// [notAHole]); any other text as a creature's id. An empty whom, or a
+// "given" naming nothing, or a "Giver" or "Given" in another case
+// ([whomOf]), is refused.
+func compelledWhom(fields map[string]jsontext.Value, at string) (string, error) {
+	raw, ok := fields[wordWhom]
+	if !ok {
+		return "$" + GiverHole, nil
+	}
+	whom, err := text(raw, at+"."+wordWhom)
+	if err != nil {
+		return "", err
+	}
+	by, _, why := whomOf(whom)
+	if why != "" {
+		return "", refuse(at+"."+wordWhom, "%s.%s: %q %s", at, wordWhom, strings.TrimSpace(whom), why)
+	}
+	return by, nil
+}
+
+// whomOf reads an author's whom (written non-empty): the [Compelled] By it
+// stands for and how it is said. "giver" is the giver's hole, the one who
+// gave it; "given <name>" is the hole name, a value the giving names; any
+// other text is a creature's id, said as written. why, when not empty, is
+// why whom is refused: a "given" that does not name one value, or a first
+// word that is "giver" or "given" in another case ("Giver"). That is
+// refused rather than folded: an id is read as written, case and all, so
+// "Giver" read as the giver would be the one text whose case is ignored,
+// and read as an id it would be a creature the author never meant; a
+// refusal says which word to write, and surprises no one.
+func whomOf(whom string) (by, said, why string) {
+	whom = strings.TrimSpace(whom)
+	words := strings.Fields(whom)
+	for _, keyword := range []string{"giver", "given"} {
+		if words[0] != keyword && strings.EqualFold(words[0], keyword) {
+			return "", "", fmt.Sprintf("is whom's word in another case: write it %s (whom's words are lower-case: giver, given <name>)", keyword)
+		}
+	}
+	switch {
+	case whom == "giver":
+		return "$" + GiverHole, "the one who gave it", ""
+	case words[0] != "given":
+		return whom, whom, ""
+	case len(words) != 2:
+		return "", "", "names no value; write giver, a creature's id, or given <name>"
+	}
+	return "$" + words[1], "the one its giving names as " + words[1], ""
 }

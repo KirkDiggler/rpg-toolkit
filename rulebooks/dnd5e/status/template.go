@@ -10,6 +10,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strings"
 )
 
 // template is a status as a game has it written, read once when the game
@@ -47,6 +48,37 @@ type template struct {
 	// templateOf.
 	quiet bool
 	asks  []string
+	// whoms is the name, without the "$", of each hole a compelled do's
+	// by is written as, other than the giver's ([compelledWhoms]): whom it
+	// answers, a value its giving names. Never written after templateOf.
+	whoms []string
+	// authored is whether text is a world entry compiled from an author's
+	// words ([world.compile]) rather than a status handed in as a shape: a
+	// refusal speaks the form the status was written in.
+	authored bool
+}
+
+// compelledWhoms is the name of each hole, in order and once, that a
+// compelled do in tree, a status's text read as a tree, answers ("by"),
+// but for the giver's: every giving carries [GiverHole], and a value
+// named otherwise is one an author wrote as "given <name>".
+func compelledWhoms(tree any) []string {
+	top, _ := tree.(map[string]any)
+	effects, _ := top["effects"].([]any)
+	var whoms []string
+	for _, e := range effects {
+		e, _ := e.(map[string]any)
+		dos, _ := e["do"].([]any)
+		for _, d := range dos {
+			d, _ := d.(map[string]any)
+			by, _ := d["by"].(string)
+			name, isHole := strings.CutPrefix(by, "$")
+			if d["kind"] == "compelled" && isHole && name != GiverHole && !slices.Contains(whoms, name) {
+				whoms = append(whoms, name)
+			}
+		}
+	}
+	return whoms
 }
 
 // cut is one hole in a template's text: the bytes from start to end are
@@ -66,6 +98,7 @@ func templateOf(name string, text json.RawMessage) *template {
 		t.holesErr = fmt.Errorf("decode status: %w", err)
 		return t
 	}
+	t.whoms = compelledWhoms(tree)
 	holed := false
 	t.holes = map[string]bool{}
 	if _, err := walkHoles(tree, func(name string) (any, bool) { holed = true; t.holes[name] = true; return nil, true }); err != nil {

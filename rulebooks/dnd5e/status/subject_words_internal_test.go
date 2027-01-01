@@ -41,3 +41,10 @@ func (s *SubjectWordsTableSuite) TestALongRestsTwoMomentsReadApart() {
 	s.Equal("during a long rest", subjectWords[LongRest])
 	s.Equal("when it finishes a long rest", subjectWords[LongRestFinished])
 }
+
+// Targeted reads as a spell naming the holder, and says that a creature
+// only caught in an area does not hear it (call 25a, rpg-toolkit#3325):
+// an author reading the moment is not led to hang "a spell hits me" on it.
+func (s *SubjectWordsTableSuite) TestTargetedSaysACaughtCreatureDoesNotHearIt() {
+	s.Equal("when a spell names it as a target (not when it is only caught in a spell's area)", subjectWords[Targeted])
+}

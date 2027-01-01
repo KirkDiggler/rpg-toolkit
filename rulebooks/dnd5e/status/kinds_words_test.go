@@ -36,7 +36,7 @@ func (s *WordsSuite) TestEveryNewKindRoundTrips() {
 				DiceBy: &status.Steps{Number: "monk_level", Dice: map[int]string{1: "1d4"}}, Magical: true}),
 			on(status.Attack, status.CritRange{From: 19}),
 			on(status.Damaged, status.LeaveAt{HP: 1}),
-			on(status.Sheet, status.Compelled{Word: "flee", By: "$giver"}),
+			on(status.Sheet, status.Compelled{Word: "grovel", By: "$giver"}),
 			on(status.FightStart,
 				status.Heal{Amount: 5, AmountFrom: "con_mod"},
 				status.Pass{Rounds: 3},
@@ -73,7 +73,7 @@ func (s *WordsSuite) TestTheDataForm() {
 	  {"on": ["weapon"], "do": [{"kind": "use", "ability": ["dex"], "dice_by": {"number": "monk_level", "dice": {"1": "1d4", "5": "1d6"}}}]},
 	  {"on": ["attack"], "do": [{"kind": "crit_range", "from": 19}]},
 	  {"on": ["damaged"], "when": [{"to_zero": ["yes"]}], "do": [{"kind": "leave_at", "hp": 1}]},
-	  {"on": ["sheet"], "do": [{"kind": "compelled", "word": "flee", "by": "$giver"}]},
+	  {"on": ["sheet"], "do": [{"kind": "compelled", "word": "grovel", "by": "$giver"}]},
 	  {"on": ["relocated"], "do": [{"kind": "heal", "amount": 4}, {"kind": "pass", "rounds": 2}, {"kind": "relocate", "to": "cellar"},
 	    {"kind": "show", "screen": "words", "words": "Hic."}]},
 	  {"on": ["appearance"], "do": [{"kind": "show", "does": "dnd5e:activities:drunken-sway"}]},
@@ -91,7 +91,7 @@ func (s *WordsSuite) TestTheDataForm() {
 		status.Use{Ability: []effects.Value{status.Dex}, DiceBy: &status.Steps{Number: "monk_level", Dice: map[int]string{1: "1d4", 5: "1d6"}}},
 		status.CritRange{From: 19},
 		status.LeaveAt{HP: 1},
-		status.Compelled{Word: "flee", By: "$giver"},
+		status.Compelled{Word: "grovel", By: "$giver"},
 		status.Heal{Amount: 4}, status.Pass{Rounds: 2}, status.Relocate{To: "cellar"},
 		status.Show{Screen: status.ScreenWords, Words: "Hic."},
 		status.Show{Does: "dnd5e:activities:drunken-sway"},
@@ -300,7 +300,7 @@ func (s *WordsSuite) TestKindsOnTheWrongEvent() {
 	g := siteGame(s.T(), `{
 	  "misplaced": {"again": "replace", "effects": [
 	    {"on": ["attack"], "do": [{"kind": "base", "amount": 10}, {"kind": "cannot", "what": ["move"]}, {"kind": "use", "ability": ["dex"]},
-	      {"kind": "leave_at", "hp": 1}, {"kind": "resistance"}, {"kind": "reroll", "below": 2}, {"kind": "compelled", "word": "flee"}]},
+	      {"kind": "leave_at", "hp": 1}, {"kind": "resistance"}, {"kind": "reroll", "below": 2}, {"kind": "compelled", "word": "grovel", "by": "$giver"}]},
 	    {"on": ["damage"], "do": [{"kind": "crit_range", "from": 19}, {"kind": "show", "does": "dnd5e:activities:sleeping"}]}
 	  ]},
 	  "steps-on-questions": {"again": "replace", "effects": [
@@ -339,7 +339,7 @@ func (s *WordsSuite) TestKindsWhereTheyBelong() {
 		  {"on": ["weapon"], "do": [{"kind": "use", "ability": ["dex"]}]},
 		  {"on": ["attack"], "do": [{"kind": "crit_range", "from": 19}, {"kind": "mode", "toward": "advantage"}]},
 		  {"on": ["dropped_to_zero"], "when": [{"radiant": ["no"], "critical": ["no"]}], "do": [{"kind": "save", "to": "holder", "ability": "con", "dc": 5, "for": "fortitude"}]},
-		  {"on": ["sheet"], "do": [{"kind": "compelled", "word": "halt", "by": "$giver"}]},
+		  {"on": ["sheet"], "do": [{"kind": "compelled", "word": "grovel", "by": "$giver"}]},
 		  {"on": ["targeted"], "when": [{"harms": ["yes"]}], "do": [{"kind": "save", "to": "attacker", "ability": "wis", "dc": 13, "for": "sanctuary"}]},
 		  {"on": ["save_result"], "when": [{"for": ["sanctuary"], "save": ["failed"]}], "do": [{"kind": "cancel"}]},
 		  {"on": ["save_result"], "when": [{"for": ["fortitude"], "save": ["passed"]}], "do": [{"kind": "leave_at", "hp": 1}]},

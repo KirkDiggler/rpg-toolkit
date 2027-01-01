@@ -269,7 +269,7 @@ func newCast(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		targetIDs = []string{casterID}
 	}
 	for _, targetID := range targetIDs {
-		entries = append(entries, castTargetMachine{targetID: targetID})
+		entries = append(entries, castTargetMachine{targetID: targetID, caught: derived})
 	}
 
 	maintained := profile.Maintained()
@@ -365,6 +365,18 @@ func (CastOutcome) isOutcome() {}
 // over this list so earlier deliveries stay on their own sheets.
 type castTargetMachine struct {
 	targetID string
+
+	// caught is how this recipient arrived: derived from the cast's area
+	// footprint ([combatActions.CastTargetArea], [ActionInput.AreaMembers])
+	// rather than named by the caller. It is what "targeted" means
+	// (rpg-project#1949, call 25a, Kirk 2027-01-01: "area affects are on the
+	// area, no targeting"): a creature is targeted when a cast or an attack
+	// names it, and a caught one is not, so it hears no [status.Targeted].
+	// PER RECIPIENT, not per cast: a future profile with a named target and
+	// a burst beside it (the Ice Knife shape) is right for each. No shipped
+	// profile can express that yet ([combatActions.CastProfile.Validate]
+	// makes a cast wholly named or wholly area).
+	caught bool
 }
 
 type castMachine struct {
