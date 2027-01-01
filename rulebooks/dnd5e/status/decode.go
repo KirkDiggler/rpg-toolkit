@@ -417,7 +417,7 @@ var (
 		FacetSave: wordSet(Passed, Failed), FacetChoice: yesNo,
 		FacetMode:     wordSet(ModeAdvantage, ModeDisadvantage, ModeNormal),
 		FacetRollKind: wordSet(RollAttack, RollSave, RollCheck),
-		FacetWhat:     wordSet(CanMove, CanAct, CanNotice, CanSee, CanSpeak, CanUnequip),
+		FacetWhat:     wordSet(CanMove, CanAct, CanReact, CanNotice, CanSee, CanSpeak, CanUnequip),
 		FacetBy:       wordSet(ByAttackRoll, BySave),
 		FacetCritical: yesNo, FacetOpportunity: yesNo, FacetOffHand: yesNo, FacetUnarmed: yesNo,
 		FacetMonkWeapon: yesNo, FacetShield: yesNo, FacetWithin5ft: yesNo, FacetWithin30ft: yesNo, FacetHalved: yesNo, FacetHolderSeen: yesNo,
@@ -516,6 +516,10 @@ func checkDoValues(d Do) error {
 	case Scale:
 		if d.Den < 1 || d.Num < 0 {
 			return fmt.Errorf("scale %d/%d: den must be at least 1 and num at least 0", d.Num, d.Den)
+		}
+	case Heal:
+		if d.Ceiling != nil {
+			return d.Ceiling.Validate()
 		}
 	case Relocate:
 		if strings.TrimSpace(d.To) == "" {

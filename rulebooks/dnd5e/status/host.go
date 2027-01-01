@@ -155,9 +155,10 @@ type SheetFacts struct {
 // SheetRead is what a creature's statuses say of its sheet, asked with no
 // facts but the thing asked and the sheet's own.
 type SheetRead struct {
-	// Cannot is, for each of move, act, notice and speak ([CanMove] and the
-	// rest) that is taken away, the statuses that take it, in order
-	// ([CannotAny]). What is not taken is left out.
+	// Cannot is, for each of move, act, react, notice, see and speak
+	// ([CanMove] and the rest) that is taken away, the statuses that take
+	// it, in order ([CannotAny]); react counts what takes acting too. What
+	// is not taken is left out.
 	Cannot map[effects.Value][]string
 	// Seen is how the creature is seen ([SeenFrom] over [Appearance]).
 	Seen Seen
@@ -219,7 +220,7 @@ func (r SheetRead) cannotNotice() bool {
 }
 
 // sheetCans are the things [ReadSheet] asks [Can] about.
-var sheetCans = []effects.Value{CanMove, CanAct, CanNotice, CanSee, CanSpeak}
+var sheetCans = []effects.Value{CanMove, CanAct, CanReact, CanNotice, CanSee, CanSpeak}
 
 // ErrNotInGame is a held status the game reading it does not have: a
 // world's status read over [RulebookGame], which only a game with its

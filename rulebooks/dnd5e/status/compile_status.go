@@ -496,6 +496,9 @@ func (c *compiler) acts() []Do {
 		switch act.Kind {
 		case WhenGivenHeal:
 			dos = append(dos, Heal{Amount: act.Amount})
+		case WhenGivenHealTo:
+			ceiling := *act.Ceiling
+			dos = append(dos, Heal{Ceiling: &ceiling})
 		case WhenGivenFadeOut:
 			dos = append(dos, Show{Screen: ScreenFadeOut})
 		case WhenGivenWords:

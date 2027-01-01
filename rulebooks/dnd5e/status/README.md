@@ -337,9 +337,17 @@ built from [`words.go`](words.go)), and the test holds this page to it.
 | occupant save | `dc` | number or words | how hard the saving throw is: a number from 1 to 30 |
 | occupant save | `success` | one of: `half`, `nothing` | what a success takes |
 
-`HeldBackWords()` lists what sites cannot write yet: the `turns` key of
-`ends_after_given` and `turns_halve_when_given`. `CompileInput.AllowUnreleased`
-lets the rulebook's own code compile them.
+`HeldBackWords()` lists what sites cannot write yet:
+- the `turns` key of `ends_after_given`;
+- `turns_halve_when_given`;
+- `heal_to: half` on `when_given`. It heals the holder up to half its hit point
+  maximum (a shrine that mends to half), as a `heal` step with a `Ceiling`. It
+  is held back until resolution carries the heal out by `Heal.Regains`.
+- `react` in `cannot` ("cannot take reactions"). It is held back until the
+  reaction offers ask `CanReact`.
+
+Each of these is released by deleting its line in `held_back.go`.
+`CompileInput.AllowUnreleased` lets the rulebook's own code compile them.
 
 ## The four agains
 
