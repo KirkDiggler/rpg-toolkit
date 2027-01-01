@@ -42,6 +42,7 @@ func (h Held[D]) fire(e Event, only int) (dos [][]D, left []pools.Pool, marks []
 		}
 	}
 	hears := func(i int) bool { return only == everyone || i == only }
+	overlapping := h.answering()
 	for i, c := range h {
 		if !hears(i) {
 			continue
@@ -58,8 +59,8 @@ func (h Held[D]) fire(e Event, only int) (dos [][]D, left []pools.Pool, marks []
 				said = append(said, Answer[D]{Status: c.Name, Effect: effect.Name, State: state, Why: r.why, Facet: r.facet, Got: r.got, Because: r.because,
 					Link: c.Link, At: i, Met: r.met, Alternative: r.alternative - 1, Do: effect.Do})
 			}
-			if c.Again == Overlap && slices.ContainsFunc(h[:i], func(o Status[D]) bool { return o.Name == c.Name }) {
-				say(DoesNotApply, reason{why: fmt.Sprintf("an earlier %s already counts", c.Name), because: CauseOverlap})
+			if a, held := overlapping[c.Name]; c.Again == Overlap && held && a.at != i {
+				say(DoesNotApply, reason{why: overlapWhy(c.Name, a), because: CauseOverlap})
 				continue
 			}
 			if len(effect.OncePer) > 0 && marks[i][once] {
@@ -118,6 +119,19 @@ func (h Held[D]) fire(e Event, only int) (dos [][]D, left []pools.Pool, marks []
 		}
 	}
 	return dos, left, marks, ended, said
+}
+
+// overlapWhy is why a copy of an Overlap status called name does not
+// answer: another copy does (an earlier one, or a more potent one when the
+// copies are ranked), or none can (a.why).
+func overlapWhy(name string, a overlapAnswer) string {
+	switch {
+	case a.why != "":
+		return a.why
+	case a.key != "":
+		return fmt.Sprintf("a more potent %s already counts", name)
+	}
+	return fmt.Sprintf("an earlier %s already counts", name)
 }
 
 // waiting is an ending on e's subject whose When depends on a fact e does
@@ -379,8 +393,8 @@ func (h Held[D]) Give(given Status[D]) ([]D, Held[D], error) {
 // with no Again, is added as with Stack.
 //
 // Once added, given alone hears Taken, an event with no facts, as the
-// newest status held: under Overlap an older one of its name answers
-// instead, and a From effect reaches the other statuses held. What it does
+// newest status held: under Overlap the copy that answers
+// ([Held.Outranks]) answers instead, and a From effect reaches the other statuses held. What it does
 // is returned after what a replaced status did, and it may end as on any
 // event, with a Gone. A Fleeting status is then gone with the reason Done:
 // it is never held, so every giving of one acts, whatever its Again. An
@@ -389,8 +403,10 @@ func (h Held[D]) Give(given Status[D]) ([]D, Held[D], error) {
 //
 // Take fails, returning nothing done, h unchanged and nothing gone, when
 // given has a resource whose From is still set (pools.Pool.Unresolved): the
-// giver must fill its size first; and when a Deepen giving finds the held
-// copy without the resource it deepens. h is left alone.
+// giver must fill its size first; when a Deepen giving finds the held
+// copy without the resource it deepens; and when an Overlap giving that
+// ranks its copies lacks its PotentBy value, or it or a held copy's
+// cannot be compared ([Potency]). h is left alone.
 func (h Held[D]) Take(given Status[D]) ([]D, Held[D], []Gone, error) {
 	at, pool, _, deepens, err := h.deepening(given)
 	if err != nil {
@@ -399,6 +415,9 @@ func (h Held[D]) Take(given Status[D]) ([]D, Held[D], []Gone, error) {
 	held := func(s Status[D]) bool { return s.Name == given.Name }
 	if given.Again == Ignore && slices.ContainsFunc(h, held) {
 		return nil, h, nil, nil
+	}
+	if _, err := h.Outranks(given); err != nil {
+		return nil, h, nil, err
 	}
 	if deepens {
 		after := slices.Clone(h)
