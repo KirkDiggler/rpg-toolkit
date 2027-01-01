@@ -134,7 +134,9 @@ func (s *SheetReadsStatusesSuite) TestAnInspiredAllyIsFoundAmongItsStatuses() {
 	_, held := status.Find(inspired.Statuses, refs.Statuses.Inspired().ID)
 	s.True(held)
 
-	commanded := []status.Data{{ID: refs.Statuses.Commanded().ID, With: map[string]any{"giver": "cleric-1", "word": "flee"}}}
+	fleeWith := commandedWith("flee")
+	fleeWith["giver"] = "cleric-1"
+	commanded := []status.Data{{ID: refs.Statuses.Commanded().ID, With: fleeWith}}
 	s.True(compelledHeld(commanded))
 	s.False(compelledHeld(nil))
 }
@@ -142,8 +144,9 @@ func (s *SheetReadsStatusesSuite) TestAnInspiredAllyIsFoundAmongItsStatuses() {
 // TestACommandedSheetObeysItsStatusesWord: the compulsion is the word and the
 // caster the commanded status was given.
 func (s *SheetReadsStatusesSuite) TestACommandedSheetObeysItsStatusesWord() {
-	alice := s.fighter(status.Data{ID: refs.Statuses.Commanded().ID,
-		With: map[string]any{"giver": "cleric-1", "word": "flee", status.NumberTurnEnds: 1}})
+	with := commandedWith("flee")
+	with["giver"], with[status.NumberTurnEnds] = "cleric-1", 1
+	alice := s.fighter(status.Data{ID: refs.Statuses.Commanded().ID, With: with})
 	sheet, err := character.Load(s.ctx, alice)
 	s.Require().NoError(err)
 	read, err := readStatuses(s.game, alice.Statuses, sheet.SheetFacts())

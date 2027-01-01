@@ -558,6 +558,9 @@ func (m *Manager) landStatusRoundCounts(
 				return statusRoundCountError(change, err)
 			}
 		} else if _, err := enc.ScaleStatusLapse(&encounter.ScaleStatusLapseInput{
+			// The holder's own timer: a count is keyed by its holder too
+			// (rpg-toolkit#3319), and a scale names which holder's.
+			Member:      encounter.MemberID(change.Member),
 			Application: change.ApplicationID, Count: change.CountName,
 			Times: change.Numerator, Over: change.Denominator, Cause: change.Cause,
 		}); err != nil {

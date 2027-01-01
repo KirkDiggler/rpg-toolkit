@@ -143,7 +143,7 @@ them: the break speaks for the hold, each status it took off for itself.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. The integration branch (rpg-toolkit#3211) pins
-rulebooks/dnd5e v0.349.0, resolution v0.118.4 and encounter v0.350.0. A short
+rulebooks/dnd5e v0.349.5, resolution v0.118.8 and encounter v0.350.4. A short
 rest rests the sheets that give at it first (`resolution.GivesAtShortRest`)
 and hands the run's encounter in to tell who hears a singer, so a fighter
 resting beside a level-2 bard is paid Song of Rest's die; a rest's round

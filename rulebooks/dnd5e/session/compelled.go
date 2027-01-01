@@ -119,13 +119,15 @@ func (d compelledDriver) Act(view encounter.MonsterView) (encounter.Decision, er
 	return encounter.Decision{Intent: intent}, nil
 }
 
-// compulsion is the order a compelled turn obeys: the word, who gave it, and
-// the held status that compels it, by its ref ([status.RefOf] of the sheet
-// read's CompelledBy): Command's commanded, or the rulebook's turned. The
-// cause is what the obeyed word and every cell of its walk name.
+// compulsion is the order a compelled turn obeys: the compulsion exactly as
+// the sheet read says it ([status.SheetRead.Compelled], handed to
+// [resolution.Obey] whole), and the held status that compels it, by its ref
+// ([status.RefOf] of the sheet read's CompelledBy): Command's commanded, or
+// the rulebook's turned. The cause is what the obeyed word and every cell of
+// its walk name.
 type compulsion struct {
-	word, caster string
-	cause        core.Ref
+	compelled status.Compelled
+	cause     core.Ref
 }
 
 // compulsionOn reads the member's stored sheet and finds the compulsion if
@@ -154,8 +156,8 @@ func (d compelledDriver) compulsionOn(member encounter.MemberID) (compulsion, bo
 		return compulsion{}, false, nil
 	}
 	return compulsion{
-		word: read.read.Compelled.Word, caster: read.read.Compelled.By,
-		cause: *status.RefOf(read.read.CompelledBy),
+		compelled: *read.read.Compelled,
+		cause:     *status.RefOf(read.read.CompelledBy),
 	}, true, nil
 }
 
@@ -219,8 +221,7 @@ func (d compelledDriver) obey(
 	out, err := resolution.Obey(d.ctx, &resolution.ObeyInput{
 		Interaction: interaction,
 		Member:      string(member),
-		CasterID:    commanded.caster,
-		Word:        commanded.word,
+		Compulsion:  commanded.compelled,
 		Source:      commanded.cause,
 	})
 	if err != nil {
