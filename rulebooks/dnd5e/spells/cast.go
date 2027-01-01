@@ -144,6 +144,14 @@ const CommandCasterParameter = "caster_id"
 // (CastEffect.WithByOption), and the Commanded condition's of the same name.
 const CommandWordParameter = "word"
 
+// The commanded status's holes for its compulsion's data
+// ([status.Compelled]), written by each option beside its word.
+const (
+	CommandDirectionParameter = "direction"
+	CommandPaceParameter      = "pace"
+	CommandCorneredParameter  = "cornered"
+)
+
 // PoisonSprayRangeFeet is the 2014 spell's single-creature reach.
 const PoisonSprayRangeFeet = 10
 

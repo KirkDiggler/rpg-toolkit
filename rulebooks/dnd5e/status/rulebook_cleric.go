@@ -169,11 +169,19 @@ var clericDiscipleOfLife = Status{
 // the Unholy, its second giver, a fiend or undead. It is given with the
 // turner as its giver. While held:
 //
-//   - its turn is compelled by the word "turned", as its giver commands it
-//     ([Compelled], read off the sheet by whoever drives the turn): it
-//     runs from its giver, Dashing, and Dodges when it has nowhere to go.
-//     What the word does is resolution's (its Obey); nothing here moves
-//     it. A held turned whose word has no arm there is a defect there;
+//   - its turn is compelled ([Compelled], read off the sheet by whoever
+//     drives the turn), as data: away from its giver, Dashing, and Dodging
+//     when it has nowhere farther to go (2014: "it must use its action to
+//     Dash or to try to escape from an effect that prevents it from moving;
+//     if there's nowhere to move, the creature can use the Dodge action").
+//     Its word "turned" stays beside the data until resolution's Obey and
+//     session's driver read the data; nothing here moves it. "Cannot
+//     willingly move to a space within 30 feet" is read as its end, not its
+//     path: the walk ends as far as it can get (call 21x, a gap named).
+//     A second gap beside it: "or try to escape from an effect that
+//     prevents it from moving" is not in the data, so a grappled turned
+//     creature, with nowhere to go, would Dodge where 2014 tries the
+//     escape first; Cornered can grow an "escape" word later;
 //   - it cannot take reactions ([CanReact]), and may still move and act;
 //   - it lasts ten rounds (one minute), the host's world-round count,
 //     started as it is taken, as raging's is; and it ends when its holder
@@ -193,7 +201,9 @@ var clericTurned = Status{
 	},
 	Effects: []Effect{
 		{Name: "turns", On: []effects.Subject{effects.Taken}, Do: []Do{Count{Name: "turned", Rounds: 10}}},
-		{Name: "runs", On: []effects.Subject{Sheet}, Do: []Do{Compelled{Word: "turned", By: "$giver"}}},
+		{Name: "runs", On: []effects.Subject{Sheet}, Do: []Do{Compelled{
+			Word: "turned", By: "$giver", Direction: CompelAway, Pace: PaceDash, Cornered: CorneredDodge,
+		}}},
 		{Name: "no reactions", On: []effects.Subject{Can}, Do: []Do{Cannot{What: []effects.Value{CanReact}}}},
 	},
 }

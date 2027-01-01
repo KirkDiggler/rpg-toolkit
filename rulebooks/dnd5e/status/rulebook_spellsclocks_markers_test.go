@@ -235,7 +235,7 @@ func (s *SpellsclocksSuite) TestSanctuaryImmuneEndsWithTheFightOrARest() {
 
 // commanded is a creature cleric-1 commanded to flee.
 func (s *SpellsclocksSuite) commanded() status.Held {
-	return s.hold(refs.Statuses.Commanded().ID, map[string]any{"giver": "cleric-1", "word": "flee", status.NumberTurnEnds: 1})
+	return s.hold(refs.Statuses.Commanded().ID, map[string]any{"giver": "cleric-1", "word": "flee", "direction": "away", "pace": "walk", "cornered": "stand", status.NumberTurnEnds: 1})
 }
 
 // Ports Commanded TestItCarriesTheAnchorAndTheWord and
@@ -243,7 +243,7 @@ func (s *SpellsclocksSuite) commanded() status.Held {
 func (s *SpellsclocksSuite) TestCommandedCarriesTheWordAndTheCaster() {
 	compelled, from, ok := status.CompelledBy(s.commanded().Ask(event(status.Sheet, nil)))
 	s.True(ok)
-	s.Equal(status.Compelled{Word: "flee", By: "cleric-1"}, compelled)
+	s.Equal(status.Compelled{Word: "flee", By: "cleric-1", Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: status.CorneredStand}, compelled)
 	s.Equal(refs.Statuses.Commanded().ID, from)
 
 	_, _, ok = status.CompelledBy(status.Held{}.Ask(event(status.Sheet, nil)))
@@ -274,7 +274,7 @@ func (s *SpellsclocksSuite) TestCommandedEndsWithTheFight() {
 // "the word already in force" through CompelledBy: two casters' commands
 // stand side by side, and the first given drives the turn.
 func (s *SpellsclocksSuite) TestCommandedFromTwoCastersStandsSideBySide() {
-	_, held, _ := took(s.T(), s.commanded(), given(s.T(), s.game, refs.Statuses.Commanded().ID, map[string]any{"giver": "cleric-2", "word": "grovel", status.NumberTurnEnds: 1}))
+	_, held, _ := took(s.T(), s.commanded(), given(s.T(), s.game, refs.Statuses.Commanded().ID, map[string]any{"giver": "cleric-2", "word": "grovel", "direction": "", "pace": "", "cornered": "", status.NumberTurnEnds: 1}))
 	var words []string
 	for _, a := range held.Ask(event(status.Sheet, nil)) {
 		for _, c := range status.Of[status.Compelled](a.Do) {
@@ -284,7 +284,7 @@ func (s *SpellsclocksSuite) TestCommandedFromTwoCastersStandsSideBySide() {
 	s.Equal([]string{"cleric-1 flee", "cleric-2 grovel"}, words)
 	compelled, _, ok := status.CompelledBy(held.Ask(event(status.Sheet, nil)))
 	s.True(ok)
-	s.Equal(status.Compelled{Word: "flee", By: "cleric-1"}, compelled)
+	s.Equal(status.Compelled{Word: "flee", By: "cleric-1", Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: status.CorneredStand}, compelled)
 }
 
 // Ports Commanded TestItPersistsTheExactWireShape and
@@ -292,10 +292,10 @@ func (s *SpellsclocksSuite) TestCommandedFromTwoCastersStandsSideBySide() {
 func (s *SpellsclocksSuite) TestCommandedSavesAndLoads() {
 	data, err := status.ToData(s.commanded()[0])
 	s.Require().NoError(err)
-	s.Equal(status.Data{ID: "commanded", With: map[string]any{"giver": "cleric-1", "word": "flee", status.NumberTurnEnds: 1}, Have: map[string]int{"turns": 1}}, data)
+	s.Equal(status.Data{ID: "commanded", With: map[string]any{"giver": "cleric-1", "word": "flee", "direction": "away", "pace": "walk", "cornered": "stand", status.NumberTurnEnds: 1}, Have: map[string]int{"turns": 1}}, data)
 
 	loaded, err := s.game.Load(&status.LoadInput{Saved: status.Data{
-		ID: "commanded", With: map[string]any{"giver": "cleric-9", "word": "halt", status.NumberTurnEnds: 1}, Have: map[string]int{"turns": 1},
+		ID: "commanded", With: map[string]any{"giver": "cleric-9", "word": "halt", "direction": "", "pace": "", "cornered": "", status.NumberTurnEnds: 1}, Have: map[string]int{"turns": 1},
 	}})
 	s.Require().NoError(err)
 	held := status.Held{loaded.Status}
@@ -312,11 +312,11 @@ func (s *SpellsclocksSuite) TestCommandedSavesAndLoads() {
 // the word; see the ledger for the count).
 func (s *SpellsclocksSuite) TestCommandedRefusesAMissingCasterOrWord() {
 	id := refs.Statuses.Commanded().ID
-	_, err := s.game.Give(&status.GiveInput{ID: id, With: map[string]any{"giver": "cleric-1"}})
+	_, err := s.game.Give(&status.GiveInput{ID: id, With: map[string]any{"giver": "cleric-1", "direction": "away", "pace": "walk", "cornered": "stand"}})
 	s.EqualError(err, `commanded: nothing given for "$word"`)
-	_, err = s.game.Give(&status.GiveInput{ID: id, With: map[string]any{"word": "flee"}})
+	_, err = s.game.Give(&status.GiveInput{ID: id, With: map[string]any{"word": "flee", "direction": "away", "pace": "walk", "cornered": "stand"}})
 	s.EqualError(err, `commanded: nothing given for "$giver"`)
-	_, err = s.game.Load(&status.LoadInput{Saved: status.Data{ID: id, With: map[string]any{"giver": "cleric-1"}, Have: map[string]int{"turns": 1}}})
+	_, err = s.game.Load(&status.LoadInput{Saved: status.Data{ID: id, With: map[string]any{"giver": "cleric-1", "direction": "away", "pace": "walk", "cornered": "stand"}, Have: map[string]int{"turns": 1}}})
 	s.EqualError(err, `commanded: nothing given for "$word"`)
 }
 
@@ -327,7 +327,7 @@ func (s *SpellsclocksSuite) TestCommandedRefusesAMissingCasterOrWord() {
 // ended, so such a save does not arise from ToData).
 func (s *SpellsclocksSuite) TestCommandedLoadsASpentClock() {
 	loaded, err := s.game.Load(&status.LoadInput{Saved: status.Data{
-		ID: "commanded", With: map[string]any{"giver": "cleric-1", "word": "flee", status.NumberTurnEnds: 1}, Have: map[string]int{"turns": 0},
+		ID: "commanded", With: map[string]any{"giver": "cleric-1", "word": "flee", "direction": "away", "pace": "walk", "cornered": "stand", status.NumberTurnEnds: 1}, Have: map[string]int{"turns": 0},
 	}})
 	s.Require().NoError(err)
 	held := status.Held{loaded.Status}

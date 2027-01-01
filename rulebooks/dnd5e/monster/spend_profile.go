@@ -150,6 +150,46 @@ func CostOfDash(in *CostOfDashInput) (*CostOfDashOutput, error) {
 	return &CostOfDashOutput{Cost: oneSlot(coreCombat.ActionStandard)}, nil
 }
 
+// CostOfDodgeInput names the monster's sheet.
+type CostOfDodgeInput struct {
+	// Sheet is the monster's stored sheet. It is required, though it is not
+	// read today.
+	Sheet *Data
+}
+
+// CostOfDodgeOutput is the price, for the gate to charge.
+type CostOfDodgeOutput struct {
+	// Cost is the price of the Dodge. It is always a fresh profile.
+	Cost *combat.SpendProfile
+}
+
+// CostOfDodge compiles what a monster's Dodge costs: one action, for every
+// sheet. Dodge is an action any creature can take (rpg-project#1949, call
+// 21b: a turned creature with nowhere to go Dodges). What it gives is the
+// rulebook's dodging status ([refs.Statuses.Dodging]), the status a
+// player's Dodge gives, which any holder holds the same way: attacks
+// against it have disadvantage and it has advantage on Dexterity saves,
+// to the start of its next turn.
+//
+// A monster could not Dodge before this because nothing priced it; the
+// encounter's driver choosing a Dodge and session's seam giving dodging
+// are theirs, not this package's.
+//
+// The sheet is not read today: no trait makes an NPC's Dodge a bonus
+// action. It is taken anyway, for the reason [CostOfAction] gives.
+//
+// Refuses a nil input or a nil Sheet with [rpgerr.CodeNil].
+func CostOfDodge(in *CostOfDodgeInput) (*CostOfDodgeOutput, error) {
+	if in == nil {
+		return nil, rpgerr.New(rpgerr.CodeNil, "no input to price a monster's Dodge for")
+	}
+	if in.Sheet == nil {
+		return nil, rpgerr.New(rpgerr.CodeNil, "no monster sheet to price a Dodge for")
+	}
+
+	return &CostOfDodgeOutput{Cost: oneSlot(coreCombat.ActionStandard)}, nil
+}
+
 // oneSlot is a profile of exactly one of the given slot and nothing else.
 func oneSlot(slot coreCombat.ActionType) *combat.SpendProfile {
 	return &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{slot: 1}}

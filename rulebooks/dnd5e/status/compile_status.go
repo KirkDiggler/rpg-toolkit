@@ -557,6 +557,11 @@ func changeEffect(key string, part map[string]any) (Effect, error) {
 		effect.When = []effects.When{{FacetType: types}}
 	case "cannot":
 		effect.On, effect.Do = []effects.Subject{Can}, []Do{Cannot{What: values(params["what"])}}
+	case wordCompelled:
+		word := func(w string) effects.Value { v, _ := params[w].(string); return effects.Value(v) }
+		effect.On, effect.Do = []effects.Subject{Sheet}, []Do{Compelled{
+			By: "$" + GiverHole, Direction: word(wordMoves), Pace: word(wordPace), Cornered: word(wordCornered),
+		}}
 	case "seen_as":
 		does, _ := params["does"].(string)
 		drawn, _ := params["drawn"].(string)

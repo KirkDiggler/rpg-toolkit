@@ -435,14 +435,75 @@ type Cannot struct {
 }
 
 // Compelled is an answer on [Sheet], read by whoever drives the holder's
-// turn: the holder is compelled to obey Word (commanded's "approach",
-// "flee" and the rest; the word is resolution's to carry out), as By (the
-// caster's id, written "$giver") commanded. [CompelledBy] picks the one
-// that drives the turn. Its kind is "compelled".
+// turn: what the holder's turn is compelled to be, as By commanded.
+// [CompelledBy] picks the one that drives the turn. Its kind is
+// "compelled".
+//
+// THE COMPULSION'S SHAPE IS DATA (rpg-project#1949, call 21b): whom
+// (By), which way (Direction), how fast (Pace) and what it does when it
+// can get no farther (Cornered). One general driver reads it, so a
+// world's author writes a compulsion ("cowed": away, walking, standing
+// when cornered) without a word anyone must teach a driver:
+//
+//   - By is whom it is measured from: the giver ("$giver", filled by the
+//     courier) or a named creature (an id, or a hole the giving fills).
+//   - Direction is [CompelToward] or [CompelAway]: toward By, or as far
+//     from By as the holder can get. Empty is no walk.
+//   - Pace is [PaceWalk] (its speed) or [PaceDash] (its action spent to
+//     Dash). It says nothing without a Direction.
+//   - Cornered is [CorneredDodge] (its action spent to Dodge) or
+//     [CorneredStand] (it stands, its turn done), when it can get no
+//     farther. It says nothing without a Direction.
+//
+// THE RULE: a Direction drives the turn; without one, the Word is an act.
+//
+// Word is an ACT that is more than a walk (commanded's "grovel": it falls
+// prone), which resolution carries out. Until resolution and session read
+// the data, every shipped walk keeps its old Word beside it as a bridge
+// ("approach", "flee", "turned"; see compelWalkWords), so nothing they do
+// changes. [Game.Check] refuses a compulsion that compels nothing (no
+// Word, no Direction), a way with no By, a Pace or Cornered with no
+// Direction, a Direction without both its Pace and its Cornered (no
+// silent default, as an author's compelled change), an act word beside a
+// Direction, a bridge word whose Direction is not its own, and a word
+// outside its set. Once resolution reads the data the bridge words go and
+// Check refuses any Word beside a Direction (the follow-on, rulebook step).
 type Compelled struct {
-	Word string `json:"word,omitempty"`
-	By   string `json:"by,omitempty"`
+	Word      string        `json:"word,omitempty"`
+	By        string        `json:"by,omitempty"`
+	Direction effects.Value `json:"direction,omitempty"`
+	Pace      effects.Value `json:"pace,omitempty"`
+	Cornered  effects.Value `json:"cornered,omitempty"`
 }
+
+// compelWalkWords are the bridge words: a shipped compulsion's old Word for
+// a walk, kept beside its data until resolution reads the data, each with
+// the one Direction its data may take. Any other Word beside a Direction
+// is an act and refused. The follow-on empties this list.
+var compelWalkWords = map[string]effects.Value{
+	"approach": CompelToward,
+	"flee":     CompelAway,
+	"turned":   CompelAway,
+}
+
+// The words of a [Compelled]'s data.
+const (
+	// CompelToward is a Direction: toward the one it is measured from.
+	CompelToward effects.Value = "toward"
+	// CompelAway is a Direction: as far from the one it is measured from
+	// as the holder can get.
+	CompelAway effects.Value = "away"
+	// PaceWalk is a Pace: the holder's own speed.
+	PaceWalk effects.Value = "walk"
+	// PaceDash is a Pace: the holder's action spent to Dash.
+	PaceDash effects.Value = "dash"
+	// CorneredDodge is a Cornered: with nowhere farther to go, the holder
+	// spends its action to Dodge.
+	CorneredDodge effects.Value = "dodge"
+	// CorneredStand is a Cornered: with nowhere farther to go, the holder
+	// stands, its turn done.
+	CorneredStand effects.Value = "stand"
+)
 
 // Base is an answer on [ArmorClass]: a whole armor class formula, not a
 // bonus: Amount plus each number named in AmountFrom ("dex_mod",

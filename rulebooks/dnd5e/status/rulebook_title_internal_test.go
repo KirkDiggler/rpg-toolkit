@@ -28,8 +28,16 @@ func rulebookFill(key string) any {
 		return "main_hand"
 	case "from":
 		return "member:giver-1"
-	case "giver", "target", "item", "link", "word", "place":
+	case "giver", "target", "item", "link", "place":
 		return "x-" + key
+	case "word":
+		return "flee" // a bridge word whose way is away, as direction is
+	case "direction":
+		return string(CompelAway)
+	case "pace":
+		return string(PaceDash)
+	case "cornered":
+		return string(CorneredDodge)
 	default:
 		return 2
 	}
