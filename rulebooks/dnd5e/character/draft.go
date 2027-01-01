@@ -489,7 +489,7 @@ func (d *Draft) SetClass(input *SetClassInput) error {
 	// Record expertise choices (for Rogue L1/L6, Bard L3/L10). Validity
 	// (every chosen skill actually being proficient) is checked once,
 	// against the final combined race+class+background proficiency set,
-	// at ToCharacter time (validateExpertiseSelections) — not here. A
+	// at ToCharacter time ([expertiseRefusal]) — not here. A
 	// point-in-time check at selection would depend on the order class,
 	// race, and background were set in, and would never see a source set
 	// afterward or changed later.
@@ -702,10 +702,15 @@ func (d *Draft) ToCharacter(ctx context.Context, characterID string, bus events.
 	if err := d.checkNothingChosenTwice(); err != nil {
 		return nil, err
 	}
+	// Expertise is judged over every other skill the draft gives, as a
+	// level's is over the rest of the level ([expertiseRefusal]), then
+	// applied.
 	skillProfs := d.compileSkills(raceData, bgGrant)
-	if err := validateExpertiseSelections(d.choices, skillProfs); err != nil {
-		return nil, err
+	expertise := gainOf(nil, d.choices).expertise
+	if words := expertiseRefusal(expertise, skillProfs); words != "" {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, words)
 	}
+	expertOnto(skillProfs, expertise)
 	savingThrows := d.compileSavingThrows(classData)
 	armorProfs, weaponProfs, toolProfs := d.compileProficiencies(bgGrant)
 
@@ -1080,7 +1085,9 @@ func (d *Draft) recordChoice(choice choices.ChoiceData) {
 }
 
 // TODO: check if class can grant skills or all they all chosen
-// compileSkills builds the skill proficiency map
+// compileSkills builds the skill proficiency map from every source but the
+// expertise chosen: the map the expertise is judged over and then applied
+// to ([expertiseRefusal], [expertOnto]).
 func (d *Draft) compileSkills(raceData *races.Data, bgGrant *backgrounds.Grant) map[skills.Skill]shared.ProficiencyLevel {
 	skillMap := make(map[skills.Skill]shared.ProficiencyLevel)
 
@@ -1120,38 +1127,7 @@ func (d *Draft) compileSkills(raceData *races.Data, bgGrant *backgrounds.Grant) 
 		}
 	}
 
-	// Apply expertise: a proficient skill chosen becomes expert, by the rule
-	// a level's expertise is applied with ([expertOnto]).
-	expertOnto(skillMap, gainOf(nil, d.choices).expertise)
-
 	return skillMap
-}
-
-// validateExpertiseSelections confirms every recorded expertise choice
-// names a skill the final compiled proficiency set actually contains.
-// Checked here, against the fully-compiled skill map (race + class +
-// background), rather than at selection time against whatever state
-// existed when the expertise choice was submitted — order of selection no
-// longer matters, and a background/race set or changed afterward is
-// still checked correctly. It cannot be refused earlier, at SetClass or
-// ValidateChoices: a background chosen after the class may grant the very
-// skill, so only the finished sheet knows. The refusal names the skill as
-// a player reads it (rpg-project#2046).
-func validateExpertiseSelections(
-	recorded []choices.ChoiceData,
-	skillProfs map[skills.Skill]shared.ProficiencyLevel,
-) error {
-	for _, choice := range recorded {
-		if choice.Category != shared.ChoiceExpertise {
-			continue
-		}
-		for _, skill := range choice.ExpertiseSelection {
-			if _, proficient := skillProfs[skill]; !proficient {
-				return rpgerr.New(rpgerr.CodeInvalidArgument, choices.ExpertiseNotProficient(skill))
-			}
-		}
-	}
-	return nil
 }
 
 // compileSavingThrows builds the saving throw proficiency map
