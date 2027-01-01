@@ -64,7 +64,12 @@ const (
 	Hurt effects.Subject = "hurt"
 	// Save is the holder making a saving throw.
 	Save effects.Subject = "save"
-	// Check is the holder making an ability check.
+	// Check is the holder making an ability check, with the facts
+	// [CheckFacts] builds: FacetAbility, the ability the check rolls, and
+	// FacetProficient, whether the check already adds the holder's
+	// proficiency bonus. The roll asks it (resolution's check door) and the
+	// sheet asks it ([ReadCheck]) the same way, so a bonus on it is shown on
+	// the sheet's skills and added at the roll from the one effect.
 	Check effects.Subject = "check"
 	// Hit is the holder being hit by an attack, before damage is dealt.
 	Hit effects.Subject = "hit"
@@ -440,6 +445,13 @@ const (
 	// moved (shoved, pulled, relocated) rather than walked, and No when it
 	// walked.
 	FacetForced effects.Facet = "forced"
+	// FacetProficient is Yes on [Check] when the check adds the holder's
+	// proficiency bonus (a skill she is proficient or expert in), and No
+	// when it does not (a skill she is untrained in, or an ability check
+	// with no skill). An asker that cannot say leaves it out, so a status
+	// that reads it (Jack of All Trades) Depends and adds nothing it might
+	// get wrong ([CheckFacts]).
+	FacetProficient effects.Facet = "proficient"
 )
 
 // Ability is one of the six scores, or [NoAbility]. It is a fact's value.
@@ -583,7 +595,7 @@ var (
 		FacetCritical, FacetOpportunity, FacetOffHand, FacetSpends, FacetUnarmed, FacetWeaponKind, FacetMonkWeapon,
 		FacetItem, FacetSlot, FacetShield, FacetWithin5ft, FacetWithin30ft, FacetHalved, FacetTarget, FacetAttacker, FacetBy,
 		FacetHolderSeen, FacetTargetAlly, FacetBesideHolder, FacetHarms, FacetToZero,
-		FacetYourTurn, FacetWhat, FacetCount, FacetRollKind, FacetRadiant, FacetForced)
+		FacetYourTurn, FacetWhat, FacetCount, FacetRollKind, FacetRadiant, FacetForced, FacetProficient)
 )
 
 // wordSet is the words given, as a set.
@@ -682,6 +694,10 @@ const (
 	// 60 off a stat block or a race): its SeesThrough reads it through
 	// FeetFrom. Only the giving supplies it.
 	NumberFeet = "feet"
+	// NumberHalfProficiency is "half_proficiency": half the holder's
+	// proficiency bonus, rounded down, one of a character's own numbers
+	// beside "proficiency" (Jack of All Trades reads it through AmountFrom).
+	NumberHalfProficiency = "half_proficiency"
 )
 
 // givenOnly are the numbers only a giving supplies: the courier puts none

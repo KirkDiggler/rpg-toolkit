@@ -225,8 +225,14 @@ together. Subclasses with no rows are not offered; a level whose
 subclasses all lack them (druid 2, wizard 2) is taken without one and the
 sheet says the choice is not available yet. Bard 3 asks Expertise (applied
 by the rule creation uses) and offers the College of Lore, whose Bonus
-Proficiencies and Cutting Words are marks, as are bard 2's Jack of All
-Trades and Song of Rest; the level is still refused for its 2nd-level spell
+Proficiencies and Cutting Words are marks, as is bard 2's Song of Rest.
+Bard 2's Jack of All Trades plays: half the proficiency bonus (the
+`half_proficiency` number) on every ability check without proficiency and
+on initiative, one effect on the check question (facts `ability` and
+`proficient`, `status.CheckFacts`) that the sheet's skills and passive
+Perception show by name and the roll adds (resolution's check door fills
+`proficient` next; until it does, a bard's check there is refused in words
+rather than given a wrong bonus); the level is still refused for its 2nd-level spell
 (this build has none, rpg-project#1951). An offered subclass
 says what it gives and which parts do not play, before the pick
 (`SubclassRequirement.Gives`, derived from the same rows the level gives;

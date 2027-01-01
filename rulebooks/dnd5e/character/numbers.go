@@ -5,6 +5,7 @@ package character
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Numbers is the character's own numbers, by the names a held status reads
@@ -16,7 +17,8 @@ import (
 //   - "level": the character's total level;
 //   - "<ability>_mod" for each of the six abilities ("str_mod" … "cha_mod"):
 //     the modifier of the sheet's score;
-//   - "proficiency": the proficiency bonus.
+//   - "proficiency": the proficiency bonus;
+//   - "half_proficiency": half of it, rounded down ([status.NumberHalfProficiency]).
 //
 // Nothing a held status gives is in it: those are the status's own given
 // numbers. Each call returns a new map.
@@ -29,7 +31,7 @@ func (c *Character) Numbers() map[string]int {
 // committed ([Character.Advance]).
 func (c *Character) numbersAt(levels []LevelEntry) map[string]int {
 	held, _ := classLevelsOf(levels).Get()
-	out := make(map[string]int, len(held)+2+6)
+	out := make(map[string]int, len(held)+3+6)
 	for _, level := range held {
 		out[string(level.Class)+"_level"] = level.Levels
 	}
@@ -38,5 +40,6 @@ func (c *Character) numbersAt(levels []LevelEntry) map[string]int {
 		out[string(ability)+"_mod"] = c.abilityScores.Modifier(ability)
 	}
 	out["proficiency"] = proficiencyBonusForLevel(len(levels))
+	out[status.NumberHalfProficiency] = out["proficiency"] / 2
 	return out
 }

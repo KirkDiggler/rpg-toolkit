@@ -20,6 +20,6 @@ func TestMonsterNumbersSuite(t *testing.T) { suite.Run(t, new(MonsterNumbersSuit
 func (s *MonsterNumbersSuite) TestASkeletonsNumbersAreItsStatBlocks() {
 	s.Equal(map[string]int{
 		"str_mod": 0, "dex_mod": 2, "con_mod": 2, "int_mod": -2, "wis_mod": -1, "cha_mod": -3,
-		"proficiency": 2,
+		"proficiency": 2, "half_proficiency": 1,
 	}, monsters.NewSkeleton("s-1").Numbers(), "no level of any kind: a stat block has none")
 }
