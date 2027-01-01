@@ -5,42 +5,24 @@ package resolution
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
-	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // THE COMPULSION IS DATA (rpg-project#1949, call 21b). A Direction drives
-// the turn; without one, the Word is an act. So the walk is read from the
-// compulsion's Direction, Pace and Cornered, and the word switch holds only
-// acts: Grovel (it falls prone), the one act any status compels today.
-//
-// DECLARED HERE RATHER THAN IMPORTED FROM CONTENT, and the direction is the
-// point: what an act MEANS is a rule, and rules are this package's (ADR-0045
-// puts the declaration in content and the execution here). Unexported
-// because Obey is the only door onto them.
-const wordGrovel = "grovel"
-
-// bridgeWords are the shipped walks' old words, which the rulebook still
-// writes beside their data until its own last step drops them
-// (rpg-project#1949 comment 8290048814, follow-on 4). Obey reads the DATA;
-// a bridge word is only checked against it, because a compulsion whose two
-// halves disagree would otherwise be obeyed by whichever half was read. Any
-// other word beside a Direction is an act beside a walk, and refused. When
-// the rulebook drops the words this list goes, and a Word beside a Direction
-// is refused outright.
-var bridgeWords = map[string]effects.Value{
-	"approach": status.CompelToward,
-	"flee":     status.CompelAway,
-	"turned":   status.CompelAway,
-}
+// the turn; without one, the Word is an act. The rule is the rulebook's,
+// and there is ONE: [status.Compelled.Check], which the giving, the load
+// and Obey all call. So the walk is read from the compulsion's Direction,
+// Pace and Cornered, and the switch below holds an arm for each act in the
+// rulebook's closed set ([status.CompelActs]); what an act MEANS is this
+// package's to carry out (ADR-0045), and a test holds that every act named
+// there has an arm here.
 
 // ObeyInput is one compelled creature's turn: who is compelled, the
 // compulsion it holds, what holds it there, and the interaction the turn
@@ -132,10 +114,12 @@ type ObeyOutput struct {
 // (rpg-project#1949, call 21b). What a walk means, "toward or away from By,
 // walking or running, on this turn's movement, provoking", is read from the
 // compulsion's data, so an author's compulsion with no word is obeyed like a
-// shipped one. An act is a RULE this package holds in a closed switch
-// (ADR-0045): an act with no arm is [ErrBadAction] naming the word; Halt is
-// deliberately absent (design §7.4). A compulsion whose word and data
-// disagree is refused ([checkCompulsion]).
+// shipped one. An act is carried out here, one arm per act in the
+// rulebook's set ([status.CompelActs]). Whether a compulsion can be carried
+// out at all is the rulebook's one rule, [status.Compelled.Check]: a word
+// and data that disagree, an act beside a way, a word that is no act, a way
+// without its pace or cornered are each [ErrBadAction] in its words. A hole
+// left unfilled is refused too ([refuseHoles]).
 func Obey(ctx context.Context, in *ObeyInput) (*ObeyOutput, error) {
 	machine, err := newObey(in)
 	if err != nil {
@@ -206,8 +190,11 @@ func newObey(in *ObeyInput) (Machine, error) {
 	if in.Member == "" {
 		return nil, fmt.Errorf("%w: nobody was compelled", ErrBadAction)
 	}
-	if err := checkCompulsion(in.Compulsion); err != nil {
-		return nil, fmt.Errorf("%w: %q %w", ErrBadAction, in.Member, err)
+	if err := refuseHoles(in.Compulsion); err != nil {
+		return nil, fmt.Errorf("%w: %q's compulsion %w", ErrBadAction, in.Member, err)
+	}
+	if err := in.Compulsion.Check(); err != nil {
+		return nil, fmt.Errorf("%w: %q's compulsion: %w", ErrBadAction, in.Member, err)
 	}
 	if in.Source.ID == "" {
 		return nil, fmt.Errorf("%w: %q's compelled turn names no cause: the held status that compels it is its source", ErrBadAction, in.Member)
@@ -216,59 +203,20 @@ func newObey(in *ObeyInput) (Machine, error) {
 	return &obeyMachine{in: in}, nil
 }
 
-// checkCompulsion refuses, in words, a compulsion this package cannot carry
-// out. The rulebook's Game.Check refuses the same shapes at the giving; this
-// package does not trust that, because what it is handed may come from
-// anywhere, and a contradiction obeyed by whichever half was read is worse
-// than a refusal. The sentences are the rulebook's, so a person reads one
-// story wherever it is refused.
-func checkCompulsion(c status.Compelled) error {
-	if c.By == "" {
-		return errors.New("was compelled by nobody")
-	}
-	if c.Word == "" && c.Direction == "" {
-		return errors.New("compels nothing: it names no word and no direction")
-	}
-	sets := []struct {
-		field string
-		value effects.Value
-		set   []effects.Value
-		say   string
-	}{
-		{"direction", c.Direction, []effects.Value{status.CompelToward, status.CompelAway}, "toward or away"},
-		{"pace", c.Pace, []effects.Value{status.PaceWalk, status.PaceDash}, "walk or dash"},
-		{"cornered", c.Cornered, []effects.Value{status.CorneredDodge, status.CorneredStand}, "dodge or stand"},
-	}
-	for _, one := range sets {
-		if one.value != "" && !slices.Contains(one.set, one.value) {
-			return fmt.Errorf("is compelled, and its %s cannot be %q: %s", one.field, one.value, one.say)
+// refuseHoles refuses a compulsion with a hole left in any of its five
+// fields. [status.Compelled.Check] passes a hole as open, because it also
+// checks a status as written, before a giving fills it; Obey is handed what
+// a holder's sheet holds, where every hole a giving had was filled. A hole
+// still there would be read as a value (a "$direction" walked toward), so
+// it is refused, naming the field and the hole.
+func refuseHoles(c status.Compelled) error {
+	for _, f := range []struct{ field, value string }{
+		{"word", c.Word}, {"by", c.By}, {"direction", string(c.Direction)},
+		{"pace", string(c.Pace)}, {"cornered", string(c.Cornered)},
+	} {
+		if strings.HasPrefix(f.value, "$") {
+			return fmt.Errorf("is not filled: its %s is still the hole %q: a giving fills a hole, and this one was never filled", f.field, f.value)
 		}
-	}
-	if c.Direction == "" {
-		if c.Pace != "" || c.Cornered != "" {
-			return fmt.Errorf("is compelled, says a pace (%q) or what it does cornered (%q) and no direction to go in", c.Pace, c.Cornered)
-		}
-		if c.Word == wordGrovel {
-			return nil
-		}
-		if _, walks := bridgeWords[c.Word]; walks {
-			return fmt.Errorf("is compelled, and %q is not an act anything knows how to obey: a walk is read from its direction, and it has none", c.Word)
-		}
-		return fmt.Errorf("is compelled, and %q is not an act anything knows how to obey", c.Word)
-	}
-	if c.Pace == "" || c.Cornered == "" {
-		return fmt.Errorf("is compelled, goes %s and does not say both its pace (%q) and what it does cornered (%q): a direction needs both",
-			c.Direction, c.Pace, c.Cornered)
-	}
-	if c.Word == "" {
-		return nil
-	}
-	goes, walks := bridgeWords[c.Word]
-	if !walks {
-		return fmt.Errorf("is compelled, and the word %q is an act and it also goes %s: a direction drives the turn, so an act takes none", c.Word, c.Direction)
-	}
-	if goes != c.Direction {
-		return fmt.Errorf("is compelled, and the word %q goes %s and its direction says %s: the word and the data must agree", c.Word, goes, c.Direction)
 	}
 	return nil
 }
@@ -283,11 +231,12 @@ func (m *obeyMachine) Start(_ context.Context, cast *Participants) (Step, error)
 		return Done{Outcome: ObeyOutcome{Effects: []ImposedEffect{m.walk(c)}}}, nil
 	}
 	switch c.Word {
-	case wordGrovel:
+	case status.CompelGrovel:
 		return m.grovel(cast)
 	default:
-		// newObey closed the acts before the interaction opened, so this
-		// is a defect in this file rather than a bad order. It refuses instead
+		// newObey's Check admitted only the rulebook's acts, so this is an
+		// act with no arm here (TestEveryActTheRulebookNamesHasAnArm holds
+		// the set against the switch) rather than a bad order. It refuses instead
 		// of finishing empty, because a compelled turn that imposed nothing
 		// looks exactly like a turn nobody was compelled on.
 		return nil, fmt.Errorf("%w: %q reached the machine with no arm", ErrBadAction, c.Word)

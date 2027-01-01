@@ -179,7 +179,7 @@ func (s *GiveStatusStatusesTestSuite) TestACompelledWordsStatusComesFromTheCompu
 			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
 		},
-	}, Member: heroID, Compulsion: status.Compelled{Word: wordGrovel, By: courierClericID}, Source: commanded})
+	}, Member: heroID, Compulsion: status.Compelled{Word: status.CompelGrovel, By: courierClericID}, Source: commanded})
 	s.Require().NoError(err)
 	s.Equal(commanded.String(), originOf(s, statusesOf(out.Resolved, heroID), "prone").String())
 }

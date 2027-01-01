@@ -12,14 +12,14 @@ What "targeted" already meant, found by name:
 - **`target_holds`:** a fact on an attack about its named target. It is unchanged.
 - **A cast's recipients:**
   - named by the caller (`ActionInput.TargetIDs`), or derived from the footprint (`ActionInput.AreaMembers`, `combatActions.CastTargetArea`);
-  - the machine already recorded which (`castMachine.derivedTargets`), and `castMachine.names` reads it;
+  - the machine already recorded which (`castMachine.derivedTargets`), and `castMachine.names` reads it. (Since [2027-01-01-obey-calls-the-one-rule](2027-01-01-obey-calls-the-one-rule.md), the answer is per recipient, `castTargetMachine.caught`, and `names` is gone.)
   - `CastProfile.Validate` binds an area to the area rule, so no profile both names a target and has an area. No shipped spell does.
 - **The encounter's hostile intent per recipient (`encounter/cast.go`, `hostileIntent`):** it is about harm, not targeting. A caught enemy is still attacked, and the faction still turns. It is unchanged.
 - **Sanctuary's own words:** "an attack or a harmful spell" that targets the warded creature. It wards a named target only.
 
 ## Shipped
 
-- **An area recipient hears no `targeted`** (`castMachine.statusTarget`, `names`). It goes straight to the spell's reach: its own save, then damage, healing or statuses. The Warded outcome therefore cannot fall on a caught creature. Warded and Unperceived, the pair rpg-toolkit#3320 refuses, can no longer meet on an area recipient. They can still meet on a NAMED target of an affects cast under Sanctuary, because a named target is targeted and affects casts sample Unperceived. No such profile exists: the rulebook ships no affects profile, and the Turn Undead shape is an area. It stays the encounter's refusal.
+- **An area recipient hears no `targeted`** (`castMachine.statusTarget`, `names`). It goes straight to the spell's reach: its own save, then damage, healing or statuses. The Warded outcome therefore cannot fall on a caught creature. Warded and Unperceived, the pair rpg-toolkit#3320 refuses, can no longer meet on an area recipient. They can still meet on a NAMED target of an affects cast under Sanctuary, because a named target is targeted and affects casts sample Unperceived. No SHIPPED profile does this: the rulebook ships no affects profile, and the Turn Undead shape is an area. `CastProfile.Validate` does admit a named affects profile, and on one the pair is reachable (review 6586344039 m3 probed it). It stays the encounter's refusal.
 - **A named target hears `targeted` exactly as before.**
 
 ## Statuses on `targeted` (the finding per status)

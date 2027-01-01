@@ -6,6 +6,9 @@ package resolution
 import (
 	"slices"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -62,21 +65,57 @@ func (s *CastTwinTestSuite) TestAWardedCreatureCaughtInAnAreaSavesAndBurnsAndANa
 	s.Require().NotNil(s.castOf(named).Targets[0].Warded, "a creature a cast names is targeted, and warded as before")
 }
 
-// Door: the cast machine's one idea of targeted ([castMachine.names]). A
-// cast names its targets when its caller named them (Bane's TargetIDs); an
-// area cast's recipients are derived from its footprint
-// ([combatActions.CastTargetArea], AreaMembers), so it names none of them.
-// No shipped profile both names a target and has an area:
-// [combatActions.CastProfile.Validate] binds Area to the area rule, so a
-// cast is one or the other whole. Catches: targeted read from anything but
-// how the recipients arrived.
-func (s *CastTwinTestSuite) TestACastNamesItsTargetsOnlyWhenTheCallerNamedThem() {
+// Door: the cast machine's one idea of targeted, held per RECIPIENT
+// ([castTargetMachine.caught]). A recipient a caller named is targeted; one
+// derived from an area's footprint ([combatActions.CastTargetArea],
+// AreaMembers) is caught. Built casts carry it on each recipient: Bane's
+// named, Burning Hands' caught. Catches: targeted read from anything but
+// how each recipient arrived.
+func (s *CastTwinTestSuite) TestEachRecipientCarriesWhetherItWasNamedOrCaught() {
 	named, ok := s.cast(spells.Bane, []string{wolfID}, "", facedRoller{}).(*castMachine)
 	s.Require().True(ok)
-	s.True(named.names(), "Bane's targets are named by its caller")
+	s.False(named.targets[0].caught, "Bane's target is named by its caller")
 	caught, ok := s.areaCast(spells.BurningHands, []string{wolfID}, facedRoller{}).(*castMachine)
 	s.Require().True(ok)
-	s.False(caught.names(), "Burning Hands' recipients are caught in its area")
+	s.True(caught.targets[0].caught, "Burning Hands' recipient is caught in its area")
+}
+
+// Door: a cast on the statuses path, with a named target and a caught one
+// in the same cast: the Ice Knife shape (one named target, a burst around
+// it), which no shipped profile can express yet
+// ([combatActions.CastProfile.Validate] makes a cast wholly named or wholly
+// area), so the machine's recipients are marked by hand. Both wolves are
+// under Sanctuary and Bane harms both. The named one is targeted and
+// warded (the bard's ward save, a 2 against 15); the caught one is not
+// warded and makes its own save. A frozen cast keeps each recipient's mark
+// across a pause. Catches: named-or-caught answered per cast, which would
+// ward both or neither.
+func (s *CastTwinTestSuite) TestANamedTargetIsWardedAndACaughtOneBesideItIsNot() {
+	const caughtWolf = "wolf-2"
+	roller := facedRoller{d20: 2, other: 1}
+	machine, ok := s.cast(spells.Bane, []string{wolfID, caughtWolf}, "", roller).(*castMachine)
+	s.Require().True(ok)
+	machine.targets[1].caught = true
+
+	frozen := machine.statusFrozen(castPhaseTargeted, "", 0)
+	s.Equal([]bool{false, true}, frozen.Caught, "a frozen cast keeps each recipient's mark")
+	s.Equal(machine.targets, castTargetsOf(frozen), "and a resumed one reads it back")
+
+	named, other := s.fixtures.wolfData(), s.fixtures.wolfData()
+	named.Statuses = []status.Data{ward()}
+	other.ID, other.Statuses = caughtWolf, []status.Data{ward()}
+	world := s.fixtures.worldWith(encounter.MemberInput{ID: caughtWolf, Kind: encounter.KindMonster, Position: spatial.Position{X: 2, Y: 2}})
+	out, err := s.resolveIn(world, machine, roller, baneCost(),
+		Participant{Monster: named}, Participant{Monster: other}, Participant{Character: baneCaster(1)})
+	s.Require().NoError(err)
+
+	targets := s.castOf(out).Targets
+	s.Require().Len(targets, 2)
+	s.Equal(wolfID, targets[0].TargetID)
+	s.NotNil(targets[0].Warded, "the named wolf is targeted, and warded")
+	s.Equal(caughtWolf, targets[1].TargetID)
+	s.Nil(targets[1].Warded, "the caught wolf is not targeted")
+	s.NotNil(targets[1].Save, "it makes its own save")
 }
 
 // Door: a cast on the statuses path, the Turn Undead shape (an affects
@@ -102,4 +141,39 @@ func (s *CastActionTestSuite) TestAHiddenWardedUndeadCaughtByTheTurningIsTurnedN
 	s.True(target.Unperceived, "she does not perceive it")
 	s.Require().NotNil(target.Save, "it made its own save")
 	s.True(turnedOn(out), "and is turned")
+}
+
+// Door: Resume, of a cast frozen at a target's offer. A frame that does not
+// mark each recipient named or caught (Caught dropped, or short) is refused,
+// never read as every recipient named: a caught recipient resumed as named
+// would hear targeted and be warded. Catches: a frame's missing marks
+// defaulted.
+func (s *CastStatusTestSuite) TestAFrozenCastWithoutEachRecipientsMarkIsRefused() {
+	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.Bane, SpellSaveDC: castStatusDC})
+	roller := facedRoller{d20: 1, other: 1}
+	party := s.party(nil)
+	party[0] = s.scenes.member(heroID, status.Data{ID: "resistance"})
+	machine, err := NewAction(&ActionInput{ApplicationID: twinBaneLink, Definition: *d, AttackerID: courierClericID,
+		TargetIDs: []string{allyID, heroID}, Roller: roller})
+	s.Require().NoError(err)
+	paused, err := s.scenes.resolveWith(machine, roller, party...)
+	s.Require().NoError(err)
+	s.Require().NotNil(paused.Posed)
+	header, err := readFrozen(paused.Posed.Frozen)
+	s.Require().NoError(err)
+	var state frozenCastStatus
+	s.Require().NoError(decodeState(header, &state))
+	s.Equal([]bool{false, false}, state.Caught, "Bane's two targets are frozen as named")
+
+	for name, caught := range map[string][]bool{"dropped": nil, "short": {false}} {
+		s.Run(name, func() {
+			state.Caught = caught
+			changed := *paused.Posed
+			changed.Frozen, err = writeFrozen(header.Machine, header.Kind, state)
+			s.Require().NoError(err)
+			_, err = Resume(&ResumeInput{Pause: changed, Answer: Decline(), Roller: roller})
+			s.Require().ErrorIs(err, ErrBadFrozen)
+			s.Contains(err.Error(), "recipients named or caught")
+		})
+	}
 }
