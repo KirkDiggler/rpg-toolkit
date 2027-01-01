@@ -136,7 +136,7 @@ func SubclassGives(sub classes.Subclass, classLevel int) []Given {
 }
 
 // asksGives is each question asks puts, said by its label: its cantrips,
-// skills, languages and tools.
+// skills and languages, every kind a subclass row carries.
 func asksGives(asks *Requirements) []Given {
 	if asks == nil {
 		return nil
@@ -149,9 +149,6 @@ func asksGives(asks *Requirements) []Given {
 		out = append(out, givenChoice(string(req.ID), req.Label))
 	}
 	for _, req := range asks.Languages {
-		out = append(out, givenChoice(string(req.ID), req.Label))
-	}
-	if req := asks.Tools; req != nil {
 		out = append(out, givenChoice(string(req.ID), req.Label))
 	}
 	return out

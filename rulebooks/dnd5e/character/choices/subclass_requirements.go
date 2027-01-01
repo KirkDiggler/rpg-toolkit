@@ -5,8 +5,10 @@ package choices
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -113,8 +115,10 @@ func martialDomainRows(domainName string) []SubclassLevelRequirements {
 	}}
 }
 
-// subclassRowAt is sub's row at classLevel, or nil.
+// subclassRowAt is sub's row at classLevel, or nil. Every row is checked
+// once, the first time any is read ([subclassRowsChecked]).
 func subclassRowAt(sub classes.Subclass, classLevel int) *SubclassLevelRequirements {
+	subclassRowsChecked()
 	for _, row := range subclassRows(sub) {
 		if row.Level == classLevel {
 			return &row
@@ -157,16 +161,73 @@ func ApplySubclassRequirements(reqs *Requirements, sub classes.Subclass, classLe
 	}
 }
 
-// addSubclassQuestions appends asked's questions to reqs: its cantrips,
-// skills, languages, and tools when reqs asks none.
+// addSubclassQuestions appends asked's questions to reqs: every field a
+// subclass row can carry ([subclassCarried]). A row using any other field
+// is refused before it is read ([checkSubclassRow]), so nothing a row
+// writes is dropped here.
 func addSubclassQuestions(reqs, asked *Requirements) {
 	reqs.AdditionalCantrips = append(reqs.AdditionalCantrips, asked.AdditionalCantrips...)
 	reqs.AdditionalSkills = append(reqs.AdditionalSkills, asked.AdditionalSkills...)
 	reqs.Languages = append(reqs.Languages, asked.Languages...)
-	if reqs.Tools == nil {
-		reqs.Tools = asked.Tools
-	}
 }
+
+// subclassCarried are the [Requirements] fields a subclass's row asks in:
+// each is a list its class's own questions are added to, asked and judged
+// at creation (compileSubclassChoices) and at a level-up (Advance) through
+// the compilers that already take it.
+var subclassCarried = map[string]bool{"AdditionalCantrips": true, "AdditionalSkills": true, "Languages": true}
+
+// subclassRefused is every other [Requirements] field, with why a subclass
+// row cannot use it. A row that does is refused in these words
+// ([checkSubclassRow]); carrying one means a compiler that takes it, and
+// moving it to [subclassCarried].
+var subclassRefused = map[string]string{
+	"Skills":        "it is the class's own skill question; a subclass's skills are AdditionalSkills",
+	"Equipment":     "it is a new equipment question; a subclass adds options to its class's with EquipmentOptions",
+	"Tools":         "no compiler takes a subclass's tool answer yet",
+	"FightingStyle": "no compiler takes a subclass's fighting style beside its class's yet",
+	"Expertise":     "no compiler takes a subclass's expertise beside its class's yet",
+	"Subclass":      "a subclass does not choose a subclass",
+	"Cantrips":      "it is the class's own cantrip question; a subclass's cantrips are AdditionalCantrips",
+	"Spellbook":     "it is the class's own spell question; a subclass's spells are its grant rows",
+}
+
+// checkSubclassRow refuses row, sub's row, when it sets a field of
+// [Requirements] a subclass row cannot carry, naming the subclass, the
+// level, the field and why.
+func checkSubclassRow(sub classes.Subclass, row SubclassLevelRequirements) error {
+	v := reflect.ValueOf(row.Requirements)
+	for i := 0; i < v.NumField(); i++ {
+		name := v.Type().Field(i).Name
+		if v.Field(i).IsZero() || subclassCarried[name] {
+			continue
+		}
+		why, known := subclassRefused[name]
+		if !known {
+			why = "no one has said whether a subclass row may carry it"
+		}
+		return fmt.Errorf("choices: %s's row at level %d asks %s, which a subclass row cannot carry: %s",
+			sub, row.Level, name, why)
+	}
+	return nil
+}
+
+// subclassRowsChecked is every subclass's rows checked ([checkSubclassRow])
+// once. A row that fails is the rulebook not building, like a rulebook
+// status that does not read: it panics in its words the first time any row
+// is read, and TestEverySubclassRowCarriesOnlyWhatItsReadersApply fails
+// first.
+var subclassRowsChecked = sync.OnceFunc(func() {
+	for class := range classes.ClassData {
+		for _, sub := range classes.Subclasses(class) {
+			for _, row := range subclassRows(sub) {
+				if err := checkSubclassRow(sub, row); err != nil {
+					panic(err.Error())
+				}
+			}
+		}
+	}
+})
 
 // GrantedSpells is every leveled spell sub's grant rows give outright up to
 // classLevel, in row order: a cleric domain's spells, always prepared. It

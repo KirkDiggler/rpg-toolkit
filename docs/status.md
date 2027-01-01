@@ -231,7 +231,8 @@ as is bard 2's Song of Rest. A subclass's questions live on its
 requirement rows, level-tagged, read at creation and at a level-up alike
 (`choices.GetSubclassRequirementsGainedAtLevel`; an offered subclass's
 questions are `SubclassRequirement.Asks`), and its granted spells on its
-grant rows. Bard 2's Jack of All Trades plays: half the proficiency bonus (the
+grant rows; a row writing a field its readers do not apply is refused in
+words before any row is read. Bard 2's Jack of All Trades plays: half the proficiency bonus (the
 `half_proficiency` number) on every ability check without proficiency and
 on initiative, one effect on the check question (facts `ability` and
 `proficient`, `status.CheckFacts`) that the sheet's skills and passive

@@ -924,10 +924,33 @@ func offerAtMost(count int, label string, left int, noun string, held, later []s
 	if left >= count {
 		return count, label + " " + said
 	}
+	return left, shrunkLabel(label, count, left, noun) + " " + said
+}
+
+// shrunkLabel is label, a question asking count of noun, said again for
+// left: its count and its noun's number changed, everything else it says
+// kept ("Choose 3 skills (College of Lore)" asks "Choose 2 skills (College
+// of Lore)"; "Choose 2 Knowledge Domain skills (…)" asks "Choose 1
+// Knowledge Domain skill (…)"). A label not written "Choose <count> …"
+// with the noun among its words is said plainly: "Choose 1 skill".
+func shrunkLabel(label string, count, left int, noun string) string {
+	form := noun
 	if left != 1 {
-		noun += "s"
+		form += "s"
 	}
-	return left, fmt.Sprintf("Choose %d %s %s", left, noun, said)
+	plain := fmt.Sprintf("Choose %d %s", left, form)
+	rest, ok := strings.CutPrefix(label, fmt.Sprintf("Choose %d ", count))
+	if !ok {
+		return plain
+	}
+	words := strings.Split(rest, " ")
+	for i, w := range words {
+		if w == noun || w == noun+"s" {
+			words[i] = form
+			return fmt.Sprintf("Choose %d %s", left, strings.Join(words, " "))
+		}
+	}
+	return plain
 }
 
 // laterPicks is what a later step already picked of options, one clause a

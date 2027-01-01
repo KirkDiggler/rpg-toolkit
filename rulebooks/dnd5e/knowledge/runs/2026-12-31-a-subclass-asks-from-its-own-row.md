@@ -56,6 +56,33 @@ This run gives a subclass's questions one home, ruled by Kirk on the bard pictur
   - `resolution` at `main`, with a replace to `main`'s rulebook and to this branch: the same two failures both ways, the rpg-toolkit#3300 pins already named.
   - `session` at rpg-toolkit#3211's head (`8917c9de2`, pins v0.340.2), against v0.340.2 and against v0.340.2 with this run's source applied (the Lore and mark parts left out, since that tag has no bard 3): green both ways.
 
+## After review 6580641801, merged with main
+
+- **The merge.** rpg-toolkit#3305 (Jack of All Trades) met this run in prose only: the `bardStatuses` comment and the bard paragraph of `docs/status.md`. Both keep both truths: Jack plays, and Lore's Bonus Proficiencies is a question on the college's row, not a mark. `lore_bonus_proficiencies` is named nowhere in code; main's rulebook test list, which still named it, lost it in the merge.
+- **The home fails closed in one place.** A subclass row is a whole `Requirements`, but the merge carried only some of its fields, so a level-1 row writing any other field was dropped at creation without a word.
+  - The merge now carries `AdditionalCantrips`, `AdditionalSkills` and `Languages`, the fields whose compilers already take a subclass's answer at creation and at a level-up (`subclassCarried`).
+  - Every other field is refused in words (`subclassRefused`): `Skills`, `Cantrips` and `Spellbook` are the class's own questions, and a subclass has its Additional lists and grant rows. `Equipment` is the class's own; a subclass adds options with `EquipmentOptions`. `Tools`, `FightingStyle` and `Expertise` have no compiler for a subclass's answer beside its class's yet. `Subclass` is not a subclass's question.
+  - `Tools` was the one field half-carried (only when the class asked none, main's TODO #309). No row used it, so it moved to refused; `Gives` no longer says it.
+  - `checkSubclassRow` walks the struct's fields. Every rulebook row is checked once, before the first row is read, and a failing row panics in its words, like a rulebook status that does not read. `TestEverySubclassRowCarriesOnlyWhatItsReadersApply` fails first.
+  - `TestEveryRequirementsFieldIsCarriedOrRefused` walks `Requirements`: a new field fails until someone says which list it joins.
+- **The tests the review named:**
+  - Every domain's spell table at every cleric level from 1 to 20 (`DomainSpellTableSuite`).
+  - A Nature and a Knowledge cleric taken to 3, asked none of their level-1 questions again (`TestADomainsFirstQuestionsAreNotAskedAgain`).
+  - `SubclassRowsSuite` reaches cleric 3 with no stand-in, answering its 2nd-level spell.
+  - A shrunk question keeps its own words. A bard holding all but two skills is asked "Choose 2 skills (College of Lore) (… are already yours)". The count and the noun's number change, and the rest of the label stays.
+- **Evidence after the merge:**
+  - The creation dump and the level 1–3 ladder are identical between `main` (`9f8616e0d`) and the head, apart from timestamps.
+  - `-sweep.full` gives 74,778 answers, 24,926 drafts and 0 stranded.
+  - Mutants, 7 killed:
+    - `subclassRowAt` with `<=`;
+    - Trickery's level-3 pair wrong;
+    - the languages merge dropped;
+    - the shrunk label said plainly;
+    - the noun's number left plural;
+    - the refusal skipped;
+    - an Expertise added to Lore's row (the rulebook panics in its words).
+  - `resolution` gives the same two rpg-toolkit#3300 pins against `main` and the head.
+
 ## Integration: what rpg-api reads (origin/dev, pins v0.337.4)
 
 - `internal/handlers/dnd5e/v1alpha1/character/converters.go:3640`, `subclassChoicesToProto`: `GetSubclassModifications(subclass).GrantedCantrips` becomes `choices.GrantedCantrips(subclass, level)`.
@@ -63,6 +90,9 @@ This run gives a subclass's questions one home, ruled by Kirk on the bard pictur
 - `converters.go:3636`, `converters_test.go:76` and `internal/orchestrators/character/orchestrator.go:209` call `GetClassRequirementsWithSubclass`. Its signature is unchanged. A subclass's questions now come only at their row's level, which is level 1 for every caller today.
 
 ## Named, not built
+
+- **Expertise cannot name a skill Lore gives at the same level.** It is judged against the sheet before the level, and 2014 gives both at bard 3. This is a question for Kirk.
+- **rpg-toolkit#3284 also edits `choices/gives_test.go`.** Whichever PR merges second meets a conflict there.
 
 - **The Assassin's replacement kit** ([rpg-project#2077](https://github.com/KirkDiggler/rpg-project/issues/2077)).
   - The Assassin's row at rogue 3 grants the disguise kit and the poisoner's kit. A Charlatan already holds the disguise kit and is owed another tool.
