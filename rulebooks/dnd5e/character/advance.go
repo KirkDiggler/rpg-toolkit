@@ -252,8 +252,9 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 
 	// The proficiencies the level's rows grant and its answers chose, added
 	// to the sheet's by the applier creation uses ([gainOf]); an answer
-	// naming one already held has been refused above.
-	proficient := gainOf(slices.Concat(grants, subclassGrants), input.Choices).onto(c.proficiencies())
+	// naming one already held has been refused above, and the expertise was
+	// judged over this same gain ([Character.checkExpertiseHeld]).
+	proficient := c.levelGain(input, classLevel).onto(c.proficiencies())
 
 	hitPointGain, err := c.rollHitPointGain(ctx, input)
 	if err != nil {
@@ -481,7 +482,7 @@ func (c *Character) checkLevelChoices(input *AdvanceInput, classLevel int) error
 	if err := c.checkNothingAlreadyProficient(input.Choices, input.ClassID, classLevel); err != nil {
 		return err
 	}
-	if err := c.checkExpertiseHeld(input.Choices, input.ClassID, classLevel); err != nil {
+	if err := c.checkExpertiseHeld(input, classLevel); err != nil {
 		return err
 	}
 	c.offerProficiencies(required)
