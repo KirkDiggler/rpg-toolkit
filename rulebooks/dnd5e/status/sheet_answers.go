@@ -33,6 +33,17 @@ type CannotActOutput struct {
 	Sources []string
 }
 
+// CannotReactOutput says whether the creature may not take a reaction,
+// and what forbids it: a status that takes reacting away ([CanReact]) or
+// acting, which takes reacting with it.
+type CannotReactOutput struct {
+	// CannotReact is true when anything held takes reacting away.
+	CannotReact bool
+	// Sources are the names of what takes it away, in the order held.
+	// Empty when the creature may react.
+	Sources []string
+}
+
 // CannotNoticeOutput says whether the creature perceives nothing (it
 // neither sees nor hears), and what forbids it.
 type CannotNoticeOutput struct {
@@ -75,6 +86,13 @@ func CannotMoveOf(limits Limits) *CannotMoveOutput {
 func CannotActOf(limits Limits) *CannotActOutput {
 	by := cannotBy(limits, CanAct)
 	return &CannotActOutput{CannotAct: len(by) > 0, Sources: by}
+}
+
+// CannotReactOf is whether limits take reacting away, and by which
+// statuses' titles: turned's own, and every status that takes acting.
+func CannotReactOf(limits Limits) *CannotReactOutput {
+	by := cannotBy(limits, CanReact)
+	return &CannotReactOutput{CannotReact: len(by) > 0, Sources: by}
 }
 
 // CannotNoticeOf is whether limits take noticing away, and by which

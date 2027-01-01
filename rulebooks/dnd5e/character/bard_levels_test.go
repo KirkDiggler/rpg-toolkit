@@ -75,15 +75,17 @@ func heldMark(char *Character, id string) (string, bool) {
 	return "", false
 }
 
-// Bard level 2 gives Jack of All Trades and Song of Rest as marks: on the
-// sheet, each saying it does not play yet. Bardic Inspiration is unchanged:
-// the Charisma modifier's uses, back on a long rest.
+// Bard level 2 gives Jack of All Trades, which plays (JackOfAllTradesSuite),
+// and Song of Rest as a mark: on the sheet, saying it does not play yet.
+// Bardic Inspiration is unchanged: the Charisma modifier's uses, back on a
+// long rest.
 func (s *BardLevelsSuite) TestLevelTwoSaysJackOfAllTradesAndSongOfRest() {
 	char := s.bardAtTwo()
-	for _, id := range []string{"jack_of_all_trades", "song_of_rest"} {
-		detail, marked := heldMark(char, id)
-		s.True(marked, "%s is held and says it does not play yet: %q", id, detail)
-	}
+	detail, marked := heldMark(char, "song_of_rest")
+	s.True(marked, "song_of_rest is held and says it does not play yet: %q", detail)
+	detail, marked = heldMark(char, "jack_of_all_trades")
+	s.False(marked, "jack_of_all_trades plays: %q", detail)
+	s.NotEmpty(detail, "and is held")
 	s.Equal(3, char.GetResourceData()["inspiration"].Maximum, "Charisma 16: three uses")
 }
 

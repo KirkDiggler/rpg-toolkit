@@ -123,13 +123,15 @@ var factWords = map[effects.Facet]FactWords{
 	FacetYourTurn: twoVoices(yesNoWords("Depends on whether it is your turn", "It is your turn", "It is not your turn"),
 		yesNoWords("Depends on whether it is {holder}'s turn", "It is {holder}'s turn", "It is not {holder}'s turn")),
 	FacetWhat: {Unknown: "Depends on what is asked", Is: map[effects.Value]string{
-		CanMove: "It is about moving", CanAct: "It is about acting", CanNotice: "It is about noticing",
+		CanMove: "It is about moving", CanAct: "It is about acting", CanReact: "It is about reacting", CanNotice: "It is about noticing",
 		CanSee: "It is about seeing", CanSpeak: "It is about speaking", CanUnequip: "It is about putting gear away"}},
 	FacetCount: {Unknown: "Depends on which count ran out", Other: "A different count ran out"},
 	FacetRollKind: {Unknown: "Depends on which d20 is rolled", Is: map[effects.Value]string{
 		RollAttack: "It is an attack roll", RollSave: "It is a saving throw", RollCheck: "It is an ability check"}},
 	FacetRadiant: yesNoWords("Depends on whether any of the damage is radiant", "Some of the damage is radiant", "None of the damage is radiant"),
 	FacetForced:  yesNoWords("Depends on whether it was moved or walked", "It was moved, not walked", "It walked"),
+	FacetProficient: yesNoWords("Depends on whether the check adds the proficiency bonus",
+		"The check adds the proficiency bonus", "The check does not add the proficiency bonus"),
 }
 
 // causeWords is the words for each [effects.Cause]: why an effect did not

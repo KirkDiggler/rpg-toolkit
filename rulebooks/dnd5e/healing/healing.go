@@ -13,6 +13,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Context describes the healing source to contributing features. SpellLevel is
@@ -30,10 +31,16 @@ type Modifier struct {
 
 // Declaration is one homogeneous pool and its sourced fixed contributions. A
 // declaration with no Dice and at least one modifier is a fixed heal: it rolls
-// nothing and gives exactly what its modifiers say.
+// nothing and gives exactly what its modifiers say. Ceiling, when set, is how
+// high the heal may bring its recipient ([status.Ceiling], the Life cleric's
+// Preserve Life's "no higher than half"); nil heals up to the recipient's
+// maximum, as every heal does. The type is status's so that a status's heal
+// step ([status.Heal]) carries the same one: this package imports status
+// (through events), and status cannot import this one.
 type Declaration struct {
 	Dice      string
 	Modifiers []Modifier
+	Ceiling   *status.Ceiling `json:",omitempty"`
 }
 
 var notation = regexp.MustCompile(`^([1-9][0-9]*)d([1-9][0-9]*)$`)
@@ -62,6 +69,12 @@ func (d Declaration) Validate() error {
 	if _, _, err := d.pool(); err != nil {
 		return err
 	}
+	if d.Ceiling != nil {
+		if err := d.Ceiling.Validate(); err != nil {
+			return err
+		}
+	}
+
 	for _, modifier := range d.Modifiers {
 		value := modifier.Amount
 		if err := events.ValidateRollCalculation(&events.RollCalculation{
@@ -77,6 +90,10 @@ func (d Declaration) Validate() error {
 func (d Declaration) Clone() Declaration {
 	clone := d
 	clone.Modifiers = append([]Modifier(nil), d.Modifiers...)
+	if d.Ceiling != nil {
+		ceiling := *d.Ceiling
+		clone.Ceiling = &ceiling
+	}
 	for i := range clone.Modifiers {
 		if ref := clone.Modifiers[i].Source.Ref; ref != nil {
 			copied := *ref

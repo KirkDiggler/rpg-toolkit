@@ -7,22 +7,38 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 )
 
-// The bard's features at levels 2 and 3 that have no tool yet are marks:
-// given by their rows, on the sheet, each saying it does not play
-// (rpg-project#1949). What each waits on:
+// The bard's features at levels 2 and 3 (rpg-project#1949). Jack of All
+// Trades plays; the rest have no tool yet and are marks: given by their
+// rows, on the sheet, each saying it does not play. What each waits on:
 //
-//   - Jack of All Trades (bard 2): a check made without proficiency, and
-//     half the proficiency bonus as a number.
 //   - Song of Rest (bard 2): hit dice spent at a short rest.
 //   - Cutting Words (College of Lore 3): an offer on another creature's roll.
 
-// bardJackOfAllTrades is the bard's level 2 Jack of All Trades, a mark.
+// bardJackOfAllTrades is the bard's level 2 Jack of All Trades: half her
+// proficiency bonus, rounded down ([NumberHalfProficiency]), on every
+// ability check that does not already add her proficiency bonus
+// ([FacetProficient] No), and on initiative, which is a Dexterity check no
+// one is proficient in. It is one effect per question, read by the roll and
+// by the sheet's skills and passive Perception alike ([ReadCheck]), so the
+// number shown is the number added. It never stacks with proficiency: a
+// check that adds it is No, and the effect does not apply.
 var bardJackOfAllTrades = Status{
 	Name:  "jack_of_all_trades",
 	Title: "Jack of All Trades",
-	Detail: NotInPlayWords + " Will add half your proficiency bonus, rounded down, to any ability check " +
-		"you make that doesn't already include your proficiency bonus.",
+	Detail: "Add half your proficiency bonus, rounded down, to any ability check you make that doesn't " +
+		"already include your proficiency bonus, initiative included.",
 	Again: effects.Ignore,
+	Effects: []Effect{
+		{
+			Name: "untrained checks", On: []effects.Subject{Check},
+			When: []effects.When{{FacetProficient: {No}}},
+			Do:   []Do{Bonus{AmountFrom: NumberHalfProficiency}},
+		},
+		{
+			Name: "initiative", On: []effects.Subject{Initiative},
+			Do: []Do{Bonus{AmountFrom: NumberHalfProficiency}},
+		},
+	},
 }
 
 // bardSongOfRest is the bard's level 2 Song of Rest, a mark.
@@ -44,9 +60,9 @@ var bardCuttingWords = Status{
 }
 
 // bardStatuses is the bard's features as the rulebook's statuses: Jack of
-// All Trades and Song of Rest at bard 2, and the College of Lore's Cutting
-// Words at bard 3. Lore's Bonus Proficiencies is a question, asked by the
-// college's requirement row (rpg-project#1949), not a mark.
+// All Trades (playing) and Song of Rest at bard 2, and the College of
+// Lore's Cutting Words at bard 3. Lore's Bonus Proficiencies is a question,
+// asked by the college's requirement row (rpg-project#1949), not a mark.
 func bardStatuses() []Status {
 	return []Status{bardJackOfAllTrades, bardSongOfRest, bardCuttingWords}
 }

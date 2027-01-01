@@ -5,11 +5,13 @@ package character
 
 import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/checks"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // CheckImposed is what the character's own worn gear imposes on check:
@@ -42,30 +44,88 @@ func (c *Character) CheckImposed(check checks.Check) []dnd5eEvents.RollSource {
 }
 
 // SkillCheck is one skill as the sheet shows it: the modifier a check in
-// it adds, the character's training in it, and what the character's own
+// it adds, the character's training in it, what her held statuses add to
+// it, each by name ([Character.CheckBonuses]), and what the character's own
 // gear imposes on it ([Character.CheckImposed]), shown beside the modifier.
 type SkillCheck struct {
-	Skill       skills.Skill
+	Skill skills.Skill
+	// Modifier is the whole number a check in the skill adds: the ability
+	// modifier, the proficiency bonus at her training, and Bonuses.
 	Modifier    int
 	Proficiency shared.ProficiencyLevel
-	Imposed     []dnd5eEvents.RollSource
+	// Bonuses are what her held statuses add to a check in the skill, by
+	// the status and its title ("Jack of All Trades", +1), in the order
+	// held; already in Modifier.
+	Bonuses []status.Sourced
+	Imposed []dnd5eEvents.RollSource
 }
 
 // SkillChecks is every skill as the sheet shows it, in [skills.List]'s
 // order: the provider's answer for a skill row, so a client shows the
-// modifier and the disadvantage the character's gear imposes without
-// working either out itself. A held status's effect on a check (Guidance,
-// exhaustion) is the courier's, read at the roll, and is not here.
+// modifier, what adds to it and the disadvantage the character's gear
+// imposes without working any of them out itself.
+//
+// A held status's flat bonus on a check is shown here, by name, from the
+// same question the roll asks ([Character.CheckBonuses], [status.Check]):
+// Jack of All Trades on every skill she is not proficient in. What is read
+// only at the roll is what needs the roll: an offer on the d20 seen
+// (Guidance, Bardic Inspiration) and a mode (exhaustion's disadvantage,
+// rage's advantage on Strength).
 func (c *Character) SkillChecks() []SkillCheck {
 	all := skills.List()
 	out := make([]SkillCheck, 0, len(all))
 	for _, skill := range all {
+		bonuses := c.skillBonuses(skill)
 		out = append(out, SkillCheck{
 			Skill:       skill,
-			Modifier:    c.GetSkillModifier(skill),
+			Modifier:    c.GetSkillModifier(skill) + sumSourced(bonuses),
 			Proficiency: c.SkillProficiency(skill),
+			Bonuses:     bonuses,
 			Imposed:     c.CheckImposed(checks.Check{Ability: skills.Ability(skill), Skill: skill}),
 		})
 	}
 	return out
+}
+
+// CheckBonuses is what the character's held statuses add to an ability
+// check with ability, made with or without her proficiency bonus: each
+// status's flat bonus, by title, in the order held. It asks the held
+// statuses the question the roll asks them ([status.CheckFacts],
+// [status.Check]), over the game the host gave the sheet or the rulebook's,
+// so what the sheet shows is what the roll adds, from the one effect.
+//
+// A read that cannot be made (a held status the reading game does not
+// have, or one whose answer waits on a fact a check is not asked with)
+// shows nothing: no bonus rather than a wrong one. The roll refuses the
+// same status in words.
+func (c *Character) CheckBonuses(ability abilities.Ability, proficient bool) []status.Sourced {
+	facts := status.CheckFacts(status.Ability(ability), proficient)
+	var (
+		out []status.Sourced
+		err error
+	)
+	if c.statusGame == nil {
+		out, err = status.RulebookCheck(c.statuses, c.Numbers(), facts)
+	} else {
+		out, err = c.statusGame.ReadCheck(c.statuses, c.Numbers(), facts)
+	}
+	if err != nil {
+		return nil
+	}
+	return out
+}
+
+// skillBonuses is [Character.CheckBonuses] for a check in skill: its
+// ability, and whether her training in it adds her proficiency bonus.
+func (c *Character) skillBonuses(skill skills.Skill) []status.Sourced {
+	return c.CheckBonuses(skills.Ability(skill), c.SkillProficiency(skill) != shared.NotProficient)
+}
+
+// sumSourced is the amounts of bonuses, added.
+func sumSourced(bonuses []status.Sourced) int {
+	total := 0
+	for _, b := range bonuses {
+		total += b.Amount
+	}
+	return total
 }
