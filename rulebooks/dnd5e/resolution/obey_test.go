@@ -125,7 +125,7 @@ func (s *ObeyTestSuite) TestGrovelPutsTheCreatureProne() {
 
 	machine, err := newObey(&ObeyInput{
 		Interaction: &Input{Game: rulebookGame()}, Member: heroID,
-		Compulsion: status.Compelled{Word: wordGrovel, By: bardID}, Source: commandedRef(),
+		Compulsion: status.Compelled{Word: status.CompelGrovel, By: bardID}, Source: commandedRef(),
 	})
 	s.Require().NoError(err)
 	interaction := s.interaction(fixtures,
@@ -166,7 +166,7 @@ func (s *ObeyTestSuite) TestGrovellingWhileAlreadyProneLeavesOneProne() {
 	out, err := Obey(s.ctx, &ObeyInput{
 		Interaction: s.interaction(fixtures,
 			Participant{Character: s.lyingDown(fixtures)}, Participant{Character: fixtures.bard(1)}),
-		Member: heroID, Compulsion: status.Compelled{Word: wordGrovel, By: bardID}, Source: commandedRef(),
+		Member: heroID, Compulsion: status.Compelled{Word: status.CompelGrovel, By: bardID}, Source: commandedRef(),
 	})
 	s.Require().NoError(err)
 
@@ -207,7 +207,7 @@ func (s *ObeyTestSuite) TestAnOrderNothingKnowsHowToObeyIsRefused() {
 			Interaction: &Input{Game: rulebookGame()}, Member: heroID,
 			Compulsion: status.Compelled{Word: "flee", Direction: status.CompelAway, Pace: status.PaceDash, Cornered: status.CorneredStand},
 			Source:     commandedRef(),
-		}, "compelled by nobody"},
+		}, "goes away nobody"},
 		{"a machine somebody else chose", &ObeyInput{
 			Interaction: &Input{Game: rulebookGame(), Machine: NewSave(&SaveInput{})}, Member: heroID,
 			Compulsion: flee, Source: commandedRef(),

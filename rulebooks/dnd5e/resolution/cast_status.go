@@ -31,8 +31,8 @@ import (
 //  2. cast_seen, heard by every other participant, with spell and attacker;
 //  3. for each target in the order named: targeted, heard by the target
 //     before anything is rolled (a Stop loses the spell against that holder:
-//     sanctuary's failed save is the Warded outcome), ONLY when the cast
-//     names its targets ([castMachine.names]): an area's recipients are
+//     sanctuary's failed save is the Warded outcome), ONLY for a target the
+//     cast names ([castTargetMachine.caught]): an area's recipients are
 //     caught, not targeted, and hear no targeted (call 25a); then the spell's save,
 //     made through the courier, when it has one; then, on a failure or with
 //     no save, each effect's status given in the order written (sanctuary
@@ -477,7 +477,7 @@ func (m *castMachine) statusTarget(targets []statusCastTarget, index int) Step {
 		// name is caught, not targeted, so it hears no targeted and nothing
 		// on targeted (Sanctuary's ward against spells) answers for it. The
 		// spell reaches it, and its own save decides the rest.
-		if !m.names() {
+		if m.targets[index].caught {
 			if err := m.statusReach(ctx, targetID, targets[index].noEffect, nil, savesBefore); err != nil {
 				return m.statusPose(err, castPhaseTargeted, "", index)
 			}

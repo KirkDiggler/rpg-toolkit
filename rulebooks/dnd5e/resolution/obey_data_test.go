@@ -170,11 +170,12 @@ func (s *ObeyTestSuite) TestCommandsGrovelIsStillAnActAndWalksNobody() {
 	s.Equal(1, s.countProne(fixtures.sheet(out.Resolved, heroID).Statuses))
 }
 
-// Door: Obey's refusal, before any interaction opens. The rulebook refuses
-// these at the giving; this package does not trust that, because a
-// compulsion it is handed may come from anywhere. A Direction drives the
+// Door: Obey's refusal, before any interaction opens. The rulebook's one
+// rule ([status.Compelled.Check]) refuses these at the giving and the load;
+// Obey calls the same rule on what it is handed, because a compulsion may
+// come from anywhere, and refuses a hole Check lets through. A Direction drives the
 // turn and without one the Word is an act, so each is refused in words: a
-// bridge word whose data goes the other way; an act beside a way; a walk
+// walk word whose data goes the other way; an act beside a way; a walk
 // word with no data (the word switch keeps only acts); a way with no pace
 // or no cornered; a pace or cornered with no way; a word outside a set; a
 // way from nobody; a compulsion of nothing; and no cause. Catches: a
@@ -188,17 +189,17 @@ func (s *ObeyTestSuite) TestACompulsionThatCannotBeObeyedIsRefusedInWords() {
 		contains   string
 	}{
 		{"approach going away", status.Compelled{Word: "approach", By: bardID, Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: status.CorneredStand},
-			commandedRef(), `the word "approach" goes toward and its direction says away: the word and the data must agree`},
+			commandedRef(), `compelled's word "approach" goes toward and its direction says away: the word and the data must agree`},
 		{"flee going toward", status.Compelled{Word: "flee", By: bardID, Direction: status.CompelToward, Pace: status.PaceDash, Cornered: status.CorneredStand},
-			commandedRef(), `the word "flee" goes away and its direction says toward`},
+			commandedRef(), `compelled's word "flee" goes away and its direction says toward`},
 		{"turned going toward", status.Compelled{Word: "turned", By: bardID, Direction: status.CompelToward, Pace: status.PaceDash, Cornered: status.CorneredDodge},
-			*status.RefOf("turned"), `the word "turned" goes away and its direction says toward`},
+			*status.RefOf("turned"), `compelled's word "turned" goes away and its direction says toward`},
 		{"grovel with a way", status.Compelled{Word: "grovel", By: bardID, Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: status.CorneredStand},
-			commandedRef(), `the word "grovel" is an act and it also goes away: a direction drives the turn, so an act takes none`},
+			commandedRef(), `compelled's word "grovel" is an act and it also goes away: a direction drives the turn, so an act takes none`},
 		{"a walk word with no data", status.Compelled{Word: "approach", By: bardID},
-			commandedRef(), `"approach" is not an act anything knows how to obey: a walk is read from its direction, and it has none`},
+			commandedRef(), `compelled's word "approach" is a walk and it says no direction`},
 		{"an unknown word", status.Compelled{Word: "halt", By: bardID},
-			commandedRef(), `"halt" is not an act anything knows how to obey`},
+			commandedRef(), `compelled's word "halt" is not an act this rulebook carries out`},
 		{"a way with no pace", status.Compelled{By: bardID, Direction: status.CompelAway, Cornered: status.CorneredStand},
 			commandedRef(), `goes away and does not say both its pace ("") and what it does cornered ("stand")`},
 		{"a way with no cornered", status.Compelled{By: bardID, Direction: status.CompelAway, Pace: status.PaceDash},
@@ -212,11 +213,25 @@ func (s *ObeyTestSuite) TestACompulsionThatCannotBeObeyedIsRefusedInWords() {
 		{"a weep", status.Compelled{By: bardID, Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: "weep"},
 			commandedRef(), `cornered cannot be "weep": dodge or stand`},
 		{"from nobody", status.Compelled{Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: status.CorneredStand},
-			commandedRef(), `compelled by nobody`},
+			commandedRef(), `compelled goes away nobody: it names no one to measure from`},
 		{"nothing", status.Compelled{By: bardID},
 			commandedRef(), `compels nothing: it names no word and no direction`},
 		{"no cause", status.Compelled{By: bardID, Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: status.CorneredStand},
 			core.Ref{}, `names no cause: the held status that compels it is its source`},
+		{"an act by nobody", status.Compelled{Word: "grovel"},
+			commandedRef(), `compelled to grovel by nobody`},
+		// Check passes a hole as open (a giving fills it); Obey is handed
+		// what a sheet holds, so a hole there is never filled and is refused.
+		{"a word hole", status.Compelled{Word: "$word", By: bardID},
+			commandedRef(), `its word is still the hole "$word": a giving fills a hole, and this one was never filled`},
+		{"a whom hole", status.Compelled{By: "$giver", Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: status.CorneredStand},
+			commandedRef(), `its by is still the hole "$giver"`},
+		{"a direction hole", status.Compelled{By: bardID, Direction: "$direction", Pace: status.PaceWalk, Cornered: status.CorneredStand},
+			commandedRef(), `its direction is still the hole "$direction"`},
+		{"a pace hole", status.Compelled{By: bardID, Direction: status.CompelAway, Pace: "$pace", Cornered: status.CorneredStand},
+			commandedRef(), `its pace is still the hole "$pace"`},
+		{"a cornered hole", status.Compelled{By: bardID, Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: "$cornered"},
+			commandedRef(), `its cornered is still the hole "$cornered"`},
 	} {
 		s.Run(tc.name, func() {
 			out, err := Obey(s.ctx, &ObeyInput{

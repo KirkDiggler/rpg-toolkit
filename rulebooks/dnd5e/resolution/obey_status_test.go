@@ -38,7 +38,7 @@ func (s *GiveStatusStatusesTestSuite) TestAGrovelEndsAStatusThatEndsWhenProneIsG
 			Sight: everyoneSeesTheWholeMap{}, Equipment: noHandsAreObserved{}, HeldStatuses: noHandsAreObserved{},
 			Sheets: noSheetsAsked{}, Roller: dice.NewRoller(), Actors: Actors,
 		},
-	}, Member: heroID, Compulsion: status.Compelled{Word: wordGrovel, By: courierClericID}, Source: *refs.Statuses.Commanded()})
+	}, Member: heroID, Compulsion: status.Compelled{Word: status.CompelGrovel, By: courierClericID}, Source: *refs.Statuses.Commanded()})
 	s.Require().NoError(err)
 
 	held := links(statusesOf(out.Resolved, heroID))

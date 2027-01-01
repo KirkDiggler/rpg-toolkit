@@ -204,10 +204,11 @@ func (s *GiveStatusStatusesTestSuite) TestADeepeningFromAnotherGiverIsToldWithTh
 
 // dreadShape is a site status that deepens and says a compelled word: its
 // level rises by one each giving, up to 3, and it compels its holder to
-// flee.
+// grovel (an act: a word with no direction, answering its giver; a walk
+// word with no direction is refused since rulebook v0.349.4).
 const dreadShape = `{"title": "Dread", "again": "deepen", "deepens": {"resource": "level", "by": 1},` +
 	` "resources": {"level": {"max": 3, "start": 1}},` +
-	` "effects": [{"on": ["sheet"], "do": [{"kind": "compelled", "word": "flee"}]}]}`
+	` "effects": [{"on": ["sheet"], "do": [{"kind": "compelled", "word": "grovel", "by": "$giver"}]}]}`
 
 // Door: GiveStatus. A deepening status that says a compelled word is told
 // with it: the word is read of the held copy, at its link, never the
@@ -223,7 +224,7 @@ func (s *GiveStatusStatusesTestSuite) TestADeepeningSiteStatusIsToldWithItsCompe
 		s.Require().NoError(err)
 		held = heldAfter(out.Resolved, heroID, held)
 		s.Require().Len(out.Effects, 1, "giving %d is told", i+1)
-		s.Equal("flee", out.Effects[0].Detail, "giving %d says its word", i+1)
+		s.Equal("grovel", out.Effects[0].Detail, "giving %d says its word", i+1)
 		if i == 1 {
 			s.Require().NotNil(out.Effects[0].Deepened, "the second giving deepens")
 			s.Equal(2, out.Effects[0].Deepened.After)
