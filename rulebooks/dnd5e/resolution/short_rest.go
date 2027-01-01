@@ -136,6 +136,14 @@ type ShortRestOutput struct {
 	// hold. The resting character is [ShortRestOutput.Character].
 	DirtyCharacters []*character.Data
 	DirtyMonsters   []*monster.Data
+
+	// StatusRoundCountChanges is every round count the rest began, scaled
+	// or cleared, in order, as [Output.StatusRoundCountChanges] (the same
+	// shape): a song given to a hearer begins its hour; a song that paid
+	// and ended clears it. The host arms them BEFORE it passes the rest's
+	// hour, so the hour of a song not spent in this rest runs in it. Empty
+	// when no count changed.
+	StatusRoundCountChanges []StatusRoundCountChange
 }
 
 // ShortRest strictly clones, loads, attaches, rests, snapshots, and tears
@@ -304,6 +312,10 @@ func restAnHour(
 		Ended:               ended,
 		Refused:             cast.courier.refusedSteps(),
 		Given:               cast.courier.untoldGivings(),
+		// The courier's counts are all there is: nothing on a rest's bus
+		// publishes a count ([Output.StatusRoundCountChanges] also reads the
+		// bus, for a Resolve's attached sheets).
+		StatusRoundCountChanges: slices.Clone(cast.counts),
 	}
 	witness(cast.courier, nil, out)
 	return out, nil
@@ -325,20 +337,13 @@ func restParts(cast *Participants, rester string, in *ShortRestInput) (map[strin
 	if cast.courier == nil {
 		return parts, nil
 	}
-	asked, err := cast.courier.ask(courierEvent{Holder: rester, Event: generic.Event{
-		Subject: status.ShortRest, Facts: generic.Facts{},
-	}})
+	singer, sings, err := givesToHearers(cast.courier, rester)
 	if err != nil {
 		return nil, err
 	}
-	at := slices.IndexFunc(asked, func(a sourced) bool {
-		give, ok := a.Do.(status.Apply)
-		return ok && give.To == status.PartHearers
-	})
-	if at < 0 {
+	if !sings {
 		return parts, nil
 	}
-	singer := asked[at]
 	if in.Voices == nil {
 		return nil, fmt.Errorf("%w: %s gives to everyone who hears %s, and no encounter was handed in to tell who does",
 			ErrUnknownHearers, singer.Status, rester)
@@ -365,4 +370,75 @@ func restParts(cast *Participants, rester string, in *ShortRestInput) (map[strin
 	}
 	parts[status.PartHearers] = hearers
 	return parts, nil
+}
+
+// givesToHearers is the step of rester's held statuses that gives, as
+// rester's short rest passes, to the rest's hearers ([status.PartHearers]),
+// and whether there is one: the first, when several do. Asking changes
+// nothing.
+//
+// Errors: a held status that cannot answer the rest ([ErrStatusCannotAnswer],
+// in the game's words).
+func givesToHearers(c *courier, rester string) (sourced, bool, error) {
+	asked, err := c.ask(courierEvent{Holder: rester, Event: generic.Event{
+		Subject: status.ShortRest, Facts: generic.Facts{},
+	}})
+	if err != nil {
+		return sourced{}, false, err
+	}
+	at := slices.IndexFunc(asked, func(a sourced) bool {
+		give, ok := a.Do.(status.Apply)
+		return ok && give.To == status.PartHearers
+	})
+	if at < 0 {
+		return sourced{}, false, nil
+	}
+	return asked[at], true, nil
+}
+
+// GivesAtShortRest is whether a status record holds gives, as its short
+// rest passes, to everyone who hears it ([status.PartHearers]): today, a
+// bard's Song of Rest. It is the question [ShortRest] asks before it asks
+// the encounter who hears, put to a sheet alone.
+//
+// A host resting a party one rester at a time rests the sheets this names
+// first, so every hearer holds the song before rolling its hit dice (a
+// stable sort: the host needs to know no rule and no status id). When a
+// song is given by an act instead of the rest (a Perform act, where order
+// is by design), the same read tells the host who gives.
+//
+// It attaches record alone on a surface of its own and tears it down;
+// nothing is written and no encounter is asked.
+//
+// Errors: [ErrNilInput] for no record; [ErrNoGame] for no game; a record
+// that will not load; a held status that cannot answer the rest
+// ([ErrStatusCannotAnswer], in the game's words).
+func GivesAtShortRest(ctx context.Context, game *status.Game, record *character.Data) (gives bool, err error) {
+	if record == nil {
+		return false, ErrNilInput
+	}
+	if game == nil {
+		return false, ErrNoGame
+	}
+	surf := newSurface(events.NewEventBus())
+	defer func() {
+		if tearErr := surf.teardown(ctx); tearErr != nil {
+			gives, err = false, errors.Join(err, fmt.Errorf("resolution: teardown: %w", tearErr))
+		}
+	}()
+	one := Participant{Character: cloneCharacterData(record)}
+	cast, err := attachAll(ctx, surf, &attachAllInput{
+		Participants: []Participant{one}, Roller: refusingRoller{}, Game: game,
+	})
+	if err != nil {
+		return false, err
+	}
+	if cast.courier == nil {
+		return false, nil
+	}
+	_, gives, err = givesToHearers(cast.courier, one.ID())
+	if err != nil {
+		return false, fmt.Errorf("resolution: does %q give at a short rest: %w", one.ID(), err)
+	}
+	return gives, nil
 }

@@ -99,6 +99,13 @@ type LongRestOutput struct {
 	// Result is character.LongRest's answer by value: Result.Refilled names
 	// every resource the rest refilled, as fresh refs, for the rest beat.
 	Result character.LongRestOutput
+
+	// StatusRoundCountChanges is every round count the rest began, scaled
+	// or cleared, in order, as [Output.StatusRoundCountChanges] (the same
+	// shape): a counted status the rest ends (a song, rested) clears its
+	// count, and one a rest step gives begins its own. Empty when no count
+	// changed.
+	StatusRoundCountChanges []StatusRoundCountChange
 }
 
 // LongRest strictly loads and attaches the resting character and affected holders,
@@ -179,6 +186,11 @@ func longRestOn(
 	// hit points read the maximum the statuses left. ch.LongRest's own
 	// ExitCombat finds no economy and writes nothing.
 	var result *character.LongRestOutput
+	//
+	// A long rest is heard with no parts: no status gives to the rest's
+	// hearers at a long rest (Song of Rest sings at a short one), so none
+	// is asked of an encounter; a step that named them would be refused in
+	// words ("names "hearers", who is not here"), never given to nobody.
 	if err := restInOrder(ctx, cast, ch, nil, func() error {
 		var err error
 		result, err = ch.LongRest(ctx)
@@ -211,7 +223,8 @@ func longRestOn(
 		Ended:               ended,
 		Refused:             cast.courier.refusedSteps(),
 
-		Given: cast.courier.untoldGivings(),
+		Given:                   cast.courier.untoldGivings(),
+		StatusRoundCountChanges: slices.Clone(cast.counts),
 	}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {

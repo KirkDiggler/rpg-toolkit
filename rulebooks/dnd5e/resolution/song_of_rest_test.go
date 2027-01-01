@@ -288,3 +288,161 @@ func (s *SongOfRestTestSuite) TestAHearerNotHandedInRefusesUnlessNamed() {
 	s.Require().NoError(err)
 	s.Equal([]string{singingBardID}, songLines(out))
 }
+
+// Door: ShortRest. A hearer who does not rest now holds the song, and the
+// song's hour is handed to the host on the rest's output: a count of 600
+// rounds under the song's link, begun for the hearer. The bard's own song,
+// paid and ended, begins its count and clears it.
+func (s *SongOfRestTestSuite) TestAHearerWhoDoesNotRestHasTheSongsHourHandedOut() {
+	heard := &voices{hearers: map[string][]string{singingBardID: {singingBardID, shortResterID}}}
+	sung, err := ShortRest(s.ctx, &ShortRestInput{
+		Game: rulebookGame(), Character: s.bard(), HitDice: 1,
+		Roller: &sequenceRoller{pair: []int{5, 4}}, Voices: heard,
+		Others: []Participant{{Character: (&ShortRestTestSuite{}).rester()}},
+	})
+	s.Require().NoError(err)
+	s.Contains(sung.StatusRoundCountChanges, StatusRoundCountChange{
+		Member: shortResterID, ApplicationID: "song_of_rest", CountName: "song of rest", Rounds: 600,
+	}, "the ally's song starts its hour")
+	var bards []StatusRoundCountChange
+	for _, c := range sung.StatusRoundCountChanges {
+		if c.Member == singingBardID {
+			bards = append(bards, c)
+		}
+	}
+	s.Equal([]StatusRoundCountChange{
+		{Member: singingBardID, ApplicationID: "song_of_rest", CountName: "song of rest", Rounds: 600},
+		{Member: singingBardID, ApplicationID: "song_of_rest", CountName: "song of rest", Cleared: true},
+	}, bards, "her own song's hour begins, then clears as the song ends")
+}
+
+// heldRestSong is a song the bard gave, held under its link.
+func heldRestSong() status.Data {
+	return status.Data{ID: status.RestSongID, Link: "song_of_rest",
+		With: map[string]any{"die": "1d6", status.GiverHole: singingBardID}}
+}
+
+// Door: LongRest. A song still held when its holder long rests ends,
+// rested, and its hour is cleared on the rest's output, in the same shape
+// a Resolve hands out.
+func (s *SongOfRestTestSuite) TestALongRestEndsAHeldSongAndClearsItsHour() {
+	ally := (&ShortRestTestSuite{}).rester()
+	ally.Statuses = []status.Data{heldRestSong()}
+	out, err := LongRest(s.ctx, &LongRestInput{
+		Game: rulebookGame(), Character: ally, Others: []Participant{{Character: s.bard()}},
+	})
+	s.Require().NoError(err)
+	_, still := heldSong(out.Character)
+	s.False(still, "the song ends on a long rest")
+	s.Contains(out.StatusRoundCountChanges, StatusRoundCountChange{
+		Member: shortResterID, ApplicationID: "song_of_rest", CountName: "song of rest", Cleared: true,
+	})
+}
+
+// longHumShape is a status that would give to the rest's hearers at a
+// long rest: no status does, and the long rest is heard with no hearers.
+const longHumShape = `{"long_hum": {"title": "Long Hum", "again": "ignore", "effects": [
+  {"on": ["long_rest"], "do": [{"kind": "apply", "status": "hummed", "to": "hearers"}]}]},
+ "hummed": {"title": "Hummed", "again": "ignore", "effects": []}}`
+
+// Door: LongRest. A long rest asks no encounter who hears: a step giving
+// to its hearers is refused in words, never given to nobody.
+func (s *SongOfRestTestSuite) TestALongRestHasNoHearers() {
+	shapes := map[string]json.RawMessage{}
+	s.Require().NoError(json.Unmarshal([]byte(longHumShape), &shapes))
+	game, err := shapesGame(shapes, nil)
+	s.Require().NoError(err)
+	rester := (&ShortRestTestSuite{}).rester()
+	rester.Statuses = []status.Data{{ID: "long_hum"}}
+	out, err := LongRest(s.ctx, &LongRestInput{Game: game, Character: rester})
+	s.Require().ErrorIs(err, ErrBadStep)
+	s.ErrorContains(err, `long_hum names "hearers", who is not here`)
+	s.Nil(out)
+}
+
+// waryShape is a status whose short-rest step depends on a fact the rest
+// does not carry: it cannot answer the rest.
+const waryShape = `{"wary_hum": {"title": "Wary Hum", "again": "ignore", "effects": [
+  {"on": ["short_rest"], "when": [{"seen": ["yes"]}], "do": [{"kind": "apply", "status": "hummed", "to": "hearers"}]}]},
+ "hummed": {"title": "Hummed", "again": "ignore", "effects": []}}`
+
+// Door: GivesAtShortRest. The read a host sorts its resters by: a level-2
+// bard gives at her short rest; a fighter does not; a status that gives to
+// its holder alone does not; a status that cannot answer the rest is the
+// error, in words; no record and no game are refused.
+func (s *SongOfRestTestSuite) TestGivesAtShortRestNamesTheSingers() {
+	gives, err := GivesAtShortRest(s.ctx, rulebookGame(), s.bard())
+	s.Require().NoError(err)
+	s.True(gives, "a level-2 bard sings at her short rest")
+
+	gives, err = GivesAtShortRest(s.ctx, rulebookGame(), (&ShortRestTestSuite{}).rester())
+	s.Require().NoError(err)
+	s.False(gives, "a fighter does not")
+
+	hums := map[string]json.RawMessage{}
+	s.Require().NoError(json.Unmarshal([]byte(hummingShape), &hums))
+	game, err := shapesGame(hums, nil)
+	s.Require().NoError(err)
+	humming := (&ShortRestTestSuite{}).rester()
+	humming.Statuses = []status.Data{{ID: "humming"}}
+	gives, err = GivesAtShortRest(s.ctx, game, humming)
+	s.Require().NoError(err)
+	s.False(gives, "a rest step naming no hearers gives to none")
+
+	wary := map[string]json.RawMessage{}
+	s.Require().NoError(json.Unmarshal([]byte(waryShape), &wary))
+	game, err = shapesGame(wary, nil)
+	s.Require().NoError(err)
+	rester := (&ShortRestTestSuite{}).rester()
+	rester.Statuses = []status.Data{{ID: "wary_hum"}}
+	gives, err = GivesAtShortRest(s.ctx, game, rester)
+	s.Require().ErrorIs(err, ErrStatusCannotAnswer)
+	s.ErrorContains(err, "seen is missing")
+	s.False(gives)
+
+	_, err = GivesAtShortRest(s.ctx, rulebookGame(), nil)
+	s.Require().ErrorIs(err, ErrNilInput)
+	_, err = GivesAtShortRest(s.ctx, nil, s.bard())
+	s.Require().ErrorIs(err, ErrNoGame)
+}
+
+// Door: GivesAtShortRest then ShortRest: a party [fighter, bard] sorted
+// by the read (givers first, stable) rests the bard first, and the
+// fighter's rest pays her song.
+func (s *SongOfRestTestSuite) TestAPartySortedByTheReadGivesEveryoneTheSong() {
+	heard := &voices{hearers: map[string][]string{singingBardID: {singingBardID, shortResterID}}}
+	party := []*character.Data{(&ShortRestTestSuite{}).rester(), s.bard()}
+	var givers, rest []*character.Data
+	for _, rec := range party {
+		gives, err := GivesAtShortRest(s.ctx, rulebookGame(), rec)
+		s.Require().NoError(err)
+		if gives {
+			givers = append(givers, rec)
+		} else {
+			rest = append(rest, rec)
+		}
+	}
+	order := append(givers, rest...)
+	s.Require().Equal(singingBardID, order[0].ID)
+
+	sung, err := ShortRest(s.ctx, &ShortRestInput{
+		Game: rulebookGame(), Character: order[0], HitDice: 1,
+		Roller: &sequenceRoller{pair: []int{5, 4}}, Voices: heard,
+		Others: []Participant{{Character: order[1]}},
+	})
+	s.Require().NoError(err)
+	var fighter *character.Data
+	for _, dirty := range sung.DirtyCharacters {
+		if dirty.ID == shortResterID {
+			fighter = dirty
+		}
+	}
+	s.Require().NotNil(fighter, "the fighter holds the song before he rolls")
+	rested, err := ShortRest(s.ctx, &ShortRestInput{
+		Game: rulebookGame(), Character: fighter, HitDice: 1,
+		Roller: &sequenceRoller{pair: []int{6, 3}}, Voices: heard,
+		Others: []Participant{{Character: sung.Character}},
+	})
+	s.Require().NoError(err)
+	s.Equal([]string{singingBardID}, songLines(rested), "the fighter, rested second, is paid the bard's song")
+}
