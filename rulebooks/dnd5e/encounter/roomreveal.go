@@ -37,7 +37,7 @@ const BeatRoomRevealed = "room_revealed"
 // and independently permitted doors without a second read. Both keys are
 // absent when nothing changed, and the rows are a difference against the same
 // recipient's own prior projection — never the whole field's truth.
-func (e *Encounter) appendCellsRevealedBeat(member MemberID, before Atlas) error {
+func (e *Encounter) appendCellsRevealedBeat(member MemberID, before Atlas, look *unlockLook) error {
 	after, err := e.AtlasFor(member)
 	if err != nil {
 		return err
@@ -185,6 +185,10 @@ func (e *Encounter) appendCellsRevealedBeat(member MemberID, before Atlas) error
 		len(placed) == 0 && len(exits) == 0 {
 		return nil
 	}
-	_, err = e.appendRevealBeat(member, payload, uint64(e.clock.ToData().HighWater))
-	return err
+	at := uint64(e.clock.ToData().HighWater)
+	seq, err := e.appendRevealBeat(member, payload, at)
+	if err != nil {
+		return err
+	}
+	return e.retainUnlockAtlas(look, member, seq, at, after)
 }

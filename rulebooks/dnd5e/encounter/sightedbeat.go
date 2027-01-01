@@ -82,7 +82,7 @@ const BeatSighted = "sighted"
 // a consumer that ever needs it; nothing needs it today, and a use case
 // brings the mechanism.
 func (e *Encounter) appendSightedBeats(
-	deltas map[MemberID]*IntelDelta, declared []MemberID, at uint64,
+	deltas map[MemberID]*IntelDelta, declared []MemberID, at uint64, look *unlockLook,
 ) error {
 	if len(deltas) == 0 {
 		return nil
@@ -173,6 +173,9 @@ func (e *Encounter) appendSightedBeats(
 		// see the subject are told nothing, which is the point of scoping
 		// it per observer rather than broadcasting the fact.
 		if len(gained) == 0 && len(lost) == 0 && len(changed) == 0 && !delta.KnowledgeChanged {
+			if err := e.retainReplaySight(look, observer, 0, at); err != nil {
+				return err
+			}
 			continue
 		}
 
@@ -207,13 +210,17 @@ func (e *Encounter) appendSightedBeats(
 			return fmt.Errorf("marshal sighted beat: %w", err)
 		}
 
-		if _, err := e.appendBeat(&record.AppendInput{
+		entry, err := e.appendBeat(&record.AppendInput{
 			Audience: []MemberID{observer},
 			Tags:     map[string]string{"tag": "sight"},
 			Payload:  beatBytes,
 			At:       at,
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("append sighted beat: %w", err)
+		}
+		if err := e.retainReplaySight(look, observer, entry.Seq, at); err != nil {
+			return err
 		}
 	}
 

@@ -93,7 +93,7 @@ const BeatConcealmentRevealed = "concealment_revealed"
 // on known walls without resending their fixed fields. An independently known
 // door is not repeated when its parent arrives. Empty collections add no key.
 func (e *Encounter) appendConcealmentRevealedBeat(
-	recipient MemberID, c *concealment, before Atlas, at uint64,
+	recipient MemberID, c *concealment, before Atlas, at uint64, look *unlockLook,
 ) (uint64, error) {
 	scoped, err := e.AtlasFor(recipient)
 	if err != nil {
@@ -185,7 +185,11 @@ func (e *Encounter) appendConcealmentRevealedBeat(
 	addStructuralReveal(payload, before, scoped)
 	addPropPresentationReveal(payload, before, scoped)
 
-	return e.appendRevealBeat(recipient, payload, at)
+	seq, err := e.appendRevealBeat(recipient, payload, at)
+	if err != nil {
+		return 0, err
+	}
+	return seq, e.retainUnlockAtlas(look, recipient, seq, at, scoped)
 }
 
 // revealDoorsPayload renders the doors a concealment hid: identity and LIVE

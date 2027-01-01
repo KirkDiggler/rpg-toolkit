@@ -1,0 +1,19 @@
+# Run — 2027-01-01 — Keyed reconnect evidence
+
+Slice [rpg-api#1438](https://github.com/KirkDiggler/rpg-api/issues/1438) of [rpg-project#1924](https://github.com/KirkDiggler/rpg-project/issues/1924). Base: encounter `v0.350.0` at [`3879ef99`](https://github.com/KirkDiggler/rpg-toolkit/commit/3879ef990c20848d99f15aed0e0816f0dfed2075).
+
+## Shipped
+
+- Local only: retained complete recipient atlas results at keyed floor cuts and explicit sight coverage and operation closure in the existing Record; no PR, release, or service enablement — [rpg-api#1438](https://github.com/KirkDiggler/rpg-api/issues/1438).
+
+## Decided
+
+- Take the same-cut owner result rather than a live reread or cursor-side state cache; use normal shared entry-count retention, without changing configured limits — [rpg-api#1438 evidence gap](https://github.com/KirkDiggler/rpg-api/issues/1438#issuecomment-8273765484).
+
+## Found
+
+- The keyed fixture adds five private entries: two atlas results (11,868 and 11,872 encoded payload bytes), two sight coverage records (137 and 135 bytes) and one closure (75 bytes), totalling 24,087 JSON payload bytes before Record envelope or storage overhead. The existing scope of the sight pass is unchanged. Session Launch uses `encounter.RetentionUnbounded`; finite retained windows can expire earlier in multi-entry keyed actions — [rpg-api#1438](https://github.com/KirkDiggler/rpg-api/issues/1438).
+
+## Mistaken
+
+- Direct `Atlas` marshaling encoded the sealed orientation as `{}`; the focused save/load check failed. The private retained layout now encodes its named orientation alongside the complete atlas fields — [rpg-api#1438](https://github.com/KirkDiggler/rpg-api/issues/1438).

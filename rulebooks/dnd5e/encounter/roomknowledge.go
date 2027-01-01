@@ -212,7 +212,7 @@ func (f *cellFold) catchUp(log *journal.Journal, member MemberID) {
 // sweep's cells are learned, so a failed sweep is retried. An optional
 // receipt reads the same bits as learning while the disk is in hand; a
 // skipped sweep returns no cells, not an empty visibility result.
-func (e *Encounter) discoverCells(observer MemberID, reach sightReach, opacity string, visible *[]spatial.Position) error {
+func (e *Encounter) discoverCells(observer MemberID, reach sightReach, opacity string, visible *[]spatial.Position, look *unlockLook) error {
 	own, placed := reach.positions[observer]
 	if !placed {
 		return nil
@@ -246,7 +246,7 @@ func (e *Encounter) discoverCells(observer MemberID, reach sightReach, opacity s
 			*visible = append(*visible, cell)
 		}
 	}
-	if err := e.learnCells(observer, learned, known); err != nil {
+	if err := e.learnCells(observer, learned, known, look); err != nil {
 		return err
 	}
 	if e.sightSweeps == nil {
@@ -309,7 +309,7 @@ func disk(radius int) int {
 // learning floor. known is the member's fold read by the caller, so a cell
 // already learned is never written twice. One fact and at most one
 // cells-revealed beat per call, and the beat only for a seat.
-func (e *Encounter) learnCells(member MemberID, cells []spatial.Position, known map[spatial.Position]bool) error {
+func (e *Encounter) learnCells(member MemberID, cells []spatial.Position, known map[spatial.Position]bool, look *unlockLook) error {
 	fresh := make([]spatial.Position, 0, len(cells))
 	seen := make(map[spatial.Position]bool, len(cells))
 	for _, cell := range cells {
@@ -351,7 +351,7 @@ func (e *Encounter) learnCells(member MemberID, cells []spatial.Position, known 
 		return fmt.Errorf("discover cells: %w", err)
 	}
 	if reveal {
-		return e.appendCellsRevealedBeat(member, before)
+		return e.appendCellsRevealedBeat(member, before, look)
 	}
 	return nil
 }
@@ -374,7 +374,7 @@ func (e *Encounter) revealsTo(member MemberID) bool {
 // not seeing the room behind it. The sight pass that follows the open teaches
 // whatever the opener can actually see. A world-side open with no actor
 // teaches nobody; other observers learn only through their own pass.
-func (e *Encounter) discoverOpenedCells(member MemberID, door *doorRecord) error {
+func (e *Encounter) discoverOpenedCells(member MemberID, door *doorRecord, look *unlockLook) error {
 	if member == "" {
 		return nil
 	}
@@ -386,7 +386,7 @@ func (e *Encounter) discoverOpenedCells(member MemberID, door *doorRecord) error
 			}
 		}
 	}
-	return e.learnCells(member, cells, e.world.knownCells(member))
+	return e.learnCells(member, cells, e.world.knownCells(member), look)
 }
 
 // undiscoveredFrom adds ordinary unexplored floor to concealment's projection

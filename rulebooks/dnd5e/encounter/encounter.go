@@ -1386,7 +1386,7 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 	// created by some refresh and this is the first one, so a recipient who
 	// applies nothing but these beats has the whole picture from the opening
 	// beat onward — which is the property the perception stream is for.
-	if serr := e.appendSightedBeats(firstLight, nil, uint64(e.clock.ToData().HighWater)); serr != nil {
+	if serr := e.appendSightedBeats(firstLight, nil, uint64(e.clock.ToData().HighWater), nil); serr != nil {
 		return nil, fmt.Errorf("newencounter first light: %w", serr)
 	}
 
@@ -2411,7 +2411,7 @@ func (e *Encounter) refreshSightRecording(
 	// beat that records the cause (see sightedbeat.go). Appended even on a
 	// closed encounter: the percepts were rebuilt, so the transitions are
 	// real whether or not a fight can follow them.
-	if err := e.appendSightedBeats(deltas, declared, uint64(e.clock.ToData().HighWater)); err != nil {
+	if err := e.appendSightedBeats(deltas, declared, uint64(e.clock.ToData().HighWater), look); err != nil {
 		return nil, nil, err
 	}
 	// And a sighting wakes the observer whose state listens for one
@@ -2476,6 +2476,9 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 }
 
 func (e *Encounter) rebuildPerceptsRecording(observers []MemberID, look *unlockLook) (map[MemberID]*IntelDelta, error) {
+	if look != nil {
+		look.replaySight = make(map[MemberID]unlockReplaySight)
+	}
 	// One pass, one memo of the field's shared answers (rpg-toolkit#2097),
 	// dropped when the pass returns: see [sightPassMemo].
 	defer e.beginSightPass()()
@@ -2785,7 +2788,7 @@ func (e *Encounter) rebuildPerceptsRecording(observers []MemberID, look *unlockL
 			var cells []spatial.Position
 			visible = &cells
 		}
-		if err := e.discoverCells(member, geometry, opacity, visible); err != nil {
+		if err := e.discoverCells(member, geometry, opacity, visible, look); err != nil {
 			return nil, err
 		}
 		if visible != nil {
@@ -2806,6 +2809,9 @@ func (e *Encounter) rebuildPerceptsRecording(observers []MemberID, look *unlockL
 			return nil, err
 		}
 		deltas[member].KnowledgeChanged = deltas[member].KnowledgeChanged || corrected
+		if visible, captured := visibleBySeat[member]; captured {
+			look.inspectReplaySight(member, delta, visible != nil, corrected, clockReading > e.lastLook)
+		}
 	}
 	e.lastLook = clockReading
 

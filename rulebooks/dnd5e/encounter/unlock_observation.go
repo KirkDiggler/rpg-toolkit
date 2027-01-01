@@ -30,6 +30,11 @@ type unlockLook struct {
 	revealSeat MemberID
 	revealBody json.RawMessage
 	revealAt   uint64
+
+	// Read only by the sight marker writer for this pass. It is replaced on
+	// each rebuild and is never carried across a save or an unrelated look.
+	replaySight    map[MemberID]unlockReplaySight
+	replayEvidence *[]uint64 // shared with the same operation’s nested reveal looks
 }
 
 type unlockObservation struct {
@@ -84,5 +89,5 @@ func (e *Encounter) retainUnlockObservation(look *unlockLook, observer MemberID,
 		look.revealBody, look.revealAt = body, at
 		return nil
 	}
-	return e.appendRecordOnly(unlockObservationTag, body, at)
+	return e.appendReplayEvidence(look, unlockObservationTag, body, at)
 }

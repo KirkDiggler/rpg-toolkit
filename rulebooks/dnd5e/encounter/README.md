@@ -177,6 +177,18 @@ the earlier receipt never includes the later, newly authorized knowledge.
 No extra look runs; unrelated discoveries and reaction refreshes do not
 inherit this provenance. A wake resumed by a later command does not carry it.
 
+A direct keyed layout change also retains `unlock_replay_cut`, linking the
+same recipient's complete permitted atlas to that exact floor or reveal
+entry. This reuses the after-atlas that produced the delta; a skipped sweep
+or unchanged floor writes no atlas. `unlock_replay_sight` records whether
+the sweep ran and identifies the sight notification the target-door receipt
+can cover. Other object/creature observation changes are marked unsupported,
+not explained by the target door. `unlock_replay_end` names the exact
+ordered private evidence entries the operation retained and refuses to
+certify a paused operation as complete. A surviving closure does not make
+missing or trimmed evidence replayable. All three rows are Record-only and
+count against the ordinary entry-count retention window.
+
 `visible` is the axial seen-now set from that pass's sweep, including known
 cells that return to view. An absent `visible` means the floor sweep skipped:
 while folding the ordered receipts, keep the prior visible set, not an empty

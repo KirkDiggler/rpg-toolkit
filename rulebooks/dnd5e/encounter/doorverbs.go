@@ -557,7 +557,7 @@ func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 	}
 	var look *unlockLook
 	if in.Applied.Key != "" && landed == nil {
-		look = &unlockLook{door: door.id, phase: "opening"}
+		look = &unlockLook{door: door.id, phase: "opening", replayEvidence: new([]uint64)}
 	}
 	changed, err := e.setDoorStateTold(door, next, in.Actor, extra, told, look)
 	if err != nil {
@@ -593,6 +593,12 @@ func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 		}
 		if err := e.spendWorldActionRecording(in.Actor, look); err != nil {
 			return nil, fmt.Errorf("unlock %q: %w", door.id, err)
+		}
+	}
+
+	if look != nil {
+		if err := e.retainUnlockEnd(look); err != nil {
+			return nil, err
 		}
 	}
 
@@ -647,7 +653,7 @@ func (e *Encounter) setDoorState(door *doorRecord, next DoorState, actor MemberI
 func (e *Encounter) setDoorStateTold(
 	door *doorRecord, next DoorState, actor MemberID, extra map[string]interface{}, told []MemberID, look *unlockLook,
 ) (doorChange, error) {
-	seq, err := e.changeDoorStateTold(door, next, actor, extra, told)
+	seq, err := e.changeDoorStateTold(door, next, actor, extra, told, look)
 	if err != nil {
 		return doorChange{}, err
 	}
@@ -656,9 +662,6 @@ func (e *Encounter) setDoorStateTold(
 	// an observer can use runs no farther than its sight, so the observers a
 	// door's change can reach stand within the bound of the door's own cells
 	// ([Encounter.observersOf]). The actor is asked either way.
-	if look != nil {
-		look.sourceSeq = seq
-	}
 	deltas, formed, err := e.refreshSightRecording([]MemberID{actor}, nil, look)
 	if err != nil {
 		return doorChange{}, err
@@ -677,13 +680,13 @@ func (e *Encounter) setDoorStateTold(
 // same way; only who refreshes sight afterwards differs, and it is whoever
 // already refreshes it for the steps around the door.
 func (e *Encounter) changeDoorState(door *doorRecord, next DoorState, actor MemberID, extra map[string]interface{}) (uint64, error) {
-	return e.changeDoorStateTold(door, next, actor, extra, nil)
+	return e.changeDoorStateTold(door, next, actor, extra, nil, nil)
 }
 
 // changeDoorStateTold is [Encounter.changeDoorState] with the beat's audience
 // named, or nil to ask who sees the door now.
 func (e *Encounter) changeDoorStateTold(
-	door *doorRecord, next DoorState, actor MemberID, extra map[string]interface{}, told []MemberID,
+	door *doorRecord, next DoorState, actor MemberID, extra map[string]interface{}, told []MemberID, look *unlockLook,
 ) (uint64, error) {
 	door.state = next
 	// A door changes every ray through it, so its cells are the next look's
@@ -710,8 +713,11 @@ func (e *Encounter) changeDoorStateTold(
 		return 0, err
 	}
 
+	if look != nil {
+		look.sourceSeq = seq
+	}
 	if next.Kind() == DoorOpen {
-		if err := e.discoverOpenedCells(actor, door); err != nil {
+		if err := e.discoverOpenedCells(actor, door, look); err != nil {
 			return 0, err
 		}
 	}
