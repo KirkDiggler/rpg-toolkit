@@ -97,7 +97,7 @@ func (g proficiencyGain) onto(held sheetProficiencies) sheetProficiencies {
 // expertOnto raises each of expertise that held already has to expert, in
 // place: the one rule creation's compiled skills and a level's both apply.
 // A skill held does not have is left out; it is refused before this
-// ([validateExpertiseSelections], [Character.checkExpertiseHeld]).
+// ([expertiseRefusal]).
 func expertOnto(held map[skills.Skill]shared.ProficiencyLevel, expertise []skills.Skill) {
 	for _, skill := range expertise {
 		if _, had := held[skill]; had {
@@ -106,31 +106,60 @@ func expertOnto(held map[skills.Skill]shared.ProficiencyLevel, expertise []skill
 	}
 }
 
-// checkExpertiseHeld refuses a level whose expertise names a skill the
-// sheet is not proficient in, one it is already expert in, or one skill
-// twice, in a player's words; nothing is changed (rpg-project#1949).
-func (c *Character) checkExpertiseHeld(recorded []choices.ChoiceData, classID classes.Class, classLevel int) error {
-	refuse := func(words string) error {
-		return rpgerr.NewfWithOpts(rpgerr.CodeInvalidArgument, []rpgerr.Option{
-			rpgerr.WithMeta("character_id", c.id),
-			rpgerr.WithMeta("class", string(classID)),
-			rpgerr.WithMeta("class_level", classLevel),
-		}, "%s level %d: %s", classID, classLevel, words)
-	}
+// expertiseRefusal is why expertise cannot be taken over held, in a
+// player's words, or "" when it can: a skill held is not proficient in, one
+// it is already expert in, or one skill named twice, the first found in
+// the order named.
+//
+// held is the sheet as the whole level (or creation) leaves it BUT its
+// expertise: a level's answers are judged together (rpg-project#1949, call
+// 20a), so an expertise may name a skill another answer of the same level
+// gives (the College of Lore's three skills at bard 3), in any order. An
+// expertise never rests on itself: held carries none, so a skill only the
+// expertise names is not proficient. Nothing here depends on the order the
+// answers were given.
+func expertiseRefusal(expertise []skills.Skill, held map[skills.Skill]shared.ProficiencyLevel) string {
 	seen := map[skills.Skill]bool{}
-	for _, skill := range gainOf(nil, recorded).expertise {
-		rank, held := c.skills[skill]
+	for _, skill := range expertise {
+		rank, had := held[skill]
 		switch {
-		case !held:
-			return refuse(choices.ExpertiseNotProficient(skill))
+		case !had:
+			return choices.ExpertiseNotProficient(skill)
 		case rank == shared.Expert:
-			return refuse(skills.Display(skill) + " is already an expertise; choose another")
+			return skills.Display(skill) + " is already an expertise; choose another"
 		case seen[skill]:
-			return refuse(skills.Display(skill) + " is chosen for expertise twice; choose another")
+			return skills.Display(skill) + " is chosen for expertise twice; choose another"
 		}
 		seen[skill] = true
 	}
-	return nil
+	return ""
+}
+
+// levelGain is what the level taken with input gives the sheet's
+// proficiencies: its class rows', the rows of the subclass it is taken as
+// ([Character.levelSubclass]), and its answers ([gainOf]).
+func (c *Character) levelGain(input *AdvanceInput, classLevel int) proficiencyGain {
+	grants := slices.Concat(levelRows.grants(input.ClassID, classLevel),
+		levelRows.subclassGrants(c.levelSubclass(input), classLevel))
+	return gainOf(grants, input.Choices)
+}
+
+// checkExpertiseHeld refuses a level whose expertise cannot be taken over
+// the sheet the rest of the level leaves ([expertiseRefusal]), in a
+// player's words; nothing is changed (rpg-project#1949).
+func (c *Character) checkExpertiseHeld(input *AdvanceInput, classLevel int) error {
+	gain := c.levelGain(input, classLevel)
+	expertise := gain.expertise
+	gain.expertise = nil
+	words := expertiseRefusal(expertise, gain.onto(c.proficiencies()).skills)
+	if words == "" {
+		return nil
+	}
+	return rpgerr.NewfWithOpts(rpgerr.CodeInvalidArgument, []rpgerr.Option{
+		rpgerr.WithMeta("character_id", c.id),
+		rpgerr.WithMeta("class", string(input.ClassID)),
+		rpgerr.WithMeta("class_level", classLevel),
+	}, "%s level %d: %s", input.ClassID, classLevel, words)
 }
 
 // addOnce is held followed by each of added it does not already hold, as a
