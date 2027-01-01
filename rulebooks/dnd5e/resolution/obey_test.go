@@ -181,10 +181,14 @@ func (s *ObeyTestSuite) TestGrovellingWhileAlreadyProneLeavesOneProne() {
 	s.Equal(1, s.countProne(fixtures.sheet(out.Resolved, heroID).Statuses))
 }
 
-// FAIL CLOSED ON A WORD NOTHING CAN OBEY. A compelled turn that imposed nothing
-// looks exactly like a turn nobody was compelled on, so an order this package
-// has no arm for is refused before any interaction opens. (Each refusal of
-// the compulsion's own shape is TestACompulsionThatCannotBeObeyedIsRefusedInWords.)
+// Door: Obey, on the other side of the line from a refused shape. A CALLER'S
+// mistake is a real error and still fails the verb, before any interaction
+// opens: no input, no interaction, a machine already chosen, nobody
+// compelled, no cause or a cause that is not a ref (the stand is told under
+// the cause, so a compulsion that cannot stand cannot be told either). A
+// compulsion's own shape is the other side: it stands, told why
+// (TestACompulsionThatCannotBeObeyedIsRefusedInWords). Catches: a caller's
+// bug answered as a stand, which would hide it in the story.
 func (s *ObeyTestSuite) TestAnOrderNothingKnowsHowToObeyIsRefused() {
 	flee := status.Compelled{Word: "flee", By: bardID, Direction: status.CompelAway, Pace: status.PaceDash, Cornered: status.CorneredStand}
 	for _, tc := range []struct {
@@ -192,22 +196,18 @@ func (s *ObeyTestSuite) TestAnOrderNothingKnowsHowToObeyIsRefused() {
 		in       *ObeyInput
 		contains string
 	}{
-		{"a word with no arm", &ObeyInput{
-			Interaction: &Input{Game: rulebookGame()}, Member: heroID, Compulsion: status.Compelled{Word: "halt", By: bardID},
-			Source: commandedRef(),
-		}, `"halt" is not an act`},
-		{"no word at all", &ObeyInput{
-			Interaction: &Input{Game: rulebookGame()}, Member: heroID, Compulsion: status.Compelled{By: bardID},
-			Source: commandedRef(),
-		}, "compels nothing"},
 		{"nobody compelled", &ObeyInput{
 			Interaction: &Input{Game: rulebookGame()}, Compulsion: flee, Source: commandedRef(),
 		}, "nobody was compelled"},
-		{"compelled by nobody", &ObeyInput{
-			Interaction: &Input{Game: rulebookGame()}, Member: heroID,
-			Compulsion: status.Compelled{Word: "flee", Direction: status.CompelAway, Pace: status.PaceDash, Cornered: status.CorneredStand},
-			Source:     commandedRef(),
-		}, "goes away nobody"},
+		{"no cause", &ObeyInput{
+			Interaction: &Input{Game: rulebookGame()}, Member: heroID, Compulsion: flee,
+		}, "names no cause: the held status that compels it is its source"},
+		{"a cause that is no ref", &ObeyInput{
+			Interaction: &Input{Game: rulebookGame()}, Member: heroID, Compulsion: flee, Source: core.Ref{ID: "commanded"},
+		}, "names a cause that is not a ref"},
+		{"a cause with no shape to stand on", &ObeyInput{
+			Interaction: &Input{Game: rulebookGame()}, Member: heroID, Compulsion: status.Compelled{Word: "$word"},
+		}, "names no cause"},
 		{"a machine somebody else chose", &ObeyInput{
 			Interaction: &Input{Game: rulebookGame(), Machine: NewSave(&SaveInput{})}, Member: heroID,
 			Compulsion: flee, Source: commandedRef(),

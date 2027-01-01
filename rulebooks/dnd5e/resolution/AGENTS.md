@@ -37,8 +37,15 @@ which part is [`../CLAUDE.md`](../CLAUDE.md).
   `status.Compelled.Check`, which Obey calls (it keeps no rule of its own);
   a hole left unfilled is refused too. Each act in the rulebook's set
   (`status.CompelActs()`, today grovel) has an arm here, and a test fails
-  when the rulebook names an act with none. Tests pin Command's menu, every
-  rulebook compulsion and every shape Check accepts against what Obey does.
+  when the rulebook names an act with none. A compulsion that cannot be
+  carried out (its shape) is NOT an error: the creature stands, told why
+  (`ObeyOutput.Refused`: Cause, and two sentences kept apart by name:
+  `Told`, the table's, which a driver carries as the pass's Why, and
+  `Diagnostic`, the host's, never put in a beat), so a bad status never
+  wedges a fight. A caller's
+  mistake (no Member, no Source) still fails the verb. Tests pin Command's
+  menu, every rulebook compulsion and every shape Check accepts against
+  what Obey does.
 - **The target step** ([`target_step.go`](./target_step.go)). Every damage
   source — a strike's blow, a contest's damage — delivers through
   `receiveDamage`: the dealt fold (the source's rules), a made save's halving,

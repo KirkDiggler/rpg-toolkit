@@ -76,6 +76,7 @@ func (s *ObeyTestSuite) obeyed(compulsion status.Compelled, source core.Ref) Imp
 		Member: heroID, Compulsion: compulsion, Source: source,
 	})
 	s.Require().NoError(err)
+	s.Require().Nil(out.Refused, "a compulsion a rulebook status holds is carried out, never stood")
 	s.Require().Len(out.Effects, 1, "a compelled walk imposes the walk and nothing else")
 	s.Require().NotNil(out.Effects[0].Move)
 	return out.Effects[0]
@@ -170,17 +171,19 @@ func (s *ObeyTestSuite) TestCommandsGrovelIsStillAnActAndWalksNobody() {
 	s.Equal(1, s.countProne(fixtures.sheet(out.Resolved, heroID).Statuses))
 }
 
-// Door: Obey's refusal, before any interaction opens. The rulebook's one
-// rule ([status.Compelled.Check]) refuses these at the giving and the load;
-// Obey calls the same rule on what it is handed, because a compulsion may
-// come from anywhere, and refuses a hole Check lets through. A Direction drives the
-// turn and without one the Word is an act, so each is refused in words: a
-// walk word whose data goes the other way; an act beside a way; a walk
-// word with no data (the word switch keeps only acts); a way with no pace
-// or no cornered; a pace or cornered with no way; a word outside a set; a
-// way from nobody; a compulsion of nothing; and no cause. Catches: a
-// contradiction obeyed by whichever half happened to be read, or a
-// compelled turn narrated with no cause.
+// Door: Obey's refusal of a compulsion's SHAPE. The rulebook's one rule
+// ([status.Compelled.Check]) refuses these at the giving and the load; Obey
+// calls the same rule on what it is handed, because a compulsion may come
+// from anywhere, and refuses a hole Check lets through. A Direction drives
+// the turn and without one the Word is an act, so each is refused in words:
+// a walk word whose data goes the other way; an act beside a way; a walk
+// word with no data; a way with no pace or no cornered; a pace or cornered
+// with no way; a word outside a set; a way from nobody; a compulsion of
+// nothing; a hole. A refused shape is not an error: the turn's answer is
+// that the creature STANDS, told why under its own compulsion
+// ([ObeyOutput.Refused]), and nothing is imposed. Catches: a contradiction
+// obeyed by whichever half happened to be read, or a refusal that fails
+// the verb and so wedges the fight.
 func (s *ObeyTestSuite) TestACompulsionThatCannotBeObeyedIsRefusedInWords() {
 	for _, tc := range []struct {
 		name       string
@@ -216,8 +219,6 @@ func (s *ObeyTestSuite) TestACompulsionThatCannotBeObeyedIsRefusedInWords() {
 			commandedRef(), `compelled goes away nobody: it names no one to measure from`},
 		{"nothing", status.Compelled{By: bardID},
 			commandedRef(), `compels nothing: it names no word and no direction`},
-		{"no cause", status.Compelled{By: bardID, Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: status.CorneredStand},
-			core.Ref{}, `names no cause: the held status that compels it is its source`},
 		{"an act by nobody", status.Compelled{Word: "grovel"},
 			commandedRef(), `compelled to grovel by nobody`},
 		// Check passes a hole as open (a giving fills it); Obey is handed
@@ -234,12 +235,8 @@ func (s *ObeyTestSuite) TestACompulsionThatCannotBeObeyedIsRefusedInWords() {
 			commandedRef(), `its cornered is still the hole "$cornered"`},
 	} {
 		s.Run(tc.name, func() {
-			out, err := Obey(s.ctx, &ObeyInput{
-				Interaction: &Input{Game: rulebookGame()}, Member: heroID, Compulsion: tc.compulsion, Source: tc.source,
-			})
-			s.Require().ErrorIs(err, ErrBadAction)
-			s.Require().Contains(err.Error(), tc.contains)
-			s.Nil(out)
+			stood := s.stood(tc.compulsion, tc.source)
+			s.Contains(stood.Diagnostic, tc.contains)
 		})
 	}
 }

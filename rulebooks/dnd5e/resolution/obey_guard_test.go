@@ -35,8 +35,9 @@ func (s *ObeyTestSuite) TestEveryActTheRulebookNamesHasAnArm() {
 // Door: Obey, over every compulsion the rulebook's one rule accepts in a
 // small space that covers each field's words, holes, the empty value and a
 // word outside its set. Each shape [status.Compelled.Check] accepts is
-// either obeyed (no hole in it) or refused in words as a hole (one in it);
-// none panics, and none is refused for any other reason. Catches: Obey
+// either obeyed (no hole in it) or stood, told why as a hole (one in it);
+// none panics, none fails the verb, and none is refused for any other
+// reason. Catches: Obey
 // adding a rule the rulebook does not hold, a hole walked as a value, or a
 // shape that reaches no arm.
 func (s *ObeyTestSuite) TestEveryShapeTheRuleAcceptsIsObeyedOrRefusedAsAHole() {
@@ -65,8 +66,8 @@ func (s *ObeyTestSuite) TestEveryShapeTheRuleAcceptsIsObeyedOrRefusedAsAHole() {
 	s.Positive(accepted, "the space holds shapes the rule accepts")
 }
 
-// obeyedOrHole asserts Obey obeys c when it holds no hole and refuses it in
-// words naming the hole when it does.
+// obeyedOrHole asserts Obey obeys c when it holds no hole and stands it,
+// told why in words naming the hole, when it does.
 func (s *ObeyTestSuite) obeyedOrHole(c status.Compelled) {
 	holed := false
 	for _, v := range []string{c.Word, c.By, string(c.Direction), string(c.Pace), string(c.Cornered)} {
@@ -82,11 +83,13 @@ func (s *ObeyTestSuite) obeyedOrHole(c status.Compelled) {
 			Member: heroID, Compulsion: c, Source: commandedRef(),
 		})
 	}, "%+v", c)
+	s.Require().NoError(err, "%+v", c)
 	if holed {
-		s.Require().ErrorIs(err, ErrBadAction, "%+v", c)
-		s.Contains(err.Error(), "is still the hole", "%+v", c)
+		s.Require().NotNil(out.Refused, "%+v", c)
+		s.Contains(out.Refused.Diagnostic, "is still the hole", "%+v", c)
+		s.Empty(out.Effects, "%+v", c)
 		return
 	}
-	s.Require().NoError(err, "%+v", c)
+	s.Nil(out.Refused, "%+v", c)
 	s.NotEmpty(out.Effects, "%+v", c)
 }

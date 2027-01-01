@@ -19,7 +19,7 @@ import (
 // the turn; without one, the Word is an act. The rule is the rulebook's,
 // and there is ONE: [status.Compelled.Check], which the giving, the load
 // and Obey all call. So the walk is read from the compulsion's Direction,
-// Pace and Cornered, and the switch below holds an arm for each act in the
+// Pace and Cornered, and [compelArms] holds an arm for each act in the
 // rulebook's closed set ([status.CompelActs]); what an act MEANS is this
 // package's to carry out (ADR-0045), and a test holds that every act named
 // there has an arm here.
@@ -50,9 +50,10 @@ type ObeyInput struct {
 	// later, because the giver may be dead, unconscious or across the map by
 	// the time the turn comes round, and the anchor is still the anchor.
 	// Direction, Pace and Cornered are the walk; Word is an act. A compulsion
-	// this package cannot carry out is refused rather than passed over,
-	// because a compelled creature whose turn did nothing would look exactly
-	// like a creature that was never compelled.
+	// this package cannot carry out stands TOLD WHY ([ObeyRefusal]) rather
+	// than passed over in silence, because a compelled creature whose turn
+	// did nothing would look exactly like a creature that was never
+	// compelled.
 	Compulsion status.Compelled
 
 	// Source is what the effects name as their cause: the held status that
@@ -68,7 +69,52 @@ type ObeyInput struct {
 type ObeyOutcome struct {
 	// Effects is what the word imposed, in the order the rules imposed them.
 	Effects []ImposedEffect
+
+	// Refused is set when the compulsion could not be carried out, and
+	// then Effects is empty ([ObeyOutput.Refused]).
+	Refused *ObeyRefusal
 }
+
+// ObeyRefusal is a compulsion this package could not carry out, and the
+// turn's answer to it: the creature STANDS, its turn done.
+//
+// A REFUSAL, NOT AN ERROR, and the line is drawn at whose mistake it is.
+// The compulsion's SHAPE is the sheet's: a hole never filled, a shape
+// [status.Compelled.Check] refuses, an act the rulebook names with no arm
+// here. Each is deterministic, so an error would fail the verb that reached
+// the turn and every retry with it; the turn would never end and the status
+// that compels it would never drain on its count. What a creature does
+// when its compulsion cannot be carried out is part of what a compulsion
+// means, so it is answered here, and never left to each caller to invent.
+// A CALLER'S mistake is still an error ([Obey]'s doc): no Member, no
+// Source, no interaction.
+//
+// TOLD, NEVER SILENT (fail closed, not fail silent): a compelled creature
+// that stood for no reason anyone could read would hide the bad status.
+// TWO READERS, TWO SENTENCES. The table reads the stand in the world's
+// words (Told), and the host reads what is wrong with the status
+// (Diagnostic). The two are kept apart by name, because the diagnostic
+// speaks of holes, fields and what an author should write, and a stayed
+// beat goes to the members of the story. Words only, as [RefusedStep.Why]
+// is: for a reader to show, not to branch on.
+type ObeyRefusal struct {
+	// Cause is the held status that compels the creature ([ObeyInput.Source]),
+	// what the stand is told under: a driver's [encounter.Pass] Cause.
+	Cause core.Ref
+	// Told is the table's sentence, the same for every refusal: it stands,
+	// held by a compulsion it cannot follow. THIS is what a driver puts in
+	// [encounter.Pass] Why, and so in the stayed beat every member reads.
+	Told string
+	// Diagnostic is the host's sentence: the refusal as the rules made it
+	// ("its compulsion is not filled: its direction is still the hole
+	// ..."), for the host's log, to find the bad status. Never put in a
+	// beat.
+	Diagnostic string
+}
+
+// standsTold is [ObeyRefusal.Told]: a stand in the world's words, with no
+// hole, no field and nothing an author is told to write.
+const standsTold = "it stands, held by a compulsion it cannot follow"
 
 func (ObeyOutcome) isOutcome() {}
 
@@ -79,6 +125,13 @@ type ObeyOutput struct {
 	// whoever owns the board; a condition is already applied by the time this
 	// comes back.
 	Effects []ImposedEffect
+
+	// Refused is set, and Effects empty, when the compulsion could not be
+	// carried out ([ObeyRefusal]): the creature stands. A driver carries it
+	// as a pass that names its cause, [encounter.Pass]{Cause: Refused.Cause,
+	// Why: Refused.Told}, so the turn ends told why, and gives the host
+	// Refused.Diagnostic.
+	Refused *ObeyRefusal
 
 	// Resolved is the interaction's own output: the world, the dirty sheets and
 	// the hooks. The caller saves it exactly as it saves any other verb's, which
@@ -118,8 +171,19 @@ type ObeyOutput struct {
 // rulebook's set ([status.CompelActs]). Whether a compulsion can be carried
 // out at all is the rulebook's one rule, [status.Compelled.Check]: a word
 // and data that disagree, an act beside a way, a word that is no act, a way
-// without its pace or cornered are each [ErrBadAction] in its words. A hole
-// left unfilled is refused too ([refuseHoles]).
+// without its pace or cornered. A hole left unfilled is refused too
+// ([refuseHoles]), and so is an act with no arm here.
+//
+// # A compulsion that cannot be carried out stands
+//
+// Each of those is the compulsion's own shape, and none is an error: the
+// creature stands, told why ([ObeyOutput.Refused]), so the turn ends and
+// the status drains on its own count.
+//
+// Errors: [ErrNilInput] with no input or no interaction; [ErrBadAction]
+// for a machine already chosen, nobody compelled, or a Source that is
+// empty or not a ref (a stand is told under it); whatever resolving the
+// act returns.
 func Obey(ctx context.Context, in *ObeyInput) (*ObeyOutput, error) {
 	machine, err := newObey(in)
 	if err != nil {
@@ -138,7 +202,7 @@ func Obey(ctx context.Context, in *ObeyInput) (*ObeyOutput, error) {
 		return nil, fmt.Errorf("%w: obeying %q produced %T", ErrBadStep, in.Source.ID, out.Outcome)
 	}
 
-	return &ObeyOutput{Effects: outcome.Effects, Resolved: out}, nil
+	return &ObeyOutput{Effects: outcome.Effects, Refused: outcome.Refused, Resolved: out}, nil
 }
 
 // obeyMachine is one word, as steps over data.
@@ -190,25 +254,47 @@ func newObey(in *ObeyInput) (Machine, error) {
 	if in.Member == "" {
 		return nil, fmt.Errorf("%w: nobody was compelled", ErrBadAction)
 	}
-	if err := refuseHoles(in.Compulsion); err != nil {
-		return nil, fmt.Errorf("%w: %q's compulsion %w", ErrBadAction, in.Member, err)
-	}
-	if err := in.Compulsion.Check(); err != nil {
-		return nil, fmt.Errorf("%w: %q's compulsion: %w", ErrBadAction, in.Member, err)
-	}
 	if in.Source.ID == "" {
 		return nil, fmt.Errorf("%w: %q's compelled turn names no cause: the held status that compels it is its source", ErrBadAction, in.Member)
+	}
+	if err := in.Source.IsValid(); err != nil {
+		return nil, fmt.Errorf("%w: %q's compelled turn names a cause that is not a ref: %w", ErrBadAction, in.Member, err)
 	}
 
 	return &obeyMachine{in: in}, nil
 }
 
-// refuseHoles refuses a compulsion with a hole left in any of its five
+// cannotObey is why c cannot be carried out, in words, or "" when it can:
+// a hole never filled, a shape the rulebook's one rule refuses, or an act
+// with no arm here. The first found is the one told.
+func cannotObey(c status.Compelled) string {
+	if err := refuseHoles(c); err != nil {
+		return "its compulsion " + err.Error()
+	}
+	if err := c.Check(); err != nil {
+		return "its compulsion cannot be carried out: " + err.Error()
+	}
+	if _, armed := compelArms[c.Word]; c.Direction == "" && !armed {
+		return fmt.Sprintf("its compulsion's act %q has no arm here: nothing carries it out", c.Word)
+	}
+	return ""
+}
+
+// compelArms carries out each act in the rulebook's set
+// ([status.CompelActs]), one arm per act: what an act MEANS is this
+// package's (ADR-0045). TestEveryActTheRulebookNamesHasAnArm and
+// TestEveryArmIsAnActTheRulebookNames hold the two lists together. A
+// variable so a test can stand in for a rulebook act added before its arm.
+var compelArms = map[string]func(*obeyMachine, *Participants) (Step, error){
+	status.CompelGrovel: (*obeyMachine).grovel,
+}
+
+// refuseHoles finds a compulsion with a hole left in any of its five
 // fields. [status.Compelled.Check] passes a hole as open, because it also
 // checks a status as written, before a giving fills it; Obey is handed what
 // a holder's sheet holds, where every hole a giving had was filled. A hole
 // still there would be read as a value (a "$direction" walked toward), so
-// it is refused, naming the field and the hole.
+// it is refused ([cannotObey]), naming the field and the hole.
 func refuseHoles(c status.Compelled) error {
 	for _, f := range []struct{ field, value string }{
 		{"word", c.Word}, {"by", c.By}, {"direction", string(c.Direction)},
@@ -227,20 +313,13 @@ func refuseHoles(c status.Compelled) error {
 // the word is an act.
 func (m *obeyMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	c := m.in.Compulsion
+	if why := cannotObey(c); why != "" {
+		return Done{Outcome: ObeyOutcome{Refused: &ObeyRefusal{Cause: m.in.Source, Told: standsTold, Diagnostic: why}}}, nil
+	}
 	if c.Direction != "" {
 		return Done{Outcome: ObeyOutcome{Effects: []ImposedEffect{m.walk(c)}}}, nil
 	}
-	switch c.Word {
-	case status.CompelGrovel:
-		return m.grovel(cast)
-	default:
-		// newObey's Check admitted only the rulebook's acts, so this is an
-		// act with no arm here (TestEveryActTheRulebookNamesHasAnArm holds
-		// the set against the switch) rather than a bad order. It refuses instead
-		// of finishing empty, because a compelled turn that imposed nothing
-		// looks exactly like a turn nobody was compelled on.
-		return nil, fmt.Errorf("%w: %q reached the machine with no arm", ErrBadAction, c.Word)
-	}
+	return compelArms[c.Word](m, cast)
 }
 
 // walk describes the move the compulsion's data asks for.
