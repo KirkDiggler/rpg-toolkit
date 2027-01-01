@@ -16,7 +16,9 @@ import (
 )
 
 // status_lapse.go keeps a status's rounds of world time. There is one timer
-// per application and count, saved with the run. Empty count is the giving's
+// per holder, application and count, saved with the run (Kirk's ruling 23a,
+// rpg-project#1949: a status given to several holders under one link, as a
+// place's occupants or a song's hearers are, is one timer per holder). Empty count is the giving's
 // own timer. Each timer fires one [StatusLapsed] boundary to its holder when
 // due; the host can also scale its remaining rounds down, possibly firing it
 // at once without spending a round.
@@ -53,7 +55,9 @@ type StatusLapseData struct {
 	Place string `json:"place,omitempty"`
 	// Status is the status's id in the world's list or the rulebook's.
 	Status string `json:"status"`
-	// Application is the host's opaque id for this status on this holder.
+	// Application is the host's opaque id for this status. Several holders
+	// may share one (a link a status was given to each of them under); the
+	// timer is still each holder's own.
 	Application string `json:"application"`
 	// Count is the host's opaque count name. Empty is the giving's own
 	// count and is omitted from the saved run.
@@ -88,7 +92,8 @@ type ArmStatusLapseInput struct {
 	Place string
 	// Status is the status's id.
 	Status string
-	// Application is the host's id for this status on this holder.
+	// Application is the host's id for this status; several holders may
+	// share one, each with its own timer.
 	Application string
 	// Count is the host's opaque count name; empty is the giving's own count.
 	Count string
@@ -98,7 +103,8 @@ type ArmStatusLapseInput struct {
 
 // ArmStatusLapse starts a timer at its holder's clock's reading plus Rounds —
 // the world's high-water, or the fight's round for a member in one —
-// replacing only the timer with the same application and count.
+// replacing only the timer with the same holder, application and count: another
+// holder's count of the same application and name keeps running.
 //
 // Errors: [ErrNilInput]; [ErrInvalidData] for both or neither of a member
 // and a place, an empty status or application, or rounds outside 1 to 1000;
@@ -131,9 +137,10 @@ func (e *Encounter) ArmStatusLapse(in *ArmStatusLapseInput) error {
 
 // ClearStatusLapseInput is [Encounter.ClearStatusLapse]'s input.
 //
-// With Member and Count both empty it clears every timer of Application.
-// With both set it stops that one count and nothing else. One without the
-// other is refused.
+// With Member and Count both empty it clears every timer of Application,
+// whoever holds it. With both set it stops that member's one count and
+// nothing else: another holder's count of the same name keeps running. One
+// without the other is refused.
 type ClearStatusLapseInput struct {
 	// Application identifies the timers to take off: all of them, including
 	// its own count, unless Member and Count name one.
@@ -151,14 +158,15 @@ type ClearStatusLapseInput struct {
 // ClearStatusLapse takes timers of an application off, so a stale count can
 // never end a later giving of the same status. With neither Member nor Count
 // it takes every timer of the application. With both it stops only the timer
-// of that count, held by that member, and every other count of the
-// application keeps running and lapses on time. Neither form announces a
+// of that count held by that member, and every other count of the
+// application, that member's or another holder's, keeps running and lapses
+// on time. Neither form announces a
 // lapse, and an application or count with no timer is no error. A clearing
 // changes only the saved timers ([EncounterData]'s lapses), as the clear-all
 // does; it writes no beat.
 //
 // Errors: [ErrNilInput]; [ErrInvalidData] when only one of Member and Count is
-// set, or when the named count is running under another member.
+// set.
 func (e *Encounter) ClearStatusLapse(in *ClearStatusLapseInput) error {
 	if in == nil {
 		return fmt.Errorf("clear status lapse: %w", ErrNilInput)
@@ -168,16 +176,7 @@ func (e *Encounter) ClearStatusLapse(in *ClearStatusLapseInput) error {
 			in.Application, in.Member, in.Count, ErrInvalidData)
 	}
 	if in.Count != "" {
-		key := lapseKey(in.Application, in.Count)
-		d, running := e.lapseAt[key]
-		if !running {
-			return nil
-		}
-		if d.Member != in.Member {
-			return fmt.Errorf("clear status lapse %q: count %q is held by %q, not %q: %w",
-				in.Application, in.Count, d.Member, in.Member, ErrInvalidData)
-		}
-		e.disarmLapse(key)
+		e.disarmLapse(lapseKey(in.Member, "", in.Application, in.Count))
 		return nil
 	}
 	for key, d := range e.lapseAt {
@@ -190,7 +189,13 @@ func (e *Encounter) ClearStatusLapse(in *ClearStatusLapseInput) error {
 
 // ScaleStatusLapseInput is [Encounter.ScaleStatusLapse]'s input.
 type ScaleStatusLapseInput struct {
-	// Application is the host's id for this status on its holder.
+	// Member is the holder when a member holds the count. Exactly one of
+	// Member and Place is set: a count is its holder's, and several holders
+	// may hold one application and count, each its own timer.
+	Member MemberID
+	// Place is the holder when an authored place holds the count.
+	Place string
+	// Application is the host's id for this status, as armed.
 	Application string
 	// Count is the host's opaque count name; empty is the giving's own count.
 	Count string
@@ -211,24 +216,30 @@ type ScaleStatusLapseOutput struct {
 	RoundsLeft uint64
 }
 
-// ScaleStatusLapse multiplies the named timer's remaining rounds, on its
-// holder's clock, by
+// ScaleStatusLapse multiplies the named holder's timer's remaining rounds, on
+// its clock, by
 // Times/Over, rounding down without advancing either clock. If none remain,
 // it deletes the timer and announces one [StatusLapsed] boundary immediately.
-// A missing timer is not an error.
+// A missing timer is not an error: another holder's count of the same
+// application and name is not this holder's, and is left as it is.
 //
-// Errors: [ErrNilInput], [ErrInvalidData] for a ratio outside 0 <= Times <=
-// Over with Over >= 1, or an [Announcer] error after deletion. As with other
+// Errors: [ErrNilInput], [ErrInvalidData] for both or neither of a member and
+// a place, or a ratio outside 0 <= Times <= Over with Over >= 1, or an
+// [Announcer] error after deletion. As with other
 // verbs, the caller discards the encounter unsaved on error; the timer is
 // not restored when the announcement fails.
 func (e *Encounter) ScaleStatusLapse(in *ScaleStatusLapseInput) (*ScaleStatusLapseOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("scale status lapse: %w", ErrNilInput)
 	}
+	if (in.Member == "") == (in.Place == "") {
+		return nil, fmt.Errorf("scale status lapse: a holder is a member or a place, exactly one, given member %q and place %q: %w",
+			in.Member, in.Place, ErrInvalidData)
+	}
 	if in.Over < 1 || in.Times < 0 || in.Times > in.Over {
 		return nil, fmt.Errorf("scale status lapse: a lapse scale needs 0 <= times <= over and over >= 1: %w", ErrInvalidData)
 	}
-	key := lapseKey(in.Application, in.Count)
+	key := lapseKey(in.Member, in.Place, in.Application, in.Count)
 	d, found := e.lapseAt[key]
 	if !found {
 		return &ScaleStatusLapseOutput{}, nil
@@ -259,11 +270,28 @@ func (e *Encounter) ScaleStatusLapse(in *ScaleStatusLapseInput) (*ScaleStatusLap
 // statusLapseKey is the heap and record key, never saved or sent to the host.
 type statusLapseKey string
 
-// lapseKey frames two opaque strings as one ordered heap key. Escape each NUL
-// in the application as NUL-1, then end it with NUL-0. The terminator sorts
-// before any continuation, so ties pop by application and then by raw count.
-func lapseKey(application, count string) statusLapseKey {
-	return statusLapseKey(strings.ReplaceAll(application, "\x00", "\x00\x01") + "\x00\x00" + count)
+// lapseKey frames a timer's application, count and holder as one ordered
+// heap key. Escape each NUL in the application and the count as NUL-1, then
+// end each with NUL-0; the holder follows, "m" and the member or "p" and the
+// place. The terminator sorts before any continuation, so ties pop by
+// application, then count, then holder (members before places): a single
+// holder's timers pop exactly as they did before the holder was in the key.
+func lapseKey(member MemberID, place, application, count string) statusLapseKey {
+	holder := "m" + string(member)
+	if place != "" {
+		holder = "p" + place
+	}
+	return statusLapseKey(lapseKeyPart(application) + lapseKeyPart(count) + holder)
+}
+
+// lapseKeyPart is one opaque string of [lapseKey], escaped and terminated.
+func lapseKeyPart(s string) string {
+	return strings.ReplaceAll(s, "\x00", "\x00\x01") + "\x00\x00"
+}
+
+// key is d's [lapseKey].
+func (d StatusLapseData) key() statusLapseKey {
+	return lapseKey(d.Member, d.Place, d.Application, d.Count)
 }
 
 // armLapse puts one timer in the record and, when its holder is on the world
@@ -273,7 +301,7 @@ func (e *Encounter) armLapse(d StatusLapseData, fight bool) {
 	if e.lapseAt == nil {
 		e.lapseAt = make(map[statusLapseKey]StatusLapseData)
 	}
-	key := lapseKey(d.Application, d.Count)
+	key := d.key()
 	if fight {
 		e.lapses.Disarm(key)
 	} else {
@@ -348,7 +376,7 @@ func (e *Encounter) lapseKeysOf(member MemberID) []statusLapseKey {
 
 // fightLapsesDue fires every count a member of bubble holds that is due at
 // or before round, the round its wrap just started: [StatusLapsed] carrying
-// the fight's Round, by application and count. Each is deleted before it is
+// the fight's Round, by application, count and holder. Each is deleted before it is
 // announced.
 func (e *Encounter) fightLapsesDue(bubble *clock.Turn, round int) error {
 	if len(e.lapseAt) == 0 {
@@ -407,7 +435,7 @@ func (e *Encounter) lapseHolderExists(member MemberID, place string) error {
 
 // worldRoundsDue tells the host every world round raised since the last it
 // was told, in order, in ONE Announce call: for each round, the timers due on
-// it ([StatusLapsed], by application and count) and then the round itself
+// it ([StatusLapsed], by application, count and holder) and then the round itself
 // ([WorldRoundPassed]), told whether or not anything was due. Each fired
 // timer is deleted BEFORE it is announced, so it cannot fire twice.
 //
@@ -447,7 +475,8 @@ func (e *Encounter) dropLapsesOf(member MemberID) {
 	}
 }
 
-// lapsesData is a detached snapshot sorted by application and count; nil when none.
+// lapsesData is a detached snapshot sorted by application, count and holder,
+// as the heap pops them; nil when none.
 func (e *Encounter) lapsesData() []StatusLapseData {
 	if len(e.lapseAt) == 0 {
 		return nil
@@ -457,13 +486,7 @@ func (e *Encounter) lapsesData() []StatusLapseData {
 		out = append(out, d)
 	}
 	slices.SortFunc(out, func(a, b StatusLapseData) int {
-		switch {
-		case a.Application < b.Application:
-			return -1
-		case a.Application > b.Application:
-			return 1
-		}
-		return strings.Compare(a.Count, b.Count)
+		return strings.Compare(string(a.key()), string(b.key()))
 	})
 	return out
 }
@@ -471,8 +494,8 @@ func (e *Encounter) lapsesData() []StatusLapseData {
 // restoreLapses validates the saved timers against the restored roster and
 // field and arms the heap. Refused with [ErrInvalidData]: both or neither of
 // a member and a place, a member not in the roster, a place the field does
-// not have, an empty application, a repeated application/count pair, or a
-// round of 0. A saved timer without Count is that application's own count.
+// not have, an empty application, one holder's application/count pair listed
+// twice, or a round of 0. A saved timer without Count is that application's own count.
 //
 // It also sets the last world round told to the restored high-water: every
 // round raised before the save was told in the verb that raised it. Which
@@ -495,11 +518,15 @@ func (e *Encounter) restoreLapses(saved []StatusLapseData) error {
 		if d.At == 0 {
 			return fmt.Errorf("status lapse %q is due at round 0: %w", d.Application, ErrInvalidData)
 		}
-		if _, dup := e.lapseAt[lapseKey(d.Application, d.Count)]; dup {
-			if d.Count != "" {
-				return fmt.Errorf("status lapse %q count %q is listed twice: %w", d.Application, d.Count, ErrInvalidData)
+		if _, dup := e.lapseAt[d.key()]; dup {
+			holder := string(d.Member)
+			if d.Place != "" {
+				holder = d.Place
 			}
-			return fmt.Errorf("status lapse %q is listed twice: %w", d.Application, ErrInvalidData)
+			if d.Count != "" {
+				return fmt.Errorf("status lapse %q count %q of %q is listed twice: %w", d.Application, d.Count, holder, ErrInvalidData)
+			}
+			return fmt.Errorf("status lapse %q of %q is listed twice: %w", d.Application, holder, ErrInvalidData)
 		}
 		fight, _, err := e.lapseClock(d.Member)
 		if err != nil {

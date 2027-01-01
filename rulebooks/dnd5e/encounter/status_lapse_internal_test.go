@@ -4,7 +4,7 @@
 package encounter
 
 // status_lapse_internal_test.go is A STATUS GIVEN FOR A NUMBER OF ROUNDS
-// (rpg-project#1080 S2): the encounter keeps one timer per application,
+// (rpg-project#1080 S2): the encounter keeps one timer per holder, application and count,
 // saved with the run, and announces one StatusLapsed boundary to that one
 // holder when the world clock reaches the round it is due.
 //
