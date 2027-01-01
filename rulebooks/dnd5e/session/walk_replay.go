@@ -16,8 +16,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-const walkReplayCutTag = "walk_replay_cut"
-
 type walkReplayInput struct {
 	recipient encounter.MemberID
 	source    record.Entry   // the original authorized direct movement beat
@@ -45,22 +43,6 @@ func (p *walkCutPoint) position() (spatial.Position, error) {
 	return spatial.Position{X: *p.X, Y: *p.Y}, nil
 }
 
-type retainedWalkCut struct {
-	Schema    int                `json:"schema"`
-	Recipient encounter.MemberID `json:"recipient"`
-	Source    uint64             `json:"source_seq"`
-	Mover     string             `json:"mover"`
-	From      *walkCutPoint      `json:"from"`
-	To        *walkCutPoint      `json:"to"`
-	Own       *bool              `json:"own"`
-	Visible   []walkCutPoint     `json:"visible"`
-	Sight     *struct {
-		Seen      json.RawMessage      `json:"seen"`
-		Confirmed *uint64              `json:"confirmed_at"`
-		Via       []perception.Channel `json:"current_via"`
-	} `json:"sight"`
-}
-
 // readStandaloneWalk refuses all other same-action effects rather than
 // reporting an apparently complete delivery. An authorized legacy landing
 // without a matching direct recipient receipt cannot supply its origin.
@@ -79,57 +61,42 @@ func readStandaloneWalk(in walkReplayInput) (*standAloneWalk, error) {
 	if err != nil {
 		return nil, err
 	}
-	var cut *retainedWalkCut
+	var cut *encounter.WalkReplayCut
 	seen := make(map[encounter.MemberID]bool)
 	last := in.source.Seq
 	for _, row := range in.entries {
-		var receipt retainedWalkCut
+		receipt, err := encounter.ReadWalkReplayCut(row)
 		if row.Seq != last+1 || row.At != in.source.At || len(row.Audience) != 0 || row.Tags[encounter.ActTag] != act ||
-			row.Tags["tag"] != walkReplayCutTag || !decodeWalkObject(row.Payload, &receipt) || receipt.Schema != 1 ||
-			receipt.Source != in.source.Seq || receipt.Mover != moved.Member || receipt.Recipient == "" || seen[receipt.Recipient] ||
+			err != nil ||
+			receipt.Source != in.source.Seq || string(receipt.Mover) != moved.Member || seen[receipt.Recipient] ||
 			!slices.Contains(in.source.Audience, receipt.Recipient) {
 			return nil, fmt.Errorf("walk replay: unsupported or mislinked landing result")
 		}
 		last = row.Seq
 		seen[receipt.Recipient] = true
 		if receipt.Recipient == in.recipient {
-			cut = &receipt
+			cut = receipt
 		}
 	}
-	if cut == nil || cut.Own == nil || *cut.Own != (cut.Mover == string(in.recipient)) {
+	if cut == nil {
 		return nil, fmt.Errorf("walk replay: no complete result for this seat")
 	}
 	return projectStandaloneWalk(cut, destination)
 }
 
-func projectStandaloneWalk(cut *retainedWalkCut, destination spatial.Position) (*standAloneWalk, error) {
-	from, fromErr := cut.From.position()
-	to, toErr := cut.To.position()
-	if fromErr != nil || toErr != nil || from == to || to != destination {
+func projectStandaloneWalk(cut *encounter.WalkReplayCut, destination spatial.Position) (*standAloneWalk, error) {
+	if cut.To != destination {
 		return nil, fmt.Errorf("walk replay: invalid witnessed endpoints")
 	}
-	out := &standAloneWalk{mover: cut.Mover, from: from, to: to, own: *cut.Own}
-	for _, raw := range cut.Visible {
-		cell, err := raw.position()
-		if err != nil {
-			return nil, err
-		}
-		out.visible = append(out.visible, cell)
-	}
-	if out.own {
-		if cut.Sight != nil || !slices.Contains(out.visible, to) {
-			return nil, fmt.Errorf("walk replay: incomplete owner result")
-		}
+	out := &standAloneWalk{mover: string(cut.Mover), from: cut.From, to: cut.To, own: cut.Own, visible: cut.Visible}
+	if cut.Own {
 		return out, nil
 	}
-	if cut.Sight == nil || cut.Sight.Confirmed == nil || !slices.Equal(cut.Sight.Via, []perception.Channel{perception.Sight}) {
-		return nil, fmt.Errorf("walk replay: incomplete witness result")
-	}
-	projected := projectSeen(perception.Sight, cut.Sight.Seen)
-	if projected == nil || projected.Position != to {
+	projected := projectSeen(perception.Sight, cut.Sight.Payload)
+	if projected == nil || projected.Position != destination {
 		return nil, fmt.Errorf("walk replay: witness position disagrees with landing")
 	}
-	out.sight = &Sighting{Subject: cut.Mover, At: *cut.Sight.Confirmed, Status: "current", Channel: string(perception.Sight),
+	out.sight = &Sighting{Subject: string(cut.Mover), At: cut.Sight.Confirmed, Status: "current", Channel: string(perception.Sight),
 		CurrentVia: []string{string(perception.Sight)}, Seen: projected}
 	return out, nil
 }

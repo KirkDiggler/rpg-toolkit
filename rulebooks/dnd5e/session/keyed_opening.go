@@ -45,12 +45,11 @@ type keyedOpeningStep struct {
 	perceived *Perceived        // includes Via for a friend's Story evidence
 }
 
-type keyedOpeningPhase string
+type keyedOpeningPhase = string
 
 const (
 	keyedOpeningLookPhase keyedOpeningPhase = "opening"
 	keyedWakeLookPhase    keyedOpeningPhase = "wake"
-	unlockObservationTag                    = "unlock_observation"
 )
 
 type keyedOpeningLook struct {
@@ -65,50 +64,6 @@ type keyedOpeningDoor struct {
 	state      encounter.DoorStateKind
 	currentVia []perception.Channel // empty for memory
 	at         uint64               // zero is a valid observation time
-}
-
-// unlockReceipt is the private wire format of the encounter diagnostic. The
-// link authenticates provenance only; no diagnostic field selects an audience
-// for the source action or another seat's testimony.
-type unlockReceipt struct {
-	Schema    int                `json:"schema"`
-	Recipient encounter.MemberID `json:"recipient"`
-	Source    uint64             `json:"source_seq"`
-	Phase     keyedOpeningPhase  `json:"phase"`
-	Visible   []struct {
-		X *float64 `json:"x"`
-		Y *float64 `json:"y"`
-	} `json:"visible"`
-	Door *struct {
-		ID         encounter.DoorID        `json:"id"`
-		State      encounter.DoorStateKind `json:"state"`
-		CurrentVia []perception.Channel    `json:"current_via"`
-		At         *uint64                 `json:"at"`
-	} `json:"door"`
-}
-
-func readUnlockReceipt(e record.Entry) (unlockReceipt, error) {
-	var row unlockReceipt
-	dec := json.NewDecoder(bytes.NewReader(e.Payload))
-	dec.DisallowUnknownFields()
-	if len(e.Audience) != 0 || !json.Valid(e.Payload) || dec.Decode(&row) != nil || row.Schema != 1 ||
-		row.Recipient == "" || row.Source == 0 || (row.Phase != keyedOpeningLookPhase && row.Phase != keyedWakeLookPhase) ||
-		(row.Door == nil && len(row.Visible) == 0) || (row.Visible != nil && len(row.Visible) == 0) {
-		return unlockReceipt{}, fmt.Errorf("keyed opening: invalid observation")
-	}
-	for _, cell := range row.Visible {
-		if cell.X == nil || cell.Y == nil {
-			return unlockReceipt{}, fmt.Errorf("keyed opening: incomplete floor coordinate")
-		}
-	}
-	if door := row.Door; door != nil {
-		if door.ID == "" || door.At == nil || *door.At > e.At || door.CurrentVia == nil ||
-			(door.State != encounter.DoorOpen && door.State != encounter.DoorClosed && door.State != encounter.DoorLocked) ||
-			(len(door.CurrentVia) > 0 && !slices.Equal(door.CurrentVia, []perception.Channel{perception.Sight})) {
-			return unlockReceipt{}, fmt.Errorf("keyed opening: invalid door testimony")
-		}
-	}
-	return row, nil
 }
 
 // keyedSource finds the retained source independently of its audience. The
@@ -197,14 +152,14 @@ func projectKeyedOpening(in keyedOpeningInput) (*keyedOpening, error) {
 	out := &keyedOpening{}
 	var visible []spatial.Position
 	for _, e := range in.record {
-		if e.Tags["tag"] == unlockObservationTag {
+		if e.Tags["tag"] == encounter.UnlockObservationTag {
 			if e.Tags[encounter.ActTag] != in.act {
 				if citesOpeningSource(e, source.Seq) {
 					return nil, fmt.Errorf("keyed opening: observation names the source under a different act")
 				}
 				continue
 			}
-			row, err := readUnlockReceipt(e)
+			row, err := encounter.ReadUnlockObservation(e)
 			if err != nil {
 				return nil, err
 			}
@@ -213,14 +168,11 @@ func projectKeyedOpening(in keyedOpeningInput) (*keyedOpening, error) {
 			}
 			if row.Recipient == in.recipient {
 				if row.Visible != nil {
-					visible = make([]spatial.Position, len(row.Visible))
-					for i, cell := range row.Visible {
-						visible[i] = spatial.Position{X: *cell.X, Y: *cell.Y}
-					}
+					visible = row.Visible
 				}
 				look := &keyedOpeningLook{phase: row.Phase, swept: row.Visible != nil, visible: visible}
 				if d := row.Door; d != nil {
-					look.door = &keyedOpeningDoor{id: d.ID, state: d.State, currentVia: d.CurrentVia, at: *d.At}
+					look.door = &keyedOpeningDoor{id: d.ID, state: d.State, currentVia: d.CurrentVia, at: d.At}
 				}
 				out.steps = append(out.steps, keyedOpeningStep{seq: e.Seq, at: e.At, look: look})
 			}
@@ -244,9 +196,9 @@ func citesOpeningSource(e record.Entry, source uint64) bool {
 	return json.Unmarshal(e.Payload, &head) == nil && head.Source == source
 }
 
-func checkUnlockReceipt(e record.Entry, row unlockReceipt, source record.Entry, door encounter.DoorID,
+func checkUnlockReceipt(e record.Entry, row *encounter.UnlockObservation, source record.Entry, door encounter.DoorID,
 	playerAt func(encounter.MemberID, uint64) bool) error {
-	if row.Source != source.Seq || e.Seq <= source.Seq || (row.Door != nil && row.Door.ID != door) ||
+	if row.SourceSeq != source.Seq || e.Seq <= source.Seq || (row.Door != nil && row.Door.ID != door) ||
 		(row.Phase == keyedOpeningLookPhase && e.At != source.At) || (row.Phase == keyedWakeLookPhase && e.At <= source.At) {
 		return fmt.Errorf("keyed opening: observation does not match its retained source")
 	}

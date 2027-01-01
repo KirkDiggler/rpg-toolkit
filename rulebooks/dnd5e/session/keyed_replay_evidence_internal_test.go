@@ -67,9 +67,9 @@ func TestKeyedSightMarkerRequiresExactTargetOnlyCoverage(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			in := keyedOpeningInput{act: act, recipient: "bob", story: []storyEntry{{Entry: row, via: tc.via, observer: "alice"}}}
-			check := &reviewedKeyedEvidence{markers: map[uint64]markerReplayCut{}}
+			check := &reviewedKeyedEvidence{markers: map[uint64]*encounter.UnlockReplaySight{}}
 			if tc.covered {
-				check.markers[row.Seq] = markerReplayCut{Recipient: "alice", Target: &tc.target, Unsupported: &tc.unsupported}
+				check.markers[row.Seq] = &encounter.UnlockReplaySight{Recipient: "alice", Target: tc.target, Unsupported: tc.unsupported}
 			}
 			err := verifyCoveredKeyedStory(in, map[uint64]record.Entry{row.Seq: row}, check, 2, tc.direct)
 			if tc.want {
@@ -78,5 +78,66 @@ func TestKeyedSightMarkerRequiresExactTargetOnlyCoverage(t *testing.T) {
 				require.Error(t, err)
 			}
 		})
+	}
+}
+
+func TestKeyedDeliveriesAcrossRealHallCuts(t *testing.T) {
+	for _, sharing := range []encounter.Sharing{encounter.SharingOwn, encounter.SharingView} {
+		t.Run(string(sharing), func(t *testing.T) {
+			world, caps := keyedHall(t, sharing, false, false, nil)
+			act, _ := keyedUnlock(t, world, servantsDoor)
+			for _, state := range []*encounter.Encounter{world, keyedReload(t, world, caps)} {
+				out, err := readKeyedDeliveries(keyedRead(t, state, act, "alice"), "dungeon")
+				require.ErrorContains(t, err, "unsupported direct sight changes")
+				require.Nil(t, out)
+				out, err = readKeyedDeliveries(keyedRead(t, state, act, "bob"), "dungeon")
+				if sharing == encounter.SharingView {
+					// Alice’s relayed sight marker also names a newly seen creature.
+					require.ErrorContains(t, err, "unsupported effect")
+					require.Nil(t, out)
+					continue
+				}
+				require.NoError(t, err)
+				require.NotEmpty(t, out)
+				require.NotNil(t, out[len(out)-1].Tick)
+				var door bool
+				for _, delivery := range out {
+					require.Nil(t, delivery.Cue, "a direct door look is not an attributed cue")
+					if delivery.Look != nil && delivery.Look.Door != nil && delivery.Look.Door.Door.State == "open" {
+						door = true
+						require.Nil(t, delivery.Perceived)
+					}
+				}
+				require.True(t, door)
+				out, err = readKeyedDeliveries(keyedRead(t, state, act, "carol"), "dungeon")
+				require.NoError(t, err)
+				require.NotEmpty(t, out)
+			}
+		})
+	}
+}
+
+func TestKeyedDeliveriesSeparateConcealmentFromInvalidFloorLink(t *testing.T) {
+	world, caps := keyedHall(t, encounter.SharingView, true, false, nil)
+	act, source := keyedUnlock(t, world, servantsDoor)
+	for _, state := range []*encounter.Encounter{world, keyedReload(t, world, caps)} {
+		in := keyedRead(t, state, act, "bob")
+		bySeq := make(map[uint64]record.Entry)
+		for _, row := range in.record {
+			bySeq[row.Seq] = row
+		}
+		checked, err := reviewKeyedRows(in, bySeq, source, "dungeon")
+		require.NoError(t, err)
+		require.NotEmpty(t, checked.concealed)
+		out, err := readKeyedDeliveries(in, "dungeon")
+		require.ErrorContains(t, err, "unsupported concealment result")
+		require.Nil(t, out)
+		for seq := range checked.concealed {
+			row := bySeq[seq]
+			row.Audience = []encounter.MemberID{"stranger"}
+			bySeq[seq] = row
+		}
+		_, err = reviewKeyedRows(in, bySeq, source, "dungeon")
+		require.ErrorContains(t, err, "invalid floor source")
 	}
 }

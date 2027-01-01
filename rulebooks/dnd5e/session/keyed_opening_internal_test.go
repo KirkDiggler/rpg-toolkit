@@ -4,6 +4,7 @@
 package session
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"maps"
@@ -179,7 +180,18 @@ func TestKeyedOpeningByRecipient(t *testing.T) {
 			require.Contains(t, aliceLooks[0].visible, keyedCell(2, 2))
 			require.NotContains(t, bobLooks[0].visible, keyedCell(2, 2))
 			require.Contains(t, keyedPriorCells(alice), keyedCell(5, 2), "already learned while standing across the locked door")
-			require.NotContains(t, keyedPriorCells(bob), keyedCell(2, 2), "friend's knowledge does not become own floor")
+			var relayedPrior bool
+			for _, step := range bob.priorFloor {
+				floor := step.body.(Perception)
+				if floor.Observer == member("bob") {
+					require.Nil(t, step.perceived)
+				} else {
+					relayedPrior = true
+					require.NotNil(t, step.perceived)
+					require.Contains(t, step.perceived.Via, floor.Observer)
+				}
+			}
+			require.Equal(t, sharing == encounter.SharingView, relayedPrior)
 			require.Equal(t, &keyedOpeningDoor{id: servantsDoor, state: encounter.DoorOpen,
 				currentVia: []perception.Channel{perception.Sight}, at: 0}, bobLooks[0].door)
 			checkKeyedStory(t, alice, true, nil)
@@ -426,6 +438,38 @@ func TestKeyedOpeningSourceGap(t *testing.T) {
 			require.Nil(t, got)
 		})
 	}
+	for _, recipient := range []encounter.RosterMember{{ID: "creature", Kind: encounter.KindMonster}, {ID: "late", Kind: encounter.KindPlayer}} {
+		t.Run(string(recipient.ID)+" was not a player at source", func(t *testing.T) {
+			bad := in
+			bad.recipient = recipient.ID
+			bad.roster.Members = append(slices.Clone(in.roster.Members), recipient)
+			if recipient.Kind == encounter.KindPlayer {
+				bad.record = append(slices.Clone(in.record), record.Entry{Seq: laterSource + 1, Tags: map[string]string{"tag": "membership"},
+					Payload: []byte(`{"beat":"joined","member":"late","kind":"player"}`)})
+			}
+			got, err := projectKeyedOpening(bad)
+			require.ErrorContains(t, err, "recipient has no player seat")
+			require.Nil(t, got)
+		})
+	}
+	for _, tc := range []struct {
+		name string
+		edit func(*record.Entry)
+	}{
+		{name: "observation at source sequence", edit: func(e *record.Entry) { e.Seq = source }},
+		{name: "wake at opening time", edit: func(e *record.Entry) {
+			e.Payload = bytes.Replace(e.Payload, []byte(`"phase":"opening"`), []byte(`"phase":"wake"`), 1)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bad := in
+			bad.record = slices.Clone(in.record)
+			tc.edit(&bad.record[receipt])
+			got, err := projectKeyedOpening(bad)
+			require.ErrorContains(t, err, "observation does not match")
+			require.Nil(t, got)
+		})
+	}
 	t.Run("source aged out", func(t *testing.T) {
 		trimmed, caps := keyedHall(t, encounter.SharingOwn, false, false, nil)
 		trimmedAct, trimmedSource := keyedUnlock(t, trimmed, servantsDoor)
@@ -461,4 +505,33 @@ func TestKeyedOpeningSourceGap(t *testing.T) {
 		require.Error(t, err)
 		require.Nil(t, got)
 	})
+}
+
+func TestKeyedOpeningStoryCorrelationAndVia(t *testing.T) {
+	world, _ := keyedHall(t, encounter.SharingView, false, false, nil)
+	act, source := keyedUnlock(t, world, servantsDoor)
+	in := keyedRead(t, world, act, "bob")
+	idx := slices.IndexFunc(in.story, func(row storyEntry) bool { return row.Seq == source })
+	require.NotEqual(t, -1, idx)
+	require.Equal(t, []encounter.MemberID{"alice"}, in.story[idx].via)
+	for _, tc := range []struct {
+		name, want string
+		edit       func(*storyEntry)
+	}{
+		{name: "record id", want: "recorded audience or content", edit: func(e *storyEntry) { e.ID += "X" }},
+		{name: "record time", want: "recorded audience or content", edit: func(e *storyEntry) { e.At++ }},
+		{name: "record act", want: "recorded audience or content", edit: func(e *storyEntry) { e.Tags = maps.Clone(e.Tags); e.Tags[encounter.ActTag] = "unlock:other" }},
+		{name: "record payload", want: "recorded audience or content", edit: func(e *storyEntry) { e.Payload = append(slices.Clone(e.Payload), ' ') }},
+		{name: "via includes recipient", want: "invalid shared story association", edit: func(e *storyEntry) { e.via = []encounter.MemberID{"alice", "bob"} }},
+		{name: "via omits observer", want: "invalid shared story association", edit: func(e *storyEntry) { e.via = []encounter.MemberID{"carol"} }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bad := in
+			bad.story = slices.Clone(in.story)
+			tc.edit(&bad.story[idx])
+			out, err := projectKeyedOpening(bad)
+			require.ErrorContains(t, err, tc.want)
+			require.Nil(t, out)
+		})
+	}
 }

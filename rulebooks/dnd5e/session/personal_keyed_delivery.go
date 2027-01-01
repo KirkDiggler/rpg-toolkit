@@ -52,31 +52,10 @@ type PersonalLookResult struct {
 	Door    *DoorSighting
 }
 
-type floorReplayCut struct {
-	Schema    int                `json:"schema"`
-	Recipient encounter.MemberID `json:"recipient"`
-	Source    uint64             `json:"source_seq"`
-	Floor     uint64             `json:"floor_seq"`
-	Atlas     *struct {
-		*encounter.Atlas
-		Orientation encounter.OrientationKind
-	} `json:"atlas"`
-}
-
-type markerReplayCut struct {
-	Schema      int                `json:"schema"`
-	Recipient   encounter.MemberID `json:"recipient"`
-	Source      uint64             `json:"source_seq"`
-	Phase       keyedOpeningPhase  `json:"phase"`
-	Marker      uint64             `json:"marker_seq"`
-	Swept       *bool              `json:"swept"`
-	Target      *bool              `json:"target_changed"`
-	Unsupported *bool              `json:"unsupported"`
-}
-
 type reviewedKeyedEvidence struct {
-	floor   map[uint64]Atlas
-	markers map[uint64]markerReplayCut
+	floor     map[uint64]Atlas
+	concealed map[uint64]bool
+	markers   map[uint64]*encounter.UnlockReplaySight
 }
 
 func readKeyedDeliveries(in keyedOpeningInput, dungeon string) ([]PersonalDelivery, error) {
@@ -97,7 +76,7 @@ func readKeyedDeliveries(in keyedOpeningInput, dungeon string) ([]PersonalDelive
 		return nil, err
 	}
 	out := make([]PersonalDelivery, 0, len(opened.steps))
-	var directCue, directDoor, tick bool
+	var directDoor, tick bool
 	for _, step := range opened.steps {
 		row := bySeq[step.seq]
 		delivery := PersonalDelivery{EvidenceID: row.ID, ActionEvidence: in.act, At: step.at, Perceived: step.perceived}
@@ -107,9 +86,11 @@ func readKeyedDeliveries(in keyedOpeningInput, dungeon string) ([]PersonalDelive
 				return nil, fmt.Errorf("keyed replay: unsupported action cue")
 			}
 			body.Key = "" // observed state/attribution does not disclose which key was used
-			directCue = step.perceived == nil || len(step.perceived.Via) == 0
 			delivery.Cue = &body
 		case Perception:
+			if checked.concealed[step.seq] {
+				return nil, fmt.Errorf("keyed replay: unsupported concealment result")
+			}
 			if step.perceived != nil && len(step.perceived.Via) > 0 {
 				delivery.RelayedFloor = &body
 			} else {
@@ -143,7 +124,7 @@ func readKeyedDeliveries(in keyedOpeningInput, dungeon string) ([]PersonalDelive
 				if len(channels) > 0 {
 					status = "current"
 				}
-				directDoor = true
+				directDoor = directDoor || (door.state == encounter.DoorOpen && len(channels) > 0)
 				result.Door = &DoorSighting{Door: Door{ID: string(door.id), State: string(door.state)}, CurrentVia: channels, Status: status, At: door.at}
 			}
 			delivery.Look = result
@@ -155,7 +136,7 @@ func readKeyedDeliveries(in keyedOpeningInput, dungeon string) ([]PersonalDelive
 		}
 		out = append(out, delivery)
 	}
-	if err := verifyCoveredKeyedStory(in, bySeq, checked, source.Seq, directCue && directDoor); err != nil {
+	if err := verifyCoveredKeyedStory(in, bySeq, checked, source.Seq, directDoor); err != nil {
 		return nil, err
 	}
 	if len(out) == 0 || out[len(out)-1].Tick == nil {
@@ -165,54 +146,54 @@ func readKeyedDeliveries(in keyedOpeningInput, dungeon string) ([]PersonalDelive
 }
 
 func reviewKeyedRows(in keyedOpeningInput, bySeq map[uint64]record.Entry, source uint64, dungeon string) (*reviewedKeyedEvidence, error) {
-	out := &reviewedKeyedEvidence{floor: make(map[uint64]Atlas), markers: make(map[uint64]markerReplayCut)}
+	out := &reviewedKeyedEvidence{floor: make(map[uint64]Atlas), concealed: make(map[uint64]bool), markers: make(map[uint64]*encounter.UnlockReplaySight)}
+	floorLinks := make(map[uint64]bool)
 	for _, row := range in.record {
 		if row.Tags[encounter.ActTag] != in.act {
 			continue
 		}
 		switch row.Tags["tag"] {
-		case unlockReplayCutTag:
-			var cut floorReplayCut
-			if !decodeWalkObject(row.Payload, &cut) || cut.Schema != 1 || cut.Source != source || cut.Floor <= source || cut.Floor >= row.Seq {
+		case encounter.UnlockReplayCutTag:
+			cut, err := encounter.ReadUnlockReplayCut(row)
+			if err != nil || cut.SourceSeq != source || floorLinks[cut.FloorSeq] {
 				return nil, fmt.Errorf("keyed replay: invalid floor link")
 			}
-			linked := bySeq[cut.Floor]
-			if linked.At != row.At || linked.Tags[encounter.ActTag] != in.act || !slices.Equal(linked.Audience, []encounter.MemberID{cut.Recipient}) ||
-				peekBeat(linked.Payload) != encounter.BeatCellsRevealed {
-				return nil, fmt.Errorf("keyed replay: unsupported floor source")
+			floorLinks[cut.FloorSeq] = true
+			linked := bySeq[cut.FloorSeq]
+			if linked.At != row.At || linked.Tags[encounter.ActTag] != in.act || !slices.Equal(linked.Audience, []encounter.MemberID{cut.Recipient}) {
+				return nil, fmt.Errorf("keyed replay: invalid floor source")
 			}
-			if cut.Recipient != in.recipient {
-				continue // never decode or return a friend's atlas as personal state
-			}
-			if _, duplicate := out.floor[cut.Floor]; duplicate || cut.Atlas == nil || cut.Atlas.Atlas == nil || len(cut.Atlas.Cells) == 0 {
-				return nil, fmt.Errorf("keyed replay: missing or duplicate atlas")
-			}
-			switch cut.Atlas.Orientation {
-			case encounter.OrientationPointyTop:
-				cut.Atlas.Atlas.Orientation = encounter.HexesArePointyTop()
-			case encounter.OrientationFlatTop:
-				cut.Atlas.Atlas.Orientation = encounter.HexesAreFlatTop()
+			switch peekBeat(linked.Payload) {
+			case encounter.BeatConcealmentRevealed:
+				// The provider can retain this atlas, but it cannot stand in for
+				// the additional door, prop, and secret-knowledge results.
+				out.concealed[cut.FloorSeq] = true
+			case encounter.BeatCellsRevealed:
+				if cut.Recipient == in.recipient {
+					if len(cut.Atlas.Cells) == 0 {
+						return nil, fmt.Errorf("keyed replay: missing atlas cells")
+					}
+					atlas := projectAtlas(cut.Atlas)
+					atlas.DungeonKey = dungeon
+					out.floor[cut.FloorSeq] = atlas
+				}
 			default:
-				return nil, fmt.Errorf("keyed replay: unavailable atlas orientation")
+				return nil, fmt.Errorf("keyed replay: invalid floor source")
 			}
-			atlas := projectAtlas(*cut.Atlas.Atlas)
-			atlas.DungeonKey = dungeon
-			out.floor[cut.Floor] = atlas
-		case unlockReplaySightTag:
-			var cut markerReplayCut
-			if !decodeWalkObject(row.Payload, &cut) || cut.Schema != 1 || cut.Source != source || cut.Swept == nil || cut.Target == nil || cut.Unsupported == nil ||
-				(cut.Phase != keyedOpeningLookPhase && cut.Phase != keyedWakeLookPhase) {
+		case encounter.UnlockReplaySightTag:
+			cut, err := encounter.ReadUnlockReplaySight(row)
+			if err != nil || cut.SourceSeq != source {
 				return nil, fmt.Errorf("keyed replay: missing sight coverage")
 			}
-			if cut.Recipient == in.recipient && *cut.Unsupported {
+			if cut.Recipient == in.recipient && cut.Unsupported {
 				return nil, fmt.Errorf("keyed replay: unsupported direct sight changes")
 			}
-			if cut.Marker != 0 {
-				if _, duplicate := out.markers[cut.Marker]; duplicate || cut.Marker <= source || cut.Marker+1 != row.Seq || bySeq[cut.Marker].At != row.At ||
-					!slices.Equal(bySeq[cut.Marker].Audience, []encounter.MemberID{cut.Recipient}) || bySeq[cut.Marker].Tags[encounter.ActTag] != in.act {
+			if marker := cut.MarkerSeq; marker != 0 {
+				if out.markers[marker] != nil || marker <= source || marker+1 != row.Seq || bySeq[marker].At != row.At ||
+					!slices.Equal(bySeq[marker].Audience, []encounter.MemberID{cut.Recipient}) || bySeq[marker].Tags[encounter.ActTag] != in.act {
 					return nil, fmt.Errorf("keyed replay: invalid sight marker link")
 				}
-				out.markers[cut.Marker] = cut
+				out.markers[marker] = cut
 			}
 		}
 	}
@@ -238,7 +219,7 @@ func verifyCoveredKeyedStory(in keyedOpeningInput, originals map[uint64]record.E
 				Observer  encounter.MemberID `json:"observer"`
 				Knowledge bool               `json:"knowledge_changed"`
 			}
-			if ok && hasDirect && *cut.Target && !*cut.Unsupported &&
+			if ok && hasDirect && cut.Target && !cut.Unsupported &&
 				decodeWalkObject(originals[story.Seq].Payload, &marker) && marker.Knowledge && marker.Observer == cut.Recipient &&
 				((cut.Recipient == in.recipient && len(story.via) == 0) ||
 					(cut.Recipient == story.observer && slices.Contains(story.via, cut.Recipient) && !slices.Contains(story.via, in.recipient))) {

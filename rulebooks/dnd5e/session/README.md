@@ -296,18 +296,38 @@ resumed by a later command from the live world. A missing source fails the
 projection. First-light floor and earlier trimmed floor are not reconstructed
 from Story deltas.
 
-`Manager.PersonalStory` adds an explicit completion check before using this
-fold. It carries the direct floor's complete retained atlas and the friend's
-layout as testimony only. A legacy sight refetch marker is not its own
-experience: it is accounted for only when linked to positive target-door
-coverage and an independent direct result. Missing receipts or additional
-unsupported effects stop the interval; the keyed cue does not disclose which
-key was used. `Manager.PersonalCheckpoint` requires a real supported complete
-head and gathers that head, the owner sheet, knowledge and quiet scene under
-one session guard. Neither method issues public cursors. `TestKeyedOpeningByRecipient`,
-`TestKeyedOpeningRevealOrder`, `TestKeyedOpeningRevealOrderSkippedSweep`, and
-`TestKeyedOpeningSourceGap` exercise actual unlock entries before save and
-after reloading, as well as malformed retained input.
+`Manager.PersonalStory` supports a quiet world-clock subset, not general
+Act replay. A one-cell voluntary approach needs a retained owner result or
+current witness testimony at both ends; a landing-only witness, multi-cell
+path, crossing, interruption, or other effects do not qualify. An unrolled
+keyed opening needs the complete same-act evidence and one final world tick.
+The encounter owns the private receipt readers; session still verifies the
+original source, seat, and Story audience.
+
+Only `cells_revealed` is supported for floor replay. The recipient's own
+floor carries its same-cut complete atlas; friends' floor stays testimony
+with `Via`. A valid `concealment_revealed` source is different from a broken
+floor link, but it still stops replay: an atlas alone cannot apply the newly
+learned secret, door, and prop facts. No concealed source is remapped to
+ordinary floor or filled in from the live map.
+
+A legacy sight marker is not an authored occurrence. It can be covered by
+positively linked target-only evidence and an independent direct current
+open-door result, even for a far-side witness not told the attribution. If
+an attributed cue is relayed it keeps `Via`; no cue is synthesized and no
+cue discloses the key. New creature sightings, other unrepresented direct
+sight changes, or unsupported relayed markers stop that seat's interval.
+Missing evidence, paused wakes, launch and Hold also stop replay rather
+than emitting a partial result.
+
+`Manager.PersonalCheckpoint` requires a real supported complete head and
+reads the owner sheet, personal knowledge and quiet scene under one guard.
+`PersonalStory` resumes only at a complete delivery in that seat's scope;
+private receipts that did not become deliveries are not boundaries. Neither
+method issues public cursors. `TestPersonalReplayManagerResumesOnlyPersonalCompleteEvidence`
+exercises the public Manager seam, while `TestKeyedDeliveriesAcrossRealHallCuts`
+and `TestKeyedDeliveriesSeparateConcealmentFromInvalidFloorLink` verify
+coverage and secure refusal before and after provider save/load.
 
 ## Reading it
 

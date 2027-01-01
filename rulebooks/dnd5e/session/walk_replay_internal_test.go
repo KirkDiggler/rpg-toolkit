@@ -26,13 +26,18 @@ func TestStandaloneWalkReplayRequiresRecipientEvidence(t *testing.T) {
 	require.NotNil(t, bob.sight)
 	require.False(t, bob.own)
 
+	duplicate := peer
+	duplicate.Seq++
+	notTold := moved
+	notTold.Audience = []core.EntityID{"alice"}
 	for _, tc := range []struct {
 		name string
 		in   walkReplayInput
 	}{
 		{name: "another recipient's receipt", in: walkReplayInput{recipient: "bob", source: moved, entries: []record.Entry{own}}},
 		{name: "relayed landing", in: walkReplayInput{recipient: "carol", source: moved, entries: []record.Entry{own, peer}}},
-		{name: "duplicate receipt", in: walkReplayInput{recipient: "bob", source: moved, entries: []record.Entry{peer, peer}}},
+		{name: "duplicate receipt", in: walkReplayInput{recipient: "bob", source: moved, entries: []record.Entry{own, peer, duplicate}}},
+		{name: "receipt recipient outside audience", in: walkReplayInput{recipient: "alice", source: notTold, entries: []record.Entry{own, peer}}},
 		{name: "additional action effect", in: walkReplayInput{recipient: "bob", source: moved, entries: []record.Entry{own, peer, {Seq: 13, Payload: []byte(`{"beat":"tick","tick":1}`)}}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
