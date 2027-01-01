@@ -209,8 +209,10 @@ func (f *cellFold) catchUp(log *journal.Journal, member MemberID) {
 //
 // AN OBSERVER WHOSE SWEEP KEY IS UNCHANGED SKIPS (sightsweep.go): opacity is
 // the pass's [Encounter.sightOpacity], and the key is stored only once the
-// sweep's cells are learned, so a failed sweep is retried.
-func (e *Encounter) discoverCells(observer MemberID, reach sightReach, opacity string) error {
+// sweep's cells are learned, so a failed sweep is retried. An optional
+// receipt reads the same bits as learning while the disk is in hand; a
+// skipped sweep returns no cells, not an empty visibility result.
+func (e *Encounter) discoverCells(observer MemberID, reach sightReach, opacity string, visible *[]spatial.Position) error {
 	own, placed := reach.positions[observer]
 	if !placed {
 		return nil
@@ -231,8 +233,17 @@ func (e *Encounter) discoverCells(observer MemberID, reach sightReach, opacity s
 		return cell == own || reach.seesCell(observer, cell, hidden)
 	})
 	for i, cell := range disk {
-		if bits.has(i) && !known[cell] {
+		if !bits.has(i) {
+			continue
+		}
+		if !known[cell] {
 			learned = append(learned, cell)
+		}
+		// All set bits will be known when this sweep lands. Concealment
+		// still withholds cells, except the observer's own footing — the
+		// same distinction that [Encounter.VisibleCellsFor] makes.
+		if visible != nil && (cell == own || !hidden.cells[cell]) {
+			*visible = append(*visible, cell)
 		}
 	}
 	if err := e.learnCells(observer, learned, known); err != nil {
