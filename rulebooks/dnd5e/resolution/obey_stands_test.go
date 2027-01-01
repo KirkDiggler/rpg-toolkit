@@ -30,7 +30,9 @@ func (s *ObeyTestSuite) stood(c status.Compelled, source core.Ref) ObeyRefusal {
 	s.Empty(out.Resolved.DirtyCharacters, "a stand changes no sheet")
 	s.Empty(out.Resolved.DirtyMonsters, "a stand changes no sheet")
 	s.Equal(source, out.Refused.Cause, "told under the held status that compels it")
-	s.NotEmpty(out.Refused.Why)
+	s.NotEmpty(out.Refused.Diagnostic, "the host is told what is wrong with the status")
+	s.Equal(standsTold, out.Refused.Told, "the table is told in the world's words")
+	s.NotContains(out.Refused.Told, "$")
 	return *out.Refused
 }
 
@@ -45,14 +47,14 @@ func (s *ObeyTestSuite) TestACompulsionThatCannotBeCarriedOutStandsToldWhy() {
 	s.Run("a direction never filled", func() {
 		stood := s.stood(status.Compelled{By: bardID, Direction: "$direction", Pace: status.PaceWalk, Cornered: status.CorneredStand},
 			*status.RefOf("turned"))
-		s.Equal(`its compulsion is not filled: its direction is still the hole "$direction": a giving fills a hole, and this one was never filled`, stood.Why)
+		s.Equal(`its compulsion is not filled: its direction is still the hole "$direction": a giving fills a hole, and this one was never filled`, stood.Diagnostic)
 	})
 	s.Run("an act with no arm", func() {
 		arm := compelArms[status.CompelGrovel]
 		delete(compelArms, status.CompelGrovel)
 		defer func() { compelArms[status.CompelGrovel] = arm }()
 		stood := s.stood(status.Compelled{Word: status.CompelGrovel, By: bardID}, commandedRef())
-		s.Equal(`its compulsion's act "grovel" has no arm here: nothing carries it out`, stood.Why)
+		s.Equal(`its compulsion's act "grovel" has no arm here: nothing carries it out`, stood.Diagnostic)
 	})
 }
 
@@ -70,11 +72,13 @@ func (s *ObeyTestSuite) TestEveryArmIsAnActTheRulebookNames() {
 // (session's compelledDriver, carried here so the fight is driven end to
 // end in this module): it obeys the held compulsion and carries the answer
 // into an intent. A stand ([ObeyOutput.Refused]) is a [encounter.Pass]
-// naming its Cause and Why; an error is returned up the verb, as session
+// naming its Cause and the table's sentence (Told); the host's Diagnostic
+// is kept for the host; an error is returned up the verb, as session
 // returns one today.
 type standingDriver struct {
-	obey  func() (*ObeyOutput, error)
-	calls int
+	obey     func() (*ObeyOutput, error)
+	calls    int
+	hostRead []string
 }
 
 func (d *standingDriver) Act(encounter.MonsterView) (encounter.Decision, error) {
@@ -84,7 +88,8 @@ func (d *standingDriver) Act(encounter.MonsterView) (encounter.Decision, error) 
 		return encounter.Decision{}, err
 	}
 	if out.Refused != nil {
-		return encounter.Decision{Intent: encounter.Pass{Cause: out.Refused.Cause, Why: out.Refused.Why}}, nil
+		d.hostRead = append(d.hostRead, out.Refused.Diagnostic)
+		return encounter.Decision{Intent: encounter.Pass{Cause: out.Refused.Cause, Why: out.Refused.Told}}, nil
 	}
 	return encounter.Decision{Intent: encounter.Pass{}}, nil
 }
@@ -100,8 +105,9 @@ func (r *recordingAnnouncer) Announce(_ context.Context, _ *encounter.Encounter,
 // Door: a fight, driven. The wolf holds a compulsion with a hole never
 // filled, counting one round; the hero ends her turn, the wolf's turn is
 // driven. The wolf stands, the story tells it stayed under its compulsion
-// and why, the turn comes back to the hero, and the compulsion's own count
-// lapses at the round's wrap. Catches: the wedge (a refused compulsion that
+// in the world's words (no hole, no field), the host reads the diagnostic,
+// the turn comes back to the hero, and the compulsion's own count lapses
+// at the round's wrap. Catches: the wedge (a refused compulsion that
 // fails the verb, so the fight never reaches the next turn and the status
 // never drains).
 func (s *ObeyTestSuite) TestAFightWithACreatureWhoseCompulsionCannotBeCarriedOutGoesOn() {
@@ -137,7 +143,11 @@ func (s *ObeyTestSuite) TestAFightWithACreatureWhoseCompulsionCannotBeCarriedOut
 	s.Require().NotEmpty(stayed, "the hero, who sees the wolf, is told it stayed")
 	s.Contains(stayed[0], `"member":"`+wolfID+`"`)
 	s.Contains(stayed[0], `"cause":"`+cause.String()+`"`)
-	s.Contains(stayed[0], "its direction is still the hole")
+	s.Contains(stayed[0], `"why":"`+standsTold+`"`, "the table is told in the world's words")
+	s.NotContains(stayed[0], "$", "no hole, field name or author's instruction reaches the table")
+	s.NotContains(stayed[0], "direction")
+	s.Require().Len(driver.hostRead, 1)
+	s.Contains(driver.hostRead[0], `its direction is still the hole "$direction"`, "the host reads the diagnostic")
 
 	lapsed := false
 	for _, b := range announcer.seen {

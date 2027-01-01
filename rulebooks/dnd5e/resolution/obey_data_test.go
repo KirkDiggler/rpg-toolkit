@@ -236,7 +236,7 @@ func (s *ObeyTestSuite) TestACompulsionThatCannotBeObeyedIsRefusedInWords() {
 	} {
 		s.Run(tc.name, func() {
 			stood := s.stood(tc.compulsion, tc.source)
-			s.Contains(stood.Why, tc.contains)
+			s.Contains(stood.Diagnostic, tc.contains)
 		})
 	}
 }

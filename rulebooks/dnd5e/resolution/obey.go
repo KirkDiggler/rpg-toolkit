@@ -91,17 +91,30 @@ type ObeyOutcome struct {
 //
 // TOLD, NEVER SILENT (fail closed, not fail silent): a compelled creature
 // that stood for no reason anyone could read would hide the bad status.
-// So Why is carried in the stand's own story beat under Cause, and the host
-// reads this on the output to find the bad status. Words only, as
-// [RefusedStep.Why] is: for a reader to show, not to branch on.
+// TWO READERS, TWO SENTENCES. The table reads the stand in the world's
+// words (Told), and the host reads what is wrong with the status
+// (Diagnostic). The two are kept apart by name, because the diagnostic
+// speaks of holes, fields and what an author should write, and a stayed
+// beat goes to the members of the story. Words only, as [RefusedStep.Why]
+// is: for a reader to show, not to branch on.
 type ObeyRefusal struct {
 	// Cause is the held status that compels the creature ([ObeyInput.Source]),
-	// what the stand is told under.
+	// what the stand is told under: a driver's [encounter.Pass] Cause.
 	Cause core.Ref
-	// Why is the refusal in words ("its compulsion is not filled: its
-	// direction is still the hole ...").
-	Why string
+	// Told is the table's sentence, the same for every refusal: it stands,
+	// held by a compulsion it cannot follow. THIS is what a driver puts in
+	// [encounter.Pass] Why, and so in the stayed beat every member reads.
+	Told string
+	// Diagnostic is the host's sentence: the refusal as the rules made it
+	// ("its compulsion is not filled: its direction is still the hole
+	// ..."), for the host's log, to find the bad status. Never put in a
+	// beat.
+	Diagnostic string
 }
+
+// standsTold is [ObeyRefusal.Told]: a stand in the world's words, with no
+// hole, no field and nothing an author is told to write.
+const standsTold = "it stands, held by a compulsion it cannot follow"
 
 func (ObeyOutcome) isOutcome() {}
 
@@ -115,8 +128,9 @@ type ObeyOutput struct {
 
 	// Refused is set, and Effects empty, when the compulsion could not be
 	// carried out ([ObeyRefusal]): the creature stands. A driver carries it
-	// as a pass that names its cause, [encounter.Pass] with Cause and Why
-	// taken from here, so the turn ends told why.
+	// as a pass that names its cause, [encounter.Pass]{Cause: Refused.Cause,
+	// Why: Refused.Told}, so the turn ends told why, and gives the host
+	// Refused.Diagnostic.
 	Refused *ObeyRefusal
 
 	// Resolved is the interaction's own output: the world, the dirty sheets and
@@ -300,7 +314,7 @@ func refuseHoles(c status.Compelled) error {
 func (m *obeyMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	c := m.in.Compulsion
 	if why := cannotObey(c); why != "" {
-		return Done{Outcome: ObeyOutcome{Refused: &ObeyRefusal{Cause: m.in.Source, Why: why}}}, nil
+		return Done{Outcome: ObeyOutcome{Refused: &ObeyRefusal{Cause: m.in.Source, Told: standsTold, Diagnostic: why}}}, nil
 	}
 	if c.Direction != "" {
 		return Done{Outcome: ObeyOutcome{Effects: []ImposedEffect{m.walk(c)}}}, nil

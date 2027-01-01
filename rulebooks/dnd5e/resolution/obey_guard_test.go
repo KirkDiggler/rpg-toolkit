@@ -86,7 +86,7 @@ func (s *ObeyTestSuite) obeyedOrHole(c status.Compelled) {
 	s.Require().NoError(err, "%+v", c)
 	if holed {
 		s.Require().NotNil(out.Refused, "%+v", c)
-		s.Contains(out.Refused.Why, "is still the hole", "%+v", c)
+		s.Contains(out.Refused.Diagnostic, "is still the hole", "%+v", c)
 		s.Empty(out.Effects, "%+v", c)
 		return
 	}
