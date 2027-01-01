@@ -136,7 +136,11 @@ type Member interface {
 	// (10 + Perception modifier, or a monster's fixed sense value). This is a
 	// rulebook computation — callers (e.g. the encounter SDK's observer-set
 	// gathering for Hide) must call this accessor rather than inlining the
-	// 10+WIS+proficiency formula themselves.
+	// 10+WIS+proficiency formula themselves. It says zero when the
+	// combatant's held statuses cannot be read, which a caller using it as
+	// the number to beat reads as blindness: the character and the monster
+	// each answer ReadPassivePerception() (int, error), which every caller
+	// moves to so it refuses in words, and then this method goes.
 	PassivePerception() int
 }
 
