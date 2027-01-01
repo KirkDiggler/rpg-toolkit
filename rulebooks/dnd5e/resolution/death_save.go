@@ -60,6 +60,12 @@ type DeathSaveOutput struct {
 	// ReachDropped is every reach let go of because a holder (or a giver)
 	// was named in NotHandedIn ([Output.ReachDropped]).
 	ReachDropped []ReachDrop
+
+	// Refused is every held status's step refused in this save, as
+	// [CheckOutput.Refused] tells it: a bystander's (one of Others) that
+	// cannot answer the save's other_rolled, in a call that installs no
+	// world. Empty is the ordinary case.
+	Refused []RefusedStep
 }
 
 // DeathSave strictly clones, loads, attaches, executes, snapshots, and tears
@@ -160,7 +166,7 @@ func deathSaveOn(
 	}
 
 	out = &DeathSaveOutput{Character: changed, Result: *result, DirtyMonsters: dirtyMonsters(cast),
-		ReachDropped: cast.courier.reachDrops()}
+		ReachDropped: cast.courier.reachDrops(), Refused: cast.courier.refusedSteps()}
 	for _, sheet := range dirty {
 		if sheet.ID != one.ID() {
 			out.DirtyCharacters = append(out.DirtyCharacters, sheet)

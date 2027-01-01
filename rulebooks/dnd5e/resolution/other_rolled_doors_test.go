@@ -6,10 +6,13 @@ package resolution
 import (
 	"strings"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -200,17 +203,101 @@ const rattlerSite = `"rattler": {"again": "replace", "effects": [
 // the heckler. A 14 (16) passes the check; the rattle is offered and
 // taken, so its save is thrown inside the check's rolled hearing, and the
 // hero, a bystander of that save, is asked its heckle though the OUTER
-// check passes and an offer has been put there. Catches: a bystander
-// heard under the outer test's stop rule ([courier.hearBystander] lifts
-// the watch).
+// check passes and an offer has been put there. The ally's Guidance,
+// held after the rattler, is then NOT asked: the outer check passes and
+// the roller's own stop rule holds again once the bystander has heard.
+// Catches: a bystander heard under the outer test's stop rule
+// ([courier.hearBystander] lifts the watch); the outer watch not put back
+// after it (the roller's own later offer asked past the DC).
 func (s *CheckGateTestSuite) TestABystanderOfASaveInsideAPassingCheckIsStillAsked() {
 	s.game = s.worldGameOf(strings.Replace(gateSite, `{"marker":`, `{`+hecklerSite+rattlerSite+`"marker":`, 1), map[string]string{"asleep": asleepDoc})
 	cast := s.watched()
-	cast[0] = fighting(s.member(allyID, status.Data{ID: "marker"}, status.Data{ID: "rattler"}))
+	cast[0] = fighting(s.member(allyID, status.Data{ID: "marker"}, status.Data{ID: "rattler"}, status.Data{ID: "guided"}))
 	cast[1] = s.watcher(heroID, 14, status.Data{ID: "heckler"})
 	rec := &askRecorder{}
 	out, err := s.use(hideAgainst(againstWatchers()), allyID, []int{14, 10, 1}, rec, cast...)
 	s.Require().NoError(err)
 	s.True(s.made(out).Passed)
-	s.Equal([]string{allyID, heroID}, audiences(rec.asks), "the rattle, then the hero's heckle on the save")
+	s.Equal([]string{allyID, heroID}, audiences(rec.asks), "the rattle, then the hero's heckle on the save, and not Guidance past the DC")
+}
+
+// TestAStandaloneCheckTellsTheBystanderItCouldNotHear (door: MakeCheck, S1
+// of review 6582027792). MakeCheck casts the scene's Others beside the
+// checker and installs no world, so a Lore bard among them is heard on
+// other_rolled and cannot answer: the one rolling's stance, sight,
+// distance and hearing are unknown. Her refusal is told on the check's
+// output, in the rulebook's words, naming no creature, and the check is
+// settled without her. Catches: the refusal made and dropped (CheckOutput
+// had no Refused), so an author's bystander status silently does nothing
+// on a standalone check.
+func (s *CheckCourierTestSuite) TestAStandaloneCheckTellsTheBystanderItCouldNotHear() {
+	bard := s.h.member(loreOneID, status.Data{ID: "cutting_words"})
+	bard.Character.ClassID = classes.Bard
+	bard.Character.Level, bard.Character.Levels = 3, syntheticLevels(classes.Bard, 3, 8, 5)
+	out, err := MakeCheck(s.h.ctx, &CheckInput{
+		Character:  s.h.member(heroID, status.Data{ID: "guided"}).Character,
+		Others:     []Participant{pooled(fighting(bard), resources.Inspiration, 1)},
+		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
+		Roller:     &d20Script{d20s: []int{3}, other: 2},
+		Game:       s.h.game,
+		Chooser:    takeEveryOffer{},
+	})
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Result, "the check settles without her")
+	s.Require().NotEmpty(out.Refused)
+	for _, r := range out.Refused {
+		s.Equal(loreOneID, r.Holder)
+		s.Equal("cutting_words", r.Status)
+		s.True(strings.HasPrefix(r.Why, "Depends on "), r.Why)
+		s.NotContains(r.Words(), heroID, "her words name no creature")
+	}
+}
+
+// TestADeathSaveTellsTheBystanderItCouldNotHear (door: DeathSave, beside
+// S1 of review 6582027792): a death save casts Others too and installs no
+// world, so a bystander whose status on other_rolled reads how far off the
+// dying creature is cannot answer. The save settles, and her refusal is
+// told on the output. Catches: the refusal made and dropped, as it was on
+// CheckOutput.
+func (s *SaveSeenTestSuite) TestADeathSaveTellsTheBystanderItCouldNotHear() {
+	s.game = s.gameOf(strings.Replace(seenSite, `"marker": {"again": "stack"},`, `"marker": {"again": "stack"},
+  "near_cutter": {"again": "replace", "effects": [
+    {"on": ["other_rolled"], "when": [{"roll_kind": ["save"], "within_60ft": ["yes"]}], "do": [{"kind": "offer", "to": "holder", "for": "cut"}]}]},`, 1))
+	c := deathSaveCharacter(0, &saves.DeathSaveState{})
+	out, err := DeathSave(s.ctx, &DeathSaveInput{
+		Game: s.game, Character: c, Roller: &facesRoller{faces: []int{3, 17}},
+		Others: []Participant{s.member(allyID, status.Data{ID: "near_cutter"})},
+	})
+	s.Require().NoError(err)
+	s.Equal(character.DeathSaveOutcomeFailure, out.Result.Outcome, "the save settles without her")
+	s.Require().NotEmpty(out.Refused)
+	s.Equal(allyID, out.Refused[0].Holder)
+	s.Equal("near_cutter", out.Refused[0].Status)
+}
+
+// TestAStandaloneCheckThatPausesStillTellsTheRefusal (door: MakeCheck's
+// pause): the Lore bard, first of Others, is refused; the second, holding
+// an offer on the check that reads no world fact, pauses the check with no
+// chooser. The pause tells the bard's refusal, as the finished check does.
+// Catches: a refusal made before a pause dropped from the pause's output.
+func (s *CheckCourierTestSuite) TestAStandaloneCheckThatPausesStillTellsTheRefusal() {
+	s.h.game = s.h.gameOf(strings.Replace(saveSite, `{`, `{
+  "jeer_check": {"again": "replace", "effects": [
+    {"on": ["other_rolled"], "when": [{"roll_kind": ["check"]}], "do": [{"kind": "offer", "to": "holder", "for": "jeer"}]},
+    {"on": ["choice"], "when": [{"for": ["jeer"], "choice": ["yes"]}], "do": [{"kind": "bonus", "dice": "1d4", "subtract": true}]}]},`, 1))
+	bard := s.h.member(loreOneID, status.Data{ID: "cutting_words"})
+	bard.Character.ClassID = classes.Bard
+	bard.Character.Level, bard.Character.Levels = 3, syntheticLevels(classes.Bard, 3, 8, 5)
+	out, err := MakeCheck(s.h.ctx, &CheckInput{
+		Character:  s.h.member(heroID, status.Data{ID: "paralyzed"}).Character,
+		Others:     []Participant{pooled(fighting(bard), resources.Inspiration, 1), s.h.member(loreTwoID, status.Data{ID: "jeer_check"})},
+		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
+		Roller:     &d20Script{d20s: []int{3}, other: 2},
+		Game:       s.h.game,
+	})
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Posed, "the jeer pauses the check")
+	s.Equal(loreTwoID, out.Posed.Ask.Audience)
+	s.Require().NotEmpty(out.Refused)
+	s.Equal(loreOneID, out.Refused[0].Holder)
 }

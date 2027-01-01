@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
@@ -36,28 +37,59 @@ import (
 // the test is settled only once every hearer has answered, so a
 // subtracted die changes the total before the outcome is decided.
 
-// hearBystander is at heard by a bystander ([courier.hear]), under the one
-// rule for a bystander whose status cannot answer: the refusal of
-// at.Holder's own firing on at's subject ([cannotAnswer], made before
-// anything the holder holds fires) is told ([courier.refusedSteps]) and
-// the hearing comes back empty, so the roller's action goes on. A
-// bystander is asked no offer under the roller's stop rule
+// hearBystander is subject heard by holder, a bystander, under the two
+// rules every bystander moment keeps (other_attacked, other_rolled):
+//
+//   - ONLY A LISTENER IS ASKED. The event is built (by build, which is
+//     where the world is read: stance, sight, distance, voice) and heard
+//     only when a status holder holds listens on subject
+//     ([heldListens]). Nearly every creature in play holds something,
+//     and a bystander whose statuses do not listen costs nothing.
+//   - A BYSTANDER THAT CANNOT ANSWER IS REFUSED ALONE. The refusal of
+//     holder's own firing on subject ([cannotAnswer], made before
+//     anything the holder holds fires) is told ([courier.refusedSteps])
+//     and the hearing comes back empty, so the roller's action goes on.
+//     A refusal made deeper (a taken offer's choice, another creature's
+//     status) is not the bystander's and is returned as it is.
+//
+// A bystander is asked no offer under the roller's stop rule
 // ([courier.pastTheDC]): the watch is lifted while it hears, so whether an
 // offer is put never tells its chooser the outcome.
 //
-// Errors: every other the hearing returns, a pause ([courierPaused])
-// included.
-func (c *courier) hearBystander(ctx context.Context, at courierEvent) (hearing, error) {
+// Errors: build's; every other the hearing returns, a pause
+// ([courierPaused]) included.
+func (c *courier) hearBystander(ctx context.Context, holder string, subject generic.Subject, parts map[string][]string,
+	build func() (generic.Event, error),
+) (hearing, error) {
+	if !heldListens(c.heldBy(holder), subject) {
+		return hearing{}, nil
+	}
+	e, err := build()
+	if err != nil {
+		return hearing{}, err
+	}
+	at := courierEvent{Holder: holder, Event: e, Parts: parts}
 	watched := c.rolled
 	c.rolled = nil
 	h, err := c.hear(ctx, at)
 	c.rolled = watched
-	var refusal *cannotAnswer
-	if errors.As(err, &refusal) && refusal.Holder == at.Holder && refusal.Subject == string(at.Event.Subject) {
+	if refusal, own := ownRefusal(err, holder, subject); own {
 		c.refused = append(c.refused, refusal.refusedSteps()...)
 		return hearing{}, nil
 	}
 	return h, err
+}
+
+// ownRefusal is err's [cannotAnswer] when it is holder's own, on subject:
+// the one refusal a bystander moment tells and goes on past. Another
+// creature's refusal, or holder's own on another subject (made deeper, by
+// what a taken offer set going), is not, and the call fails with it.
+func ownRefusal(err error, holder string, subject generic.Subject) (*cannotAnswer, bool) {
+	var refusal *cannotAnswer
+	if !errors.As(err, &refusal) || refusal.Holder != holder || refusal.Subject != string(subject) {
+		return nil, false
+	}
+	return refusal, true
 }
 
 // rolledD20 is a d20 just rolled whose outcome is not yet decided: its
@@ -101,17 +133,31 @@ func (c *courier) afterTheRoll(ctx context.Context, d rolledD20, at int) (h hear
 		return hearing{}, true, nil
 	}
 	holder := others[at-1]
-	if len(c.heldBy(holder)) == 0 {
-		// Nothing held, nothing to hear: the world is not asked its
-		// stance, sight and voice for a creature that cannot answer.
-		return hearing{}, false, nil
-	}
-	e, err := statusOtherRolledEvent(ctx, c.cast, d.Kind, d.Roller, holder, d.Face)
-	if err != nil {
-		return hearing{}, false, err
-	}
-	h, err = c.hearBystander(ctx, courierEvent{Holder: holder, Event: e, Parts: d.Parts})
+	h, err = c.hearBystander(ctx, holder, status.OtherRolled, d.Parts, func() (generic.Event, error) {
+		return statusOtherRolledEvent(ctx, c.cast, d.Kind, d.Roller, holder, d.Face)
+	})
 	return h, false, err
+}
+
+// heldListens is whether any status of held would hear subject at all: an
+// effect on it, an effect counted once per it (its mark is reset there),
+// or an ending on it. It reads the statuses' own declarations, as the
+// rulebook wrote them ([status.Status] On, OncePer, Ends): resolution
+// keeps no list of who listens to what.
+func heldListens(held status.Held, subject generic.Subject) bool {
+	for _, st := range held {
+		for _, effect := range st.Effects {
+			if slices.Contains(effect.On, subject) || slices.Contains(effect.OncePer, subject) {
+				return true
+			}
+		}
+		for _, ending := range st.Ends {
+			if slices.Contains(ending.On, subject) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // rollBystanders is every creature in the call but roller, in cast order:
@@ -137,6 +183,10 @@ func (c *courier) rollBystanders(roller string) []string {
 //   - roller_ally: yes when holder's stance toward roller is allied, no
 //     when it is known and not (neutral, hostile, either in no faction);
 //     out when the encounter cannot say (a creature it does not place).
+//     A NEUTRAL ROLLER IS NO ALLY, so Cutting Words is offered on its
+//     roll: the 2014 feature needs no enemy ("a creature that you can see
+//     within 60 feet of you"), and roller_ally is the game's one
+//     narrowing of it.
 //   - seen: whether holder sees roller, as the installed visibility says.
 //   - within_60ft: whether roller stands within 60 feet of holder, on the
 //     installed room's grid; out when either is not on it.

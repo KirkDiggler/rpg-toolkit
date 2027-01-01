@@ -33,13 +33,15 @@ import (
 //  5. attack_proceeds, heard by the target, only when nothing stopped the
 //     attack (guiding bolt spent, warding flare offered), so a warded
 //     attack spends nothing;
-//  6. other_attacked, heard by every other participant, never the attacker,
+//  6. other_attacked, heard by every other participant a status of hers
+//     listens on it ([heldListens]), never the attacker,
 //     after attack_proceeds so a protector's reaction is never spent on an
 //     attack a ward stopped (protection's Mode goes on the attacker's roll);
 //     a bystander whose status cannot answer is refused alone
 //     ([courier.hearBystander]);
 //  7. the d20 ([courier.rollTest]), then rolled, heard by the attacker,
-//     and other_rolled, heard by every other participant in cast order
+//     and other_rolled, heard by every other participant a status of hers
+//     listens on it, in cast order
 //     ([courier.afterTheRoll]: Cutting Words), before the test settles;
 //  8. the hit settled with [pendingTest] CritFrom; on a hit, hit, heard by
 //     the target: a Stop cancels the hit, and the armor class is read again
@@ -353,11 +355,10 @@ func (m *strikeMachine) statusHear(ctx context.Context) ([]sourced, error) {
 		if err != nil {
 			return nil, err
 		}
-		event, err := statusOtherAttackedEvent(in, others[st.other])
-		if err != nil {
-			return nil, err
-		}
-		h, err := c.hearBystander(ctx, courierEvent{Holder: others[st.other], Event: event, Parts: m.statusParts()})
+		holder := others[st.other]
+		h, err := c.hearBystander(ctx, holder, status.OtherAttacked, m.statusParts(), func() (generic.Event, error) {
+			return statusOtherAttackedEvent(in, holder)
+		})
 		if err != nil {
 			return nil, err
 		}

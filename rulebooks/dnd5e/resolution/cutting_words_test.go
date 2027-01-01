@@ -4,6 +4,8 @@
 package resolution
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -43,6 +45,7 @@ const (
 // no stance to anyone, so it cannot answer.
 const guardianSite = `"guardian": {"again": "replace", "effects": [
     {"on": ["other_attacked"], "when": [{"target_ally": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]}]},
+  "hushed": {"again": "replace", "ends": [{"on": ["other_rolled"], "why": "expired"}]},
   `
 
 // CuttingWordsTestSuite drives other_rolled through the strike door.
@@ -55,8 +58,12 @@ type CuttingWordsTestSuite struct {
 	// blind wraps the world so the first bard cannot see the hero, while
 	// the hero still sees it (known no, one way).
 	blind bool
+	// neutral declares the lore camp neutral to the party.
+	neutral bool
 	// heard is every (listener, speaker) the voice read was asked.
 	heard [][2]string
+	// asked counts the world's reads by name: stance, sight and voice.
+	asked map[string]int
 }
 
 func TestCuttingWordsSuite(t *testing.T) {
@@ -67,8 +74,9 @@ func (s *CuttingWordsTestSuite) SetupTest() {
 	s.strikeScenes.SetupTest()
 	s.game = s.gameOf(strings.Replace(courierSite, `"watchful":`, guardianSite+`"watchful":`, 1))
 	s.pos = map[string]spatial.Position{}
-	s.deaf, s.blind = false, false
+	s.deaf, s.blind, s.neutral = false, false, false
 	s.heard = nil
+	s.asked = map[string]int{}
 }
 
 // capabilities are the scene's: sheets that answer, so the encounter's
@@ -96,7 +104,8 @@ func (s *CuttingWordsTestSuite) room() encounter.EncounterData {
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
 		Field: encounter.FieldInput{
 			Canvas: hexCanvas(), Regions: []encounter.RegionInput{rectRegion("room-1", 0, 20, 4)},
-			Factions: []encounter.FactionInput{{ID: loreCamp}},
+			Factions:     []encounter.FactionInput{{ID: loreCamp}},
+			Dispositions: s.dispositions(),
 		},
 		Members: []encounter.MemberInput{
 			{ID: heroID, Kind: encounter.KindPlayer, Position: at(heroID, 1, 1)},
@@ -111,6 +120,15 @@ func (s *CuttingWordsTestSuite) room() encounter.EncounterData {
 	return enc.ToData()
 }
 
+// dispositions are the room's declared stances: the lore camp neutral to
+// the party when neutral is set, else none (the default, hostile).
+func (s *CuttingWordsTestSuite) dispositions() []encounter.DispositionInput {
+	if !s.neutral {
+		return nil
+	}
+	return []encounter.DispositionInput{{Between: [2]encounter.FactionID{loreCamp, encounter.FactionParty}, Stance: encounter.StanceNeutral}}
+}
+
 // voiceWorld is the scene's encounter, lent, with its voice read watched:
 // every ask is kept, and when deaf it answers a known no.
 type voiceWorld struct {
@@ -121,6 +139,7 @@ type voiceWorld struct {
 // HearsVoiceOf keeps the ask and answers the encounter's, or no when deaf.
 func (w *voiceWorld) HearsVoiceOf(listener, speaker encounter.MemberID) (bool, bool) {
 	w.s.heard = append(w.s.heard, [2]string{string(listener), string(speaker)})
+	w.s.asked["HearsVoiceOf"]++
 	if w.s.deaf {
 		return false, true
 	}
@@ -130,10 +149,23 @@ func (w *voiceWorld) HearsVoiceOf(listener, speaker encounter.MemberID) (bool, b
 // SeesWithin is the encounter's sight, less the first bard's of the hero
 // when blind.
 func (w *voiceWorld) SeesWithin(observer, subject encounter.MemberID, rangeFeet int) (bool, bool) {
+	w.s.asked["SeesWithin"]++
 	if w.s.blind && observer == loreOneID && subject == heroID {
 		return false, true
 	}
 	return w.LiveWorld.SeesWithin(observer, subject, rangeFeet)
+}
+
+// StanceBetween is the encounter's stance, counted.
+func (w *voiceWorld) StanceBetween(a, b encounter.MemberID) (encounter.Stance, error) {
+	w.s.asked["StanceBetween"]++
+	return w.LiveWorld.StanceBetween(a, b)
+}
+
+// VoiceHearers is the encounter's, counted.
+func (w *voiceWorld) VoiceHearers(speaker encounter.MemberID) ([]encounter.MemberID, bool) {
+	w.s.asked["VoiceHearers"]++
+	return w.LiveWorld.VoiceHearers(speaker)
 }
 
 // resolveOver resolves machine over cast in the lent room.
@@ -351,11 +383,14 @@ func (s *CuttingWordsTestSuite) TestNoChooserPausesAfterTheRollWithTheFaceOnly()
 
 // TestTheFactsOtherRolledCarries (door: the strike): the bard is offered
 // only as Cutting Words reads the facts the world gives — not by the
-// roller's ally; not 70 feet off; not when the roller does not hear her;
-// not when she does not see the roller, though it sees her — and
-// holder_heard asks whether the ROLLER hears HER.
+// roller's ally; not 65 feet off, though at 60 feet exactly; not when the
+// roller does not hear her; not when she does not see the roller, though
+// it sees her — and holder_heard asks whether the ROLLER hears HER. A
+// NEUTRAL roller is no ally, and is offered: 2014 Cutting Words needs no
+// enemy ("a creature that you can see within 60 feet of you").
 // Catches: a fact filled from the wrong pair or the wrong direction, a
-// distance not measured, a stance read as no.
+// distance not measured or measured loose, a stance read as no, a
+// neutral counted as an ally.
 func (s *CuttingWordsTestSuite) TestTheFactsOtherRolledCarries() {
 	for _, tc := range []struct {
 		name    string
@@ -363,15 +398,20 @@ func (s *CuttingWordsTestSuite) TestTheFactsOtherRolledCarries() {
 		offered bool
 	}{
 		{"an enemy bard in earshot", func() Participant { return s.lore(loreOneID, 1) }, true},
-		{"70 feet off", func() Participant {
-			s.pos[loreOneID] = spatial.Position{X: 15, Y: 1}
+		{"60 feet off", func() Participant {
+			s.pos[loreOneID] = spatial.Position{X: 13, Y: 1}
+			return s.lore(loreOneID, 1)
+		}, true},
+		{"65 feet off", func() Participant {
+			s.pos[loreOneID] = spatial.Position{X: 14, Y: 1}
 			return s.lore(loreOneID, 1)
 		}, false},
+		{"a neutral roller", func() Participant { s.neutral = true; return s.lore(loreOneID, 1) }, true},
 		{"unheard", func() Participant { s.deaf = true; return s.lore(loreOneID, 1) }, false},
 		{"unseen", func() Participant { s.blind = true; return s.lore(loreOneID, 1) }, false},
 	} {
 		s.Run(tc.name, func() {
-			s.pos, s.deaf, s.blind, s.heard = map[string]spatial.Position{}, false, false, nil
+			s.pos, s.deaf, s.blind, s.neutral, s.heard = map[string]spatial.Position{}, false, false, false, nil
 			bard := tc.set()
 			rec := &askRecorder{}
 			s.roll(8, 4, 3)
@@ -416,4 +456,86 @@ func (s *CuttingWordsTestSuite) TestOtherRolledLeavesOutWhatTheWorldCannotGive()
 	s.ErrorIs(err, ErrNilInput)
 	_, err = statusOtherRolledEvent(ctx, cast, status.RollCheck, heroID, "", 7)
 	s.ErrorIs(err, ErrNilInput)
+}
+
+// TestBystandersWhoDoNotListenCostTheWorldNothing (door: the strike; the
+// reviewer's four-member room, S2 of review 6582027792): two bystanders
+// holding statuses that do not listen on either bystander moment (focus,
+// and Bardic Inspiration held to spend on their own rolls) cost the
+// world exactly what two bystanders holding nothing cost: no voice read,
+// and no stance or sight read past the strike's own frame. A listening
+// holder is still read: a status ending on the moment (hushed), and the
+// Lore bard, offered. Catches: a bystander's event built, and the world
+// asked, for anyone who holds anything; a listener's ending not counted as
+// listening.
+func (s *CuttingWordsTestSuite) TestBystandersWhoDoNotListenCostTheWorldNothing() {
+	strikeOver := func(bards ...Participant) map[string]int {
+		s.asked = map[string]int{}
+		s.roll(8, 3)
+		_, err := s.resolveOver(NewStrike(s.strikeWith(takeEveryOffer{})), s.cast(nil, bards...)...)
+		s.Require().NoError(err)
+		return s.asked
+	}
+	bare := strikeOver(s.member(loreOneID), s.member(loreTwoID))
+	idle := strikeOver(s.member(loreOneID, status.Data{ID: "focus", Link: "L"}),
+		s.member(loreTwoID, status.Data{ID: "inspired", With: map[string]any{"die": "1d6"}}))
+	s.Equal(bare, idle, "holding what does not listen asks the world nothing more")
+	s.Zero(idle["HearsVoiceOf"], "no voice read")
+
+	s.asked = map[string]int{}
+	s.roll(8, 3)
+	out, err := s.resolveOver(NewStrike(s.strikeWith(takeEveryOffer{})), s.cast(nil, s.member(loreOneID, status.Data{ID: "hushed"}))...)
+	s.Require().NoError(err)
+	s.Contains(endedReasons(out), [3]string{loreOneID, "dnd5e:statuses:hushed", "expired"}, "an ending on the moment listens too")
+	s.Equal(1, s.asked["HearsVoiceOf"], "and is read")
+
+	s.roll(8, 4)
+	rec := &askRecorder{}
+	s.asked = map[string]int{}
+	_, err = s.resolveOver(NewStrike(s.strikeWith(rec)), s.cast(nil, s.lore(loreOneID, 1), s.member(loreTwoID, status.Data{ID: "focus", Link: "L"}))...)
+	s.Require().NoError(err)
+	s.Equal(1, s.asked["HearsVoiceOf"], "the listening bard alone is read")
+	s.Equal([]string{loreOneID}, audiences(rec.asks))
+}
+
+// TestOnlyTheBystandersOwnRefusalIsToldAndGoneOn (door: [ownRefusal], the
+// rule [courier.hearBystander] keeps): a refusal is the bystander's to
+// tell and go on past only when it is hers AND on the moment she hears.
+// Another creature's on that moment, or hers on another subject (made
+// deeper, by what a taken offer set going), is not, and fails the call.
+// Pinned on the rule itself: no door today carries such a refusal up
+// through a bystander, so none can be staged. Catches: the holder or the
+// subject check dropped (review 6582027792, M2 and M13).
+func (s *CuttingWordsTestSuite) TestOnlyTheBystandersOwnRefusalIsToldAndGoneOn() {
+	refused := func(holder string, subject generic.Subject) error {
+		return fmt.Errorf("deeper: %w", &cannotAnswer{Holder: holder, Status: "cutting_words", Subject: string(subject)})
+	}
+	got, own := ownRefusal(refused(loreOneID, status.OtherRolled), loreOneID, status.OtherRolled)
+	s.True(own, "hers, on her moment")
+	s.Require().NotNil(got)
+	s.Equal(loreOneID, got.Holder)
+	_, own = ownRefusal(refused(loreTwoID, status.OtherRolled), loreOneID, status.OtherRolled)
+	s.False(own, "another creature's")
+	_, own = ownRefusal(refused(loreOneID, status.Rolled), loreOneID, status.OtherRolled)
+	s.False(own, "hers, on another subject")
+	_, own = ownRefusal(errors.New("no refusal"), loreOneID, status.OtherRolled)
+	s.False(own, "no refusal at all")
+}
+
+// TestWhatListensIsReadFromTheStatusesOwnDeclarations (door: [heldListens],
+// the gate before a bystander's event is built): a status listens on a
+// moment when an effect is on it, when an effect is counted once per it
+// (its mark is reset there, so it must be heard), or when an ending is on
+// it; a status on other moments does not. Catches: an effect counted once
+// per the moment not counted as listening (its mark never reset).
+func (s *CuttingWordsTestSuite) TestWhatListensIsReadFromTheStatusesOwnDeclarations() {
+	on := status.Status{Effects: []generic.Effect[status.Do]{{On: []generic.Subject{status.OtherRolled}}}}
+	oncePer := status.Status{Effects: []generic.Effect[status.Do]{{Name: "steady", On: []generic.Subject{status.Rolled}, OncePer: []generic.Subject{status.OtherRolled}}}}
+	ends := status.Status{Ends: []generic.Ending{{On: []generic.Subject{status.OtherRolled}}}}
+	deaf := status.Status{Effects: []generic.Effect[status.Do]{{On: []generic.Subject{status.Rolled}}}}
+	s.True(heldListens(status.Held{deaf, on}, status.OtherRolled), "an effect on it")
+	s.True(heldListens(status.Held{oncePer}, status.OtherRolled), "an effect once per it")
+	s.True(heldListens(status.Held{ends}, status.OtherRolled), "an ending on it")
+	s.False(heldListens(status.Held{deaf}, status.OtherRolled), "only other moments")
+	s.False(heldListens(nil, status.OtherRolled), "nothing held")
 }

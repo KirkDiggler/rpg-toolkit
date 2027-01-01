@@ -46,7 +46,11 @@ type CheckInput struct {
 	// whoever keeps up an effect the check can end, such as the caster whose
 	// cast holds the checker's Guidance die. Attached beside the checker so
 	// that spending the die tells the cast. Empty is a check with nobody
-	// else, which behaves as it always did.
+	// else, which behaves as it always did. Each of them whose status
+	// listens hears the check's other_rolled as a bystander; a check
+	// installs no world, so a status there reading the roller's stance,
+	// sight, distance or hearing (Cutting Words) is refused and told on
+	// [CheckOutput.Refused].
 	Others []Participant
 
 	// Approaches are the check's authored routes, each with its own DC —
@@ -208,6 +212,16 @@ type CheckOutput struct {
 	// ReachDropped is every reach let go of because a holder (or a giver)
 	// was named in NotHandedIn ([Output.ReachDropped]).
 	ReachDropped []ReachDrop
+
+	// Refused is every held status's step refused in this check, as
+	// [Output.Refused] tells it: above all a bystander's (one of Others)
+	// that cannot answer the check's other_rolled. A standalone check
+	// installs no world, so the one rolling's stance, sight, distance and
+	// hearing are unknown to every bystander, and a status that reads one
+	// (Cutting Words) is refused here, told in its own words so a host can
+	// show its author why it did nothing, rather than passed over in
+	// silence. Told once, by the call that made it, as on [Output].
+	Refused []RefusedStep
 
 	// Given is every status a held status's step gave during this check (a
 	// status whose apply step fires on the roll), told as a boundary's
