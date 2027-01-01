@@ -620,6 +620,9 @@ func (g *Game) checkAsking(ids []string, holds bool) []error {
 		for _, problem := range onQuestions(w) {
 			bad("%s", problem)
 		}
+		for _, problem := range onBystanders(w) {
+			bad("%s", problem)
+		}
 		if holds {
 			for _, asked := range asksOf(w) {
 				if _, ok := textOf(asked); !ok {

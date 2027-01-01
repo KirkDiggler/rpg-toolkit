@@ -8,11 +8,9 @@ import (
 )
 
 // The bard's features at levels 2 and 3 (rpg-project#1949). Jack of All
-// Trades and Song of Rest play; the rest have no tool yet and are marks:
-// given by their rows, on the sheet, each saying it does not play. What
-// each waits on:
-//
-//   - Cutting Words (College of Lore 3): an offer on another creature's roll.
+// Trades, Song of Rest and the College of Lore's Cutting Words all play;
+// Lore's Bonus Proficiencies (three skills) is a question on the
+// college's requirement row, not a status.
 
 // bardJackOfAllTrades is the bard's level 2 Jack of All Trades: half her
 // proficiency bonus, rounded down ([NumberHalfProficiency]), on every
@@ -106,20 +104,75 @@ var bardRestSong = Status{
 	},
 }
 
-// bardCuttingWords is the College of Lore's level 3 Cutting Words, a mark.
+// bardCuttingWords is the College of Lore's level 3 Cutting Words: when a
+// creature the bard can see within 60 feet, not her ally, makes an attack
+// roll or an ability check, she is offered, after the d20 is seen and before the
+// outcome is known, her reaction and one Bardic Inspiration use to
+// subtract her Bardic Inspiration die from that creature's roll. The offer
+// hears [OtherRolled] (Kirk's ruling of 2026-12-31 on call C1: attack
+// rolls and ability checks now, damage later); its yes comes back as a
+// [Choice] whose subtracted [Bonus] the courier puts on the ROLLER's
+// pending roll. Offering applies nothing and spends nothing.
+//
+//   - The cost is the turn's reaction and one use of the "inspiration"
+//     pool on her sheet ([PoolCost]), the pool Bardic Inspiration spends:
+//     a bard with no reaction or no use left is not asked. The status
+//     holds no count.
+//   - The die is her Bardic Inspiration die, read from her bard level each
+//     time ([Steps] on "bard_level": 1d6, 1d8 at 5, 1d10 at 10, 1d12 at
+//     15), so a level-up reaches it with nothing given again.
+//   - "You can see", "within 60 feet" and "a creature that can hear you"
+//     are [FacetSeen], [FacetWithin60ft] and [FacetHolderHeard]; a fact the
+//     courier leaves out answers Depends, and the courier refuses that
+//     firing in words (law 9), never offering on a guess.
+//   - "Not her ally" is [FacetRollerAlly] No: both bard designs
+//     (ideas/bard/level-1, and the post-roll design's R5 and shelf) have
+//     Cutting Words as "a hostile bard on an enemy's roll", so her own
+//     allies' rolls never prompt her. 2014 lets her cut any creature's
+//     roll; the designs' narrowing is the one played.
+//   - What she is shown when offered is the roll's kind and its d20 face
+//     ([NumberRoll]), never its total, what it is rolled against nor
+//     whether it succeeds ([OtherRolled] says why).
+//
+// Not here, each named:
+//   - Damage rolls: not yet, and its words say so. A damage roll is not a
+//     d20: it needs a pending-damage moment a bystander hears (the dealer's
+//     own form is Valor's Combat Inspiration), which is not written.
+//   - "Creatures that are immune to being charmed are immune": there is no
+//     charm-immunity fact to read, so a charm-immune roller is offered
+//     against like any other. Not invented here.
 var bardCuttingWords = Status{
 	Name:  "cutting_words",
 	Title: "Cutting Words",
-	Detail: NotInPlayWords + " Will let you use your reaction and a Bardic Inspiration use, when a creature you can see " +
-		"within 60 feet makes an attack roll, an ability check or a damage roll, to subtract the die from its roll.",
+	Detail: "When a creature you can see within 60 feet, not your ally, that can hear you makes an attack roll or an ability check, " +
+		"you may use your reaction and a Bardic Inspiration use to subtract your Bardic Inspiration die from its roll, " +
+		"after it rolls and before you know whether it succeeds. Damage rolls: not yet.",
 	Again: effects.Ignore,
+	Effects: []Effect{
+		{
+			Name: "cut", On: []effects.Subject{OtherRolled},
+			When: []effects.When{{FacetRollKind: {RollAttack, RollCheck}, FacetRollerAlly: {No},
+				FacetSeen: {Yes}, FacetWithin60ft: {Yes}, FacetHolderHeard: {Yes}}},
+			Do: []Do{Offer{To: "holder", For: "cutting words",
+				Costs: effects.Cost{TurnCost: {CostReaction: 1}, PoolCost: {"inspiration": 1}},
+				Label: "Cutting Words",
+				Says: "Use your reaction and a Bardic Inspiration use to subtract your Bardic Inspiration die from this roll. " +
+					"You see the d20's face, not the roll's total, nor yet whether it succeeds."}},
+		},
+		{
+			Name: "subtracts", On: []effects.Subject{Choice},
+			When: []effects.When{{FacetFor: {"cutting words"}, FacetChoice: {Yes}}},
+			Do: []Do{Bonus{Subtract: true, By: &Steps{Number: "bard_level",
+				Dice: map[int]string{1: "1d6", 5: "1d8", 10: "1d10", 15: "1d12"}}}},
+		},
+	},
 }
 
 // bardStatuses is the bard's features as the rulebook's statuses: Jack of
-// All Trades and Song of Rest at bard 2 (both playing), the song Song of
-// Rest gives, and the College of Lore's Cutting Words at bard 3. Lore's
-// Bonus Proficiencies is a question, asked by the college's requirement
-// row (rpg-project#1949), not a mark.
+// All Trades and Song of Rest at bard 2, the song Song of Rest gives, and
+// the College of Lore's Cutting Words at bard 3: all playing. Lore's Bonus
+// Proficiencies is a question, asked by the college's requirement row
+// (rpg-project#1949), not a mark.
 func bardStatuses() []Status {
 	return []Status{bardJackOfAllTrades, bardSongOfRest, bardRestSong, bardCuttingWords}
 }

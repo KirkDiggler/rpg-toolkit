@@ -93,7 +93,7 @@ func (s *BardLevelsSuite) TestLevelTwoSaysJackOfAllTradesAndSongOfRest() {
 // Bard level 3 asks Expertise in two skills and the Bard College, which
 // offers the College of Lore and says what it gives at 3: its own question,
 // three skills (rpg-project#1949, the college's row carries it), and
-// Cutting Words, which does not play yet. What the college asks is there
+// Cutting Words, which plays (an offer on another creature's roll). What the college asks is there
 // for a client to put after the pick, with what she holds left out.
 func (s *BardLevelsSuite) TestLevelThreeAsksExpertiseAndTheCollege() {
 	reqs := s.bardAtTwo().NextLevelRequirements()
@@ -106,7 +106,7 @@ func (s *BardLevelsSuite) TestLevelThreeAsksExpertiseAndTheCollege() {
 	for _, given := range reqs.Subclass.Gives[classes.Lore] {
 		plays[given.Title] = given.Plays
 	}
-	s.Equal(map[string]bool{"Cutting Words": false, loreSkillsLabel: true}, plays)
+	s.Equal(map[string]bool{"Cutting Words": true, loreSkillsLabel: true}, plays)
 
 	asks := reqs.Subclass.Asks[classes.Lore]
 	s.Require().NotNil(asks, "what Lore asks is exposed for the pick")
@@ -178,8 +178,10 @@ func (s *BardLevelsSuite) TestLevelThreeTakesExpertiseAndLore() {
 		s.Equal(shared.Proficient, char.skills[skill], "Lore's %s", skill)
 	}
 	s.Equal(classes.Lore, char.Subclass())
+	_, holds := status.Find(char.Statuses(), "cutting_words")
+	s.True(holds, "Cutting Words is held")
 	_, marked := heldMark(char, "cutting_words")
-	s.True(marked, "Cutting Words is held and says it does not play yet")
+	s.False(marked, "and it plays: it no longer says it is not in play")
 	_, held := heldMark(char, "lore_bonus_proficiencies")
 	s.False(held, "Bonus Proficiencies is the question now, not a mark")
 

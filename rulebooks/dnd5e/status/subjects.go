@@ -233,6 +233,13 @@ const (
 	// and the rest). Its answers are [Use]s. Written "weapon" in data.
 	Wield effects.Subject = "weapon"
 
+	// THE ROLL'S MOMENTS are one family, told apart by who hears and when:
+	// the roller's own ([DeclaresAttack] through [Attack] before the d20,
+	// [Rolled] after it) and a bystander's ([OtherAttacked] before an
+	// attack's d20, [OtherRolled] after any d20). In each, the roll is
+	// pending: the [Choice] an [Offer] made there brings back applies its
+	// [Mode] and [Bonus] answers to that roll, whoever offered.
+	//
 	// Rolled is the holder's d20 rolled and seen, its outcome not yet
 	// decided. FacetRollKind says which (RollAttack, RollSave or RollCheck)
 	// and the roll's other facts ride along. The roll is pending while the
@@ -253,6 +260,49 @@ const (
 	// so Protection is never asked to spend a reaction on an attack a ward
 	// stopped.
 	OtherAttacked effects.Subject = "other_attacked"
+	// OtherRolled is another creature's d20 rolled and seen, its outcome not
+	// yet decided, heard by each creature but the roller: [Rolled] as a
+	// bystander hears it. It carries FacetRollKind (RollAttack, RollCheck or
+	// RollSave: the moment carries saves, which Bend Luck reads and Cutting
+	// Words does not), FacetRoller (who rolled), FacetRollerAlly (the
+	// roller's stance toward the holder), FacetSeen (the holder sees the
+	// roller), FacetWithin60ft (the roller is within 60 feet of the holder)
+	// and FacetHolderHeard (the roller can hear the holder), and no other
+	// fact ([bystanderCarries]: a status narrowed by another is refused by
+	// [Game.Check]); and the number [NumberRoll] (the d20's kept face). The
+	// roll is pending: an [Offer] heard
+	// here is put to its chooser before the outcome is decided, and the
+	// [Bonus] and [Mode] answers of the [Choice] it brings back apply to the
+	// ROLLER's pending roll: Cutting Words' subtracted die.
+	//
+	// What the chooser may be shown is the roll's kind and its d20 face,
+	// never its total, what it is rolled against (an armor class, a DC) nor
+	// whether it succeeds: 2014 has the choice made after the roll and
+	// before the outcome is known. The post-roll design's R7 keeps the
+	// target number out of a window: "The target AC is not on it. ... a
+	// window that leaked it would tell a player whether their swing lands
+	// before they choose, which is the whole decision." R7's window shows
+	// the ROLLER their own total; a bystander's is another matter, for the
+	// same reason:
+	//   - On an attack roll the total leaks the outcome: an attack on the
+	//     holder's ally is rolled against an armor class the holder knows,
+	//     so the total says hit or miss. It also shows the roller's attack
+	//     bonus (total less face), which its stat block hides. Face only.
+	//   - On an ability check the DC is hidden, but the total still shows
+	//     the roller's modifier, and in a contest against the holder's ally
+	//     (a grapple) it is compared with a roll the holder has seen, which
+	//     tells the outcome. The same reasoning: face only.
+	//   - A saving throw (Bend Luck's) shows the roller's save modifier the
+	//     same way: face only.
+	// So the moment carries no total. A user that wants one (an ally's roll,
+	// whose modifiers the holder knows) brings its own ruling.
+	//
+	// A roll's damage is not this moment: damage dice rolled and pending
+	// are a moment of their own, not yet written (the dealer's own, which
+	// the College of Valor's Combat Inspiration would hear, and a
+	// bystander's, which Cutting Words would). Nor is a roll whose outcome
+	// is known (Silvery Barbs hears a success).
+	OtherRolled effects.Subject = "other_rolled"
 	// LeavingReach is the holder about to leave another creature's reach,
 	// with FacetAttacker naming the creature whose reach it is. A [Stop]
 	// answer here means the move provokes nothing from that creature.
@@ -447,6 +497,21 @@ const (
 	// FacetBesideHolder, on OtherAttacked, is Yes when the target is within
 	// 5 feet of the holder.
 	FacetBesideHolder effects.Facet = "beside_holder"
+	// FacetRoller, on OtherRolled, is the id of the creature whose d20 was
+	// rolled, so a when can compare it with a hole such as "$giver".
+	FacetRoller effects.Facet = "roller"
+	// FacetRollerAlly, on OtherRolled, is Yes when the roller is the
+	// holder's ally, by the holder's stance toward it, and No when the
+	// stance is known and not allied.
+	FacetRollerAlly effects.Facet = "roller_ally"
+	// FacetWithin60ft, on OtherRolled, is Yes when the roller is within 60
+	// feet of the holder.
+	FacetWithin60ft effects.Facet = "within_60ft"
+	// FacetHolderHeard is Yes when the other creature of the event (the
+	// roller, on OtherRolled) can hear the holder's voice, as the encounter
+	// reads who would hear it (Encounter.HearsVoiceOf): FacetHolderSeen's
+	// twin for hearing. An asker that cannot say leaves it out.
+	FacetHolderHeard effects.Facet = "holder_heard"
 	// FacetHarms, on Cast and Targeted, is whether the cast is aimed at an
 	// enemy, as the old cast path decided it (resolution/action.go
 	// castIsHostile): Yes when the caster's authoritative stance toward the
@@ -469,8 +534,8 @@ const (
 	// FacetHalved is Yes on a Lapsed whose count a halving ([Count] Halve)
 	// took to nothing, and No on every other Lapsed.
 	FacetHalved effects.Facet = "halved"
-	// FacetRollKind is which d20 was rolled, on Rolled: RollAttack,
-	// RollSave or RollCheck.
+	// FacetRollKind is which d20 was rolled, on Rolled and OtherRolled:
+	// RollAttack, RollSave or RollCheck.
 	FacetRollKind effects.Facet = "roll_kind"
 	// FacetForced is Yes on [Entered] and [Left] when the occupant was
 	// moved (shoved, pulled, relocated) rather than walked, and No when it
@@ -633,7 +698,7 @@ var (
 		Cast, CastSeen, Inspire, Doused, StoodUp, LeftReach, Given, LinkEnded,
 		SaveResult, RollResult, Choice, effects.Ends,
 		FightStart, FightEnd, LeftFight, RunEnd, Relocated, Lapsed, DroppedToZero, Initiative, MaxHitPoints, HitDice,
-		Can, Appearance, Wield, Rolled, OtherAttacked, LeavingReach, Targeted, effects.Taken,
+		Can, Appearance, Wield, Rolled, OtherAttacked, OtherRolled, LeavingReach, Targeted, effects.Taken,
 		Hurt, DeclaresAttack, Sight, Entered, Left, OccupantTurnStart, OccupantRound)
 	facets = wordSet(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType,
 		FacetWeapon, FacetMode, FacetEnemyBesideTarget, FacetAllyBesideTarget, FacetArmored, FacetSeen,
@@ -642,7 +707,8 @@ var (
 		FacetCritical, FacetOpportunity, FacetOffHand, FacetSpends, FacetUnarmed, FacetWeaponKind, FacetMonkWeapon,
 		FacetItem, FacetSlot, FacetShield, FacetWithin5ft, FacetWithin30ft, FacetHalved, FacetTarget, FacetAttacker, FacetBy,
 		FacetHolderSeen, FacetTargetAlly, FacetBesideHolder, FacetHarms, FacetToZero,
-		FacetYourTurn, FacetWhat, FacetCount, FacetRollKind, FacetRadiant, FacetForced, FacetProficient)
+		FacetYourTurn, FacetWhat, FacetCount, FacetRollKind, FacetRadiant, FacetForced, FacetProficient,
+		FacetRoller, FacetRollerAlly, FacetWithin60ft, FacetHolderHeard)
 )
 
 // wordSet is the words given, as a set.
@@ -692,8 +758,8 @@ const (
 	// on [Damaged], the component as dealt; on [Hurt] and [DroppedToZero],
 	// the blow's total.
 	NumberDamage = "damage"
-	// NumberRoll is "roll": on [Rolled] and the [Choice] fired back from an
-	// offer made there, the d20's kept face.
+	// NumberRoll is "roll": on [Rolled] and [OtherRolled], and the
+	// [Choice] fired back from an offer made there, the d20's kept face.
 	NumberRoll = "roll"
 	// NumberWeaponDie is "weapon_die": on [Damage] and [Attack] for a weapon
 	// attack, the number of faces of the primary weapon component's damage

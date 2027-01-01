@@ -65,6 +65,7 @@ var subjectWords = map[effects.Subject]string{
 	Wield:             "to the weapon it attacks with",
 	Rolled:            "once its d20 is rolled",
 	OtherAttacked:     "when another creature is attacked",
+	OtherRolled:       "once another creature's d20 is rolled",
 	LeavingReach:      "when it leaves another creature's reach",
 	Targeted:          "when it is targeted by a spell",
 	Sight:             "when it looks",
