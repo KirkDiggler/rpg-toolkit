@@ -209,7 +209,8 @@ func (s *BaseActionDescribedSuite) TestEverySheetAtLevelsOneToThreeGainsOnlyHide
 }
 
 // firstAnswers answers a level's requirements with the first options each
-// offers, and expertise in the first skills the character is proficient in.
+// offers (skills included: a subclass's, [Subclass.Asks]), and expertise in
+// the first skills the character is proficient in.
 // answerable is false when a requirement offers fewer options than it asks
 // for, which Advance refuses.
 func firstAnswers(char *Character, reqs *choices.Requirements) (answers []choices.ChoiceData, answerable bool) {
@@ -246,6 +247,15 @@ func firstAnswers(char *Character, reqs *choices.Requirements) (answers []choice
 		out = append(out, choices.ChoiceData{
 			Category: shared.ChoiceSpells, Source: shared.SourceClass, ChoiceID: reqs.Spellbook.ID,
 			SpellSelection: reqs.Spellbook.Options[:reqs.Spellbook.Count],
+		})
+	}
+	for _, req := range reqs.AdditionalSkills {
+		if len(req.Options) < req.Count {
+			return nil, false
+		}
+		out = append(out, choices.ChoiceData{
+			Category: shared.ChoiceSkills, Source: shared.SourceSubclass, ChoiceID: req.ID,
+			SkillSelection: req.Options[:req.Count],
 		})
 	}
 	if reqs.Expertise != nil && reqs.Expertise.Count > 0 {

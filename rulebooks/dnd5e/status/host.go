@@ -391,13 +391,7 @@ func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
 // sourced is each status's flat bonus on subject, in the order held, with
 // its title; a status whose bonuses come to nothing is left out.
 func sourced(held Held, subject effects.Subject, ask func(effects.Event) ([]Answer, error)) ([]Sourced, error) {
-	return sourcedOn(held, effects.Event{Subject: subject}, ask)
-}
-
-// sourcedOn is [sourced] for the question e, asked with its facts.
-func sourcedOn(held Held, e effects.Event, ask func(effects.Event) ([]Answer, error)) ([]Sourced, error) {
-	subject := e.Subject
-	answers, err := ask(e)
+	answers, err := ask(effects.Event{Subject: subject})
 	if err != nil {
 		return nil, err
 	}
@@ -691,21 +685,60 @@ func CheckFacts(ability Ability, proficient bool) effects.Facts {
 // ReadCheck loads saved over g ([Game.LoadHeld]) and asks the held
 // statuses what they add to an ability check asked with facts
 // ([CheckFacts]), each answer's steps filled from numbers: each status's
-// flat bonus, by its title, in the order held. A mode (exhaustion's
-// disadvantage, rage's advantage on Strength) is the roll's and is not in
-// it. A held status that is not the rulebook's and cannot play in g loads
-// inert and adds nothing. It fails on what [Game.LoadHeld] refuses, on an
-// answer that Depends on a fact the check is not asked with, and on a bonus
-// with dice, which a sheet cannot show as one number. Out of play, where
-// no game is handed, read with [RulebookCheck].
+// flat bonus, by its title, in the order held.
+//
+// WHAT ONLY THE ROLL CAN SAY IS NO SHEET BONUS, and is skipped by itself:
+// an answer that Depends on a fact the sheet is not asked (whether she is
+// seen), and a bonus with a die or a type, which is rolled. Every other
+// status's bonus still shows, so the sheet never shows a wrong number: it
+// shows what it can say and leaves the rest to the roll. A mode
+// (exhaustion's disadvantage, rage's advantage on Strength) is the roll's
+// too. A held status that is not the rulebook's and cannot play in g loads
+// inert and adds nothing.
+//
+// A read that cannot be made is an error the caller sees: what
+// [Game.LoadHeld] refuses, and a step that reads a number the sheet does
+// not have. Out of play, where no game is handed, read with
+// [RulebookCheck].
 func (g *Game) ReadCheck(saved []Data, numbers map[string]int, facts effects.Facts) ([]Sourced, error) {
 	held, err := g.LoadHeld(saved)
 	if err != nil {
 		return nil, err
 	}
-	return sourcedOn(held, effects.Event{Subject: Check, Facts: facts}, func(e effects.Event) ([]Answer, error) {
-		return askSheet(held, e, numbers)
-	})
+	e := effects.Event{Subject: Check, Facts: facts}
+	answers := held.Ask(e)
+	var out []Sourced
+	at := 0
+	for _, st := range held {
+		for _, effect := range st.Effects {
+			if !slices.Contains(effect.On, Check) {
+				continue
+			}
+			if at >= len(answers) {
+				return nil, fmt.Errorf("status: %q has more effects on %s than answers", st.Name, Check)
+			}
+			a := answers[at]
+			at++
+			if a.State != effects.Applies {
+				continue // does not apply, or Depends on what only the roll says
+			}
+			filled, err := FillFor(st, a.Do, numbers)
+			if err != nil {
+				return nil, fmt.Errorf("status: %q on %s: %w", st.Name, Check, err)
+			}
+			ft := Tally(Of[Bonus](filled))
+			if ft.Amount == 0 || len(ft.Dice)+len(ft.Kept)+len(ft.Minus)+len(ft.Typed) > 0 {
+				continue // nothing, or a die or a type: rolled, the roll's
+			}
+			amount := ft.Amount
+			if n := len(out); n > 0 && out[n-1].Status == a.Status {
+				out[n-1].Amount += amount
+				continue
+			}
+			out = append(out, Sourced{Status: a.Status, Title: answerTitle(held, a), Amount: amount})
+		}
+	}
+	return out, nil
 }
 
 // RulebookCheck is [Game.ReadCheck] over [RulebookGame], for a sheet with

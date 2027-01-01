@@ -91,8 +91,10 @@ func (s *BardLevelsSuite) TestLevelTwoSaysJackOfAllTradesAndSongOfRest() {
 }
 
 // Bard level 3 asks Expertise in two skills and the Bard College, which
-// offers the College of Lore and says what it gives at 3, and which parts
-// do not play yet.
+// offers the College of Lore and says what it gives at 3: its own question,
+// three skills (rpg-project#1949, the college's row carries it), and
+// Cutting Words, which does not play yet. What the college asks is there
+// for a client to put after the pick, with what she holds left out.
 func (s *BardLevelsSuite) TestLevelThreeAsksExpertiseAndTheCollege() {
 	reqs := s.bardAtTwo().NextLevelRequirements()
 	s.Require().NotNil(reqs.Expertise, "expertise is asked")
@@ -100,12 +102,58 @@ func (s *BardLevelsSuite) TestLevelThreeAsksExpertiseAndTheCollege() {
 	s.Equal(2, reqs.Expertise.Count)
 	s.Require().NotNil(reqs.Subclass)
 	s.Equal([]classes.Subclass{classes.Lore}, reqs.Subclass.Options)
-	var said []string
+	plays := map[string]bool{}
 	for _, given := range reqs.Subclass.Gives[classes.Lore] {
-		s.False(given.Plays, "%s does not play yet", given.Title)
-		said = append(said, given.Title)
+		plays[given.Title] = given.Plays
 	}
-	s.ElementsMatch([]string{"Bonus Proficiencies", "Cutting Words"}, said)
+	s.Equal(map[string]bool{"Cutting Words": false, loreSkillsLabel: true}, plays)
+
+	asks := reqs.Subclass.Asks[classes.Lore]
+	s.Require().NotNil(asks, "what Lore asks is exposed for the pick")
+	s.Require().Len(asks.AdditionalSkills, 1)
+	lore := asks.AdditionalSkills[0]
+	s.Equal(choices.BardLoreSkills, lore.ID)
+	s.Equal(3, lore.Count)
+	s.Len(lore.Options, len(skills.List())-5, "every skill but the five she holds")
+	s.NotContains(lore.Options, skills.Performance)
+	s.Contains(lore.Label, "already yours")
+	s.Nil(reqs.AdditionalSkills, "the class's own level asks no skills: Lore's come with the pick")
+}
+
+// loreSkillsLabel is the College of Lore's question in its own words.
+const loreSkillsLabel = "Choose 3 skills (College of Lore)"
+
+// collegeOfLoreSkills is an answer to the College of Lore's three skills.
+func collegeOfLoreSkills(picked ...skills.Skill) choices.ChoiceData {
+	return choices.ChoiceData{Category: shared.ChoiceSkills, Source: shared.SourceSubclass,
+		ChoiceID: choices.BardLoreSkills, SkillSelection: picked}
+}
+
+// Choosing Lore without its three skills is refused in the college's
+// words, and so are its skills without the college: the question follows
+// the pick it belongs to.
+func (s *BardLevelsSuite) TestLoresSkillsFollowThePick() {
+	s.withoutTheSecondLevelSpell()
+	lore := classes.Lore
+	expertise := choices.ChoiceData{Category: shared.ChoiceExpertise, Source: shared.SourceClass,
+		ChoiceID: choices.BardExpertise3, ExpertiseSelection: []skills.Skill{skills.Performance, skills.Persuasion}}
+	college := choices.ChoiceData{Category: shared.ChoiceSubclass, Source: shared.SourceClass,
+		ChoiceID: choices.BardCollege, SubclassSelection: &lore}
+	for name, c := range map[string]struct {
+		answers []choices.ChoiceData
+		words   string
+	}{
+		"the college without its skills": {[]choices.ChoiceData{expertise, college}, loreSkillsLabel},
+		"a skill she holds":              {[]choices.ChoiceData{expertise, college, collegeOfLoreSkills(skills.Arcana, skills.History, skills.Medicine)}, "already proficient in Medicine"},
+		"two skills":                     {[]choices.ChoiceData{expertise, college, collegeOfLoreSkills(skills.Arcana, skills.History)}, loreSkillsLabel},
+	} {
+		char := s.bardAtTwo()
+		_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: classes.Bard, HitPointMethod: HitPointMethodAverage, Choices: c.answers})
+		s.Require().Error(err, name)
+		s.Contains(err.Error(), c.words, name)
+		s.Equal(2, char.GetLevel(), "%s: the level is not taken", name)
+		s.NotContains(char.skills, skills.Arcana, name)
+	}
 }
 
 // A bard takes level 3 as a College of Lore bard with Expertise in two
@@ -120,22 +168,27 @@ func (s *BardLevelsSuite) TestLevelThreeTakesExpertiseAndLore() {
 			{Category: shared.ChoiceExpertise, Source: shared.SourceClass, ChoiceID: choices.BardExpertise3,
 				ExpertiseSelection: []skills.Skill{skills.Performance, skills.Persuasion}},
 			{Category: shared.ChoiceSubclass, Source: shared.SourceClass, ChoiceID: choices.BardCollege, SubclassSelection: &lore},
+			collegeOfLoreSkills(skills.Arcana, skills.History, skills.Stealth),
 		}})
 	s.Require().NoError(err)
 	s.Equal(shared.Expert, char.skills[skills.Performance])
 	s.Equal(shared.Expert, char.skills[skills.Persuasion])
 	s.Equal(shared.Proficient, char.skills[skills.Deception], "a skill not picked keeps its rank")
-	s.Equal(classes.Lore, char.Subclass())
-	for _, id := range []string{"lore_bonus_proficiencies", "cutting_words"} {
-		_, marked := heldMark(char, id)
-		s.True(marked, "%s is held and says it does not play yet", id)
+	for _, skill := range []skills.Skill{skills.Arcana, skills.History, skills.Stealth} {
+		s.Equal(shared.Proficient, char.skills[skill], "Lore's %s", skill)
 	}
+	s.Equal(classes.Lore, char.Subclass())
+	_, marked := heldMark(char, "cutting_words")
+	s.True(marked, "Cutting Words is held and says it does not play yet")
+	_, held := heldMark(char, "lore_bonus_proficiencies")
+	s.False(held, "Bonus Proficiencies is the question now, not a mark")
 
 	data, err := char.ToData()
 	s.Require().NoError(err)
 	back, err := LoadFromData(s.ctx, data, events.NewEventBus())
 	s.Require().NoError(err)
 	s.Equal(shared.Expert, back.skills[skills.Performance], "expertise is kept across save and load")
+	s.Equal(shared.Proficient, back.skills[skills.Stealth], "Lore's skills are kept across save and load")
 }
 
 // Expertise names a skill she is proficient in, and one she is not yet

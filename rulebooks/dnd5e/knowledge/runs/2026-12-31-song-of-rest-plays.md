@@ -27,6 +27,9 @@ This run builds step 1 of Kirk's ruling on the Song of Rest picture ("we can lea
 - **The hour is kept on the holder's clock by the host, as Bless's lasting count is:** the courier hands `StatusRoundCountChanges` to the host, which counts world rounds in free roam; the encounter's rest jump (`elapseWorld`) raises the world rounds, so a song armed during a rest and still held after it is due inside the jump. Read, not probed ([rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949)).
 - **The sheet row says "sings: gives rest_song to hearers".** `SayDo` names an apply's status by id for every status; a player-words pass on it is its own change ([rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949)).
 
+- **Review 6580865007's two surviving mutants are pinned:** dice kept from a critical's doubling (`no_crit`) on `hit_dice` are added, and a roll's mode on `hit_dice` (an answer with no home question, so the game lets it on) is refused by `ReadHitDice` in words. The Periapt fixture's doc says whether the song's die is doubled is a pick to make when the Periapt is built ([`rulebook_bard_song_test.go`](../../status/rulebook_bard_song_test.go)).
+- **Merged with #3304:** Lore's Bonus Proficiencies is a question on the college's row, not a mark, so the bard's statuses are Jack of All Trades, Song of Rest, the song and Cutting Words ([rpg-toolkit#3308](https://github.com/KirkDiggler/rpg-toolkit/pull/3308)).
+
 ## Mistaken
 
 - **The first sheet-diff probe printed nothing:** `go test .` hides a passing test's output; rerun with `-v` ([rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949)).

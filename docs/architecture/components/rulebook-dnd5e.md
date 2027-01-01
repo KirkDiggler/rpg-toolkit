@@ -319,7 +319,9 @@ post a validation request, get a `ValidationResult`. Hot path:
 | Class-specific selectors (`choices.FighterPack`, `choices.WizardWeaponsPrimary`, etc.) | typed equipment-choice constants |
 | `choices.SkillRequirement`, `choices.ToolRequirement`, `choices.FightingStyleRequirement`, `choices.EquipmentRequirement` | requirement-type taxonomy |
 
-Subclass modifications live in `subclass_modifications.go`. The `submissions.go`
+A subclass's questions live on its level-tagged requirement rows in
+`subclass_requirements.go` (what it gives outright, a domain's spells among
+it, is its grant rows in `classes/subclass_grant.go`). The `submissions.go`
 file is the input shape rpg-api converts proto requests into. Implementation
 notes are in `character/choices/CHOICES_SYSTEM.md`.
 

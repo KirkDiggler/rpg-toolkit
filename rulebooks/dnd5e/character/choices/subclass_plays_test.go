@@ -11,6 +11,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 )
 
 // subclass_plays_test.go: the subclass choice offers exactly the subclasses
@@ -38,8 +39,8 @@ func everyClassThatChooses() map[classes.Class]int {
 
 // TestTheChoiceOffersExactlyTheSubclassesThatPlay: for every class, the
 // level that asks offers each of the class's subclasses that has
-// something to give then (a row at that level, or, for a choice made at
-// creation, what creation gives it) and holds back each that has nothing.
+// something to give then (a grant row or a requirement row at that level)
+// and holds back each that has nothing.
 // Read from the data itself, so a subclass that gains a row is offered and
 // one that loses its last is held back, with no list here to edit.
 func (s *SubclassPlaysTestSuite) TestTheChoiceOffersExactlyTheSubclassesThatPlay() {
@@ -47,8 +48,8 @@ func (s *SubclassPlaysTestSuite) TestTheChoiceOffersExactlyTheSubclassesThatPlay
 		var gives, nothing []classes.Subclass
 		for _, sub := range classes.ClassData[class].Subclasses {
 			rows := len(classes.GetSubclassGrantsGainedAtLevel(sub, level)) > 0
-			atCreation := level == 1 && GetSubclassModifications(sub) != nil
-			if rows || atCreation {
+			asks := GetSubclassRequirementsGainedAtLevel(sub, level) != nil
+			if rows || asks {
 				gives = append(gives, sub)
 			} else {
 				nothing = append(nothing, sub)
@@ -160,4 +161,17 @@ func (s *SubclassPlaysTestSuite) TestNoAnswerIsOwedWhereNothingIsOffered() {
 func (s *SubclassPlaysTestSuite) TestTheClassTableIsNotEdited() {
 	_ = GetClassRequirementsGainedAtLevel(classes.Monk, 3)
 	s.True(slices.Contains(classes.ClassData[classes.Monk].Subclasses, classes.Shadow))
+}
+
+// A subclass's rows grant its spells up to the level, cantrips apart from
+// leveled spells: a Life cleric at 3 holds the first pair and the third-level
+// pair; the Light domain's light is a cantrip, and the paid cantrip choice
+// does not offer it.
+func (s *SubclassPlaysTestSuite) TestGrantedSpellsAreCumulativeAndKeptOutOfThePaidChoice() {
+	s.Equal([]spells.Spell{spells.Bless, spells.CureWounds, spells.LesserRestoration, spells.SpiritualWeapon},
+		GrantedSpells(classes.LifeDomain, 3))
+	s.Equal([]spells.Spell{spells.Light}, GrantedCantrips(classes.LightDomain, 1))
+	s.Empty(GrantedCantrips(classes.LifeDomain, 1))
+	s.NotContains(GetClassRequirementsWithSubclass(classes.Cleric, 1, classes.LightDomain).Cantrips.Options, spells.Light)
+	s.Contains(GetClassRequirementsWithSubclass(classes.Cleric, 1, classes.LifeDomain).Cantrips.Options, spells.Light)
 }

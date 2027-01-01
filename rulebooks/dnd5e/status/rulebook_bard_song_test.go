@@ -137,14 +137,27 @@ func (s *SongOfRestSuite) TestReadHitDiceNamesTheSongAndItsBard() {
 
 // hitDiceFixtures are the question's other users, written as data and not
 // shipped: a Periapt of Wound Closure's doubling (a scale) and a flat
-// amount, beside a typed bonus the question refuses.
+// amount, beside a typed bonus the question refuses, dice kept from a
+// critical, and a roll's mode the read refuses.
+//
+// The Periapt here scales the whole healing, the song's die included.
+// 2014's Periapt doubles what a Hit Die restores, and the song's die is
+// not a Hit Die, so whether the song is doubled is a pick to make when the
+// Periapt is built: name "after the song" deliberately, or scale only the
+// hit-die lines. For a doubling the two agree whenever each die is floored
+// at zero first; they differ for a fraction (a halving rounds once over
+// the whole).
 const hitDiceFixtures = `{
   "periapt": {"title": "Periapt of Wound Closure", "again": "ignore",
     "effects": [{"name": "doubles", "on": ["hit_dice"], "do": [{"kind": "scale", "num": 2, "den": 1}]}]},
   "hearty": {"title": "Hearty", "again": "ignore",
     "effects": [{"name": "adds", "on": ["hit_dice"], "do": [{"kind": "bonus", "amount": 2}]}]},
   "typed": {"title": "Typed", "again": "ignore",
-    "effects": [{"name": "fire", "on": ["hit_dice"], "do": [{"kind": "bonus", "dice": "1d4", "type": "fire"}]}]}
+    "effects": [{"name": "fire", "on": ["hit_dice"], "do": [{"kind": "bonus", "dice": "1d4", "type": "fire"}]}]},
+  "kept": {"title": "Kept", "again": "ignore",
+    "effects": [{"name": "adds", "on": ["hit_dice"], "do": [{"kind": "bonus", "dice": "1d4", "no_crit": true}]}]},
+  "moded": {"title": "Moded", "again": "ignore",
+    "effects": [{"name": "says", "on": ["hit_dice"], "do": [{"kind": "mode", "toward": "advantage"}]}]}
 }`
 
 // The question's other users read as data: a doubling is a scale on
@@ -174,6 +187,29 @@ func (s *SongOfRestSuite) TestATypedBonusOnHitDiceIsRefused() {
 	s.Require().NoError(err)
 	_, err = g.ReadHitDice([]status.Data{d}, nil)
 	s.Require().ErrorContains(err, `"typed"`)
+}
+
+// Dice kept from a critical's doubling are still dice a hit die's healing
+// adds: the read keeps them.
+func (s *SongOfRestSuite) TestKeptDiceOnHitDiceAreAdded() {
+	g := siteGame(s.T(), hitDiceFixtures)
+	d, err := status.ToData(given(s.T(), g, "kept", nil))
+	s.Require().NoError(err)
+	read, err := g.ReadHitDice([]status.Data{d}, nil)
+	s.Require().NoError(err)
+	s.Equal([]status.HitDiceAnswer{{Status: "kept", Title: "Kept", Dice: []string{"1d4"}}}, read)
+}
+
+// An answer of another kind that the game lets onto hit_dice (a roll's
+// mode, which has no home question) means nothing to hit dice healing:
+// the read refuses it, naming the status and the kind, rather than
+// dropping it.
+func (s *SongOfRestSuite) TestAnotherKindOfAnswerOnHitDiceIsRefused() {
+	g := siteGame(s.T(), hitDiceFixtures)
+	d, err := status.ToData(given(s.T(), g, "moded", nil))
+	s.Require().NoError(err)
+	_, err = g.ReadHitDice([]status.Data{d}, nil)
+	s.Require().EqualError(err, `status: "moded" answers hit_dice with a status.Mode, which hit dice healing does not take`)
 }
 
 // hit_dice is a question: a step on it is refused when the status is

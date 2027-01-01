@@ -22,6 +22,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
@@ -644,6 +645,12 @@ type statusCheckInput struct {
 // names an ability, or its skill's governing ability when it names a skill,
 // the same dispatch [approachModifier] makes (skill first, then ability).
 //
+// proficient, whether the checker adds its proficiency bonus to the roll
+// ([checkProficient]): the fact Jack of All Trades reads, asked through
+// [status.CheckFacts], the one question the sheet asks too
+// ([character.Character.CheckBonuses]), so the roll and the sheet's number
+// agree.
+//
 // Numbers: the checker's own ([statusHolderNumbers]).
 //
 // Errors: a nil input or cast ([ErrNilInput]), or an approach that names no
@@ -658,9 +665,35 @@ func statusCheckEvent(in *statusCheckInput) (generic.Event, error) {
 	}
 	return generic.Event{
 		Subject: status.Check,
-		Facts:   generic.Facts{status.FacetAbility: generic.Value(ability)},
+		Facts:   status.CheckFacts(status.Ability(ability), checkProficient(in.Cast, in.CheckerID, in.Approach)),
 		Numbers: statusHolderNumbers(in.Cast, in.CheckerID),
 	}, nil
+}
+
+// checkProficient is whether checker adds its proficiency bonus to a check
+// by approach: yes when the approach names a skill the checker is
+// proficient or expert in; no for a skill it is untrained in, and for a
+// bare ability, which no proficiency adds to (the sheet's own arithmetic,
+// [approachModifier]). A character answers from its skills
+// ([character.Character.SkillProficiency]); a monster from the skills its
+// block lists with a bonus (the same map its [monster.Monster.GetSkillModifier]
+// adds). A checker that is neither is not proficient.
+func checkProficient(cast *Participants, checker string, approach encounter.CheckApproach) bool {
+	skill, err := skills.GetByID(approach.Ability)
+	if err != nil {
+		return false
+	}
+	if c, ok := cast.Character(checker); ok {
+		return c.SkillProficiency(skill) != shared.NotProficient
+	}
+	if m, ok := cast.Monster(checker); ok {
+		for _, p := range m.ToData().Proficiencies {
+			if p.Skill == string(skill) && p.Bonus > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // approachAbility is the ability an approach rolls: its skill's governing

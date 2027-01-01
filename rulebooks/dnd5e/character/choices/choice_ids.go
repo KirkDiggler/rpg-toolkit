@@ -370,3 +370,7 @@ const ClericNatureCantrip ChoiceID = "cleric-nature-cantrip"
 
 // ClericNatureSkill identifies Nature's bonus skill proficiency choice.
 const ClericNatureSkill ChoiceID = "cleric-nature-skill"
+
+// BardLoreSkills identifies the College of Lore's Bonus Proficiencies at
+// bard 3: three skills of the bard's choice.
+const BardLoreSkills ChoiceID = "bard-lore-skills"

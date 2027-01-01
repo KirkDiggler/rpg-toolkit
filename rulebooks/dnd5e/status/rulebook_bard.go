@@ -12,8 +12,6 @@ import (
 // given by their rows, on the sheet, each saying it does not play. What
 // each waits on:
 //
-//   - Bonus Proficiencies (College of Lore 3): a question that follows the
-//     college chosen at the same level.
 //   - Cutting Words (College of Lore 3): an offer on another creature's roll.
 
 // bardJackOfAllTrades is the bard's level 2 Jack of All Trades: half her
@@ -82,8 +80,8 @@ var bardSongOfRest = Status{
 //     rest it is used in;
 //   - is refused a second time while held: the first song is kept. Until
 //     bard 9 every song is a d6, so which one is kept changes no number;
-//     keeping the greater die waits on a mode of [effects.Again] that
-//     keeps the greater, which mechanics/effects does not have yet.
+//     keeping the greater die waits on mechanics/effects ranking an
+//     Overlap status's copies by potency (rpg-toolkit#3309).
 //
 // The sheet shows it as Song of Rest, from its giver (its row's Giver).
 const RestSongID = "rest_song"
@@ -108,15 +106,6 @@ var bardRestSong = Status{
 	},
 }
 
-// bardLoreBonusProficiencies is the College of Lore's level 3 Bonus
-// Proficiencies, a mark: three skills of the bard's choice.
-var bardLoreBonusProficiencies = Status{
-	Name:   "lore_bonus_proficiencies",
-	Title:  "Bonus Proficiencies",
-	Detail: NotInPlayWords + " Will let you choose three skills to gain proficiency in.",
-	Again:  effects.Ignore,
-}
-
 // bardCuttingWords is the College of Lore's level 3 Cutting Words, a mark.
 var bardCuttingWords = Status{
 	Name:  "cutting_words",
@@ -127,8 +116,10 @@ var bardCuttingWords = Status{
 }
 
 // bardStatuses is the bard's features as the rulebook's statuses: Jack of
-// All Trades and Song of Rest at bard 2, the song Song of Rest gives, and
-// the College of Lore's Bonus Proficiencies and Cutting Words at bard 3.
+// All Trades and Song of Rest at bard 2 (both playing), the song Song of
+// Rest gives, and the College of Lore's Cutting Words at bard 3. Lore's
+// Bonus Proficiencies is a question, asked by the college's requirement
+// row (rpg-project#1949), not a mark.
 func bardStatuses() []Status {
-	return []Status{bardJackOfAllTrades, bardSongOfRest, bardRestSong, bardLoreBonusProficiencies, bardCuttingWords}
+	return []Status{bardJackOfAllTrades, bardSongOfRest, bardRestSong, bardCuttingWords}
 }
