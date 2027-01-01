@@ -60,7 +60,9 @@ func (s *JackOfAllTradesSuite) TestEveryUntrainedSkillShowsJackNamed() {
 	char := s.bard(2)
 	trained := map[skills.Skill]bool{skills.Performance: true, skills.Persuasion: true, skills.Deception: true,
 		skills.Medicine: true, skills.Religion: true}
-	for _, row := range char.SkillChecks() {
+	rows, err := char.SkillChecks()
+	s.Require().NoError(err)
+	for _, row := range rows {
 		mod := char.GetAbilityModifier(skills.Ability(row.Skill))
 		if trained[row.Skill] {
 			s.Empty(row.Bonuses, "%s is proficient: no Jack", row.Skill)
@@ -70,7 +72,6 @@ func (s *JackOfAllTradesSuite) TestEveryUntrainedSkillShowsJackNamed() {
 		s.Equal([]status.Sourced{jack}, row.Bonuses, row.Skill)
 		s.Equal(mod+1, row.Modifier, "%s: the ability and half the proficiency bonus", row.Skill)
 	}
-	rows := char.SkillChecks()
 	s.Equal(-1+1, rows[3].Modifier, "Athletics: Str -1, Jack +1")
 	s.Equal(skills.Athletics, rows[3].Skill)
 }
@@ -96,7 +97,9 @@ func (s *JackOfAllTradesSuite) TestInitiativeCountsJack() {
 
 // A level 1 bard holds no Jack: nothing is added anywhere.
 func (s *JackOfAllTradesSuite) TestLevelOneShowsNothing() {
-	for _, row := range s.bard(1).SkillChecks() {
+	rows, err := s.bard(1).SkillChecks()
+	s.Require().NoError(err)
+	for _, row := range rows {
 		s.Empty(row.Bonuses, row.Skill)
 	}
 }
@@ -106,8 +109,12 @@ func (s *JackOfAllTradesSuite) TestLevelOneShowsNothing() {
 // bonus gets nothing.
 func (s *JackOfAllTradesSuite) TestABareCheckIsAsked() {
 	char := s.bard(2)
-	s.Equal([]status.Sourced{jack}, char.CheckBonuses(abilities.STR, false))
-	s.Empty(char.CheckBonuses(abilities.CHA, true))
+	untrained, err := char.CheckBonuses(abilities.STR, false)
+	s.Require().NoError(err)
+	s.Equal([]status.Sourced{jack}, untrained)
+	trained, err := char.CheckBonuses(abilities.CHA, true)
+	s.Require().NoError(err)
+	s.Empty(trained)
 }
 
 // remarkableAthlete is a test fixture shaped like the Champion's
@@ -140,7 +147,9 @@ func (s *JackOfAllTradesSuite) TestAnotherCheckBonusIsData() {
 	char.SetStatuses(append(char.Statuses(), data))
 
 	athlete := []status.Sourced{{Status: "remarkable_athlete", Title: "Remarkable Athlete", Amount: 1}}
-	for _, row := range char.SkillChecks() {
+	rows, err := char.SkillChecks()
+	s.Require().NoError(err)
+	for _, row := range rows {
 		switch skills.Ability(row.Skill) {
 		case abilities.STR, abilities.DEX:
 			s.Equal(athlete, row.Bonuses, row.Skill)
@@ -148,4 +157,88 @@ func (s *JackOfAllTradesSuite) TestAnotherCheckBonusIsData() {
 			s.Empty(row.Bonuses, row.Skill)
 		}
 	}
+}
+
+// Expertise adds the proficiency bonus twice, so a check with it is
+// proficient: a bard expert in Perception gets no Jack on it.
+func (s *JackOfAllTradesSuite) TestExpertiseGetsNoJack() {
+	char := s.bard(2)
+	char.skills[skills.Perception] = shared.Expert
+	rows, err := char.SkillChecks()
+	s.Require().NoError(err)
+	for _, row := range rows {
+		if row.Skill == skills.Perception {
+			s.Empty(row.Bonuses)
+			s.Equal(1+4, row.Modifier, "Wis 1, twice the proficiency bonus")
+		}
+	}
+	s.Equal(15, char.PassivePerception())
+}
+
+// A held check bonus the sheet cannot show (gated on whether she is seen,
+// or a die beside a flat 1) is not shown, nor is a mode (poisoned's
+// disadvantage), and none hides Jack: the sheet never shows a wrong number.
+func (s *JackOfAllTradesSuite) TestAnUnshowableBonusHidesNothing() {
+	unshowable := []status.Status{
+		{Name: "seen_bonus", Title: "Seen Bonus", Again: effects.Ignore, Effects: []status.Effect{{
+			Name: "seen checks", On: []effects.Subject{status.Check},
+			When: []effects.When{{status.FacetSeen: {status.Yes}}}, Do: []status.Do{status.Bonus{Amount: 2}}}}},
+		{Name: "dice_bonus", Title: "Dice Bonus", Again: effects.Ignore, Effects: []status.Effect{{
+			Name: "dice checks", On: []effects.Subject{status.Check}, Do: []status.Do{status.Bonus{Amount: 1, Dice: "1d4"}}}}},
+	}
+	game, err := status.NewGame(&status.GameInput{Rulebook: append(status.Rulebook(), unshowable...)})
+	s.Require().NoError(err)
+	char := s.bard(2)
+	char.ReadStatusesIn(game)
+	for _, st := range unshowable {
+		given, err := game.Give(&status.GiveInput{ID: st.Name})
+		s.Require().NoError(err)
+		data, err := status.ToData(given.Status)
+		s.Require().NoError(err)
+		char.SetStatuses(append(char.Statuses(), data))
+	}
+	char.SetStatuses(append(char.Statuses(), status.Data{ID: "poisoned"}))
+	rows, err := char.SkillChecks()
+	s.Require().NoError(err)
+	for _, row := range rows {
+		if row.Proficiency == shared.NotProficient {
+			s.Equal([]status.Sourced{jack}, row.Bonuses, row.Skill)
+		} else {
+			s.Empty(row.Bonuses, row.Skill)
+		}
+	}
+	s.Equal(12, char.PassivePerception(), "10, Wis 1, Jack 1: nothing else")
+}
+
+// A sheet whose statuses cannot be read at all says so: the skill rows are
+// an error, not a row of numbers missing what the statuses add.
+func (s *JackOfAllTradesSuite) TestABrokenReadIsAnError() {
+	char := s.bard(2)
+	char.SetStatuses(append(char.Statuses(), status.Data{ID: "no_such_status"}))
+	rows, err := char.SkillChecks()
+	s.Require().ErrorIs(err, status.ErrNotInGame)
+	s.Nil(rows)
+	_, err = char.CheckBonuses(abilities.WIS, false)
+	s.Require().ErrorIs(err, status.ErrNotInGame)
+}
+
+// A check bonus that cannot be read (a number the sheet lacks) leaves her
+// passive Perception unread, zero, as a sheet whose statuses cannot be read
+// says it, rather than a number missing what the statuses add.
+func (s *JackOfAllTradesSuite) TestAnUnreadableCheckLeavesPassivePerceptionUnread() {
+	broken := status.Status{Name: "broken_bonus", Title: "Broken Bonus", Again: effects.Ignore,
+		Effects: []status.Effect{{Name: "checks", On: []effects.Subject{status.Check},
+			Do: []status.Do{status.Bonus{AmountFrom: "no_such_number"}}}}}
+	game, err := status.NewGame(&status.GameInput{Rulebook: append(status.Rulebook(), broken)})
+	s.Require().NoError(err)
+	given, err := game.Give(&status.GiveInput{ID: "broken_bonus"})
+	s.Require().NoError(err)
+	data, err := status.ToData(given.Status)
+	s.Require().NoError(err)
+	char := s.bard(2)
+	char.ReadStatusesIn(game)
+	char.SetStatuses(append(char.Statuses(), data))
+	s.Equal(0, char.PassivePerception())
+	_, err = char.SkillChecks()
+	s.Require().Error(err)
 }
