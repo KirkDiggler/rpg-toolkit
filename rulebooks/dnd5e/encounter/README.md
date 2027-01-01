@@ -292,6 +292,24 @@ A listener whose sheet says it cannot notice perceives no part of a live spoken
 line; a speaker still perceives its own line. This does not change the host's
 sight or passive Perception answers for sight and noise.
 
+A rule that says "a creature that can hear you" asks `HearsVoiceOf(listener,
+speaker)` (hears, known), or `VoiceHearers(speaker)` for the whole set, in member
+order (rpg-project#1949: the cleric's Turn Undead, the bard's Song of Rest).
+Both read the answer a line said now at `speak` from the speaker's cell would
+deliver. It is the same computation `say` runs, and the voice lands on exactly
+those members. The read lands nothing, writes no beat and wakes nobody. So:
+
+- in the speaker's room the words are caught flat, a passive of zero included;
+- through an open doorway they carry thirty feet, and a closed door stops them;
+- beyond that, passive Perception above zero against 5, plus 5 a room and 5
+  more a closed door;
+- a down listener, or one that cannot notice, hears nothing.
+
+The speaker hears her own voice, so Song of Rest finds the bard in the set.
+Turn Undead asks only about the undead it catches, so neither rule needs a case
+for her. An id that is no member is unknown (known false), as `SeesWithin`
+answers an unknown pair.
+
 `fact` on a `time` row is an alarm: its audience is everyone who sees the
 creature say it AND everyone who hears its voice, and the row's `say` (or the
 fact itself) lands a voice. `toward: { path: [cells] }` is a patrol: the next
