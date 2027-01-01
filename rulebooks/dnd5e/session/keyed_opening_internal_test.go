@@ -427,12 +427,17 @@ func TestKeyedOpeningSourceGap(t *testing.T) {
 		})
 	}
 	t.Run("source aged out", func(t *testing.T) {
-		trimmed, caps := keyedHall(t, encounter.SharingOwn, false, false, func(setup *encounter.SetupInput) {
-			setup.Retention = 6 // keeps the last observation and tick, but not their source
-		})
+		trimmed, caps := keyedHall(t, encounter.SharingOwn, false, false, nil)
 		trimmedAct, trimmedSource := keyedUnlock(t, trimmed, servantsDoor)
 		require.NotEmpty(t, keyedLooks(keyedView(t, trimmed, trimmedAct, "bob")), "the live window still holds the source")
-		bad := keyedRead(t, keyedReload(t, trimmed, caps), trimmedAct, "bob")
+		data := trimmed.ToData()
+		log, err := record.LoadLog(data.Log)
+		require.NoError(t, err)
+		data.Log, err = log.DataFrom(&record.DataFromInput{Since: trimmedSource + 1})
+		require.NoError(t, err)
+		loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: data, Capabilities: caps})
+		require.NoError(t, err)
+		bad := keyedRead(t, loaded, trimmedAct, "bob")
 		require.NotEmpty(t, bad.record)
 		require.Greater(t, bad.record[0].Seq, trimmedSource)
 		require.True(t, slices.ContainsFunc(bad.record, func(e record.Entry) bool { return e.Tags["tag"] == "unlock_observation" }))

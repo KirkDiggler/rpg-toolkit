@@ -293,12 +293,18 @@ omitted door means no testimony at that cut. Observation time zero is valid.
 A reveal can come from another door in the same concealment without leaving
 a second keyed look; the projection renders neither this absence nor a wake
 resumed by a later command from the live world. A missing source fails the
-projection, but the record has no expected receipt count to detect silent
-loss of a complete receipt. First-light floor and any earlier trimmed floor
-are not reconstructed from Story deltas.
+projection. First-light floor and earlier trimmed floor are not reconstructed
+from Story deltas.
 
-This fold is internal: the manager's live and catch-up delivery contracts do
-not call or expose it. `TestKeyedOpeningByRecipient`,
+`Manager.PersonalStory` adds an explicit completion check before using this
+fold. It carries the direct floor's complete retained atlas and the friend's
+layout as testimony only. A legacy sight refetch marker is not its own
+experience: it is accounted for only when linked to positive target-door
+coverage and an independent direct result. Missing receipts or additional
+unsupported effects stop the interval; the keyed cue does not disclose which
+key was used. `Manager.PersonalCheckpoint` requires a real supported complete
+head and gathers that head, the owner sheet, knowledge and quiet scene under
+one session guard. Neither method issues public cursors. `TestKeyedOpeningByRecipient`,
 `TestKeyedOpeningRevealOrder`, `TestKeyedOpeningRevealOrderSkippedSweep`, and
 `TestKeyedOpeningSourceGap` exercise actual unlock entries before save and
 after reloading, as well as malformed retained input.

@@ -38,6 +38,7 @@ type keyedOpening struct {
 }
 
 type keyedOpeningStep struct {
+	seq       uint64
 	at        uint64
 	look      *keyedOpeningLook // personal sight only; never shared via Story
 	body      ActBody           // authorized DoorAct, Perception or ClockEntry
@@ -221,7 +222,7 @@ func projectKeyedOpening(in keyedOpeningInput) (*keyedOpening, error) {
 				if d := row.Door; d != nil {
 					look.door = &keyedOpeningDoor{id: d.ID, state: d.State, currentVia: d.CurrentVia, at: *d.At}
 				}
-				out.steps = append(out.steps, keyedOpeningStep{at: e.At, look: look})
+				out.steps = append(out.steps, keyedOpeningStep{seq: e.Seq, at: e.At, look: look})
 			}
 			continue
 		}
@@ -283,7 +284,7 @@ func (out *keyedOpening) addOpeningStory(in keyedOpeningInput, source, e record.
 		if p.undecoded != "" || p.body == nil {
 			return fmt.Errorf("keyed opening: unreadable authorized story evidence")
 		}
-		step := keyedOpeningStep{at: e.At, body: p.body, perceived: p.perceived}
+		step := keyedOpeningStep{seq: e.Seq, at: e.At, body: p.body, perceived: p.perceived}
 		if before {
 			out.priorFloor = append(out.priorFloor, step)
 		} else {
