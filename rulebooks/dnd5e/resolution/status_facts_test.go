@@ -499,7 +499,10 @@ func (s *StatusFactsTestSuite) TestADexterityCheck() {
 		event, err := statusCheckEvent(&statusCheckInput{CheckerID: wolfID, Approach: encounter.CheckApproach{Ability: approach, DC: 10}, Cast: cast})
 		s.Require().NoError(err, approach)
 		s.Equal(status.Check, event.Subject)
-		s.Equal(generic.Facts{status.FacetAbility: status.Dex}, event.Facts, approach)
+		// The wolf's block lists no Acrobatics, and a bare ability takes no
+		// proficiency: the check is asked untrained either way
+		// (checkProficient; Jack of All Trades reads it).
+		s.Equal(status.CheckFacts(status.Dex, false), event.Facts, approach)
 		s.Equal(2, event.Numbers["dex_mod"])
 	}
 
