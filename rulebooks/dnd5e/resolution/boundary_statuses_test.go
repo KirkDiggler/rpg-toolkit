@@ -177,6 +177,31 @@ func (s *BoundaryStatusesTestSuite) TestRageLapsesAfterTenRounds() {
 	s.Equal(map[string]map[string]int{"rager": nil}, held(out, heroID))
 }
 
+// TestBardicInspirationLapsesOnItsCount: Bardic Inspiration's ten minutes
+// are its "inspiration" count, of the link it was given with; that count
+// lapsing ends it, expired, and another count's lapse or another link's
+// does not. Catches: inspiration read as ending with the fight (no count
+// to lapse), or a lapse that reaches it by name alone.
+func (s *BoundaryStatusesTestSuite) TestBardicInspirationLapsesOnItsCount() {
+	inspired := status.Data{ID: "inspired", Link: "song-1", With: map[string]any{"die": "1d6", status.GiverHole: allyID}}
+	cast := []Participant{s.scenes.member(heroID, inspired), s.scenes.member(allyID)}
+
+	for name, lapse := range map[string]Lapse{
+		"another count": {Member: heroID, ApplicationID: "song-1", CountName: "rage"},
+		"another link":  {Member: heroID, ApplicationID: "song-2", CountName: "inspiration"},
+	} {
+		s.Run(name, func() {
+			out, err := s.cross(&BoundaryInput{Lapses: []Lapse{lapse}}, cast...)
+			s.Require().NoError(err)
+			s.Empty(boundaryEnded(out))
+		})
+	}
+
+	out, err := s.cross(&BoundaryInput{Lapses: []Lapse{{Member: heroID, ApplicationID: "song-1", CountName: "inspiration"}}}, cast...)
+	s.Require().NoError(err)
+	s.Equal([][3]string{{heroID, ref("inspired"), string(status.ReasonExpired)}}, boundaryEnded(out))
+}
+
 func (s *BoundaryStatusesTestSuite) TestACountChangeIsReportedByLink() {
 	probe := &courierProbe{at: doused(heroID)}
 	_, err := s.scenes.resolve(probe, s.scenes.member(heroID, status.Data{ID: "counter"}))
@@ -218,7 +243,10 @@ func (s *BoundaryStatusesTestSuite) TestABoundaryIsRaisedOnlyAtItsHolder() {
 	}{
 		{"fight end ends raging", turn(encounter.CombatEnded, heroID), raging("r"), string(status.ReasonFightEnded)},
 		{"fight end ends sanctuary_immune", turn(encounter.CombatEnded, heroID), status.Data{ID: "sanctuary_immune"}, string(status.ReasonFightEnded)},
-		{"fight end ends inspired", turn(encounter.CombatEnded, heroID), status.Data{ID: "inspired", With: map[string]any{"die": "d6", status.GiverHole: allyID}}, string(status.ReasonFightEnded)},
+		// Bardic Inspiration lasts ten minutes, as 2014 has it (rpg-project#1949):
+		// a fight's end leaves it; its count lapsing ends it
+		// (TestBardicInspirationLapsesOnItsCount).
+		{"fight end leaves inspired", turn(encounter.CombatEnded, heroID), status.Data{ID: "inspired", With: map[string]any{"die": "d6", status.GiverHole: allyID}}, ""},
 		{"a fight start ends nothing it does not name", turn(combatStarted, heroID), raging("r"), ""},
 	} {
 		s.Run(tc.name, func() {

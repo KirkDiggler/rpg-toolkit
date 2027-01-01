@@ -113,7 +113,7 @@ func (s *CopyTitleTestSuite) TestASaveAgainstATypedStatusIsToldByTheCopyItWouldG
 }
 
 // TestARemovalIsToldByTheCopyUnderItsLink: a removal names its status and
-// link, and is told by the copy held under that link ([linkedTitle]), not
+// link, and is told by the copy held under that link ([courier.linkedTitle]), not
 // by the first copy of the id held under another.
 func (s *CopyTitleTestSuite) TestARemovalIsToldByTheCopyUnderItsLink() {
 	held := s.courier.heldBy(armorID)
@@ -121,7 +121,12 @@ func (s *CopyTitleTestSuite) TestARemovalIsToldByTheCopyUnderItsLink() {
 	linked := held[1]
 	linked.Link = "cast-1"
 	both := status.Held{held[0], linked}
-	s.Equal("Psychic Immunity", linkedTitle(both, "immunity", "cast-1"))
-	s.Equal("Poison Immunity", linkedTitle(both, "immunity", ""))
-	s.Equal("Helped", linkedTitle(both, "helped", ""), "a status not held is told by its name")
+	title := func(id, link string) string {
+		name, told := s.courier.linkedTitle(both, id, link)
+		s.True(told, id)
+		return name
+	}
+	s.Equal("Psychic Immunity", title("immunity", "cast-1"))
+	s.Equal("Poison Immunity", title("immunity", ""))
+	s.Equal("Helped", title("helped", ""), "a status not held is told by its name")
 }

@@ -1181,6 +1181,9 @@ func (s *writeScope) frozen() error {
 // and the sequence boundary separating what was already recorded from what this
 // verb records.
 type writeScope struct {
+	// statusRoundStarts links active landings whose timers have yet to arm.
+	statusRoundStarts *pendingStatusRoundStarts
+
 	// heldTakes are the offers a check took, kept until the verb tells them
 	// ahead of the beat the check lands ([writeScope.holdTakes]).
 	heldTakes []statusTelling

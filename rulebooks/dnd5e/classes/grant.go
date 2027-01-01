@@ -529,6 +529,15 @@ func getBardGrants() []Grant {
 				Refills: []pools.Refill{{On: onLongRest, Fill: pools.Amount{All: true}}},
 			}},
 		},
+		// Bard 2: Jack of All Trades and Song of Rest, marks that say they
+		// do not play yet (rpg-project#1949). Bardic Inspiration's d6 and
+		// its long-rest refill hold until bard 5.
+		{
+			Level: 2,
+			Statuses: []StatusRef{
+				{ID: refs.Statuses.JackOfAllTrades().ID}, {ID: refs.Statuses.SongOfRest().ID},
+			},
+		},
 	}
 }
 

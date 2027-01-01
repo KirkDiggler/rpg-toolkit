@@ -709,6 +709,17 @@ func (e *Encounter) appendBeat(in *record.AppendInput) (*record.AppendOutput, er
 	return e.story.Append(in)
 }
 
+// appendRecordOnly bypasses audience policy explicitly, like the fixed
+// audience of a [TableStepDetail.RecordOnly] step. A diagnostic recipient
+// inside payload is data, not a member to tell. Use this only for material
+// read through [Encounter.ReadRecord], not for a player's Story.
+func (e *Encounter) appendRecordOnly(tag string, payload json.RawMessage, at uint64) error {
+	_, err := e.appendBeat(&record.AppendInput{
+		At: at, Audience: []MemberID{}, Tags: map[string]string{"tag": tag}, Payload: payload,
+	})
+	return err
+}
+
 // NextStorySeq returns the global sequence the next successful story append
 // will use. It is a read: it does not reserve, increment, or append anything.
 // Encounter ingress is single-command in v1; this method makes no promise for a
@@ -2383,7 +2394,13 @@ func (e *Encounter) refreshSight(observers []MemberID) (map[MemberID]*IntelDelta
 func (e *Encounter) refreshSightDeclaring(
 	observers []MemberID, declared []MemberID,
 ) (map[MemberID]*IntelDelta, *FormedBubble, error) {
-	deltas, err := e.rebuildPercepts(observers)
+	return e.refreshSightRecording(observers, declared, nil)
+}
+
+func (e *Encounter) refreshSightRecording(
+	observers, declared []MemberID, look *unlockLook,
+) (map[MemberID]*IntelDelta, *FormedBubble, error) {
+	deltas, err := e.rebuildPerceptsRecording(observers, look)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -2416,7 +2433,7 @@ func (e *Encounter) refreshSightDeclaring(
 	// Its reveal beats land after the verb's own beat (the law above) and
 	// before any fight the refresh starts; a CLOSED encounter mints no new
 	// knowledge, which the early return above already said.
-	if err := e.sweepConcealment(); err != nil {
+	if err := e.sweepConcealmentRecording(look); err != nil {
 		return nil, nil, err
 	}
 
@@ -2455,6 +2472,10 @@ func (e *Encounter) encodeSighting(testimony SightTestimony) ([]byte, error) {
 // cannot read, so this composition remains the only thing that knows what a
 // sighting means (see [SightTestimony]).
 func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDelta, error) {
+	return e.rebuildPerceptsRecording(observers, nil)
+}
+
+func (e *Encounter) rebuildPerceptsRecording(observers []MemberID, look *unlockLook) (map[MemberID]*IntelDelta, error) {
 	// One pass, one memo of the field's shared answers (rpg-toolkit#2097),
 	// dropped when the pass returns: see [sightPassMemo].
 	defer e.beginSightPass()()
@@ -2754,10 +2775,21 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 		e.visibleCache = nil
 		e.visibleEpoch = opacity
 	}
-	for _, observer := range observerIDs {
-		member, _ := subjectID(observer, memberSubjectKind)
-		if err := e.discoverCells(member, geometry, opacity); err != nil {
+	var visibleBySeat map[MemberID][]spatial.Position
+	for _, member := range observerMembers {
+		var visible *[]spatial.Position
+		if look != nil && (look.revealSeat == "" || look.revealSeat == member) && e.revealsTo(member) {
+			if visibleBySeat == nil {
+				visibleBySeat = make(map[MemberID][]spatial.Position)
+			}
+			var cells []spatial.Position
+			visible = &cells
+		}
+		if err := e.discoverCells(member, geometry, opacity, visible); err != nil {
 			return nil, err
+		}
+		if visible != nil {
+			visibleBySeat[member] = *visible
 		}
 	}
 
@@ -2777,6 +2809,18 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 	}
 	e.lastLook = clockReading
 
+	// At this cut, all personal holdings and floor sweeps of this pass
+	// have landed. A subsequent authorized reveal may make its own receipt,
+	// but cannot overwrite this pass's earlier testimony.
+	if len(visibleBySeat) > 0 {
+		for _, member := range observerMembers {
+			if visible, captured := visibleBySeat[member]; captured {
+				if err := e.retainUnlockObservation(look, member, visible, clockReading); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
 	return deltas, nil
 }
 

@@ -76,7 +76,7 @@ type WieldedAttack struct {
 	//     not carry a fact its when reads ([ErrStatusCannotAnswer]:
 	//     Shillelagh, bound to a hand, asked about the Martial Arts bonus
 	//     strike, which is made from no hand): why is the rulebook's words
-	//     for the missing fact ([status.WhyInWords]: "Depends on which
+	//     for the missing fact ([status.Game.WhyInWords]: "Depends on which
 	//     hand holds the weapon").
 	// They are the steps of the error a strike with this definition is
 	// refused with. Empty when wielded.

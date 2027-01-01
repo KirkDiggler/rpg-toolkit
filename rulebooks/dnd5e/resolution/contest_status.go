@@ -93,22 +93,32 @@ func (m *contestMachine) statusAt(ability abilities.Ability) courierEvent {
 }
 
 // statusAtStake is what the save is against on the statuses path: the
-// first status a failure gives, or, for a removal-only contest, the
-// status a failure ends.
-func (m *contestMachine) statusAtStake() ImposedEffect {
+// first status a failure gives that a player is told of, or, for a
+// removal-only contest, the status a failure ends when a player is told
+// of it. told is false when every status at stake is one no player is told
+// of ([status.Game.Quiet], [status.Game.QuietHeld] of the held copy):
+// the stake is then a giving with no ref, no address and no words, so the
+// save names nothing.
+func (m *contestMachine) statusAtStake() (ImposedEffect, bool) {
 	c := m.cast.courier
-	if len(m.in.Statuses) > 0 {
-		g := m.in.Statuses[0]
+	for _, g := range m.in.Statuses {
+		if c.game.Quiet(g.ID) {
+			continue
+		}
 		ref := status.RefOf(g.ID)
 		return ImposedEffect{
 			Kind: ImposedStatusGiven, Ref: ref, Description: c.titleGiven(g.ID, g.With),
 			RecipientID: m.in.SaverID,
 			Address:     status.Address{Holder: m.in.SaverID, Status: g.ID},
+		}, true
+	}
+	if owner := m.in.Removal; owner != nil {
+		name, told := c.linkedTitle(c.heldBy(owner.Owner.Holder), owner.Owner.Status, owner.Owner.Link)
+		if told {
+			return removedEffect(owner.Owner, name, owner.Reason, name+" ends"), true
 		}
 	}
-	owner := m.in.Removal.Owner
-	name := linkedTitle(c.heldBy(owner.Holder), owner.Status, owner.Link)
-	return removedEffect(owner, name, m.in.Removal.Reason, name+" ends")
+	return ImposedEffect{Kind: ImposedStatusGiven, RecipientID: m.in.SaverID}, false
 }
 
 // statusGive gives a failed save's Statuses to the saver, in order, under
@@ -155,7 +165,7 @@ func (m *contestMachine) statusRemove(next func([]ImposedEffect) (Step, error)) 
 		owner := m.in.Removal.Owner
 		match := func(st status.Status) bool { return st.Name == owner.Status && st.Link == owner.Link }
 		before := c.heldBy(owner.Holder)
-		name := linkedTitle(before, owner.Status, owner.Link)
+		name, told := c.linkedTitle(before, owner.Status, owner.Link)
 		held := false
 		for _, st := range before {
 			held = held || match(st)
@@ -165,6 +175,10 @@ func (m *contestMachine) statusRemove(next func([]ImposedEffect) (Step, error)) 
 		}
 		if err := c.leave(ctx, owner.Holder, match, generic.Value(m.in.Removal.Reason)); err != nil {
 			return nil, err
+		}
+		if !told {
+			// Ended, and told as nothing: no player is told of it.
+			return next(nil)
 		}
 		return next([]ImposedEffect{removedEffect(owner, name, m.in.Removal.Reason, name+" ends")})
 	}}
@@ -182,14 +196,23 @@ func (c *courier) titleGiven(id string, with map[string]any) string {
 }
 
 // linkedTitle is what a player is shown for the copy of id held under
-// link in held ([copyTitle]), or [status.TitleOf] when none is. A removal
+// link in held ([copyTitle]), or [status.TitleOf] when none is, and told,
+// whether a player is told of it at all: false for a copy no player is
+// told of ([status.Game.QuietHeld]; [status.Game.Quiet] of id when none
+// is held), whose name is then said nowhere and title is empty. A removal
 // names a status and its link only, so of two copies under one link the
 // first is told.
-func linkedTitle(held status.Held, id, link string) string {
+func (c *courier) linkedTitle(held status.Held, id, link string) (title string, told bool) {
 	for _, st := range held {
 		if st.Name == id && st.Link == link {
-			return copyTitle(st)
+			if c.game.QuietHeld(st) {
+				return "", false
+			}
+			return copyTitle(st), true
 		}
 	}
-	return status.TitleOf(held, id)
+	if c.game.Quiet(id) {
+		return "", false
+	}
+	return status.TitleOf(held, id), true
 }

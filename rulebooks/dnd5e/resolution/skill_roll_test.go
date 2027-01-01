@@ -320,3 +320,31 @@ func TestWorsenReadsNaturalsFromTheFaceThatStands(t *testing.T) {
 	require.True(t, worsened.IsNat1, "the 1 that stands is a natural 1")
 	require.False(t, worsened.IsNat20)
 }
+
+// TestAMonsterJackOfAllTradesReadsItsStatBlockTraining is the skill roll's
+// door for a monster: a guard made to hold Jack of All Trades adds
+// "Jack of All Trades +1" to Insight, which its block does not list, and
+// nothing to Perception, which its block lists with a bonus. Catches: the
+// proficient fact read from a character's skills alone, so every monster
+// check is untrained (Jack on Perception too).
+func TestAMonsterJackOfAllTradesReadsItsStatBlockTraining(t *testing.T) {
+	for _, tc := range []struct {
+		skill skills.Skill
+		total int
+		jack  []int
+	}{
+		{skills.Insight, 3 + 2 + 1, []int{1}},
+		{skills.Perception, 3 + 2 + 2, nil},
+	} {
+		t.Run(string(tc.skill), func(t *testing.T) {
+			guard := scoreGuard(t)
+			guard.Statuses = append(guard.Statuses, status.Data{ID: "jack_of_all_trades"})
+			out, err := RollSkill(context.Background(), &SkillRollInput{Game: rulebookGame(),
+				Monster: guard, Skill: string(tc.skill), Roller: &skillRoller{single: 3},
+			})
+			require.NoError(t, err)
+			require.Equal(t, tc.total, out.Total)
+			require.Equal(t, tc.jack, jackModifiers(out.Calculation))
+		})
+	}
+}

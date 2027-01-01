@@ -173,7 +173,7 @@ type FightingStyleRequirement struct {
 type ExpertiseRequirement struct {
 	ID    ChoiceID `json:"id"` // Unique identifier
 	Count int      `json:"count"`
-	Label string   `json:"label"` // e.g., "Choose 2 skills or thieves' tools for expertise"
+	Label string   `json:"label"` // e.g., "Choose 2 skills for expertise"
 }
 
 // SubclassRequirement defines subclass choice requirements
@@ -358,7 +358,7 @@ func rogueLevelRequirements() []LevelRequirements {
 			Expertise: &ExpertiseRequirement{
 				ID:    RogueExpertise1,
 				Count: 2,
-				Label: "Choose 2 skills or thieves' tools for expertise",
+				Label: "Choose 2 skills for expertise",
 			},
 		},
 	}}
@@ -424,12 +424,18 @@ func bardLevelRequirements() []LevelRequirements {
 				Options: musicalInstrumentToolOptions(),
 				Label:   "Choose 3 musical instruments",
 			},
-
-			// Expertise is bard level 3 in 2014 and 2 in 2024; we take 2014
-			// (design R2.2), which makes it a row of its own alongside the
-			// Bard College. The choice offers only a college that plays
-			// (SubclassPlays); no Bard College does yet, so bard 3 asks none
-			// and says so.
+		},
+	}, {
+		// Expertise is bard level 3 in 2014 and 2 in 2024; we take 2014
+		// (design R2.2), a row of its own beside the Bard College, which
+		// offers only a college that plays (SubclassPlays).
+		Level: 3,
+		Requirements: Requirements{
+			Expertise: &ExpertiseRequirement{
+				ID:    BardExpertise3,
+				Count: 2,
+				Label: "Choose 2 skills for expertise",
+			},
 		},
 	}}
 }

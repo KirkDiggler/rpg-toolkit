@@ -88,8 +88,8 @@ func (s *RecordCastSuite) TestOneHitReadsStruckSavedEndedRemoved() {
 	out, err := recordOne(enc, theSkeletonHits(brokenByDamage()))
 	s.Require().NoError(err)
 	s.Require().Len(out.FollowUpSeqs, 4)
-	s.Equal(callsBefore+1+roundCost, standing.calls,
-		"noticeDown is consulted once for the whole train, then the round asks its own")
+	s.Equal(callsBefore+2+roundCost, standing.calls,
+		"noticeDown is consulted once for the whole train, the blow's formation asks who is in contact (rpg-project#2066), then the round asks its own")
 
 	seqs := append([]uint64{out.Seq}, out.FollowUpSeqs...)
 	for i := 1; i < len(seqs); i++ {

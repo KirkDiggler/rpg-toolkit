@@ -158,6 +158,41 @@ only the saver and members whose sight reaches them read the beat in `Story`.
 The debug `ReadRecord` retains the beat with its explicit audience. Telling a
 save does not roll, change the status or advance time.
 
+## Reading keyed-unlock evidence
+
+For an unrolled keyed `Unlock`, `ReadRecord` retains `unlock_observation`
+entries for player seats in the opening sight pass, and separately in the
+sight pass of the wake the unlock directly pays for. These are developer
+Record entries, not authorized player data. `recipient` identifies whose
+sight and held testimony the receipt represents; it does not assign a player
+Story audience. Do not serve a raw Record, or follow the `source_seq`
+reference to disclose the attributed action, to a player.
+
+`opening` starts with the opening pass's sight and learning, before world
+payment. `wake` starts with the paid wake's final pass within the same
+command. If that refresh tells a seat about **this door** standing open for
+the first time, its existing reveal look contributes another receipt in
+that phase, after the reveal beat. Keep both cuts in Record sequence order:
+the earlier receipt never includes the later, newly authorized knowledge.
+No extra look runs; unrelated discoveries and reaction refreshes do not
+inherit this provenance. A wake resumed by a later command does not carry it.
+
+`visible` is the axial seen-now set from that pass's sweep, including known
+cells that return to view. An absent `visible` means the floor sweep skipped:
+while folding the ordered receipts, keep the prior visible set, not an empty
+view. Fixed layout still arrives through `cells_revealed` and concealment
+reveals. An optional `door` gives only the target door's ID, held state,
+current channels (empty for memory), and observation time, which can be zero.
+An absent door means no permitted testimony at that cut; it does not prove
+invisibility or preclude a later authorized observation. No key,
+actor, or lock approaches ride these entries; the attributed action keeps
+its existing audience.
+
+The normal save and load preserve receipts within the Record window. These
+entries consume Record sequence numbers and count toward finite retention;
+the source sequence can itself age out. A live view never reconstructs an
+expired receipt.
+
 ## Writing a creature's table
 
 **A creature's whole policy is an authored table.** There is no behaviour code
@@ -291,6 +326,24 @@ gets a `heard` beat — kind, position, hops — addressed to them alone.
 A listener whose sheet says it cannot notice perceives no part of a live spoken
 line; a speaker still perceives its own line. This does not change the host's
 sight or passive Perception answers for sight and noise.
+
+A rule that says "a creature that can hear you" asks `HearsVoiceOf(listener,
+speaker)` (hears, known), or `VoiceHearers(speaker)` for the whole set, in member
+order (rpg-project#1949: the cleric's Turn Undead, the bard's Song of Rest).
+Both read the answer a line said now at `speak` from the speaker's cell would
+deliver. It is the same computation `say` runs, and the voice lands on exactly
+those members. The read lands nothing, writes no beat and wakes nobody. So:
+
+- in the speaker's room the words are caught flat, a passive of zero included;
+- through an open doorway they carry thirty feet, and a closed door stops them;
+- beyond that, passive Perception above zero against 5, plus 5 a room and 5
+  more a closed door;
+- a down listener, or one that cannot notice, hears nothing.
+
+The speaker hears her own voice, so Song of Rest finds the bard in the set.
+Turn Undead asks only about the undead it catches, so neither rule needs a case
+for her. An id that is no member is unknown (known false), as `SeesWithin`
+answers an unknown pair.
 
 `fact` on a `time` row is an alarm: its audience is everyone who sees the
 creature say it AND everyone who hears its voice, and the row's `say` (or the

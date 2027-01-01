@@ -427,6 +427,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	if st.Again == generic.Ignore && slices.ContainsFunc(before, func(h status.Status) bool { return h.Name == st.Name }) {
 		c.given = append(c.given, givenRecord{
 			Holder: to, Status: step.Status, Giver: giver, Link: step.Link, From: status.OriginOf(st), FromLink: s.Link,
+			quiet: c.game.QuietHeld(st),
 		})
 		return nil, nil
 	}
@@ -463,7 +464,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	heardBy := append(slices.Clone(kept), givenMarked)
 	taken := generic.Event{Subject: generic.Taken}
 	said := heardBy.AskAt(newest, taken)
-	if err := answerable(to, heardBy, generic.Taken, said); err != nil {
+	if err := c.answerable(to, heardBy, generic.Taken, said); err != nil {
 		return nil, err
 	}
 	dos, after, gone, err := c.takeStatus(to, input, givenMarked)
@@ -496,7 +497,7 @@ func (c *courier) take(ctx context.Context, s sourced, step status.Apply, to str
 	c.recordGone(to, append(slices.Clone(before), st), gone)
 	c.given = append(c.given, givenRecord{
 		Holder: to, Status: step.Status, Giver: giver, Link: step.Link, Given: givenKey, Title: copyTitle(st),
-		From: status.OriginOf(st), FromLink: s.Link,
+		From: status.OriginOf(st), FromLink: s.Link, quiet: c.game.QuietHeld(st),
 	})
 	if err := c.linkEnded(ctx, to, gone, parts); err != nil {
 		return nil, err
@@ -553,7 +554,7 @@ func (c *courier) deepen(to string, step status.Apply, giver string, st status.S
 	c.held[to] = after
 	c.given = append(c.given, givenRecord{
 		Holder: to, Status: step.Status, Giver: giver, Link: step.Link,
-		Given: key, Deepened: &report, From: status.OriginOf(st), FromLink: fromLink,
+		Given: key, Deepened: &report, From: status.OriginOf(st), FromLink: fromLink, quiet: c.game.QuietHeld(st),
 	})
 	return nil
 }

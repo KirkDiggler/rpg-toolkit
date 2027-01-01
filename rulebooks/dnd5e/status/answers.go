@@ -220,7 +220,9 @@ func sameAbilities(a, b []effects.Value) bool {
 // CannotAny reads the answers to [Can] asked with FacetWhat what: whether
 // what is taken away, and the names of the statuses that take it, each
 // once, in order. Only answers that apply count; a [Cannot] that does not
-// name what takes nothing.
+// name what takes nothing. Asked about reacting ([CanReact]), a Cannot
+// that names acting ([CanAct]) takes it too: acting is actions, bonus
+// actions and reactions.
 func CannotAny(answers []Answer, what effects.Value) (bool, []string) {
 	var by []string
 	for _, a := range answers {
@@ -228,7 +230,8 @@ func CannotAny(answers []Answer, what effects.Value) (bool, []string) {
 			continue
 		}
 		for _, c := range Of[Cannot](a.Do) {
-			if slices.Contains(c.What, what) && !slices.Contains(by, a.Status) {
+			takes := slices.Contains(c.What, what) || (what == CanReact && slices.Contains(c.What, CanAct))
+			if takes && !slices.Contains(by, a.Status) {
 				by = append(by, a.Status)
 			}
 		}

@@ -25,12 +25,13 @@ func TestGivenUntoldSuite(t *testing.T) {
 }
 
 // SetupTest is a courier that made four givings: a stopped one, a
-// keeper's record, a group's record and one status that landed.
+// keeper's record, a group's record (each quiet, as the game says of every
+// compiled record: [status.Game.QuietHeld]) and one status that landed.
 func (s *GivenUntoldTestSuite) SetupTest() {
 	s.c = &courier{held: map[string]status.Held{}, given: []givenRecord{
 		{Holder: heroID, Status: "hush", Link: "l-1", Stopped: true},
-		{Holder: courierClericID, Status: "guarded" + status.KeptSuffix, Link: "l-1"},
-		{Holder: courierClericID, Status: status.GroupPrefix + "song", Link: "l-1"},
+		{Holder: courierClericID, Status: "guarded" + status.KeptSuffix, Link: "l-1", quiet: true},
+		{Holder: courierClericID, Status: status.GroupPrefix + "song", Link: "l-1", quiet: true},
 		{Holder: heroID, Status: "guarded", Link: "l-1"},
 	}}
 }

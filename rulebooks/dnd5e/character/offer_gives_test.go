@@ -74,7 +74,7 @@ func (s *OfferGivesSuite) TestEveryOfferSaysWhatTheLevelGives() {
 				"%s %s: the sheet holds no skill, language or spell the offer does not say", class, sub)
 		}
 	}
-	s.Equal(12, swept, "every offered subclass is swept")
+	s.Equal(13, swept, "every offered subclass is swept")
 }
 
 // A status given in code and recorded from a feature the sheet holds is
@@ -267,16 +267,34 @@ func (s *OfferGivesSuite) takeAsSubclass(class classes.Class, sub classes.Subcla
 	if level == 1 {
 		return nil, s.levelOne(class, sub)
 	}
+	// Bard 3 learns a 2nd-level spell this build has no list for (the
+	// casting story, rpg-project#1951); it stands in without it so the
+	// College of Lore's offer is held to what the level gives.
+	real := levelRows
+	defer func() { levelRows = real }()
+	levelRows.requirements = func(c classes.Class, l int) *choices.Requirements {
+		reqs := real.requirements(c, l)
+		if c == classes.Bard && l == 3 && reqs != nil && reqs.Spellbook != nil && len(reqs.Spellbook.Options) < reqs.Spellbook.Count {
+			reqs.Spellbook = nil
+		}
+		return reqs
+	}
 	char := s.levelOne(class, "")
 	char.experience = ExperienceThresholdForLevel(level)
 	for char.GetLevel() < level-1 {
-		_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: class, HitPointMethod: HitPointMethodAverage})
+		answers, answerable := firstAnswers(char, char.NextLevelRequirements())
+		s.Require().True(answerable, "%s %d is answerable", class, char.GetLevel()+1)
+		_, err := char.Advance(s.ctx, &AdvanceInput{ClassID: class, HitPointMethod: HitPointMethodAverage, Choices: answers})
 		s.Require().NoError(err)
 	}
 	before := s.reload(char)
+	reqs := char.NextLevelRequirements()
+	reqs.Subclass = nil
+	answers, answerable := firstAnswers(char, reqs)
+	s.Require().True(answerable, "%s %d is answerable", class, level)
 	_, err := char.Advance(s.ctx, &AdvanceInput{
 		ClassID: class, HitPointMethod: HitPointMethodAverage,
-		Choices: []choices.ChoiceData{subclassChoice(choices.ChoiceID(classes.ClassData[class].SubclassChoiceID), sub)},
+		Choices: append(answers, subclassChoice(choices.ChoiceID(classes.ClassData[class].SubclassChoiceID), sub)),
 	})
 	s.Require().NoError(err, "%s takes %d as %s", class, level, sub)
 	return before, char

@@ -283,8 +283,19 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	// a holding the interaction renewed (a second Dodge, a giving that
 	// starts over) would end the renewed holding. Clearing arms nothing, so
 	// it is safe this early; the arms and scales stay with the counts below.
-	if err := clearStatusRoundCounts(enc, out); err != nil {
+	if err := clearStatusRoundCounts(enc, scope, out); err != nil {
 		return nil, unrecorded(err)
+	}
+
+	// Validate the new counts against the sheets that created them and make
+	// them visible to nested landings. Recording a cast can start a fight and
+	// drive a strike that ends the cast before we reach its round count. The
+	// strike's clear must cancel that pending start, without moving the timer
+	// earlier (onto a different round or clock).
+	starts := m.prepareStatusRoundStarts(ctx, scope, out.StatusRoundCountChanges)
+	if starts != nil {
+		scope.statusRoundStarts = starts
+		defer func() { scope.statusRoundStarts = starts.parent }()
 	}
 
 	// 3. Record, with the interaction's concentration. A landing with no
@@ -383,7 +394,7 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 			return nil, unrecorded(err)
 		}
 	}
-	if err := m.landStatusRoundCounts(ctx, enc, scope, out.StatusRoundCountChanges, false); err != nil {
+	if err := m.landStatusRoundCounts(ctx, enc, scope, out.StatusRoundCountChanges, starts); err != nil {
 		return nil, unrecorded(err)
 	}
 	out.StatusRoundCountChanges = nil // Consumed, even if this output reaches a second landing.
@@ -422,10 +433,56 @@ func statusCountMayLapse(out *resolution.Output) bool {
 	})
 }
 
+type statusRoundCountKey struct {
+	member, application, count string
+}
+
+func statusRoundKey(change resolution.StatusRoundCountChange) statusRoundCountKey {
+	return statusRoundCountKey{member: change.Member, application: change.ApplicationID, count: change.CountName}
+}
+
+// pendingStatusRoundStarts tracks the starts waiting in a single landing.
+// Only an explicit clearing of the same count supersedes a start. A missing
+// application by itself remains an error, even if a nested landing cleared it
+// or another landing subsequently made it present.
+type pendingStatusRoundStarts struct {
+	parent *pendingStatusRoundStarts
+	byKey  map[statusRoundCountKey]*statusRoundStart
+}
+
+type statusRoundStart struct {
+	validationErr error
+	cleared       bool
+}
+
+func (m *Manager) prepareStatusRoundStarts(
+	ctx context.Context, scope *writeScope, changes []resolution.StatusRoundCountChange,
+) *pendingStatusRoundStarts {
+	var starts *pendingStatusRoundStarts
+	for _, change := range changes {
+		if change.Rounds <= 0 {
+			continue
+		}
+		if starts == nil {
+			starts = &pendingStatusRoundStarts{parent: scope.statusRoundStarts, byKey: make(map[statusRoundCountKey]*statusRoundStart)}
+		}
+		key := statusRoundKey(change)
+		if _, checked := starts.byKey[key]; !checked {
+			// Keep the result until arming: an outside-fight count is not
+			// required if the holder has entered a fight in the meantime.
+			_, err := m.statusIDAtApplication(ctx, scope, change.Member, change.ApplicationID)
+			starts.byKey[key] = &statusRoundStart{validationErr: err}
+		}
+	}
+	return starts
+}
+
 // clearStatusRoundCounts applies the clearings among out's round count
-// changes on enc, in the rules' order, and leaves the rest of the changes on
-// out for [Manager.landStatusRoundCounts]. A count not running is no error.
-func clearStatusRoundCounts(enc *encounter.Encounter, out *resolution.Output) error {
+// changes on enc and to the outer landings, in the rules' order, and leaves
+// the rest on out for [Manager.landStatusRoundCounts]. The current landing
+// has not registered its own starts yet: a replacement clears before it
+// starts again. A count not running is no error.
+func clearStatusRoundCounts(enc *encounter.Encounter, scope *writeScope, out *resolution.Output) error {
 	if !slices.ContainsFunc(out.StatusRoundCountChanges, func(c resolution.StatusRoundCountChange) bool { return c.Cleared }) {
 		return nil
 	}
@@ -440,22 +497,28 @@ func clearStatusRoundCounts(enc *encounter.Encounter, out *resolution.Output) er
 		}); err != nil {
 			return statusRoundCountError(change, err)
 		}
+		key := statusRoundKey(change)
+		for pending := scope.statusRoundStarts; pending != nil; pending = pending.parent {
+			if start := pending.byKey[key]; start != nil {
+				start.cleared = true
+			}
+		}
 	}
 	out.StatusRoundCountChanges = rest
 	return nil
 }
 
+// landStatusRoundCounts receives starts from prepareStatusRoundStarts for the
+// same changes, after clears were removed. Each positive-round change therefore
+// has an entry; starts may be nil only when there are no positive-round changes.
 func (m *Manager) landStatusRoundCounts(
-	ctx context.Context, enc *encounter.Encounter, scope *writeScope, changes []resolution.StatusRoundCountChange, skipGone bool,
+	ctx context.Context, enc *encounter.Encounter, scope *writeScope, changes []resolution.StatusRoundCountChange, starts *pendingStatusRoundStarts,
 ) error {
 	// Reject unsupported rounding and read the arm labels before changing any
 	// timer. A scale earlier in the list may end the status that a later arm
 	// belongs to. Then apply the changes in the exact order the rules gave them.
 	labels := make([]string, len(changes))
 	for i, change := range changes {
-		if change.Cleared {
-			continue // A clearing needs no label: it arms nothing.
-		}
 		if change.Rounds > 0 && change.OutsideFight {
 			inFight, err := inFightTurnOrder(enc, change.Member)
 			if err != nil {
@@ -466,10 +529,14 @@ func (m *Manager) landStatusRoundCounts(
 			}
 		}
 		if change.Rounds > 0 {
-			label, err := m.statusIDAtApplication(ctx, scope, change.Member, change.ApplicationID)
-			if skipGone && errors.Is(err, errNoStatusAtApplication) {
+			start := starts.byKey[statusRoundKey(change)]
+			if start.validationErr != nil {
+				return statusRoundCountError(change, start.validationErr)
+			}
+			if start.cleared {
 				continue
 			}
+			label, err := m.statusIDAtApplication(ctx, scope, change.Member, change.ApplicationID)
 			if err != nil {
 				return statusRoundCountError(change, err)
 			}
@@ -479,18 +546,10 @@ func (m *Manager) landStatusRoundCounts(
 		}
 	}
 	for i, change := range changes {
-		if change.Cleared {
-			// The status that counted it has ended: stop the one count and
-			// send back no lapse. A count not running is no error.
-			if err := enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{
-				Application: change.ApplicationID, Member: encounter.MemberID(change.Member), Count: change.CountName,
-			}); err != nil {
-				return statusRoundCountError(change, err)
-			}
-			continue
-		}
 		if change.Rounds > 0 {
-			if labels[i] == "" { // A wait for an application that is already gone.
+			// A synchronous lapse from an earlier scale can also have
+			// cleared this start after the labels were read.
+			if labels[i] == "" || starts.byKey[statusRoundKey(change)].cleared {
 				continue
 			}
 			if err := enc.ArmStatusLapse(&encounter.ArmStatusLapseInput{

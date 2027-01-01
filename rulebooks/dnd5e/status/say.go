@@ -21,6 +21,11 @@ type SayInput struct {
 	// AllowUnreleased is [CompileInput.AllowUnreleased]: Say refuses a held-back
 	// word exactly as Compile does unless the caller works below the line.
 	AllowUnreleased bool
+	// Game is the game the words name statuses with: a status the words
+	// name by its id is said as Game has it ([Game.statusInWords]). Nil is
+	// the rulebook's game ([RulebookGame]), so a world status is named by
+	// nothing there.
+	Game *Game
 }
 
 // SaidPart is one row of a status, said.
@@ -69,6 +74,10 @@ func Say(in *SayInput) (*SayOutput, error) {
 	if err != nil {
 		return nil, err
 	}
+	s := sayer{g: in.Game}
+	if s.g == nil {
+		s.g = RulebookGame()
+	}
 	out := &SayOutput{Name: compiled.name}
 	var changes, given, rules, halves []string
 	for _, w := range table {
@@ -84,7 +93,7 @@ func Say(in *SayInput) (*SayOutput, error) {
 			return nil, err
 		}
 		for i, item := range items {
-			text, err := sayRow(w.holds, item)
+			text, err := s.sayRow(w.holds, item)
 			if err != nil {
 				return nil, err
 			}
@@ -121,7 +130,7 @@ func Say(in *SayInput) (*SayOutput, error) {
 		changes = append(changes, text)
 	}
 	if raw, ok := top[wordOccupants]; ok {
-		text, err := sayOccupants(raw)
+		text, err := s.sayOccupants(raw)
 		if err != nil {
 			return nil, err
 		}
@@ -191,9 +200,15 @@ func Say(in *SayInput) (*SayOutput, error) {
 	return out, nil
 }
 
+// sayer says a status's words, naming every status they name by its id as
+// g has it ([Game.statusInWords]).
+type sayer struct {
+	g *Game
+}
+
 // sayOccupants says an occupants object from the table's labels: when,
 // the damage dealt, and the save that softens it, when written.
-func sayOccupants(raw jsontext.Value) (string, error) {
+func (s sayer) sayOccupants(raw jsontext.Value) (string, error) {
 	fields, err := allWords.object(raw, wordOccupants, PlaceOccupants)
 	if err != nil {
 		return "", err
@@ -213,14 +228,14 @@ func sayOccupants(raw jsontext.Value) (string, error) {
 	}
 	said := strings.ReplaceAll(onEntry.label, "{value}", strings.Join(whens, ", or "))
 	damageEntry, _ := lookup(PlaceOccupants, wordDamage)
-	damage, err := sayHeld(damageEntry, fields[wordDamage])
+	damage, err := s.sayHeld(damageEntry, fields[wordDamage])
 	if err != nil {
 		return "", err
 	}
 	said += ", it " + damage
 	if raw, ok := fields[wordSave]; ok {
 		saveEntry, _ := lookup(PlaceOccupants, wordSave)
-		save, err := sayHeld(saveEntry, raw)
+		save, err := s.sayHeld(saveEntry, raw)
 		if err != nil {
 			return "", err
 		}
@@ -232,7 +247,7 @@ func sayOccupants(raw jsontext.Value) (string, error) {
 // sayHeld says an object of the words of e's place into e's label, each
 // word's value (its value's label, for a closed word) filling its own
 // {word}.
-func sayHeld(e entry, raw jsontext.Value) (string, error) {
+func (s sayer) sayHeld(e entry, raw jsontext.Value) (string, error) {
 	fields, err := allWords.object(raw, e.word, e.holds)
 	if err != nil {
 		return "", err
@@ -246,7 +261,7 @@ func sayHeld(e entry, raw jsontext.Value) (string, error) {
 		if !ok {
 			return "", refuse(e.word, "%s.%s: is missing", e.word, inner.word)
 		}
-		text, err := sayWord(entry{word: inner.word, shape: inner.shape, label: "{value}", values: inner.values}, value)
+		text, err := s.sayWord(entry{word: inner.word, shape: inner.shape, label: "{value}", values: inner.values, names: inner.names}, value)
 		if err != nil {
 			return "", err
 		}
@@ -263,7 +278,7 @@ func partWord(path string) string {
 
 // sayRow says one entry of a list: the one word of the place it holds, with
 // the narrowing word beside it said after, when there is one.
-func sayRow(place Place, raw jsontext.Value) (string, error) {
+func (s sayer) sayRow(place Place, raw jsontext.Value) (string, error) {
 	var written string
 	if jsonv2.Unmarshal(raw, &written) == nil {
 		// A word written alone: its label as it is.
@@ -283,13 +298,13 @@ func sayRow(place Place, raw jsontext.Value) (string, error) {
 			continue
 		}
 		e, _ := lookup(place, word)
-		if text, err = sayWord(e, value); err != nil {
+		if text, err = s.sayWord(e, value); err != nil {
 			return "", err
 		}
 	}
 	if raw, ok := fields[wordWhen]; ok && narrows(place, wordWhen) {
 		whenEntry, _ := lookup(place, wordWhen)
-		said, err := sayWhens(whenEntry.holds, raw)
+		said, err := s.sayWhens(whenEntry.holds, raw)
 		if err != nil {
 			return "", err
 		}
@@ -300,7 +315,7 @@ func sayRow(place Place, raw jsontext.Value) (string, error) {
 
 // sayWhens says a when object: each when word's value label, in the table's
 // order, joined with "and".
-func sayWhens(place Place, raw jsontext.Value) (string, error) {
+func (s sayer) sayWhens(place Place, raw jsontext.Value) (string, error) {
 	fields, err := allWords.object(raw, "when", place)
 	if err != nil {
 		return "", err
@@ -314,7 +329,7 @@ func sayWhens(place Place, raw jsontext.Value) (string, error) {
 		if !ok {
 			continue
 		}
-		text, err := sayWord(e, value)
+		text, err := s.sayWord(e, value)
 		if err != nil {
 			return "", err
 		}
@@ -324,7 +339,7 @@ func sayWhens(place Place, raw jsontext.Value) (string, error) {
 }
 
 // sayWord says one word with its value, by its shape, from the table's labels.
-func sayWord(e entry, raw jsontext.Value) (string, error) {
+func (s sayer) sayWord(e entry, raw jsontext.Value) (string, error) {
 	switch e.shape {
 	case ShapeWholeNumber, ShapePositiveWholeNumber:
 		var n int
@@ -357,6 +372,9 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 		if err := jsonv2.Unmarshal(raw, &text); err != nil {
 			return "", refuse(e.word, "%s: must be text", e.word)
 		}
+		if e.names {
+			return s.g.statusInWords(e, text), nil
+		}
 		if e.place == PlaceChange && (e.word == wordBodyDoes || e.word == wordDrawnOn) {
 			// An id is said by its last segment: drunken-sway, not dnd5e:activities:drunken-sway.
 			text = lastSegment(text)
@@ -388,7 +406,7 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 			if !ok {
 				return "", refuse(e.word, "%s.%s: is missing", e.word, inner.word)
 			}
-			text, err := sayWord(entry{word: inner.word, shape: inner.shape, label: "{value}", values: inner.values}, value)
+			text, err := s.sayWord(entry{word: inner.word, shape: inner.shape, label: "{value}", values: inner.values, names: inner.names}, value)
 			if err != nil {
 				return "", err
 			}
@@ -491,7 +509,7 @@ func (g *Game) SayGiven(id string) (*SayOutput, error) {
 	}
 	if g.world != nil {
 		if words, ok := g.world.words[id]; ok {
-			return Say(&SayInput{ID: id, Status: words})
+			return Say(&SayInput{ID: id, Status: words, Game: g})
 		}
 	}
 	var read struct {

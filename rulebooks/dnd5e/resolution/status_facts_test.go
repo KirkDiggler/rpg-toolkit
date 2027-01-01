@@ -168,7 +168,7 @@ func (s *StatusFactsTestSuite) TestAMeleeFinesseAttackByACharacterOnAMonster() {
 		status.FacetMonkWeapon:        status.No,
 		status.FacetItem:              generic.Value(weapons.Rapier),
 	}, event.Facts)
-	s.absent(event.Facts, status.FacetTargetMarked, status.FacetMode, status.FacetSpell, status.FacetType,
+	s.absent(event.Facts, status.FacetMode, status.FacetSpell, status.FacetType,
 		status.FacetYourTurn, status.FacetCritical)
 
 	s.Equal(2, event.Numbers["dex_mod"])
@@ -193,7 +193,7 @@ func (s *StatusFactsTestSuite) TestTheAttackedSideCarriesItsOwnHolderFacts() {
 	s.Equal(status.Attacked, event.Subject)
 	s.Equal(status.No, event.Facts[status.FacetSeen], "the wolf cannot see its attacker")
 	s.Equal(status.Melee, event.Facts[status.FacetReach])
-	s.absent(event.Facts, status.FacetOtherHand, status.FacetArmored, status.FacetTargetMarked, status.FacetMode)
+	s.absent(event.Facts, status.FacetOtherHand, status.FacetArmored, status.FacetMode)
 	s.NotContains(event.Numbers, "level", "a wolf has no level")
 	s.NotContains(event.Numbers, "ability_mod", "the target's numbers carry no attack modifier")
 	s.Equal(1, event.Numbers["str_mod"], "the wolf's own Strength")
@@ -343,7 +343,7 @@ func (s *StatusFactsTestSuite) TestAMonsterAttacker() {
 	}, event.Facts)
 	s.absent(event.Facts,
 		status.FacetAbility, status.FacetHands, status.FacetOtherHand, status.FacetArmored,
-		status.FacetTargetMarked, status.FacetMode, status.FacetSpell,
+		status.FacetMode, status.FacetSpell,
 		status.FacetWeaponKind, status.FacetSlot, status.FacetItem, status.FacetYourTurn)
 	s.NotContains(event.Numbers, "ability_mod", "a stat block declares no ability")
 	s.NotContains(event.Numbers, "level")
@@ -393,7 +393,7 @@ func (s *StatusFactsTestSuite) TestDamageIsOneEventPerBlow() {
 	s.Equal(status.Yes, event.Facts[status.FacetWeapon])
 	s.Equal(status.Empty, event.Facts[status.FacetOtherHand])
 	s.Equal(3, event.Numbers["ability_mod"])
-	s.absent(event.Facts, status.FacetTargetMarked, status.FacetSpell)
+	s.absent(event.Facts, status.FacetSpell)
 
 	critical, _ := s.blow(true)
 	event, err = statusDamageEvent(critical)
@@ -422,7 +422,7 @@ func (s *StatusFactsTestSuite) TestDamagedIsOneEventPerComponent() {
 		s.Equal(status.No, taking[i].Facts[status.FacetCritical])
 		s.Equal(status.ByAttackRoll, taking[i].Facts[status.FacetBy])
 		s.Equal(status.ModeAdvantage, taking[i].Facts[status.FacetMode])
-		s.absent(taking[i].Facts, status.FacetOtherHand, status.FacetArmored, status.FacetTargetMarked, status.FacetToZero)
+		s.absent(taking[i].Facts, status.FacetOtherHand, status.FacetArmored, status.FacetToZero)
 		s.NotContains(taking[i].Numbers, "ability_mod")
 	}
 }
@@ -499,7 +499,10 @@ func (s *StatusFactsTestSuite) TestADexterityCheck() {
 		event, err := statusCheckEvent(&statusCheckInput{CheckerID: wolfID, Approach: encounter.CheckApproach{Ability: approach, DC: 10}, Cast: cast})
 		s.Require().NoError(err, approach)
 		s.Equal(status.Check, event.Subject)
-		s.Equal(generic.Facts{status.FacetAbility: status.Dex}, event.Facts, approach)
+		// The wolf's block lists no Acrobatics, and a bare ability takes no
+		// proficiency: the check is asked untrained either way
+		// (checkProficient; Jack of All Trades reads it).
+		s.Equal(status.CheckFacts(status.Dex, false), event.Facts, approach)
 		s.Equal(2, event.Numbers["dex_mod"])
 	}
 

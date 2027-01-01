@@ -979,7 +979,7 @@ func (e *Encounter) prepareUnit(index int, unit TrainUnit) (preparedUnit, error)
 					return err
 				}
 			}
-			if err := e.landAttack(in.Actor, targets); err != nil {
+			if err := e.landAttack(in.Actor, targets, true); err != nil {
 				return err
 			}
 

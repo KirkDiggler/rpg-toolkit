@@ -76,8 +76,9 @@ var raceTraits2014 = map[races.Race][]raceTrait{
 	},
 	races.HillDwarf: {
 		{name: "Ability Score Increase (Wis +1)", state: plays, built: raised(abilities.WIS, 1)},
-		{name: "Dwarven Toughness", state: described, row: "dwarven-toughness",
-			why: "+1 hit point maximum per level: hit points do not read it"},
+		{name: "Dwarven Toughness", state: plays, row: "dwarven-toughness", built: func(t *traitSheet) bool {
+			return holdsStatus("dwarven_toughness")(t) && t.char.GetMaxHitPoints() == t.data.MaxHitPoints+t.char.GetLevel()
+		}},
 	},
 	races.MountainDwarf: {
 		{name: "Ability Score Increase (Str +2)", state: plays, built: raised(abilities.STR, 2)},
@@ -177,8 +178,11 @@ var raceTraits2014 = map[races.Race][]raceTrait{
 		{name: "Ability Score Increase (Con +1)", state: plays, built: raised(abilities.CON, 1)},
 		{name: "Artificer's Lore", state: described, row: "artificers-lore",
 			why: "double proficiency on History checks about magic items: no check reads it"},
-		{name: "Tinker", state: described, row: "tinker",
-			why: "its tinker's tools proficiency is not given (a subrace has no tools), nor the devices"},
+		{name: "Tinker (tinker's tools)", state: plays, built: func(t *traitSheet) bool {
+			return slices.Contains(t.data.ToolProficiencies, proficiencies.ToolTinker)
+		}},
+		{name: "Tinker (devices)", state: described, row: "tinker",
+			why: "the clockwork toy, fire starter and music box: nothing builds them"},
 	},
 	races.HalfElf: {
 		{name: "Ability Score Increase (Cha +2)", state: plays, built: raised(abilities.CHA, 2)},

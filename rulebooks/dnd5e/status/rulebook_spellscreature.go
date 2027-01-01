@@ -12,6 +12,9 @@ import (
 // the old code removed on rest: subscribeRemoveOnRest (conditions/rest.go)
 // removes on any rest, short or long, and none of these asked for long rest
 // only.
+// countInspiration is the name of inspired's ten-minute [Count].
+const countInspiration = "inspiration"
+
 func spellscreatureRests() []effects.Ending {
 	return []effects.Ending{{On: []effects.Subject{ShortRest}, Why: ReasonRested}, {On: []effects.Subject{LongRest}, Why: ReasonRested}}
 }
@@ -200,33 +203,37 @@ func spellscreatureStatuses() []Status {
 			},
 		},
 		// inspired is a bardic inspiration die, its size given as $die:
-		// offered after the holder's own attack roll or ability check d20 is
-		// seen, spent only when taken. Again is Ignore, refused in its own
-		// words ("already inspired"): a creature holds one inspiration die
-		// at a time, and a door asking [Game.RefusesGiving] of the creature
-		// to be inspired refuses before the bard pays, so a second bard
-		// keeps their use (rpg-project#1932).
+		// offered after the holder's own attack roll, ability check or
+		// saving throw d20 is seen, spent only when taken, as 2014 has it
+		// (rpg-project#1949; the old code left out saves). Again is Ignore,
+		// refused in its own words ("already inspired"): a creature holds
+		// one inspiration die at a time, and a door asking
+		// [Game.RefusesGiving] of the creature to be inspired refuses before
+		// the bard pays, so a second bard keeps their use (rpg-project#1932).
 		//
-		// Departures, kept from the old code: it is not offered on saving
-		// throws, which RAW allows (inspired.go: "It does not yet fold on
-		// saving throws"); and it ends when the fight ends or on any rest,
-		// not after RAW's ten minutes. The old code defaulted an empty die
-		// to 1d6; here the giving must fill $die.
+		// It lasts ten minutes: taken, it starts a [Count] called
+		// "inspiration" of 100 rounds, which the host keeps in or out of a
+		// fight, as Rage's ten and a lasting spell's; a fight's end leaves
+		// it, and its count's [Lapsed] ends it, expired. A rest, an hour or
+		// more, ends it too. The old code defaulted an empty die to 1d6;
+		// here the giving must fill $die.
 		{
 			Name:          "inspired",
 			Title:         "Bardic Inspiration",
-			Detail:        "Holds a Bardic Inspiration die. After seeing your attack roll or ability check you may add it; the die is spent only when you take it.",
+			Detail:        "Holds a Bardic Inspiration die for ten minutes. After seeing your attack roll, ability check or saving throw you may add it; the die is spent only when you take it.",
 			Again:         effects.Ignore,
 			Resources:     pools.Pool{"die": {Max: 1, Have: 1}},
 			EndsWhenEmpty: []string{"die"},
-			Ends:          append([]effects.Ending{{On: []effects.Subject{FightEnd}, Why: ReasonFightEnded}}, spellscreatureRests()...),
+			Ends: append([]effects.Ending{{Name: "ten minutes", On: []effects.Subject{Lapsed},
+				When: []effects.When{{FacetCount: {countInspiration}}}, Why: ReasonExpired}}, spellscreatureRests()...),
 			Effects: []Effect{
+				{Name: "ten minutes", On: []effects.Subject{effects.Taken}, Do: []Do{Count{Name: countInspiration, Rounds: 100}}},
 				{
 					Name: "offer",
 					On:   []effects.Subject{Rolled},
-					When: []effects.When{{FacetRollKind: {RollAttack, RollCheck}}},
+					When: []effects.When{{FacetRollKind: {RollAttack, RollCheck, RollSave}}},
 					Do: []Do{Offer{To: "holder", For: "bardic inspiration", Label: "Bardic Inspiration", Adds: "$die",
-						Says: "After seeing the roll, add the die to this attack roll or ability check. It is spent only when you take it."}},
+						Says: "After seeing the roll, add the die to this attack roll, ability check or saving throw. It is spent only when you take it."}},
 				},
 				{
 					Name:   "taken",

@@ -612,7 +612,7 @@ func (v *Validator) validateExpertise(req *ExpertiseRequirement, submissions *Su
 		return &ValidationError{
 			Category: shared.ChoiceExpertise,
 			ChoiceID: req.ID,
-			Message:  fmt.Sprintf("%s: Must choose %d skills or tools for expertise", req.Label, req.Count),
+			Message:  fmt.Sprintf("%s: Must choose %d skills for expertise", req.Label, req.Count),
 		}
 	}
 

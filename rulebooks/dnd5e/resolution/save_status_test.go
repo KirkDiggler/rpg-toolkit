@@ -282,16 +282,35 @@ func (s *SaveCourierTestSuite) TestAStaleOrMismatchedSaveResumeIsRefused() {
 	s.ErrorIs(err, ErrBadFrozen, "a price that is not the frozen one")
 }
 
-// Bardic inspiration is offered on attack rolls and checks, not on saves:
-// the old code's departure, kept by the status (its godoc). The save
-// therefore adds nothing and the die is kept.
-func (s *SaveCourierTestSuite) TestBardicInspirationIsNotOfferedOnASave() {
+// Bardic Inspiration is offered on a saving throw too, as 2014 has it
+// (rpg-project#1949; the old code left saves out): after the die is seen,
+// its die joins once, is spent, and the status ends, emptied. Catches: the
+// offer left off saves (nothing joins), or joined twice (the total is
+// ten past plain, not five).
+func (s *SaveCourierTestSuite) TestBardicInspirationIsOfferedOnASaveAndSpentOnce() {
 	plain := s.plain(abilities.WIS, 10)
 
 	out, result := s.throw(abilities.WIS, &d20Script{d20s: []int{10}, other: 5},
 		status.Data{ID: "inspired", With: map[string]any{"die": "1d6"}})
-	s.Equal(plain.Total, result.Total)
-	s.Empty(out.Ended)
+	s.Equal(plain.Total+5, result.Total, "its d6, a 5, joins once")
+	s.Contains(refsOf(result.Calculation), status.RefOf("inspired").String())
+	s.Contains(names(result.Calculation), "Bardic Inspiration", "named as the status is titled")
+	s.Empty(statusesOf(out, heroID), "the die is spent and the status ends, emptied")
+	s.Require().NotEmpty(out.Ended)
+	s.Equal(heroID, string(out.Ended[0].Address.MemberID))
+}
+
+// TestBardicInspirationDeclinedOnASaveKeepsItsDie: a chooser that declines
+// leaves the save as it fell and the die held. Catches: an offer spent on
+// being put rather than on being taken.
+func (s *SaveCourierTestSuite) TestBardicInspirationDeclinedOnASaveKeepsItsDie() {
+	plain := s.plain(abilities.WIS, 10)
+
+	out, err := s.h.resolve(s.save(abilities.WIS, &d20Script{d20s: []int{10}, other: 5}, decliningChooser{}),
+		s.h.member(heroID, status.Data{ID: "inspired", With: map[string]any{"die": "1d6"}}))
+	s.Require().NoError(err)
+	s.Equal(plain.Total, out.Outcome.(SaveOutcome).Result.Total, "declined, nothing joins")
+	s.Empty(out.Ended, "and the die is kept")
 }
 
 func (s *SaveCourierTestSuite) TestParalyzedAndStunnedFailStrengthAndDexteritySaves() {

@@ -237,7 +237,12 @@ type trigger struct {
 // PLAYER has been watching the whole time and is plainly not surprised, while
 // FirstContact-only surprise would say they were, because the player's own
 // first contact happened long ago and is not in this delta.
-func (e *Encounter) classify(deltas map[MemberID]*IntelDelta, contact map[MemberID]bool) (*trigger, error) {
+//
+// blow is the deed being landed, or nil: a drop pair that is the blow's forms
+// like a spotted one ([deedBlow]).
+func (e *Encounter) classify(
+	deltas map[MemberID]*IntelDelta, contact map[MemberID]bool, blow *deedBlow,
+) (*trigger, error) {
 	sawFirst := func(observer, subject MemberID) bool {
 		delta, ok := deltas[observer]
 		if !ok || delta == nil {
@@ -322,6 +327,15 @@ func (e *Encounter) classify(deltas map[MemberID]*IntelDelta, contact map[Member
 				engaged[a] = true
 				engaged[b] = true
 			case contactDrop:
+				// ATTACKING FROM THE DROP IS INITIATION ([deedBlow]): the
+				// blow engages the pair as a spotted contact would, and
+				// surprise is read from current view below as for any. A
+				// drop's seer is a player, so the pair is always anchored.
+				if blow.is(a, b) {
+					engaged[a] = true
+					engaged[b] = true
+					continue
+				}
 				// The player is whichever of the two saw; the one not seen
 				// is the creature the drop was got on.
 				seer, unseen := a, b
@@ -614,7 +628,7 @@ func (e *Encounter) applyTrigger(deltas map[MemberID]*IntelDelta) (*FormedBubble
 		return nil, outputDeltas, nil
 	}
 
-	verdict, err := e.classify(deltas, participation.contact)
+	verdict, err := e.classify(deltas, participation.contact, nil)
 	if err != nil {
 		return nil, nil, err
 	}

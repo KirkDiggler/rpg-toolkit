@@ -21,8 +21,12 @@ import (
 // opposed member in contact ([Encounter.huntGoesOn]):
 //
 //   - any member SEEING an opponent now (its sighting is current on sight)
-//     keeps the hunt on, player or driven: an enemy in plain sight is never
-//     left with no fight to act in;
+//     keeps the hunt on, player or driven, so a fight does not end HERE
+//     while an enemy is in plain sight. Other ways still leave one in plain
+//     sight with no fight: the drop (a player who sees an opponent unaware of
+//     her forms nothing, at first contact or after), and a fight ended by
+//     decision, after which watching is not news. A blow struck there is
+//     the contact that starts one ([deedBlow]);
 //   - a DRIVEN member (one nobody plays) holding a place for an opponent —
 //     remembered (Known) or searched for (Lost), the very states the pursuit
 //     rows read (rpg-project#668 R3) — keeps it on too. Its search is the
@@ -279,28 +283,46 @@ func (e *Encounter) huntGoesOn(order []core.EntityID, contact map[MemberID]bool)
 	return false, nil
 }
 
-// closeTurnBoundary is the end of member's turn in bubble after its beat is
-// told: the hunt read ([Encounter.huntAtTurnEnd]), the turn's boundaries
-// announced, and — when the hunt is given up — the fight ended there, with
-// no turn start announced for a turn nobody takes. It returns what the last
-// look changed. Shared by the three places a fight's turn ends, so none of
-// them can end differently.
-func (e *Encounter) closeTurnBoundary(bubble *clock.Turn, member MemberID, ms []clock.Milestone) (map[MemberID]*IntelDelta, error) {
+// closeTurnBoundary is the end of member's turn in bubble, which the clock
+// has just ended (out): the hunt read ([Encounter.huntAtTurnEnd], its last
+// look included), the turn-ended beat, the turn's boundaries announced, and —
+// when the hunt is given up — the fight ended there. A turn end the fight
+// ends on tells no next turn and no wrapped round, because neither starts:
+// its beat names no next member, the next turn's start is not announced, and
+// the wrap reported is false. It returns the beat's sequence, whether a round
+// wrapped, and what the last look changed. Shared by the three places a
+// fight's turn ends, so none of them can end differently.
+//
+// THE LAST LOOK IS TOLD BEFORE THE TURN'S END: whether a next turn starts is
+// what the beat says, and the look decides it.
+func (e *Encounter) closeTurnBoundary(bubble *clock.Turn, member MemberID, out *clock.EndOutput) (uint64, bool, map[MemberID]*IntelDelta, error) {
 	over, deltas, err := e.huntAtTurnEnd(bubble, member)
 	if err != nil {
-		return nil, err
+		return 0, false, nil, err
 	}
+	order, err := bubble.Order()
+	if err != nil {
+		return 0, false, nil, err
+	}
+	beat := map[string]interface{}{"beat": BeatTurnEnded, "member": string(member)}
+	ms, wrapped := out.Milestones, out.RoundWrapped
 	if over {
-		ms = withoutTurnStarts(ms)
+		ms, wrapped = withoutTurnStarts(ms), false
+	} else {
+		beat["next"] = out.Next
+	}
+	seq, err := e.appendClockBeat(beat, order...)
+	if err != nil {
+		return 0, false, nil, fmt.Errorf("append beat: %w", err)
 	}
 	if err := e.announce(bubble, ms); err != nil {
-		return nil, err
+		return 0, false, nil, err
 	}
 	if !over {
-		return deltas, nil
+		return seq, wrapped, deltas, nil
 	}
 	if _, err := e.dissolveBubble(bubble, ByUnseen()); err != nil {
-		return nil, fmt.Errorf("hunt given up: %w", err)
+		return 0, false, nil, fmt.Errorf("hunt given up: %w", err)
 	}
-	return deltas, nil
+	return seq, wrapped, deltas, nil
 }
