@@ -243,8 +243,12 @@ words before any row is read. Bard 2's Jack of All Trades plays: half the profic
 on initiative, one effect on the check question (facts `ability` and
 `proficient`, `status.CheckFacts`) that the sheet's skills and passive
 Perception show by name and the roll adds (resolution's check door fills
-`proficient` next; until it does, a bard's check there is refused in words
-rather than given a wrong bonus); the level is still refused for its 2nd-level spell
+`proficient`, rpg-toolkit#3307). What of a status only the roll can say (an
+effect waiting on a fact the sheet is not asked, a die) is named on the
+skill row (`SkillCheck.Left`) and not counted; a read that cannot be made
+is an error, passive Perception's too (`Character.ReadPassivePerception`;
+the int `PassivePerception` still says 0 for the combatant interface until
+resolution's watcher and session's listening read the error); the level is still refused for its 2nd-level spell
 (this build has none, rpg-project#1951). An offered subclass
 says what it gives and which parts do not play, before the pick
 (`SubclassRequirement.Gives`, derived from the same rows the level gives;
