@@ -265,6 +265,10 @@ func (e *Encounter) onTheWorldClock(id MemberID) (bool, error) {
 // round would make an action inside a fight cost twice what the same action
 // costs outside one.
 func (e *Encounter) spendWorldAction(actor MemberID) error {
+	return e.spendWorldActionRecording(actor, nil)
+}
+
+func (e *Encounter) spendWorldActionRecording(actor MemberID, look *unlockLook) error {
 	bubble, err := e.bubbleFor(actor)
 	if err != nil && !errors.Is(err, errNotInBubble) {
 		return fmt.Errorf("world action: %w", err)
@@ -281,7 +285,7 @@ func (e *Encounter) spendWorldAction(actor MemberID) error {
 		return nil
 	}
 
-	return e.wake()
+	return e.wakePassInto(true, true, &wakeReport{}, look)
 }
 
 // spendWorldPace accrues ONE CELL of walking on a member and pays a round
@@ -535,7 +539,7 @@ func (e *Encounter) wakePass(raised, world bool) error {
 // the fight's round take nothing from it.
 func (e *Encounter) wakePassReport(raised, world bool) (wakeReport, error) {
 	var report wakeReport
-	err := e.wakePassInto(raised, world, &report)
+	err := e.wakePassInto(raised, world, &report, nil)
 	return report, err
 }
 
@@ -549,7 +553,7 @@ type wakeReport struct {
 }
 
 // wakePassInto is [Encounter.wakePass]'s body, filling report as it goes.
-func (e *Encounter) wakePassInto(raised, world bool, report *wakeReport) error {
+func (e *Encounter) wakePassInto(raised, world bool, report *wakeReport, look *unlockLook) error {
 	if e.worldThinking || e.outcome != nil {
 		return nil
 	}
@@ -711,7 +715,7 @@ func (e *Encounter) wakePassInto(raised, world bool, report *wakeReport) error {
 	// guard across the keep saw nothing move. The refresh still RUNS when no
 	// cell changed, with nobody to rebuild: it is the round's notice pass
 	// too, and a member the rulebook now calls down is noticed by it.
-	deltas, formed, err := e.refreshCostingReach(nil)
+	deltas, formed, err := e.refreshSightRecording(nil, nil, look)
 	if err != nil {
 		return fmt.Errorf("world wakes refresh sight: %w", err)
 	}

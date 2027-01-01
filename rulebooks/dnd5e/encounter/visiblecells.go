@@ -30,8 +30,8 @@ type VisibleCellsOutput struct {
 // cells with — one sight test (R5), built by the same [Encounter.newSightReach]
 // — so a cell seen now is always one the pass has taught, and the answer is a
 // subset of [Encounter.AtlasFor]'s cells. It is never a party union: no other
-// member's position or sight enters it. Nothing about it is persisted; a
-// stored visible set would outlive the pass whose readings made it.
+// member's position or sight enters it. A developer Record receipt may keep
+// a historical look, but this live read never uses a persisted visible set.
 //
 // Refusals: a cell the member does not know is never in the answer, nor is a
 // cell a concealment still hides from them. A sight-obscuring area between

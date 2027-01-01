@@ -280,6 +280,10 @@ func fieldHasConcealment(concealments []ConcealmentInput) bool { return len(conc
 // concealments in sorted-ID order, their doors in authored order, members in
 // sorted-ID order, witness answers sorted before use.
 func (e *Encounter) sweepConcealment() error {
+	return e.sweepConcealmentRecording(nil)
+}
+
+func (e *Encounter) sweepConcealmentRecording(look *unlockLook) error {
 	if err := e.sweepDiscoveryChecks(); err != nil {
 		return err
 	}
@@ -314,7 +318,11 @@ func (e *Encounter) sweepConcealment() error {
 				if e.world.knowsConcealment(p, c.id) {
 					continue
 				}
-				if rerr := e.revealConcealmentTo(p, c, "perceived its door standing open", at); rerr != nil {
+				var revealLook *unlockLook
+				if look != nil && doorID == look.door && e.revealsTo(p) {
+					revealLook = &unlockLook{door: doorID, sourceSeq: look.sourceSeq, phase: look.phase, revealSeat: p}
+				}
+				if rerr := e.revealConcealmentRecording(p, c, "perceived its door standing open", at, revealLook); rerr != nil {
 					return rerr
 				}
 			}
@@ -425,6 +433,10 @@ func (e *Encounter) learnCrossedConcealment(
 // and the recipient-scoped CONCEALMENT_REVEALED beat, in that order — the
 // fact is the cause the beat narrates.
 func (e *Encounter) revealConcealmentTo(member MemberID, c *concealment, cause string, at uint64) error {
+	return e.revealConcealmentRecording(member, c, cause, at, nil)
+}
+
+func (e *Encounter) revealConcealmentRecording(member MemberID, c *concealment, cause string, at uint64, look *unlockLook) error {
 	if c == nil {
 		return nil
 	}
@@ -444,13 +456,18 @@ func (e *Encounter) revealConcealmentTo(member MemberID, c *concealment, cause s
 	// Learning layout does not itself teach live contents. Refresh the learner's
 	// actual sight after the concealment lifts, so any state included in the
 	// reveal is testimony they can really observe.
-	deltas, err := e.rebuildPercepts([]MemberID{member})
+	deltas, err := e.rebuildPerceptsRecording([]MemberID{member}, look)
 	if err != nil {
 		return err
 	}
 	if _, err := e.appendConcealmentRevealedBeat(member, c, before, at); err != nil {
 		return err
 	}
-
-	return e.appendSightedBeats(deltas, nil, at)
+	if err := e.appendSightedBeats(deltas, nil, at); err != nil {
+		return err
+	}
+	if look != nil && look.revealBody != nil {
+		return e.appendRecordOnly(unlockObservationTag, look.revealBody, look.revealAt)
+	}
+	return nil
 }
