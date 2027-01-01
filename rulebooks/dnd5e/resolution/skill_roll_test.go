@@ -324,9 +324,11 @@ func TestWorsenReadsNaturalsFromTheFaceThatStands(t *testing.T) {
 // TestAMonsterJackOfAllTradesReadsItsStatBlockTraining is the skill roll's
 // door for a monster: a guard made to hold Jack of All Trades adds
 // "Jack of All Trades +1" to Insight, which its block does not list, and
-// nothing to Perception, which its block lists with a bonus. Catches: the
-// proficient fact read from a character's skills alone, so every monster
-// check is untrained (Jack on Perception too).
+// nothing to Perception, which its block lists with a bonus. Stealth
+// listed at +0 adds nothing to the roll, so it is no proficiency and Jack
+// joins (#3307 review m2). Catches: the proficient fact read from a
+// character's skills alone, so every monster check is untrained (Jack on
+// Perception too), or any listing read as training (no Jack on Stealth).
 func TestAMonsterJackOfAllTradesReadsItsStatBlockTraining(t *testing.T) {
 	for _, tc := range []struct {
 		skill skills.Skill
@@ -335,10 +337,12 @@ func TestAMonsterJackOfAllTradesReadsItsStatBlockTraining(t *testing.T) {
 	}{
 		{skills.Insight, 3 + 2 + 1, []int{1}},
 		{skills.Perception, 3 + 2 + 2, nil},
+		{skills.Stealth, 3 + 0 + 1, []int{1}},
 	} {
 		t.Run(string(tc.skill), func(t *testing.T) {
 			guard := scoreGuard(t)
 			guard.Statuses = append(guard.Statuses, status.Data{ID: "jack_of_all_trades"})
+			guard.Proficiencies = append(guard.Proficiencies, monster.ProficiencyData{Skill: string(skills.Stealth), Bonus: 0})
 			out, err := RollSkill(context.Background(), &SkillRollInput{Game: rulebookGame(),
 				Monster: guard, Skill: string(tc.skill), Roller: &skillRoller{single: 3},
 			})

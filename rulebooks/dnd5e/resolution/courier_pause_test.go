@@ -15,6 +15,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -311,6 +312,27 @@ func (s *CourierPauseTestSuite) TestATurnCostThatCannotBePaidAsksNobody() {
 	out, _, err := s.roll(10, &sequenceRoller{singles: []int{13}}, status.Data{ID: "ready"})
 	s.Require().NoError(err)
 	s.Nil(out.Posed, "out of a turn the hero has no reaction to spend, so nobody is asked")
+}
+
+// TestATurnedHolderIsNotAskedToShield: a Shield-shaped offer (a reaction
+// spent when its holder is attacked; the Shield spell itself is not
+// castable as a reaction at this pin) is asked of a hero with a reaction
+// left, and not asked once she holds turned, which takes reacting away.
+// Catches: a reaction offer priced only off the sheet's slot.
+func (s *CourierPauseTestSuite) TestATurnedHolderIsNotAskedToShield() {
+	s.courier.game = s.courier.gameOf(pauseSite(`,
+  "shield": {"again": "replace", "effects": [
+    {"on": ["rolled"], "do": [{"kind": "offer", "to": "holder", "for": "shield", "label": "Shield", "says": "Use Shield?", "costs": {"turn": {"reaction": 1}}}]}]}`))
+	run := func(held ...status.Data) *Output {
+		hero := s.courier.member(heroID, held...)
+		hero.Character.ActionEconomy = &character.ActionEconomyData{TurnNumber: 1, ReactionsRemaining: 1}
+		out, err := s.courier.resolveWith(&pendingProbe{roller: heroID, against: 15}, &sequenceRoller{singles: []int{13}}, hero)
+		s.Require().NoError(err)
+		return out
+	}
+	shield := status.Data{ID: "shield"}
+	s.NotNil(run(shield).Posed, "with a reaction left she is asked")
+	s.Nil(run(shield, turnedBy(allyID)).Posed, "turned, she is not")
 }
 
 // chooserProbe is the pending probe with a chooser set on its courier.

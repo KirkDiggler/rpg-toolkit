@@ -82,6 +82,7 @@ func (s *ObeyTestSuite) TestAWalkingWordDescribesTheWalkAndWalksNobody() {
 	}{
 		{wordApproach, combatActions.MoveToward, "a toward move of their own turn's movement"},
 		{wordFlee, combatActions.MoveAway, "an away move of their own turn's movement"},
+		{wordTurned, combatActions.MoveAway, "an away move of their own turn's movement"},
 	} {
 		s.Run(tc.word, func() {
 			fixtures := s.fixtures()

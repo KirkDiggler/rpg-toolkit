@@ -625,7 +625,11 @@ func payForMove(
 			if combat.IsDown(target) {
 				return stayed()
 			}
-			if !target.CanReact() {
+			left, err := reactionLeft(cast, targetID, target)
+			if err != nil {
+				return nil, err
+			}
+			if !left {
 				asked := directive
 				return unpaid(ImposedEffect{
 					Kind:        ImposedMove,

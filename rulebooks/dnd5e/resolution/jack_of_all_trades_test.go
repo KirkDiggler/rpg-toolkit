@@ -109,11 +109,15 @@ func (s *CheckCourierTestSuite) TestJackOfAllTradesJoinsAnUntrainedCheckByName()
 // sheet shows for a skill ([character.Character.SkillChecks]) is the
 // number the check door adds to the die, untrained and trained, and the
 // sheet names Jack where the roll does. Catches: the roll asking Check
-// with a proficient fact the sheet does not (trained read as untrained or
+// with a proficient fact the sheet does not (trained or expert read as untrained, or
 // the reverse), which shows one number and rolls another.
 func (s *CheckCourierTestSuite) TestTheSheetAndTheRollAgreeOnJack() {
 	bard := bardOf(s.h.member(heroID), skills.Perception)
-	for _, skill := range []skills.Skill{skills.Athletics, skills.Perception, skills.Stealth} {
+	// Persuasion expert (a level-3 bard's Expertise, rpg-toolkit#3297): an
+	// expert check carries her proficiency bonus twice and no Jack, on the
+	// sheet and on the roll (#3307 review m1).
+	bard.Character.Skills[skills.Persuasion] = shared.Expert
+	for _, skill := range []skills.Skill{skills.Athletics, skills.Perception, skills.Stealth, skills.Persuasion} {
 		s.Run(string(skill), func() {
 			row := s.sheetRow(bard, skill)
 			out, err := MakeCheck(s.h.ctx, &CheckInput{
@@ -130,6 +134,9 @@ func (s *CheckCourierTestSuite) TestTheSheetAndTheRollAgreeOnJack() {
 				}
 			}
 			s.Equal(sheetJack, jackModifiers(out.Calculation), "the sheet names what the roll names")
+			if skill == skills.Perception || skill == skills.Persuasion {
+				s.Empty(jackModifiers(out.Calculation), "trained or expert: no Jack")
+			}
 		})
 	}
 }
