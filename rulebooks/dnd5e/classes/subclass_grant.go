@@ -33,7 +33,8 @@ import (
 // came from Flurry of Blows (rpg-project#2056); and the Assassin's row at
 // rogue level 3: Bonus Proficiencies as the disguise kit and the poisoner's
 // kit, which Advance applies, and Assassinate, a mark until its tools exist
-// (rpg-project#2065).
+// (rpg-project#2065); and the College of Lore's row at bard 3, Bonus
+// Proficiencies and Cutting Words, both marks (rpg-project#1949).
 func GetSubclassGrants(sub Subclass) []Grant {
 	switch sub {
 	case Champion:
@@ -97,6 +98,12 @@ func GetSubclassGrants(sub Subclass) []Grant {
 			ToolProficiencies: []proficiencies.Tool{proficiencies.ToolDisguiseKit, proficiencies.ToolPoisoner},
 			Statuses:          []StatusRef{{ID: refs.Statuses.Assassinate().ID}},
 		}}
+	case Lore:
+		// The College of Lore at bard 3: Bonus Proficiencies and Cutting
+		// Words, marks that say they do not play yet (rpg-project#1949).
+		return []Grant{{Level: 3, Statuses: []StatusRef{
+			{ID: refs.Statuses.LoreBonusProficiencies().ID}, {ID: refs.Statuses.CuttingWords().ID},
+		}}}
 	default:
 		return nil
 	}

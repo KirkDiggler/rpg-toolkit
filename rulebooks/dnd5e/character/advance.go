@@ -482,6 +482,9 @@ func (c *Character) checkLevelChoices(input *AdvanceInput, classLevel int) error
 	if err := c.checkNothingAlreadyProficient(input.Choices, input.ClassID, classLevel); err != nil {
 		return err
 	}
+	if err := c.checkExpertiseHeld(input.Choices, input.ClassID, classLevel); err != nil {
+		return err
+	}
 	c.offerProficiencies(required)
 	result := choices.NewValidator().Validate(required, choices.SubmissionsFrom(input.Choices))
 	if !result.Valid && len(result.Errors) > 0 {
@@ -1028,11 +1031,12 @@ func refuseAlreadyKnown(characterID string, held, chosen []*core.Ref, role strin
 // checkRequirementsApplicable refuses a level whose question advancement could
 // take an answer to and then do nothing with.
 //
-// This wave applies spells, cantrips, a fighting style and a subclass (the
-// requirement offers only subclasses that play, [choices.SubclassPlays]).
-// Every other kind is refused —
-// expertise, skills — until a level that asks for it arrives with the compiler that
-// applies it (R4.4c). It is the shape [checkGrantsApplicable] already has
+// This wave applies spells, cantrips, a fighting style, a subclass (the
+// requirement offers only subclasses that play, [choices.SubclassPlays]),
+// skills, tools and languages, and expertise (the bard's at 3, by the rule
+// creation applies, [expertOnto]). Every other kind is refused — a skill at
+// a rank, equipment — until a level that asks for it arrives with the
+// compiler that applies it (R4.4c). It is the shape [checkGrantsApplicable] already has
 // for the other half of a level, and for the same reason: failing closed and
 // loudly beats a sheet that is quietly missing half a level.
 func checkRequirementsApplicable(
@@ -1042,8 +1046,6 @@ func checkRequirementsApplicable(
 	switch {
 	case len(required.AdditionalSkills) > 0:
 		asks = "skills at a rank"
-	case required.Expertise != nil:
-		asks = "expertise"
 	case len(required.Equipment) > 0:
 		asks = "equipment"
 	default:

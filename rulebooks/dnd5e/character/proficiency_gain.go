@@ -29,6 +29,8 @@ type proficiencyGain struct {
 	tools     []proficiencies.Tool
 	skills    []skills.Skill
 	languages []languages.Language
+	// expertise is each skill an answer raises to expert ([expertOnto]).
+	expertise []skills.Skill
 }
 
 // gainOf is what grants give outright and what recorded chose, each kind in
@@ -51,6 +53,8 @@ func gainOf(grants []classes.Grant, recorded []choices.ChoiceData) proficiencyGa
 			g.tools = append(g.tools, choice.ToolSelection...)
 		case shared.ChoiceLanguages:
 			g.languages = append(g.languages, choice.LanguageSelection...)
+		case shared.ChoiceExpertise:
+			g.expertise = append(g.expertise, choice.ExpertiseSelection...)
 		}
 	}
 	return g
@@ -86,7 +90,47 @@ func (g proficiencyGain) onto(held sheetProficiencies) sheetProficiencies {
 			out.skills[skill] = shared.Proficient
 		}
 	}
+	expertOnto(out.skills, g.expertise)
 	return out
+}
+
+// expertOnto raises each of expertise that held already has to expert, in
+// place: the one rule creation's compiled skills and a level's both apply.
+// A skill held does not have is left out; it is refused before this
+// ([validateExpertiseSelections], [Character.checkExpertiseHeld]).
+func expertOnto(held map[skills.Skill]shared.ProficiencyLevel, expertise []skills.Skill) {
+	for _, skill := range expertise {
+		if _, had := held[skill]; had {
+			held[skill] = shared.Expert
+		}
+	}
+}
+
+// checkExpertiseHeld refuses a level whose expertise names a skill the
+// sheet is not proficient in, one it is already expert in, or one skill
+// twice, in a player's words; nothing is changed (rpg-project#1949).
+func (c *Character) checkExpertiseHeld(recorded []choices.ChoiceData, classID classes.Class, classLevel int) error {
+	refuse := func(words string) error {
+		return rpgerr.NewfWithOpts(rpgerr.CodeInvalidArgument, []rpgerr.Option{
+			rpgerr.WithMeta("character_id", c.id),
+			rpgerr.WithMeta("class", string(classID)),
+			rpgerr.WithMeta("class_level", classLevel),
+		}, "%s level %d: %s", classID, classLevel, words)
+	}
+	seen := map[skills.Skill]bool{}
+	for _, skill := range gainOf(nil, recorded).expertise {
+		rank, held := c.skills[skill]
+		switch {
+		case !held:
+			return refuse(choices.ExpertiseNotProficient(skill))
+		case rank == shared.Expert:
+			return refuse(skills.Display(skill) + " is already an expertise; choose another")
+		case seen[skill]:
+			return refuse(skills.Display(skill) + " is chosen for expertise twice; choose another")
+		}
+		seen[skill] = true
+	}
+	return nil
 }
 
 // addOnce is held followed by each of added it does not already hold, as a

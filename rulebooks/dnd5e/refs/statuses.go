@@ -36,6 +36,10 @@ var (
 	statusOpenHandTechnique                = statusRef("open_hand_technique")
 	statusAssassinate                      = statusRef("assassinate")
 	statusWarPriest                        = statusRef("war_priest")
+	statusJackOfAllTrades                  = statusRef("jack_of_all_trades")
+	statusSongOfRest                       = statusRef("song_of_rest")
+	statusLoreBonusProficiencies           = statusRef("lore_bonus_proficiencies")
+	statusCuttingWords                     = statusRef("cutting_words")
 	statusDiscipleOfLife                   = statusRef("disciple_of_life")
 	statusDragonAncestor                   = statusRef("dragon_ancestor")
 	statusSneakAttack                      = statusRef("sneak_attack")
@@ -124,6 +128,24 @@ func (n statusesNS) Assassinate() *core.Ref { return statusAssassinate }
 // WarPriest is the ref of the war_priest status: the War Domain cleric's
 // War Priest, at cleric 1.
 func (n statusesNS) WarPriest() *core.Ref { return statusWarPriest }
+
+// JackOfAllTrades is the ref of the jack_of_all_trades status: the bard's
+// level 2 Jack of All Trades, a mark until a check reads it.
+func (n statusesNS) JackOfAllTrades() *core.Ref { return statusJackOfAllTrades }
+
+// SongOfRest is the ref of the song_of_rest status: the bard's level 2 Song
+// of Rest, a mark until a short rest spends hit dice.
+func (n statusesNS) SongOfRest() *core.Ref { return statusSongOfRest }
+
+// LoreBonusProficiencies is the ref of the lore_bonus_proficiencies status:
+// the College of Lore's three skills at bard 3, a mark until the question
+// can follow the college chosen at the same level.
+func (n statusesNS) LoreBonusProficiencies() *core.Ref { return statusLoreBonusProficiencies }
+
+// CuttingWords is the ref of the cutting_words status: the College of
+// Lore's Cutting Words at bard 3, a mark until an offer can answer another
+// creature's roll.
+func (n statusesNS) CuttingWords() *core.Ref { return statusCuttingWords }
 
 // DiscipleOfLife is the ref of the disciple_of_life status: the Life Domain
 // cleric's Disciple of Life, at cleric 1.
