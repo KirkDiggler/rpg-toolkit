@@ -276,8 +276,10 @@ that subscribers need to evaluate predicates against (e.g., Shield's
 "would this make me miss?" gate runs against the current reaction
 readiness for the target). A flat topic would lose the chain context.
 
-Shield's predicate subscribes here; future "post-roll" reactions
-(Lucky-style reroll, Cutting Words) would attach to the same seam.
+Shield's predicate subscribes here. Cutting Words does not: it is a held
+status whose offer hears `status.OtherRolled`, the bystander's
+after-the-roll moment, which resolution raises (a Lucky-style reroll would
+hear the same family).
 
 ## Statuses, and the abilities that give them
 

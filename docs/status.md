@@ -226,8 +226,14 @@ subclasses all lack them (druid 2, wizard 2) is taken without one and the
 sheet says the choice is not available yet. Bard 3 asks Expertise (applied
 by the rule creation uses) and offers the College of Lore, which asks its
 Bonus Proficiencies (any three skills, held ones left out) with the pick,
-from the college's own requirement row, and gives Cutting Words as a mark,
-as is bard 2's Song of Rest. A subclass's questions live on its
+from the college's own requirement row, and gives Cutting Words, which
+plays in the rulebook: an offer on another creature's attack roll or
+ability check, seen and pending (`status.OtherRolled`, the bystander's
+after-the-roll moment), whose yes subtracts her Bardic Inspiration die
+from the roller's roll for her reaction and an inspiration use. Resolution
+does not raise that moment yet (its own PR next), so no one is offered it
+in a fight; damage rolls are not yet, and its words say so. Bard 2's Song
+of Rest is a mark. A subclass's questions live on its
 requirement rows, level-tagged, read at creation and at a level-up alike
 (`choices.GetSubclassRequirementsGainedAtLevel`; an offered subclass's
 questions are `SubclassRequirement.Asks`), and its granted spells on its
