@@ -758,6 +758,26 @@ func (s *LandSuite) TestAStepOfAStatusNoPlayerIsToldOfIsToldNowhere() {
 		"the told status alone is shown; neither quiet one is named")
 }
 
+// TestACheckStepOfAStatusNoPlayerIsToldOfIsToldNowhere is the check path's
+// half of the test above: a check's refusals (resolution.CheckOutput.Refused)
+// are held on the verb's scope and told at its commit
+// ([writeScope.tellHeldTakes]), asking the verb's world game, so a world
+// status declared told never is named nowhere there either. Mutant: the
+// held refusals told with the rulebook's game alone.
+func (s *LandSuite) TestACheckStepOfAStatusNoPlayerIsToldOfIsToldNowhere() {
+	watched := json.RawMessage(`{"name":"Watched","told":"never","maintenance":[{"ends_on":"rest"}],"again":"refused"}`)
+	s.mgr.worldStatuses = fixedWorldStatuses{"sess": {"watched": watched}}
+	s.scope.forgetGame()
+	s.scope.heldRefused = []resolution.RefusedStep{
+		{Holder: "fighter", Status: "watched", Name: "Watched", Step: "offers", Why: "Depends on whether the one rolling is within 60 feet of you"},
+		{Holder: "fighter", Status: "frenzied", Name: "Frenzied", Step: "offers", Why: "Depends on whether the one rolling is within 60 feet of you"},
+	}
+	s.Require().NoError(s.scope.tellHeldTakes())
+	s.Equal([]string{"Frenzied offers: Depends on whether the one rolling is within 60 feet of you"}, s.shownTo("fighter"),
+		"the told status alone is shown; the world's told-never status is not named")
+	s.Empty(s.scope.heldRefused, "told once")
+}
+
 // TestARefusedStepWithNoNameIsRefusedNotShownByItsID: the words a refused
 // step is shown in name the held copy as a player sees it
 // ([resolution.RefusedStep.Name]); a refusal naming nothing is a malformed

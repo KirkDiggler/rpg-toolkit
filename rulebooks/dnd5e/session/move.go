@@ -864,8 +864,11 @@ func (m *Manager) walk(
 		// names no join. Her clock is the answer: a walker who stepped on the
 		// world's clock and stands on a turn's now is in a fight she entered
 		// inside the step (a fight a status given in the step formed reads
-		// the same). The rest of the path is dropped; a walk whose last step
-		// this was still completed.
+		// the same). The rest of the path is dropped by the next step's own
+		// turn guard, above: a joiner is seated after the active slot, so she
+		// is never the active member on the step she joins, and a walker on a
+		// turn that is not hers steps no further. A walk whose last step this
+		// was still completed.
 		if clock.Kind == encounter.ClockWorld {
 			after, afterErr := scope.enc.ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(member)})
 			if afterErr != nil {
@@ -873,9 +876,6 @@ func (m *Manager) walk(
 			}
 			if after.Kind == encounter.ClockTurn {
 				res.joinedCombat = true
-				if i < len(path)-1 {
-					return nil
-				}
 			}
 		}
 

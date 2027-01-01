@@ -142,7 +142,15 @@ type restResult struct {
 // and saved; Rested reports them in that order. A rest's round counts
 // (the song's hour for a hearer who did not rest) are NOT landed: the
 // encounter keys a count's timer with no holder, so two hearers' hours would
-// share one timer (call 23, rpg-project#1949); the rest is recorded once with every rester,
+// share one timer (call 23, rpg-project#1949). THE COST OF WAITING: a hearer
+// who did not rest keeps rest_song with no hour, and it PAYS at that
+// hearer's next short rest, alone, with no bard in it (the die sourced to
+// the bard). Landed today, the one surviving timer is whoever is last in the
+// netted list (a neutral guard in earshot, in one run), so every player
+// hearer loses theirs. Once every holder has its own timer, nothing else is
+// to build: the hour is armed at the world's 0 for 600 rounds and this
+// rest's own record moves the clock to 600, so every unrested hearer's song
+// lapses inside the record step. The rest is recorded once with every rester,
 // which jumps the clock; the sight areas a broken concentration leaves
 // standing are closed after the record, so the story tells the rest before
 // the area ends; one commit; one report.

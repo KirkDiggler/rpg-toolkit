@@ -161,6 +161,30 @@ func TestTheSongIsToldToThePartyAndNeverNamesACreatureThatHeardIt(t *testing.T) 
 	require.False(t, holdsStatus(chars.byID["alice"].Statuses, "rest_song"), "alice's song paid and ended")
 	require.False(t, holdsStatus(chars.byID["bob"].Statuses, "rest_song"), "bob's own song paid and ended")
 	// FOUND, NOT RULED (call 23): the rest's counts are not landed, so the
-	// songs of hearers who did not rest have no hour.
+	// songs of hearers who did not rest have no hour. THE CONSEQUENCE: carol's
+	// song PAYS at her next short rest, alone, with no bard resting (a probe:
+	// one hit die, 18 regained, the calculation naming rest_song, Song of
+	// Rest, source bob). Once each holder has its own timer, the song lapses
+	// inside this rest's record step (armed at 0 for 600 rounds; the record
+	// moves the clock to 600), with nothing else to build.
 	require.True(t, holdsStatus(chars.byID["carol"].Statuses, "rest_song"), "as built: carol keeps the song, no hour running")
+}
+
+// TestARestResolvesTheGiversFirstAndTheRestInTheOrderAsked: bob's song is
+// given as his rest passes, so his rest is resolved first; carol and alice,
+// who give nothing, keep the order they were asked in, not their ids'.
+// Rested reports the order resolved. Mutants: non-givers sorted by id;
+// non-givers reversed.
+func TestARestResolvesTheGiversFirstAndTheRestInTheOrderAsked(t *testing.T) {
+	mgr, _, _, _ := songHall(t)
+	out, err := mgr.Rest(context.Background(), &session.RestInput{
+		Session: "sess", Kind: session.RestShort,
+		Resters: []session.Rester{{Member: "carol"}, {Member: "alice", HitDice: 1}, {Member: "bob"}},
+	})
+	require.NoError(t, err)
+	order := make([]string, 0, len(out.Rested))
+	for _, r := range out.Rested {
+		order = append(order, r.Member)
+	}
+	require.Equal(t, []string{"bob", "carol", "alice"}, order)
 }
