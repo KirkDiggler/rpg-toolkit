@@ -45,8 +45,9 @@ func (c *Character) CheckImposed(check checks.Check) []dnd5eEvents.RollSource {
 
 // SkillCheck is one skill as the sheet shows it: the modifier a check in
 // it adds, the character's training in it, what her held statuses add to
-// it, each by name ([Character.CheckBonuses]), and what the character's own
-// gear imposes on it ([Character.CheckImposed]), shown beside the modifier.
+// it, each by name ([Character.CheckBonuses]), what of theirs only the roll
+// can say, named, and what the character's own gear imposes on it
+// ([Character.CheckImposed]), shown beside the modifier.
 type SkillCheck struct {
 	Skill skills.Skill
 	// Modifier is the whole number a check in the skill adds: the ability
@@ -57,6 +58,11 @@ type SkillCheck struct {
 	// the status and its title ("Jack of All Trades", +1), in the order
 	// held; already in Modifier.
 	Bonuses []status.Sourced
+	// Left is what her held statuses do to a check in the skill that only
+	// the roll can say, named and not in Modifier ([status.CheckRead].Left):
+	// a penalty when she is seen, a die. Empty, Modifier is exactly what
+	// the roll adds before its modes and offers.
+	Left    []status.LeftToRoll
 	Imposed []dnd5eEvents.RollSource
 }
 
@@ -67,45 +73,48 @@ type SkillCheck struct {
 //
 // A held status's flat bonus on a check is shown here, by name, from the
 // same question the roll asks ([Character.CheckBonuses], [status.Check]):
-// Jack of All Trades on every skill she is not proficient in. What is read
-// only at the roll is what needs the roll: an offer on the d20 seen
-// (Guidance, Bardic Inspiration) and a mode (exhaustion's disadvantage,
-// rage's advantage on Strength).
+// Jack of All Trades on every skill she is not proficient in. What of a
+// status's only the roll can say is named on the row (Left). What is read
+// only at the roll and not named is an offer on the d20 seen (Guidance,
+// Bardic Inspiration) and a mode (exhaustion's disadvantage, rage's
+// advantage on Strength).
 //
 // Errors: the held statuses cannot be read ([Character.CheckBonuses]).
 func (c *Character) SkillChecks() ([]SkillCheck, error) {
 	all := skills.List()
 	out := make([]SkillCheck, 0, len(all))
 	for _, skill := range all {
-		bonuses, err := c.skillBonuses(skill)
+		read, err := c.skillBonuses(skill)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, SkillCheck{
 			Skill:       skill,
-			Modifier:    c.GetSkillModifier(skill) + sumSourced(bonuses),
+			Modifier:    c.GetSkillModifier(skill) + sumSourced(read.Bonuses),
 			Proficiency: c.SkillProficiency(skill),
-			Bonuses:     bonuses,
+			Bonuses:     read.Bonuses,
+			Left:        read.Left,
 			Imposed:     c.CheckImposed(checks.Check{Ability: skills.Ability(skill), Skill: skill}),
 		})
 	}
 	return out, nil
 }
 
-// CheckBonuses is what the character's held statuses add to an ability
+// CheckBonuses is what the character's held statuses do to an ability
 // check with ability, made with or without her proficiency bonus: each
-// status's flat bonus, by title, in the order held. It asks the held
-// statuses the question the roll asks them ([status.CheckFacts],
-// [status.Check]), over the game the host gave the sheet or the rulebook's,
-// so what the sheet shows is what the roll adds, from the one effect.
+// status's flat bonus, by title, in the order held, and, named, what only
+// the roll can say ([status.CheckRead]). It asks the held statuses the
+// question the roll asks them ([status.CheckFacts], [status.Check]), over
+// the game the host gave the sheet or the rulebook's, so what the sheet
+// shows is what the roll adds, from the one effect.
 //
-// A held status whose bonus only the roll can say (one gated on a fact the
-// sheet is not asked, or a die) is no sheet bonus and is left out by
-// itself; the others still show ([status.Game.ReadCheck]).
+// What only the roll can say (an effect gated on a fact the sheet is not
+// asked, a die) is not counted and is named, by itself; the others still
+// show ([status.Game.ReadCheck]).
 //
 // Errors: the held statuses cannot be read (one the reading game does not
 // have, [status.ErrNotInGame]; a step reading a number the sheet lacks).
-func (c *Character) CheckBonuses(ability abilities.Ability, proficient bool) ([]status.Sourced, error) {
+func (c *Character) CheckBonuses(ability abilities.Ability, proficient bool) (status.CheckRead, error) {
 	facts := status.CheckFacts(status.Ability(ability), proficient)
 	if c.statusGame == nil {
 		return status.RulebookCheck(c.statuses, c.Numbers(), facts)
@@ -116,7 +125,7 @@ func (c *Character) CheckBonuses(ability abilities.Ability, proficient bool) ([]
 // skillBonuses is [Character.CheckBonuses] for a check in skill: its
 // ability, and whether her training in it adds her proficiency bonus
 // (proficient or expert).
-func (c *Character) skillBonuses(skill skills.Skill) ([]status.Sourced, error) {
+func (c *Character) skillBonuses(skill skills.Skill) (status.CheckRead, error) {
 	return c.CheckBonuses(skills.Ability(skill), c.SkillProficiency(skill) != shared.NotProficient)
 }
 

@@ -540,16 +540,37 @@ func (m *Monster) GetSkillModifier(skill skills.Skill) int {
 	return m.GetAbilityModifier(skills.Ability(skill)) + m.proficiencies[string(skill)]
 }
 
-// PassivePerception returns the monster's passive Perception score from its
-// stored Senses, or zero when the monster cannot notice or its held statuses
-// cannot be read. Implements combat.Combatant.
+// ReadPassivePerception is the monster's passive Perception score from its
+// stored Senses, or zero when a held status takes noticing away.
+//
+// Errors: its held statuses cannot be read (one the reading game does not
+// have, [status.ErrNotInGame]). A caller that uses the score as a number to
+// beat refuses in words on it: a zero would let every Stealth beat it.
+//
 // A host that reads the creature's statuses asks [status.SheetRead.PassivePerception]
 // with this number: a status that takes noticing away is read there.
+func (m *Monster) ReadPassivePerception() (int, error) {
+	cannot, err := m.CannotNotice()
+	if err != nil {
+		return 0, err
+	}
+	if cannot.CannotNotice {
+		return 0, nil
+	}
+	return m.senses.PassivePerception, nil
+}
+
+// PassivePerception is [Monster.ReadPassivePerception] without its error,
+// as [combat.Combatant] asks it: zero when its held statuses cannot be
+// read, a silent blindness to a caller that uses it as the number to beat.
+// It stays only while the interface needs it: every caller moves to
+// ReadPassivePerception and refuses in words, and then it goes.
 func (m *Monster) PassivePerception() int {
-	if !m.canNotice() {
+	passive, err := m.ReadPassivePerception()
+	if err != nil {
 		return 0
 	}
-	return m.senses.PassivePerception
+	return passive
 }
 
 // TakeDamage reduces HP (returns actual damage taken)
