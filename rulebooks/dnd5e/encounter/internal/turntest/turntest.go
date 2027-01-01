@@ -44,6 +44,8 @@ type Host struct {
 
 	// failDash, when set, is what every Dash answers with.
 	FailDash error
+	// FailDodge, when set, is what every Dodge answers with.
+	FailDodge error
 
 	// FreeActivations, when set, is a host that does not charge an ability: it
 	// is told and never spent, so the ability stays payable for ever. For the
@@ -60,6 +62,7 @@ type Host struct {
 	// What it was asked, in order.
 	Strikes     []encounter.MemberID
 	Dashes      []encounter.MemberID
+	Dodges      []encounter.MemberID
 	Disengages  []encounter.MemberID
 	Activations []Activation
 	Announced   []encounter.Boundary
@@ -222,6 +225,17 @@ func (h *Host) Dash(_ context.Context, _ *encounter.Encounter, member encounter.
 	return nil
 }
 
+// Dodge is the host's [encounter.Dodger]: a Dodge spends an action.
+func (h *Host) Dodge(_ context.Context, _ *encounter.Encounter, member encounter.MemberID) error {
+	h.Dodges = append(h.Dodges, member)
+	if h.FailDodge != nil {
+		return h.FailDodge
+	}
+	h.spendAction(member)
+
+	return nil
+}
+
 // Activate is the host's [encounter.Activator]: the ability costs a bonus
 // action and a use, and one activation is told, as a rules host tells one. The
 // smallest input RecordActivation accepts is an actor and an ability's ref and
@@ -269,7 +283,7 @@ func (h *Host) Announce(ctx context.Context, enc *encounter.Encounter, crossed [
 // Actors is the host wired as every actor it can be. Disengager is the host
 // only when asked for, because a scene with none must not be asked.
 func (h *Host) Actors(mover encounter.Mover, withDisengage bool) encounter.Actors {
-	a := encounter.Actors{Striker: h, Mover: mover, Announcer: h, Dasher: h}
+	a := encounter.Actors{Striker: h, Mover: mover, Announcer: h, Dasher: h, Dodger: h}
 	if withDisengage {
 		a.Disengager = h
 	}

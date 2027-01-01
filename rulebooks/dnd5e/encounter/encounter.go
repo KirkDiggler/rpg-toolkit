@@ -397,6 +397,10 @@ type Encounter struct {
 	// refuses the run, told; see [Dasher].
 	dasher Dasher
 
+	// dodger has a cornered walker's sheet take the Dodge on a turn.
+	// OPTIONAL — nil refuses the Dodge, told; see [Dodger].
+	dodger Dodger
+
 	// activator has a member use a named ability on its turn. OPTIONAL — nil
 	// makes every ability unpayable in a view and refuses an Activate intent,
 	// told; see [Activator].
@@ -1152,6 +1156,7 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 		striker:             in.Striker,
 		disengager:          in.Disengager,
 		dasher:              in.Dasher,
+		dodger:              in.Dodger,
 		activator:           in.Activator,
 		mover:               in.Mover,
 		announcer:           in.Announcer,

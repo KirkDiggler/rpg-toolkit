@@ -76,6 +76,7 @@ func (e *Encounter) Rebind(in *RebindInput) error {
 	e.striker = in.Striker
 	e.disengager = in.Disengager
 	e.dasher = in.Dasher
+	e.dodger = in.Dodger
 	e.activator = in.Activator
 	e.mover = in.Mover
 	e.announcer = in.Announcer

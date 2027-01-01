@@ -1393,6 +1393,9 @@ func (e *Encounter) executeTurnIntent(
 		if it.Kind.Displaced() || !it.Kind.known() {
 			return false, nil, fmt.Errorf("routed %q: kind %q: %w", activeID, it.Kind, ErrBadMoveKind)
 		}
+		if !it.Cornered.known() {
+			return false, nil, fmt.Errorf("routed %q: cornered %q: %w", activeID, it.Cornered, ErrBadCornered)
+		}
 
 		// AN ANCHOR NOBODY IS STANDING ON, on the other hand, IS a decision:
 		// a driver naming a member who has left the map or was never on it
@@ -1412,12 +1415,15 @@ func (e *Encounter) executeTurnIntent(
 			return e.stayHeld(activeID, it.Cause, view.CannotMove)
 		}
 
-		// The Move arm's rule: a run is charged before it is routed, so the
-		// route is asked for the movement the run added.
+		// A RUN IS ROUTED BEFORE IT IS CHARGED (rpg-project#1949, call 21b),
+		// where the Move arm charges first: a Move's path is already known,
+		// and a routed walk's is not. The route is asked for the movement the
+		// run WOULD add, and the run is charged below only when that route
+		// has a step, so a cornered runner never pays for a run it cannot use
+		// and still has the action its cornered answer may spend.
+		reach := budget.MovementFeet
 		if it.Dash {
-			if refused, rerr := e.refuseUnpaidDash(activeID, budget, view.SpeedFeet, coords.Clock); refused || rerr != nil {
-				return refused, nil, rerr
-			}
+			reach += view.SpeedFeet
 		}
 
 		// THE BUDGET IS THE TURN'S OWN, converted once here. This is what
@@ -1433,7 +1439,7 @@ func (e *Encounter) executeTurnIntent(
 		// `toward: { at: [3, 4] }` as "near the front room". So an authored
 		// cell routes by the exact-cell search a monster's own path already
 		// uses, and only a member anchor goes through the policy.
-		route, rerr := e.routedRoute(activeID, it, anchorCell, CellsFromFeet(budget.MovementFeet))
+		route, rerr := e.routedRoute(activeID, it, anchorCell, CellsFromFeet(reach))
 		if rerr != nil {
 			return false, nil, fmt.Errorf("routed %q: %w", activeID, rerr)
 		}
@@ -1451,7 +1457,17 @@ func (e *Encounter) executeTurnIntent(
 		at := uint64(e.clock.ToData().HighWater)
 
 		if len(route.Path) == 0 {
-			if berr := e.appendStayedBeat(activeID, it.Cause, route.StoppedBy, at); berr != nil {
+			// WHY IT IS STILL decides what it does: a walker that has
+			// arrived or cannot move stands, and only a CORNERED one gives
+			// the compulsion's answer ([CorneredAnswer]).
+			why, cornered := e.whyStill(activeID, it, anchorCell, CellsFromFeet(reach), route.StoppedBy)
+			var berr error
+			if cornered {
+				berr = e.answerCornered(activeID, it, why, coords.Clock, at)
+			} else {
+				berr = e.appendStayedBeat(activeID, it.Cause, why, at)
+			}
+			if berr != nil {
 				return false, nil, berr
 			}
 			// A SEARCH WITH NOWHERE LEFT TO GO IS OVER (memory.go, R5): it
@@ -1463,6 +1479,14 @@ func (e *Encounter) executeTurnIntent(
 			}
 
 			return true, nil, nil
+		}
+
+		// Somewhere to go: the run is charged now, as the Move arm charges
+		// it, and adds the speed the route was already asked for.
+		if it.Dash {
+			if refused, rerr := e.refuseUnpaidDash(activeID, budget, view.SpeedFeet, coords.Clock); refused || rerr != nil {
+				return refused, nil, rerr
+			}
 		}
 
 		// The Move arm's rule, for the Move arm's reason: a nimble creature
@@ -1640,6 +1664,89 @@ func (e *Encounter) refuseUnpaidDash(
 	budget.MovementFeet += speedFeet
 
 	return false, nil
+}
+
+// stillArrived and stillNoMovement are the sentences a [Routed] walker with an
+// empty route stands with when it is NOT cornered ([Encounter.whyStill]).
+const (
+	stillArrived    = "already where it was sent"
+	stillNoMovement = "cannot move: it has no movement this turn"
+)
+
+// whyStill is why a [Routed] walker's route has no step, and whether that is
+// being CORNERED ([CorneredAnswer]). Three reasons, in this order:
+//
+//   - ARRIVED: sent toward its anchor and already within one cell of it (or
+//     on the authored cell it was sent to). It has obeyed; it stands.
+//   - CANNOT MOVE: the walk could reach no cell at all (a speed of nothing
+//     this turn: grappled, restrained). It stands. A creature HELD by its
+//     sheet ([SheetFacts.CannotMove]) never routes: it stays held first.
+//   - CORNERED: anything else, which is the route's own sentence (nowhere
+//     farther, nowhere nearer). The compulsion's answer applies.
+//
+// No reason is an empty sentence: the two routes that return empty without
+// one ([cellQuery.routeToward] beside its anchor, and a budget of nothing)
+// are the first two reasons, and every other empty route names why.
+func (e *Encounter) whyStill(
+	member MemberID, it Routed, anchor spatial.Position, reachCells int, stoppedBy string,
+) (string, bool) {
+	if it.Policy == MoveToward {
+		if from, placed := e.canvas.GetEntityPosition(string(member)); placed && e.Distance(from, anchor) <= 1 {
+			return stillArrived, false
+		}
+	}
+	if reachCells <= 0 {
+		return stillNoMovement, false
+	}
+	return stoppedBy, true
+}
+
+// dodgeUnpayable is the sentence a cornered Dodge on a turn is refused with
+// when no host is wired to pay for it ([Actors.Dodger] is nil).
+const dodgeUnpayable = "nobody can be paid for its dodge"
+
+// answerCornered carries out a cornered [Routed] walker's answer
+// ([Routed.Cornered]) and tells it: one stayed beat naming the walk's cause
+// and stoppedBy, the route's own sentence for why there was nowhere to go.
+//
+//   - The zero value and [CorneredStand] stand: the beat as it always was.
+//   - [CorneredDodge] on the world clock stands: there is no action to pay
+//     with and no swing to dodge, and a swing would have formed a fight.
+//   - [CorneredDodge] on a turn is ASK, THEN SPEND, THEN TELL, as a run is
+//     ([Encounter.refuseUnpaidDash]). With no action left ([dashSpent]) or
+//     no [Dodger] wired ([dodgeUnpayable]) it is refused in words — the beat
+//     says "<stoppedBy>: it cannot dodge: <why>" — and the walker stands.
+//     Otherwise the Dodger is asked, its sheet pays the action and holds the
+//     dodging status, and the beat carries `"dodged": true`. A Dodger that
+//     fails aborts the verb with nothing told.
+func (e *Encounter) answerCornered(
+	member MemberID, it Routed, stoppedBy string, kind ClockKind, at uint64,
+) error {
+	if it.Cornered != CorneredDodge || kind == ClockWorld {
+		return e.appendStayedBeat(member, it.Cause, stoppedBy, at)
+	}
+
+	sheet, err := e.sheetOf(member)
+	if err != nil {
+		return fmt.Errorf("dodge %q: %w", member, err)
+	}
+	why := ""
+	if actions, _ := turnNumbers(sheet, kind); actions <= 0 {
+		why = dashSpent
+	} else if e.dodger == nil {
+		why = dodgeUnpayable
+	}
+	if why != "" {
+		return e.appendStayedBeat(member, it.Cause, stoppedBy+": it cannot dodge: "+why, at)
+	}
+
+	// context.Background() for the Striker call's reason: no verb on this
+	// composition takes a caller context today.
+	if derr := e.dodger.Dodge(context.Background(), e, member); derr != nil {
+		return fmt.Errorf("dodge %q: %w", member, derr)
+	}
+
+	return e.appendStayed(member, it.Cause, stoppedBy, true, at)
 }
 
 // meleeReachCells is the v1 reading of "a hostile's melee reach" for the
@@ -2071,12 +2178,23 @@ func (e *Encounter) routedAnchor(it Routed) (spatial.Position, bool) {
 // refused attack it is [attackRefusal]'s reason, and for a [Pass] that names
 // its cause it is the Pass's own Why.
 func (e *Encounter) appendStayedBeat(member MemberID, cause core.Ref, why string, at uint64) error {
-	payload, err := json.Marshal(map[string]interface{}{
+	return e.appendStayed(member, cause, why, false, at)
+}
+
+// appendStayed is [Encounter.appendStayedBeat] for a walker that may have
+// dodged where it stood ([Encounter.answerCornered]): `"dodged": true` is
+// written only when it did, so every other stayed beat is the bytes it was.
+func (e *Encounter) appendStayed(member MemberID, cause core.Ref, why string, dodged bool, at uint64) error {
+	beat := map[string]interface{}{
 		"beat":   BeatStayed,
 		"member": string(member),
 		"cause":  cause.String(),
 		"why":    why,
-	})
+	}
+	if dodged {
+		beat["dodged"] = true
+	}
+	payload, err := json.Marshal(beat)
 	if err != nil {
 		return fmt.Errorf("stayed beat: %w", err)
 	}
