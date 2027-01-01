@@ -292,7 +292,8 @@ func (s *SongOfRestTestSuite) TestAHearerNotHandedInRefusesUnlessNamed() {
 // Door: ShortRest. A hearer who does not rest now holds the song, and the
 // song's hour is handed to the host on the rest's output: a count of 600
 // rounds under the song's link, begun for the hearer. The bard's own song,
-// paid and ended, begins its count and clears it.
+// begun, paid and ended in her rest, hands out nothing: a begin and a later
+// clear of one count in one rest cancel ([netCounts]).
 func (s *SongOfRestTestSuite) TestAHearerWhoDoesNotRestHasTheSongsHourHandedOut() {
 	heard := &voices{hearers: map[string][]string{singingBardID: {singingBardID, shortResterID}}}
 	sung, err := ShortRest(s.ctx, &ShortRestInput{
@@ -310,10 +311,7 @@ func (s *SongOfRestTestSuite) TestAHearerWhoDoesNotRestHasTheSongsHourHandedOut(
 			bards = append(bards, c)
 		}
 	}
-	s.Equal([]StatusRoundCountChange{
-		{Member: singingBardID, ApplicationID: "song_of_rest", CountName: "song of rest", Rounds: 600},
-		{Member: singingBardID, ApplicationID: "song_of_rest", CountName: "song of rest", Cleared: true},
-	}, bards, "her own song's hour begins, then clears as the song ends")
+	s.Empty(bards, "her own spent song asks the host for no count")
 }
 
 // heldRestSong is a song the bard gave, held under its link.

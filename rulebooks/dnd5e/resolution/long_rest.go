@@ -103,8 +103,9 @@ type LongRestOutput struct {
 	// StatusRoundCountChanges is every round count the rest began, scaled
 	// or cleared, in order, as [Output.StatusRoundCountChanges] (the same
 	// shape): a counted status the rest ends (a song, rested) clears its
-	// count, and one a rest step gives begins its own. Empty when no count
-	// changed.
+	// count, and one a rest step gives begins its own; a count begun and
+	// cleared within the rest is not here at all ([netCounts]). Empty when
+	// no count changed.
 	StatusRoundCountChanges []StatusRoundCountChange
 }
 
@@ -224,7 +225,7 @@ func longRestOn(
 		Refused:             cast.courier.refusedSteps(),
 
 		Given:                   cast.courier.untoldGivings(),
-		StatusRoundCountChanges: slices.Clone(cast.counts),
+		StatusRoundCountChanges: netCounts(cast.counts),
 	}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {

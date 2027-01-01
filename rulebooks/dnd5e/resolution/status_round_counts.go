@@ -179,3 +179,49 @@ func countNames(st status.Status) []string {
 	}
 	return names
 }
+
+// countKey is what names one count to the host: its member, its giving and
+// its name.
+type countKey struct{ member, application, name string }
+
+// netCounts is changes as one call hands them to the host, in order, with
+// every count begun and cleared within it taken out: a beginning and a later
+// clearing of the same {Member, ApplicationID, CountName} cancel, and so does
+// every scaling of that count between them. A status given and ended in one
+// call (a bard's own song, paid and ended in her rest) asks the host for
+// nothing: a host that lands clearings before beginnings would otherwise
+// arm a count whose status is gone, or refuse it. A clearing with no
+// beginning before it in the list stays (a count an earlier call began), a
+// beginning with no later clearing stays, and a beginning after a clearing
+// is a new count and stays. Everything else keeps its order. Nothing left
+// is nil, as an empty list always was.
+func netCounts(changes []StatusRoundCountChange) []StatusRoundCountChange {
+	drop := make([]bool, len(changes))
+	open := map[countKey][]int{} // the open beginning's index, then its scalings'
+	for i, c := range changes {
+		key := countKey{c.Member, c.ApplicationID, c.CountName}
+		switch {
+		case c.Cleared:
+			if run, ok := open[key]; ok {
+				for _, j := range run {
+					drop[j] = true
+				}
+				drop[i] = true
+				delete(open, key)
+			}
+		case c.Rounds > 0:
+			open[key] = []int{i}
+		default:
+			if run, ok := open[key]; ok {
+				open[key] = append(run, i)
+			}
+		}
+	}
+	var out []StatusRoundCountChange
+	for i, c := range changes {
+		if !drop[i] {
+			out = append(out, c)
+		}
+	}
+	return out
+}

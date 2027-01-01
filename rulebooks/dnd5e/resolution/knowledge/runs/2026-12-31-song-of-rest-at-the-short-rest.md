@@ -23,8 +23,20 @@ Story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949)
   - Failing first: `TestAHearerWhoDoesNotRestHasTheSongsHourHandedOut` was red with the field nil.
   - The long rest had the same gap for any count a rest begins or clears. A song still held at a long rest ends, rested, and its clearing is now handed out (`TestALongRestEndsAHeldSongAndClearsItsHour`).
   - Nothing on a rest's bus publishes a count, so the courier's counts are the whole list.
+- **A count begun and cleared within one call is not handed out** (closure review 6581469470, I3). The bard's own song began its hour on Taken, paid, and ended at the finish, so her rest's list said `[begin 600, clear]` for one count. Session's landing applies clears first and then checks each begin against the sheet (land.go:286, :295). She no longer holds the song, so the begin was refused on every bard rest, or armed against a later bard's song held under the same link.
+  - `netCounts` (status_round_counts.go), one helper, is applied where each list is built: `ShortRestOutput`, `LongRestOutput` and `Resolve`'s `Output`. A begin and a later clear of the same {member, application, count} cancel, along with any scaling of that count between them.
+  - What stays: a clear with no begin before it in the list (a count an earlier call began: the ally's clear in her own rest); a begin with no later clear; a begin after a clear (a new count). The order is otherwise kept, and nothing left is nil.
+  - Failing first: `TestAHearerWhoDoesNotRestHasTheSongsHourHandedOut` now expects nothing for the bard. Without the netting it was red with her begin and clear.
+  - `NetCountsTestSuite` pins:
+    - a hearer's begin survives;
+    - a lone clear survives;
+    - begin, clear, begin leaves the last begin;
+    - clear then begin keeps both;
+    - a second clear after a cancelled pair stays;
+    - another member, application or name never cancels.
+  - **Resolve can produce the same pair**: a status given twice in one interaction, the second replacing the first, said `[begin, clear, begin]`. `TestAStatusGivenAndReplacedInOneResolveAsksOneCount` pins it netted to one begin. No existing Resolve test produced such a pair, so the netting changes no other test.
 - **The read a host orders its resters by** (I2): `GivesAtShortRest(ctx, game, record) (bool, error)`. It answers "does a status this sheet holds give, as its short rest passes, to everyone who hears it?". It is the same asking `ShortRest` does before it asks the encounter (`givesToHearers`), put to one sheet alone on its own surface. Nothing is written and no encounter is asked.
-  - Tests: a level-2 bard, yes; a fighter, no; a status that gives to its holder alone, no; a status that cannot answer the rest, `ErrStatusCannotAnswer` in the game's words ("seen is missing"); no record or no game is refused.
+  - Tests: a level-2 bard, yes; a fighter, no; a status that gives to its holder alone, no; a status that cannot answer the rest, `ErrStatusCannotAnswer` in the game's words ("seen is missing"); no record or no game is refused. The read's own nil-game check and its no-courier branch were unreachable: with no game the attach refuses `ErrNoGame`, and with one it always builds the courier. Both are removed. The no-game test still pins the attach's refusal.
   - `TestAPartySortedByTheReadGivesEveryoneTheSong` starts from the party `[fighter, bard]` and stable-sorts the givers first, which puts the bard first. The fighter, rested second, is paid her song.
   - The per-rester entry stays. When a song is later given by an act (a Perform act, where the order is by design), the same read tells the host who gives.
 - **The long rest takes no hearers** (m2). No status gives to hearers at a long rest; Song of Rest sings at a short one. So no encounter is asked, and a step that named hearers would be refused in words rather than given to nobody. This is pinned by `TestALongRestHasNoHearers`.
@@ -38,7 +50,7 @@ Story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949)
 
 ## Evidence
 
-- **Mutants**, each tried and restored, 20 of 20 killed (`-run 'TestSongOfRestSuite|TestShortRestSuite|TestLongRestSuite|TestLongRestOrderSuite'`):
+- **Mutants**, each tried and restored, 27 of 27 killed (`-run 'TestSongOfRestSuite|TestShortRestSuite|TestLongRestSuite|TestLongRestOrderSuite|TestNetCountsSuite'`, and the whole suite for the Resolve netting). The first round listed a "nil game" mutant as killed. Under the whole suite the reviewer's survived, because the attach refuses a nil game anyway. That check is now gone, so the mutant is gone with it. The mutants:
   1. no `short_rest_finished` hearing;
   2. finished heard before recovery;
   3. no parts passed to the rest's hearing;
@@ -55,16 +67,23 @@ Story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949)
   14. the read always "no";
   15. the read swallowing a status that cannot answer;
   16. the read passing a nil record;
-  17. the read passing a nil game;
-  18. any apply counted as a giving to hearers;
-  19. the long rest's counts dropped;
-  20. the long rest heard with hearers.
+  17. any apply counted as a giving to hearers;
+  18. the long rest's counts dropped;
+  19. the long rest heard with hearers;
+  20. a clear never cancelling;
+  21. the cancelling clear kept;
+  22. a cancelled begin left open (a second clear dropped);
+  23. a scaling between them kept;
+  24. the key ignoring the count name;
+  25. the key ignoring the application;
+  26. nothing left as an empty list, not nil;
+  27. Resolve's list not netted.
 - **Gates:** `go test -race ./...` green, golangci-lint 0 issues, and `go fmt` / `go mod tidy` leave the tree clean.
 
 ## What session must do to pass
 
 1. **Rest the givers first.** Before resting, ask `GivesAtShortRest(ctx, game, record)` of each rester and stable-sort the ones it names to the front. Session needs to know no rule and no status id. Then every hearer holds the song before rolling.
-2. **Land the rest's counts before the hour passes.** Arm each `ShortRestOutput.StatusRoundCountChanges` as it arms a Resolve's (begin, scale, clear), and do it BEFORE `RecordRest` jumps the rest's hour, so the hour of a song not spent in this rest runs in it. Do the same for `LongRestOutput.StatusRoundCountChanges`. I did not check the arithmetic of the hour jump against a 600-round count.
+2. **Land each rest's counts, then jump the hour.** For each rester's rest, in the order the rests were taken, land that rest's `StatusRoundCountChanges` once, in list order. Resolution has already netted out every count begun and cleared within the rest, so session's existing Resolve landing takes the list as it stands. After every rest's list is landed, jump the rest's hour once (`RecordRest`). Then hear the lapses the jump sends back, so the hour of a song nobody spent in this rest runs out in it. Land `LongRestOutput.StatusRoundCountChanges` the same way. I did not check the arithmetic of the hour jump against a 600-round count.
 3. **Do not tell the `rest_song` givings of unseen or non-party hearers.** `VoiceHearers` names everyone in earshot, and `out.Given` names each recipient. Telling a giving to, or of, a member the party does not see would tell who was listening. Session tells no rest givings today; keep it that way for these.
 4. **Pass `Voices: scope.enc`** (the run's `*encounter.Encounter`, which answers `VoiceHearers` from encounter v0.350.0) in `restOne`'s `ShortRestInput`. Without it, a level-2 bard's rest is refused in words (`ErrUnknownHearers`); every other rest is unchanged.
 5. Keep passing every sheet of the run as `Others`, and every sheetless member as `NotHandedIn`, as it does today. A hearer in neither refuses the rest, and an ally's song ending needs the bard who gave it handed in.

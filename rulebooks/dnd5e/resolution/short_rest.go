@@ -139,10 +139,12 @@ type ShortRestOutput struct {
 
 	// StatusRoundCountChanges is every round count the rest began, scaled
 	// or cleared, in order, as [Output.StatusRoundCountChanges] (the same
-	// shape): a song given to a hearer begins its hour; a song that paid
-	// and ended clears it. The host arms them BEFORE it passes the rest's
-	// hour, so the hour of a song not spent in this rest runs in it. Empty
-	// when no count changed.
+	// shape): a song given to a hearer begins its hour; a song given
+	// earlier that paid and ended here clears its hour. A count begun and
+	// cleared within this rest (the bard's own song) is not here at all
+	// ([netCounts]). The host lands the list in order, BEFORE it passes
+	// the rest's hour, so the hour of a song not spent in this rest runs
+	// in it. Empty when no count changed.
 	StatusRoundCountChanges []StatusRoundCountChange
 }
 
@@ -315,7 +317,7 @@ func restAnHour(
 		// The courier's counts are all there is: nothing on a rest's bus
 		// publishes a count ([Output.StatusRoundCountChanges] also reads the
 		// bus, for a Resolve's attached sheets).
-		StatusRoundCountChanges: slices.Clone(cast.counts),
+		StatusRoundCountChanges: netCounts(cast.counts),
 	}
 	witness(cast.courier, nil, out)
 	return out, nil
@@ -417,9 +419,6 @@ func GivesAtShortRest(ctx context.Context, game *status.Game, record *character.
 	if record == nil {
 		return false, ErrNilInput
 	}
-	if game == nil {
-		return false, ErrNoGame
-	}
 	surf := newSurface(events.NewEventBus())
 	defer func() {
 		if tearErr := surf.teardown(ctx); tearErr != nil {
@@ -431,10 +430,9 @@ func GivesAtShortRest(ctx context.Context, game *status.Game, record *character.
 		Participants: []Participant{one}, Roller: refusingRoller{}, Game: game,
 	})
 	if err != nil {
+		// No game is refused here ([ErrNoGame]); with one, the attach
+		// always builds the courier asked below.
 		return false, err
-	}
-	if cast.courier == nil {
-		return false, nil
 	}
 	_, gives, err = givesToHearers(cast.courier, one.ID())
 	if err != nil {
