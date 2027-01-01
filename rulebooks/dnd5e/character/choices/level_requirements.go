@@ -146,24 +146,25 @@ func GetClassChoiceIDsGainedAtLevel(classID classes.Class, classLevel int) []Cho
 
 // SubclassPlays reports whether sub plays when its class chooses it, at
 // level (rpg-project#2062): whether the rulebook holds something sub gives
-// then. That is a row at that level ([classes.GetSubclassGrantsGainedAtLevel]),
-// or, for a choice made at creation (level 1), what creation gives it
-// ([GetSubclassModifications]: a cleric domain's spells and bonus picks). A subclass with neither would be recorded and change
-// nothing on the sheet, so it is not offered.
+// then: a grant row at that level ([classes.GetSubclassGrantsGainedAtLevel]:
+// a domain's spells, a status, a proficiency) or a requirement row
+// ([GetSubclassRequirementsGainedAtLevel]: the College of Lore's three
+// skills). A subclass with neither would be recorded and change nothing on
+// the sheet, so it is not offered.
 //
 // It is the one definition the subclass choice is narrowed by, read from
 // the data: a subclass is offered by giving it a row, never by a list.
 // What it reads is the data, not whether what that data names is built: a
 // row giving a mark with no effect (Open Hand Technique) plays, as does a
 // domain whose signature feature says "Not yet implemented."; substance
-// written in code outside the rows and the modifications (Disciple of
+// written in code outside the rows (Disciple of
 // Life) is not seen, and no subclass has only
 // that today.
 func SubclassPlays(sub classes.Subclass, level int) bool {
 	if len(classes.GetSubclassGrantsGainedAtLevel(sub, level)) > 0 {
 		return true
 	}
-	return level == 1 && GetSubclassModifications(sub) != nil
+	return GetSubclassRequirementsGainedAtLevel(sub, level) != nil
 }
 
 // SubclassNotAvailable is the one line a class's subclass choice says when

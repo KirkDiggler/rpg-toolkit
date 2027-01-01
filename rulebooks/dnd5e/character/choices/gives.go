@@ -57,23 +57,19 @@ type Given struct {
 	Plays bool `json:"plays"`
 }
 
-// GivesInput is what [Gives] derives from: the grants a level gives and,
-// for a subclass chosen at creation, its modifications.
+// GivesInput is what [Gives] derives from: the grants a level gives and
+// the questions it adds.
 type GivesInput struct {
 	// Grants are the rows the level gives, in order.
 	Grants []classes.Grant
-	// Modifications are a subclass's creation modifications, or nil: what
-	// they give outright at Level and the choices they add.
-	Modifications *SubclassModifications
-	// Level is the class level the modifications are read at: their
-	// domain spells granted at that level.
-	Level int
+	// Asks is what the level asks beside them, or nil: a subclass's
+	// requirement row at the level ([GetSubclassRequirementsGainedAtLevel]).
+	Asks *Requirements
 }
 
 // Gives is what in is said to give, part by part, in the order a player
 // reads it: each row's features, statuses, spells and proficiencies, then
-// what the modifications give at the level (spells and cantrips) and the
-// choices they add. A status that belongs to a feature the level lists
+// the choices the level asks beside them. A status that belongs to a feature the level lists
 // (classes.StatusRef.From) is that feature's and is not said again. A pool
 // is not a part:
 // it is what a feature or status spends, and it has no title yet
@@ -123,54 +119,39 @@ func Gives(in *GivesInput) []Given {
 			out = append(out, Given{Kind: GivenLanguage, Ref: string(language), Title: languages.Display(language), Plays: true})
 		}
 	}
-	return append(out, modificationGives(in.Modifications, in.Level)...)
+	return append(out, asksGives(in.Asks)...)
 }
 
-// SubclassGives is what sub gives at classLevel: its row at that level
-// ([classes.GetSubclassGrantsGainedAtLevel]) and, when its class chooses it
-// at creation, its creation modifications' parts for that level (a
-// domain's spells at 1, 3 and 5). It is what a subclass offer says, and
-// what the sheet says for the subclass it holds at each level taken.
+// SubclassGives is what sub gives at classLevel: its grant rows at that
+// level ([classes.GetSubclassGrantsGainedAtLevel]: a domain's spells at 1,
+// 3 and 5 among them) and the questions its requirement row asks then
+// ([GetSubclassRequirementsGainedAtLevel]). It is what a subclass offer
+// says, and what the sheet says for the subclass it holds at each level
+// taken.
 func SubclassGives(sub classes.Subclass, classLevel int) []Given {
-	in := &GivesInput{Grants: classes.GetSubclassGrantsGainedAtLevel(sub, classLevel), Level: classLevel}
-	if data := classes.ClassData[classes.SubclassParent(sub)]; data != nil && data.SubclassLevel == 1 {
-		in.Modifications = GetSubclassModifications(sub)
-	}
-	return Gives(in)
+	return Gives(&GivesInput{
+		Grants: classes.GetSubclassGrantsGainedAtLevel(sub, classLevel),
+		Asks:   GetSubclassRequirementsGainedAtLevel(sub, classLevel),
+	})
 }
 
-// modificationGives is what mods give at level: the domain spells granted
-// at that level and, at creation (level 1), the cantrips they give
-// outright, then the choices they add, each said by its label.
-func modificationGives(mods *SubclassModifications, level int) []Given {
-	if mods == nil {
+// asksGives is each question asks puts, said by its label: its cantrips,
+// skills, languages and tools.
+func asksGives(asks *Requirements) []Given {
+	if asks == nil {
 		return nil
 	}
 	var out []Given
-	for _, grant := range mods.GrantedSpells {
-		if grant.Level != level {
-			continue
-		}
-		for _, sp := range grant.Spells {
-			out = append(out, givenSpell(string(sp)))
-		}
-	}
-	if level != 1 {
-		return out
-	}
-	for _, cantrip := range mods.GrantedCantrips {
-		out = append(out, givenSpell(cantrip))
-	}
-	for _, req := range mods.AdditionalCantrips {
+	for _, req := range asks.AdditionalCantrips {
 		out = append(out, givenChoice(string(req.ID), req.Label))
 	}
-	if req := mods.AdditionalSkills; req != nil {
+	for _, req := range asks.AdditionalSkills {
 		out = append(out, givenChoice(string(req.ID), req.Label))
 	}
-	for _, req := range mods.AdditionalLanguages {
+	for _, req := range asks.Languages {
 		out = append(out, givenChoice(string(req.ID), req.Label))
 	}
-	if req := mods.AdditionalTools; req != nil {
+	if req := asks.Tools; req != nil {
 		out = append(out, givenChoice(string(req.ID), req.Label))
 	}
 	return out

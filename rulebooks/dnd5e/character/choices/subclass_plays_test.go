@@ -38,8 +38,8 @@ func everyClassThatChooses() map[classes.Class]int {
 
 // TestTheChoiceOffersExactlyTheSubclassesThatPlay: for every class, the
 // level that asks offers each of the class's subclasses that has
-// something to give then (a row at that level, or, for a choice made at
-// creation, what creation gives it) and holds back each that has nothing.
+// something to give then (a grant row or a requirement row at that level)
+// and holds back each that has nothing.
 // Read from the data itself, so a subclass that gains a row is offered and
 // one that loses its last is held back, with no list here to edit.
 func (s *SubclassPlaysTestSuite) TestTheChoiceOffersExactlyTheSubclassesThatPlay() {
@@ -47,8 +47,8 @@ func (s *SubclassPlaysTestSuite) TestTheChoiceOffersExactlyTheSubclassesThatPlay
 		var gives, nothing []classes.Subclass
 		for _, sub := range classes.ClassData[class].Subclasses {
 			rows := len(classes.GetSubclassGrantsGainedAtLevel(sub, level)) > 0
-			atCreation := level == 1 && GetSubclassModifications(sub) != nil
-			if rows || atCreation {
+			asks := GetSubclassRequirementsGainedAtLevel(sub, level) != nil
+			if rows || asks {
 				gives = append(gives, sub)
 			} else {
 				nothing = append(nothing, sub)

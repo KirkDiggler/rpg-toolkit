@@ -289,9 +289,19 @@ func (s *OfferGivesSuite) takeAsSubclass(class classes.Class, sub classes.Subcla
 	}
 	before := s.reload(char)
 	reqs := char.NextLevelRequirements()
+	asks := reqs.Subclass.Asks[sub]
 	reqs.Subclass = nil
 	answers, answerable := firstAnswers(char, reqs)
 	s.Require().True(answerable, "%s %d is answerable", class, level)
+	// What the subclass asks, answered with it in the same level.
+	subAnswers, answerable := firstAnswers(char, asks)
+	s.Require().True(answerable, "%s %d as %s is answerable", class, level, sub)
+	answers = append(answers, subAnswers...)
+	for _, answer := range subAnswers {
+		for _, skill := range answer.SkillSelection {
+			s.answered[sub] = append(s.answered[sub], "skill "+string(skill))
+		}
+	}
 	_, err := char.Advance(s.ctx, &AdvanceInput{
 		ClassID: class, HitPointMethod: HitPointMethodAverage,
 		Choices: append(answers, subclassChoice(choices.ChoiceID(classes.ClassData[class].SubclassChoiceID), sub)),
@@ -339,11 +349,11 @@ func (s *OfferGivesSuite) levelOne(class classes.Class, sub classes.Subclass) *C
 	return char
 }
 
-// subclassAnswers answers each question sub's creation modifications add:
+// subclassAnswers answers each question sub's row asks at creation:
 // cantrips by their first options, skills by options not in held, and
 // languages by ones the human hermit does not speak.
 func subclassAnswers(sub classes.Subclass, held []skills.Skill) []choices.Submission {
-	mods := choices.GetSubclassModifications(sub)
+	mods := choices.GetSubclassRequirementsGainedAtLevel(sub, 1)
 	if mods == nil {
 		return nil
 	}
@@ -352,7 +362,7 @@ func subclassAnswers(sub classes.Subclass, held []skills.Skill) []choices.Submis
 		values := append([]shared.SelectionID(nil), req.Options[:req.Count]...)
 		out = append(out, choices.Submission{Category: shared.ChoiceCantrips, ChoiceID: req.ID, Values: values})
 	}
-	if req := mods.AdditionalSkills; req != nil {
+	for _, req := range mods.AdditionalSkills {
 		var values []shared.SelectionID
 		for _, sk := range req.Options {
 			if len(values) < req.Count && !slices.Contains(held, sk) {
@@ -361,7 +371,7 @@ func subclassAnswers(sub classes.Subclass, held []skills.Skill) []choices.Submis
 		}
 		out = append(out, choices.Submission{Category: shared.ChoiceSkills, ChoiceID: req.ID, Values: values})
 	}
-	for _, req := range mods.AdditionalLanguages {
+	for _, req := range mods.Languages {
 		values := []shared.SelectionID{languages.Elvish, languages.Gnomish}[:req.Count]
 		out = append(out, choices.Submission{Category: shared.ChoiceLanguages, ChoiceID: req.ID, Values: values})
 	}

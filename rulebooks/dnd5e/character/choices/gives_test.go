@@ -141,7 +141,7 @@ func (s *GivesSuite) TestEachLevelOneSubclassFeatureIsSaid() {
 	}, SubclassGives(classes.DraconicBloodline, 1))
 	s.Contains(SubclassGives(classes.KnowledgeDomain, 1), Given{Kind: GivenChoice, Ref: "cleric-knowledge-skills",
 		Title: "Choose 2 Knowledge Domain skills (your proficiency bonus is doubled for them)", Plays: true})
-	s.Equal(shared.Expert, GetSubclassModifications(classes.KnowledgeDomain).AdditionalSkills.Proficiency,
+	s.Equal(shared.Expert, GetSubclassRequirementsGainedAtLevel(classes.KnowledgeDomain, 1).AdditionalSkills[0].Proficiency,
 		"the words say what the choice gives")
 }
 

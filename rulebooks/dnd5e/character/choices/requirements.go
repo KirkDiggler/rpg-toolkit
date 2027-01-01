@@ -195,6 +195,15 @@ type SubclassRequirement struct {
 	// so the choice can be read before it is made: "Assassin: Assassinate
 	// (not yet implemented), Disguise Kit, Poisoner's Kit".
 	Gives map[classes.Subclass][]Given `json:"gives,omitempty"`
+	// Asks is, for each offered subclass that asks something at this level,
+	// the questions its requirement row adds ([GetSubclassRequirementsGainedAtLevel]),
+	// as the character taking the level would be asked them: what it holds
+	// left out, with the notes that say so. A client asks them after the
+	// pick; the level is judged with them in the same answers. Only a
+	// character's level fills it (character.NextLevelRequirements); at
+	// creation the draft's own requirements add the chosen subclass's
+	// questions once it is named ([GetClassRequirementsWithSubclass]).
+	Asks map[classes.Subclass]*Requirements `json:"asks,omitempty"`
 }
 
 // CantripRequirement defines cantrip choice requirements
@@ -1994,7 +2003,9 @@ func getWarlockEquipmentRequirements() []*EquipmentRequirement {
 }
 
 // GetClassRequirementsWithSubclass returns what a class asks for at a class
-// level, with its chosen subclass's modifications applied.
+// level, with what its chosen subclass's row asks at that level added
+// ([ApplySubclassRequirements]) and what the subclass's rows grant outright
+// kept out of the paid spell choices ([ExcludeGrantedSpellChoices]).
 //
 // The level now means the level those requirements are GAINED at rather than a
 // creation total (design R4.2). Its one caller asks at the level a subclass is
@@ -2006,14 +2017,8 @@ func GetClassRequirementsWithSubclass(class classes.Class, level int, subclass c
 		return nil
 	}
 
-	// Get subclass modifications
-	mods := GetSubclassModifications(subclass)
-
-	// Apply the modifications
-	ApplySubclassModifications(reqs, mods)
-	if class == classes.Cleric {
-		ExcludeGrantedSpellChoices(reqs, subclass, level)
-	}
+	ApplySubclassRequirements(reqs, subclass, level)
+	ExcludeGrantedSpellChoices(reqs, subclass, level)
 	reqs.Equipment = enrichEquipmentRequirements(reqs.Equipment)
 
 	return reqs

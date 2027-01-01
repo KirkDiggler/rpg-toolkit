@@ -332,12 +332,8 @@ func (s *ClassComprehensiveSuite) TestClericDomains() {
 			reqs := choices.GetClassRequirementsWithSubclass(classes.Cleric, 1, domain)
 			s.Assert().NotNil(reqs, "Should have requirements for %s", domain)
 
-			// Get modifications
-			mods := choices.GetSubclassModifications(domain)
-			s.Assert().NotNil(mods, "Should have modifications for %s", domain)
-
-			// All domains should have domain spells
-			s.Assert().NotEmpty(mods.GrantedSpells, "%s should have domain spells", domain)
+			// All domains should have domain spells, on their rows
+			s.Assert().NotEmpty(choices.GrantedSpells(domain, 1), "%s should have domain spells", domain)
 
 			// Test basic validation with default cleric choices + this domain
 			subs := s.clericData.ValidBase

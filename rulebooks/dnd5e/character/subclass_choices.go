@@ -10,16 +10,16 @@ import (
 // compileSubclassChoices admits only choices declared by this subclass. Host
 // supplied source tags cannot promote a class skill to a subclass bonus.
 func compileSubclassChoices(subclass classes.Subclass, submitted []choices.Submission) ([]choices.ChoiceData, error) {
-	mods := choices.GetSubclassModifications(subclass)
+	// What the subclass's row asks at creation (level 1).
 	allowed := map[choices.ChoiceID]shared.ChoiceCategory{}
-	if mods != nil {
-		for _, req := range mods.AdditionalCantrips {
+	if asks := choices.GetSubclassRequirementsGainedAtLevel(subclass, 1); asks != nil {
+		for _, req := range asks.AdditionalCantrips {
 			allowed[req.ID] = shared.ChoiceCantrips
 		}
-		if mods.AdditionalSkills != nil {
-			allowed[mods.AdditionalSkills.ID] = shared.ChoiceSkills
+		for _, req := range asks.AdditionalSkills {
+			allowed[req.ID] = shared.ChoiceSkills
 		}
-		for _, req := range mods.AdditionalLanguages {
+		for _, req := range asks.Languages {
 			allowed[req.ID] = shared.ChoiceLanguages
 		}
 	}
