@@ -141,9 +141,13 @@ func (c *courier) afterTheRoll(ctx context.Context, d rolledD20, at int) (h hear
 
 // heldListens is whether any status of held would hear subject at all: an
 // effect on it, an effect counted once per it (its mark is reset there),
-// or an ending on it. It reads the statuses' own declarations, as the
-// rulebook wrote them ([status.Status] On, OncePer, Ends): resolution
-// keeps no list of who listens to what.
+// an ending on it, or an ending put off by it (Unless: its kept mark is
+// set there, so the ending's next firing is put off). It reads the
+// statuses' own declarations, as the rulebook wrote them ([status.Status]
+// Effects' On and OncePer, Ends' On and Unless): resolution keeps no list
+// of who listens to what. It is a second reading of what
+// [generic.Held.Hear] consumes, so a guard test walks every field of those
+// shapes that names subjects and fails on one this does not read.
 func heldListens(held status.Held, subject generic.Subject) bool {
 	for _, st := range held {
 		for _, effect := range st.Effects {
@@ -152,7 +156,7 @@ func heldListens(held status.Held, subject generic.Subject) bool {
 			}
 		}
 		for _, ending := range st.Ends {
-			if slices.Contains(ending.On, subject) {
+			if slices.Contains(ending.On, subject) || slices.Contains(ending.Unless, subject) {
 				return true
 			}
 		}

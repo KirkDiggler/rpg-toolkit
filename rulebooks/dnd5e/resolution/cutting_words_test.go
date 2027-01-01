@@ -6,6 +6,7 @@ package resolution
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -46,6 +47,7 @@ const (
 const guardianSite = `"guardian": {"again": "replace", "effects": [
     {"on": ["other_attacked"], "when": [{"target_ally": ["yes"]}], "do": [{"kind": "mode", "toward": "disadvantage"}]}]},
   "hushed": {"again": "replace", "ends": [{"on": ["other_rolled"], "why": "expired"}]},
+  "vigil": {"again": "replace", "ends": [{"name": "vigil", "on": ["other_rolled"], "unless": ["other_attacked"], "why": "expired"}]},
   `
 
 // CuttingWordsTestSuite drives other_rolled through the strike door.
@@ -525,17 +527,97 @@ func (s *CuttingWordsTestSuite) TestOnlyTheBystandersOwnRefusalIsToldAndGoneOn()
 // TestWhatListensIsReadFromTheStatusesOwnDeclarations (door: [heldListens],
 // the gate before a bystander's event is built): a status listens on a
 // moment when an effect is on it, when an effect is counted once per it
-// (its mark is reset there, so it must be heard), or when an ending is on
-// it; a status on other moments does not. Catches: an effect counted once
-// per the moment not counted as listening (its mark never reset).
+// (its mark is reset there, so it must be heard), when an ending is on
+// it, or when an ending is put off by it (Unless: its kept mark is set
+// there); a status on other moments does not. Catches: an effect counted
+// once per the moment, or an ending it puts off, not counted as listening
+// (the mark never reset, or never kept).
 func (s *CuttingWordsTestSuite) TestWhatListensIsReadFromTheStatusesOwnDeclarations() {
 	on := status.Status{Effects: []generic.Effect[status.Do]{{On: []generic.Subject{status.OtherRolled}}}}
 	oncePer := status.Status{Effects: []generic.Effect[status.Do]{{Name: "steady", On: []generic.Subject{status.Rolled}, OncePer: []generic.Subject{status.OtherRolled}}}}
 	ends := status.Status{Ends: []generic.Ending{{On: []generic.Subject{status.OtherRolled}}}}
+	putOff := status.Status{Ends: []generic.Ending{{Name: "vigil", On: []generic.Subject{status.Rolled}, Unless: []generic.Subject{status.OtherRolled}}}}
 	deaf := status.Status{Effects: []generic.Effect[status.Do]{{On: []generic.Subject{status.Rolled}}}}
 	s.True(heldListens(status.Held{deaf, on}, status.OtherRolled), "an effect on it")
 	s.True(heldListens(status.Held{oncePer}, status.OtherRolled), "an effect once per it")
 	s.True(heldListens(status.Held{ends}, status.OtherRolled), "an ending on it")
+	s.True(heldListens(status.Held{putOff}, status.OtherRolled), "an ending put off by it")
 	s.False(heldListens(status.Held{deaf}, status.OtherRolled), "only other moments")
 	s.False(heldListens(nil, status.OtherRolled), "nothing held")
+}
+
+// TestAnEndingPutOffByABystanderMomentIsPutOff (door: the strike; review
+// 6582212972, B1): the first bard, a bystander, holds a vigil that ends on
+// other_rolled unless other_attacked came first. The strike's
+// other_attacked keeps the vigil's mark, so its other_rolled puts the
+// ending off, and the vigil stands. Catches: a status listening only by
+// an ending's Unless gated out of other_attacked, never told, and ended.
+func (s *CuttingWordsTestSuite) TestAnEndingPutOffByABystanderMomentIsPutOff() {
+	s.roll(8, 3)
+	out, err := s.resolveOver(NewStrike(s.strikeWith(takeEveryOffer{})), s.cast(nil, s.member(loreOneID, status.Data{ID: "vigil"}))...)
+	s.Require().NoError(err)
+	s.NotContains(endedReasons(out), [3]string{loreOneID, "dnd5e:statuses:vigil", "expired"}, "the vigil was put off, not ended")
+}
+
+// TestTheListensGateReadsEverySubjectAStatusDeclares is the guard that
+// keeps [heldListens] a faithful reading of what a held status hears
+// (review 6582212972: the gate is a second reading of what
+// [generic.Held.Hear] consumes, and it missed Unless once). It walks every
+// field of the Status shape, at any depth, whose type names subjects, and
+// for each builds a status declaring only that field with the moment, and
+// asks the gate: every such field must make its holder listen. A field
+// added upstream in a place this guard cannot build (a new nested shape)
+// fails it too, so the gate and the guard learn it together.
+func (s *CuttingWordsTestSuite) TestTheListensGateReadsEverySubjectAStatusDeclares() {
+	moment := []generic.Subject{status.OtherRolled}
+	subjects := reflect.TypeOf(moment)
+	subject := subjects.Elem()
+	statusType := reflect.TypeOf(status.Status{})
+	effectType := reflect.TypeOf(generic.Effect[status.Do]{})
+	endingType := reflect.TypeOf(generic.Ending{})
+	seen := map[reflect.Type]bool{}
+	fields := 0
+	var walk func(t reflect.Type)
+	walk = func(t reflect.Type) {
+		for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice || t.Kind() == reflect.Array || t.Kind() == reflect.Map {
+			t = t.Elem()
+		}
+		if t.Kind() != reflect.Struct || seen[t] {
+			return
+		}
+		seen[t] = true
+		for i := 0; i < t.NumField(); i++ {
+			f := t.Field(i)
+			ft := f.Type
+			for ft.Kind() == reflect.Pointer || ft.Kind() == reflect.Slice || ft.Kind() == reflect.Array {
+				ft = ft.Elem()
+			}
+			if ft != subject {
+				walk(f.Type)
+				continue
+			}
+			fields++
+			name := t.String() + "." + f.Name
+			s.Require().Equal(subjects, f.Type, "%s names subjects in a shape this guard cannot build", name)
+			var st status.Status
+			switch t {
+			case statusType:
+				reflect.ValueOf(&st).Elem().Field(i).Set(reflect.ValueOf(moment))
+			case effectType:
+				var e generic.Effect[status.Do]
+				reflect.ValueOf(&e).Elem().Field(i).Set(reflect.ValueOf(moment))
+				st.Effects = []generic.Effect[status.Do]{e}
+			case endingType:
+				var e generic.Ending
+				reflect.ValueOf(&e).Elem().Field(i).Set(reflect.ValueOf(moment))
+				st.Ends = []generic.Ending{e}
+			default:
+				s.Failf("a new place names subjects", "%s: teach heldListens and this guard", name)
+				continue
+			}
+			s.True(heldListens(status.Held{st}, status.OtherRolled), "%s names the moment and heldListens does not read it", name)
+		}
+	}
+	walk(statusType)
+	s.Positive(fields, "the walk found the subject fields")
 }
