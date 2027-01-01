@@ -390,7 +390,13 @@ func ReadSheet(held Held, facts SheetFacts) (SheetRead, error) {
 // sourced is each status's flat bonus on subject, in the order held, with
 // its title; a status whose bonuses come to nothing is left out.
 func sourced(held Held, subject effects.Subject, ask func(effects.Event) ([]Answer, error)) ([]Sourced, error) {
-	answers, err := ask(effects.Event{Subject: subject})
+	return sourcedOn(held, effects.Event{Subject: subject}, ask)
+}
+
+// sourcedOn is [sourced] for the question e, asked with its facts.
+func sourcedOn(held Held, e effects.Event, ask func(effects.Event) ([]Answer, error)) ([]Sourced, error) {
+	subject := e.Subject
+	answers, err := ask(e)
 	if err != nil {
 		return nil, err
 	}
@@ -670,4 +676,43 @@ func RulebookSheet(saved []Data, facts SheetFacts) (SheetRead, []StatusRow, erro
 		return SheetRead{}, nil, err
 	}
 	return RulebookGame().ReadSheetOf(saved, facts)
+}
+
+// CheckFacts is the facts an ability check is asked with ([Check]): the
+// ability it rolls and whether it already adds the checker's proficiency
+// bonus. It is the one builder: the sheet's skills ([ReadCheck]) and the
+// roll's check door ask with it, so what a held status adds to a check is
+// shown where it is added.
+func CheckFacts(ability Ability, proficient bool) effects.Facts {
+	return effects.Facts{FacetAbility: ability, FacetProficient: yesOrNo(proficient)}
+}
+
+// ReadCheck loads saved over g ([Game.LoadHeld]) and asks the held
+// statuses what they add to an ability check asked with facts
+// ([CheckFacts]), each answer's steps filled from numbers: each status's
+// flat bonus, by its title, in the order held. A mode (exhaustion's
+// disadvantage, rage's advantage on Strength) is the roll's and is not in
+// it. A held status that is not the rulebook's and cannot play in g loads
+// inert and adds nothing. It fails on what [Game.LoadHeld] refuses, on an
+// answer that Depends on a fact the check is not asked with, and on a bonus
+// with dice, which a sheet cannot show as one number. Out of play, where
+// no game is handed, read with [RulebookCheck].
+func (g *Game) ReadCheck(saved []Data, numbers map[string]int, facts effects.Facts) ([]Sourced, error) {
+	held, err := g.LoadHeld(saved)
+	if err != nil {
+		return nil, err
+	}
+	return sourcedOn(held, effects.Event{Subject: Check, Facts: facts}, func(e effects.Event) ([]Answer, error) {
+		return askSheet(held, e, numbers)
+	})
+}
+
+// RulebookCheck is [Game.ReadCheck] over [RulebookGame], for a sheet with
+// no game: a held status the rulebook does not have fails closed
+// ([ErrNotInGame]).
+func RulebookCheck(saved []Data, numbers map[string]int, facts effects.Facts) ([]Sourced, error) {
+	if err := rulebookOnly(saved); err != nil {
+		return nil, err
+	}
+	return RulebookGame().ReadCheck(saved, numbers, facts)
 }

@@ -203,7 +203,7 @@ func AnyoneCanHold(st Status) error {
 // leastSheet is the least a creature's sheet says: armored unsaid, shield
 // said, and only the numbers every creature has.
 func leastSheet() SheetFacts {
-	numbers := map[string]int{"proficiency": 2}
+	numbers := map[string]int{"proficiency": 2, NumberHalfProficiency: 1}
 	for _, ability := range []string{"str", "dex", "con", "int", "wis", "cha"} {
 		numbers[ability+"_mod"] = 0
 	}

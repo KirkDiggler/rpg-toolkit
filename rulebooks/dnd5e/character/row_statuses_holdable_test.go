@@ -28,7 +28,7 @@ var rowClasses = []classes.Class{
 // always are), its class level and total level, and the numbers every
 // creature has.
 func rowSheet(class classes.Class, level int) status.SheetFacts {
-	numbers := map[string]int{string(class) + "_level": level, "level": level, "proficiency": 2}
+	numbers := map[string]int{string(class) + "_level": level, "level": level, "proficiency": 2, "half_proficiency": 1}
 	for _, ability := range []string{"str", "dex", "con", "int", "wis", "cha"} {
 		numbers[ability+"_mod"] = 0
 	}

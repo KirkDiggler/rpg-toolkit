@@ -130,6 +130,8 @@ var factWords = map[effects.Facet]FactWords{
 		RollAttack: "It is an attack roll", RollSave: "It is a saving throw", RollCheck: "It is an ability check"}},
 	FacetRadiant: yesNoWords("Depends on whether any of the damage is radiant", "Some of the damage is radiant", "None of the damage is radiant"),
 	FacetForced:  yesNoWords("Depends on whether it was moved or walked", "It was moved, not walked", "It walked"),
+	FacetProficient: yesNoWords("Depends on whether the check adds the proficiency bonus",
+		"The check adds the proficiency bonus", "The check does not add the proficiency bonus"),
 }
 
 // causeWords is the words for each [effects.Cause]: why an effect did not
