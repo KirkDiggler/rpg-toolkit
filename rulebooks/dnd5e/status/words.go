@@ -408,7 +408,7 @@ var table = []entry{
 		{word: "toward", label: "toward whom it answers", to: string(CompelToward)},
 	}},
 	{place: PlaceCompelled, word: wordWhom, shape: ShapeText,
-		label: "whom it answers, and goes toward or away from: giver (the one who gave it, when whom is not written), a creature's id, or given <name>, a value its giving names"},
+		label: "whom it answers, and goes toward or away from: giver (the one who gave it, when whom is not written), a creature's id, or given <name>, a value its giving names (written lower-case; today a host or the rulebook's own content names that value, and no giving an author writes does)"},
 	{place: PlaceCompelled, word: wordPace, shape: ShapeOneOf, label: "how fast it goes", values: []value{
 		{word: "walk", label: "walking", to: string(PaceWalk)},
 		{word: "dash", label: "dashing", to: string(PaceDash)},
