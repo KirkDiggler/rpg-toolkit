@@ -846,7 +846,7 @@ func (s *RecordCastSuite) TestRecordCastClosedShapes() {
 		[]string{"Saver", "Ability", "Roll", "Total", "DC", "Calculation", "Succeeded"},
 		structFieldNames(encounter.CastSave{}),
 	)
-	s.Equal([]string{"Attack", "Target", "Missed", "Save", "Warded", "Results"}, structFieldNames(encounter.CastTargetResult{}))
+	s.Equal([]string{"Attack", "Target", "Missed", "Save", "Warded", "Results", "Untold"}, structFieldNames(encounter.CastTargetResult{}))
 	s.Equal(
 		[]string{"Actor", "Spell", "Targets", "ConcentrationBreaks", "ConcentrationChecks", "Pushes"},
 		structFieldNames(encounter.RecordCastInput{}),
