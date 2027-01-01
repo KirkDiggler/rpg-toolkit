@@ -49,27 +49,27 @@ package status_test
 // | guided_test.go TestALongRestTakesIt, TestSomebodyElsesLongRestLeavesIt | ported: TestRestsEndTheDice; another's rest is the courier's routing |
 // | guided_test.go TestApplyingTwiceIsRefused | ported: TestADieIsRefusedASecond (refused, rpg-project#1932) |
 // | guided_test.go TestRequiresRecipientCasterAndCanonicalSource, TestRoundTripsThroughJSON, TestTheFactoryBuildsItFromItsCounterpartKey, TestTheFactoryRefusesAWrongSourceSpell | machinery: constructor, saved shape and factory |
-// | offer_descriptions_test.go TestInspiredGuidedResistanceOffersDescribed (three suites) | ported: each Offer carries its Says (TestGuidedOffersAfterTheHoldersCheck, TestResistanceOffersAfterTheHoldersSave, TestInspiredOffersOnAttacksAndChecksNotSaves, TestOffersComeInTheOrderGiven); inspired's names attack rolls and ability checks, both of which it fires on |
+// | offer_descriptions_test.go TestInspiredGuidedResistanceOffersDescribed (three suites) | ported: each Offer carries its Says (TestGuidedOffersAfterTheHoldersCheck, TestResistanceOffersAfterTheHoldersSave, TestInspiredOffersOnAttacksChecksAndSaves, TestOffersComeInTheOrderGiven); inspired's names attack rolls, ability checks and saving throws, all of which it fires on (rpg-project#1949) |
 // | resistance_test.go (every test) | mirrored as guided's, for saves: TestResistanceOffersAfterTheHoldersSave, TestResistanceIsSpentOnlyWhenTaken, TestRestsEndTheDice, TestADieIsRefusedASecond; the same tests go to the courier or machinery as guided's |
-// | inspired_test.go TestItOffersOnTheHoldersOwnRoll | ported: TestInspiredOffersOnAttacksAndChecksNotSaves |
+// | inspired_test.go TestItOffersOnTheHoldersOwnRoll | ported: TestInspiredOffersOnAttacksChecksAndSaves |
 // | inspired_test.go TestItOffersNothingOnSomebodyElsesRoll | courier: routing of Rolled |
-// | inspired_test.go TestItNeverTouchesTheAttackChain | ported: TestInspiredOffersOnAttacksAndChecksNotSaves (nothing on Attack) |
+// | inspired_test.go TestItNeverTouchesTheAttackChain | ported: TestInspiredOffersOnAttacksChecksAndSaves (nothing on Attack) |
 // | inspired_test.go TestTakingItSpendsItOnce | ported: TestInspiredIsSpentOnlyWhenTaken |
 // | inspired_test.go TestAnotherMembersSpendLeavesThisDieAlone | courier: routing of Choice |
 // | inspired_test.go TestAnotherOffersSpendLeavesThisDieAlone | ported: TestInspiredIsSpentOnlyWhenTaken |
-// | inspired_test.go TestItEndsWithTheFight | ported: TestInspiredEndsWithTheFight |
+// | inspired_test.go TestItEndsWithTheFight | reversed (rpg-project#1949, 2014: ten minutes): TestInspiredLastsTenMinutesNotTheFight |
 // | inspired_test.go TestSomebodyElsesFightEndingLeavesIt | courier: FightEnd is fired at those in the fight |
 // | inspired_test.go TestApplyingTwiceIsRefused | ported: TestInspiredIsRefusedASecondDie (refused, rpg-project#1932) |
 // | inspired_test.go TestRoundTripsThroughJSON | machinery: saved shape |
 // | inspired_test.go TestFactoryRefusesAGrantWithNoGranter, TestItRefusesToApplyWithNoBardBehindTheDie | courier: the giver is "$giver", which the courier fills; inspired reads no giver. What a giving must fill is $die: TestInspiredNeedsItsDie |
 // | inspired_test.go TestItAppliesWhenTheBardIsNamed | ported: TestInspiredNeedsItsDie (given with its die) |
-// | inspired_check_test.go TestItOffersOnTheHoldersOwnCheck, TestAnAttackRollIsStillOffered | ported: TestInspiredOffersOnAttacksAndChecksNotSaves |
+// | inspired_check_test.go TestItOffersOnTheHoldersOwnCheck, TestAnAttackRollIsStillOffered | ported: TestInspiredOffersOnAttacksChecksAndSaves |
 // | inspired_check_test.go TestTakingItOnACheckSpendsIt, TestDecliningItOnACheckKeepsIt | ported: TestInspiredIsSpentOnlyWhenTaken |
 // | inspired_check_test.go TestItOffersNothingOnSomebodyElsesCheck | courier: routing of Rolled |
 // | inspired_check_test.go TestGuidedAndInspiredOnOneCheckAreGatheredInTheOrderTheyWereApplied | ported: TestOffersComeInTheOrderGiven |
-// | action_effects_test.go TestInspiredAnswersLaterChoiceOnHoldersAttack | ported: TestInspiredOffersOnAttacksAndChecksNotSaves (an Offer, never a bonus, on Rolled); "LaterChoice" participation and its benefit line are the courier's rows |
+// | action_effects_test.go TestInspiredAnswersLaterChoiceOnHoldersAttack | ported: TestInspiredOffersOnAttacksChecksAndSaves (an Offer, never a bonus, on Rolled); "LaterChoice" participation and its benefit line are the courier's rows |
 // | action_effects_test.go TestInspiredDoesNotApplyToAnothersAttack | courier: routing |
-// | action_effects_test.go TestInspiredOfferHandlerFailsOnZeroFrame, TestInspiredOfferHandlerFailsOnUnrecognisedRollKind | ported in part: TestInspiredOffersOnAttacksAndChecksNotSaves (a missing roll kind answers Depends and offers nothing); failing the roll is the courier's |
+// | action_effects_test.go TestInspiredOfferHandlerFailsOnZeroFrame, TestInspiredOfferHandlerFailsOnUnrecognisedRollKind | ported in part: TestInspiredOffersOnAttacksChecksAndSaves (a missing roll kind answers Depends and offers nothing); failing the roll is the courier's |
 // | action_effects_test.go TestAssessingSpendsNothing | ported: TestInspiredIsSpentOnlyWhenTaken (Ask leaves the die in hand) |
 // | applied_twice, display, status_names, ref_contract, held_addresses, action_bearing, describe_parts, instance_detail, linked_data, linked_description tests | machinery: registry-wide tables over every old condition; the display names they pin are TestTitlesAndDetails |
 
@@ -168,7 +168,7 @@ func (s *SpellscreatureSuite) TestTitlesAndDetails() {
 	}
 	inspired := s.inspired()
 	s.Equal("Bardic Inspiration", inspired.Title)
-	s.Equal("Holds a Bardic Inspiration die. After seeing your attack roll or ability check you may add it; the die is spent only when you take it.", inspired.Detail)
+	s.Equal("Holds a Bardic Inspiration die for ten minutes. After seeing your attack roll, ability check or saving throw you may add it; the die is spent only when you take it.", inspired.Detail)
 }
 
 func (s *SpellscreatureSuite) TestBlessedAddsAnUnrolledDieToAttacksAndSavesOnly() {
@@ -381,12 +381,15 @@ func (s *SpellscreatureSuite) TestResistanceIsSpentOnlyWhenTaken() {
 	s.spentOnlyWhenTaken(s.give(spellscreatureResistance, nil, "resistance#1"), spellscreatureResistanceFor, status.RollSave, "1d4")
 }
 
-func (s *SpellscreatureSuite) TestInspiredOffersOnAttacksAndChecksNotSaves() {
+// Bardic Inspiration is offered on the holder's attack roll, ability check
+// and saving throw, as 2014 has it (rpg-project#1949): the save, where the
+// old code left it out, is offered in the same shape as Resistance's.
+func (s *SpellscreatureSuite) TestInspiredOffersOnAttacksChecksAndSaves() {
 	fighter := status.Held{s.inspired()}
-	offer := []status.Do{status.Offer{To: "holder", For: spellscreatureBardicDie, Label: "Bardic Inspiration", Adds: "1d6", Says: "After seeing the roll, add the die to this attack roll or ability check. It is spent only when you take it."}}
+	offer := []status.Do{status.Offer{To: "holder", For: spellscreatureBardicDie, Label: "Bardic Inspiration", Adds: "1d6", Says: "After seeing the roll, add the die to this attack roll, ability check or saving throw. It is spent only when you take it."}}
 	s.Equal(offer, asked(fighter, spellscreatureRolled(status.RollAttack)))
 	s.Equal(offer, asked(fighter, spellscreatureRolled(status.RollCheck)))
-	s.Empty(asked(fighter, spellscreatureRolled(status.RollSave)), "the old code does not yet offer on saves")
+	s.Equal(offer, asked(fighter, spellscreatureRolled(status.RollSave)), "a saving throw is offered too")
 	s.Equal(effects.Depends, fighter.Ask(event(status.Rolled, nil))[0].State, "an unknown roll offers nothing")
 	s.Empty(asked(fighter, event(status.Attack, nil)), "never on the attack itself")
 	s.Equal(1, fighter[0].Resources["die"].Have)
@@ -395,6 +398,7 @@ func (s *SpellscreatureSuite) TestInspiredOffersOnAttacksAndChecksNotSaves() {
 func (s *SpellscreatureSuite) TestInspiredIsSpentOnlyWhenTaken() {
 	s.spentOnlyWhenTaken(s.inspired(), spellscreatureBardicDie, status.RollAttack, "1d6")
 	s.spentOnlyWhenTaken(s.inspired(), spellscreatureBardicDie, status.RollCheck, "1d6")
+	s.spentOnlyWhenTaken(s.inspired(), spellscreatureBardicDie, status.RollSave, "1d6")
 }
 
 // spentOnlyWhenTaken is one die-holding status's offer, declined, another's
@@ -418,13 +422,32 @@ func (s *SpellscreatureSuite) spentOnlyWhenTaken(st status.Status, forWhat effec
 	s.Empty(asked(held, spellscreatureRolled(kind)), "nothing left to offer")
 }
 
-func (s *SpellscreatureSuite) TestInspiredEndsWithTheFight() {
-	_, after, gone := status.Held{s.inspired()}.Hear(event(status.FightEnd, nil))
-	s.Empty(after)
-	s.Equal([]effects.Gone{{Status: spellscreatureInspired, Why: status.ReasonFightEnded}}, gone)
+// Bardic Inspiration lasts ten minutes, as 2014 has it (rpg-project#1949):
+// taken, it starts the host's count of 100 rounds, which the holder's clock
+// keeps in a fight and out of one, as Rage's ten and a lasting spell's;
+// the fight's end leaves it, and only its own count's lapse ends it,
+// expired.
+func (s *SpellscreatureSuite) TestInspiredLastsTenMinutesNotTheFight() {
+	dos, held, gone := took(s.T(), nil, s.inspired())
+	s.Empty(gone)
+	s.Equal([]status.Do{status.Count{Name: "inspiration", Rounds: 100}}, dos, "the giving starts the host's count")
 
+	_, held, gone = held.Hear(event(status.FightEnd, nil))
+	s.Empty(gone, "the fight's end leaves it")
+	s.Len(held, 1)
+
+	_, held, gone = held.Hear(event(status.Lapsed, facts{status.FacetCount: "rage"}))
+	s.Empty(gone, "another count's lapse leaves it")
+
+	_, held, gone = held.Hear(event(status.Lapsed, facts{status.FacetCount: "inspiration"}))
+	s.Empty(held)
+	s.Equal([]effects.Gone{{Status: spellscreatureInspired, Why: status.ReasonExpired}}, gone)
+}
+
+// Guidance and Resistance are concentration's to end, not the fight's.
+func (s *SpellscreatureSuite) TestTheFightEndsNoDie() {
 	for _, id := range []string{spellscreatureGuided, spellscreatureResistance} {
-		_, after, gone = status.Held{s.give(id, nil, "x#1")}.Hear(event(status.FightEnd, nil))
+		_, after, gone := status.Held{s.give(id, nil, "x#1")}.Hear(event(status.FightEnd, nil))
 		s.NotEmpty(after, "%s is concentration's to end, not the fight's", id)
 		s.Empty(gone)
 	}
@@ -503,10 +526,10 @@ func (s *SpellscreatureSuite) TestOffersComeInTheOrderGiven() {
 	check := spellscreatureRolled(status.RollCheck)
 	s.Equal([]status.Do{
 		status.Offer{To: "holder", For: spellscreatureGuidanceFor, Label: "Guidance", Adds: "1d4", Says: "After seeing the roll, add the die to this ability check. It is spent only when you take it."},
-		status.Offer{To: "holder", For: spellscreatureBardicDie, Label: "Bardic Inspiration", Adds: "1d6", Says: "After seeing the roll, add the die to this attack roll or ability check. It is spent only when you take it."},
+		status.Offer{To: "holder", For: spellscreatureBardicDie, Label: "Bardic Inspiration", Adds: "1d6", Says: "After seeing the roll, add the die to this attack roll, ability check or saving throw. It is spent only when you take it."},
 	}, asked(s.holding(guided, s.inspired()), check))
 	s.Equal([]status.Do{
-		status.Offer{To: "holder", For: spellscreatureBardicDie, Label: "Bardic Inspiration", Adds: "1d6", Says: "After seeing the roll, add the die to this attack roll or ability check. It is spent only when you take it."},
+		status.Offer{To: "holder", For: spellscreatureBardicDie, Label: "Bardic Inspiration", Adds: "1d6", Says: "After seeing the roll, add the die to this attack roll, ability check or saving throw. It is spent only when you take it."},
 		status.Offer{To: "holder", For: spellscreatureGuidanceFor, Label: "Guidance", Adds: "1d4", Says: "After seeing the roll, add the die to this ability check. It is spent only when you take it."},
 	}, asked(s.holding(s.inspired(), guided), check))
 }
@@ -533,7 +556,7 @@ func (s *SpellscreatureSuite) TestAnOfferSaysItsDie() {
 	inspired := status.Held{s.give(spellscreatureInspired, map[string]any{"die": "1d8"}, "")}
 	dos := asked(inspired, spellscreatureRolled(status.RollAttack))
 	s.Require().Len(dos, 1)
-	s.Equal("offers Bardic Inspiration (+1d8): After seeing the roll, add the die to this attack roll or ability check. It is spent only when you take it.",
+	s.Equal("offers Bardic Inspiration (+1d8): After seeing the roll, add the die to this attack roll, ability check or saving throw. It is spent only when you take it.",
 		status.SayDo(dos[0]))
 	guided := status.Held{s.give(spellscreatureGuided, nil, "guidance#1")}
 	dos = asked(guided, spellscreatureRolled(status.RollCheck))
