@@ -555,7 +555,11 @@ func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 		// them, not to whoever sees the door now.
 		told = landed.scene.live(e).witnesses
 	}
-	changed, err := e.setDoorStateTold(door, next, in.Actor, extra, told)
+	var look *unlockLook
+	if in.Applied.Key != "" && landed == nil {
+		look = &unlockLook{door: door.id, phase: "opening"}
+	}
+	changed, err := e.setDoorStateTold(door, next, in.Actor, extra, told, look)
 	if err != nil {
 		return nil, fmt.Errorf("unlock %q: %w", door.id, err)
 	}
@@ -584,7 +588,10 @@ func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 	// fight, where the round is what prices time — and nothing when nobody's
 	// hands are named, because there is no actor to charge.
 	if in.Actor != "" {
-		if err := e.spendWorldAction(in.Actor); err != nil {
+		if look != nil {
+			look.phase = "wake"
+		}
+		if err := e.spendWorldActionRecording(in.Actor, look); err != nil {
 			return nil, fmt.Errorf("unlock %q: %w", door.id, err)
 		}
 	}
@@ -631,14 +638,14 @@ type doorChange struct {
 // branch would save, and a refresh over an unchanged world produces no new
 // percepts by construction.
 func (e *Encounter) setDoorState(door *doorRecord, next DoorState, actor MemberID, extra map[string]interface{}) (doorChange, error) {
-	return e.setDoorStateTold(door, next, actor, extra, nil)
+	return e.setDoorStateTold(door, next, actor, extra, nil, nil)
 }
 
 // setDoorStateTold is [Encounter.setDoorState] with the beat's audience
 // named: a verdict landed in a roll window's scene tells who saw the attempt
 // then (rollscene.go). Nil asks who sees the door now.
 func (e *Encounter) setDoorStateTold(
-	door *doorRecord, next DoorState, actor MemberID, extra map[string]interface{}, told []MemberID,
+	door *doorRecord, next DoorState, actor MemberID, extra map[string]interface{}, told []MemberID, look *unlockLook,
 ) (doorChange, error) {
 	seq, err := e.changeDoorStateTold(door, next, actor, extra, told)
 	if err != nil {
@@ -649,7 +656,10 @@ func (e *Encounter) setDoorStateTold(
 	// an observer can use runs no farther than its sight, so the observers a
 	// door's change can reach stand within the bound of the door's own cells
 	// ([Encounter.observersOf]). The actor is asked either way.
-	deltas, formed, err := e.refreshCostingReach(nil, actor)
+	if look != nil {
+		look.sourceSeq = seq
+	}
+	deltas, formed, err := e.refreshSightRecording([]MemberID{actor}, nil, look)
 	if err != nil {
 		return doorChange{}, err
 	}
