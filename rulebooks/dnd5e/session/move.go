@@ -747,9 +747,10 @@ func (m *Manager) walk(
 		}
 
 		stepped, err := scope.enc.Step(&encounter.StepInput{
-			Member:  encounter.MemberID(member),
-			To:      cell,
-			EndWalk: i == len(path)-1,
+			Member:        encounter.MemberID(member),
+			To:            cell,
+			EndWalk:       i == len(path)-1,
+			RetainWalkCut: start.at == 0 && len(path) == 1 && clock.Kind == encounter.ClockWorld,
 			// THE SESSION OWNS THE REACH (offers.go): a standing address is
 			// measured at the distance Speak is, so an address never stands
 			// where the walker could not answer it.

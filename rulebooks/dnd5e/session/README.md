@@ -276,6 +276,59 @@ One roll has one account.
 The encounter tells a standalone status save to the saver and those who see them, and tells a concentration check to every member.
 On shared view, `Acts` also gives party members the entries they read through friends; on own view, they read only their own story.
 
+## Projecting a keyed opening
+
+`projectKeyedOpening` reads one unlock act for one player from the original
+encounter Record and that player's authorized Story over the same window.
+It uses the existing Act decoders for attributed action, layout, reveals and
+world ticks. `Via` still identifies what comes through a friend; it never
+updates the recipient's personal visibility. The source link verifies which
+opening a receipt describes, not who may read the opener or key.
+
+The projection keeps the retained floor evidence before the opening apart
+from ordered observations and Story entries during it. It keeps two looks
+in the same phase when the Record contains both, with the reveal in between.
+An omitted floor sweep keeps the last set in this opening, if any; an
+omitted door means no testimony at that cut. Observation time zero is valid.
+A reveal can come from another door in the same concealment without leaving
+a second keyed look; the projection renders neither this absence nor a wake
+resumed by a later command from the live world. A missing source fails the
+projection. First-light floor and earlier trimmed floor are not reconstructed
+from Story deltas.
+
+`Manager.PersonalStory` supports a quiet world-clock subset, not general
+Act replay. A one-cell voluntary approach needs a retained owner result or
+current witness testimony at both ends; a landing-only witness, multi-cell
+path, crossing, interruption, or other effects do not qualify. An unrolled
+keyed opening needs the complete same-act evidence and one final world tick.
+The encounter owns the private receipt readers; session still verifies the
+original source, seat, and Story audience.
+
+Only `cells_revealed` is supported for floor replay. The recipient's own
+floor carries its same-cut complete atlas; friends' floor stays testimony
+with `Via`. A valid `concealment_revealed` source is different from a broken
+floor link, but it still stops replay: an atlas alone cannot apply the newly
+learned secret, door, and prop facts. No concealed source is remapped to
+ordinary floor or filled in from the live map.
+
+A legacy sight marker is not an authored occurrence. It can be covered by
+positively linked target-only evidence and an independent direct current
+open-door result, even for a far-side witness not told the attribution. If
+an attributed cue is relayed it keeps `Via`; no cue is synthesized and no
+cue discloses the key. New creature sightings, other unrepresented direct
+sight changes, or unsupported relayed markers stop that seat's interval.
+Missing evidence, paused wakes, launch and Hold also stop replay rather
+than emitting a partial result.
+
+`Manager.PersonalCheckpoint` requires a real supported complete head and
+reads the owner sheet, personal knowledge and quiet scene under one guard.
+`PersonalStory` resumes only at a complete delivery in that seat's scope;
+private receipts that did not become deliveries are not boundaries. Neither
+method issues public cursors. `TestPersonalReplayManagerResumesOnlyPersonalCompleteEvidence`
+exercises the public Manager seam, while `TestKeyedDeliveriesAcrossRealHallCuts`
+and `TestKeyedDeliveriesSeparateConcealmentFromInvalidFloorLink` verify
+coverage and secure refusal before and after provider save/load.
+
 ## Reading it
 
 Start with `doc.go` for the laws, then `example_session_test.go` — the

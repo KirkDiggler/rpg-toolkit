@@ -82,6 +82,11 @@ func (s *MoveTestSuite) TestWalkStepsShareOneAct() {
 	moved := eventsOf(s.T(), storyOf(s.T(), s.mgr, "alice"), encounter.BeatMoved, "member", "alice")
 	s.Require().Len(moved, 3)
 	requireOneAct(s.T(), moved, "move")
+	data := s.encounters.byID[s.sessions.byID["sess"].Encounter]
+	s.Require().NotNil(data)
+	for _, row := range data.Log.Entries {
+		s.NotEqual(encounter.WalkReplayCutTag, row.Tags["tag"], "a multi-cell walk never opts in, including its last step")
+	}
 }
 
 // TestOpportunityAttackMidWalkCarriesWalkAct is Law 2 through a window: a

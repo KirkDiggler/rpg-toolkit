@@ -118,6 +118,12 @@ func (m *Manager) Knowledge(ctx context.Context, in *KnowledgeInput) (*Knowledge
 	if err != nil {
 		return nil, fmt.Errorf("knowledge: %w", err)
 	}
+	return m.knowledgeFrom(ctx, enc, data, in)
+}
+
+// knowledgeFrom gathers the existing projections without reopening the world.
+// The caller holds the session guard for the entire read.
+func (m *Manager) knowledgeFrom(ctx context.Context, enc *encounter.Encounter, data *SessionData, in *KnowledgeInput) (*KnowledgeOutput, error) {
 	roster, err := m.rosterFrom(ctx, enc, data, &RosterInput{Session: in.Session, Player: in.Player, Member: in.Member})
 	if err != nil {
 		return nil, err
