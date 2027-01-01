@@ -62,22 +62,28 @@ func (s *CorneredSuite) corridor(cells int, sheets encounter.Sheets, actors enco
 			{ID: alice, Kind: encounter.KindPlayer, Position: coCell(0)},
 			{ID: goblin, Kind: encounter.KindMonster, Position: coCell(1), Behaviors: ordinaryBehavior(nil)},
 		},
-		Endings: []encounter.EndingInput{{Key: "withdrawn", Trigger: encounter.TriggerExternal{}}},
-		Capabilities: encounter.Capabilities{
-			Sight:         everyoneSeesTheWholeMap{},
-			Equipment:     encounter.UnobservedEquipment{},
-			HeldStatuses:  encounter.UnobservedEquipment{},
-			Sheets:        sheets,
-			Participation: everyoneStanding{},
-			Initiative:    arrivalOrder{},
-			Driver:        driver,
-			Roller:        rollsLowest{},
-			Actors:        actors,
-		},
+		Endings:      []encounter.EndingInput{{Key: "withdrawn", Trigger: encounter.TriggerExternal{}}},
+		Capabilities: corridorCaps(sheets, actors, driver),
 	})
 	s.Require().NoError(err)
 
 	return enc, driver
+}
+
+// corridorCaps is the corridor's capabilities: the given sheets, actors and
+// driver, and everyone seen and standing.
+func corridorCaps(sheets encounter.Sheets, actors encounter.Actors, driver encounter.Driver) encounter.Capabilities {
+	return encounter.Capabilities{
+		Sight:         everyoneSeesTheWholeMap{},
+		Equipment:     encounter.UnobservedEquipment{},
+		HeldStatuses:  encounter.UnobservedEquipment{},
+		Sheets:        sheets,
+		Participation: everyoneStanding{},
+		Initiative:    arrivalOrder{},
+		Driver:        driver,
+		Roller:        rollsLowest{},
+		Actors:        actors,
+	}
 }
 
 // host is a turn host over the goblin's thirty feet, wired as every actor it
@@ -320,4 +326,133 @@ func (s *CorneredSuite) TestOnTheWorldClockACorneredWalkerStands() {
 	s.Equal(map[string]any{
 		"beat": encounter.BeatStayed, "member": string(goblin), "cause": coTurned.String(), "why": cornerWhy(12),
 	}, stayed[0], "it stands as it always did: no Dodge asked and none refused")
+}
+
+// ARRIVING IS OBEYING, NOT BEING CORNERED. A walker sent toward alice that
+// already stands beside her has done what it was told: it stands, says so,
+// and does not spend its action on a Dodge, whatever its cornered answer.
+func (s *CorneredSuite) TestAWalkerThatHasArrivedObeysAndDoesNotDodge() {
+	host := s.host()
+	toward := encounter.Routed{
+		Policy: encounter.MoveToward, Anchor: alice, Cause: coTurned,
+		Kind: encounter.MoveCompelled, Cornered: encounter.CorneredDodge,
+	}
+	enc, _ := s.corridor(4, host, host.Actors(quietMover{}, false), toward)
+
+	s.endTurn(enc)
+
+	s.Empty(host.Dodges, "it has arrived: nothing to dodge out of")
+	s.Equal(1, host.Left(goblin).ActionsLeft, "nothing was spent")
+	stayed := s.beats(enc, encounter.BeatStayed)
+	s.Require().Len(stayed, 1)
+	s.Equal(map[string]any{
+		"beat": encounter.BeatStayed, "member": string(goblin), "cause": coTurned.String(),
+		"why": "already where it was sent",
+	}, stayed[0])
+}
+
+// A WALKER WITH NO MOVEMENT CANNOT MOVE; IT IS NOT CORNERED. A goblin whose
+// speed is nothing this turn (grappled, restrained: the sheet's speed, not a
+// hold) stands and says why, and does not spend its action on a Dodge. The
+// grappled turned creature's escape is the named gap (it is not built).
+func (s *CorneredSuite) TestAWalkerWithNoMovementCannotMoveAndDoesNotDodge() {
+	still := goblinSheet()
+	still.SpeedFeet = 0
+	host := turntest.New(sheetFacts{alice: {SpeedFeet: 30}, goblin: still}, &swingRecorder{}, nil)
+	enc, _ := s.corridor(20, host, host.Actors(quietMover{}, false), flight(true, encounter.CorneredDodge))
+
+	s.endTurn(enc)
+
+	s.Empty(host.Dashes, "nowhere it could run")
+	s.Empty(host.Dodges, "it cannot move, which is not being cornered")
+	s.Equal(1, host.Left(goblin).ActionsLeft)
+	stayed := s.beats(enc, encounter.BeatStayed)
+	s.Require().Len(stayed, 1)
+	s.Equal(map[string]any{
+		"beat": encounter.BeatStayed, "member": string(goblin), "cause": coTurned.String(),
+		"why": "cannot move: it has no movement this turn",
+	}, stayed[0])
+}
+
+// THE HOST'S ACTORS ARE BOUND AT LOAD AND AT REBIND, because session loads
+// the encounter for every verb: this is the path every Dodge and every run in
+// play takes. A cornered Dodge and a run, each after a load, and each after a
+// rebind of a load that was given neither.
+func (s *CorneredSuite) TestTheDodgerAndTheDasherSurviveALoadAndARebind() {
+	cases := []struct {
+		name   string
+		cells  int
+		intent encounter.Routed
+		asked  func(h *turntest.Host) []encounter.MemberID
+	}{
+		{"a cornered Dodge", 2, flight(true, encounter.CorneredDodge), func(h *turntest.Host) []encounter.MemberID { return h.Dodges }},
+		{"a run", 20, flight(true, encounter.CorneredDodge), func(h *turntest.Host) []encounter.MemberID { return h.Dashes }},
+	}
+	for _, tc := range cases {
+		for _, rebind := range []bool{false, true} {
+			name := tc.name + " after a load"
+			if rebind {
+				name += " and a rebind"
+			}
+			s.Run(name, func() {
+				host := s.host()
+				actors := host.Actors(quietMover{}, false)
+				enc, driver := s.corridor(tc.cells, host, actors, tc.intent)
+
+				given := actors
+				if rebind {
+					given.Dodger, given.Dasher = nil, nil
+				}
+				loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{
+					Data: enc.ToData(), Capabilities: corridorCaps(host, given, driver),
+				})
+				s.Require().NoError(err)
+				if rebind {
+					s.Require().NoError(loaded.Rebind(&encounter.RebindInput{Capabilities: corridorCaps(host, actors, driver)}))
+				}
+
+				s.endTurn(loaded)
+
+				s.Equal([]encounter.MemberID{goblin}, tc.asked(host))
+			})
+		}
+	}
+}
+
+// AN APPROACH CAN BE CORNERED TOO. A walker sent toward alice with its own
+// kin standing in every cell between them can pass through them and stop on
+// none: nothing it can stand on is nearer, it has not arrived, and it Dodges.
+func (s *CorneredSuite) TestAnApproachWithNowhereNearerIsCorneredAndDodges() {
+	host := turntest.New(sheetFacts{
+		alice: {SpeedFeet: 30}, goblin: goblinSheet(), "kin-1": goblinSheet(), "kin-2": goblinSheet(),
+	}, &swingRecorder{}, nil)
+	toward := encounter.Routed{
+		Policy: encounter.MoveToward, Anchor: alice, Cause: coTurned,
+		Kind: encounter.MoveCompelled, Cornered: encounter.CorneredDodge,
+	}
+	driver := &scriptedDriver{intents: []encounter.TurnIntent{toward}}
+	enc, err := encounter.NewEncounter(&encounter.SetupInput{
+		Field: encounter.FieldInput{
+			Canvas:  openAir(),
+			Regions: []encounter.RegionInput{rectRegion("corridor", 0, 0, 4, 1)},
+		},
+		Members: []encounter.MemberInput{
+			{ID: alice, Kind: encounter.KindPlayer, Position: coCell(0)},
+			{ID: goblin, Kind: encounter.KindMonster, Position: coCell(3), Behaviors: ordinaryBehavior(nil)},
+			{ID: "kin-1", Kind: encounter.KindMonster, Position: coCell(1), Behaviors: ordinaryBehavior(nil)},
+			{ID: "kin-2", Kind: encounter.KindMonster, Position: coCell(2), Behaviors: ordinaryBehavior(nil)},
+		},
+		Endings:      []encounter.EndingInput{{Key: "withdrawn", Trigger: encounter.TriggerExternal{}}},
+		Capabilities: corridorCaps(host, host.Actors(quietMover{}, false), driver),
+	})
+	s.Require().NoError(err)
+
+	s.endTurn(enc)
+
+	s.Equal(coCell(3), whereIs(s.T(), enc, goblin))
+	s.Equal([]encounter.MemberID{goblin}, host.Dodges, "cornered short of her: it dodges")
+	stayed := s.beats(enc, encounter.BeatStayed)
+	s.Require().NotEmpty(stayed)
+	s.Equal(true, stayed[0]["dodged"])
+	s.Contains(stayed[0]["why"], "nowhere nearer")
 }

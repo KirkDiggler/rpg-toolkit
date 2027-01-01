@@ -777,12 +777,20 @@ type Routed struct {
 	Kind MoveKind
 }
 
-// CorneredAnswer is what a [Routed] walker does when it is CORNERED: when its
-// route has no step, because no cell it can reach and stand on this turn is
-// strictly farther from whom it flees ([MoveAway]) or nearer whom it
-// approaches ([MoveToward]). A walker that gets ANY distance is not cornered,
-// however short of its reach it stops (Kirk's 21x: ending farther away is
-// enough for now). The answer is the compulsion's data, handed in by the host
+// CorneredAnswer is what a [Routed] walker does when it is CORNERED: when it
+// has movement to spend and its route still has no step, because no cell it
+// can reach and stand on this turn is strictly farther from whom it flees
+// ([MoveAway]) or nearer whom it approaches ([MoveToward]). A walker that gets
+// ANY distance is not cornered, however short of its reach it stops (Kirk's
+// 21x: ending farther away is enough for now).
+//
+// TWO EMPTY ROUTES ARE NOT CORNERED, and stand whatever the answer
+// ([Encounter.whyStill]): a walker sent toward its anchor that is already
+// beside it (or on its authored cell) has ARRIVED, and has obeyed; and a
+// walker with no movement this turn (a speed of nothing: grappled,
+// restrained) CANNOT MOVE. 2014's turned creature that is grappled tries to
+// escape before it Dodges; that escape is a named gap, not built, and it
+// stands. The answer is the compulsion's data, handed in by the host
 // (rpg-project#1949, call 21b); this module decides only that the walker is
 // cornered, because only the board knows the room.
 type CorneredAnswer string

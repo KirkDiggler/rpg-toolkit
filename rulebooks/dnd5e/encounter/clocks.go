@@ -1457,9 +1457,17 @@ func (e *Encounter) executeTurnIntent(
 		at := uint64(e.clock.ToData().HighWater)
 
 		if len(route.Path) == 0 {
-			// CORNERED ([CorneredAnswer]): the compulsion says what it does
-			// here, and the stayed beat says what it did.
-			if berr := e.answerCornered(activeID, it, route.StoppedBy, coords.Clock, at); berr != nil {
+			// WHY IT IS STILL decides what it does: a walker that has
+			// arrived or cannot move stands, and only a CORNERED one gives
+			// the compulsion's answer ([CorneredAnswer]).
+			why, cornered := e.whyStill(activeID, it, anchorCell, CellsFromFeet(reach), route.StoppedBy)
+			var berr error
+			if cornered {
+				berr = e.answerCornered(activeID, it, why, coords.Clock, at)
+			} else {
+				berr = e.appendStayedBeat(activeID, it.Cause, why, at)
+			}
+			if berr != nil {
 				return false, nil, berr
 			}
 			// A SEARCH WITH NOWHERE LEFT TO GO IS OVER (memory.go, R5): it
@@ -1656,6 +1664,41 @@ func (e *Encounter) refuseUnpaidDash(
 	budget.MovementFeet += speedFeet
 
 	return false, nil
+}
+
+// stillArrived and stillNoMovement are the sentences a [Routed] walker with an
+// empty route stands with when it is NOT cornered ([Encounter.whyStill]).
+const (
+	stillArrived    = "already where it was sent"
+	stillNoMovement = "cannot move: it has no movement this turn"
+)
+
+// whyStill is why a [Routed] walker's route has no step, and whether that is
+// being CORNERED ([CorneredAnswer]). Three reasons, in this order:
+//
+//   - ARRIVED: sent toward its anchor and already within one cell of it (or
+//     on the authored cell it was sent to). It has obeyed; it stands.
+//   - CANNOT MOVE: the walk could reach no cell at all (a speed of nothing
+//     this turn: grappled, restrained). It stands. A creature HELD by its
+//     sheet ([SheetFacts.CannotMove]) never routes: it stays held first.
+//   - CORNERED: anything else, which is the route's own sentence (nowhere
+//     farther, nowhere nearer). The compulsion's answer applies.
+//
+// No reason is an empty sentence: the two routes that return empty without
+// one ([cellQuery.routeToward] beside its anchor, and a budget of nothing)
+// are the first two reasons, and every other empty route names why.
+func (e *Encounter) whyStill(
+	member MemberID, it Routed, anchor spatial.Position, reachCells int, stoppedBy string,
+) (string, bool) {
+	if it.Policy == MoveToward {
+		if from, placed := e.canvas.GetEntityPosition(string(member)); placed && e.Distance(from, anchor) <= 1 {
+			return stillArrived, false
+		}
+	}
+	if reachCells <= 0 {
+		return stillNoMovement, false
+	}
+	return stoppedBy, true
 }
 
 // dodgeUnpayable is the sentence a cornered Dodge on a turn is refused with

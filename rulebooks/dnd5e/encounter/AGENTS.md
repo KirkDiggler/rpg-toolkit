@@ -95,7 +95,8 @@ the ask, and the walk provokes as any walk does. `Dasher` has a member's sheet p
 turn (rpg-project#1131); nil refuses the run, told, because nobody can be paid for it. A routed
 run is routed first and charged only when its route has a step. `Dodger` has a cornered compelled
 walker's sheet take the Dodge on a turn (`Routed.Cornered` is `dodge`, rpg-project#1949 call 21b):
-cornered is an empty route, and the stayed beat then carries `"dodged": true`; nil refuses the
+cornered is an empty route for a walker that has movement and has not arrived (one already beside
+its anchor has obeyed, and one with no movement cannot move: both stand), and the stayed beat then carries `"dodged": true`; nil refuses the
 Dodge, told, and the walker stands, as it does on the world clock.
 `Activator` has a member use a named ability on its turn (rpg-toolkit ADR-0051): the host resolves
 it at the rules' one door and tells it itself, by `RecordActivation`. Nil makes no ability payable

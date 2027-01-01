@@ -6,9 +6,13 @@ This run is the encounter's part of call 21b for story [rpg-project#1949](https:
 
 - **`Routed.Cornered`** (`CorneredAnswer`: `stand` or `dodge`; the zero value stands). It is the compulsion's answer, handed in by the host.
   - An answer this module does not know aborts the verb with `ErrBadCornered`, as an unknown move kind does.
-- **Cornered means an empty route.** No cell the walker can reach and stand on this turn is strictly farther from whom it flees (or nearer whom it approaches). The route is asked for the reach the run would give.
+- **Cornered means an empty route for a walker that has movement and has not arrived** (`whyStill`). No cell the walker can reach and stand on this turn is strictly farther from whom it flees (or nearer whom it approaches). The route is asked for the reach the run would give.
   - A walker that gets any distance is not cornered (Kirk's 21x: ending farther away is enough for now).
-  - This is the existing branch that writes the stayed beat.
+  - Cornered is one of three reasons a route is empty. Review 6586166678 found the first build read all three as cornered:
+    - **Arrived:** a walker sent toward its anchor that already stands within a cell of it has obeyed. It stands with "already where it was sent", and never Dodges.
+    - **Cannot move:** a walk that can reach no cell at all (a speed of nothing: grappled, restrained) stands with "cannot move: it has no movement this turn", and never Dodges. A held creature (`SheetFacts.CannotMove`) still stays held before it routes. The grappled turned creature's escape is the named gap, not built.
+    - **Cornered:** the route's own sentence (nowhere farther, nowhere nearer). The cornered answer applies.
+  - No stayed beat of a routed walk now carries an empty `why`. The arrived and no-movement stands used to say `""`; they now say their sentence. No existing test pinned the empty one.
 - **`Dodger`** (an optional actor, like `Dasher`) has the sheet take the Dodge: it spends the action and gives the dodging status. On a turn it is ask, then spend, then tell.
   - With no action left, it is refused in words: "<route's sentence>: it cannot dodge: its action is spent".
   - With no Dodger wired, it is refused in words: "... nobody can be paid for its dodge".
@@ -44,12 +48,24 @@ Both were needed because a capability was added. Every behavioural expectation i
 
 **One behaviour moved, pinned by no test before:** a cornered runner whose Dash could not be paid (no action, or no Dasher) used to stand with the run's refusal (`encounter:table:dash`, "its action is spent"). It now never asks for the run, and gives its cornered answer under the compulsion's cause.
 
+Repair (review 6586166678):
+- An approach beside its anchor stands and does not Dodge.
+- A walker with no movement stands and does not Dodge.
+- An approach with its kin in every cell between it and alice has nowhere nearer: it is cornered, and Dodges.
+- The Dodger and the Dasher are pinned surviving `LoadEncounter`, and a load then `Rebind` (session loads per verb). Dropping either from the load, or the Dodger from Rebind, is red.
+
 ## What session must do
 
 `session/compelled.go` builds the `Routed`. It must:
 - carry `resolution.MoveDirective.Dash` into `Routed.Dash`;
 - carry `MoveDirective.Cornered` into `Routed.Cornered` (`encounter.CorneredAnswer(directive.Cornered)`; the values are the same words);
-- wire an `encounter.Dodger` that spends the price (`monster.CostOfDodge` for a monster, the action for a character) and gives the rulebook's `dodging` status, as its Dasher spends the run.
+- wire an `encounter.Dodger` that spends the price (`monster.CostOfDodge` for a monster, the action for a character) and gives the rulebook's `dodging` status, as its Dasher spends the run;
+- wire that Dodger at **load and rebind**, not only at setup, because every verb loads;
+- carry `dodged`: the stayed-beat decoder (`session/act_family.go:250`) reads member, cause and why only, so `StayAct` needs the field, and then the wire.
+
+## For later (the reviewer's note, Kirk's call then, not now)
+
+`Disengager`, `Dasher` and `Dodger` are three copies of one ask-spend-tell shape. Each costs an interface, fields on `Actors` and `Encounter`, the load, the setup, `Rebind`, and two structural tests. A fourth is where one "priced act" seam (or the existing `Activator`, which already carries named abilities) gets decided.
 
 ## Not verified
 
