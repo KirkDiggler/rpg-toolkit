@@ -143,7 +143,20 @@ them: the break speaks for the hold, each status it took off for itself.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. The integration branch (rpg-toolkit#3211) pins
-rulebooks/dnd5e v0.339.10, resolution v0.117.22 and encounter v0.349.7. A
+rulebooks/dnd5e v0.347.0, resolution v0.118.1 and encounter v0.350.0. Every
+door the session reads a held status through for someone other than the
+rules (a sheet's rows, the held facts the encounter is told, a watcher's
+sighting, a creature's own status-change moments, a refused step's line)
+asks the verb's world game whether a player is told of the copy
+(`Game.QuietHeld`, `Game.Quiet`, `Game.View`): a keeper's or a group's
+record, yet_to_act and a world status declared `told: never` are named at
+none of them. Resolution leaves a quiet giving, ending and break removal out
+of its lists; its refused steps still name a quiet status, and the session
+drops those. A walk that joins a running fight inside a step (the walker
+back in an opponent's view, rpg-project#2066) reports `JoinedCombat`, read
+from the walker's clock, since the step names no join. Known gap: Bardic
+Inspiration's candidates are still range only; gating them on the
+encounter's `HearsVoiceOf` is the follow-up. A
 party launched in sight of a hostile is in a fight at launch, and a launch
 place acts on that fight's first turn start. A status a held status's step
 gives that no door's outcome tells (`Output.Given`, `BoundaryOutcome.Given`,

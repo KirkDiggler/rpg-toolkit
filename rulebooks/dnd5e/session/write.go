@@ -311,7 +311,7 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 	}
 	// WHAT THE FIRST REST GAVE AND ITS SHEETS REFUSED is told once the
 	// joiner stands on the board to be shown it ([restTold]).
-	if err := told.tell(scope.enc); err != nil {
+	if err := told.tell(scope); err != nil {
 		return nil, fmt.Errorf("join: %w", saveErrorAfterWrites(scope, "", err))
 	}
 

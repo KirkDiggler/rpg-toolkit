@@ -528,7 +528,6 @@ func recordActivation(
 		results, given = splitResults(results, func(r encounter.ActivationResult) bool {
 			return r.Kind == encounter.ResultStatusGiven && r.Address != nil && r.Address.Link == thingApplication
 		})
-		given = withoutBookkeeping(given)
 		if startedOver {
 			// A giving that started over is told with that detail, as a
 			// line's restart is ([givingResult]).
@@ -582,7 +581,7 @@ func activationInput(
 ) *encounter.RecordActivationInput {
 	return &encounter.RecordActivationInput{
 		Actor: actor, Target: target, Ability: ability,
-		Results:             withoutBookkeeping(withoutBroken(slices.Concat(results, ended), told)),
+		Results:             withoutBroken(slices.Concat(results, ended), told),
 		ConcentrationChecks: told.Checks, ConcentrationBreaks: told.Breaks,
 	}
 }

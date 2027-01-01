@@ -72,6 +72,35 @@ func (s *LevelUpSuite) TestABardTakesTheLevelAndTheSheetHoldsIt() {
 	s.Equal("Bard", out.Gained.ClassName)
 }
 
+// TestABardTakingLevelTwoIsAJackOfAllTrades traces Jack of All Trades
+// (rulebook v0.346.0, rpg-toolkit#3305: half the proficiency bonus on every
+// ability check made without proficiency, and on initiative) from the level
+// the session writes to the numbers the session reads of the stored sheet:
+// the passive Perception the encounter hears with, and the initiative
+// modifiers the roll takes. Belwyn (WIS 12, untrained in Perception,
+// proficiency 2) reads 11 at level 1 and 12 at level 2; her initiative gains
+// a +1 from the feature's status. Mutant (run by hand): the stored sheet's
+// jack_of_all_trades status dropped before the second read, which reads 11
+// and Dexterity alone.
+func (s *LevelUpSuite) TestABardTakingLevelTwoIsAJackOfAllTrades() {
+	ctx := context.Background()
+	mgr, characters := advancementManager(s.T(), testDice{}, advancingBard("belwyn"))
+	passive, initiative, err := session.CharacterReadsForTest(ctx, characters.byID["belwyn"])
+	s.Require().NoError(err)
+	s.Equal(11, passive, "level 1: 10 plus WIS 1, untrained")
+	s.Equal([]string{"Dexterity:2"}, initiative, "level 1: her Dexterity alone")
+
+	_, err = mgr.LevelUp(ctx, &session.LevelUpInput{
+		Character: "belwyn", HitPointMethod: session.HitPointsAverage, Choices: bardTakesHealingWord(),
+	})
+	s.Require().NoError(err)
+
+	passive, initiative, err = session.CharacterReadsForTest(ctx, characters.byID["belwyn"])
+	s.Require().NoError(err)
+	s.Equal(12, passive, "level 2: half her proficiency bonus on an untrained check")
+	s.Equal([]string{"Dexterity:2", "Jack of All Trades:1"}, initiative, "level 2: and half on initiative")
+}
+
 // TestTheLevelReportsWhichPoolsItMoved pins the account a host renders.
 //
 // Both rows below are TRANSITIONS from a nonzero maximum, which is what makes

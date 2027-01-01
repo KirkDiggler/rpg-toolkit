@@ -367,7 +367,9 @@ func (s *LandSuite) TestScaleInBatchCannotWriteBackAnEndedBenefit() {
 	holdings := func() map[string]string {
 		data, err := s.mgr.sheetsFor(s.scope).load(ctx, "receiver", receiver)
 		s.Require().NoError(err)
-		copies, ok := statusCopies(data.Statuses)
+		game, err := s.scope.game()
+		s.Require().NoError(err)
+		copies, ok := statusCopies(game, data.Statuses)
 		s.Require().True(ok)
 		got := map[string]string{}
 		for _, held := range copies {
@@ -726,12 +728,42 @@ func (s *LandSuite) TestAStepASheetRefusedIsToldToItsHolder() {
 	s.Empty(s.shownTo("goblin"), "the holder alone is told")
 }
 
+// TestAStepOfAStatusNoPlayerIsToldOfIsToldNowhere: a refused step names its
+// status to its holder ([resolution.RefusedStep.Name]), and resolution hands
+// a quiet status's refused step back as any (rpg-toolkit#3294 quiets its
+// givings and endings, not its refusals). The landing asks the verb's game
+// ([status.Game.Quiet]) and tells neither the rulebook's quiet yet_to_act
+// nor a world status declared told never, while a told status's refusal
+// beside them is still told. Mutants: tellRefused not asking quietness; the
+// landing asking the rulebook's game alone (the world's told-never status
+// then told).
+func (s *LandSuite) TestAStepOfAStatusNoPlayerIsToldOfIsToldNowhere() {
+	ctx := context.Background()
+	watched := json.RawMessage(`{"name":"Watched","told":"never","maintenance":[{"ends_on":"rest"}],"again":"refused"}`)
+	s.mgr.worldStatuses = fixedWorldStatuses{"sess": {"watched": watched}}
+	s.scope.forgetGame()
+	game, err := s.scope.game()
+	s.Require().NoError(err)
+	s.Require().True(game.Quiet("watched"), "fixture: the world's status declares told never")
+	s.Require().True(game.Quiet("yet_to_act"), "fixture: the rulebook's yet_to_act is quiet")
+
+	out := &resolution.Output{Refused: []resolution.RefusedStep{
+		{Holder: "fighter", Status: "watched", Name: "Watched", Why: "cannot be held: no"},
+		{Holder: "fighter", Status: "yet_to_act", Name: "Yet To Act", Why: "cannot be held: no"},
+		{Holder: "fighter", Status: "frenzied", Name: "Frenzied", Step: "grants one bonus melee attack", Why: "no turn to hold it"},
+	}}
+	_, err = s.mgr.land(ctx, s.scope, out, &landing{Live: s.scope.enc})
+	s.Require().NoError(err)
+	s.Equal([]string{"Frenzied grants one bonus melee attack: no turn to hold it"}, s.shownTo("fighter"),
+		"the told status alone is shown; neither quiet one is named")
+}
+
 // TestARefusedStepWithNoNameIsRefusedNotShownByItsID: the words a refused
 // step is shown in name the held copy as a player sees it
 // ([resolution.RefusedStep.Name]); a refusal naming nothing is a malformed
 // answer, refused, and its id is never shown in its place.
 func (s *LandSuite) TestARefusedStepWithNoNameIsRefusedNotShownByItsID() {
-	err := tellRefused(s.scope.enc, []resolution.RefusedStep{
+	err := tellRefused(s.scope.enc, nil, []resolution.RefusedStep{
 		{Holder: "fighter", Status: "frenzied", Step: "grants one bonus melee attack", Why: "no turn to hold it"},
 	})
 	s.Require().ErrorIs(err, ErrInvalidWorld)

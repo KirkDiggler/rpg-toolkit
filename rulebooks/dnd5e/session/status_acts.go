@@ -10,6 +10,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // whenGivenCarried names the one giving whose when-given acts the verb
@@ -276,10 +277,12 @@ func (s *writeScope) tellHeldTakes() error {
 // refused step is never silent. Why is shown and never read: nothing here
 // tells one refusal from another. A holder that is no member of the run (a
 // place) has no screen and is told nothing; a run the call closed is told
-// nothing more, as its saves are not ([tellSaved]).
+// nothing more, as its saves are not ([tellSaved]). A step of a status no
+// player is told of is told nowhere ([quiet.refusals], asked of game).
 //
 // Errors: the encounter's refusal of a shown line.
-func tellRefused(enc *encounter.Encounter, refused []resolution.RefusedStep) error {
+func tellRefused(enc *encounter.Encounter, game *status.Game, refused []resolution.RefusedStep) error {
+	refused = quietBy(game).refusals(refused)
 	if len(refused) == 0 {
 		return nil
 	}

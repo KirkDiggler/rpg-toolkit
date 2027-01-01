@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -46,22 +45,4 @@ func (s *StatusRefReadsSuite) TestAHeldStatusOfferIsStillReadAsOne() {
 	s.False(statusOffer(offering(*refs.Features.WardingFlare())), "a feature's ref is no status")
 	s.False(statusOffer(offering(core.Ref{Module: refs.Module, Type: "conditions", ID: "opportunity_attack"})),
 		"the old conditions type is no status")
-}
-
-// TestABookkeepingRecordIsStillReadAsOne: a giving or ending at a
-// bookkeeping record's status ref is bookkeeping and is never told; the same
-// id under the old conditions type is not read as a status, so it is not.
-func (s *StatusRefReadsSuite) TestABookkeepingRecordIsStillReadAsOne() {
-	const group = "group-music"
-	s.Require().True(status.IsBookkeeping(group), "fixture: a group's record is bookkeeping")
-	at := func(ref string) encounter.ActivationResult {
-		return encounter.ActivationResult{
-			Kind:    encounter.ResultStatusEnded,
-			Address: &encounter.StatusAddress{MemberID: "alice", StatusKey: encounter.StatusKey{StatusRef: ref, Link: "cast-1"}},
-		}
-	}
-
-	s.True(bookkeepingRecord(at(status.RefOf(group).String())), "under the statuses type")
-	s.False(bookkeepingRecord(at("dnd5e:conditions:"+group)), "under the old conditions type")
-	s.False(bookkeepingRecord(at(refs.Statuses.Blessed().String())), "control: a status a creature is under")
 }

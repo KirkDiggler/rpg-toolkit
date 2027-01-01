@@ -101,7 +101,7 @@ func tellGivenRecord(given []encounter.ActivationResult) func(*encounter.Encount
 //
 // A giving at the top of a deepening status changed nothing
 // ([generic.Deepened.Unchanged]) and is not told, as a door's is not; a
-// bookkeeping record's giving is never told ([withoutBookkeeping]). A run the
+// quiet status's giving is in no list resolution hands back ([quiet]). A run the
 // call closed is told nothing more, as its endings are not ([tellEnded]).
 // What a giving came from (its typed From) is not told yet: the record's
 // result carries no origin until rpg-project#2057.
@@ -124,7 +124,6 @@ func tellGivings(enc *encounter.Encounter, given []resolution.ImposedEffect) err
 			Origin: resultOriginOf(g.From, g.FromLink), Deepened: resultDeepenedOf(g.Deepened),
 		})
 	}
-	told = withoutBookkeeping(told)
 	if len(told) == 0 {
 		return nil
 	}
@@ -153,12 +152,20 @@ func (r *restTold) add(given []resolution.ImposedEffect, refused []resolution.Re
 }
 
 // tell tells what the rest gave ([tellGivings]) and then what it refused
-// ([tellRefused]).
+// ([tellRefused]), asking the verb's game which refusals no player is told
+// of.
 //
-// Errors: either teller's.
-func (r *restTold) tell(enc *encounter.Encounter) error {
-	if err := tellGivings(enc, r.given); err != nil {
+// Errors: either teller's; the verb's game's ([writeScope.game]).
+func (r *restTold) tell(scope *writeScope) error {
+	if err := tellGivings(scope.enc, r.given); err != nil {
 		return err
 	}
-	return tellRefused(enc, r.refused)
+	if len(r.refused) == 0 {
+		return nil
+	}
+	game, err := scope.game()
+	if err != nil {
+		return err
+	}
+	return tellRefused(scope.enc, game, r.refused)
 }

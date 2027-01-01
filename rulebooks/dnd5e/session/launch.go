@@ -407,7 +407,7 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 
 	// 4c. WHAT THE FIRST RESTS GAVE AND THEIR SHEETS REFUSED is told now the
 	// party stands on the board to be shown it ([restTold]).
-	if err := told.tell(scope.enc); err != nil {
+	if err := told.tell(scope); err != nil {
 		return nil, fmt.Errorf("launch: %w", saveErrorAfterWrites(scope, "", err))
 	}
 

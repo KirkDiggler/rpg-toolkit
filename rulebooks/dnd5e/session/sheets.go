@@ -480,8 +480,10 @@ func characterStatuses(sheet *character.Character, game *status.Game) (*statusSh
 
 // statusSheet is one sheet's held statuses read the rulebook's way: as
 // saved, as loaded from the game ([status.Game.LoadHeld]) and as the sheet's
-// questions answer them ([status.ReadSheet]).
+// questions answer them ([status.ReadSheet]), with the game it was read in,
+// which says what no player is told of ([status.Game.QuietHeld]).
 type statusSheet struct {
+	game  *status.Game
 	saved []status.Data
 	held  status.Held
 	read  status.SheetRead
@@ -505,26 +507,53 @@ func readStatuses(game *status.Game, saved []status.Data, facts status.SheetFact
 	if err != nil {
 		return nil, err
 	}
-	return &statusSheet{saved: saved, held: held, read: read}, nil
+	return &statusSheet{game: game, saved: saved, held: held, read: read}, nil
 }
 
-// titles is each of ids as a player is shown it ([status.TitleOf]), in order.
+// notShown is what a player is shown in place of a status no player is told
+// of, in the rulebook's words for one ([status.Game.WhyInWords] says a quiet
+// status as "something you are not shown").
+const notShown = "something you are not shown"
+
+// titles is each of ids as a player is shown it ([status.TitleOf]), in order:
+// a status no player is told of ([statusSheet.quiet]) as [notShown], so the
+// entry stands (what it takes away is still taken) and its name is said
+// nowhere. The rulebook refuses an answer on a quiet status ([status.Decode]),
+// so a sheet read names none today; this is the door's own guard.
 func (r *statusSheet) titles(ids []string) []string {
 	if len(ids) == 0 {
 		return nil
 	}
 	out := make([]string, len(ids))
 	for i, id := range ids {
+		if r.quiet(id) {
+			out[i] = notShown
+			continue
+		}
 		out[i] = status.TitleOf(r.held, id)
 	}
 	return out
 }
 
+// quiet is whether no player is told of the status id as this sheet holds it:
+// [status.Game.QuietHeld] of its held copy, so a copy whose entry is gone
+// keeps its own quietness; [status.Game.Quiet] of the id when no copy is
+// held.
+func (r *statusSheet) quiet(id string) bool {
+	for _, st := range r.held {
+		if st.Name == id {
+			return r.game.QuietHeld(st)
+		}
+	}
+	return r.game.Quiet(id)
+}
+
 // heldReads is the sheet's held facts as the encounter is told them: what
 // takes moving, speaking, acting and noticing away, by title, in the order
 // held; the site's statuses it holds and the rulebook's, each by id, once,
-// in id order, a bookkeeping record ([status.IsBookkeeping]) left out, split
-// by who owns the id.
+// in id order, every copy no player is told of ([status.Game.QuietHeld]: a
+// keeper's or a group's record, yet_to_act, a world status told never) left
+// out, split by who owns the id.
 func (r *statusSheet) heldReads() heldReads {
 	out := heldReads{
 		cannotMove:   r.titles(r.read.Cannot[status.CanMove]),
@@ -533,14 +562,14 @@ func (r *statusSheet) heldReads() heldReads {
 		cannotNotice: r.titles(r.read.Cannot[status.CanNotice]),
 	}
 	seen := map[string]bool{}
-	for _, d := range r.saved {
+	for i, d := range r.saved {
+		if r.game.QuietHeld(r.held[i]) {
+			continue // No player is told of it: no held status is named by it.
+		}
 		if seen[d.ID] {
 			continue
 		}
 		seen[d.ID] = true
-		if status.IsBookkeeping(d.ID) {
-			continue // A keeper's or a group's record, not a status she is under.
-		}
 		if isRulebookStatus(d.ID) {
 			out.heldConditions = append(out.heldConditions, d.ID)
 		} else {
@@ -577,7 +606,8 @@ func participantStatuses(ctx context.Context, p resolution.Participant, game *st
 }
 
 // sheetStatusRows are the rows a sheet shows for the statuses it holds
-// ([status.View], which leaves bookkeeping out), each with its status ref,
+// ([status.Game.View], which leaves out every copy no player is told of),
+// each with its status ref,
 // in the order held. Errors: a held status the game does not have, as
 // [status.Game.LoadHeld] reports it.
 func sheetStatusRows(game *status.Game, saved []status.Data) ([]StatusRow, error) {
@@ -585,7 +615,7 @@ func sheetStatusRows(game *status.Game, saved []status.Data) ([]StatusRow, error
 	if err != nil {
 		return nil, err
 	}
-	views := status.View(held)
+	views := game.View(held)
 	rows := make([]StatusRow, 0, len(views))
 	for _, view := range views {
 		row := StatusRow{Title: view.Title, Detail: view.Detail, Giver: view.Giver, Inert: string(view.Inert), Have: view.Have, Does: view.Does}

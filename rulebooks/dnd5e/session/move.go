@@ -83,7 +83,10 @@ type MoveOutput struct {
 	// StopReason is the observation-safe explanation for an ordinary obstruction.
 	StopReason string         `json:"stop_reason,omitempty"`
 	Status     MovementStatus `json:"status"`
-	// JoinedCombat reports entry from the current cell before the next step.
+	// JoinedCombat reports entry into a fight the walk did not form: from
+	// the current cell before the next step, or inside a step (one that
+	// brought her back into an opponent's view, or whose given status formed
+	// a fight), read from her clock; Formed stays nil for it.
 	JoinedCombat bool `json:"joined_combat,omitempty"`
 	// Steps is what actually happened, in order.
 	//
@@ -850,6 +853,30 @@ func (m *Manager) walk(
 		if stepped.Formed != nil {
 			res.formed = projectFormed(stepped.Formed)
 			return nil
+		}
+
+		// A STEP THAT JOINED A RUNNING FIGHT STOPS THE WALK, as an admission
+		// before a step does ([encounter.Encounter.AdmitWalk]). Since
+		// rpg-project#2066 ("seeing an enemy can start a fight") a walker an
+		// opponent had lost sight of is contact again the step it comes back
+		// into view, and the step's own look joins her to the fight already
+		// running: the step answers with no Formed, since nothing formed, and
+		// names no join. Her clock is the answer: a walker who stepped on the
+		// world's clock and stands on a turn's now is in a fight she entered
+		// inside the step (a fight a status given in the step formed reads
+		// the same). The rest of the path is dropped; a walk whose last step
+		// this was still completed.
+		if clock.Kind == encounter.ClockWorld {
+			after, afterErr := scope.enc.ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(member)})
+			if afterErr != nil {
+				return translate(afterErr)
+			}
+			if after.Kind == encounter.ClockTurn {
+				res.joinedCombat = true
+				if i < len(path)-1 {
+					return nil
+				}
+			}
 		}
 
 		// A CREATURE THAT ANSWERED THE WALKER STOPS THE WALK THE SAME WAY

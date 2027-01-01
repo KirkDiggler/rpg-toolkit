@@ -52,7 +52,7 @@ type departure struct {
 //
 // Errors: [restTold.tell]'s.
 func (d *departure) tell(scope *writeScope) error {
-	return d.told.tell(scope.enc)
+	return d.told.tell(scope)
 }
 
 // closePlaces ends the sight areas the departure leaves standing, as
@@ -170,7 +170,7 @@ func (m *Manager) depart(ctx context.Context, scope *writeScope, leavers []strin
 				out.add(removed)
 			}
 		}
-		out.breaks = append(out.breaks, breaksWithoutBookkeeping(left.ConcentrationBreaks)...)
+		out.breaks = append(out.breaks, left.ConcentrationBreaks...)
 	}
 
 	return out, nil
@@ -208,9 +208,6 @@ func leaverChanged(leaver string, left *resolution.DepartOutput) bool {
 
 // add files one removal under the member it came off.
 func (d *departure) add(removed encounter.ActivationResult) {
-	if bookkeepingRecord(removed) {
-		return // a bookkeeping record is no status ending on its holder
-	}
 	member := ""
 	if removed.Address != nil {
 		member = string(removed.Address.MemberID)

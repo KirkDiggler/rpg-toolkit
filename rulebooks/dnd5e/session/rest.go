@@ -211,7 +211,7 @@ func (m *Manager) Rest(ctx context.Context, in *RestInput) (*RestOutput, error) 
 	for _, result := range results {
 		told.add(result.out.Given, result.out.Refused)
 	}
-	if err := told.tell(scope.enc); err != nil {
+	if err := told.tell(scope); err != nil {
 		return nil, fmt.Errorf("rest: %w", reportUnrecorded(scope, err))
 	}
 
@@ -373,8 +373,8 @@ func (m *Manager) restOne(
 			// full ref, each broken concentration with what it held, every
 			// condition or effect the rest took off the rester.
 			ResourcesRefilled:   refStrings(out.Result.Refilled),
-			ConcentrationBreaks: breaksWithoutBookkeeping(out.ConcentrationBreaks),
-			Ended:               withoutBookkeeping(out.Ended),
+			ConcentrationBreaks: out.ConcentrationBreaks,
+			Ended:               out.Ended,
 		},
 		emptied: endedPlaces(out.PlacesEnded, out.DirtyPlaces),
 	}, nil

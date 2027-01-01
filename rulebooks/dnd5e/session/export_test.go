@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/record"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -574,4 +575,29 @@ func WithRuleShapesForTest(t testing.TB, shapes map[string]json.RawMessage) {
 	was := rulebookGame
 	rulebookGame = func() *status.Game { return shaped }
 	t.Cleanup(func() { rulebookGame = was })
+}
+
+// CharacterReadsForTest is what the session reads of a stored character
+// sheet with the rulebook's game: its passive Perception as the held facts
+// carry it ([characterHeldReads]) and its initiative modifiers as the
+// initiative seam hands them to the roll ([initiativeSeam.initiativeModifiers]
+// over [character.Character.Initiative]), each as "<source>:<amount>".
+func CharacterReadsForTest(ctx context.Context, record *character.Data) (passive int, initiative []string, err error) {
+	game := rulebookGame()
+	passive, _, err = characterHeldReads(ctx, record.ID, record, game)
+	if err != nil {
+		return 0, nil, err
+	}
+	sheet, err := playCharacter(ctx, record, game)
+	if err != nil {
+		return 0, nil, err
+	}
+	answer, err := sheet.Initiative()
+	if err != nil {
+		return 0, nil, err
+	}
+	for _, m := range modifiersFor(answer.Contributions) {
+		initiative = append(initiative, fmt.Sprintf("%s:%d", m.Source.Name, m.Amount))
+	}
+	return passive, initiative, nil
 }
