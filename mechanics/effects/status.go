@@ -105,7 +105,7 @@ type Answer[D any] struct {
 }
 
 // Again is what happens when a status is given to someone who already
-// holds one of its name: one of six words. The zero value is not an
+// holds one of its name: one of five words. The zero value is not an
 // Again: Status.Check refuses it. A fleeting status is never held, so a
 // second giving of one always acts, whatever its Again.
 type Again string
@@ -116,9 +116,17 @@ const (
 	Replace Again = "replace"
 	// Stack keeps both, and both answer.
 	Stack Again = "stack"
-	// Overlap holds each one given, and only the one given first does
-	// anything. When that one ends, the next takes over. Each still ends
-	// by its own rules. Two clerics' blessings overlap.
+	// Overlap holds each one given, and only one of them does anything:
+	// the one given first. When that one ends, the next takes over. Each
+	// still ends by its own rules. Two clerics' blessings overlap.
+	//
+	// With PotentBy set, the one that does anything is instead the most
+	// potent held, by the value PotentBy names in each copy's Given
+	// ([Potency]): the 2014 rule that same-named effects do not stack and
+	// the most potent applies while their durations overlap. A weaker copy
+	// waits, held, and takes over when the stronger ends. Two bards' songs
+	// answer with the larger die; two paladins' auras with the larger
+	// bonus. See [Held.Outranks].
 	Overlap Again = "overlap"
 	// Ignore means a second giving is ignored: nothing changes and nothing
 	// fires, not even Taken.
@@ -134,19 +142,6 @@ const (
 	// with one pool, never copies counted.
 	// Held.Deepens reports what a giving would do.
 	Deepen Again = "deepen"
-	// MostPotent means same-named effects do not stack, and the most
-	// potent one applies (the 2014 rule for combining game effects): a
-	// second giving is compared with the copy held (the first of its name)
-	// by the value its PotentBy names in Given. A greater one takes the
-	// held copy's place, as with Replace: the held one ends, Replaced, and
-	// the new one is held with its own giver and link and hears Taken. A
-	// lesser or equal one changes nothing and fires nothing, as with
-	// Ignore, so the held copy keeps its giver, link and marks: a tie keeps
-	// the first. Two bards' songs keep the larger die, two paladins' auras
-	// the larger bonus. See [Potency] for how values compare; a value that
-	// cannot be compared is refused. Held.Outranks reports what a giving
-	// would do.
-	MostPotent Again = "most_potent"
 )
 
 // Deepening is what a second giving of a Deepen status fills on the copy
@@ -184,9 +179,9 @@ type Status[D any] struct {
 	// Deepens is what a second giving fills on the held copy when Again is
 	// Deepen; the zero value otherwise.
 	Deepens Deepening
-	// PotentBy names the value in Given that a MostPotent giving is
-	// compared by ("die"); empty otherwise. It is the one key of Given the
-	// leaf reads.
+	// PotentBy, on an Overlap status, names the value in Given by which
+	// its copies are ranked ("die"): the most potent answers rather than
+	// the first. Empty ranks them by when they were given.
 	PotentBy string
 	// Resources is the status's own pool.
 	Resources pools.Pool
@@ -212,12 +207,12 @@ type Status[D any] struct {
 // Check reports the first thing wrong with c: no Name; a resource that starts
 // outside 0 to its Max; an EndsWhenEmpty that names no resource; a fleeting
 // status with resources, endings, EndsWhenEmpty or an effect on any subject
-// but Taken; an Again that is not Replace, Stack, Overlap, Ignore,
-// Deepen or MostPotent (including the empty value, unless the status is
-// fleeting); a Deepen with no Deepens, or a Deepens without Deepen (a
-// fleeting status included); a Deepens naming a resource c does not
-// declare, or filling by anything but a fixed number of at least 1; a
-// MostPotent with no PotentBy, or a PotentBy without MostPotent; an effect with OncePer and no Name, or two
+// but Taken; an Again that is not Replace, Stack, Overlap, Ignore or
+// Deepen (including the empty value, unless the status is fleeting); a
+// Deepen with no Deepens, or a Deepens without Deepen (a fleeting status
+// included); a Deepens naming a resource c does not declare, or filling by
+// anything but a fixed number of at least 1; a PotentBy on a status whose
+// Again is not Overlap (a fleeting status included); an effect with OncePer and no Name, or two
 // effects with one Name; an ending with Unless and no Name, two endings
 // with one Name, one with Grace and no Unless, or one whose Why is a
 // reason the leaf keeps (Emptied, Ended, Replaced, Done); a fleeting status with an
@@ -243,9 +238,9 @@ func (c Status[D]) Check() error {
 	case c.Fleeting && c.Again != "":
 		return fmt.Errorf("a fleeting status is never held, so again says nothing")
 	case c.Fleeting:
-	case c.Again == Replace, c.Again == Stack, c.Again == Overlap, c.Again == Ignore, c.Again == Deepen, c.Again == MostPotent:
+	case c.Again == Replace, c.Again == Stack, c.Again == Overlap, c.Again == Ignore, c.Again == Deepen:
 	case c.Again == "":
-		return fmt.Errorf("again is not set: write %q, %q, %q, %q, %q or %q", Replace, Stack, Overlap, Ignore, Deepen, MostPotent)
+		return fmt.Errorf("again is not set: write %q, %q, %q, %q or %q", Replace, Stack, Overlap, Ignore, Deepen)
 	default:
 		return fmt.Errorf("unknown again %q", c.Again)
 	}
@@ -338,14 +333,11 @@ func (c Status[D]) with(pool pools.Pool, marks map[string]bool) Status[D] {
 	return c
 }
 
-// checkPotentBy reports what is wrong with c's Again MostPotent and its
-// PotentBy together: either without the other.
+// checkPotentBy reports a PotentBy on a status whose Again is not
+// Overlap, which holds no copies to rank.
 func (c Status[D]) checkPotentBy() error {
-	switch {
-	case c.Again == MostPotent && c.PotentBy == "":
-		return fmt.Errorf("again is %q and compares nothing: name the given value it compares in potent_by", MostPotent)
-	case c.Again != MostPotent && c.PotentBy != "":
-		return fmt.Errorf("compares %q, which only again %q does: a %q giving compares nothing", c.PotentBy, MostPotent, c.Again)
+	if c.PotentBy != "" && c.Again != Overlap {
+		return fmt.Errorf("ranks its copies by %q, which only again %q does: a %q giving holds no copies to rank", c.PotentBy, Overlap, c.Again)
 	}
 	return nil
 }
