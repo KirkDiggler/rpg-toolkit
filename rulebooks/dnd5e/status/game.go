@@ -828,17 +828,25 @@ func checkShape(name string, text []byte) error {
 
 // standInCompelled writes a compulsion's holes as stand-ins a giving could
 // fill, so the check judges what is written rather than an empty hole:
-// whom and word stand as named ("$giver" is someone; "$word" is a word),
-// and a direction stands as toward, so a pace or a cornered written beside
-// a direction hole is not read as having no direction. A pace or cornered
-// hole is left to the walk, which empties it.
+// whom stands as named ("$giver" is someone); a direction stands as
+// toward, so a pace or a cornered written beside a direction hole is not
+// read as having no direction; a pace stands as walk and a cornered as
+// stand, so a hole counts as said; a word stands as named (an act) with
+// no way beside it, and as no word beside one, so the word-and-way rules
+// judge only what is written and the giving's fill is checked again.
 func standInCompelled(d map[string]any) {
-	for key, standIn := range map[string]string{"by": "", "word": "", "direction": string(CompelToward)} {
+	word := ""
+	if direction, _ := d["direction"].(string); direction == "" {
+		word = "-" // no way: a word hole stands as its own name, an act
+	}
+	standIns := map[string]string{"by": "-", "word": word, "direction": string(CompelToward),
+		"pace": string(PaceWalk), "cornered": string(CorneredStand)}
+	for key, standIn := range standIns {
 		v, ok := d[key].(string)
 		if !ok || !strings.HasPrefix(v, "$") {
 			continue
 		}
-		if standIn == "" {
+		if standIn == "-" {
 			standIn = strings.TrimPrefix(v, "$")
 		}
 		d[key] = standIn

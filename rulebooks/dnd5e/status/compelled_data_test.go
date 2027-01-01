@@ -56,20 +56,87 @@ func (s *CompelledDataSuite) TestACompulsionThatCannotBeCarriedOutIsRefusedInWor
 
 // Door: Game.Check. What a driver can read checks clean: a way from the
 // giver; a way from a named creature; a word that is an act and no way; a
-// word beside its data (turned's form); and holes a giving fills (commanded's
-// form), a literal pace beside a direction hole included. Catches: a hole
-// read as empty (a false "no direction" or "nobody").
+// word beside its data (turned's form); a word hole and no way (an act a
+// giving names); and holes a giving fills (commanded's form), a literal pace
+// beside a direction hole included. Catches: a hole read as empty (a false
+// "compels nothing", "no direction", "nobody" or unsaid pace).
 func (s *CompelledDataSuite) TestWhatADriverCanReadChecksClean() {
 	g, err := gameOfShapes(map[string]json.RawMessage{
 		"cowed":   compelling(`"by": "$giver", "direction": "away", "pace": "walk", "cornered": "stand"`),
 		"lured":   compelling(`"by": "siren-1", "direction": "toward", "pace": "dash", "cornered": "dodge"`),
 		"grovels": compelling(`"word": "grovel", "by": "$giver"`),
+		"acts":    compelling(`"word": "$word", "by": "$giver"`),
 		"runs":    compelling(`"word": "turned", "by": "$giver", "direction": "away", "pace": "dash", "cornered": "dodge"`),
 		"chosen":  compelling(`"word": "$word", "by": "$giver", "direction": "$direction", "pace": "$pace", "cornered": "$cornered"`),
-		"led":     compelling(`"by": "$leader", "direction": "$direction", "pace": "walk"`),
+		"led":     compelling(`"by": "$leader", "direction": "$direction", "pace": "walk", "cornered": "$cornered"`),
+		"comes":   compelling(`"word": "approach", "by": "$giver", "direction": "toward", "pace": "walk", "cornered": "stand"`),
+		"flees":   compelling(`"word": "flee", "by": "$giver", "direction": "away", "pace": "dash", "cornered": "stand"`),
 	})
 	s.Require().NoError(err)
 	s.Empty(messages(g.Check()))
+}
+
+// Door: Game.Check. A Direction drives the turn; without one the Word is an
+// act. So an act (grovel) beside a Direction is refused, and while the walk
+// words are kept beside their data (approach, flee, turned) a walk word
+// whose data goes the other way is refused: two ways to say one thing may
+// not disagree. Catches: a compulsion whose word and data contradict
+// loading, leaving a driver to pick a winner.
+func (s *CompelledDataSuite) TestAWordAndItsDataThatDisagreeAreRefusedInWords() {
+	g, err := gameOfShapes(map[string]json.RawMessage{
+		"a_grovel": compelling(`"word": "grovel", "by": "$giver", "direction": "away", "pace": "walk", "cornered": "stand"`),
+		"b_comes":  compelling(`"word": "approach", "by": "$giver", "direction": "away", "pace": "dash", "cornered": "dodge"`),
+		"c_flees":  compelling(`"word": "flee", "by": "$giver", "direction": "toward", "pace": "dash", "cornered": "stand"`),
+		"d_turned": compelling(`"word": "turned", "by": "$giver", "direction": "toward", "pace": "dash", "cornered": "dodge"`),
+	})
+	s.Require().NoError(err)
+	s.ElementsMatch([]string{
+		`a_grovel: effect 0, do 0 ("compelled"): compelled's word "grovel" is an act and it also goes away: a direction drives the turn, so an act takes none`,
+		`b_comes: effect 0, do 0 ("compelled"): compelled's word "approach" goes toward and its direction says away: the word and the data must agree`,
+		`c_flees: effect 0, do 0 ("compelled"): compelled's word "flee" goes away and its direction says toward: the word and the data must agree`,
+		`d_turned: effect 0, do 0 ("compelled"): compelled's word "turned" goes away and its direction says toward: the word and the data must agree`,
+	}, messages(g.Check()))
+}
+
+// Door: Game.Give (commanded, the rulebook's). The review's two probes,
+// given through commanded's holes: approach with its data going away, and
+// grovel with a direction. Each is refused at the giving, in words.
+// Catches: the Check rule reading only shapes, never what a giving fills.
+func (s *CompelledDataSuite) TestACommandWhoseWordAndDataDisagreeIsRefusedAtTheGiving() {
+	g := status.RulebookGame()
+	give := func(with map[string]any) error {
+		with["giver"], with["turn_ends"] = "cleric-1", 1
+		_, err := g.Give(&status.GiveInput{ID: "commanded", With: with})
+		return err
+	}
+	s.ErrorContains(give(map[string]any{"word": "approach", "direction": "away", "pace": "dash", "cornered": "dodge"}),
+		`compelled's word "approach" goes toward and its direction says away`)
+	s.ErrorContains(give(map[string]any{"word": "grovel", "direction": "away", "pace": "walk", "cornered": "stand"}),
+		`compelled's word "grovel" is an act and it also goes away`)
+	s.ErrorContains(give(map[string]any{"word": "approach", "direction": "away", "pace": "", "cornered": ""}),
+		`compelled goes away and does not say both its pace ("") and what it does cornered ("")`)
+	s.NoError(give(map[string]any{"word": "approach", "direction": "toward", "pace": "walk", "cornered": "stand"}))
+	s.NoError(give(map[string]any{"word": "grovel", "direction": "", "pace": "", "cornered": ""}))
+}
+
+// Door: Game.Check. A Direction needs its Pace and its Cornered, as an
+// author's compelled change does: no silent default on either path. A hole
+// counts as said (the giving fills it and is checked again). Catches: a
+// driver left to invent how fast or what to do when cornered.
+func (s *CompelledDataSuite) TestADirectionWithoutItsPaceOrCorneredIsRefusedInWords() {
+	g, err := gameOfShapes(map[string]json.RawMessage{
+		"a_bare":   compelling(`"by": "$giver", "direction": "away"`),
+		"b_pace":   compelling(`"by": "$giver", "direction": "away", "pace": "walk"`),
+		"c_corner": compelling(`"by": "$giver", "direction": "toward", "cornered": "stand"`),
+		"d_holed":  compelling(`"by": "$giver", "direction": "$direction", "pace": "$pace"`),
+	})
+	s.Require().NoError(err)
+	s.ElementsMatch([]string{
+		`a_bare: effect 0, do 0 ("compelled"): compelled goes away and does not say both its pace ("") and what it does cornered (""): a direction needs both (pace: walk or dash; cornered: dodge or stand)`,
+		`b_pace: effect 0, do 0 ("compelled"): compelled goes away and does not say both its pace ("walk") and what it does cornered (""): a direction needs both (pace: walk or dash; cornered: dodge or stand)`,
+		`c_corner: effect 0, do 0 ("compelled"): compelled goes toward and does not say both its pace ("") and what it does cornered ("stand"): a direction needs both (pace: walk or dash; cornered: dodge or stand)`,
+		`d_holed: effect 0, do 0 ("compelled"): compelled goes toward and does not say both its pace ("walk") and what it does cornered (""): a direction needs both (pace: walk or dash; cornered: dodge or stand)`,
+	}, messages(g.Check()))
 }
 
 // Door: the sheet (Game.View, SayDo). Turned reads off the sheet as data

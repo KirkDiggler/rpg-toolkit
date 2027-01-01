@@ -544,8 +544,10 @@ func checkDoValues(d Do) error {
 
 // checkCompelled refuses a compulsion that cannot be carried out, in words
 // ([Compelled]): one that compels nothing; a way with nobody to measure it
-// from; a pace or a cornered with no way; a word outside its set. A hole
-// ("$direction") is open, filled and checked at the giving.
+// from; a pace or a cornered with no way; a way with no pace or no
+// cornered; an act word beside a way; a walk word whose way is the other
+// one; a word outside its set. A hole ("$direction") is open, filled and
+// checked at the giving.
 func checkCompelled(d Compelled, one func(string, effects.Value, map[effects.Value]bool) error) error {
 	if d.Word == "" && d.Direction == "" {
 		return errors.New("compelled compels nothing: it names no word and no direction")
@@ -567,6 +569,21 @@ func checkCompelled(d Compelled, one func(string, effects.Value, map[effects.Val
 	}
 	if strings.TrimSpace(d.By) == "" {
 		return fmt.Errorf("compelled goes %s nobody: it names no one to measure from (by: $giver, or a creature)", d.Direction)
+	}
+	if d.Pace == "" || d.Cornered == "" {
+		return fmt.Errorf("compelled goes %s and does not say both its pace (%q) and what it does cornered (%q): a direction needs both (pace: walk or dash; cornered: dodge or stand)",
+			d.Direction, d.Pace, d.Cornered)
+	}
+	word, direction := effects.Value(d.Word), d.Direction
+	if open(word) || open(direction) {
+		return nil
+	}
+	goes, walks := compelWalkWords[d.Word]
+	if !walks {
+		return fmt.Errorf("compelled's word %q is an act and it also goes %s: a direction drives the turn, so an act takes none", d.Word, direction)
+	}
+	if goes != direction {
+		return fmt.Errorf("compelled's word %q goes %s and its direction says %s: the word and the data must agree", d.Word, goes, direction)
 	}
 	return nil
 }

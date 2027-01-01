@@ -92,15 +92,19 @@ func commandWords() map[string]map[string]any {
 //   - approach: toward the caster, walking, standing when it can get no
 //     nearer ("moves toward you by the shortest and most direct route,
 //     ending its turn if it moves within 5 feet of you").
-//   - flee: away from the caster, walking, standing when it can get no
-//     farther. 2014 says "by the fastest available means", which is a
-//     Dash; the shipped walk is kept, so nothing changes here, and the data
-//     now says it in one word (pace: dash) when that is ruled.
+//   - flee: away from the caster, DASHING, standing when it can get no
+//     farther. 2014 says "moves away from you by the fastest available
+//     means": on its own turn with its action free, that is a Dash, the
+//     same reading turned's data takes, and 2014 is the primary reading.
+//     Nothing reads Pace yet, so nothing fires differently today; once the
+//     driver reads the data, a fled creature Dashes. It is an open item
+//     (rpg-project ideas/when-things-fire/design.md, under Open: "Command
+//     flee and Dash"); if Kirk rules a walk, it is one word of data here.
 //   - grovel: no way at all: it is an act (it falls prone and ends its
 //     turn), which resolution carries out by its word. The data cannot say
 //     it, because falling prone is no walk: its holes are empty.
 var commandCompulsions = map[string]map[string]effects.Value{
 	CommandWordApproach: {CommandDirectionParameter: status.CompelToward, CommandPaceParameter: status.PaceWalk, CommandCorneredParameter: status.CorneredStand},
-	CommandWordFlee:     {CommandDirectionParameter: status.CompelAway, CommandPaceParameter: status.PaceWalk, CommandCorneredParameter: status.CorneredStand},
+	CommandWordFlee:     {CommandDirectionParameter: status.CompelAway, CommandPaceParameter: status.PaceDash, CommandCorneredParameter: status.CorneredStand},
 	CommandWordGrovel:   {CommandDirectionParameter: "", CommandPaceParameter: "", CommandCorneredParameter: ""},
 }

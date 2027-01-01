@@ -177,7 +177,11 @@ var clericDiscipleOfLife = Status{
 //     Its word "turned" stays beside the data until resolution's Obey and
 //     session's driver read the data; nothing here moves it. "Cannot
 //     willingly move to a space within 30 feet" is read as its end, not its
-//     path: the walk ends as far as it can get (call 21x, a gap named);
+//     path: the walk ends as far as it can get (call 21x, a gap named).
+//     A second gap beside it: "or try to escape from an effect that
+//     prevents it from moving" is not in the data, so a grappled turned
+//     creature, with nowhere to go, would Dodge where 2014 tries the
+//     escape first; Cornered can grow an "escape" word later;
 //   - it cannot take reactions ([CanReact]), and may still move and act;
 //   - it lasts ten rounds (one minute), the host's world-round count,
 //     started as it is taken, as raging's is; and it ends when its holder

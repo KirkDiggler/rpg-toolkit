@@ -455,18 +455,35 @@ type Cannot struct {
 //     [CorneredStand] (it stands, its turn done), when it can get no
 //     farther. It says nothing without a Direction.
 //
+// THE RULE: a Direction drives the turn; without one, the Word is an act.
+//
 // Word is an ACT that is more than a walk (commanded's "grovel": it falls
 // prone), which resolution carries out. Until resolution and session read
-// the data, every shipped compulsion keeps its Word beside it ("approach",
-// "flee", "turned"), so nothing they do changes. [Game.Check] refuses a
-// compulsion that compels nothing (no Word, no Direction), a way with no
-// By, a Pace or Cornered with no Direction, and a word outside its set.
+// the data, every shipped walk keeps its old Word beside it as a bridge
+// ("approach", "flee", "turned"; see compelWalkWords), so nothing they do
+// changes. [Game.Check] refuses a compulsion that compels nothing (no
+// Word, no Direction), a way with no By, a Pace or Cornered with no
+// Direction, a Direction without both its Pace and its Cornered (no
+// silent default, as an author's compelled change), an act word beside a
+// Direction, a bridge word whose Direction is not its own, and a word
+// outside its set. Once resolution reads the data the bridge words go and
+// Check refuses any Word beside a Direction (the follow-on, rulebook step).
 type Compelled struct {
 	Word      string        `json:"word,omitempty"`
 	By        string        `json:"by,omitempty"`
 	Direction effects.Value `json:"direction,omitempty"`
 	Pace      effects.Value `json:"pace,omitempty"`
 	Cornered  effects.Value `json:"cornered,omitempty"`
+}
+
+// compelWalkWords are the bridge words: a shipped compulsion's old Word for
+// a walk, kept beside its data until resolution reads the data, each with
+// the one Direction its data may take. Any other Word beside a Direction
+// is an act and refused. The follow-on empties this list.
+var compelWalkWords = map[string]effects.Value{
+	"approach": CompelToward,
+	"flee":     CompelAway,
+	"turned":   CompelAway,
 }
 
 // The words of a [Compelled]'s data.
