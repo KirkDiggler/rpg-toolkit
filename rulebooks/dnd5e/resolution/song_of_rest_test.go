@@ -6,6 +6,7 @@ package resolution
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -15,6 +16,8 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -292,8 +295,8 @@ func (s *SongOfRestTestSuite) TestAHearerNotHandedInRefusesUnlessNamed() {
 // Door: ShortRest. A hearer who does not rest now holds the song, and the
 // song's hour is handed to the host on the rest's output: a count of 600
 // rounds under the song's link, begun for the hearer. The bard's own song,
-// begun, paid and ended in her rest, hands out nothing: a begin and a later
-// clear of one count in one rest cancel ([netCounts]).
+// begun, paid and ended in her rest, hands out only its clearing: a later
+// clear drops the begin of its count ([NetRoundCounts]).
 func (s *SongOfRestTestSuite) TestAHearerWhoDoesNotRestHasTheSongsHourHandedOut() {
 	heard := &voices{hearers: map[string][]string{singingBardID: {singingBardID, shortResterID}}}
 	sung, err := ShortRest(s.ctx, &ShortRestInput{
@@ -311,7 +314,9 @@ func (s *SongOfRestTestSuite) TestAHearerWhoDoesNotRestHasTheSongsHourHandedOut(
 			bards = append(bards, c)
 		}
 	}
-	s.Empty(bards, "her own spent song asks the host for no count")
+	s.Equal([]StatusRoundCountChange{
+		{Member: singingBardID, ApplicationID: "song_of_rest", CountName: "song of rest", Cleared: true},
+	}, bards, "her own spent song asks for no count, only its clearing")
 }
 
 // heldRestSong is a song the bard gave, held under its link.
@@ -443,4 +448,129 @@ func (s *SongOfRestTestSuite) TestAPartySortedByTheReadGivesEveryoneTheSong() {
 	})
 	s.Require().NoError(err)
 	s.Equal([]string{singingBardID}, songLines(rested), "the fighter, rested second, is paid the bard's song")
+}
+
+// party is a party's sheets as a host holds them between rests: each
+// rest's dirty sheets replace what it held.
+type party struct {
+	characters map[string]*character.Data
+	monsters   map[string]*monster.Data
+	order      []string
+}
+
+// others is every sheet but id's, as participants.
+func (p *party) others(id string) []Participant {
+	var out []Participant
+	for _, other := range p.order {
+		if other == id {
+			continue
+		}
+		if c, ok := p.characters[other]; ok {
+			out = append(out, Participant{Character: c})
+		} else {
+			out = append(out, Participant{Monster: p.monsters[other]})
+		}
+	}
+	return out
+}
+
+// rest rests id with one hit die and keeps what the rest wrote back.
+func (s *SongOfRestTestSuite) rest(p *party, id string, heard VoiceHearing, dice []int) *ShortRestOutput {
+	out, err := ShortRest(s.ctx, &ShortRestInput{
+		Game: rulebookGame(), Character: p.characters[id], HitDice: 1,
+		Roller: &sequenceRoller{pair: dice}, Voices: heard, Others: p.others(id),
+	})
+	s.Require().NoError(err)
+	p.characters[id] = out.Character
+	for _, dirty := range out.DirtyCharacters {
+		p.characters[dirty.ID] = dirty
+	}
+	for _, dirty := range out.DirtyMonsters {
+		p.monsters[dirty.ID] = dirty
+	}
+	return out
+}
+
+// songHolders is every member of p holding a song, in p's order.
+func (p *party) songHolders() []string {
+	var out []string
+	for _, id := range p.order {
+		held := p.characters[id]
+		var statuses []status.Data
+		if held != nil {
+			statuses = held.Statuses
+		} else {
+			statuses = p.monsters[id].Statuses
+		}
+		for _, st := range statuses {
+			if st.ID == status.RestSongID {
+				out = append(out, id)
+			}
+		}
+	}
+	return out
+}
+
+// begun is every member a count list begins a count for, in order.
+func begun(changes []StatusRoundCountChange) []string {
+	var out []string
+	for _, c := range changes {
+		if c.Rounds > 0 {
+			out = append(out, c.Member)
+		}
+	}
+	return out
+}
+
+// Door: ShortRest, then NetRoundCounts over the party's lists. [bard,
+// fighter], sorted: the bard's list begins the fighter's song, the
+// fighter's later list clears it. Joined in rest order and netted, the
+// party's list begins no count: nobody holds a song after both rests. Each
+// list alone still begins the fighter's, which a host landing it after
+// the saves would find gone.
+func (s *SongOfRestTestSuite) TestThePartysListsNetToTheSongsStillHeld() {
+	heard := &voices{hearers: map[string][]string{singingBardID: {singingBardID, shortResterID}}}
+	p := &party{
+		characters: map[string]*character.Data{singingBardID: s.bard(), shortResterID: (&ShortRestTestSuite{}).rester()},
+		monsters:   map[string]*monster.Data{}, order: []string{singingBardID, shortResterID},
+	}
+	sung := s.rest(p, singingBardID, heard, []int{5, 4})
+	s.Equal([]string{shortResterID}, begun(sung.StatusRoundCountChanges), "the bard's list begins the fighter's song")
+	rested := s.rest(p, shortResterID, heard, []int{6, 3})
+
+	joined := NetRoundCounts(append(slices.Clone(sung.StatusRoundCountChanges), rested.StatusRoundCountChanges...)...)
+	s.Empty(p.songHolders(), "both songs were spent")
+	s.Empty(begun(joined), "the party's netted list begins no count")
+}
+
+// Door: the same, over bard 1, bard 2 and a fighter resting in that order,
+// while an idle member and a guard hear and do not rest. Netted, the party's
+// list begins exactly the songs still held: the idle member's, the
+// guard's, and bard 1's (bard 2's song to a bard who had already rested).
+func (s *SongOfRestTestSuite) TestAPartyWithTwoBardsAndListenersNetsToTheSongsStillHeld() {
+	const bardTwo, idleID, guardID = "bard-two", "idle-one", "guard-1"
+	everyone := []string{singingBardID, bardTwo, shortResterID, idleID, guardID}
+	heard := &voices{hearers: map[string][]string{singingBardID: everyone, bardTwo: everyone}}
+	second := s.bard()
+	second.ID, second.Name = bardTwo, "Bard Two"
+	idle := (&ShortRestTestSuite{}).rester()
+	idle.ID, idle.Name = idleID, "Idle One"
+	p := &party{
+		characters: map[string]*character.Data{
+			singingBardID: s.bard(), bardTwo: second, shortResterID: (&ShortRestTestSuite{}).rester(), idleID: idle,
+		},
+		monsters: map[string]*monster.Data{guardID: monsters.NewSkeleton(guardID).ToData()},
+		order:    everyone,
+	}
+	var lists []StatusRoundCountChange
+	for _, id := range []string{singingBardID, bardTwo, shortResterID} {
+		lists = append(lists, s.rest(p, id, heard, []int{5, 4}).StatusRoundCountChanges...)
+	}
+	s.Equal([]string{singingBardID, idleID, guardID}, p.songHolders(), "who still holds a song")
+	joined := NetRoundCounts(lists...)
+	got := begun(joined)
+	slices.Sort(got)
+	want := p.songHolders()
+	slices.Sort(want)
+	s.Equal(want, got, "the party's netted list begins exactly the songs still held")
 }

@@ -139,12 +139,13 @@ type ShortRestOutput struct {
 
 	// StatusRoundCountChanges is every round count the rest began, scaled
 	// or cleared, in order, as [Output.StatusRoundCountChanges] (the same
-	// shape): a song given to a hearer begins its hour; a song given
-	// earlier that paid and ended here clears its hour. A count begun and
-	// cleared within this rest (the bard's own song) is not here at all
-	// ([netCounts]). The host lands the list in order, BEFORE it passes
-	// the rest's hour, so the hour of a song not spent in this rest runs
-	// in it. Empty when no count changed.
+	// shape), netted ([NetRoundCounts]): a song given to a hearer begins
+	// its hour; a song that paid and ended here clears its hour. A count
+	// begun and cleared within this rest (the bard's own song) keeps only
+	// its clearing. A host resting a party joins the rests' lists in the
+	// order the rests were taken, nets them again with [NetRoundCounts], and
+	// lands the result once, before it passes the rest's hour, so the hour
+	// of a song nobody spent runs in it. Empty when no count changed.
 	StatusRoundCountChanges []StatusRoundCountChange
 }
 
@@ -317,7 +318,7 @@ func restAnHour(
 		// The courier's counts are all there is: nothing on a rest's bus
 		// publishes a count ([Output.StatusRoundCountChanges] also reads the
 		// bus, for a Resolve's attached sheets).
-		StatusRoundCountChanges: netCounts(cast.counts),
+		StatusRoundCountChanges: NetRoundCounts(cast.counts...),
 	}
 	witness(cast.courier, nil, out)
 	return out, nil

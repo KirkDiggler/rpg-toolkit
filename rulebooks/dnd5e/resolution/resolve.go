@@ -434,8 +434,9 @@ type Output struct {
 
 	// StatusRoundCountChanges lists every count that began, was scaled or
 	// was cleared on this interaction's bus, in publication order, including
-	// at a boundary; a count begun and cleared within the interaction (a
-	// status given and ended in it) is not listed ([netCounts]).
+	// at a boundary, netted: a count begun and cleared within the
+	// interaction (a status given and ended in it) keeps only its clearing
+	// ([NetRoundCounts]).
 	// The caller arms or scales its timers as described by [StatusRoundCountChange].
 	// Empty when no count changed. An error returns no output or count facts.
 	StatusRoundCountChanges []StatusRoundCountChange
@@ -722,7 +723,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Passed:                  cast.courier.passedOffers(),
 		Refused:                 cast.courier.refusedSteps(),
 		Saved:                   saved,
-		StatusRoundCountChanges: netCounts(append(counts, cast.counts...)),
+		StatusRoundCountChanges: NetRoundCounts(append(counts, cast.counts...)...),
 		NextTurnsAwaited:        nextTurns,
 	}
 	witness(cast.courier, in.Machine, out)

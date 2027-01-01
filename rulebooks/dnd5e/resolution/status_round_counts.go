@@ -184,33 +184,38 @@ func countNames(st status.Status) []string {
 // its name.
 type countKey struct{ member, application, name string }
 
-// netCounts is changes as one call hands them to the host, in order, with
-// every count begun and cleared within it taken out: a beginning and a later
-// clearing of the same {Member, ApplicationID, CountName} cancel, and so does
-// every scaling of that count between them. A status given and ended in one
-// call (a bard's own song, paid and ended in her rest) asks the host for
-// nothing: a host that lands clearings before beginnings would otherwise
-// arm a count whose status is gone, or refuse it. A clearing with no
-// beginning before it in the list stays (a count an earlier call began), a
-// beginning with no later clearing stays, and a beginning after a clearing
-// is a new count and stays. Everything else keeps its order. Nothing left
-// is nil, as an empty list always was.
-func netCounts(changes []StatusRoundCountChange) []StatusRoundCountChange {
+// NetRoundCounts is changes with every count begun and then cleared taken
+// out: a clearing of {Member, ApplicationID, CountName} drops every
+// beginning of that count since the last clearing of it, and every scaling
+// of it between them, and stays itself. What is left is what a host should
+// land; it keeps its order, and nothing left is nil.
+//
+// Every entry nets its own list with it ([Output], [ShortRestOutput],
+// [LongRestOutput]): a status given and ended in one call (a bard's own
+// song, paid and ended in her rest) asks for no beginning. A host that
+// lands several calls together runs it again over their lists joined in
+// the order the calls were made: a party's short rest, where a song is
+// begun in the bard's rest and cleared in the hearer's later one, lands
+// only the songs still held.
+//
+// The clearing stays because stopping a count that is not running is no
+// error for a host, while dropping it could leave running a count an
+// earlier call began under the same key. A beginning after a clearing is a
+// new count and stays; a beginning, or a scaling, with no clearing after it
+// stays.
+func NetRoundCounts(changes ...StatusRoundCountChange) []StatusRoundCountChange {
 	drop := make([]bool, len(changes))
-	open := map[countKey][]int{} // the open beginning's index, then its scalings'
+	open := map[countKey][]int{} // every beginning and scaling since the key's last clearing
 	for i, c := range changes {
 		key := countKey{c.Member, c.ApplicationID, c.CountName}
 		switch {
 		case c.Cleared:
-			if run, ok := open[key]; ok {
-				for _, j := range run {
-					drop[j] = true
-				}
-				drop[i] = true
-				delete(open, key)
+			for _, j := range open[key] {
+				drop[j] = true
 			}
+			delete(open, key)
 		case c.Rounds > 0:
-			open[key] = []int{i}
+			open[key] = append(open[key], i)
 		default:
 			if run, ok := open[key]; ok {
 				open[key] = append(run, i)
