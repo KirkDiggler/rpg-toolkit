@@ -31,15 +31,15 @@ Rulebook v0.349.2 → v0.349.4, encounter v0.350.2 → v0.350.4.
 - **A frozen cast carries it** (`frozenCastStatus.Caught`, one per target). A frame whose marks are missing or short is refused as `ErrBadFrozen`, never read as every recipient named.
 - **No shipped profile can express a mix**: `CastProfile.Validate` makes a cast wholly named or wholly area. So the mix is pinned at the machine, where `TestANamedTargetIsWardedAndACaughtOneBesideItIsNot` marks Bane's second target caught by hand. The named wolf is warded; the caught one is not, and saves.
 - **No behaviour change:** every recipient of a built cast is marked as `names()` answered before.
-- **The frame's wire gains a field:** `"caught"`, always written. A pause frozen before this change has no `caught` and is refused on resume. This is pre-release, where a release wipes all data.
+- **The frame's wire gains a field:** `"caught"`, always written, and `PauseVersion` goes 8 → 9 (review 6586488666, I1). A pause frozen before this change (a deploy mid-fight) is read as a stale window, `ErrStalePause`, which is reset per ruling E5. It is not a suspect frame. A version-9 frame whose marks are missing or short is `ErrBadFrozen`, and so is a caught mark on a cast that names its targets, which no profile admits today. Lift that check with the first mixed profile.
 
 ## Found
 
-- **An Obey refusal today aborts the verb.** Session's compelled driver returns it from `Driver.Act`, and the encounter's `selectDecision` returns the error, so the verb that reached the turn fails. Nothing skips or stands the compelled creature, so every verb that reaches that turn fails again. Session has to decide what a refused compulsion does at a turn. It is in the PR's session list.
+- **An Obey refusal today aborts the verb** (true at main, before this change). Session's compelled driver returns it from `Driver.Act`, and the encounter's `selectDecision` returns it. So the verb that reached the turn fails, and every later verb that reaches that turn fails again: one refused compulsion wedges the fight. What a creature does when its compulsion cannot be carried out is what a compulsion MEANS, so it is resolution's rule, not the caller's choice (review 6586488666, m1). It is the next resolution PR: Obey keeps refusing in words, as a typed refusal, beside a resolution-owned answer for the turn (the creature stands, and the refusal is told as the cause). Session then only carries that answer into an intent.
 
 ## Mutants
 
-All 14 were killed (`R1`–`R14`):
+All 16 were killed (`R1`–`R16`):
 - holes not refused: all, and each field;
 - Check not called;
 - the grovel arm gone;
@@ -49,4 +49,6 @@ All 14 were killed (`R1`–`R14`):
 - a caught recipient hearing targeted;
 - frozen marks dropped;
 - resume ignoring marks;
-- the length check gone.
+- the length check gone;
+- the version not bumped (killed by the stale-window test);
+- a caught mark on a named cast admitted.

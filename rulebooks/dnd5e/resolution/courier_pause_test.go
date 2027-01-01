@@ -241,7 +241,7 @@ func (s *CourierPauseTestSuite) TestAStaleVersionIsRefused() {
 	s.Require().NoError(err)
 	s.Require().NotNil(out.Posed)
 	stale := *out.Posed
-	stale.Frozen = []byte(strings.Replace(string(stale.Frozen), `"v":8,`, `"v":7,`, 1))
+	stale.Frozen = []byte(strings.Replace(string(stale.Frozen), `"v":9,`, `"v":8,`, 1))
 
 	_, err = Resume(&ResumeInput{Pause: stale, Answer: Take(""), Roller: &sequenceRoller{}})
 	s.Require().ErrorIs(err, ErrStalePause)

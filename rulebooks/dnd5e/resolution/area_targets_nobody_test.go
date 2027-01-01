@@ -4,6 +4,7 @@
 package resolution
 
 import (
+	"encoding/json"
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -165,7 +166,7 @@ func (s *CastStatusTestSuite) TestAFrozenCastWithoutEachRecipientsMarkIsRefused(
 	s.Require().NoError(decodeState(header, &state))
 	s.Equal([]bool{false, false}, state.Caught, "Bane's two targets are frozen as named")
 
-	for name, caught := range map[string][]bool{"dropped": nil, "short": {false}} {
+	for name, caught := range map[string][]bool{"dropped": nil, "short": {false}, "caught on a named cast": {false, true}} {
 		s.Run(name, func() {
 			state.Caught = caught
 			changed := *paused.Posed
@@ -173,7 +174,36 @@ func (s *CastStatusTestSuite) TestAFrozenCastWithoutEachRecipientsMarkIsRefused(
 			s.Require().NoError(err)
 			_, err = Resume(&ResumeInput{Pause: changed, Answer: Decline(), Roller: roller})
 			s.Require().ErrorIs(err, ErrBadFrozen)
-			s.Contains(err.Error(), "recipients named or caught")
+			s.Contains(err.Error(), "caught")
 		})
 	}
+}
+
+// Door: Resume, of a cast frozen by the build before recipients were marked
+// (PauseVersion 8, no "caught"). It is a stale window, reset per ruling E5
+// (a deploy mid-fight), never a suspect frame: [ErrStalePause], not
+// [ErrBadFrozen]. Catches: the frame's shape changed without its version.
+func (s *CastStatusTestSuite) TestACastFrozenBeforeRecipientsWereMarkedIsAStaleWindow() {
+	d := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.Bane, SpellSaveDC: castStatusDC})
+	roller := facedRoller{d20: 1, other: 1}
+	party := s.party(nil)
+	party[0] = s.scenes.member(heroID, status.Data{ID: "resistance"})
+	machine, err := NewAction(&ActionInput{ApplicationID: twinBaneLink, Definition: *d, AttackerID: courierClericID,
+		TargetIDs: []string{allyID, heroID}, Roller: roller})
+	s.Require().NoError(err)
+	paused, err := s.scenes.resolveWith(machine, roller, party...)
+	s.Require().NoError(err)
+	s.Require().NotNil(paused.Posed)
+	header, err := readFrozen(paused.Posed.Frozen)
+	s.Require().NoError(err)
+	var state map[string]json.RawMessage
+	s.Require().NoError(json.Unmarshal(header.State, &state))
+	delete(state, "caught")
+	old := *paused.Posed
+	old.Frozen, err = json.Marshal(map[string]any{"v": 8, "machine": header.Machine, "kind": header.Kind, "state": state})
+	s.Require().NoError(err)
+
+	_, err = Resume(&ResumeInput{Pause: old, Answer: Decline(), Roller: roller})
+	s.Require().ErrorIs(err, ErrStalePause)
+	s.NotErrorIs(err, ErrBadFrozen)
 }

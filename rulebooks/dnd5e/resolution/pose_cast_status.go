@@ -293,6 +293,13 @@ func resumeCastStatus(h frozenHeader, in *ResumeInput) (Machine, error) {
 	if len(f.Caught) != len(f.Targets) {
 		return nil, fmt.Errorf("%w: a frozen cast marks %d of its %d recipients named or caught", ErrBadFrozen, len(f.Caught), len(f.Targets))
 	}
+	// No profile [combatActions.CastProfile.Validate] admits both names its
+	// targets and catches one, so a caught mark on a named cast is a frame
+	// this build could not have written. Lift this with the first mixed
+	// profile.
+	if !f.DerivedTargets && slices.Contains(f.Caught, true) {
+		return nil, fmt.Errorf("%w: a frozen cast names its targets and marks one caught", ErrBadFrozen)
+	}
 	targets := castTargetsOf(f)
 	m := &castMachine{
 		spell: f.Definition.Ref, spellName: f.Definition.Name, casterID: f.CasterID, option: f.Option,
