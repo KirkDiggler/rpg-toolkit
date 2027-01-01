@@ -373,8 +373,11 @@ func (h Held[D]) Give(given Status[D]) ([]D, Held[D], error) {
 // deepened copy keeps the first giving's Link, so ending by that link ends
 // the whole status, whoever deepened it, and ending by a later giving's
 // link takes nothing back: each link's share of the count is not recorded.
-// With none
-// held, a Deepen status is added as with Stack. With Stack or Overlap,
+// With MostPotent, if one of its name is held, the giving is compared
+// with the first such copy as [Held.Outranks] reports: a greater giving
+// replaces every copy of its name as with Replace, and a lesser or equal
+// one changes nothing and fires nothing, as with Ignore. With none
+// held, a Deepen or MostPotent status is added as with Stack. With Stack or Overlap,
 // given is added after what is held. A status that has not passed Check,
 // with no Again, is added as with Stack.
 //
@@ -389,8 +392,9 @@ func (h Held[D]) Give(given Status[D]) ([]D, Held[D], error) {
 //
 // Take fails, returning nothing done, h unchanged and nothing gone, when
 // given has a resource whose From is still set (pools.Pool.Unresolved): the
-// giver must fill its size first; and when a Deepen giving finds the held
-// copy without the resource it deepens. h is left alone.
+// giver must fill its size first; when a Deepen giving finds the held
+// copy without the resource it deepens; and when a MostPotent giving's
+// value and the held copy's cannot be compared ([Potency]). h is left alone.
 func (h Held[D]) Take(given Status[D]) ([]D, Held[D], []Gone, error) {
 	at, pool, _, deepens, err := h.deepening(given)
 	if err != nil {
@@ -400,13 +404,20 @@ func (h Held[D]) Take(given Status[D]) ([]D, Held[D], []Gone, error) {
 	if given.Again == Ignore && slices.ContainsFunc(h, held) {
 		return nil, h, nil, nil
 	}
+	lands, err := h.Outranks(given)
+	if err != nil {
+		return nil, h, nil, err
+	}
+	if given.Again == MostPotent && !lands {
+		return nil, h, nil, nil
+	}
 	if deepens {
 		after := slices.Clone(h)
 		after[at] = after[at].with(pool, after[at].Marks)
 		return nil, after, nil, nil
 	}
 	replace := func(Status[D]) bool { return false }
-	if given.Again == Replace {
+	if given.Again == Replace || given.Again == MostPotent {
 		replace = held
 	}
 	replaced, after, gone := h.Leave(replace, Replaced)

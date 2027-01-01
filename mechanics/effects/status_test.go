@@ -185,7 +185,7 @@ func (s *CheckSuite) TestRefusals() {
 		{"ends when an undeclared resource is empty", func(c *effects.Status[string]) { c.EndsWhenEmpty = []string{"rage"} },
 			`ends when "rage" is empty, which is not a declared resource`},
 		{"again not set", func(c *effects.Status[string]) { c.Again = "" },
-			`again is not set: write "replace", "stack", "overlap", "ignore" or "deepen"`},
+			`again is not set: write "replace", "stack", "overlap", "ignore", "deepen" or "most_potent"`},
 		{"an unknown again", func(c *effects.Status[string]) { c.Again = "merge" }, `unknown again "merge"`},
 		{"an effect drains an undeclared resource", func(c *effects.Status[string]) {
 			c.Effects = []effects.Effect[string]{{On: on("a"), Change: drainOf("slots", pools.Amount{N: 1})}}

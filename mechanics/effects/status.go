@@ -105,7 +105,7 @@ type Answer[D any] struct {
 }
 
 // Again is what happens when a status is given to someone who already
-// holds one of its name: one of five words. The zero value is not an
+// holds one of its name: one of six words. The zero value is not an
 // Again: Status.Check refuses it. A fleeting status is never held, so a
 // second giving of one always acts, whatever its Again.
 type Again string
@@ -134,6 +134,19 @@ const (
 	// with one pool, never copies counted.
 	// Held.Deepens reports what a giving would do.
 	Deepen Again = "deepen"
+	// MostPotent means same-named effects do not stack, and the most
+	// potent one applies (the 2014 rule for combining game effects): a
+	// second giving is compared with the copy held (the first of its name)
+	// by the value its PotentBy names in Given. A greater one takes the
+	// held copy's place, as with Replace: the held one ends, Replaced, and
+	// the new one is held with its own giver and link and hears Taken. A
+	// lesser or equal one changes nothing and fires nothing, as with
+	// Ignore, so the held copy keeps its giver, link and marks: a tie keeps
+	// the first. Two bards' songs keep the larger die, two paladins' auras
+	// the larger bonus. See [Potency] for how values compare; a value that
+	// cannot be compared is refused. Held.Outranks reports what a giving
+	// would do.
+	MostPotent Again = "most_potent"
 )
 
 // Deepening is what a second giving of a Deepen status fills on the copy
@@ -163,7 +176,7 @@ type Status[D any] struct {
 	// one casting of a spell. The leaf carries it and never reads it.
 	Link string
 	// Given is what it was given with: the values that filled its holes.
-	// The leaf carries it and never reads it.
+	// The leaf carries it and reads only the value PotentBy names.
 	Given map[string]any
 	// Again is what happens when it is given to someone who holds one of
 	// its name.
@@ -171,6 +184,10 @@ type Status[D any] struct {
 	// Deepens is what a second giving fills on the held copy when Again is
 	// Deepen; the zero value otherwise.
 	Deepens Deepening
+	// PotentBy names the value in Given that a MostPotent giving is
+	// compared by ("die"); empty otherwise. It is the one key of Given the
+	// leaf reads.
+	PotentBy string
 	// Resources is the status's own pool.
 	Resources pools.Pool
 	// EndsWhenEmpty names resources; the status ends when a drain leaves any
@@ -195,11 +212,12 @@ type Status[D any] struct {
 // Check reports the first thing wrong with c: no Name; a resource that starts
 // outside 0 to its Max; an EndsWhenEmpty that names no resource; a fleeting
 // status with resources, endings, EndsWhenEmpty or an effect on any subject
-// but Taken; an Again that is not Replace, Stack, Overlap, Ignore or
-// Deepen (including the empty value, unless the status is fleeting); a
-// Deepen with no Deepens, or a Deepens without Deepen (a fleeting status
-// included); a Deepens naming a resource c does not declare, or filling by
-// anything but a fixed number of at least 1; an effect with OncePer and no Name, or two
+// but Taken; an Again that is not Replace, Stack, Overlap, Ignore,
+// Deepen or MostPotent (including the empty value, unless the status is
+// fleeting); a Deepen with no Deepens, or a Deepens without Deepen (a
+// fleeting status included); a Deepens naming a resource c does not
+// declare, or filling by anything but a fixed number of at least 1; a
+// MostPotent with no PotentBy, or a PotentBy without MostPotent; an effect with OncePer and no Name, or two
 // effects with one Name; an ending with Unless and no Name, two endings
 // with one Name, one with Grace and no Unless, or one whose Why is a
 // reason the leaf keeps (Emptied, Ended, Replaced, Done); a fleeting status with an
@@ -225,14 +243,20 @@ func (c Status[D]) Check() error {
 	case c.Fleeting && c.Again != "":
 		return fmt.Errorf("a fleeting status is never held, so again says nothing")
 	case c.Fleeting:
-	case c.Again == Replace, c.Again == Stack, c.Again == Overlap, c.Again == Ignore, c.Again == Deepen:
+	case c.Again == Replace, c.Again == Stack, c.Again == Overlap, c.Again == Ignore, c.Again == Deepen, c.Again == MostPotent:
 	case c.Again == "":
-		return fmt.Errorf("again is not set: write %q, %q, %q, %q or %q", Replace, Stack, Overlap, Ignore, Deepen)
+		return fmt.Errorf("again is not set: write %q, %q, %q, %q, %q or %q", Replace, Stack, Overlap, Ignore, Deepen, MostPotent)
 	default:
 		return fmt.Errorf("unknown again %q", c.Again)
 	}
 	if err := c.checkDeepens(); err != nil {
 		return err
+	}
+	switch {
+	case c.Again == MostPotent && c.PotentBy == "":
+		return fmt.Errorf("again is %q and compares nothing: name the given value it compares in potent_by", MostPotent)
+	case c.Again != MostPotent && c.PotentBy != "":
+		return fmt.Errorf("compares %q, which only again %q does: a %q giving compares nothing", c.PotentBy, MostPotent, c.Again)
 	}
 	named := map[string]bool{}
 	for i, effect := range c.Effects {
