@@ -93,6 +93,14 @@ type facet struct {
 	hops    int
 }
 
+// heardVoice is whether this member heard the voice: caught its words, or
+// only noticed that somebody spoke. THE ONE ANSWER for who a voice reaches:
+// [Encounter.utter] lands the voice on exactly these members, and
+// [Encounter.HearsVoiceOf] and [Encounter.VoiceHearers] read it.
+func (p facet) heardVoice() bool {
+	return p.words || p.noticed
+}
+
 // spoken is what one utterance came to: who caught its words, and every
 // member's facets in member order.
 type spoken struct {
@@ -137,7 +145,7 @@ func (e *Encounter) utter(u utterance) (spoken, error) {
 		if p.words {
 			out.catchers = append(out.catchers, p.member)
 		}
-		if p.member != u.speaker && (p.words || p.noticed) {
+		if p.member != u.speaker && p.heardVoice() {
 			heard = append(heard, hearing{member: p.member, hops: p.hops})
 		}
 	}
@@ -191,7 +199,7 @@ func (e *Encounter) hearLine(u utterance, s spoken) error {
 	}
 	loudness := loudnessWord(string(u.loudness))
 	for _, p := range s.all {
-		if p.member == u.speaker || (!p.words && !p.noticed) {
+		if p.member == u.speaker || !p.heardVoice() {
 			continue
 		}
 		scope, ok := e.listensFor(p.member, beatHeard)
