@@ -340,9 +340,12 @@ func (d *Draft) granted() []granted {
 // ([Draft.checkNothingChosenTwice]).
 func (d *Draft) chosen() []granted {
 	ranked := map[choices.ChoiceID]bool{}
-	if mods := choices.GetSubclassModifications(d.subclass); mods != nil && mods.AdditionalSkills != nil &&
-		mods.AdditionalSkills.Proficiency == shared.Expert {
-		ranked[mods.AdditionalSkills.ID] = true
+	if asks := choices.GetSubclassRequirementsGainedAtLevel(d.subclass, 1); asks != nil {
+		for _, req := range asks.AdditionalSkills {
+			if req.Proficiency == shared.Expert {
+				ranked[req.ID] = true
+			}
+		}
 	}
 	recorded := slices.Clone(d.choices)
 	slices.SortStableFunc(recorded, func(a, b choices.ChoiceData) int {

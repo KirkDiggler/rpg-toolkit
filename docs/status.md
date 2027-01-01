@@ -224,9 +224,15 @@ feature work takes it off the list, and its words, press and row flip
 together. Subclasses with no rows are not offered; a level whose
 subclasses all lack them (druid 2, wizard 2) is taken without one and the
 sheet says the choice is not available yet. Bard 3 asks Expertise (applied
-by the rule creation uses) and offers the College of Lore, whose Bonus
-Proficiencies and Cutting Words are marks, as is bard 2's Song of Rest.
-Bard 2's Jack of All Trades plays: half the proficiency bonus (the
+by the rule creation uses) and offers the College of Lore, which asks its
+Bonus Proficiencies (any three skills, held ones left out) with the pick,
+from the college's own requirement row, and gives Cutting Words as a mark,
+as is bard 2's Song of Rest. A subclass's questions live on its
+requirement rows, level-tagged, read at creation and at a level-up alike
+(`choices.GetSubclassRequirementsGainedAtLevel`; an offered subclass's
+questions are `SubclassRequirement.Asks`), and its granted spells on its
+grant rows; a row writing a field its readers do not apply is refused in
+words before any row is read. Bard 2's Jack of All Trades plays: half the proficiency bonus (the
 `half_proficiency` number) on every ability check without proficiency and
 on initiative, one effect on the check question (facts `ability` and
 `proficient`, `status.CheckFacts`) that the sheet's skills and passive

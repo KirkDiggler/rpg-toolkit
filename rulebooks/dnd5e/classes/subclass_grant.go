@@ -4,6 +4,7 @@
 package classes
 
 import (
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/pools"
 
@@ -33,9 +34,18 @@ import (
 // came from Flurry of Blows (rpg-project#2056); and the Assassin's row at
 // rogue level 3: Bonus Proficiencies as the disguise kit and the poisoner's
 // kit, which Advance applies, and Assassinate, a mark until its tools exist
-// (rpg-project#2065); and the College of Lore's row at bard 3, Bonus
-// Proficiencies and Cutting Words, both marks (rpg-project#1949).
+// (rpg-project#2065); and the College of Lore's row at bard 3, Cutting
+// Words, a mark (rpg-project#1949). A cleric domain's spells, always
+// prepared, are its rows at cleric 1, 3, 5, 7 and 9 ([domainSpellRows]),
+// after its other rows at a level. What a subclass ASKS (a domain's bonus
+// skill, a college's three skills) is not a grant: it is the subclass's
+// requirement row (choices.GetSubclassRequirementsGainedAtLevel).
 func GetSubclassGrants(sub Subclass) []Grant {
+	return append(subclassRows(sub), domainSpellRows(sub)...)
+}
+
+// subclassRows is sub's rows but its domain spells ([domainSpellRows]).
+func subclassRows(sub Subclass) []Grant {
 	switch sub {
 	case Champion:
 		return getChampionGrants()
@@ -99,11 +109,10 @@ func GetSubclassGrants(sub Subclass) []Grant {
 			Statuses:          []StatusRef{{ID: refs.Statuses.Assassinate().ID}},
 		}}
 	case Lore:
-		// The College of Lore at bard 3: Bonus Proficiencies and Cutting
-		// Words, marks that say they do not play yet (rpg-project#1949).
-		return []Grant{{Level: 3, Statuses: []StatusRef{
-			{ID: refs.Statuses.LoreBonusProficiencies().ID}, {ID: refs.Statuses.CuttingWords().ID},
-		}}}
+		// The College of Lore at bard 3: Cutting Words, a mark that says it
+		// does not play yet. Its Bonus Proficiencies is a question, the
+		// college's requirement row's (choices, rpg-project#1949).
+		return []Grant{{Level: 3, Statuses: []StatusRef{{ID: refs.Statuses.CuttingWords().ID}}}}
 	default:
 		return nil
 	}
@@ -152,4 +161,61 @@ func GetSubclassGrantsGainedAtLevel(sub Subclass, classLevel int) []Grant {
 		}
 	}
 	return result
+}
+
+// domainSpellRows is a cleric domain's spells as its rows: each pair of
+// domain spells at cleric 1, 3, 5, 7 and 9, of spell level 1 to 5, and the
+// Light domain's light cantrip at 1, after its spells. A subclass with no
+// domain spells has none.
+func domainSpellRows(sub Subclass) []Grant {
+	var table [5][2]string
+	var cantrip string
+	switch sub {
+	case LifeDomain:
+		table = [5][2]string{{"bless", "cure-wounds"}, {"lesser-restoration", "spiritual-weapon"},
+			{"beacon-of-hope", "revivify"}, {"death-ward", "guardian-of-faith"}, {"mass-cure-wounds", "raise-dead"}}
+	case LightDomain:
+		// Light remains non-executable until objects can be targeted and illuminated.
+		table = [5][2]string{{"burning-hands", "faerie-fire"}, {"flaming-sphere", "scorching-ray"},
+			{"daylight", "fireball"}, {"guardian-of-faith", "wall-of-fire"}, {"flame-strike", "scrying"}}
+		cantrip = "light"
+	case NatureDomain:
+		table = [5][2]string{{"animal-friendship", "speak-with-animals"}, {"barkskin", "spike-growth"},
+			{"plant-growth", "wind-wall"}, {"dominate-beast", "grasping-vine"}, {"insect-plague", "tree-stride"}}
+	case TempestDomain:
+		table = [5][2]string{{"fog-cloud", "thunderwave"}, {"gust-of-wind", "shatter"},
+			{"call-lightning", "sleet-storm"}, {"control-water", "ice-storm"}, {"destructive-wave", "insect-plague"}}
+	case TrickeryDomain:
+		table = [5][2]string{{"charm-person", "disguise-self"}, {"mirror-image", "pass-without-trace"},
+			{"blink", "dispel-magic"}, {"dimension-door", "polymorph"}, {"dominate-person", "modify-memory"}}
+	case WarDomain:
+		table = [5][2]string{{"divine-favor", "shield-of-faith"}, {"magic-weapon", "spiritual-weapon"},
+			{"crusaders-mantle", "spirit-guardians"}, {"freedom-of-movement", "stoneskin"}, {"flame-strike", "hold-monster"}}
+	case KnowledgeDomain:
+		table = [5][2]string{{"command", "identify"}, {"augury", "suggestion"},
+			{"nondetection", "speak-with-dead"}, {"arcane-eye", "confusion"}, {"legend-lore", "scrying"}}
+	case DeathDomain:
+		table = [5][2]string{{"false-life", "ray-of-sickness"}, {"blindness-deafness", "ray-of-enfeeblement"},
+			{"animate-dead", "vampiric-touch"}, {"blight", "death-ward"}, {"antilife-shell", "cloudkill"}}
+	default:
+		return nil
+	}
+	rows := make([]Grant, 0, len(table))
+	for i, pair := range table {
+		row := Grant{Level: 2*i + 1}
+		for _, sp := range pair {
+			row.Spells = append(row.Spells, spellRefOf(sp, i+1))
+		}
+		if i == 0 && cantrip != "" {
+			row.Spells = append(row.Spells, spellRefOf(cantrip, 0))
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+// spellRefOf is sp as a grant row names it, at spellLevel (0 a cantrip).
+func spellRefOf(sp string, spellLevel int) SpellRef {
+	ref := core.Ref{Module: refs.Module, Type: refs.TypeSpells, ID: core.ID(sp)}
+	return SpellRef{Ref: ref.String(), SpellLevel: spellLevel}
 }

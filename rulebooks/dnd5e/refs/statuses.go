@@ -38,7 +38,6 @@ var (
 	statusWarPriest                        = statusRef("war_priest")
 	statusJackOfAllTrades                  = statusRef("jack_of_all_trades")
 	statusSongOfRest                       = statusRef("song_of_rest")
-	statusLoreBonusProficiencies           = statusRef("lore_bonus_proficiencies")
 	statusCuttingWords                     = statusRef("cutting_words")
 	statusDiscipleOfLife                   = statusRef("disciple_of_life")
 	statusDragonAncestor                   = statusRef("dragon_ancestor")
@@ -136,11 +135,6 @@ func (n statusesNS) JackOfAllTrades() *core.Ref { return statusJackOfAllTrades }
 // SongOfRest is the ref of the song_of_rest status: the bard's level 2 Song
 // of Rest, a mark until a short rest spends hit dice.
 func (n statusesNS) SongOfRest() *core.Ref { return statusSongOfRest }
-
-// LoreBonusProficiencies is the ref of the lore_bonus_proficiencies status:
-// the College of Lore's three skills at bard 3, a mark until the question
-// can follow the college chosen at the same level.
-func (n statusesNS) LoreBonusProficiencies() *core.Ref { return statusLoreBonusProficiencies }
 
 // CuttingWords is the ref of the cutting_words status: the College of
 // Lore's Cutting Words at bard 3, a mark until an offer can answer another

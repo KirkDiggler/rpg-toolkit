@@ -594,7 +594,7 @@ func classAnswered(a answering, d *Draft, class classes.Class, subclass classes.
 		answer.Spells = choose(a, holds, "", reqs.Spellbook.Options, reqs.Spellbook.Count)
 	}
 	answer.Equipment = equipmentAnswered(a, holds, reqs.Equipment)
-	mods := choices.GetSubclassModifications(subclass)
+	mods := choices.GetSubclassRequirementsGainedAtLevel(subclass, 1)
 	if mods == nil {
 		return in
 	}
@@ -613,7 +613,7 @@ func classAnswered(a answering, d *Draft, class classes.Class, subclass classes.
 		})
 	}
 	for _, l := range reqs.Languages {
-		if slices.ContainsFunc(mods.AdditionalLanguages, func(m *choices.LanguageRequirement) bool { return m.ID == l.ID }) {
+		if slices.ContainsFunc(mods.Languages, func(m *choices.LanguageRequirement) bool { return m.ID == l.ID }) {
 			answer.SubclassChoices = append(answer.SubclassChoices, choices.Submission{
 				Category: shared.ChoiceLanguages, ChoiceID: l.ID, Values: choose(a, holds, shared.ChoiceLanguages, languageOptions(l), l.Count),
 			})

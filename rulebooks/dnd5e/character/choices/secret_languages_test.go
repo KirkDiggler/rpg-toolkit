@@ -87,8 +87,8 @@ func (s *SecretLanguagesSuite) TestNoRequirementOffersASecretLanguage() {
 	}
 	for sub, class := range subclasses {
 		all = append(all, GetClassRequirementsWithSubclass(class, 1, sub))
-		if mods := GetSubclassModifications(sub); mods != nil {
-			all = append(all, &Requirements{Languages: mods.AdditionalLanguages})
+		if asks := GetSubclassRequirementsGainedAtLevel(sub, 1); asks != nil {
+			all = append(all, &Requirements{Languages: asks.Languages})
 		}
 	}
 	for _, race := range races.AllIncludingSubraces {

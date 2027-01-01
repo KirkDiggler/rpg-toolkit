@@ -170,6 +170,19 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 		return nil, err
 	}
 
+	// The subclass this level chose, if it asked for one, else the one the
+	// sheet holds, and what that subclass's rows give at this class level.
+	// What a subclass brings comes only from its rows
+	// ([classes.GetSubclassGrants]); each status records the subclass as
+	// what it came from. A subclass row is held to what advancement applies
+	// the same way the class's are.
+	chosen := chosenSubclass(input.Choices)
+	sub := c.levelSubclass(input)
+	subclassGrants := levelRows.subclassGrants(sub, classLevel)
+	if err := checkGrantsApplicable(subclassGrants, input.ClassID, classLevel); err != nil {
+		return nil, err
+	}
+
 	// What the level's choices become on the sheet, built through the compiler
 	// creation uses (R4.4c). Built with the rest of the validation because a
 	// choice naming something this build cannot turn into a ref is a content
@@ -186,14 +199,16 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 	if err := c.checkNothingAlreadyKnown(chosenCantrips, chosenSpells); err != nil {
 		return nil, err
 	}
-	if c.classID == classes.Cleric {
-		// Add only newly gained domain spells; existing grants remain on the sheet.
-		grants := choices.ClericSpellGrants(c.subclassID, classLevel)
-		grants = withoutKnown(grants, c.knownSpells)
-		chosenSpells, err = appendSpellGrants(chosenSpells, grants)
-		if err != nil {
-			return nil, err
-		}
+	// What the level's rows grant outright (a cleric domain's spells at 3),
+	// beside what was chosen; one already known is left out.
+	grantedCantrips, grantedSpells := spellsGranted(slices.Concat(grants, subclassGrants))
+	chosenCantrips, err = appendSpellGrants(chosenCantrips, withoutKnown(grantedCantrips, c.knownCantrips))
+	if err != nil {
+		return nil, err
+	}
+	chosenSpells, err = appendSpellGrants(chosenSpells, withoutKnown(grantedSpells, c.knownSpells))
+	if err != nil {
+		return nil, err
 	}
 
 	newFeatures, err := c.buildGranted(grants)
@@ -223,25 +238,13 @@ func (c *Character) Advance(ctx context.Context, input *AdvanceInput) (*AdvanceO
 		newStatuses = append(newStatuses, withoutHeld(slices.Concat(c.statuses, newStatuses), styled)...)
 	}
 
-	// The subclass this level chose, if it asked for one, and what that
-	// subclass's rows give at this class level. What a subclass brings comes
-	// only from its rows ([classes.GetSubclassGrants]); each status records
-	// the subclass as what it came from.
-	chosen := chosenSubclass(input.Choices)
-	subclassGrants := levelRows.subclassGrants(chosen, classLevel)
-	// A subclass row is held to what advancement applies the same way the
-	// class's are: one carrying equipment or spells is refused rather than
-	// recorded with that half dropped.
-	if err := checkGrantsApplicable(subclassGrants, input.ClassID, classLevel); err != nil {
-		return nil, err
-	}
 	subclassFeatures, err := c.buildGranted(subclassGrants)
 	if err != nil {
 		return nil, err
 	}
 	newFeatures = append(newFeatures, subclassFeatures...)
 	subclassStatuses, err := statusesGainedFrom(
-		slices.Concat(c.statuses, newStatuses), subclassGrants, subclassRef(chosen))
+		slices.Concat(c.statuses, newStatuses), subclassGrants, subclassRef(sub))
 	if err != nil {
 		return nil, err
 	}
@@ -385,21 +388,20 @@ func (c *Character) checkCanAdvance(input *AdvanceInput) error {
 // checkGrantsApplicable refuses a grant this primitive would only half apply.
 //
 // A grant carries proficiencies, languages, equipment and spells as well as
-// features and statuses. Advancement applies features, statuses, and the
+// features and statuses. Advancement applies features, statuses, the
 // proficiencies and languages a row grants (through [gainOf], as creation
-// does); it does not apply a row's equipment or spells. It is run over the
-// class's grants and over the chosen subclass's grants at the level. No grant
-// above level 1 carries equipment or spells today, so this forbids nothing
-// that exists: it is here so that the day one does, the level fails loudly
-// instead of quietly dropping half of what it granted.
+// does) and its spells ([spellsGranted]: a domain's spells at 3); it does
+// not apply a row's equipment. It is run over the class's grants and over
+// the level's subclass's grants. No grant above level 1 carries equipment
+// today, so this forbids nothing that exists: it is here so that the day
+// one does, the level fails loudly instead of quietly dropping half of
+// what it granted.
 func checkGrantsApplicable(grants []classes.Grant, classID classes.Class, classLevel int) error {
 	for _, grant := range grants {
 		var carried string
 		switch {
 		case len(grant.Equipment) > 0:
 			carried = "equipment"
-		case len(grant.Spells) > 0:
-			carried = "spells"
 		default:
 			continue
 		}
@@ -430,10 +432,7 @@ func checkGrantsApplicable(grants []classes.Grant, classID classes.Class, classL
 // A level that grants nothing is a valid level — several classes have them —
 // so an empty requirement set is not by itself an error.
 func (c *Character) checkLevelChoices(input *AdvanceInput, classLevel int) error {
-	required := levelRows.requirements(input.ClassID, classLevel)
-	if input.ClassID == classes.Cleric {
-		choices.ExcludeGrantedSpellChoices(required, c.subclassID, classLevel)
-	}
+	required := c.levelRequirements(input.ClassID, classLevel, c.levelSubclass(input))
 	ids := required.ChoiceIDs()
 	// What an answer may name: the asked ids and a subclass choice that is
 	// not asked (none of its subclasses plays), so an answer to it reaches
@@ -526,21 +525,80 @@ func (c *Character) checkLevelChoices(input *AdvanceInput, classLevel int) error
 // that seam this gains the class the level is taken in, the way [AdvanceInput]
 // already states it.
 func (c *Character) NextLevelRequirements() *choices.Requirements {
-	reqs := levelRows.requirements(c.classID, c.ClassLevel(c.classID)+1)
-	if c.classID == classes.Cleric {
-		choices.ExcludeGrantedSpellChoices(reqs, c.subclassID, c.ClassLevel(c.classID)+1)
+	next := c.ClassLevel(c.classID) + 1
+	reqs := c.levelRequirements(c.classID, next, c.subclassID)
+	c.offerKnown(reqs)
+	c.offerProficiencies(reqs)
+	// What each offered subclass asks at this level, as the sheet would be
+	// asked it once the subclass is picked: a client asks it after the pick,
+	// and [Character.Advance] judges it with the pick, in the same level.
+	if reqs.Subclass != nil {
+		for _, sub := range reqs.Subclass.Options {
+			asks := choices.GetSubclassRequirementsGainedAtLevel(sub, next)
+			if asks == nil {
+				continue
+			}
+			choices.ExcludeGrantedSpellChoices(asks, sub, next)
+			c.offerKnown(asks)
+			c.offerProficiencies(asks)
+			if reqs.Subclass.Asks == nil {
+				reqs.Subclass.Asks = map[classes.Subclass]*choices.Requirements{}
+			}
+			reqs.Subclass.Asks[sub] = asks
+		}
 	}
+	return reqs
+}
 
-	// Safe to write to: the class function builds its rows fresh per call
-	// precisely so a caller folding something in cannot edit the table.
+// levelRequirements is what class asks at classLevel with sub as the
+// level's subclass: the class's row, what sub's row asks then
+// ([choices.ApplySubclassRequirements]), and what sub's rows grant outright
+// kept out of the paid spell choices. The requirements are built fresh, so
+// a caller may trim them.
+func (c *Character) levelRequirements(class classes.Class, classLevel int, sub classes.Subclass) *choices.Requirements {
+	reqs := levelRows.requirements(class, classLevel)
+	choices.ApplySubclassRequirements(reqs, sub, classLevel)
+	choices.ExcludeGrantedSpellChoices(reqs, sub, classLevel)
+	return reqs
+}
+
+// levelSubclass is the subclass a level taken with input is taken as: the
+// one its answers choose, else the one the sheet holds, else none.
+func (c *Character) levelSubclass(input *AdvanceInput) classes.Subclass {
+	if chosen := chosenSubclass(input.Choices); chosen != "" {
+		return chosen
+	}
+	return c.subclassID
+}
+
+// offerKnown takes what the sheet already knows out of reqs's spell and
+// cantrip options.
+func (c *Character) offerKnown(reqs *choices.Requirements) {
 	if reqs.Cantrips != nil {
 		reqs.Cantrips.Options = withoutKnown(reqs.Cantrips.Options, c.knownCantrips)
 	}
 	if reqs.Spellbook != nil {
 		reqs.Spellbook.Options = withoutKnown(reqs.Spellbook.Options, c.knownSpells)
 	}
-	c.offerProficiencies(reqs)
-	return reqs
+}
+
+// spellsGranted is the cantrips and the leveled spells grants give
+// outright, in row order.
+func spellsGranted(grants []classes.Grant) (cantrips, leveled []spells.Spell) {
+	for _, grant := range grants {
+		for _, sp := range grant.Spells {
+			id := sp.Ref
+			if parsed, err := core.ParseString(sp.Ref); err == nil {
+				id = string(parsed.ID)
+			}
+			if sp.SpellLevel == 0 {
+				cantrips = append(cantrips, spells.Spell(id))
+			} else {
+				leveled = append(leveled, spells.Spell(id))
+			}
+		}
+	}
+	return cantrips, leveled
 }
 
 // offerProficiencies is reqs as the sheet's level offers them
@@ -866,10 +924,33 @@ func offerAtMost(count int, label string, left int, noun string, held, later []s
 	if left >= count {
 		return count, label + " " + said
 	}
+	return left, shrunkLabel(label, count, left, noun) + " " + said
+}
+
+// shrunkLabel is label, a question asking count of noun, said again for
+// left: its count and its noun's number changed, everything else it says
+// kept ("Choose 3 skills (College of Lore)" asks "Choose 2 skills (College
+// of Lore)"; "Choose 2 Knowledge Domain skills (…)" asks "Choose 1
+// Knowledge Domain skill (…)"). A label not written "Choose <count> …"
+// with the noun among its words is said plainly: "Choose 1 skill".
+func shrunkLabel(label string, count, left int, noun string) string {
+	form := noun
 	if left != 1 {
-		noun += "s"
+		form += "s"
 	}
-	return left, fmt.Sprintf("Choose %d %s %s", left, noun, said)
+	plain := fmt.Sprintf("Choose %d %s", left, form)
+	rest, ok := strings.CutPrefix(label, fmt.Sprintf("Choose %d ", count))
+	if !ok {
+		return plain
+	}
+	words := strings.Split(rest, " ")
+	for i, w := range words {
+		if w == noun || w == noun+"s" {
+			words[i] = form
+			return fmt.Sprintf("Choose %d %s", left, strings.Join(words, " "))
+		}
+	}
+	return plain
 }
 
 // laterPicks is what a later step already picked of options, one clause a
@@ -1033,10 +1114,12 @@ func refuseAlreadyKnown(characterID string, held, chosen []*core.Ref, role strin
 //
 // This wave applies spells, cantrips, a fighting style, a subclass (the
 // requirement offers only subclasses that play, [choices.SubclassPlays]),
-// skills, tools and languages, and expertise (the bard's at 3, by the rule
-// creation applies, [expertOnto]). Every other kind is refused — a skill at
-// a rank, equipment — until a level that asks for it arrives with the
-// compiler that applies it (R4.4c). It is the shape [checkGrantsApplicable] already has
+// skills, tools and languages (a subclass's skills among them: the College
+// of Lore's three), and expertise (the bard's at 3, by the rule creation
+// applies, [expertOnto]). Every other kind is refused — a skill question at
+// a rank (the Knowledge domain's, asked only at creation), equipment —
+// until a level that asks for it arrives with the compiler that applies it
+// (R4.4c). It is the shape [checkGrantsApplicable] already has
 // for the other half of a level, and for the same reason: failing closed and
 // loudly beats a sheet that is quietly missing half a level.
 func checkRequirementsApplicable(
@@ -1044,7 +1127,9 @@ func checkRequirementsApplicable(
 ) error {
 	var asks string
 	switch {
-	case len(required.AdditionalSkills) > 0:
+	case slices.ContainsFunc(required.AdditionalSkills, func(req *choices.SkillRequirement) bool {
+		return req.Proficiency == shared.Expert
+	}):
 		asks = "skills at a rank"
 	case len(required.Equipment) > 0:
 		asks = "equipment"
