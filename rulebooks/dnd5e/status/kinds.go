@@ -168,12 +168,19 @@ type Reroll struct {
 // "holder", or a part the event names, such as "target" or "targets". With
 // fills the given status's holes; the courier fills "giver" itself when
 // With leaves it out. Link ties what is given to whatever else carries the
-// same link. Its kind is "apply".
+// same link. WithBy picks a value of With by a number of the giver's, as
+// a [Bonus]'s By picks its dice: each key's [Steps] gives that key its
+// Dice at the step the number reaches (its Amount when it writes no Dice).
+// Song of Rest gives its song a die by the bard's level, 1d6 at bard 2 up
+// to 1d12 at 17. [Fill] writes each picked value into With and clears
+// WithBy; a key With and WithBy both write is refused when the status is
+// read. Its kind is "apply".
 type Apply struct {
-	Status string         `json:"status,omitempty"`
-	To     string         `json:"to,omitempty"`
-	With   map[string]any `json:"with,omitempty"`
-	Link   string         `json:"link,omitempty"`
+	Status string           `json:"status,omitempty"`
+	To     string           `json:"to,omitempty"`
+	With   map[string]any   `json:"with,omitempty"`
+	WithBy map[string]Steps `json:"with_by,omitempty"`
+	Link   string           `json:"link,omitempty"`
 }
 
 // End is a step: end statuses that someone holds: those called Status, or
@@ -451,7 +458,9 @@ type Base struct {
 }
 
 // Scale is an answer on [Speed]: the speed is multiplied by Num/Den, after
-// every [Bonus] on it is added ([SpeedOf] writes the order once).
+// every [Bonus] on it is added ([SpeedOf] writes the order once). On
+// [HitDice] it multiplies what spent hit dice heal the same way, after
+// every bonus (a Periapt of Wound Closure's doubling is Scale{2, 1}).
 // Exhaustion's second level is Scale{1, 2}; a speed of 0 (grappled,
 // restrained) is Scale{0, 1}, which no addition outlasts. Den is at least
 // 1 and Num at least 0. Its kind is "scale".

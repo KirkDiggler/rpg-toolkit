@@ -103,7 +103,7 @@ func (s *SpeedSuite) TestAWrittenScaleIsCheckedAndHomedOnSpeed() {
 	  "misplaced": {"again": "ignore", "effects": [{"on": ["attack"], "do": [{"kind": "scale", "num": 1, "den": 2}]}]},
 	  "slowed_down": {"again": "ignore", "effects": [{"on": ["speed"], "do": [{"kind": "scale", "num": 2, "den": 3}]}]}
 	}`)
-	s.Equal([]string{`misplaced: effect 0: a scale answers only "speed", not "attack"`}, messages(g.Check()))
+	s.Equal([]string{`misplaced: effect 0: a scale answers only "speed" or "hit_dice", not "attack"`}, messages(g.Check()))
 	held, err := g.LoadHeld([]status.Data{{ID: "slowed_down"}})
 	s.Require().NoError(err)
 	read, err := status.ReadSheet(held, status.SheetFacts{Speed: 30})

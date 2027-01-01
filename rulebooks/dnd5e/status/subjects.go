@@ -91,8 +91,21 @@ const (
 	OtherTurnStart effects.Subject = "other_turn_start"
 	// OtherTurnEnd is another creature's turn ending.
 	OtherTurnEnd effects.Subject = "other_turn_end"
-	// ShortRest is the holder finishing a short rest.
+	// ShortRest is the holder's short rest being taken: every short-rest
+	// ending is on it, and it is heard before the rest's recovery (hit
+	// dice spent, pools refilled). It names the part [PartHearers]: who
+	// hears the holder as the rest is taken, the holder among them, which
+	// Song of Rest gives its song to. The host fills it; a step naming it
+	// on a hearing that leaves it out is refused, never given to nobody.
+	// What finishing the rest gives back is [ShortRestFinished].
 	ShortRest effects.Subject = "short_rest"
+	// ShortRestFinished is the holder finishing a short rest: heard after
+	// [ShortRest] and after the rest's recovery, so a status that lasts
+	// until the rest is over (rest_song) is still held when the hit dice are
+	// rolled ([HitDice]). It is modelled on [LongRestFinished]; its next
+	// user is Arcane Recovery, whose slots are chosen when a short rest
+	// finishes. The host hears it once the recovery is done.
+	ShortRestFinished effects.Subject = "short_rest_finished"
 	// LongRest is the holder's long rest passing: whatever lasts less than
 	// it is over, so every rest ending is on it, and so is every count
 	// that a rest clears (Sneak Attack's once per turn end or long rest).
@@ -196,6 +209,16 @@ const (
 	// MaxHitPoints is the holder's hit point maximum being worked out: a
 	// question. Its [Bonus] amounts add to the maximum.
 	MaxHitPoints effects.Subject = "max_hit_points"
+	// HitDice is the holder's spent hit dice being rolled at a short rest:
+	// a question, asked with no facts and the holder's numbers, and only
+	// when at least one hit die is spent. A [Bonus] answers with dice or an
+	// amount added once to what the dice heal (Song of Rest's die); a
+	// [Scale] multiplies the whole, after every bonus, rounding down once
+	// (a Periapt of Wound Closure's doubling). Each answer joins the
+	// healing's calculation as its own line, named by its status and
+	// sourced to its giver ([Game.ReadHitDice]). A floor on each die (the
+	// Durable feat's) is no answer here yet.
+	HitDice effects.Subject = "hit_dice"
 	// Can is the question "may the holder do this?", with FacetWhat one of
 	// CanMove, CanAct, CanNotice or CanSpeak. A [Cannot] answer that names
 	// it takes it away. See [CannotAny].
@@ -287,6 +310,14 @@ const (
 // cast opened gives under the cast's link, and the courier names the
 // caster as it does for the cast.
 const PartOccupant = "occupant"
+
+// PartHearers is the part a [ShortRest] names: everyone who hears the
+// holder as the rest is taken, the holder among them (the encounter's
+// VoiceHearers). Song of Rest's [Apply] reaches them with To "hearers".
+// Resolution fills it on the short rest's hearing; a hearing that leaves
+// it out refuses the giving, naming the part, so a song is never given to
+// nobody in silence.
+const PartHearers = "hearers"
 
 // The facts 5e names about an event. An event carries every one that
 // applies; an effect's "when" names only the ones it cares about. A "when"
@@ -598,10 +629,10 @@ const (
 var (
 	subjects = wordSet(Attack, Attacked, AttackProceeds, Damage, Damaged, Save, Check, Hit,
 		AbilityScore, Speed, ArmorClass, Sheet,
-		TurnStart, TurnEnd, OtherTurnStart, OtherTurnEnd, ShortRest, LongRest, LongRestFinished,
+		TurnStart, TurnEnd, OtherTurnStart, OtherTurnEnd, ShortRest, ShortRestFinished, LongRest, LongRestFinished,
 		Cast, CastSeen, Inspire, Doused, StoodUp, LeftReach, Given, LinkEnded,
 		SaveResult, RollResult, Choice, effects.Ends,
-		FightStart, FightEnd, LeftFight, RunEnd, Relocated, Lapsed, DroppedToZero, Initiative, MaxHitPoints,
+		FightStart, FightEnd, LeftFight, RunEnd, Relocated, Lapsed, DroppedToZero, Initiative, MaxHitPoints, HitDice,
 		Can, Appearance, Wield, Rolled, OtherAttacked, LeavingReach, Targeted, effects.Taken,
 		Hurt, DeclaresAttack, Sight, Entered, Left, OccupantTurnStart, OccupantRound)
 	facets = wordSet(FacetAbility, FacetReach, FacetFinesse, FacetHands, FacetOtherHand, FacetType,

@@ -639,6 +639,12 @@ func (c *Character) ShortRest(ctx context.Context, input *ShortRestInput) (*Shor
 // fell below zero, so each die heals at least zero on its own (PHB p.186) and
 // the record says which die the floor lifted.
 func (c *Character) rollHitDice(ctx context.Context, count int, roller dice.Roller) (*dnd5eEvents.RollCalculation, error) {
+	// Asked before a die is thrown, so a status the sheet cannot read
+	// refuses the rest before anything is rolled or spent.
+	answers, err := c.hitDiceAnswers()
+	if err != nil {
+		return nil, err
+	}
 	faces, err := roller.RollN(ctx, count, c.hitDice)
 	if err != nil {
 		return nil, rpgerr.Wrapf(err, "failed to roll hit dice")
@@ -694,6 +700,11 @@ func (c *Character) rollHitDice(ctx context.Context, count int, roller dice.Roll
 			},
 			Modifier: &lift,
 		})
+	}
+
+	components, err = c.hitDiceStatusLines(ctx, components, answers, roller)
+	if err != nil {
+		return nil, err
 	}
 
 	calculation := dnd5eEvents.NewRollCalculation(components)
