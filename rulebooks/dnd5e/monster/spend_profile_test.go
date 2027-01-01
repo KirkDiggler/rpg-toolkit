@@ -194,3 +194,33 @@ func TestNimbleEscapeIsReadFromStatuses(t *testing.T) {
 	bare := &monster.Data{ID: "bare-1", Statuses: []status.Data{{ID: "immunity", With: map[string]any{"type": "poison"}}}}
 	require.Equal(t, oneOf(coreCombat.ActionStandard), disengageOf(t, bare))
 }
+
+// Dodge: any creature can Dodge (call 21b). A monster's Dodge is exactly one
+// action, for every sheet, and grants nothing; what it gives is dodging.
+func TestADodgeIsExactlyOneActionForAnySheet(t *testing.T) {
+	sheets := map[string]*monster.Data{
+		"goblin": monsters.NewGoblin("goblin-1").ToData(),
+		"wolf":   monsters.NewWolf("wolf-1").ToData(),
+		"nimble": {ID: "nimble-1", Statuses: []status.Data{{ID: "nimble_escape"}}},
+	}
+	for name, sheet := range sheets {
+		out, err := monster.CostOfDodge(&monster.CostOfDodgeInput{Sheet: sheet})
+		require.NoError(t, err, name)
+		require.Equal(t, oneOf(coreCombat.ActionStandard), out.Cost, name)
+		require.Empty(t, out.Cost.Grants, name)
+	}
+	first, err := monster.CostOfDodge(&monster.CostOfDodgeInput{Sheet: sheets["goblin"]})
+	require.NoError(t, err)
+	second, err := monster.CostOfDodge(&monster.CostOfDodgeInput{Sheet: sheets["goblin"]})
+	require.NoError(t, err)
+	first.Cost.Slots[coreCombat.ActionStandard] = 9
+	require.Equal(t, 1, second.Cost.Slots[coreCombat.ActionStandard], "each price is a fresh profile")
+}
+
+// A Dodge refuses a nil input and a nil sheet by name.
+func TestADodgeRefusesNilByName(t *testing.T) {
+	_, err := monster.CostOfDodge(nil)
+	require.Equal(t, rpgerr.CodeNil, rpgerr.GetCode(err))
+	_, err = monster.CostOfDodge(&monster.CostOfDodgeInput{})
+	require.Equal(t, rpgerr.CodeNil, rpgerr.GetCode(err))
+}

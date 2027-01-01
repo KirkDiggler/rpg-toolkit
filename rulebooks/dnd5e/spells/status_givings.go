@@ -4,6 +4,8 @@
 package spells
 
 import (
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -74,7 +76,31 @@ func lasting(rounds int) *actions.StatusGiving {
 func commandWords() map[string]map[string]any {
 	out := map[string]map[string]any{}
 	for _, word := range []string{CommandWordApproach, CommandWordFlee, CommandWordGrovel} {
-		out[word] = map[string]any{CommandWordParameter: word}
+		with := map[string]any{CommandWordParameter: word}
+		for hole, v := range commandCompulsions[word] {
+			with[hole] = string(v)
+		}
+		out[word] = with
 	}
 	return out
+}
+
+// commandCompulsions is each of Command's words as the data of its
+// compulsion ([status.Compelled], rpg-project#1949 call 21b), written into
+// the commanded status's holes by the option chosen:
+//
+//   - approach: toward the caster, walking, standing when it can get no
+//     nearer ("moves toward you by the shortest and most direct route,
+//     ending its turn if it moves within 5 feet of you").
+//   - flee: away from the caster, walking, standing when it can get no
+//     farther. 2014 says "by the fastest available means", which is a
+//     Dash; the shipped walk is kept, so nothing changes here, and the data
+//     now says it in one word (pace: dash) when that is ruled.
+//   - grovel: no way at all: it is an act (it falls prone and ends its
+//     turn), which resolution carries out by its word. The data cannot say
+//     it, because falling prone is no walk: its holes are empty.
+var commandCompulsions = map[string]map[string]effects.Value{
+	CommandWordApproach: {CommandDirectionParameter: status.CompelToward, CommandPaceParameter: status.PaceWalk, CommandCorneredParameter: status.CorneredStand},
+	CommandWordFlee:     {CommandDirectionParameter: status.CompelAway, CommandPaceParameter: status.PaceWalk, CommandCorneredParameter: status.CorneredStand},
+	CommandWordGrovel:   {CommandDirectionParameter: "", CommandPaceParameter: "", CommandCorneredParameter: ""},
 }

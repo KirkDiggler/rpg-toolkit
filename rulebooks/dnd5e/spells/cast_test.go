@@ -716,10 +716,18 @@ func (s *CastContentSuite) TestCommandCarriesItsMenuAndBindsBothKeys() {
 	s.Equal(actions.CastRecipientTarget, effect.Recipient, "the compulsion lands on whoever failed")
 	s.Equal("commanded", effect.Status.ID)
 	s.Empty(effect.CounterpartHole, "the caster, whom Approach and Flee measure from, is its giver")
-	for _, word := range []string{spells.CommandWordApproach, spells.CommandWordFlee, spells.CommandWordGrovel} {
-		s.Equal(map[string]any{spells.CommandWordParameter: word}, effect.WithByOption[word],
-			"and the chosen option writes its word")
-	}
+	// Each option writes its word and its compulsion as data (call 21b):
+	// approach and flee walk, toward and away, standing when they can get
+	// no farther; grovel is an act, so it writes no way at all.
+	s.Equal(map[string]any{spells.CommandWordParameter: spells.CommandWordApproach,
+		spells.CommandDirectionParameter: "toward", spells.CommandPaceParameter: "walk", spells.CommandCorneredParameter: "stand"},
+		effect.WithByOption[spells.CommandWordApproach])
+	s.Equal(map[string]any{spells.CommandWordParameter: spells.CommandWordFlee,
+		spells.CommandDirectionParameter: "away", spells.CommandPaceParameter: "walk", spells.CommandCorneredParameter: "stand"},
+		effect.WithByOption[spells.CommandWordFlee])
+	s.Equal(map[string]any{spells.CommandWordParameter: spells.CommandWordGrovel,
+		spells.CommandDirectionParameter: "", spells.CommandPaceParameter: "", spells.CommandCorneredParameter: ""},
+		effect.WithByOption[spells.CommandWordGrovel])
 }
 
 // TestEveryCommandOptionIsLabelledForAPersonToRead — the client draws what it
@@ -992,4 +1000,34 @@ func (s *CastContentSuite) TestThornWhipDeclaresOptionalOnHitPull() {
 	clone = d.Clone()
 	delete(clone.Cast.Move.CellsByOption, "no-pull")
 	s.Error(clone.Validate())
+}
+
+// TestEachCommandWordCompelsAsData (door: the commanded status as a Command
+// option gives it, read off the sheet): approach and flee compel as data
+// (toward or away from the caster, walking, standing when cornered), each
+// with its word beside; grovel is an act and carries no way. Catches: an
+// option whose holes do not reach the compulsion, or a word whose data
+// says the wrong way.
+func (s *CastContentSuite) TestEachCommandWordCompelsAsData() {
+	profile := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.Command, SpellSaveDC: 13}).Cast
+	effect := profile.Effects[0]
+	for word, want := range map[string]status.Compelled{
+		spells.CommandWordApproach: {Word: "approach", By: "cleric-1", Direction: status.CompelToward, Pace: status.PaceWalk, Cornered: status.CorneredStand},
+		spells.CommandWordFlee:     {Word: "flee", By: "cleric-1", Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: status.CorneredStand},
+		spells.CommandWordGrovel:   {Word: "grovel", By: "cleric-1"},
+	} {
+		with := map[string]any{status.GiverHole: "cleric-1"}
+		for k, v := range effect.Status.With {
+			with[k] = v
+		}
+		for k, v := range effect.WithByOption[word] {
+			with[k] = v
+		}
+		given, err := status.RulebookGame().Give(&status.GiveInput{ID: effect.Status.ID, With: with})
+		s.Require().NoError(err, word)
+		read, err := status.ReadSheet(status.Held{given.Status}, status.SheetFacts{})
+		s.Require().NoError(err, word)
+		s.Require().NotNil(read.Compelled, word)
+		s.Equal(want, *read.Compelled, word)
+	}
 }

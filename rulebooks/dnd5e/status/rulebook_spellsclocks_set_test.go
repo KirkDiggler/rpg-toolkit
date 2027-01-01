@@ -150,7 +150,7 @@ func (s *SpellsclocksSuite) TestTheFightAndEveryRestEndThem() {
 		refs.Statuses.TrueStrike().ID:  {"target": "goblin-1", status.NumberTurnEnds: 2},
 		refs.Statuses.GuidingBolt().ID: {"giver": "cleric-1"},
 		refs.Statuses.Shillelagh().ID:  {"slot": "main_hand", "item": "club", "ability": "wis"},
-		refs.Statuses.Commanded().ID:   {"giver": "cleric-1", "word": "flee", status.NumberTurnEnds: 1},
+		refs.Statuses.Commanded().ID:   {"giver": "cleric-1", "word": "flee", "direction": "away", "pace": "walk", "cornered": "stand", status.NumberTurnEnds: 1},
 		refs.Statuses.BladeWard().ID:   {status.NumberTurnEnds: 2},
 		refs.Statuses.Sanctuary().ID:   {"giver": "cleric-1", status.NumberCasterSaveDC: 13},
 	}
@@ -179,7 +179,7 @@ func (s *SpellsclocksSuite) TestASameCasterRecastReplaces() {
 	for id, with := range map[string]map[string]any{
 		refs.Statuses.GuidingBolt().ID: {},
 		refs.Statuses.Sanctuary().ID:   {status.NumberCasterSaveDC: 13},
-		refs.Statuses.Commanded().ID:   {"word": "flee", status.NumberTurnEnds: 1},
+		refs.Statuses.Commanded().ID:   {"word": "flee", "direction": "away", "pace": "walk", "cornered": "stand", status.NumberTurnEnds: 1},
 	} {
 		by := func(giver string) map[string]any {
 			out := map[string]any{"giver": giver}

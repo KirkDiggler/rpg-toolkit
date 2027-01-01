@@ -34,6 +34,13 @@ var heldBack = []HeldBack{
 	// so an authored "cannot react" would be told and not done
 	// (rpg-project#1949).
 	{Place: PlaceChange, Word: wordCannot, Value: "react"},
+	// Until resolution's Obey and session's driver read a compulsion's data
+	// ([Compelled]) rather than its word: today a compulsion with no word
+	// would be driven and refused there (rpg-project#1949, call 21b).
+	{Place: PlaceChange, Word: wordCompelled},
+	{Place: PlaceCompelled, Word: wordMoves},
+	{Place: PlaceCompelled, Word: wordPace},
+	{Place: PlaceCompelled, Word: wordCornered},
 }
 
 // HeldBackWords returns the list of words and values held back from sites, in

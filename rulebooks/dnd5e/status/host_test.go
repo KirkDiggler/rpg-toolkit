@@ -119,12 +119,12 @@ func (s *HostSuite) TestReadSheetCannotMoveNamesItsStatuses() {
 func (s *HostSuite) TestReadSheetSeenAndCompelled() {
 	read, err := status.ReadSheet(s.holding(
 		status.Data{ID: "glowing"},
-		status.Data{ID: "commanded", With: map[string]any{"giver": "c1", "word": "flee", status.NumberTurnEnds: 1}},
+		status.Data{ID: "commanded", With: map[string]any{"giver": "c1", "word": "flee", "direction": "away", "pace": "walk", "cornered": "stand", status.NumberTurnEnds: 1}},
 	), status.SheetFacts{})
 	s.Require().NoError(err)
 	s.Equal(status.Seen{Drawn: []status.SeenDrawn{{Visual: "glow", Statuses: []string{"glowing"}}}}, read.Seen)
 	s.Require().NotNil(read.Compelled)
-	s.Equal(status.Compelled{Word: "flee", By: "c1"}, *read.Compelled)
+	s.Equal(status.Compelled{Word: "flee", By: "c1", Direction: status.CompelAway, Pace: status.PaceWalk, Cornered: status.CorneredStand}, *read.Compelled)
 	s.Equal("commanded", read.CompelledBy)
 }
 

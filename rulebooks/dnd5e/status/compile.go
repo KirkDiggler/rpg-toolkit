@@ -802,6 +802,16 @@ func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
 		} else {
 			part["params"] = map[string]any{"drawn": id}
 		}
+	case wordCompelled:
+		params, err := c.compelled(e, fields[kind], at)
+		if err != nil {
+			return err
+		}
+		if _, ok := fields[wordWhen]; ok {
+			return refuse(path+"."+wordWhen, "%s.%s: compelled takes no when; it is in force while held", path, wordWhen)
+		}
+		part["kind"] = wordCompelled
+		part["params"] = params
 	case wordDamage, wordMaxHP, wordInitiative:
 		n, err := number(e, fields[kind], at)
 		if err != nil {
@@ -1455,4 +1465,28 @@ func saveAbility(save *UntilSave) (string, error) {
 		return "", refuse("", "until.save.dc: must be a whole number from %d to %d", UntilSaveDCMin, UntilSaveDCMax)
 	}
 	return v.to, nil
+}
+
+// compelled reads a compelled change's object: moves, pace and cornered,
+// every one required (an author never gets a silent default in what a
+// compulsion does), as the [Compelled] data they map to.
+func (c *compiler) compelled(e entry, raw jsontext.Value, at string) (map[string]any, error) {
+	fields, err := c.lx.fields(raw, at, e.holds, wordCompelled)
+	if err != nil {
+		return nil, err
+	}
+	hints := map[string]string{wordMoves: "away or toward", wordPace: "walk or dash", wordCornered: "dodge or stand"}
+	params := map[string]any{}
+	for _, word := range []string{wordMoves, wordPace, wordCornered} {
+		if _, ok := fields[word]; !ok {
+			return nil, refuse(at+"."+word, "%s.%s: is missing; write %s: <%s>", at, word, word, hints[word])
+		}
+		entry, _ := lookup(e.holds, word)
+		v, err := c.lx.oneOf(entry, fields[word], at+"."+word)
+		if err != nil {
+			return nil, err
+		}
+		params[word] = v.to
+	}
+	return params, nil
 }

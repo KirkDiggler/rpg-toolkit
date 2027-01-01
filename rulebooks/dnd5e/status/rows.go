@@ -688,7 +688,7 @@ func SayDo(do Do) string {
 	case Relocate:
 		return "moves to " + do.To
 	case Compelled:
-		return fmt.Sprintf("compelled to %s by %s", do.Word, do.By)
+		return sayCompelled(do)
 	case Obscures:
 		return fmt.Sprintf("obscures sight: %s", do.Veil)
 	case SeesThrough:
@@ -795,4 +795,32 @@ func sayScale(do Scale) string {
 		return "speed unchanged"
 	}
 	return fmt.Sprintf("speed times %d/%d", do.Num, do.Den)
+}
+
+// sayCompelled is a compulsion in words: its way from whom, its pace and
+// what it does cornered, then its word ("compelled to go away from
+// cleric-1, dashing, and to dodge when cornered (turned)"). A word-only
+// compulsion reads as it always did. A value is said as written when it
+// is not one of its words (an unfilled hole).
+func sayCompelled(do Compelled) string {
+	if do.Direction == "" {
+		return fmt.Sprintf("compelled to %s by %s", do.Word, do.By)
+	}
+	say := func(v effects.Value, words map[effects.Value]string) string {
+		if w, ok := words[v]; ok {
+			return w
+		}
+		return string(v)
+	}
+	out := "compelled to go " + say(do.Direction, map[effects.Value]string{CompelToward: "toward", CompelAway: "away from"}) + " " + do.By
+	if do.Pace != "" {
+		out += ", " + say(do.Pace, map[effects.Value]string{PaceWalk: "walking", PaceDash: "dashing"})
+	}
+	if do.Cornered != "" {
+		out += ", and to " + say(do.Cornered, map[effects.Value]string{CorneredDodge: "dodge", CorneredStand: "stand"}) + " when cornered"
+	}
+	if do.Word != "" {
+		out += fmt.Sprintf(" (%s)", do.Word)
+	}
+	return out
 }

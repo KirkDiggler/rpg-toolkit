@@ -114,6 +114,8 @@ func (s *statusSuite) TestSayUsesOnlyTheTablesLabels() {
 		"; " + strings.NewReplacer("{ability}", valueLabel["occupant save ability=dexterity"], "{dc}", "13",
 		"{success}", valueLabel["occupant save success=half"]).Replace(label["occupants save"])
 	allowed[occupants] = true
+	allowed[strings.NewReplacer("{moves}", valueLabel["compelled moves=away"], "{pace}", valueLabel["compelled pace=walk"],
+		"{cornered}", valueLabel["compelled cornered=stand"]).Replace(label["change compelled"])] = true
 	for name, doc := range documents(words) {
 		s.Run(name, func() {
 			out, err := s.say("t", doc)

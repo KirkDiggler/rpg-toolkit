@@ -30,6 +30,12 @@ func rulebookFill(key string) any {
 		return "member:giver-1"
 	case "giver", "target", "item", "link", "word", "place":
 		return "x-" + key
+	case "direction":
+		return string(CompelAway)
+	case "pace":
+		return string(PaceDash)
+	case "cornered":
+		return string(CorneredDodge)
 	default:
 		return 2
 	}

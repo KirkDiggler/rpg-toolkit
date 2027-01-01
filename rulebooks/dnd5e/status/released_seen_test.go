@@ -18,7 +18,7 @@ func (s *statusSuite) TestARefusalListingChangeWordsNamesTheReleasedSeenWords() 
 		says       string
 	}{
 		"above the line": {false, "status: not a status this engine can run: changes[0].inspiration: not a change; a change is one of: advantage, disadvantage, resistance, damage, max_hit_points, initiative, cannot, body_does, drawn_on"},
-		"below the line": {true, "status: not a status this engine can run: changes[0].inspiration: not a change; a change is one of: advantage, disadvantage, resistance, damage, max_hit_points, initiative, cannot, body_does, drawn_on"},
+		"below the line": {true, "status: not a status this engine can run: changes[0].inspiration: not a change; a change is one of: advantage, disadvantage, resistance, damage, max_hit_points, initiative, cannot, body_does, drawn_on, compelled"},
 	} {
 		s.Run(name, func() {
 			_, err := status.CompileStatus(&status.CompileInput{ID: "t", Status: json.RawMessage(doc), AllowUnreleased: tc.unreleased})
