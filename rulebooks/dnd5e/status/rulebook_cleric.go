@@ -164,6 +164,40 @@ var clericDiscipleOfLife = Status{
 	Again:  effects.Ignore,
 }
 
+// clericTurned is what the cleric's Turn Undead gives an undead that
+// fails its save (2014 PHB p.59; rpg-project#1949), and the paladin's Turn
+// the Unholy, its second giver, a fiend or undead. It is given with the
+// turner as its giver. While held:
+//
+//   - its turn is compelled by the word "turned", as its giver commands it
+//     ([Compelled], read off the sheet by whoever drives the turn): it
+//     runs from its giver, Dashing, and Dodges when it has nowhere to go.
+//     What the word does is resolution's (its Obey); nothing here moves
+//     it. A held turned whose word has no arm there is a defect there;
+//   - it cannot take reactions ([CanReact]), and may still move and act;
+//   - it lasts ten rounds (one minute), the host's world-round count,
+//     started as it is taken, as raging's is; and it ends when its holder
+//     takes any damage ([Hurt], as an author's ends_on damaged).
+//
+// Again is Replace: a second turning starts the minute over, and the later
+// turner is whom it runs from.
+var clericTurned = Status{
+	Name:  "turned",
+	Title: "Turned",
+	Detail: "Turned: you spend your turns moving as far from the one who turned you as you can, Dashing, " +
+		"and Dodge when there is nowhere to go; you cannot take reactions. It ends after a minute, or when you take damage.",
+	Again: effects.Replace,
+	Ends: []effects.Ending{
+		{Name: "a minute", On: []effects.Subject{Lapsed}, When: []effects.When{{FacetCount: {"turned"}}}, Why: ReasonExpired},
+		{Name: "hurt", On: []effects.Subject{Hurt}, Why: ReasonDamaged},
+	},
+	Effects: []Effect{
+		{Name: "turns", On: []effects.Subject{effects.Taken}, Do: []Do{Count{Name: "turned", Rounds: 10}}},
+		{Name: "runs", On: []effects.Subject{Sheet}, Do: []Do{Compelled{Word: "turned", By: "$giver"}}},
+		{Name: "no reactions", On: []effects.Subject{Can}, Do: []Do{Cannot{What: []effects.Value{CanReact}}}},
+	},
+}
+
 // clericStatuses is the cleric's reactions as the rulebook's statuses:
 // Warding Flare and Wrath of the Storm, each named by the bare id of its
 // old feature's ref. They were features on the strike's chains; they are
@@ -172,7 +206,8 @@ var clericDiscipleOfLife = Status{
 // from; the uses are a pool on the sheet each offer's cost names
 // ([PoolCost]), and Wrath's DC comes from the event. Then the domains'
 // level 1 marks: the War Domain's War Priest, not in play, and the Life
-// Domain's Disciple of Life, which a cast reads.
+// Domain's Disciple of Life, which a cast reads. Then turned, what Turn
+// Undead gives.
 func clericStatuses() []Status {
-	return []Status{clericWardingFlare, clericWrathOfTheStorm, clericWarPriest, clericDiscipleOfLife}
+	return []Status{clericWardingFlare, clericWrathOfTheStorm, clericWarPriest, clericDiscipleOfLife, clericTurned}
 }

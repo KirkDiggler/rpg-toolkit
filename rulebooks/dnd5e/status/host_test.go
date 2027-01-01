@@ -106,9 +106,10 @@ func (s *HostSuite) TestReadSheetCannotMoveNamesItsStatuses() {
 	read, err := status.ReadSheet(s.holding(status.Data{ID: "held"}, status.Data{ID: "bound"}), status.SheetFacts{})
 	s.Require().NoError(err)
 	s.Equal(map[effects.Value][]string{
-		status.CanMove: {"held", "bound"},
-		status.CanAct:  {"bound"},
-	}, read.Cannot, "notice and speak are not taken, so not named")
+		status.CanMove:  {"held", "bound"},
+		status.CanAct:   {"bound"},
+		status.CanReact: {"bound"},
+	}, read.Cannot, "notice and speak are not taken, so not named; acting takes reacting with it")
 	empty, err := status.ReadSheet(nil, status.SheetFacts{})
 	s.Require().NoError(err)
 	s.Empty(empty.Cannot)

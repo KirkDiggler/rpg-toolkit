@@ -289,7 +289,7 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 		check: s.change(status.Effect{On: subjects(status.MaxHitPoints), Do: []status.Do{status.Bonus{Amount: 2}}})}
 	c["change/initiative"] = compileStatusWordCase{doc: compileStatusDoc(`{"initiative":1}`, ""),
 		check: s.change(status.Effect{On: subjects(status.Initiative), Do: []status.Do{status.Bonus{Amount: 1}}})}
-	for _, w := range []string{"move", "act", "notice", "see", "speak"} {
+	for _, w := range []string{"move", "act", "react", "notice", "see", "speak"} {
 		c["change/cannot="+w] = compileStatusWordCase{doc: compileStatusDoc(fmt.Sprintf(`{"cannot":[%q]}`, w), ""),
 			check: s.change(status.Effect{On: subjects(status.Can), Do: []status.Do{status.Cannot{What: []effects.Value{effects.Value(w)}}}})}
 	}
@@ -416,6 +416,7 @@ func (s *CompileStatusWordsSuite) cases() map[string]compileStatusWordCase {
 			}}
 	}
 	c["when given/heal"] = given(`{"heal":2}`, status.Heal{Amount: 2})
+	c["when given/heal_to=half"] = given(`{"heal_to":"half"}`, status.Heal{Ceiling: &status.Ceiling{Numerator: 1, Denominator: 2}})
 	c["when given/words"] = given(`"fade_out",{"words":"You wake."},"fade_in"`, status.Show{Screen: status.ScreenFadeOut},
 		status.Show{Screen: status.ScreenWords, Words: "You wake."}, status.Show{Screen: status.ScreenFadeIn})
 	c["when given/rounds"] = given(`{"rounds":5}`, status.Pass{Rounds: 5})
