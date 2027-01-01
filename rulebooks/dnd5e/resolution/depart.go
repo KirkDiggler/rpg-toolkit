@@ -177,7 +177,7 @@ func departOn(
 
 	// The leaver's run ends first, so a status whose lifetime is the run
 	// comes off for its own reason before the holds are released.
-	if err := hearAtEntry(ctx, cast, one.ID(), status.RunEnd); err != nil {
+	if err := hearAtEntry(ctx, cast, one.ID(), status.RunEnd, nil); err != nil {
 		return nil, err
 	}
 	if err := releaseStatuses(ctx, cast, one.ID()); err != nil { // depart_status.go

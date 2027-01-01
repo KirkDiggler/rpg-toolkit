@@ -62,7 +62,9 @@ func jackModifiers(calc *dnd5eEvents.RollCalculation) []int {
 func (s *CheckCourierTestSuite) sheetRow(p Participant, skill skills.Skill) character.SkillCheck {
 	c, err := character.Load(context.Background(), p.Character)
 	s.Require().NoError(err)
-	for _, row := range c.SkillChecks() {
+	rows, err := c.SkillChecks()
+	s.Require().NoError(err)
+	for _, row := range rows {
 		if row.Skill == skill {
 			return row
 		}

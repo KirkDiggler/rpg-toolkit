@@ -60,7 +60,7 @@ Story [rpg-project#1949](https://github.com/KirkDiggler/rpg-project/issues/1949)
   - `Unperceived` is sampled only for casts that declare `Affects`. So an invisible creature caught by any other area cast is still named to the caster. That was already true before this PR.
 - **Session:**
   - The `LiveWorld` fakes gain `HearsVoiceOf` and `VoiceHearers`. `*encounter.Encounter` already has both.
-  - The caster's preview and record read `CasterTold()`, never raw `Targets`.
+  - The caster's preview reads `CasterTold()`, never raw `Targets`. The record waits on the hard condition above: it takes no affects read until the encounter can land an untold target's deed (call 22).
   - An `Unaffected` target carries no save and no results. Tell it as "unaffected", never its `UnaffectedWhy`.
   - Error words: a refusal's text now names only creatures the caster perceives. Session passes it through as is, and must not add names.
   - `afford.go` `shortfallForPay` / `wordActShortfall` reads only the act statuses. A reaction refused by `ErrCannotReact` (slot left, turned held) greys as "action cannot be paid for" with no reason. Kirk's "greyed with a note" ruling needs it to say turned. It should ask react statuses as well.
