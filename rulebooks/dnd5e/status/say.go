@@ -403,6 +403,14 @@ func (s sayer) sayWord(e entry, raw jsontext.Value) (string, error) {
 				continue
 			}
 			value, ok := fields[inner.word]
+			if inner.word == wordWhom {
+				whom, err := sayWhom(value, ok)
+				if err != nil {
+					return "", err
+				}
+				said = strings.ReplaceAll(said, "{"+inner.word+"}", whom)
+				continue
+			}
 			if !ok {
 				return "", refuse(e.word, "%s.%s: is missing", e.word, inner.word)
 			}
@@ -520,4 +528,22 @@ func (g *Game) SayGiven(id string) (*SayOutput, error) {
 		return nil, fmt.Errorf("status %q: %w", id, err)
 	}
 	return &SayOutput{Name: cmp.Or(read.Title, NameOf(id)), Sentence: read.Detail}, nil
+}
+
+// sayWhom is a compelled change's whom in words: the one who gave it, when
+// whom is not written (written false) or says giver; the one its giving
+// names as <name>, for "given <name>"; else the creature's id as written.
+func sayWhom(raw jsontext.Value, written bool) (string, error) {
+	if !written {
+		return "the one who gave it", nil
+	}
+	whom, err := text(raw, wordCompelled+"."+wordWhom)
+	if err != nil {
+		return "", err
+	}
+	_, said, ok := whomOf(whom)
+	if !ok {
+		return "", refuse(wordCompelled+"."+wordWhom, "%s.%s: %q names no value", wordCompelled, wordWhom, strings.TrimSpace(whom))
+	}
+	return said, nil
 }

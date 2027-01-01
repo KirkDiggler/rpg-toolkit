@@ -560,7 +560,7 @@ func changeEffect(key string, part map[string]any) (Effect, error) {
 	case wordCompelled:
 		word := func(w string) effects.Value { v, _ := params[w].(string); return effects.Value(v) }
 		effect.On, effect.Do = []effects.Subject{Sheet}, []Do{Compelled{
-			By: "$" + GiverHole, Direction: word(wordMoves), Pace: word(wordPace), Cornered: word(wordCornered),
+			By: string(word(wordWhom)), Direction: word(wordMoves), Pace: word(wordPace), Cornered: word(wordCornered),
 		}}
 	case "seen_as":
 		does, _ := params["does"].(string)

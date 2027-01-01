@@ -4,6 +4,7 @@
 package status
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -457,23 +458,114 @@ type Cannot struct {
 //
 // THE RULE: a Direction drives the turn; without one, the Word is an act.
 //
-// Word is an ACT that is more than a walk (commanded's "grovel": it falls
-// prone), which resolution carries out. Until resolution and session read
-// the data, every shipped walk keeps its old Word beside it as a bridge
-// ("approach", "flee", "turned"; see compelWalkWords), so nothing they do
-// changes. [Game.Check] refuses a compulsion that compels nothing (no
-// Word, no Direction), a way with no By, a Pace or Cornered with no
-// Direction, a Direction without both its Pace and its Cornered (no
-// silent default, as an author's compelled change), an act word beside a
-// Direction, a bridge word whose Direction is not its own, and a word
-// outside its set. Once resolution reads the data the bridge words go and
-// Check refuses any Word beside a Direction (the follow-on, rulebook step).
+// Word is an ACT that is more than a walk, one of a closed set the
+// rulebook names ([CompelGrovel], commanded's: it falls prone), which
+// resolution carries out. Until resolution and session read the data,
+// every shipped walk keeps its old Word beside it as a bridge ("approach",
+// "flee", "turned"; see compelWalkWords), so nothing they do changes.
+//
+// [Compelled.Check] is the ONE rule for a compulsion's shape, read by
+// [Game.Check], at the giving (on what a giving fills) and on the author's
+// path alike, and by a driver on what it is handed, so a shape is refused
+// where it is written and never first at the turn.
 type Compelled struct {
 	Word      string        `json:"word,omitempty"`
 	By        string        `json:"by,omitempty"`
 	Direction effects.Value `json:"direction,omitempty"`
 	Pace      effects.Value `json:"pace,omitempty"`
 	Cornered  effects.Value `json:"cornered,omitempty"`
+}
+
+// CompelGrovel is the one act a [Compelled] Word names today (commanded's
+// "grovel": the holder falls prone and ends its turn), which resolution
+// carries out.
+const CompelGrovel = "grovel"
+
+// compelActs is the closed set of acts a Word without a Direction may
+// name, in the order a refusal lists them: what a driver carries out.
+var compelActs = []string{CompelGrovel}
+
+// Check is the one rule for a compulsion's shape ([Compelled]), in the
+// rulebook's words; nil when a driver can carry it out. It refuses:
+//
+//   - one that compels nothing (no Word, no Direction);
+//   - a Direction, Pace or Cornered outside its set;
+//   - a Pace or Cornered with no Direction;
+//   - a Word with no Direction that is not an act ([compelActs]): a bridge
+//     word ("approach") is a walk, read from a Direction it does not have,
+//     and any other word is an act nothing carries out;
+//   - an act, or a Direction, with no By (whom it answers, or whom the way
+//     is measured from);
+//   - a Direction without both its Pace and its Cornered (no silent
+//     default, as an author's compelled change);
+//   - an act word beside a Direction, and a bridge word whose Direction is
+//     not its own.
+//
+// A hole ("$direction") is open: it is checked when the giving fills it.
+// Once resolution and session read the data, the bridge words go and Check
+// refuses any Word beside a Direction (the follow-on, rulebook step).
+func (d Compelled) Check() error {
+	one := func(field string, v effects.Value, set ...effects.Value) error {
+		if !open(v) && !slices.Contains(set, v) {
+			return fmt.Errorf("%s cannot be %q", field, v)
+		}
+		return nil
+	}
+	if d.Word == "" && d.Direction == "" {
+		return errors.New("compelled compels nothing: it names no word and no direction")
+	}
+	if err := one("direction", d.Direction, CompelToward, CompelAway); err != nil {
+		return fmt.Errorf("%w: toward or away", err)
+	}
+	if err := one("pace", d.Pace, PaceWalk, PaceDash); err != nil {
+		return fmt.Errorf("%w: walk or dash", err)
+	}
+	if err := one("cornered", d.Cornered, CorneredDodge, CorneredStand); err != nil {
+		return fmt.Errorf("%w: dodge or stand", err)
+	}
+	nobody := strings.TrimSpace(d.By) == ""
+	if d.Direction == "" {
+		if d.Pace != "" || d.Cornered != "" {
+			return fmt.Errorf("compelled says a pace (%q) or what it does cornered (%q) and no direction to go in", d.Pace, d.Cornered)
+		}
+		return d.checkAct(nobody)
+	}
+	if nobody {
+		return fmt.Errorf("compelled goes %s nobody: it names no one to measure from (by: $giver, or a creature)", d.Direction)
+	}
+	if d.Pace == "" || d.Cornered == "" {
+		return fmt.Errorf("compelled goes %s and does not say both its pace (%q) and what it does cornered (%q): a direction needs both (pace: walk or dash; cornered: dodge or stand)",
+			d.Direction, d.Pace, d.Cornered)
+	}
+	word, direction := effects.Value(d.Word), d.Direction
+	if open(word) || open(direction) {
+		return nil
+	}
+	goes, walks := compelWalkWords[d.Word]
+	if !walks {
+		return fmt.Errorf("compelled's word %q is an act and it also goes %s: a direction drives the turn, so an act takes none", d.Word, direction)
+	}
+	if goes != direction {
+		return fmt.Errorf("compelled's word %q goes %s and its direction says %s: the word and the data must agree", d.Word, goes, direction)
+	}
+	return nil
+}
+
+// checkAct refuses a compulsion with no Direction whose Word is not an act
+// a driver carries out, or that names nobody it answers.
+func (d Compelled) checkAct(nobody bool) error {
+	word := effects.Value(d.Word)
+	switch _, walks := compelWalkWords[d.Word]; {
+	case open(word):
+	case walks:
+		return fmt.Errorf("compelled's word %q is a walk and it says no direction: a walk is read from its direction (toward or away), its pace and what it does cornered", d.Word)
+	case !slices.Contains(compelActs, d.Word):
+		return fmt.Errorf("compelled's word %q is not an act this rulebook carries out: the acts are %s, or give a direction", d.Word, strings.Join(compelActs, ", "))
+	}
+	if nobody {
+		return fmt.Errorf("compelled to %s by nobody: an act names whom it answers (by: $giver, or a creature)", d.Word)
+	}
+	return nil
 }
 
 // compelWalkWords are the bridge words: a shipped compulsion's old Word for

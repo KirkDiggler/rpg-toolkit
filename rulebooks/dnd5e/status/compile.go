@@ -1469,7 +1469,8 @@ func saveAbility(save *UntilSave) (string, error) {
 
 // compelled reads a compelled change's object: moves, pace and cornered,
 // every one required (an author never gets a silent default in what a
-// compulsion does), as the [Compelled] data they map to.
+// compulsion does), as the [Compelled] data they map to, and whom it
+// answers ([compelledWhom]).
 func (c *compiler) compelled(e entry, raw jsontext.Value, at string) (map[string]any, error) {
 	fields, err := c.lx.fields(raw, at, e.holds, wordCompelled)
 	if err != nil {
@@ -1488,5 +1489,50 @@ func (c *compiler) compelled(e entry, raw jsontext.Value, at string) (map[string
 		}
 		params[word] = v.to
 	}
+	whom, err := compelledWhom(fields, at)
+	if err != nil {
+		return nil, err
+	}
+	params[wordWhom] = whom
 	return params, nil
+}
+
+// compelledWhom is a compelled change's whom as a [Compelled]'s By: the
+// giver's hole when whom is not written or says "giver"; "given <name>" as
+// the hole name, a value the giving names (an author never writes "$",
+// [notAHole]); any other text as a creature's id. An empty whom, or a
+// "given" naming nothing, is refused.
+func compelledWhom(fields map[string]jsontext.Value, at string) (string, error) {
+	raw, ok := fields[wordWhom]
+	if !ok {
+		return "$" + GiverHole, nil
+	}
+	whom, err := text(raw, at+"."+wordWhom)
+	if err != nil {
+		return "", err
+	}
+	by, _, ok := whomOf(whom)
+	if !ok {
+		return "", refuse(at+"."+wordWhom, "%s.%s: %q names no value; write giver, a creature's id, or given <name>", at, wordWhom, strings.TrimSpace(whom))
+	}
+	return by, nil
+}
+
+// whomOf reads an author's whom (written non-empty): the [Compelled] By it
+// stands for and how it is said. "giver" is the giver's hole, the one who
+// gave it; "given <name>" is the hole name, a value the giving names; any
+// other text is a creature's id, said as written. False for a "given" that
+// does not name one value.
+func whomOf(whom string) (by, said string, ok bool) {
+	whom = strings.TrimSpace(whom)
+	words := strings.Fields(whom)
+	switch {
+	case whom == "giver":
+		return "$" + GiverHole, "the one who gave it", true
+	case words[0] != "given":
+		return whom, whom, true
+	case len(words) != 2:
+		return "", "", false
+	}
+	return "$" + words[1], "the one its giving names as " + words[1], true
 }

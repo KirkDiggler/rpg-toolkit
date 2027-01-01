@@ -831,13 +831,14 @@ func checkShape(name string, text []byte) error {
 // whom stands as named ("$giver" is someone); a direction stands as
 // toward, so a pace or a cornered written beside a direction hole is not
 // read as having no direction; a pace stands as walk and a cornered as
-// stand, so a hole counts as said; a word stands as named (an act) with
-// no way beside it, and as no word beside one, so the word-and-way rules
-// judge only what is written and the giving's fill is checked again.
+// stand, so a hole counts as said; a word stands as an act
+// ([CompelGrovel]) with no way beside it, and as no word beside one, so
+// the word-and-way rules judge only what is written and the giving's fill
+// is checked again ([Compelled.Check]).
 func standInCompelled(d map[string]any) {
 	word := ""
 	if direction, _ := d["direction"].(string); direction == "" {
-		word = "-" // no way: a word hole stands as its own name, an act
+		word = CompelGrovel // no way: a word hole stands as an act
 	}
 	standIns := map[string]string{"by": "-", "word": word, "direction": string(CompelToward),
 		"pace": string(PaceWalk), "cornered": string(CorneredStand)}

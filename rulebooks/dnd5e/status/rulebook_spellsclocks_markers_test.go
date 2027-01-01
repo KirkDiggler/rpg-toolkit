@@ -295,13 +295,13 @@ func (s *SpellsclocksSuite) TestCommandedSavesAndLoads() {
 	s.Equal(status.Data{ID: "commanded", With: map[string]any{"giver": "cleric-1", "word": "flee", "direction": "away", "pace": "walk", "cornered": "stand", status.NumberTurnEnds: 1}, Have: map[string]int{"turns": 1}}, data)
 
 	loaded, err := s.game.Load(&status.LoadInput{Saved: status.Data{
-		ID: "commanded", With: map[string]any{"giver": "cleric-9", "word": "halt", "direction": "", "pace": "", "cornered": "", status.NumberTurnEnds: 1}, Have: map[string]int{"turns": 1},
+		ID: "commanded", With: map[string]any{"giver": "cleric-9", "word": "grovel", "direction": "", "pace": "", "cornered": "", status.NumberTurnEnds: 1}, Have: map[string]int{"turns": 1},
 	}})
 	s.Require().NoError(err)
 	held := status.Held{loaded.Status}
 	compelled, _, ok := status.CompelledBy(held.Ask(event(status.Sheet, nil)))
 	s.True(ok)
-	s.Equal(status.Compelled{Word: "halt", By: "cleric-9"}, compelled)
+	s.Equal(status.Compelled{Word: "grovel", By: "cleric-9"}, compelled)
 	_, _, gone := s.hear(held, status.TurnEnd, nil)
 	s.Equal([]effects.Gone{{Status: "commanded", Why: effects.Emptied}}, gone)
 }

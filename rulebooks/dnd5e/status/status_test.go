@@ -123,6 +123,7 @@ func documents(words []status.Word) map[string]string {
 		}
 	}
 	out["change compelled"] = base(`{"compelled":{"moves":"away","pace":"walk","cornered":"stand"}}`, rule, again)
+	out["compelled whom"] = base(`{"compelled":{"moves":"toward","pace":"walk","cornered":"stand","whom":"giver"}}`, rule, again)
 	out["two rules, two whens"] = base(`{"advantage":"attacks against you","when":{"ability":"dexterity","attack":"melee"}},{"resistance":["fire","cold"]}`, `{"ends_on":"rest"},{"ends_on":"next turn"}`, again)
 	return out
 }
