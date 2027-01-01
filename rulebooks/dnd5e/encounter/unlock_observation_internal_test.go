@@ -199,8 +199,9 @@ func TestKeyedUnlockObservationPrivacy(t *testing.T) {
 		t.Run(string(sharing), func(t *testing.T) {
 			in := unlockViewHall(t, sharing)
 			in.CheckResolver, in.Witness = searchFindsNothing{}, nobodyPerceives{}
+			secretFloor := spatial.Position{X: 4, Y: 2}
 			in.Field.Concealments = []ConcealmentInput{{ID: "hiding-the-gate", Doors: []DoorID{lkGateA},
-				Checks: []CheckApproach{{Ability: "wis", DC: 10}}}}
+				Cells: []spatial.Position{secretFloor}, Checks: []CheckApproach{{Ability: "wis", DC: 10}}}}
 			e, err := NewEncounter(in)
 			require.NoError(t, err)
 			keyHold(t, e, "alice", hkServant)
@@ -219,6 +220,8 @@ func TestKeyedUnlockObservationPrivacy(t *testing.T) {
 			require.Equal(t, lkGateA, alice.Door.ID)
 			require.Nil(t, bob.Door, "a withheld door does not become testimony through its provenance")
 			require.Equal(t, unlockCells(t, e, "bob"), bob.Visible)
+			require.Contains(t, alice.Visible, e.field.cellAt(secretFloor))
+			require.NotContains(t, bob.Visible, e.field.cellAt(secretFloor))
 			for _, entry := range entries {
 				require.Empty(t, entry.Audience)
 				for _, secret := range []string{`"actor"`, `"approaches"`, `"key"`, "servant-key", "hiding-the-gate"} {
@@ -237,6 +240,51 @@ func TestKeyedUnlockObservationPrivacy(t *testing.T) {
 			}
 		})
 	}
+	t.Run("a witness sees the door but not the actor", func(t *testing.T) {
+		in := unlockViewHall(t, SharingOwn)
+		in.Members[len(in.Members)-1].Position = spatial.Position{X: 4, Y: 2}
+		in.Sight = &lightsUp{seeing: map[MemberID]bool{"alice": true, lwG1: true}}
+		e, err := NewEncounter(in)
+		require.NoError(t, err)
+		keyHold(t, e, "alice", hkServant)
+		require.Equal(t, DoorLocked, unlockSighting(t, e, "bob").Door.State.Kind(), "Bob sees the door at his own footing")
+
+		out, err := keyUnlock(e, keyWay, true)
+		require.NoError(t, err)
+
+		_, views := retainedUnlockViews(t, e)
+		bob := views["opening"]["bob"]
+		require.NotNil(t, bob.Door, "the door's testimony does not require seeing the actor")
+		require.Equal(t, DoorOpen, bob.Door.State)
+		story, err := e.Story(&StoryInput{Audience: "bob", AfterSeq: out.Seq})
+		require.NoError(t, err)
+		for _, row := range story {
+			require.NotEqual(t, out.Seq, row.Seq, "the original action cannot disclose the unseen actor or key")
+		}
+	})
+}
+
+func TestKeyedUnlockReceiptsFollowRecordRetention(t *testing.T) {
+	in := unlockViewHall(t, SharingOwn)
+	in.Retention = 1
+	e, err := NewEncounter(in)
+	require.NoError(t, err)
+	keyHold(t, e, "alice", hkServant)
+	out, err := keyUnlock(e, keyWay, true)
+	require.NoError(t, err)
+	entries, _ := retainedUnlockViews(t, e)
+	require.Len(t, entries, 2, "the live verb never trims its own receipts")
+
+	loaded, err := LoadEncounter(&LoadEncounterInput{Data: e.ToData(), Capabilities: in.Capabilities})
+	require.NoError(t, err)
+	entries, _ = retainedUnlockViews(t, loaded)
+	require.Empty(t, entries, "the subsequent tick filled the finite Record window")
+	read, err := loaded.ReadRecord(&ReadRecordInput{})
+	require.NoError(t, err)
+	require.Len(t, read.Entries, 1)
+	require.Equal(t, "clock", read.Entries[0].Tags["tag"])
+	_, err = loaded.Story(&StoryInput{Audience: "alice", AfterSeq: out.Seq})
+	require.ErrorIs(t, err, ErrTrimmed)
 }
 
 func TestKeyedUnlockUsesExistingSweep(t *testing.T) {
@@ -245,6 +293,7 @@ func TestKeyedUnlockUsesExistingSweep(t *testing.T) {
 		e := room.enc
 		keyHold(t, e, "alice", hkServant)
 		before := maps.Clone(e.sightSweepsRun)
+		memoReads := e.visibleHits + e.visibleMisses
 		var looks [][]MemberID
 		e.rebuildProbe = func(ids []MemberID) { looks = append(looks, slices.Clone(ids)) }
 
@@ -257,6 +306,7 @@ func TestKeyedUnlockUsesExistingSweep(t *testing.T) {
 		for member, count := range before {
 			require.Equal(t, count+1, e.sightSweepsRun[member])
 		}
+		require.Equal(t, len(looks[0]), e.visibleHits+e.visibleMisses-memoReads, "one disk read per sweep")
 		_, views := retainedUnlockViews(t, e)
 		require.Len(t, views["opening"], 2)
 		require.NotContains(t, views, "wake", "the notice pass did not make a seat look")
@@ -267,5 +317,33 @@ func TestKeyedUnlockUsesExistingSweep(t *testing.T) {
 		require.ErrorIs(t, err, ErrBadDoor)
 		entries, _ := retainedUnlockViews(t, e)
 		require.Empty(t, entries)
+	})
+	t.Run("roll-window verdict is not the unrolled key verb", func(t *testing.T) {
+		e := hkOpen(t, keyAndPick).enc
+		keyHold(t, e, "alice", hkServant)
+		window := lkOpen(t, e, "alice", lkGateA)
+		out, err := e.Unlock(&UnlockInput{Door: lkGateA, Actor: "alice", Beaten: true, Applied: keyWay, RollWindow: window})
+		require.NoError(t, err)
+		require.Equal(t, DoorOpen, out.State)
+		entries, _ := retainedUnlockViews(t, e)
+		require.Empty(t, entries)
+	})
+	t.Run("already swept at the paid look", func(t *testing.T) {
+		e := hkOpen(t, keyAndPick).enc
+		keyHold(t, e, "alice", hkServant)
+		e.everyoneLooks = true // exercise an actual wake look for unchanged observers
+		before := maps.Clone(e.sightSweepsRun)
+
+		out, err := keyUnlock(e, keyWay, true)
+		require.NoError(t, err)
+
+		_, views := retainedUnlockViews(t, e)
+		require.Len(t, views["wake"], 2)
+		for m, wake := range views["wake"] {
+			require.Nil(t, wake.Visible, "a skipped floor sweep reports no new visibility set")
+			require.NotNil(t, wake.Door, "the observer still looked at the door")
+			require.Equal(t, out.Seq, wake.SourceSeq)
+			require.Equal(t, before[m]+1, e.sightSweepsRun[m])
+		}
 	})
 }

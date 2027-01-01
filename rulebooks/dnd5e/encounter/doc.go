@@ -209,9 +209,17 @@
 // withheld until its secret is found.
 //
 // SEEN NOW is [Encounter.VisibleCellsFor]: the known cells the member's sight
-// reaches at the moment of the read, from the same reachesCell, never stored
-// and never a party union. A placed member always sees at least their own
-// cell.
+// reaches at the moment of the read, from the same reachesCell and never a
+// party union. A placed member always sees at least their own cell. The live
+// read never uses a stored visible set.
+//
+// A successful unrolled keyed unlock retains a seat's opening sweep and
+// held target-door testimony in the developer [Encounter.ReadRecord] as
+// `unlock_observation`. The opening look precedes world payment. The look
+// at the end of the paid wake, if it has eligible observers, is its own cut.
+// A skipped floor sweep contributes no visible set. The receipt carries no
+// atlas or attributed action and never enters any [Encounter.Story]. It is
+// subject to the same save-time retention as every other Record entry.
 //
 // READS ADVANCE A SHARED FOLD. The known-cells fold is carried forward over
 // the append-only journal, so [Encounter.AtlasFor], [Encounter.VisibleCellsFor]

@@ -158,6 +158,36 @@ only the saver and members whose sight reaches them read the beat in `Story`.
 The debug `ReadRecord` retains the beat with its explicit audience. Telling a
 save does not roll, change the status or advance time.
 
+## Reading keyed-unlock evidence
+
+For an unrolled keyed `Unlock`, `ReadRecord` retains `unlock_observation`
+entries for player seats in the opening sight pass, and separately in the
+sight pass of the wake the unlock directly pays for. These are developer
+Record entries, not authorized player data. `recipient` identifies whose
+sight and held testimony the receipt represents; it does not assign a player
+Story audience. Do not serve a raw Record, or follow the `source_seq`
+reference to disclose the attributed action, to a player.
+
+`opening` is the cut after the opening pass's own sight and learning, before
+world payment. `wake` is the corresponding cut of the paid wake's final pass
+within the same command. No extra look runs, and nested concealment and
+reaction refreshes keep their existing paths. A wake resumed by a later
+command does not carry this provenance.
+
+`visible` is the axial seen-now set from that pass's sweep, including known
+cells that return to view. If the floor sweep skips, this field is absent,
+not an empty view. Fixed layout still arrives through `cells_revealed` and
+concealment reveals. An optional `door` gives only the target door's ID,
+held state, current channels (empty for memory), and observation time, which
+can be zero. A withheld or unheld door contributes no testimony. No key,
+actor, or lock approaches ride these entries; the attributed action keeps
+its existing audience.
+
+The normal save and load preserve receipts within the Record window. These
+entries consume Record sequence numbers and count toward finite retention;
+the source sequence can itself age out. A live view never reconstructs an
+expired receipt.
+
 ## Writing a creature's table
 
 **A creature's whole policy is an authored table.** There is no behaviour code

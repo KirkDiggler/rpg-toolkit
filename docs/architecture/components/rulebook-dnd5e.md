@@ -38,6 +38,28 @@ why mechanics join these owners and uses Bane as an explicitly labelled worked
 example. `session` is the ordinary integration boundary; direct root package
 imports remain appropriate for authoring rulebook content and character data.
 
+### Historical sight at a keyed door
+
+`encounter` retains a seat's seen-now cells from the opening sweep and its
+held target-door testimony, separate from the wake that can follow on the
+world clock. These [developer Record receipts](../../../rulebooks/dnd5e/encounter/README.md#reading-keyed-unlock-evidence)
+are not player Story entries or a second atlas. The existing attributed
+unlock still supplies the alpha2 action, and `cells_revealed` still supplies
+new layout. The receipt writer neither asks for another sweep nor promotes a
+layout reveal to a sighting or a private observation to party knowledge.
+
+<details>
+<summary>Proof</summary>
+
+| Claim | Test |
+|---|---|
+| Previously known cells can come back into view; the retained opening and wake cuts survive reload after the gate closes. | `TestKeyedUnlockRetainsObserverView` |
+| An unrevealed door remains withheld, and seeing the door without its actor does not widen the attributed action's audience. Receipts enter neither input to shared Story. | `TestKeyedUnlockObservationPrivacy` |
+| Quiet and unchanged wake passes do not cause extra seat sweeps; refusal and roll-window verdicts record no receipt. | `TestKeyedUnlockUsesExistingSweep` |
+| The existing save-time Record window applies. | `TestKeyedUnlockReceiptsFollowRecordRetention` |
+
+</details>
+
 ## Sub-package map (toolkit-side)
 
 | Sub-package | Purpose | Test coverage |
