@@ -8038,7 +8038,7 @@
     "expertise": {
       "id": "rogue-expertise-1",
       "count": 2,
-      "label": "Choose 2 skills or thieves' tools for expertise"
+      "label": "Choose 2 skills for expertise"
     }
   },
   "sorcerer": {

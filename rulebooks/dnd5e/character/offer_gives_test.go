@@ -274,7 +274,7 @@ func (s *OfferGivesSuite) takeAsSubclass(class classes.Class, sub classes.Subcla
 	defer func() { levelRows = real }()
 	levelRows.requirements = func(c classes.Class, l int) *choices.Requirements {
 		reqs := real.requirements(c, l)
-		if reqs != nil && reqs.Spellbook != nil && len(reqs.Spellbook.Options) < reqs.Spellbook.Count {
+		if c == classes.Bard && l == 3 && reqs != nil && reqs.Spellbook != nil && len(reqs.Spellbook.Options) < reqs.Spellbook.Count {
 			reqs.Spellbook = nil
 		}
 		return reqs
