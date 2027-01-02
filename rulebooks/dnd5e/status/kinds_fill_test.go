@@ -78,7 +78,7 @@ func (s *FillSuite) TestSayDo() {
 		{status.Stop{}, "stops it"},
 		{status.Apply{Status: "prone", To: "saver"}, "gives prone to saver"},
 		{status.Apply{Status: "rest_song", To: "hearers", Only: effects.When{status.FacetRecipientAlly: {status.Yes}}}, "gives rest_song to hearers on the giver's side"},
-		{status.Apply{Status: "taunted", To: "targets", Only: effects.When{status.FacetRecipientAlly: {status.No}}}, "gives taunted to targets not on the giver's side"},
+		{status.Apply{Status: "blessed", To: "targets", Only: effects.When{status.FacetRecipientAlly: {status.Yes}}}, "gives blessed to targets on the giver's side"},
 		{status.End{Link: "bless#1", To: "everyone"}, "ends bless#1 on everyone"},
 		{status.AskSave{To: "target", Ability: status.Str, DC: 13}, "target saves with Strength against 13"},
 		{status.AskRoll{To: "holder", Against: 10}, "holder rolls against 10"},

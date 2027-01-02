@@ -191,6 +191,8 @@ type Apply struct {
 	// condition leaves it out. Nil gives to everyone To names. The rulebook
 	// only declares it: a resolver answers it per recipient at the giving.
 	// Song of Rest gives its song to the hearers on the singer's side.
+	// What a status says is shared by every giving and never written
+	// ([copyStatus]): a resolver reads Only and never writes it.
 	Only   effects.When     `json:"only,omitempty"`
 	With   map[string]any   `json:"with,omitempty"`
 	WithBy map[string]Steps `json:"with_by,omitempty"`
@@ -203,12 +205,14 @@ type Apply struct {
 // grammar, <who>_ally names the one judged). A resolver answers it per
 // recipient, yes, no or not at all: a recipient whose side is not known
 // has no answer and is left out (where sides are not known, only the
-// giver receives), and a neutral creature answers no.
+// giver receives), and a neutral creature answers no. An Only may ask it
+// only yes today (call 27a: the giver's allies); asking no is one more
+// value the day a use case brings it.
 const FacetRecipientAlly effects.Facet = "recipient_ally"
 
 // onlyFacts is the closed set of recipient facts an [Apply.Only] may name,
 // each with the values it may ask: what a resolver answers.
-var onlyFacts = map[effects.Facet][]effects.Value{FacetRecipientAlly: {Yes, No}}
+var onlyFacts = map[effects.Facet][]effects.Value{FacetRecipientAlly: {Yes}}
 
 // OnlyFacts is the closed set of recipient facts [Apply.Only] may name,
 // each with the values it may ask: a copy, so a resolver reads the set
@@ -224,8 +228,8 @@ func OnlyFacts() map[effects.Facet][]effects.Value {
 }
 
 // checkOnly refuses an [Apply.Only] no resolver answers: an empty one, a
-// fact outside [OnlyFacts], a value outside its fact's, a fact asking no
-// value, or any condition on a giving to its holder. The holder is the
+// fact outside [OnlyFacts], a value outside its fact's or named twice, a
+// fact asking no value, or any condition on a giving to its holder. The holder is the
 // giver when the giving names none, and the giver always receives, so a
 // condition there would leave no one out while reading as though it did.
 func (d Apply) checkOnly() error {
@@ -243,9 +247,12 @@ func (d Apply) checkOnly() error {
 		if len(d.Only[f]) == 0 {
 			return fmt.Errorf("apply's only %q asks no value: name %s", f, joinValues(values))
 		}
-		for _, v := range d.Only[f] {
+		for i, v := range d.Only[f] {
 			if !slices.Contains(values, v) {
-				return fmt.Errorf("apply's only %q cannot be %q: %s", f, v, joinValues(values))
+				return fmt.Errorf("apply's only %q cannot be %q: it takes only %s today", f, v, joinValues(values))
+			}
+			if slices.Contains(d.Only[f][:i], v) {
+				return fmt.Errorf("apply's only %q names %q twice", f, v)
 			}
 		}
 	}
@@ -273,15 +280,19 @@ func joinValues(values []effects.Value) string {
 	return strings.Join(words, " or ")
 }
 
+// onlySaid is each [OnlyFacts] value in a player's words, after the part
+// a giving names. The test holds every fact and value to an entry.
+var onlySaid = map[effects.Facet]map[effects.Value]string{
+	FacetRecipientAlly: {Yes: "on the giver's side"},
+}
+
 // onlyWords is who an [Apply.Only] lets receive, in a player's words,
 // after the part it names: "on the giver's side". Empty for nil.
 func onlyWords(only effects.When) string {
 	if len(only) == 0 {
 		return ""
 	}
-	said := map[effects.Facet]map[effects.Value]string{
-		FacetRecipientAlly: {Yes: "on the giver's side", No: "not on the giver's side"},
-	}
+	said := onlySaid
 	var words []string
 	for _, f := range slices.Sorted(maps.Keys(only)) {
 		var either []string
