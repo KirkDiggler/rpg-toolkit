@@ -1529,6 +1529,31 @@ func (s *ConcealSuite) TestAGuidanceDieHeldDuringADiscoveryIsKept() {
 	}
 }
 
+// TestADiscoveryDeclinedForItsFinderTellsAnAllysSpiteNothing: the same
+// kept Guidance die, with bob holding Spite (a check by a non-ally). The find
+// check, and the resume that declines for alice, are each lent the encounter
+// (CheckInput.Live, CheckResumeInput.Live, rpg-toolkit#3329), so the rules
+// know alice is bob's ally: bob is shown nothing.
+func (s *ConcealSuite) TestADiscoveryDeclinedForItsFinderTellsAnAllysSpiteNothing() {
+	ctx := context.Background()
+	session.WithRuleShapesForTest(s.T(), checkSpite())
+	s.startWith(concealedWorld(encounter.DoorIsClosed()), sharpEyed("alice"))
+	stored, err := s.characters.GetCharacter(ctx, "alice")
+	s.Require().NoError(err)
+	stored.Statuses = append(stored.Statuses, offeredDie("guided")...)
+	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
+	bob, err := s.characters.GetCharacter(ctx, "bob")
+	s.Require().NoError(err)
+	bob.Statuses = append(bob.Statuses, status.Data{ID: "check_spite"})
+	s.Require().NoError(s.characters.SaveCharacter(ctx, bob))
+
+	_, err = s.find(ctx, "alice")
+	s.Require().NoError(err)
+	s.Require().Len(s.beatsOf("alice", encounter.BeatConcealmentRevealed), 1, "precondition: the search finished")
+
+	s.Empty(wordsShownTo(s.stream, "bob"), "an ally's find check is no offer to him")
+}
+
 // revealsOfTheVault is, per recipient, how the vault's reveal reached them
 // in what was published.
 func (s *ConcealSuite) revealsOfTheVault() map[string]*session.Perceived {

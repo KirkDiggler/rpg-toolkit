@@ -226,6 +226,7 @@ func (m *Manager) resolveStagedCheckPoseable(
 		Places:      placesOf(scope.data),
 		NotHandedIn: notHandedIn(staged.data, others, placesOf(scope.data), passed),
 		Notice:      notice,
+		Live:        liveWorld(scope.enc),
 	})
 	switch {
 	case holderNotHandedIn(err) != nil:
@@ -422,6 +423,7 @@ func (m *Manager) declineStagedOffer(
 		Chooser:     m.statusChooser(scope),
 		Places:      placesOf(scope.data),
 		NotHandedIn: notHandedIn(staged.data, others, placesOf(scope.data), passed),
+		Live:        liveWorld(scope.enc),
 	})
 	if invalid := holderNotHandedIn(err); invalid != nil {
 		return nil, fmt.Errorf("member %q: %w", member, invalid)

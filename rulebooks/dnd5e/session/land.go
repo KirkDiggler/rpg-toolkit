@@ -787,3 +787,19 @@ func (m *Manager) landAreas(enc *encounter.Encounter, scope *writeScope, out *re
 	scope.touched = true
 	return nil
 }
+
+// liveWorld is the verb's loaded encounter lent to a roll made outside
+// Resolve (a check, its resume, a death save, a table's skill or save roll:
+// rpg-toolkit#3329), so the rules know who is whose ally, who sees whom and
+// whose voice is heard. No room is lent with it: a check installs none
+// (resolution's v1 answer), so distance stays unknown; lending the canvas
+// is resolution's named follow-up. A nil encounter is lent as NO world,
+// never as a typed nil inside the interface (resolution guards one; this
+// does not rely on it). TestEveryWorldlessRollIsLentTheEncounter holds every
+// such roll to lending it.
+func liveWorld(enc *encounter.Encounter) resolution.LiveWorld {
+	if enc == nil {
+		return nil
+	}
+	return enc
+}

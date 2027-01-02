@@ -17,7 +17,7 @@ require (
 	github.com/KirkDiggler/rpg-toolkit/rpgerr v0.1.1
 	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.349.5
 	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.350.4
-	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.118.8
+	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.118.9
 	github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.17.0
 	github.com/cyberphone/json-canonicalization v0.0.0-20241213102144-19d51d7fe467
 	github.com/stretchr/testify v1.11.1

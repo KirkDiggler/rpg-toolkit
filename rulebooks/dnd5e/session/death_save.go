@@ -177,6 +177,7 @@ func (m *Manager) DeathSave(ctx context.Context, in *DeathSaveInput) (*DeathSave
 		Others:    others,
 		Character: record,
 		Roller:    &diceSeam{roller: m.dice},
+		Live:      liveWorld(scope.enc),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("death save: %w", translateResolution(err))
