@@ -11,6 +11,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // THE SONG'S COUNT LANDS (rpg-toolkit#3314, call 23a, ruled: each holder's
@@ -110,4 +111,45 @@ func TestTwoRestsBackToBackPayOnceEachAndLeaveNothingCounting(t *testing.T) {
 	require.Equal(t, 19, s.characters.byID["alice"].HitPoints, "1 + 10 + 2 + one song's 6: one song, not two")
 	require.Empty(t, songLapses(s), "nothing is left counting after the second rest")
 	require.False(t, holdsStatus(s.characters.byID["carol"].Statuses, "rest_song"))
+}
+
+// TestWhoIsToldASongIsTheEncountersAndSharedViewsRule: session hands the
+// rest's givings to the encounter (TellGiven) and decides nothing about who
+// is told. A party holder's giving is told to the holder and everyone whose
+// sight reaches them; a creature's to no member. At shared view
+// (rpg-project#935) a party member is also told what a friend perceived,
+// marked Via that friend. So alice, resting blinded, is told that carol was
+// given the song only through her friends (Via), never as her own sight;
+// and nobody is told the guard was given it.
+func TestWhoIsToldASongIsTheEncountersAndSharedViewsRule(t *testing.T) {
+	s := songHall(t)
+	s.characters.byID["alice"].Statuses = append(s.characters.byID["alice"].Statuses, status.Data{ID: "blinded"})
+
+	s.restShort(session.Rester{Member: "alice", HitDice: 1}, session.Rester{Member: "bob"})
+
+	// giving is the act telling recipient that holder was given the song.
+	giving := func(recipient, holder string) *session.Act {
+		for _, a := range s.stream.of(recipient) {
+			act, ok := a.Body.(session.ActivateAct)
+			if !ok {
+				continue
+			}
+			for _, r := range act.Results {
+				if r.Kind == "status-given" && r.Ref == "dnd5e:statuses:rest_song" && r.Target.ID == holder {
+					return &a
+				}
+			}
+		}
+		return nil
+	}
+	own := giving("carol", "carol")
+	require.NotNil(t, own, "carol is told her own song")
+	require.Nil(t, own.Perceived, "as her own story carried it")
+	blind := giving("alice", "carol")
+	require.NotNil(t, blind, "alice is told through her friends")
+	require.NotNil(t, blind.Perceived)
+	require.NotEmpty(t, blind.Perceived.Via, "never as her own sight: she is blinded")
+	for _, member := range []string{"alice", "bob", "carol"} {
+		require.Nil(t, giving(member, "guard"), "%s is never told the guard was given the song", member)
+	}
 }
