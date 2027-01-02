@@ -9,12 +9,14 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // ApplyOnlySuite is a condition on who receives a giving (call 27a,
-// rpg-project#1949): an [status.Apply]'s Only names, from a closed set,
-// what each recipient its part names must be to receive it. The rulebook
+// rpg-project#1949): an [status.Apply]'s Only is an [effects.When] over a
+// closed set of recipient facts, what each recipient its part names must
+// be to receive it. The rulebook
 // declares it; resolution answers it per recipient.
 type ApplyOnlySuite struct{ suite.Suite }
 
@@ -29,61 +31,83 @@ func givingHummed(apply string) json.RawMessage {
 // hummed is what givingHummed gives.
 var hummed = json.RawMessage(`{"again": "ignore", "effects": [{"on": ["hit_dice"], "do": [{"kind": "bonus", "amount": 1}]}]}`)
 
-// OnlyConditions is the closed set, as a copy: today the one condition,
-// giver_ally. A driver guards that it answers each; changing the copy
-// changes nothing. Catches: the set handed out as the rulebook's own.
-func (s *ApplyOnlySuite) TestOnlyConditionsIsAReadOfTheClosedSet() {
-	only := status.OnlyConditions()
-	s.Equal([]string{status.OnlyGiverAlly}, only)
-	s.Equal("giver_ally", status.OnlyGiverAlly, "the word, as a fact names an ally (roller_ally, target_ally)")
-	only[0] = "giver_enemy"
-	s.Equal([]string{status.OnlyGiverAlly}, status.OnlyConditions())
+// OnlyFacts is the closed set of recipient facts, as a copy: today the
+// one fact, recipient_ally, asking yes or no. A resolver guards that it
+// answers each; changing the copy changes nothing. Catches: the set handed
+// out as the rulebook's own.
+func (s *ApplyOnlySuite) TestOnlyFactsIsAReadOfTheClosedSet() {
+	facts := status.OnlyFacts()
+	s.Equal(map[effects.Facet][]effects.Value{status.FacetRecipientAlly: {status.Yes, status.No}}, facts)
+	s.Equal(effects.Facet("recipient_ally"), status.FacetRecipientAlly, "<who>_ally names the one judged, as roller_ally does")
+	facts[status.FacetRecipientAlly][0] = "maybe"
+	facts["recipient_type"] = []effects.Value{"undead"}
+	s.Equal(map[effects.Facet][]effects.Value{status.FacetRecipientAlly: {status.Yes, status.No}}, status.OnlyFacts())
+}
+
+// Covers is how Only reads: a recipient whose side is not known has no
+// recipient_ally and is left out, as a neutral one answering no is; only
+// yes receives. Catches: an unknown side read as an ally.
+func (s *ApplyOnlySuite) TestARecipientWithNoAnswerIsLeftOut() {
+	only := effects.When{status.FacetRecipientAlly: {status.Yes}}
+	s.True(only.Covers(effects.Facts{status.FacetRecipientAlly: status.Yes}), "an ally receives")
+	s.False(only.Covers(effects.Facts{status.FacetRecipientAlly: status.No}), "neutral or hostile: left out")
+	s.False(only.Covers(effects.Facts{}), "side not known: left out")
 }
 
 // Door: Game.Check and Decode. A giving to a part may name only
-// giver_ally; it decodes and reads back. Catches: the field dropped, or
-// refused where it is sound.
+// recipient_ally, to the hearers or to a plural part such as targets, or
+// to one named target; it decodes and reads back. Catches: the field
+// dropped, or refused where it is sound.
 func (s *ApplyOnlySuite) TestAGivingToAPartMayNameOnlyTheGiversAllies() {
 	g, err := gameOfShapes(map[string]json.RawMessage{
-		"humming": givingHummed(`"to": "hearers", "only": ["giver_ally"]`),
-		"aimed":   givingHummed(`"to": "target", "only": ["giver_ally"]`),
+		"humming": givingHummed(`"to": "hearers", "only": {"recipient_ally": ["yes"]}`),
+		"blessed": givingHummed(`"to": "targets", "only": {"recipient_ally": ["yes"]}`),
+		"aimed":   givingHummed(`"to": "target", "only": {"recipient_ally": ["no"]}`),
 		"hummed":  hummed,
 	})
 	s.Require().NoError(err)
 	s.Empty(messages(g.Check()))
-	st, err := status.Decode("humming", givingHummed(`"to": "hearers", "only": ["giver_ally"]`))
-	s.Require().NoError(err)
-	s.Equal(status.Apply{Status: "hummed", To: status.PartHearers, Only: []string{status.OnlyGiverAlly}}, st.Effects[0].Do[0])
+	for to, text := range map[string]json.RawMessage{
+		status.PartHearers: givingHummed(`"to": "hearers", "only": {"recipient_ally": ["yes"]}`),
+		"targets":          givingHummed(`"to": "targets", "only": {"recipient_ally": ["yes"]}`),
+	} {
+		st, err := status.Decode("humming", text)
+		s.Require().NoError(err)
+		s.Equal(status.Apply{Status: "hummed", To: to, Only: effects.When{status.FacetRecipientAlly: {status.Yes}}}, st.Effects[0].Do[0], to)
+	}
 }
 
-// Door: Game.Check. What no driver answers is refused in words: a
-// condition outside the set, one named twice, an empty list, and a
-// condition on a giving to its holder. The holder case is refused, not
-// allowed: the courier names the holder as the giver when the giving
-// names none, and the giver always receives what it gives, so the
-// condition would leave no one out and read as though it did. Catches: a
-// word let through that resolution cannot answer.
-func (s *ApplyOnlySuite) TestAConditionNoDriverAnswersIsRefusedInWords() {
+// Door: Game.Check. What no resolver answers is refused in words: a fact
+// outside the set, a value outside the fact's, a fact asking no value, an
+// empty Only, and a condition on a giving to its holder. The holder case
+// is refused, not allowed: the courier names the holder as the giver when
+// the giving names none, and the giver always receives what it gives, so
+// the condition would leave no one out and read as though it did.
+// Catches: a fact or value let through that resolution cannot answer.
+func (s *ApplyOnlySuite) TestAConditionNoResolverAnswersIsRefusedInWords() {
 	g, err := gameOfShapes(map[string]json.RawMessage{
-		"a_enemy":  givingHummed(`"to": "hearers", "only": ["giver_enemy"]`),
-		"b_twice":  givingHummed(`"to": "hearers", "only": ["giver_ally", "giver_ally"]`),
-		"c_empty":  givingHummed(`"to": "hearers", "only": []`),
-		"d_holder": givingHummed(`"to": "holder", "only": ["giver_ally"]`),
+		"a_giver":  givingHummed(`"to": "hearers", "only": {"giver_ally": ["yes"]}`),
+		"b_maybe":  givingHummed(`"to": "hearers", "only": {"recipient_ally": ["maybe"]}`),
+		"c_none":   givingHummed(`"to": "hearers", "only": {"recipient_ally": []}`),
+		"d_empty":  givingHummed(`"to": "hearers", "only": {}`),
+		"e_holder": givingHummed(`"to": "holder", "only": {"recipient_ally": ["yes"]}`),
 		"hummed":   hummed,
 	})
 	s.Require().NoError(err)
 	s.Equal([]string{
-		`a_enemy: effect 0, do 0 ("apply"): apply's only "giver_enemy" is not a condition this rulebook reads: the conditions are giver_ally`,
-		`b_twice: effect 0, do 0 ("apply"): apply's only names "giver_ally" twice`,
-		`c_empty: effect 0, do 0 ("apply"): apply's only names no condition: leave it out to give to everyone its part names`,
-		`d_holder: effect 0, do 0 ("apply"): apply's only picks among those a part names, and "holder" is the one who gives it, whom only never leaves out: give to a part, or leave only out`,
+		`a_giver: effect 0, do 0 ("apply"): apply's only "giver_ally" is not a fact this rulebook reads of a recipient: the facts are recipient_ally`,
+		`b_maybe: effect 0, do 0 ("apply"): apply's only "recipient_ally" cannot be "maybe": yes or no`,
+		`c_none: effect 0, do 0 ("apply"): apply's only "recipient_ally" asks no value: name yes or no`,
+		`d_empty: effect 0, do 0 ("apply"): apply's only names no condition: leave it out to give to everyone its part names`,
+		`e_holder: effect 0, do 0 ("apply"): apply's only picks among those a part names, and "holder" is the one who gives it, whom only never leaves out: give to a part, or leave only out`,
 	}, messages(g.Check()))
 }
 
 // Door: the rulebook. Song of Rest gives its song to the hearers on the
 // singer's side (2014: "you or any friendly creatures who can hear your
-// performance"), and its Detail already says so. Catches: the data wider
-// than its own words.
+// performance"), its Detail already says so, and its row says who
+// receives. Catches: the data wider than its own words; a row that
+// ignores the condition.
 func (s *ApplyOnlySuite) TestSongOfRestGivesOnlyToTheSingersAllies() {
 	var song status.Status
 	for _, st := range status.Rulebook() {
@@ -95,6 +119,7 @@ func (s *ApplyOnlySuite) TestSongOfRestGivesOnlyToTheSingersAllies() {
 	apply, ok := song.Effects[0].Do[0].(status.Apply)
 	s.Require().True(ok)
 	s.Equal(status.PartHearers, apply.To)
-	s.Equal([]string{status.OnlyGiverAlly}, apply.Only)
+	s.Equal(effects.When{status.FacetRecipientAlly: {status.Yes}}, apply.Only)
 	s.Contains(song.Detail, "friendly creatures who hear your performance")
+	s.Equal("gives rest_song to hearers on the giver's side", status.SayDo(apply))
 }

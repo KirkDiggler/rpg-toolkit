@@ -35,7 +35,7 @@ func (s *SongOfRestSuite) song(die string) status.Status {
 }
 
 // The bard's short rest gives rest_song to the hearers who are on her side
-// (only giver_ally, call 27a; she always receives it herself), with the
+// (only recipient_ally yes, call 27a; she always receives it herself), with the
 // die her bard level picks: 1d6 from bard 2, 1d8 at 9, 1d10 at 13, 1d12
 // at 17.
 func (s *SongOfRestSuite) TestTheBardsShortRestGivesTheSongToItsHearers() {
@@ -44,7 +44,7 @@ func (s *SongOfRestSuite) TestTheBardsShortRestGivesTheSongToItsHearers() {
 		dos := asked(held, event(status.ShortRest, nil))
 		filled, err := status.FillFor(held[0], dos, map[string]int{"bard_level": level})
 		s.Require().NoError(err)
-		s.Equal([]status.Do{status.Apply{Status: "rest_song", To: status.PartHearers, Only: []string{status.OnlyGiverAlly},
+		s.Equal([]status.Do{status.Apply{Status: "rest_song", To: status.PartHearers, Only: effects.When{status.FacetRecipientAlly: {status.Yes}},
 			With: map[string]any{"die": die}, Link: "song_of_rest"}}, filled, "bard level %d", level)
 	}
 	s.Empty(asked(held, event(status.LongRest, nil)), "a long rest sings nothing")

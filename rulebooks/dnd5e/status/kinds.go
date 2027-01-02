@@ -6,6 +6,7 @@ package status
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -180,44 +181,53 @@ type Reroll struct {
 type Apply struct {
 	Status string `json:"status,omitempty"`
 	To     string `json:"to,omitempty"`
-	// Only is what each recipient To names must be to receive the giving,
-	// every condition holding, each from the closed set [OnlyConditions]
-	// (call 27a, rpg-project#1949). A recipient it leaves out is given
-	// nothing, as a creature a cast's affects leave out is unaffected. The
-	// giver always receives what it gives: no condition leaves it out.
-	// Nil gives to everyone To names. The rulebook only declares it: a
-	// resolver answers it per recipient at the giving. Song of Rest gives
-	// its song to the hearers on the singer's side.
-	Only   []string         `json:"only,omitempty"`
+	// Only is what each recipient To names must be to receive the giving
+	// (call 27a, rpg-project#1949): a [effects.When] over the closed set of
+	// recipient facts [OnlyFacts], every fact it names holding, read with
+	// [effects.When.Covers]. A fact not known of a recipient is not
+	// covered: that recipient is LEFT OUT, never "depends" and never told.
+	// A recipient left out is given nothing, as a creature a cast's affects
+	// leave out is unaffected. The giver always receives what it gives: no
+	// condition leaves it out. Nil gives to everyone To names. The rulebook
+	// only declares it: a resolver answers it per recipient at the giving.
+	// Song of Rest gives its song to the hearers on the singer's side.
+	Only   effects.When     `json:"only,omitempty"`
 	With   map[string]any   `json:"with,omitempty"`
 	WithBy map[string]Steps `json:"with_by,omitempty"`
 	Link   string           `json:"link,omitempty"`
 }
 
-// OnlyGiverAlly is the [Apply.Only] condition that a recipient is the
-// giver's ally: on the giver's side, as a fact names an ally
-// ([FacetRollerAlly], [FacetTargetAlly]). A resolver answers it per
-// recipient, yes, no or unknown, and gives only on yes: a recipient whose
-// side is not known is not an ally (where sides are not known, only the
-// giver receives), and a neutral creature is not an ally.
-const OnlyGiverAlly = "giver_ally"
+// FacetRecipientAlly is the [Apply.Only] fact of whether a recipient is
+// on the giver's side: the giver's stance toward the recipient, as
+// [FacetRollerAlly] is the holder's toward the one rolling (in the facts'
+// grammar, <who>_ally names the one judged). A resolver answers it per
+// recipient, yes, no or not at all: a recipient whose side is not known
+// has no answer and is left out (where sides are not known, only the
+// giver receives), and a neutral creature answers no.
+const FacetRecipientAlly effects.Facet = "recipient_ally"
 
-// onlyConditions is the closed set of conditions an [Apply.Only] may name,
-// in the order a refusal lists them: what a resolver answers.
-var onlyConditions = []string{OnlyGiverAlly}
+// onlyFacts is the closed set of recipient facts an [Apply.Only] may name,
+// each with the values it may ask: what a resolver answers.
+var onlyFacts = map[effects.Facet][]effects.Value{FacetRecipientAlly: {Yes, No}}
 
-// OnlyConditions is the closed set of conditions [Apply.Only] may name, in
-// the order a refusal lists them: a copy, so a resolver reads the set (and
-// guards that it answers each) and cannot change it. A second condition
-// (an enemy of the giver; a creature type) is one more member, not a new
-// field.
-func OnlyConditions() []string { return slices.Clone(onlyConditions) }
+// OnlyFacts is the closed set of recipient facts [Apply.Only] may name,
+// each with the values it may ask: a copy, so a resolver reads the set
+// (and guards that it answers each) and cannot change it. A second fact
+// (a creature type, within some feet, perceives the giver) is one more
+// key with its values, not a new field.
+func OnlyFacts() map[effects.Facet][]effects.Value {
+	out := make(map[effects.Facet][]effects.Value, len(onlyFacts))
+	for f, vs := range onlyFacts {
+		out[f] = slices.Clone(vs)
+	}
+	return out
+}
 
-// checkOnly refuses an [Apply.Only] no resolver answers: an empty list, a
-// condition outside [OnlyConditions] or named twice, or any condition on a
-// giving to its holder. The holder is the giver when the giving names
-// none, and the giver always receives, so a condition there would leave
-// no one out while reading as though it did.
+// checkOnly refuses an [Apply.Only] no resolver answers: an empty one, a
+// fact outside [OnlyFacts], a value outside its fact's, a fact asking no
+// value, or any condition on a giving to its holder. The holder is the
+// giver when the giving names none, and the giver always receives, so a
+// condition there would leave no one out while reading as though it did.
 func (d Apply) checkOnly() error {
 	if d.Only == nil {
 		return nil
@@ -225,18 +235,66 @@ func (d Apply) checkOnly() error {
 	if len(d.Only) == 0 {
 		return errors.New("apply's only names no condition: leave it out to give to everyone its part names")
 	}
-	for i, only := range d.Only {
-		if !slices.Contains(onlyConditions, only) {
-			return fmt.Errorf("apply's only %q is not a condition this rulebook reads: the conditions are %s", only, strings.Join(onlyConditions, ", "))
+	for _, f := range slices.Sorted(maps.Keys(d.Only)) {
+		values, ok := onlyFacts[f]
+		if !ok {
+			return fmt.Errorf("apply's only %q is not a fact this rulebook reads of a recipient: the facts are %s", f, onlyFactNames())
 		}
-		if slices.Contains(d.Only[:i], only) {
-			return fmt.Errorf("apply's only names %q twice", only)
+		if len(d.Only[f]) == 0 {
+			return fmt.Errorf("apply's only %q asks no value: name %s", f, joinValues(values))
+		}
+		for _, v := range d.Only[f] {
+			if !slices.Contains(values, v) {
+				return fmt.Errorf("apply's only %q cannot be %q: %s", f, v, joinValues(values))
+			}
 		}
 	}
 	if d.To == "holder" {
 		return errors.New(`apply's only picks among those a part names, and "holder" is the one who gives it, whom only never leaves out: give to a part, or leave only out`)
 	}
 	return nil
+}
+
+// onlyFactNames is [OnlyFacts]'s facts in order, joined for a refusal.
+func onlyFactNames() string {
+	names := make([]string, 0, len(onlyFacts))
+	for _, f := range slices.Sorted(maps.Keys(onlyFacts)) {
+		names = append(names, string(f))
+	}
+	return strings.Join(names, ", ")
+}
+
+// joinValues is values joined with "or" for a refusal.
+func joinValues(values []effects.Value) string {
+	words := make([]string, len(values))
+	for i, v := range values {
+		words[i] = string(v)
+	}
+	return strings.Join(words, " or ")
+}
+
+// onlyWords is who an [Apply.Only] lets receive, in a player's words,
+// after the part it names: "on the giver's side". Empty for nil.
+func onlyWords(only effects.When) string {
+	if len(only) == 0 {
+		return ""
+	}
+	said := map[effects.Facet]map[effects.Value]string{
+		FacetRecipientAlly: {Yes: "on the giver's side", No: "not on the giver's side"},
+	}
+	var words []string
+	for _, f := range slices.Sorted(maps.Keys(only)) {
+		var either []string
+		for _, v := range only[f] {
+			w, ok := said[f][v]
+			if !ok {
+				w = fmt.Sprintf("with %s %s", f, v)
+			}
+			either = append(either, w)
+		}
+		words = append(words, strings.Join(either, " or "))
+	}
+	return " " + strings.Join(words, " and ")
 }
 
 // End is a step: end statuses that someone holds: those called Status, or
