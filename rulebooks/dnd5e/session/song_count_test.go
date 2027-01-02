@@ -153,3 +153,74 @@ func TestWhoIsToldASongIsTheEncountersAndSharedViewsRule(t *testing.T) {
 		require.Nil(t, giving(member, "guard"), "%s is never told the guard was given the song", member)
 	}
 }
+
+// TestASongIsToldGivenBeforeItEnds: a member's story, and the acts she is
+// told, say a song was given before they say it ended: for alice, who rested
+// (paid, "rested"), and for carol, who did not (her count ran out inside the
+// rest's record). The rest's givings are told before its record, which is
+// where every song ends.
+func TestASongIsToldGivenBeforeItEnds(t *testing.T) {
+	s := songHall(t)
+
+	s.restShort(session.Rester{Member: "alice", HitDice: 1}, session.Rester{Member: "bob"})
+
+	for _, member := range []string{"alice", "carol"} {
+		given, ended := -1, -1
+		for i, beat := range storyBeats(t, s.mgr, testSession, member) {
+			if beat.Fields["beat"] == "rested" {
+				for _, e := range asList(beat.Fields["ended"]) {
+					if e["target"] == member && e["ref"] == "dnd5e:statuses:rest_song" && ended < 0 {
+						ended = i
+					}
+				}
+			}
+			result, _ := beat.Fields["result"].(map[string]any)
+			if result["target"] != member || result["ref"] != "dnd5e:statuses:rest_song" {
+				continue
+			}
+			switch result["kind"] {
+			case "status-given":
+				if given < 0 {
+					given = i
+				}
+			case "status-ended":
+				if ended < 0 {
+					ended = i
+				}
+			}
+		}
+		require.True(t, given >= 0 && ended >= 0, "%s's story tells the song given (%d) and ended (%d)", member, given, ended)
+		require.Less(t, given, ended, "%s's story tells her song given before it ended", member)
+
+		givenAct, endedAct := -1, -1
+		for i, a := range s.stream.of(member) {
+			switch body := a.Body.(type) {
+			case session.ActivateAct:
+				for _, r := range body.Results {
+					if r.Kind == "status-given" && r.Ref == "dnd5e:statuses:rest_song" && r.Target.ID == member && givenAct < 0 {
+						givenAct = i
+					}
+				}
+			case session.StateChange:
+				if body.Change == "status_ended" && body.Party.ID == member && body.Status != nil &&
+					body.Status.Ref == "dnd5e:statuses:rest_song" && endedAct < 0 {
+					endedAct = i
+				}
+			}
+		}
+		require.True(t, givenAct >= 0 && endedAct >= 0, "%s is told the song given (%d) and ended (%d)", member, givenAct, endedAct)
+		require.Less(t, givenAct, endedAct, "%s is told her song given before it ended", member)
+	}
+}
+
+// asList reads a beat field that is a list of objects.
+func asList(v any) []map[string]any {
+	raw, _ := v.([]any)
+	out := make([]map[string]any, 0, len(raw))
+	for _, item := range raw {
+		if m, ok := item.(map[string]any); ok {
+			out = append(out, m)
+		}
+	}
+	return out
+}

@@ -205,6 +205,19 @@ func (m *Manager) Rest(ctx context.Context, in *RestInput) (*RestOutput, error) 
 		return nil, fmt.Errorf("rest: %w", reportUnrecorded(scope, err))
 	}
 
+	// WHAT THE REST'S STEPS GAVE (a singer's song to each hearer, a status
+	// that gives another as the rest ends it) is told BEFORE the rest is
+	// recorded: every song ends inside the record (paid, or its count run
+	// out on the rest's hour), and a story must say a song was given before
+	// it says it ended. WHAT A SHEET REFUSED is told after ([restTold]).
+	var told restTold
+	for _, result := range results {
+		told.add(result.out.Given, result.out.Refused)
+	}
+	if err := told.tellGiven(scope); err != nil {
+		return nil, fmt.Errorf("rest: %w", reportUnrecorded(scope, err))
+	}
+
 	members := make([]encounter.RestingMember, 0, len(results))
 	for _, result := range results {
 		members = append(members, result.recording)
@@ -220,14 +233,9 @@ func (m *Manager) Rest(ctx context.Context, in *RestInput) (*RestOutput, error) 
 		return nil, fmt.Errorf("rest: %w", reportUnrecorded(scope, err))
 	}
 
-	// WHAT THE REST'S STEPS GAVE (a status that gives another as the rest
-	// ends it) and WHAT A SHEET REFUSED (a grant heard with no turn to bank
-	// into) are told after the rest is recorded ([restTold]).
-	var told restTold
-	for _, result := range results {
-		told.add(result.out.Given, result.out.Refused)
-	}
-	if err := told.tell(scope); err != nil {
+	// WHAT A SHEET REFUSED (a grant heard with no turn to bank into) is told
+	// after the rest is recorded ([restTold]).
+	if err := told.tellRefused(scope); err != nil {
 		return nil, fmt.Errorf("rest: %w", reportUnrecorded(scope, err))
 	}
 

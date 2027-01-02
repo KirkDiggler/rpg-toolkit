@@ -151,15 +151,20 @@ func (r *restTold) add(given []resolution.ImposedEffect, refused []resolution.Re
 	r.refused = append(r.refused, refused...)
 }
 
-// tell tells what the rest gave ([tellGivings]) and then what it refused
-// ([tellRefused]), asking the verb's game which refusals no player is told
-// of.
+// tellGiven tells what the rest gave ([tellGivings]). The Rest door calls
+// it before the rest is recorded, so a status given at the rest is told
+// before the record ends it (a song paid, or its count run out).
 //
-// Errors: either teller's; the verb's game's ([writeScope.game]).
-func (r *restTold) tell(scope *writeScope) error {
-	if err := tellGivings(scope.enc, r.given); err != nil {
-		return err
-	}
+// Errors: [tellGivings]'.
+func (r *restTold) tellGiven(scope *writeScope) error {
+	return tellGivings(scope.enc, r.given)
+}
+
+// tellRefused tells what the rest refused ([tellRefused]), asking the
+// verb's game which refusals no player is told of.
+//
+// Errors: [tellRefused]'s; the verb's game's ([writeScope.game]).
+func (r *restTold) tellRefused(scope *writeScope) error {
 	if len(r.refused) == 0 {
 		return nil
 	}
@@ -168,4 +173,16 @@ func (r *restTold) tell(scope *writeScope) error {
 		return err
 	}
 	return tellRefused(scope.enc, game, r.refused)
+}
+
+// tell tells what the rest gave and then what it refused, one after the
+// other: the doors whose record comes before their telling (Launch's and
+// Join's first rests, a departure).
+//
+// Errors: either teller's.
+func (r *restTold) tell(scope *writeScope) error {
+	if err := r.tellGiven(scope); err != nil {
+		return err
+	}
+	return r.tellRefused(scope)
 }
