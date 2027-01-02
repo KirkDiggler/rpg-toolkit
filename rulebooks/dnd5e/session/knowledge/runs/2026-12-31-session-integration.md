@@ -234,7 +234,7 @@ Survived, and named:
     - **Found on the way, fixed:** the driven player then failed the verb: her run asked the Dasher, which was monster-only ("member has no stat block"). A character's run now pays her action through resolution's player arm of Dash (the driven arm takes monsters only), as a character's Dodge already does. Finding: that arm also banks her speed on her sheet while the encounter adds the run's feet itself; the bank is left unspent by a turn she does not take.
     - **Not run:** a compelled player rogue in a hostile's reach would ask the Disengager, which is monster-only too.
     - Mutants: commanded-only read, players never compelled, no character Dash: red (suite named); monsters never compelled: survived CommandTurnSuite and SheetReadsStatusesSuite, red in the full suite.
-  - Existing tests changed: `TestAnInspiredAllyIsFoundAmongItsStatuses` calls `compelledHeld` with a participant and the game (its signature changed), gives commanded its turn count (the full read loads it), and adds turned as compelling.
+  - Existing tests changed: `TestTheDashSeamChargesTheActionAtTheDoor` dropped its "a player's Dash is refused, no stat block" line, because a compelled player's run is now hers by ruling (21y); `TestACharactersDrivenDashSpendsHerAction` pins it (her action spent, the seam tells nothing). `TestAnInspiredAllyIsFoundAmongItsStatuses` calls `compelledHeld` with a participant and the game (its signature changed), gives commanded its turn count (the full read loads it), and adds turned as compelling.
 
 ## Mistaken
 
