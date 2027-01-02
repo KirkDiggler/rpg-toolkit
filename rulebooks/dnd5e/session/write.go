@@ -1781,6 +1781,7 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 	// walk's next steps still write the walker's sheet, and those writes
 	// ride the next save rather than being refused.
 	scope.committed = next
+	m.logStands(recorded)
 	if newest != "" {
 		scope.savedThrough = newest
 	}

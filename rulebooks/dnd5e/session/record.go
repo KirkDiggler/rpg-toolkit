@@ -225,3 +225,29 @@ func (m *Manager) deliverRecord(ctx context.Context, events []RecordEvent) error
 	}
 	return m.record.PublishRecord(ctx, events) // best effort; catch-up is Record after the last id
 }
+
+// logStands tells the host, one warning per stand on its Logger, what the
+// encounter recorded for it and told to nobody ([encounter.BeatStandDiagnostic],
+// Kirk's ruling 26a): the member, the cause the table was told under, and the
+// engine's own sentence. It reads the commit's own batch ([commitRecord], the
+// entries after the commit cursor), after the save lands, so each stand is
+// told exactly once and only a stand that happened is told. This is the only
+// place the host hears of a stand: no driver logs one itself.
+func (m *Manager) logStands(batch []RecordEvent) {
+	for _, e := range batch {
+		if e.Beat != encounter.BeatStandDiagnostic {
+			continue
+		}
+		var stand struct {
+			Member     string `json:"member"`
+			Cause      string `json:"cause"`
+			Diagnostic string `json:"diagnostic"`
+		}
+		if err := json.Unmarshal(e.Fields, &stand); err != nil {
+			m.log().Warn("creature stands", "session", e.Session, "record", e.ID, "unreadable", err.Error())
+			continue
+		}
+		m.log().Warn("creature stands", "session", e.Session, "member", stand.Member,
+			"cause", stand.Cause, "diagnostic", stand.Diagnostic)
+	}
+}

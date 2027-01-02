@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -117,12 +118,15 @@ func (d compelledDriver) Act(view encounter.MonsterView) (encounter.Decision, er
 	if refused := out.Refused; refused != nil {
 		// A COMPULSION THE RULES CANNOT CARRY OUT STANDS THE CREATURE, told
 		// why (rpg-toolkit#3328): the table reads Told, in the world's words,
-		// under the held status; the rules' own sentence is the host's
-		// ([Manager.logCompulsionRefused]) and no beat carries it.
-		d.m.logCompulsionRefused(view.Self, refused)
-		return encounter.Decision{Intent: encounter.Pass{Cause: refused.Cause, Why: refused.Told}}, nil
+		// under the held status. The rules' own sentence rides the stand as
+		// its Diagnostic (Kirk's ruling 26a): the encounter records it told
+		// to nobody ([encounter.BeatStandDiagnostic]), and the host is told it
+		// once, from the record, after the verb lands ([Manager.logStands]).
+		return encounter.Decision{Intent: encounter.Pass{
+			Cause: refused.Cause, Why: refused.Told, Diagnostic: refused.Diagnostic,
+		}}, nil
 	}
-	intent, err := compelledIntent(view.Self, commanded.cause, out.Effects)
+	intent, err := compelledTurn(view.Self, commanded.cause, out.Effects)
 	if err != nil {
 		return encounter.Decision{}, err
 	}
@@ -130,16 +134,56 @@ func (d compelledDriver) Act(view encounter.MonsterView) (encounter.Decision, er
 	return encounter.Decision{Intent: intent}, nil
 }
 
-// logCompulsionRefused tells the host, as a warning on its Logger, that a
-// member's compulsion could not be carried out: the member, the held status
-// that compels it and the rules' diagnostic ([resolution.ObeyRefusal]). THE
-// HOST'S LOG AND NOBODY ELSE'S, as a dropped reach is
-// ([Manager.logReachDropped]): the diagnostic names holes and fields a player
-// must not read, and only the host can repair the status that carries them.
-func (m *Manager) logCompulsionRefused(member encounter.MemberID, refused *resolution.ObeyRefusal) {
-	m.log().Warn("compulsion refused",
-		"member", string(member), "status", refused.Cause.String(), "diagnostic", refused.Diagnostic)
+// compelledTurn is the intent a compelled turn takes: [compelledIntent]'s
+// translation, or, when that failed by the compulsion's content, the stand
+// [compelledStand] makes of it. Any other error is returned: a fault.
+func compelledTurn(
+	member encounter.MemberID, cause core.Ref, effects []resolution.ImposedEffect,
+) (encounter.TurnIntent, error) {
+	intent, err := compelledIntent(member, cause, effects)
+	if stand, ok := compelledStand(cause, err); ok {
+		return stand, nil
+	}
+	return intent, err
 }
+
+// compelledStandWhy is the table's sentence for a compelled turn this seam
+// cannot translate: the same words resolution tells a compulsion it cannot
+// carry out ([resolution.ObeyRefusal.Told]), because to the table it is the
+// same fact — the creature is held by a word it cannot follow.
+const compelledStandWhy = "it stands, held by a compulsion it cannot follow"
+
+// compelledStand is the stand for a compelled turn whose translation failed by
+// the compulsion's CONTENT (Kirk's ruling 26a), or false for anything else.
+// The creature stands under the compulsion (cause), told [compelledStandWhy];
+// the seam's own sentence is the host's Diagnostic.
+//
+// SHAPE, and only these ([compelledIntent] marks them): an imposed effect this
+// seam was never taught, more than one move, a policy the composition does not
+// walk. Each is what the held status says, and would be met again on the
+// creature's next turn. A move with no directive is a broken contract between
+// resolution and session, not content: a FAULT, and it fails the verb, as
+// every other error does.
+func compelledStand(cause core.Ref, err error) (encounter.Pass, bool) {
+	var shape untranslatable
+	if !errors.As(err, &shape) {
+		return encounter.Pass{}, false
+	}
+	return encounter.Pass{Cause: cause, Why: compelledStandWhy, Diagnostic: err.Error()}, true
+}
+
+// untranslatable marks a driver's output this seam cannot translate BY ITS
+// CONTENT (Kirk's ruling 26a): the same output would come back on the
+// creature's next turn, so the turn stands rather than failing every verb
+// that reaches it. It changes nothing a caller reads: Error is the wrapped
+// error's own, and errors.Is still finds [ErrBadTurnOutcome].
+type untranslatable struct{ err error }
+
+// Error is the wrapped error's sentence, unchanged.
+func (u untranslatable) Error() string { return u.err.Error() }
+
+// Unwrap is the wrapped error, so errors.Is reads through the mark.
+func (u untranslatable) Unwrap() error { return u.err }
 
 // compulsion is the order a compelled turn obeys: the compulsion exactly as
 // the sheet read says it ([status.SheetRead.Compelled], handed to
@@ -345,6 +389,11 @@ var alreadySpent = map[resolution.ImposedEffectKind]bool{
 // ErrBadTurnOutcome, which is what the driver boundary already answers when it
 // cannot translate what came back.
 //
+// Three of them are the compulsion's CONTENT and are marked [untranslatable]
+// (an unknown effect, a second move, an unwalked policy): [compelledStand]
+// stands the creature for them (Kirk's ruling 26a). A move with no directive
+// is left unmarked: a broken contract, a fault.
+//
 // Nothing here ENDS the turn, and that is not an omission: [encounter.Routed]
 // is terminal and Pass ends the turn by being Pass. The text's "and then ends
 // its turn" is carried by the intent's nature rather than restated as a step,
@@ -365,14 +414,14 @@ func compelledIntent(
 			if alreadySpent[effect.Kind] {
 				continue
 			}
-			return nil, fmt.Errorf(
+			return nil, untranslatable{fmt.Errorf(
 				"compelled turn %q: %w: the word imposed %q, which this seam cannot translate",
-				member, ErrBadTurnOutcome, effect.Kind)
+				member, ErrBadTurnOutcome, effect.Kind)}
 		}
 		if move != nil {
-			return nil, fmt.Errorf(
+			return nil, untranslatable{fmt.Errorf(
 				"compelled turn %q: %w: the word imposed more than one move",
-				member, ErrBadTurnOutcome)
+				member, ErrBadTurnOutcome)}
 		}
 		if effect.Move == nil {
 			return nil, fmt.Errorf(
@@ -391,9 +440,9 @@ func compelledIntent(
 
 	policy, ok := routePolicy(move.Policy)
 	if !ok {
-		return nil, fmt.Errorf(
+		return nil, untranslatable{fmt.Errorf(
 			"compelled turn %q: %w: policy %q is not one this composition walks",
-			member, ErrBadTurnOutcome, move.Policy)
+			member, ErrBadTurnOutcome, move.Policy)}
 	}
 	return encounter.Routed{
 		Policy: policy,

@@ -246,6 +246,18 @@ Survived, and named:
   - Mutants: never lending, each of the six sites nil, the typed-nil guard dropped: all red.
   - Existing tests changed: `TestAnUnlockTellsTheBardItsCuttingWordsCouldNotHear` (it pinned the false alarm) is flipped to `TestAnAllysUnlockTellsTheBardNothing`; cutting_words_refused_test.go's header now says the rolls are lent the encounter but no room.
 
+- **A creature stands, and here is why: encounter v0.350.5 (rpg-toolkit#3331, Kirk's ruling 26a).** rulebook v0.349.5 and resolution v0.118.9 stay: resolution v0.118.9 requires encounter v0.350.4, and v0.350.5 adds `Pass.Diagnostic` and `stand_diagnostic` without touching what resolution reads, so the set builds and is consistent. One commit.
+  - **Refusal:** `compelledDriver` returns `Pass{Cause, Why: Told, Diagnostic}`; the direct "compulsion refused" log is gone.
+  - **Record-only:** `stand_diagnostic` joins `recordOnly` (`TestEveryBeatHasAFamily` red on the pin until then). Pinned through a real fight: empty audience, in no player's story and no act.
+  - **The host is told once:** `logStands` (record.go) walks the commit's own batch (`commitRecord`, the entries after the commit cursor, no second read), after the save lands, one "creature stands" warning per entry (member, cause, diagnostic).
+  - **Classification** (an `untranslatable` mark wraps a SHAPE error; Error and errors.Is unchanged):
+    - `compelledIntent`: an imposed effect the seam was never taught, more than one move, a policy the composition does not walk: SHAPE (the compulsion's content), standing under the compulsion, told "it stands, held by a compulsion it cannot follow". A move with no directive: FAULT (a broken contract with resolution). `compulsionOn`, `tellTaken`, `obey` errors: FAULT.
+    - `turnDriverSeam`: an Attack's action or a Routed's cause that will not parse: SHAPE, standing under `session:turn:unworkable`, told "it stands, unable to work out what to do". The brain's own error and an intent of a kind the seam was never taught (a nil answer included): FAULT.
+  - **Runs, red first:** the unfillable `stuck` compulsion stands two rounds, no `$` anywhere a player reads, the log names it once per turn (red: the log said "compulsion refused" and no record entry existed). A host brain answering an attack that cannot cross stands the skeleton two rounds and the fight goes on (red: the verb failed).
+  - **Found:** the encounter's own case (a canonical table row that cannot translate) cannot reach session: the stored world is refused at load ("answer table cannot be rolled", `ErrInvalidWorld`), before any turn. Pinned (`TestATableThatCannotTranslateIsRefusedAtSessionsDoor`). No compelled SHAPE is reachable through stored data either (a sheet reads one compulsion, and resolution emits one known move), so those are pinned at `compelledTurn`.
+  - Mutants: no Diagnostic, not record-only, no log, logged twice, compelled shape not stood, nil directive stood, seam shape not stood, every seam error stood, cause unmarked, policy unmarked, compelled stand without its diagnostic: all red.
+  - Existing tests changed: `TestACompulsionThatCannotBeCarriedOutStandsToldWhyAndTheFightGoesOn` now runs two rounds and reads the host's log from the record ("creature stands", once per stand) instead of the direct "compulsion refused" line, which is gone.
+
 ## Mistaken
 
 - **The second time a refusal was answered stale** (first the flurry press, then any non-conflict swing). Both times a refusal reached the gate by a path the gate did not look on. The fix this time is at the gate, verb by verb, not at the refusal.
@@ -256,3 +268,4 @@ Survived, and named:
 - A mutation run reported "survived" for mutants that did not build (a variable left unused). Rerun with build failures caught.
 - The first shield fix on the attack duel did nothing: `rewound()` writes the fixture sheets back after the launch. Both places now hold the shield.
 - **A key misread as a mapping.** At v0.339.4 `character.GrantedActionKey(combat.CapacityFlurryStrike)` was reported as a function returning "flurry_strike" against the ledger's "flurry_strikes". `GrantedActionKey` is a type: that expression converts the capacity's name, which is not the granted key. No caller in session keys that way; rpg-toolkit#3258 makes them one key.
+- **A mutation run restored stale backups.** Its restore copied every file in an old backup folder, overwriting `status_given.go` with a version from an earlier round. Caught by `git status` before any commit and restored from HEAD; the rerun backed up only the files under test, in a fresh folder.

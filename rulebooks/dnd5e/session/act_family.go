@@ -50,6 +50,11 @@ var recordOnly = map[string]bool{
 	// A status given while a landing's answer was carried out and so not landed
 	// in its verb (rpg-project#1656): a trace for the author, told to nobody.
 	encounter.BeatStatusLandingCut: true,
+	// The host's half of a stand (Kirk's ruling 26a, rpg-toolkit#3331): what
+	// went wrong with a creature's turn in the engine's own words, told to
+	// nobody. The host reads it in its log ([Manager.logStands]); no act, no
+	// panel, no player's story.
+	encounter.BeatStandDiagnostic: true,
 	// A holder coming to hold a topic about people (rpg-project#928, #932):
 	// the guard recognising whom he admitted, or whom he turned away — the
 	// beat names its topic. The panel reads what it changes off the offer (a

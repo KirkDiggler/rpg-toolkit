@@ -143,7 +143,7 @@ them: the break speaks for the hold, each status it took off for itself.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. The integration branch (rpg-toolkit#3211) pins
-rulebooks/dnd5e v0.349.5, resolution v0.118.9 and encounter v0.350.4. A short
+rulebooks/dnd5e v0.349.5, resolution v0.118.9 and encounter v0.350.5. A short
 rest rests the sheets that give at it first (`resolution.GivesAtShortRest`)
 and hands the run's encounter in to tell who hears a singer, so a fighter
 resting beside a level-2 bard is paid Song of Rest's die. The party's round
@@ -166,8 +166,16 @@ runs when its compulsion's pace is dash and, cornered, answers as its
 compulsion says: a turned undead with nowhere farther to go Dodges (its
 action spent, `dodging` held, the stayed act says `Dodged`); Command's
 cornered answer is stand. A compulsion the rules cannot carry out stands
-the creature, told why in the world's words, with the rules' diagnostic on
-the host's Logger only. Any compulsion a player's sheet holds takes her
+the creature, told why in the world's words (ruling 26a): the rules'
+sentence rides the stand as its Diagnostic, the encounter records it told
+to nobody (`stand_diagnostic`, record-only), and the session logs each one
+to the host once, read from the commit's own record batch after the save
+(`logStands`, "creature stands"). Session's drivers stand a creature for an
+output that fails by its content (a compelled turn's unknown effect, second
+move or unwalked policy; a host brain's action or cause that will not
+parse, `session:turn:unworkable`) and still fail on a fault. A stored
+canonical table that cannot translate is refused when the world loads, so
+the encounter's own stand for it is not reachable through session. Any compulsion a player's sheet holds takes her
 turn (read as the driver reads it, not by Command's id), and her own screen
 is told why by the held status's title ("You are Turned; your turn is taken
 for you."); her run pays her action through the player arm of Dash. A cast recipient its caster does not
