@@ -41,6 +41,9 @@ type DeathSaveInput struct {
 	// NotHandedIn are holders the host affirms it cannot hand in
 	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
 	NotHandedIn []HolderNotHandedIn
+
+	// Live is the encounter the roll is made in, lent, as [CheckInput.Live].
+	Live LiveWorld
 }
 
 // DeathSaveOutput contains the changed record and the root rulebook's complete
@@ -129,7 +132,7 @@ func deathSaveOn(
 
 	// The shared truth door, with the honest world answer for this record-only
 	// operation: no encounter exists, while the attached cast does.
-	ctx = installTruth(ctx, nil, cast, nil)
+	ctx = installTruth(ctx, nil, cast, lentOrNone(in.Live))
 
 	ch, ok := cast.Character(one.ID())
 	if !ok {
