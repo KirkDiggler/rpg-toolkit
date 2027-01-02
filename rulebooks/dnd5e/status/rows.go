@@ -562,7 +562,7 @@ func SayDo(do Do) string {
 	case Stop:
 		return "stops it"
 	case Apply:
-		return fmt.Sprintf("gives %s to %s", do.Status, do.To)
+		return fmt.Sprintf("gives %s to %s%s", do.Status, do.To, onlyWords(do.Only))
 	case End:
 		if do.Why != "" {
 			return fmt.Sprintf("ends %s%s on %s (%s)", do.Status, do.Link, do.To, do.Why)
