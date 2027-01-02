@@ -80,16 +80,17 @@ func TestAFighterAndABardRestingTogetherPaysTheFighterTheSong(t *testing.T) {
 // songHall is the neutral guard's hall with alice the fighter, bob the
 // level-2 bard and carol, who does not rest, all in earshot of bob; the
 // guard (not of the party) hears him too.
-func songHall(t *testing.T) (*session.Manager, *fakeCharacters, *fakeSessions, *actCapture) {
+func songHall(t *testing.T) *surgeScene {
 	t.Helper()
 	sessions := newFakeSessions()
+	encounters := newFakeEncounters()
 	chars := newFakeCharacters(armedFighter("alice"), armedFighter("bob"), armedFighter("carol"))
 	stream := &actCapture{}
 	mgr, err := newTestManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: session.Told(stream), Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: session.Pass{},
-		Sessions: sessions, Encounters: newFakeEncounters(), Characters: chars,
+		Sessions: sessions, Encounters: encounters, Characters: chars,
 	})
 	require.NoError(t, err)
 	launchScene(t, mgr, scene{
@@ -100,7 +101,7 @@ func songHall(t *testing.T) (*session.Manager, *fakeCharacters, *fakeSessions, *
 	chars.byID["alice"] = hurtFighter()
 	chars.byID["bob"] = levelTwoBard(t, "bob")
 	lookAgainOnStatuses(t, mgr, chars, sessions, testSession)
-	return mgr, chars, sessions, stream
+	return &surgeScene{t: t, mgr: mgr, characters: chars, encounters: encounters, sessions: sessions, stream: stream}
 }
 
 // songActs is every act told to member whose words name the song, as JSON.
@@ -131,43 +132,47 @@ func holdsStatus(statuses []status.Data, id string) bool {
 // to every hearer, the neutral guard among them (resolution asks the
 // encounter who hears him). A creature's giving is the record's only
 // (encounter TellGiven: a non-party holder's giving is told to no member),
-// so no player is told the guard heard; carol, who heard and did not rest,
-// is told her own. What is left standing is named here as found, for call
-// 23: carol and the guard keep the song after the rest, with no hour
-// running, because the session lands no rest's count list.
+// so no player is told the guard was given the song; carol, who heard and
+// did not rest, is told her own. Since the rest's counts land (call 23a),
+// carol's and the guard's songs each end on their own count inside the
+// rest's hour. FOUND, NOT FIXED: the guard's ENDING is told by the
+// encounter's ending rule (TellEnded: the holder and everyone whose sight
+// reaches them), which is not the giving's party-only rule, so a player who
+// sees the guard is told its song ran out, and so that it heard.
 func TestTheSongIsToldToThePartyAndNeverNamesACreatureThatHeardIt(t *testing.T) {
-	mgr, chars, sessions, stream := songHall(t)
+	hall := songHall(t)
+	mgr, chars, stream := hall.mgr, hall.characters, hall.stream
 	_, err := mgr.Rest(context.Background(), &session.RestInput{
 		Session: "sess", Kind: session.RestShort,
 		Resters: []session.Rester{{Member: "alice", HitDice: 1}, {Member: "bob"}},
 	})
 	require.NoError(t, err)
 	require.Equal(t, 28, chars.byID["alice"].HitPoints, "alice is paid the song")
-	guardHeard := false
-	for _, npc := range sessions.byID["sess"].NPCs {
-		if npc.ID == "guard" {
-			guardHeard = holdsStatus(npc.Statuses, "rest_song")
-		}
+	guardEnded := false
+	for _, beat := range storyBeats(t, mgr, testSession, "guard") {
+		result, _ := beat.Fields["result"].(map[string]any)
+		guardEnded = guardEnded || (result["target"] == "guard" && result["kind"] == "status-ended" &&
+			result["ref"] == "dnd5e:statuses:rest_song")
 	}
-	require.True(t, guardHeard, "precondition: the guard heard bob and holds the song")
+	require.True(t, guardEnded, "precondition: the guard heard bob, held the song, and its count ran out")
 
 	for _, member := range []string{"alice", "bob", "carol"} {
 		for _, act := range songActs(t, stream, member) {
-			require.NotContains(t, act, `"guard"`, "%s is never told the guard heard the song", member)
+			if strings.Contains(act, `"status-given"`) {
+				require.NotContains(t, act, `"guard"`, "%s is never told the guard was given the song", member)
+			}
 		}
 	}
 	require.NotEmpty(t, songActs(t, stream, "carol"), "carol is told the song she was given")
+	endingSeen := false
+	for _, act := range songActs(t, stream, "carol") {
+		endingSeen = endingSeen || (strings.Contains(act, `"guard"`) && strings.Contains(act, "status_ended"))
+	}
+	require.True(t, endingSeen, "AS FOUND: carol, who sees the guard, is told its song ended")
 
 	require.False(t, holdsStatus(chars.byID["alice"].Statuses, "rest_song"), "alice's song paid and ended")
 	require.False(t, holdsStatus(chars.byID["bob"].Statuses, "rest_song"), "bob's own song paid and ended")
-	// FOUND, NOT RULED (call 23): the rest's counts are not landed, so the
-	// songs of hearers who did not rest have no hour. THE CONSEQUENCE: carol's
-	// song PAYS at her next short rest, alone, with no bard resting (a probe:
-	// one hit die, 18 regained, the calculation naming rest_song, Song of
-	// Rest, source bob). Once each holder has its own timer, the song lapses
-	// inside this rest's record step (armed at 0 for 600 rounds; the record
-	// moves the clock to 600), with nothing else to build.
-	require.True(t, holdsStatus(chars.byID["carol"].Statuses, "rest_song"), "as built: carol keeps the song, no hour running")
+	require.False(t, holdsStatus(chars.byID["carol"].Statuses, "rest_song"), "carol's song ended on its own count")
 }
 
 // TestARestResolvesTheGiversFirstAndTheRestInTheOrderAsked: bob's song is
@@ -176,7 +181,7 @@ func TestTheSongIsToldToThePartyAndNeverNamesACreatureThatHeardIt(t *testing.T) 
 // Rested reports the order resolved. Mutants: non-givers sorted by id;
 // non-givers reversed.
 func TestARestResolvesTheGiversFirstAndTheRestInTheOrderAsked(t *testing.T) {
-	mgr, _, _, _ := songHall(t)
+	mgr := songHall(t).mgr
 	out, err := mgr.Rest(context.Background(), &session.RestInput{
 		Session: "sess", Kind: session.RestShort,
 		Resters: []session.Rester{{Member: "carol"}, {Member: "alice", HitDice: 1}, {Member: "bob"}},

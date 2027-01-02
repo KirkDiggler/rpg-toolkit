@@ -139,17 +139,11 @@ type restResult struct {
 // its hearers as its rest passes, a bard's Song of Rest) and otherwise in
 // the order asked, over the run's other sheets as they stand at that moment,
 // with the run's encounter telling who hears a singer (ShortRestInput.Voices),
-// and saved; Rested reports them in that order. A rest's round counts
-// (the song's hour for a hearer who did not rest) are NOT landed: the
-// encounter keys a count's timer with no holder, so two hearers' hours would
-// share one timer (call 23, rpg-project#1949). THE COST OF WAITING: a hearer
-// who did not rest keeps rest_song with no hour, and it PAYS at that
-// hearer's next short rest, alone, with no bard in it (the die sourced to
-// the bard). Landed today, the one surviving timer is whoever is last in the
-// netted list (a neutral guard in earshot, in one run), so every player
-// hearer loses theirs. Once every holder has its own timer, nothing else is
-// to build: the hour is armed at the world's 0 for 600 rounds and this
-// rest's own record moves the clock to 600, so every unrested hearer's song
+// and saved; Rested reports them in that order. The party's round counts
+// are then landed once ([Manager.landRestCounts]): joined, netted, each on
+// its own holder (call 23a). A hearer who did not rest keeps the song on
+// its own hour, armed at this moment of the one clock, and this rest's own
+// record moves that clock an hour on, so the song
 // lapses inside the record step. The rest is recorded once with every rester,
 // which jumps the clock; the sight areas a broken concentration leaves
 // standing are closed after the record, so the story tells the rest before
@@ -206,6 +200,9 @@ func (m *Manager) Rest(ctx context.Context, in *RestInput) (*RestOutput, error) 
 			return nil, fmt.Errorf("rest: %w", err)
 		}
 	}
+	if err := m.landRestCounts(ctx, scope, results); err != nil {
+		return nil, fmt.Errorf("rest: %w", reportUnrecorded(scope, err))
+	}
 
 	members := make([]encounter.RestingMember, 0, len(results))
 	for _, result := range results {
@@ -259,6 +256,39 @@ func (m *Manager) Rest(ctx context.Context, in *RestInput) (*RestOutput, error) 
 		})
 	}
 	return out, nil
+}
+
+// landRestCounts lands the party's round counts once (rpg-toolkit#3314,
+// call 23a): every rester's StatusRoundCountChanges joined in rest order,
+// netted ([resolution.NetRoundCounts]: a song begun in the singer's list and
+// cleared in the hearer's begins nothing), the clears applied, then the
+// begins armed, each on its own holder (the encounter keys a count by its
+// holder, rpg-toolkit#3319). Called after the sheets are saved, because an
+// arm reads the stored sheet the count belongs to, and before RecordRest,
+// whose hour on the one clock is what a hearer who did not rest counts
+// against: her song lapses on its own count inside the record, and nothing
+// here times anything.
+//
+// Errors: the encounter's refusal of a clear, an arm or a scale.
+func (m *Manager) landRestCounts(ctx context.Context, scope *writeScope, results []restResult) error {
+	var joined []resolution.StatusRoundCountChange
+	for _, result := range results {
+		joined = append(joined, result.out.StatusRoundCountChanges...)
+	}
+	netted := resolution.NetRoundCounts(joined...)
+	if len(netted) == 0 {
+		return nil
+	}
+	out := &resolution.Output{StatusRoundCountChanges: netted}
+	if err := clearStatusRoundCounts(scope.enc, scope, out); err != nil {
+		return err
+	}
+	starts := m.prepareStatusRoundStarts(ctx, scope, out.StatusRoundCountChanges)
+	if starts != nil {
+		scope.statusRoundStarts = starts
+		defer func() { scope.statusRoundStarts = starts.parent }()
+	}
+	return m.landStatusRoundCounts(ctx, scope.enc, scope, out.StatusRoundCountChanges, starts)
 }
 
 // giversFirst is resters with every one whose sheet gives to its hearers as
