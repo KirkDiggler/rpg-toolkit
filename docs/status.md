@@ -143,7 +143,7 @@ them: the break speaks for the hold, each status it took off for itself.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
 option and paid at the door. The integration branch (rpg-toolkit#3211) pins
-rulebooks/dnd5e v0.349.5, resolution v0.118.8 and encounter v0.350.4. A short
+rulebooks/dnd5e v0.349.5, resolution v0.118.9 and encounter v0.350.4. A short
 rest rests the sheets that give at it first (`resolution.GivesAtShortRest`)
 and hands the run's encounter in to tell who hears a singer, so a fighter
 resting beside a level-2 bard is paid Song of Rest's die. The party's round
@@ -154,7 +154,11 @@ rest has her song lapse on its own count inside the rest's hour, on the one
 clock, with nothing added. A song whose hearers the encounter cannot tell
 refuses the rest in words (`RestUnheardError`, still `ErrInvalidSession`).
 The rest's givings are told before its record, so a song is told given
-before it is told ended. Cutting Words' face-only window is hers, with no total; a
+before it is told ended. Every roll session stages outside resolution's
+Resolve (a staged check, its resume, a death save, a table's skill and save
+rolls) is lent the verb's encounter but no room (rpg-toolkit#3329), so an
+ally's roll is no Cutting Words offer and the bard is told nothing; a
+status that reads the distance is still refused and told. Cutting Words' face-only window is hers, with no total; a
 bystander's step a death save or a staged check could not hear is told to
 its holder; a reaction a held status takes (turned) is greyed with its
 name; a compelled walk names the status that compels it. A compelled walk
