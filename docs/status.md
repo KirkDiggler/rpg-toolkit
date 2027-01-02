@@ -146,10 +146,13 @@ option and paid at the door. The integration branch (rpg-toolkit#3211) pins
 rulebooks/dnd5e v0.349.5, resolution v0.118.8 and encounter v0.350.4. A short
 rest rests the sheets that give at it first (`resolution.GivesAtShortRest`)
 and hands the run's encounter in to tell who hears a singer, so a fighter
-resting beside a level-2 bard is paid Song of Rest's die; a rest's round
-counts are NOT landed (call 23, rpg-project#1949: the encounter keys a count
-with no holder), so the song of a hearer who did not rest has no hour
-running. Cutting Words' face-only window is hers, with no total; a
+resting beside a level-2 bard is paid Song of Rest's die. The party's round
+counts are landed once, joined in rest order and netted
+(`resolution.NetRoundCounts`), after the sheets are saved and before the
+rest is recorded (call 23a: each holder counts its own): a hearer who did not
+rest has her song lapse on its own count inside the rest's hour, on the one
+clock, with nothing added. A song whose hearers the encounter cannot tell
+refuses the rest in words (`RestUnheardError`, still `ErrInvalidSession`). Cutting Words' face-only window is hers, with no total; a
 bystander's step a death save or a staged check could not hear is told to
 its holder; a reaction a held status takes (turned) is greyed with its
 name; a compelled walk names the status that compels it. A compelled walk
