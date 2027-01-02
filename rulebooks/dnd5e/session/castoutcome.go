@@ -104,6 +104,13 @@ func castOutcome(
 		}
 		targets = append(targets, encounter.CastTargetResult{
 			Target: encounter.MemberID(target.TargetID), Missed: target.Missed, Save: save, Results: results, Attack: attack,
+			// A RECIPIENT THE CASTER DOES NOT PERCEIVE IS UNTOLD
+			// (rpg-project#1949, ruling 22a): its deed lands as any
+			// target's does, and the cast beat neither names nor counts it.
+			// No exception for a ward: an area caster targets nobody
+			// (rpg-toolkit#3325), so an unperceived recipient is never warded,
+			// and a miss or an attack the encounter refuses beside Untold.
+			Untold: target.Unperceived,
 		})
 	}
 	return targets, pushes, nil
