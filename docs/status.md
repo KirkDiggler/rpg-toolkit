@@ -152,7 +152,9 @@ counts are landed once, joined in rest order and netted
 rest is recorded (call 23a: each holder counts its own): a hearer who did not
 rest has her song lapse on its own count inside the rest's hour, on the one
 clock, with nothing added. A song whose hearers the encounter cannot tell
-refuses the rest in words (`RestUnheardError`, still `ErrInvalidSession`). Cutting Words' face-only window is hers, with no total; a
+refuses the rest in words (`RestUnheardError`, still `ErrInvalidSession`).
+The rest's givings are told before its record, so a song is told given
+before it is told ended. Cutting Words' face-only window is hers, with no total; a
 bystander's step a death save or a staged check could not hear is told to
 its holder; a reaction a held status takes (turned) is greyed with its
 name; a compelled walk names the status that compels it. A compelled walk
@@ -161,8 +163,10 @@ compulsion says: a turned undead with nowhere farther to go Dodges (its
 action spent, `dodging` held, the stayed act says `Dodged`); Command's
 cornered answer is stand. A compulsion the rules cannot carry out stands
 the creature, told why in the world's words, with the rules' diagnostic on
-the host's Logger only. A compelled player's own screen is told "You are
-Commanded; your turn is taken for you." A cast recipient its caster does not
+the host's Logger only. Any compulsion a player's sheet holds takes her
+turn (read as the driver reads it, not by Command's id), and her own screen
+is told why by the held status's title ("You are Turned; your turn is taken
+for you."); her run pays her action through the player arm of Dash. A cast recipient its caster does not
 perceive is untold (`CastTargetResult.Untold`); `CastOutput.Saved` still
 carries a lone untold target's save to the caster (a found leak, not
 fixed). Every
