@@ -422,6 +422,10 @@ func (m *Manager) restOne(
 		// Who hears the rester, asked only when a status she holds gives to
 		// every hearer (Song of Rest): the run's own encounter answers it.
 		Voices: scope.enc,
+		// The same encounter, lent to be read (Kirk's call 27a x1,
+		// rpg-toolkit#3333): who is the singer's ally. Lent nothing, a song
+		// reaches its singer alone.
+		Live: liveWorld(scope.enc),
 	})
 	if err != nil {
 		return restResult{}, translateRest(rester.Member, err)

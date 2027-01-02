@@ -68,11 +68,10 @@ func TestAFighterAndABardRestingLeaveNoSongCounting(t *testing.T) {
 
 // TestAHearerWhoDidNotRestCountsHerOwnSong: alice and bob rest; carol and
 // the guard hear bob and do not rest. The resters' counts clear. Carol's song
-// counts on its own hour, armed for her alone, and the guard's for the guard
-// alone: two timers, one per holder, where a shared key kept one. The hour
-// is the rest's: the record moves the one clock an hour on, so each
-// unrested hearer's song ends on its own count inside this rest, and neither
-// ending touches the other's.
+// counts on its own hour, armed for her alone; the neutral guard is not
+// bob's ally and is given nothing (call 27a x1), so nothing counts for it.
+// The hour is the rest's: the record moves the one clock an hour on, so
+// carol's song ends on its own count inside this rest.
 func TestAHearerWhoDidNotRestCountsHerOwnSong(t *testing.T) {
 	s := songHall(t)
 	before := s.encounters.byID[testSession].Clock.HighWater
@@ -83,7 +82,7 @@ func TestAHearerWhoDidNotRestCountsHerOwnSong(t *testing.T) {
 	require.Equal(t, before+600, s.encounters.byID[testSession].Clock.HighWater, "the rest is an hour on the one clock")
 	require.Empty(t, songLapses(s), "every song's count is spent: the resters' cleared, the hearers' lapsed")
 	require.False(t, holdsStatus(s.characters.byID["carol"].Statuses, "rest_song"), "carol's song ended on its own count")
-	require.False(t, s.npcHolds("guard", "rest_song"), "the guard's song ended on its own count")
+	require.False(t, s.npcHolds("guard", "rest_song"), "the neutral guard holds no song")
 	expired := map[string]bool{}
 	for _, beat := range storyBeats(t, s.mgr, testSession, "carol") {
 		result, _ := beat.Fields["result"].(map[string]any)

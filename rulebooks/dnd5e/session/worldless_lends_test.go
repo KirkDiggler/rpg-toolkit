@@ -16,10 +16,13 @@ import (
 )
 
 // worldlessRolls are resolution's inputs for a roll made outside Resolve,
-// each of which takes the verb's encounter as Live (rpg-toolkit#3329).
+// each of which takes the verb's encounter as Live (rpg-toolkit#3329), and
+// the short rest, which reads it to know who is the singer's ally (Kirk's
+// call 27a x1, rpg-toolkit#3333): lent nothing, the song reaches the singer
+// alone.
 var worldlessRolls = map[string]bool{
 	"CheckInput": true, "CheckResumeInput": true, "SkillRollInput": true,
-	"SaveRollInput": true, "DeathSaveInput": true,
+	"SaveRollInput": true, "DeathSaveInput": true, "ShortRestInput": true,
 }
 
 // TestEveryWorldlessRollIsLentTheEncounter: every place this package builds

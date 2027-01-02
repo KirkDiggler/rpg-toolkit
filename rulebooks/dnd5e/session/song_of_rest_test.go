@@ -13,6 +13,7 @@ import (
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
@@ -82,6 +83,20 @@ func TestAFighterAndABardRestingTogetherPaysTheFighterTheSong(t *testing.T) {
 // guard (not of the party) hears him too.
 func songHall(t *testing.T) *surgeScene {
 	t.Helper()
+	return songHallWith(t, encounter.StanceNeutral)
+}
+
+// songHallWith is [songHall] with the guard's faction standing toward the
+// party as stance: neutral (the plain hall), hostile, or allied (a friendly
+// NPC).
+func songHallWith(t *testing.T, stance encounter.Stance) *surgeScene {
+	t.Helper()
+	return songHallIn(t, hallStanding(stance), noticeGuard(2, 3))
+}
+
+// songHallIn is the song's hall on field, with guard placed as given.
+func songHallIn(t *testing.T, field encounter.FieldInput, guard dungeonspec.MonsterPlacement) *surgeScene {
+	t.Helper()
 	sessions := newFakeSessions()
 	encounters := newFakeEncounters()
 	chars := newFakeCharacters(armedFighter("alice"), armedFighter("bob"), armedFighter("carol"))
@@ -94,9 +109,9 @@ func songHall(t *testing.T) *surgeScene {
 	})
 	require.NoError(t, err)
 	launchScene(t, mgr, scene{
-		Field:    noticeHall(),
+		Field:    field,
 		Party:    []sceneSeat{seatAt("alice", 1, 1), seatAt("bob", 2, 1), seatAt("carol", 3, 1)},
-		Monsters: []dungeonspec.MonsterPlacement{noticeGuard(2, 3)},
+		Monsters: []dungeonspec.MonsterPlacement{guard},
 	})
 	chars.byID["alice"] = hurtFighter()
 	chars.byID["bob"] = levelTwoBard(t, "bob")
@@ -128,51 +143,152 @@ func holdsStatus(statuses []status.Data, id string) bool {
 	return false
 }
 
-// TestTheSongIsToldToThePartyAndNeverNamesACreatureThatHeardIt: bob sings
-// to every hearer, the neutral guard among them (resolution asks the
-// encounter who hears him). A creature's giving is the record's only
-// (encounter TellGiven: a non-party holder's giving is told to no member),
-// so no player is told the guard was given the song; carol, who heard and
-// did not rest, is told her own. Since the rest's counts land (call 23a),
-// carol's and the guard's songs each end on their own count inside the
-// rest's hour. FOUND, NOT FIXED: the guard's ENDING is told by the
-// encounter's ending rule (TellEnded: the holder and everyone whose sight
-// reaches them), which is not the giving's party-only rule, so a player who
-// sees the guard is told its song ran out, and so that it heard.
-func TestTheSongIsToldToThePartyAndNeverNamesACreatureThatHeardIt(t *testing.T) {
-	hall := songHall(t)
-	mgr, chars, stream := hall.mgr, hall.characters, hall.stream
-	_, err := mgr.Rest(context.Background(), &session.RestInput{
-		Session: "sess", Kind: session.RestShort,
-		Resters: []session.Rester{{Member: "alice", HitDice: 1}, {Member: "bob"}},
-	})
-	require.NoError(t, err)
-	require.Equal(t, 28, chars.byID["alice"].HitPoints, "alice is paid the song")
-	guardEnded := false
-	for _, beat := range storyBeats(t, mgr, testSession, "guard") {
-		result, _ := beat.Fields["result"].(map[string]any)
-		guardEnded = guardEnded || (result["target"] == "guard" && result["kind"] == "status-ended" &&
-			result["ref"] == "dnd5e:statuses:rest_song")
-	}
-	require.True(t, guardEnded, "precondition: the guard heard bob, held the song, and its count ran out")
+// hallStanding is [noticeHall] with the guard's faction standing toward the
+// party as stance.
+func hallStanding(stance encounter.Stance) encounter.FieldInput {
+	field := noticeHall()
+	field.Dispositions[0].Stance = stance
+	return field
+}
 
+// restTold is everything one short rest told member: the story beats it
+// added for her and the acts her stream was handed, each as JSON, and her
+// view after it. The rest is [alice, bob].
+func restTold(t *testing.T, hall *surgeScene, member string) (story, acts []string, view string) {
+	t.Helper()
+	beatsBefore := storyBeats(t, hall.mgr, testSession, member)
+	var after uint64
+	if n := len(beatsBefore); n > 0 {
+		after = beatsBefore[n-1].Seq
+	}
+	actsBefore := len(hall.stream.of(member))
+
+	hall.restShort(session.Rester{Member: "alice", HitDice: 1}, session.Rester{Member: "bob"})
+
+	for _, beat := range storyBeatsAfter(t, hall.mgr, testSession, member, after) {
+		raw, err := json.Marshal(beat.Fields)
+		require.NoError(t, err)
+		story = append(story, string(raw))
+	}
+	for _, act := range hall.stream.of(member)[actsBefore:] {
+		raw, err := json.Marshal(act)
+		require.NoError(t, err)
+		acts = append(acts, string(raw))
+	}
+	seen, err := hall.mgr.View(context.Background(), &session.ViewInput{Session: testSession, Member: member})
+	require.NoError(t, err)
+	raw, err := json.Marshal(seen)
+	require.NoError(t, err)
+	return story, acts, string(raw)
+}
+
+// songNextDoor is the song's hall with the guard in a side room through an
+// open door, in earshot of bob and out of everyone's sight, so a hostile
+// guard there forms no fight and the party can rest.
+func songNextDoor(t *testing.T, stance encounter.Stance) *surgeScene {
+	t.Helper()
+	field := hallStanding(stance)
+	field.Regions = []encounter.RegionInput{rectRegion("hall", 0, 0, 6, 5), rectRegion("room", 6, 0, 6, 5)}
+	field.Walls = hexSeamWallsFrom(6, 0, 5, 1)
+	field.Doors = []encounter.DoorInput{{ID: "door", Edges: []encounter.DoorEdge{{From: hexCell(5, 1), To: hexCell(6, 1)}}, State: encounter.DoorIsOpen()}}
+	return songHallIn(t, field, noticeGuard(7, 3))
+}
+
+// guardGivenSong is whether the run's record holds the song given to the
+// guard: a creature's giving is told to nobody, so it is read off the record,
+// the host's read, not any story.
+func guardGivenSong(t *testing.T, hall *surgeScene) bool {
+	t.Helper()
+	rec, err := hall.mgr.Record(context.Background(), &session.RecordReadInput{Session: testSession})
+	require.NoError(t, err)
+	for _, e := range rec.Events {
+		fields := string(e.Fields)
+		if strings.Contains(fields, `"target":"guard","ref":"dnd5e:statuses:rest_song"`) {
+			return true
+		}
+	}
+	return false
+}
+
+// TestTheSongReachesOnlyTheSingersSideAndTellsNobodyOfWhoIsLeftOut (Kirk's
+// call 27a x1): bob sings to every hearer, and only his allies receive it.
+// The guard in earshot, neutral (in the hall) or hostile (next door, where it
+// forms no fight), holds no song, no count is armed for it, the record holds
+// no song for it, and nothing about it is told to any player: not at the
+// giving and not after (there is nothing to end). Carol, who heard and did
+// not rest, is told her own song. No player is told that a creature was left
+// out (resolution's Unaffected, which session leaves unread).
+func TestTheSongReachesOnlyTheSingersSideAndTellsNobodyOfWhoIsLeftOut(t *testing.T) {
+	for name, hall := range map[string]func(*testing.T) *surgeScene{
+		"a neutral guard": func(t *testing.T) *surgeScene { return songHallWith(t, encounter.StanceNeutral) },
+		"a hostile guard": func(t *testing.T) *surgeScene { return songNextDoor(t, encounter.StanceHostile) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			hall := hall(t)
+
+			story, acts, view := restTold(t, hall, "carol")
+
+			require.Equal(t, 28, hall.characters.byID["alice"].HitPoints, "alice is paid the song")
+			require.False(t, guardGivenSong(t, hall), "the guard was never given the song, and nothing of its song ended")
+			require.False(t, hall.npcHolds("guard", "rest_song"), "the guard holds no song")
+			for _, lapse := range songLapses(hall) {
+				require.NotEqual(t, encounter.MemberID("guard"), lapse.Member, "no count is armed for the guard")
+			}
+			require.NotEmpty(t, songActs(t, hall.stream, "carol"), "carol is told the song she was given")
+			for _, member := range []string{"alice", "bob", "carol"} {
+				for _, act := range songActs(t, hall.stream, member) {
+					require.NotContains(t, act, `"guard"`, "%s is told nothing of the guard and the song", member)
+				}
+			}
+			for _, told := range append(story, acts...) {
+				require.NotContains(t, told, `"guard"`, "carol is told nothing of the guard across the rest")
+			}
+			require.NotContains(t, view, "rest_song", "carol's view shows nobody holding the song")
+			for _, told := range append(append(story, acts...), view) {
+				require.NotContains(t, told, "giver's side", "no player is told a creature was left out")
+				require.NotContains(t, told, "side toward the giver", "no player is told a creature was left out")
+			}
+		})
+	}
+}
+
+// TestTheHostileGuardNextDoorIsInEarshot is the hostile case's precondition:
+// in the same room, a guard whose faction is allied to the party is given the
+// song, so the hostile guard was left out for its side, not its distance.
+func TestTheHostileGuardNextDoorIsInEarshot(t *testing.T) {
+	hall := songNextDoor(t, encounter.StanceAllied)
+
+	hall.restShort(session.Rester{Member: "alice", HitDice: 1}, session.Rester{Member: "bob"})
+
+	require.True(t, guardGivenSong(t, hall), "an allied guard in that room hears bob and is given the song")
+}
+
+// TestAFriendlyNPCInEarshotHoldsTheSongAndTheTellingRuleStands: the guard's
+// faction is allied to the party, so it is the singer's ally and receives the
+// song; its count is its own and runs out inside the rest's hour. Its giving
+// is a creature's, told to no member (encounter TellGiven); its ending is
+// told by the encounter's ending rule (the holder and everyone whose sight
+// reaches it), so carol, who sees it, is told its song ended.
+func TestAFriendlyNPCInEarshotHoldsTheSongAndTheTellingRuleStands(t *testing.T) {
+	hall := songHallWith(t, encounter.StanceAllied)
+
+	hall.restShort(session.Rester{Member: "alice", HitDice: 1}, session.Rester{Member: "bob"})
+
+	require.Equal(t, 28, hall.characters.byID["alice"].HitPoints, "alice is paid the song")
+	require.True(t, guardGivenSong(t, hall), "the friendly guard was given the song")
+	require.False(t, hall.npcHolds("guard", "rest_song"), "its own count ran out inside the rest's hour")
 	for _, member := range []string{"alice", "bob", "carol"} {
-		for _, act := range songActs(t, stream, member) {
+		for _, act := range songActs(t, hall.stream, member) {
 			if strings.Contains(act, `"status-given"`) {
-				require.NotContains(t, act, `"guard"`, "%s is never told the guard was given the song", member)
+				require.NotContains(t, act, `"guard"`, "%s is never told a creature was given the song", member)
 			}
 		}
 	}
-	require.NotEmpty(t, songActs(t, stream, "carol"), "carol is told the song she was given")
 	endingSeen := false
-	for _, act := range songActs(t, stream, "carol") {
+	for _, act := range songActs(t, hall.stream, "carol") {
 		endingSeen = endingSeen || (strings.Contains(act, `"guard"`) && strings.Contains(act, "status_ended"))
 	}
-	require.True(t, endingSeen, "AS FOUND: carol, who sees the guard, is told its song ended")
-
-	require.False(t, holdsStatus(chars.byID["alice"].Statuses, "rest_song"), "alice's song paid and ended")
-	require.False(t, holdsStatus(chars.byID["bob"].Statuses, "rest_song"), "bob's own song paid and ended")
-	require.False(t, holdsStatus(chars.byID["carol"].Statuses, "rest_song"), "carol's song ended on its own count")
+	require.True(t, endingSeen, "carol, who sees the friendly guard, is told its song ended (the ending rule)")
 }
 
 // TestARestResolvesTheGiversFirstAndTheRestInTheOrderAsked: bob's song is
