@@ -537,6 +537,10 @@ type StayAct struct {
 	Cause string
 	// Why is the reason nothing happened (stayed `why`).
 	Why string
+	// Dodged says a cornered compelled walker took the Dodge where it stood
+	// (stayed `dodged`, rpg-project#1949 call 21b): its action spent and the
+	// dodging status held. False for every other stand.
+	Dodged bool
 }
 
 // SneakAct is a sneaker's Stealth roll against one watcher (snuck).

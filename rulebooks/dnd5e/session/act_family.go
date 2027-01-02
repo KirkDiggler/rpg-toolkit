@@ -254,11 +254,12 @@ func decodePieces(recipient, tag, beat string, payload []byte) ([]piece, error) 
 			Member string `json:"member"`
 			Cause  string `json:"cause"`
 			Why    string `json:"why"`
+			Dodged bool   `json:"dodged"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, err
 		}
-		return one(actPiece(StayAct{Member: member(p.Member), Cause: p.Cause, Why: p.Why}))
+		return one(actPiece(StayAct{Member: member(p.Member), Cause: p.Cause, Why: p.Why, Dodged: p.Dodged}))
 	case encounter.BeatSnuck:
 		return snuckPiece(payload)
 	case encounter.BeatRested:

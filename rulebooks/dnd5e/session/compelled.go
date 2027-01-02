@@ -348,5 +348,11 @@ func compelledIntent(
 		// under the caster's word (rpg-project#825, design R1). Every other
 		// Routed this package builds (routedToEncounter) is the creature's own.
 		Kind: encounter.MoveCompelled,
+		// The compulsion's pace and its cornered answer, as resolution read
+		// them off it (rpg-project#1949, call 21b): a run spends the action
+		// through the Dasher, a cornered Dodge through the Dodger. The board
+		// alone decides whether the walker is cornered.
+		Dash:     move.Dash,
+		Cornered: encounter.CorneredAnswer(move.Cornered),
 	}, nil
 }
