@@ -4,12 +4,12 @@
 package session
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -82,8 +82,7 @@ func (s standingSeam) participation(
 	compelled := make(map[string]bool, len(members))
 	for _, participant := range characters {
 		if participant.Character != nil {
-			c := participant.Character
-			compelled[c.ID] = compelledHeld(c.Statuses)
+			compelled[participant.Character.ID] = compelledHeld(s.ctx, participant, game)
 		}
 	}
 	characterParticipation, err := participationOf(s.ctx, &resolution.ParticipationInput{
@@ -189,7 +188,7 @@ func neutralWorldNPCParticipation(
 // it: a dying commanded fighter still dies on schedule.
 //
 // WHAT THIS FUNCTION DOES NOT DO is decide what the compulsion means. It is
-// told whether the sheet holds one status ([compelledHeld], kept per verb
+// told whether the sheet holds a compulsion ([compelledHeld], kept per verb
 // for a monster by [participationMemo]); the word inside it, the anchor it measures from and
 // the walk it produces all belong to the layers that own rules.
 //
@@ -251,9 +250,14 @@ func projectDeathSaveProgress(in *character.DeathSaveProgress) *DeathSaveProgres
 	}
 }
 
-// compelledHeld is whether a sheet holds a compulsion: the commanded status
-// among its statuses ([status.Find], by id, loading nothing).
-func compelledHeld(statuses []status.Data) bool {
-	_, held := status.Find(statuses, refs.Statuses.Commanded().ID)
-	return held
+// compelledHeld is whether a sheet holds a compulsion, read exactly as the
+// compelled driver reads it ([participantStatuses]' Compelled, rpg-toolkit
+// #3318): any status whose rules compel, Command's commanded, turned or an
+// author's compelled word, never one status id (call 21y: a compelled
+// player's turn is taken for her). A sheet whose statuses cannot be read
+// compels nobody, for the reason the doc of [encounterParticipation] gives:
+// what this build cannot read is not on the sheet the fight is using.
+func compelledHeld(ctx context.Context, participant resolution.Participant, game *status.Game) bool {
+	read, err := participantStatuses(ctx, participant, game)
+	return err == nil && read.read.Compelled != nil
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/initiative"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -128,17 +129,19 @@ func (s *SheetReadsStatusesSuite) TestAnUnknownFactIsLeftUnsaid() {
 }
 
 // TestAnInspiredAllyIsFoundAmongItsStatuses: the die is the inspired status
-// among a sheet's statuses, and a commanded one compels.
+// among a sheet's statuses, and a commanded or turned one compels.
 func (s *SheetReadsStatusesSuite) TestAnInspiredAllyIsFoundAmongItsStatuses() {
 	inspired := s.fighter(inspiredStatus)
 	_, held := status.Find(inspired.Statuses, refs.Statuses.Inspired().ID)
 	s.True(held)
 
 	fleeWith := commandedWith("flee")
-	fleeWith["giver"] = "cleric-1"
-	commanded := []status.Data{{ID: refs.Statuses.Commanded().ID, With: fleeWith}}
-	s.True(compelledHeld(commanded))
-	s.False(compelledHeld(nil))
+	fleeWith["giver"], fleeWith[status.NumberTurnEnds] = "cleric-1", 1
+	commanded := status.Data{ID: refs.Statuses.Commanded().ID, With: fleeWith}
+	turned := status.Data{ID: "turned", With: map[string]any{status.GiverHole: "cleric-1"}}
+	s.True(compelledHeld(s.ctx, resolution.Participant{Character: s.fighter(commanded)}, s.game))
+	s.True(compelledHeld(s.ctx, resolution.Participant{Character: s.fighter(turned)}, s.game), "any compulsion, not one id")
+	s.False(compelledHeld(s.ctx, resolution.Participant{Character: s.fighter()}, s.game))
 }
 
 // TestACommandedSheetObeysItsStatusesWord: the compulsion is the word and the
