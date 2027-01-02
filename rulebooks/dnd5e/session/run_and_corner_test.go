@@ -194,3 +194,64 @@ func (s *CommandTurnSuite) TestACommandedFleeCorneredStands() {
 	s.Equal(1, s.skeletonSheet().SlotsLeft(coreCombat.ActionStandard), "no run and no Dodge was paid")
 	s.False(s.holdsRef("skeleton", refs.Statuses.Dodging().String()))
 }
+
+// shownTo is every ShowAct one recipient's stream was told.
+func (s *CommandTurnSuite) shownTo(recipient string) []session.ShowAct {
+	s.T().Helper()
+	var out []session.ShowAct
+	for _, a := range s.stream.published {
+		if show, ok := a.Body.(session.ShowAct); ok && a.Recipient == recipient {
+			out = append(out, show)
+		}
+	}
+	return out
+}
+
+// TestACompelledPlayerIsToldWhyHerTurnWasTaken is call 21y, ruled: "a
+// compelled player's turn is taken for her, told why". The bard Commands the
+// fighter to approach; on the fighter's turn the word walks her, and HER
+// screen is told, in words, the held status that took the turn, by name, under
+// its ref. The bard and the rogue are told nothing on their screens: they see
+// the walk their characters could see, as every beat is told.
+func (s *CommandTurnSuite) TestACompelledPlayerIsToldWhyHerTurnWasTaken() {
+	s.scene(
+		[]*character.Data{commandingBard("bard"), armedFighter("fighter"), armedFighter("rogue")},
+		map[string]spatial.Position{"bard": hexCell(0, 0), "fighter": hexCell(4, 0), "rogue": hexCell(0, 3)},
+		hexCell(8, 0),
+	)
+	_, err := s.command("fighter", spells.CommandWordApproach)
+	s.Require().NoError(err)
+
+	s.Require().NoError(s.endTurn("bard"))
+	s.Require().Equal(hexCell(1, 0), s.where("fighter"), "precondition: the word walked her")
+
+	shown := s.shownTo("fighter")
+	s.Require().Len(shown, 1, "her screen is told once: %+v", shown)
+	s.Equal(session.ShowWords, shown[0].Show)
+	s.Equal("You are Commanded; your turn is taken for you.", shown[0].Words)
+	s.Equal(refs.Statuses.Commanded().String(), shown[0].Cause)
+	s.Empty(s.shownTo("bard"), "the caster's screen is not hers")
+	s.Empty(s.shownTo("rogue"), "nor is a bystander's")
+	walkedSeen := false
+	for _, a := range s.stream.published {
+		if a.Recipient == "rogue" && a.Verb != "" {
+			walkedSeen = true
+		}
+	}
+	s.True(walkedSeen, "the rogue is told what the rogue could see")
+}
+
+// TestACompelledMonsterIsShownNothing: a creature has no screen; the stayed
+// and moved beats are its whole telling.
+func (s *CommandTurnSuite) TestACompelledMonsterIsShownNothing() {
+	s.duel()
+	_, err := s.command("skeleton", spells.CommandWordApproach)
+	s.Require().NoError(err)
+
+	s.Require().NoError(s.endTurn("bard"))
+
+	for _, a := range s.stream.published {
+		_, shown := a.Body.(session.ShowAct)
+		s.False(shown, "nobody's screen is shown a monster's compulsion: %+v", a)
+	}
+}

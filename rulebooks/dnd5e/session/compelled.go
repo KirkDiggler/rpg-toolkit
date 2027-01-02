@@ -106,6 +106,9 @@ func (d compelledDriver) Act(view encounter.MonsterView) (encounter.Decision, er
 	if !held {
 		return d.next().Act(view)
 	}
+	if err := d.tellTaken(view.Self, commanded); err != nil {
+		return encounter.Decision{}, err
+	}
 
 	out, err := d.obey(view.Self, commanded)
 	if err != nil {
@@ -147,6 +150,37 @@ func (m *Manager) logCompulsionRefused(member encounter.MemberID, refused *resol
 type compulsion struct {
 	compelled status.Compelled
 	cause     core.Ref
+	// title is the compelling status's title as the holder's sheet reads it
+	// ([statusSheet.titles]), for the words a compelled player is told.
+	title string
+	// player is whether the holder is a character: a player, with a screen
+	// to be told on.
+	player bool
+}
+
+// tellTaken tells a compelled PLAYER, on her own screen alone, that her turn
+// is taken and by what (call 21y, ruled: "a compelled player's turn is taken
+// for her, told why"): words shown to her ([encounter.Encounter.Show]) naming
+// the held status by its title, "You are Commanded; your turn is taken for
+// you.", under its ref — the sentence a held status refuses a verb with
+// ([heldSentence]), said of the turn. Everybody else is told what their
+// characters see of the turn, by the beats the composition appends. A
+// monster has no screen and is told nothing.
+//
+// Errors: the encounter's refusal of a shown line.
+func (d compelledDriver) tellTaken(member encounter.MemberID, commanded compulsion) error {
+	if !commanded.player {
+		return nil
+	}
+	if _, err := d.scope.enc.Show(&encounter.ShowInput{
+		Member: member,
+		Show:   encounter.ShowWords,
+		Words:  "You are " + commanded.title + "; your turn is taken for you.",
+		Cause:  commanded.cause,
+	}); err != nil {
+		return fmt.Errorf("compelled turn %q: %w", member, translate(err))
+	}
+	return nil
 }
 
 // compulsionOn reads the member's stored sheet and finds the compulsion if
@@ -177,6 +211,8 @@ func (d compelledDriver) compulsionOn(member encounter.MemberID) (compulsion, bo
 	return compulsion{
 		compelled: *read.read.Compelled,
 		cause:     *status.RefOf(read.read.CompelledBy),
+		title:     read.titles([]string{read.read.CompelledBy})[0],
+		player:    len(characters) == 1,
 	}, true, nil
 }
 
