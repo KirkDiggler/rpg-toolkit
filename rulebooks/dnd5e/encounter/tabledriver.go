@@ -116,6 +116,13 @@ func (d TableDriver) Act(view MonsterView) (Decision, error) {
 
 	translated, err := IntentForAnswer(&IntentForAnswerInput{View: view, Answer: chosen.Answer})
 	if err != nil {
+		// AN ANSWER IT CANNOT CARRY OUT STANDS THE CREATURE, TOLD (ruling
+		// 26a): the same row would be refused in the same words every turn,
+		// so failing the verb would wedge the fight. The pick is not handed
+		// back: nothing was answered, and the entry's words are the host's.
+		if stand, ok := unworkableStand(fmt.Sprintf("table driver %q", view.Self), chosen, err); ok {
+			return Decision{Intent: stand}, nil
+		}
 		return Decision{}, err
 	}
 

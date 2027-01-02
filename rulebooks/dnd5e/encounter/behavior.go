@@ -524,6 +524,14 @@ func (e *Encounter) selectDecision(m *memberRecord, view MonsterView, opportunit
 	}
 	translated, err := IntentForAnswer(&IntentForAnswerInput{View: view, Answer: chosen.pick.Answer})
 	if err != nil {
+		// The [TableDriver]'s rule, for its reason (ruling 26a): the
+		// composition picked an answer it cannot carry out, and would every
+		// turn. The creature stands, told; its machine has stepped, and the
+		// pick is not handed back, so nothing is answered and no work is
+		// tracked.
+		if stand, ok := unworkableStand(fmt.Sprintf("behaviors %q", m.ID), chosen.pick, err); ok {
+			return selectedBehavior{decision: Decision{Intent: stand}, trace: trace}, nil
+		}
 		return selectedBehavior{}, err
 	}
 	work, err := m.behaviors.workFor(chosen.decided)
