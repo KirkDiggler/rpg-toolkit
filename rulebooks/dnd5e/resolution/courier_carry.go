@@ -338,7 +338,7 @@ func (c *courier) resolveTo(s sourced, to string, parts map[string][]string) ([]
 // give, naming it and what the giving lacks (a number its resource is sized
 // by, a hole it fills); [ErrStatusCannotAnswer] from [courier.take].
 func (c *courier) give(ctx context.Context, s sourced, step status.Apply, at courierEvent) ([]sourced, error) {
-	whom, err := c.resolveTo(s, step.To, at.Parts)
+	whom, err := c.recipients(ctx, s, step, at.Parts)
 	if err != nil {
 		return nil, err
 	}
