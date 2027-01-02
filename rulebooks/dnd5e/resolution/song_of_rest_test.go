@@ -231,10 +231,11 @@ func statusIDs(rec *character.Data) []string {
 func (s *SongOfRestTestSuite) TestTheBardsSongEndingLeavesHerAllysSongToPay() {
 	heard := &voices{hearers: map[string][]string{singingBardID: {singingBardID, shortResterID}}}
 	ally := (&ShortRestTestSuite{}).rester()
+	live := s.camp([]string{singingBardID, shortResterID}, nil)
 
 	sung, err := ShortRest(s.ctx, &ShortRestInput{
 		Game: rulebookGame(), Character: s.bard(), HitDice: 1,
-		Roller: &sequenceRoller{pair: []int{5, 4}}, Voices: heard,
+		Roller: &sequenceRoller{pair: []int{5, 4}}, Voices: heard, Live: live,
 		Others: []Participant{{Character: ally}},
 	})
 	s.Require().NoError(err)
@@ -256,7 +257,7 @@ func (s *SongOfRestTestSuite) TestTheBardsSongEndingLeavesHerAllysSongToPay() {
 
 	rested, err := ShortRest(s.ctx, &ShortRestInput{
 		Game: rulebookGame(), Character: allyAfter, HitDice: 1,
-		Roller: &sequenceRoller{pair: []int{6, 3}}, Voices: heard,
+		Roller: &sequenceRoller{pair: []int{6, 3}}, Voices: heard, Live: live,
 		Others: []Participant{{Character: sung.Character}},
 	})
 	s.Require().NoError(err)
@@ -302,6 +303,7 @@ func (s *SongOfRestTestSuite) TestAHearerWhoDoesNotRestHasTheSongsHourHandedOut(
 	sung, err := ShortRest(s.ctx, &ShortRestInput{
 		Game: rulebookGame(), Character: s.bard(), HitDice: 1,
 		Roller: &sequenceRoller{pair: []int{5, 4}}, Voices: heard,
+		Live:   s.camp([]string{singingBardID, shortResterID}, nil),
 		Others: []Participant{{Character: (&ShortRestTestSuite{}).rester()}},
 	})
 	s.Require().NoError(err)
@@ -428,9 +430,10 @@ func (s *SongOfRestTestSuite) TestAPartySortedByTheReadGivesEveryoneTheSong() {
 	order := append(givers, rest...)
 	s.Require().Equal(singingBardID, order[0].ID)
 
+	live := s.camp([]string{singingBardID, shortResterID}, nil)
 	sung, err := ShortRest(s.ctx, &ShortRestInput{
 		Game: rulebookGame(), Character: order[0], HitDice: 1,
-		Roller: &sequenceRoller{pair: []int{5, 4}}, Voices: heard,
+		Roller: &sequenceRoller{pair: []int{5, 4}}, Voices: heard, Live: live,
 		Others: []Participant{{Character: order[1]}},
 	})
 	s.Require().NoError(err)
@@ -443,7 +446,7 @@ func (s *SongOfRestTestSuite) TestAPartySortedByTheReadGivesEveryoneTheSong() {
 	s.Require().NotNil(fighter, "the fighter holds the song before he rolls")
 	rested, err := ShortRest(s.ctx, &ShortRestInput{
 		Game: rulebookGame(), Character: fighter, HitDice: 1,
-		Roller: &sequenceRoller{pair: []int{6, 3}}, Voices: heard,
+		Roller: &sequenceRoller{pair: []int{6, 3}}, Voices: heard, Live: live,
 		Others: []Participant{{Character: sung.Character}},
 	})
 	s.Require().NoError(err)
@@ -456,6 +459,8 @@ type party struct {
 	characters map[string]*character.Data
 	monsters   map[string]*monster.Data
 	order      []string
+	// live is the encounter the party rests in, lent to every rest.
+	live LiveWorld
 }
 
 // others is every sheet but id's, as participants.
@@ -478,7 +483,7 @@ func (p *party) others(id string) []Participant {
 func (s *SongOfRestTestSuite) rest(p *party, id string, heard VoiceHearing, dice []int) *ShortRestOutput {
 	out, err := ShortRest(s.ctx, &ShortRestInput{
 		Game: rulebookGame(), Character: p.characters[id], HitDice: 1,
-		Roller: &sequenceRoller{pair: dice}, Voices: heard, Others: p.others(id),
+		Roller: &sequenceRoller{pair: dice}, Voices: heard, Others: p.others(id), Live: p.live,
 	})
 	s.Require().NoError(err)
 	p.characters[id] = out.Character
@@ -533,6 +538,7 @@ func (s *SongOfRestTestSuite) TestThePartysListsNetToTheSongsStillHeld() {
 	p := &party{
 		characters: map[string]*character.Data{singingBardID: s.bard(), shortResterID: (&ShortRestTestSuite{}).rester()},
 		monsters:   map[string]*monster.Data{}, order: []string{singingBardID, shortResterID},
+		live: s.camp([]string{singingBardID, shortResterID}, nil),
 	}
 	sung := s.rest(p, singingBardID, heard, []int{5, 4})
 	s.Equal([]string{shortResterID}, begun(sung.StatusRoundCountChanges), "the bard's list begins the fighter's song")
@@ -544,7 +550,7 @@ func (s *SongOfRestTestSuite) TestThePartysListsNetToTheSongsStillHeld() {
 }
 
 // Door: the same, over bard 1, bard 2 and a fighter resting in that order,
-// while an idle member and a guard hear and do not rest. Netted, the party's
+// while an idle member and a friendly guard hear and do not rest. Netted, the party's
 // list begins exactly the songs still held: the idle member's, the
 // guard's, and bard 1's (bard 2's song to a bard who had already rested).
 func (s *SongOfRestTestSuite) TestAPartyWithTwoBardsAndListenersNetsToTheSongsStillHeld() {
@@ -561,6 +567,11 @@ func (s *SongOfRestTestSuite) TestAPartyWithTwoBardsAndListenersNetsToTheSongsSt
 		},
 		monsters: map[string]*monster.Data{guardID: monsters.NewSkeleton(guardID).ToData()},
 		order:    everyone,
+		// The guard is a friend of the party: on the singers' side, so the
+		// songs reach it (a guard of no friendly side is left out:
+		// TestASongReachesOnlyTheSingersSide).
+		live: s.camp([]string{singingBardID, bardTwo, shortResterID, idleID},
+			map[string]encounter.FactionID{guardID: friendsCamp}),
 	}
 	var lists []StatusRoundCountChange
 	for _, id := range []string{singingBardID, bardTwo, shortResterID} {

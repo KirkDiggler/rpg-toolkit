@@ -248,6 +248,10 @@ type CheckOutput struct {
 	// case.
 	Given []ImposedEffect
 
+	// Unaffected is every recipient a giving's condition left out, as
+	// [Output.Unaffected]. Empty is the ordinary case.
+	Unaffected []UnaffectedRecipient
+
 	// Calculation is the check's sourced arithmetic — the d20 pool, the
 	// modifier and any chain-granted bonuses. It is [checks.AbilityCheckResult]'s
 	// own Calculation, carried here unchanged.

@@ -74,6 +74,17 @@ type ShortRestInput struct {
 	// ([ErrUnknownHearers]): guessing "the bard alone" would silently take
 	// the song from every ally a host forgot to wire.
 	Voices VoiceHearing
+
+	// Live is the encounter the rest is taken in, as the host already holds
+	// it loaded, lent to be read, as [CheckInput.Live]: it installs no room.
+	// It answers who is on whose side, which a giving with a condition on
+	// its recipients reads ([status.Apply.Only]): Song of Rest gives only to
+	// hearers on the singer's side, so a hearer the singer is allied with
+	// holds the song, a neutral or hostile one does not. Nil lends nothing:
+	// every side is unknown and the song reaches the singer alone, every
+	// other hearer reported left out ([ShortRestOutput.Unaffected]). It is
+	// the same encounter Voices asks; a host lends both.
+	Live LiveWorld
 }
 
 // VoiceHearing is the one question a short rest asks its encounter: who
@@ -131,6 +142,10 @@ type ShortRestOutput struct {
 	// as [LongRestOutput.Given]. Empty is the ordinary case.
 	Given []ImposedEffect
 
+	// Unaffected is every recipient a giving's condition left out, as
+	// [Output.Unaffected]. Empty is the ordinary case.
+	Unaffected []UnaffectedRecipient
+
 	// DirtyCharacters and DirtyMonsters are the [ShortRestInput.Others] the
 	// rest changed, and only those: a sheet that lost an effect of an ended
 	// hold. The resting character is [ShortRestOutput.Character].
@@ -158,9 +173,10 @@ type ShortRestOutput struct {
 // strips its effects from every sheet passed in. The entry collects and reports
 // the removals.
 //
-// It installs no encounter world: whether the character may rest (not in a fight)
+// It installs no encounter room: whether the character may rest (not in a fight)
 // and the hour the rest takes are the encounter's and the session's
-// (rpg-project#542 R5). No runtime character or event bus crosses this data
+// (rpg-project#542 R5). The encounter lent ([ShortRestInput.Live]) is read
+// for sides only. No runtime character or event bus crosses this data
 // boundary.
 //
 // A status the rester holds that gives as the rest is taken gives before
@@ -231,7 +247,7 @@ func shortRestOn(
 		return nil, err
 	}
 
-	ctx = installTruth(ctx, nil, cast, nil)
+	ctx = installTruth(ctx, nil, cast, lentOrNone(in.Live))
 
 	ch, ok := cast.Character(one.ID())
 	if !ok {
@@ -314,6 +330,7 @@ func restAnHour(
 		ConcentrationBreaks: breaks,
 		Ended:               ended,
 		Refused:             cast.courier.refusedSteps(),
+		Unaffected:          cast.courier.unaffectedRecipients(),
 		Given:               cast.courier.untoldGivings(),
 		// The courier's counts are all there is: nothing on a rest's bus
 		// publishes a count ([Output.StatusRoundCountChanges] also reads the

@@ -91,6 +91,10 @@ type DepartOutput struct {
 	// Character already holds it. Empty is the ordinary case.
 	Given []ImposedEffect
 
+	// Unaffected is every recipient a giving's condition left out, as
+	// [Output.Unaffected]. Empty is the ordinary case.
+	Unaffected []UnaffectedRecipient
+
 	// ConcentrationBreaks are the holds the departure ended — the leaver's
 	// own, and another's whose last target was the leaver — each with reason
 	// [DepartedReason], the caster to tell, and every effect that came off
@@ -199,9 +203,10 @@ func departOn(
 
 	out = &DepartOutput{
 		Character: left, ConcentrationBreaks: breaks,
-		Ended:   ended,
-		Refused: cast.courier.refusedSteps(),
-		Given:   cast.courier.untoldGivings(),
+		Ended:      ended,
+		Refused:    cast.courier.refusedSteps(),
+		Given:      cast.courier.untoldGivings(),
+		Unaffected: cast.courier.unaffectedRecipients(),
 	}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {
