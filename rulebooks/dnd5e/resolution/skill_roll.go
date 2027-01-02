@@ -56,6 +56,9 @@ type SkillRollInput struct {
 	// NotHandedIn are holders the host affirms it cannot hand in
 	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
 	NotHandedIn []HolderNotHandedIn
+
+	// Live is the encounter the roll is made in, lent, as [CheckInput.Live].
+	Live LiveWorld
 }
 
 // SkillRollOutput is the roll and its total. There is no DC and no success:
@@ -125,7 +128,7 @@ func RollSkill(ctx context.Context, in *SkillRollInput) (*SkillRollOutput, error
 	cast := checker.cast
 
 	// The door, once and unconditionally, as [makeCheckOn] calls it.
-	ctx = installTruth(ctx, nil, cast, nil)
+	ctx = installTruth(ctx, nil, cast, lentOrNone(in.Live))
 	return rollSkillOnStatuses(ctx, in, skill, ref, checker, surf)
 }
 

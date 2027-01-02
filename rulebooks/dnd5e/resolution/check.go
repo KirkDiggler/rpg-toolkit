@@ -48,9 +48,10 @@ type CheckInput struct {
 	// that spending the die tells the cast. Empty is a check with nobody
 	// else, which behaves as it always did. Each of them whose status
 	// listens hears the check's other_rolled as a bystander; a check
-	// installs no world, so a status there reading the roller's stance,
-	// sight, distance or hearing (Cutting Words) is refused and told on
-	// [CheckOutput.Refused].
+	// installs no room, so a status there reading how far off the roller is
+	// (Cutting Words) is refused and told on [CheckOutput.Refused], unless
+	// a fact it reads that the lent encounter knows ([CheckInput.Live]: the
+	// roller is its ally) already excludes it, when it is no offer at all.
 	Others []Participant
 
 	// Approaches are the check's authored routes, each with its own DC —
@@ -106,6 +107,18 @@ type CheckInput struct {
 	// NotHandedIn are holders the host affirms it cannot hand in
 	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
 	NotHandedIn []HolderNotHandedIn
+
+	// Live is the encounter the roll is made in, as the host already holds
+	// it loaded, lent to be read; nil lends nothing, as before. It answers
+	// what the encounter knows of the roller to each bystander: who is
+	// whose ally, sight and voice. It answers no distance: a worldless roll
+	// installs no room, so a fact read from positions (within 60 feet) is
+	// still missing and refuses its firing, told ([CheckOutput.Refused]). Lent, a
+	// bystander's status a KNOWN fact excludes (Cutting Words on an ally's
+	// roll: roller_ally is yes) is no offer and nothing is told of it,
+	// where lent nothing every ally's roll was told as a refusal
+	// (rpg-toolkit#3211, review 6587444357, item 4).
+	Live LiveWorld
 
 	// Notice, when set, makes this check a notice by sight: what the
 	// places say about the observer seeing what is noticed is asked of the
@@ -216,11 +229,13 @@ type CheckOutput struct {
 	// Refused is every held status's step refused in this check, as
 	// [Output.Refused] tells it: above all a bystander's (one of Others)
 	// that cannot answer the check's other_rolled. A standalone check
-	// installs no world, so the one rolling's stance, sight, distance and
-	// hearing are unknown to every bystander, and a status that reads one
-	// (Cutting Words) is refused here, told in its own words so a host can
-	// show its author why it did nothing, rather than passed over in
-	// silence. Told once, by the call that made it, as on [Output].
+	// installs no room, so how far off the one rolling is stays unknown to
+	// every bystander (and its stance, sight and hearing too, lent no
+	// encounter: [CheckInput.Live]), and a status that reads one and that
+	// no known fact excludes (Cutting Words on an enemy's check) is refused
+	// here, told in its own words so a host can show its author why it did
+	// nothing, rather than passed over in silence. Told once, by the call
+	// that made it, as on [Output].
 	Refused []RefusedStep
 
 	// Given is every status a held status's step gave during this check (a
@@ -341,7 +356,7 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 	// THE SAME DOOR, with a cast of one and no world. Not a second installer
 	// and not a lighter one — there is exactly one function that may do this,
 	// and this is a caller of it.
-	ctx = installTruth(ctx, nil, cast, nil)
+	ctx = installTruth(ctx, nil, cast, lentOrNone(in.Live))
 	return makeStatusCheck(ctx, in, checker, surf)
 }
 

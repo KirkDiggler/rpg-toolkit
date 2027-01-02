@@ -54,6 +54,9 @@ type CheckResumeInput struct {
 	// NotHandedIn are holders the host affirms it cannot hand in
 	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
 	NotHandedIn []HolderNotHandedIn
+
+	// Live is the encounter the roll is made in, lent, as [CheckInput.Live].
+	Live LiveWorld
 }
 
 // ResumeCheck finishes a check somebody answered.
@@ -139,6 +142,6 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 		_ = surf.teardown(ctx)
 		return nil, err
 	}
-	ctx = installTruth(ctx, nil, cast, nil)
+	ctx = installTruth(ctx, nil, cast, lentOrNone(in.Live))
 	return resumeStatusCheck(ctx, in, onStatuses, cast, surf)
 }

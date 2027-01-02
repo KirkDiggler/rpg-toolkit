@@ -50,6 +50,9 @@ type SaveRollInput struct {
 	// NotHandedIn are holders the host affirms it cannot hand in
 	// ([Input.NotHandedIn]): the same behaviour, told in ReachDropped.
 	NotHandedIn []HolderNotHandedIn
+
+	// Live is the encounter the roll is made in, lent, as [CheckInput.Live].
+	Live LiveWorld
 }
 
 // SaveRollOutput is the roll and its total. There is no DC and no success:
@@ -117,6 +120,6 @@ func RollSave(ctx context.Context, in *SaveRollInput) (*SaveRollOutput, error) {
 	cast := checker.cast
 
 	// The door, once and unconditionally, as [RollSkill] calls it.
-	ctx = installTruth(ctx, nil, cast, nil)
+	ctx = installTruth(ctx, nil, cast, lentOrNone(in.Live))
 	return rollSaveOnStatuses(ctx, in, checker, surf)
 }
