@@ -77,6 +77,9 @@ type courier struct {
 	passed []PassedOffer
 	// refused is every step a sheet refused ([Output.Refused]).
 	refused []RefusedStep
+	// unaffected is every recipient a giving's condition left out
+	// ([courier.recipients], [UnaffectedRecipient]), in order.
+	unaffected []UnaffectedRecipient
 	// chooser answers an offer without pausing, when a door gives one.
 	chooser StatusChooser
 

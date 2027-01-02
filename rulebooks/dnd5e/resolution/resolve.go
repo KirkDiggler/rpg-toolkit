@@ -407,6 +407,13 @@ type Output struct {
 	// ordinary case.
 	Given []ImposedEffect
 
+	// Unaffected is every recipient a giving's part named and its condition
+	// left out ([status.Apply.Only]: Song of Rest gives only to hearers on
+	// the singer's side), in order, each with why ([UnaffectedRecipient]).
+	// None of them is in Given, holds the status or is told anything.
+	// Empty is the ordinary case.
+	Unaffected []UnaffectedRecipient
+
 	// Acts is every act a held status's step asked for, in order: a fade,
 	// words, rounds passing, a relocation or a move for the host to carry
 	// out, and a heal already done. Empty is the ordinary case.
@@ -722,6 +729,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Acts:                    cast.courier.statusActs(),
 		Passed:                  cast.courier.passedOffers(),
 		Refused:                 cast.courier.refusedSteps(),
+		Unaffected:              cast.courier.unaffectedRecipients(),
 		Saved:                   saved,
 		StatusRoundCountChanges: NetRoundCounts(append(counts, cast.counts...)...),
 		NextTurnsAwaited:        nextTurns,

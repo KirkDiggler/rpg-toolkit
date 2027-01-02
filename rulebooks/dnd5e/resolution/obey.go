@@ -107,8 +107,9 @@ type ObeyRefusal struct {
 	Told string
 	// Diagnostic is the host's sentence: the refusal as the rules made it
 	// ("its compulsion is not filled: its direction is still the hole
-	// ..."), for the host's log, to find the bad status. Never put in a
-	// beat.
+	// ..."), to find the bad status. It goes only where nobody is told it:
+	// the host's log, or [encounter.Pass] Diagnostic, a record entry told
+	// to nobody. Never in a beat anyone reads.
 	Diagnostic string
 }
 

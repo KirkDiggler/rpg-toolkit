@@ -92,6 +92,10 @@ type LongRestOutput struct {
 	// case.
 	Given []ImposedEffect
 
+	// Unaffected is every recipient a giving's condition left out, as
+	// [Output.Unaffected]. Empty is the ordinary case.
+	Unaffected []UnaffectedRecipient
+
 	// Character is an independently owned snapshot of the attached sheet after
 	// its long rest completed.
 	Character *character.Data
@@ -223,6 +227,7 @@ func longRestOn(
 		ConcentrationBreaks: breaks,
 		Ended:               ended,
 		Refused:             cast.courier.refusedSteps(),
+		Unaffected:          cast.courier.unaffectedRecipients(),
 
 		Given:                   cast.courier.untoldGivings(),
 		StatusRoundCountChanges: NetRoundCounts(cast.counts...),
