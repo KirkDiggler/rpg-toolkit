@@ -111,12 +111,31 @@ func (d compelledDriver) Act(view encounter.MonsterView) (encounter.Decision, er
 	if err != nil {
 		return encounter.Decision{}, err
 	}
+	if refused := out.Refused; refused != nil {
+		// A COMPULSION THE RULES CANNOT CARRY OUT STANDS THE CREATURE, told
+		// why (rpg-toolkit#3328): the table reads Told, in the world's words,
+		// under the held status; the rules' own sentence is the host's
+		// ([Manager.logCompulsionRefused]) and no beat carries it.
+		d.m.logCompulsionRefused(view.Self, refused)
+		return encounter.Decision{Intent: encounter.Pass{Cause: refused.Cause, Why: refused.Told}}, nil
+	}
 	intent, err := compelledIntent(view.Self, commanded.cause, out.Effects)
 	if err != nil {
 		return encounter.Decision{}, err
 	}
 
 	return encounter.Decision{Intent: intent}, nil
+}
+
+// logCompulsionRefused tells the host, as a warning on its Logger, that a
+// member's compulsion could not be carried out: the member, the held status
+// that compels it and the rules' diagnostic ([resolution.ObeyRefusal]). THE
+// HOST'S LOG AND NOBODY ELSE'S, as a dropped reach is
+// ([Manager.logReachDropped]): the diagnostic names holes and fields a player
+// must not read, and only the host can repair the status that carries them.
+func (m *Manager) logCompulsionRefused(member encounter.MemberID, refused *resolution.ObeyRefusal) {
+	m.log().Warn("compulsion refused",
+		"member", string(member), "status", refused.Cause.String(), "diagnostic", refused.Diagnostic)
 }
 
 // compulsion is the order a compelled turn obeys: the compulsion exactly as

@@ -4,8 +4,10 @@
 package session_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -63,6 +65,9 @@ type CommandTurnSuite struct {
 	// told, fresh per scene.
 	room   [2]int
 	stream *fakeStream
+	// logged is the host's log for the scene, as JSON lines: what the host
+	// reads and no player does.
+	logged *bytes.Buffer
 }
 
 func TestCommandTurnSuite(t *testing.T) {
@@ -111,7 +116,8 @@ func (s *CommandTurnSuite) scene(
 	}
 
 	s.stream = &fakeStream{}
-	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	s.logged = &bytes.Buffer{}
+	mgr, err := newTestManager(&session.Config{Logger: slog.New(slog.NewJSONHandler(s.logged, nil)), Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: roller, TurnDriver: driver,
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
