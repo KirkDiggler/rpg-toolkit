@@ -62,6 +62,8 @@ type CuttingWordsTestSuite struct {
 	blind bool
 	// neutral declares the lore camp neutral to the party.
 	neutral bool
+	// partyBards stands the two bards in the party, allies of the hero.
+	partyBards bool
 	// heard is every (listener, speaker) the voice read was asked.
 	heard [][2]string
 	// asked counts the world's reads by name: stance, sight and voice.
@@ -76,7 +78,7 @@ func (s *CuttingWordsTestSuite) SetupTest() {
 	s.strikeScenes.SetupTest()
 	s.game = s.gameOf(strings.Replace(courierSite, `"watchful":`, guardianSite+`"watchful":`, 1))
 	s.pos = map[string]spatial.Position{}
-	s.deaf, s.blind, s.neutral = false, false, false
+	s.deaf, s.blind, s.neutral, s.partyBards = false, false, false, false
 	s.heard = nil
 	s.asked = map[string]int{}
 }
@@ -100,6 +102,10 @@ func (s *CuttingWordsTestSuite) room() encounter.EncounterData {
 		}
 		return spatial.Position{X: x, Y: y}
 	}
+	camp, bard := loreCamp, encounter.KindMonster
+	if s.partyBards {
+		camp, bard = "", encounter.KindPlayer
+	}
 	caps := s.capabilities()
 	caps.Roller = nil
 	caps.Actors = encounter.Actors{Striker: noAttacksExpected{}, Mover: encounter.RefusingMover{}, Announcer: quietAnnouncer{}}
@@ -112,8 +118,8 @@ func (s *CuttingWordsTestSuite) room() encounter.EncounterData {
 		Members: []encounter.MemberInput{
 			{ID: heroID, Kind: encounter.KindPlayer, Position: at(heroID, 1, 1)},
 			{ID: allyID, Kind: encounter.KindPlayer, Position: at(allyID, 1, 2)},
-			{ID: loreOneID, Kind: encounter.KindMonster, Faction: loreCamp, Position: at(loreOneID, 3, 1)},
-			{ID: loreTwoID, Kind: encounter.KindMonster, Faction: loreCamp, Position: at(loreTwoID, 4, 1)},
+			{ID: loreOneID, Kind: bard, Faction: camp, Position: at(loreOneID, 3, 1)},
+			{ID: loreTwoID, Kind: bard, Faction: camp, Position: at(loreTwoID, 4, 1)},
 		},
 		Endings:      []encounter.EndingInput{{Key: "done", Trigger: encounter.TriggerExternal{}}},
 		Capabilities: caps,

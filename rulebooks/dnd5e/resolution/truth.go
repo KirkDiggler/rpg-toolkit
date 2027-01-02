@@ -87,13 +87,25 @@ func installTruth(ctx context.Context, room spatial.Room, cast *Participants, ru
 	// design §4). The entries with no world to load — MakeCheck, its resumed
 	// pose, DeathSave, LongRest, ShortRest, Equip, Depart, Participation and
 	// ProjectCharacter —
-	// pass a nil run and a nil room. The room is still installed above, and a
-	// nil room reads as absent ([gamectx.Room]); with a nil run every side and
-	// sight question is unknown, the absent value that says what the author
-	// meant. Only Resolve passes a world.
+	// pass a nil room. The room is still installed above, and a nil room
+	// reads as absent ([gamectx.Room]). The rolls (MakeCheck and its pose,
+	// DeathSave, RollSave, RollSkill) may be lent the encounter's run with
+	// no room ([CheckInput.Live]): sides, sight and voice are then the
+	// encounter's answers, and distance stays unknown. With a nil run every
+	// side and sight question is unknown, the absent value that says what
+	// the author meant. Only Resolve passes a room.
 	view := &castView{cast: cast, run: run}
 	ctx = gamectx.WithCast(ctx, view)
 	ctx = gamectx.WithVisibility(ctx, view)
 
 	return ctx
+}
+
+// lentOrNone is a worldless roll's lent encounter, or nil (an absent
+// world, not a typed nil inside an interface: [isNil]) when none is lent.
+func lentOrNone(live LiveWorld) LiveWorld {
+	if isNil(live) {
+		return nil
+	}
+	return live
 }
