@@ -1350,6 +1350,33 @@ func (e *SavedByOlderVersionError) Unwrap() []error {
 	return []error{ErrSavedByOlderVersion, ErrInvalidWorld}
 }
 
+// RestUnheardError is a short rest refused because a rester's song gives
+// to everyone who hears them and the run's encounter cannot tell who does
+// (resolution.ErrUnknownHearers, rpg-toolkit#3314). Nothing is spent and
+// nothing is written. It is [ErrInvalidSession] to errors.Is: the run, not
+// the request or a sheet, is at fault.
+//
+// A CALLER SHOWS ITS Error(), found with errors.As, as it shows
+// [SavedByOlderVersionError]'s: the verb's wrapping in front of it is for
+// logs. The sentence names no one, because whose song it is may be a member
+// the reader does not know; Rester and Why are for whoever reads the logs.
+// The encounter gives no cause ([encounter.Encounter.VoiceHearers] answers
+// only "cannot tell"), so Why cannot say what it could not read.
+type RestUnheardError struct {
+	// Rester is the member whose song could not be heard out.
+	Rester string
+	// Why is the resolution's account, for logs.
+	Why string
+}
+
+// Error is the sentence the player is shown.
+func (e *RestUnheardError) Error() string {
+	return "Who hears the song cannot be told here, so nobody rests."
+}
+
+// Unwrap makes errors.Is(err, ErrInvalidSession) true for this detail type.
+func (e *RestUnheardError) Unwrap() error { return ErrInvalidSession }
+
 // WindowOpenError is [ErrWindowOpen]'s detail: which windows are open and who
 // each of them is waiting on.
 //

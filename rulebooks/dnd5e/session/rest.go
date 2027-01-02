@@ -151,6 +151,7 @@ type restResult struct {
 //
 // Returns ErrNilInput, ErrNoSessionID, ErrNoSession, ErrNoEncounter,
 // ErrBadRest, ErrNoMember, ErrNotACharacter, ErrInBubble, ErrNoCharacter,
+// a RestUnheardError (ErrInvalidSession) for a song no one can tell the hearers of,
 // ErrBadCharacter, ErrClosed, a WindowOpenError while an interrupt window is
 // open, or ErrSaveFailed with a populated report.
 func (m *Manager) Rest(ctx context.Context, in *RestInput) (*RestOutput, error) {
@@ -585,14 +586,18 @@ func closeBrokenAreas(scope *writeScope, results []restResult) error {
 // request, and are ErrInvalidSession: a world with no die to throw the hit
 // dice with, and a hold whose effect sits on a member the run does not hold
 // (the rest is handed every other sheet in the run, so that is an invariant
-// the run broke). A sheet resolution could not attach is ErrBadCharacter.
+// the run broke). A song whose hearers the encounter cannot tell is the
+// run's fault too, refused in words a player reads ([RestUnheardError]). A
+// sheet resolution could not attach is ErrBadCharacter.
 // Nothing else is guessed at.
 func translateRest(member string, err error) error {
 	if invalid := holderNotHandedIn(err); invalid != nil {
 		return fmt.Errorf("rester %q: %w", member, invalid)
 	}
-	if errors.Is(err, resolution.ErrBadParticipant) || errors.Is(err, resolution.ErrNoRoller) ||
-		errors.Is(err, resolution.ErrUnknownHearers) {
+	if errors.Is(err, resolution.ErrUnknownHearers) {
+		return fmt.Errorf("rester %q: %w", member, &RestUnheardError{Rester: member, Why: err.Error()})
+	}
+	if errors.Is(err, resolution.ErrBadParticipant) || errors.Is(err, resolution.ErrNoRoller) {
 		return fmt.Errorf("rester %q: %w: %v", member, ErrInvalidSession, err)
 	}
 	if !errors.Is(err, resolution.ErrNilInput) {
