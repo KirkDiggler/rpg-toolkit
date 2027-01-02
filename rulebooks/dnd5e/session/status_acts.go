@@ -4,11 +4,13 @@
 package session
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // whenGivenCarried names the one giving whose when-given acts the verb
@@ -237,17 +239,90 @@ func (s *writeScope) holdTakes(told []statusTelling) {
 	s.heldTakes = append(s.heldTakes, told...)
 }
 
-// tellHeldTakes tells every telling [writeScope.holdTakes] kept, once, into
-// the verb's encounter ([recordTakes]).
+// holdGiven keeps the statuses a check's roll gave on the verb's scope until
+// the verb tells them with its takes ([writeScope.tellHeldTakes]).
+func (s *writeScope) holdGiven(given []resolution.ImposedEffect) {
+	s.heldGiven = append(s.heldGiven, given...)
+}
+
+// tellHeldTakes tells every telling [writeScope.holdTakes] kept, then every
+// giving [writeScope.holdGiven] kept, then every step a check refused
+// (writeScope.heldRefused), once each, into the verb's encounter
+// ([recordTakes], [tellGivings], [tellRefused]).
 //
-// Errors: [recordTakes]'s.
+// Errors: [recordTakes]'s, [tellGivings]', the world game's and
+// [tellRefused]'s.
 func (s *writeScope) tellHeldTakes() error {
-	if len(s.heldTakes) == 0 || s.enc == nil {
+	if s.enc == nil {
 		return nil
 	}
-	told := s.heldTakes
-	s.heldTakes = nil
-	return recordTakes(s.enc, told)
+	told, given, refused := s.heldTakes, s.heldGiven, s.heldRefused
+	s.heldTakes, s.heldGiven, s.heldRefused = nil, nil, nil
+	if len(told) > 0 {
+		if err := recordTakes(s.enc, told); err != nil {
+			return err
+		}
+	}
+	if err := tellGivings(s.enc, given); err != nil {
+		return err
+	}
+	if len(refused) == 0 {
+		return nil
+	}
+	game, err := s.game()
+	if err != nil {
+		return err
+	}
+	return tellRefused(s.enc, game, refused)
+}
+
+// tellRefused tells each held status's step its holder's sheet refused in a
+// call ([resolution.RefusedStep]: a grant with no turn to bank into, or no
+// sheet in the call to hold it) to the holder alone, as words shown to them
+// ([encounter.Encounter.Show]): the held copy's name as a player is shown it
+// ([resolution.RefusedStep.Name]: the copy's title, or for a copy given with
+// none its status's name, as [RulebookStatusNames] names an untitled
+// rulebook status), the step in the status package's words, and the sheet's
+// refusal in its own, caused by the status. A rider its receiver cannot hold
+// is told the same way, with no step ("<Name>: cannot be held: ..."). The call
+// went on without the step; telling it is all that is left to do, so a
+// refused step is never silent. Why is shown and never read: nothing here
+// tells one refusal from another. A holder that is no member of the run (a
+// place) has no screen and is told nothing; a run the call closed is told
+// nothing more, as its saves are not ([tellSaved]). A step of a status no
+// player is told of is told nowhere ([quiet.refusals], asked of game).
+//
+// Errors: the encounter's refusal of a shown line.
+func tellRefused(enc *encounter.Encounter, game *status.Game, refused []resolution.RefusedStep) error {
+	refused = quietBy(game).refusals(refused)
+	if len(refused) == 0 {
+		return nil
+	}
+	status, err := enc.Status()
+	if err != nil {
+		return fmt.Errorf("steps refused: %w", translate(err))
+	}
+	if !status.Open {
+		return nil
+	}
+	for _, r := range refused {
+		if r.Name == "" {
+			return fmt.Errorf("%w: %s's %s step was refused and names nothing to show for it", ErrInvalidWorld, r.Holder, r.Status)
+		}
+		_, err := enc.Show(&encounter.ShowInput{
+			Member: encounter.MemberID(r.Holder),
+			Show:   encounter.ShowWords,
+			Words:  r.Words(),
+			Cause:  statusSourceRef(r.Status),
+		})
+		if errors.Is(err, encounter.ErrNotMember) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("%s's %s step refused: %w", r.Holder, r.Status, translate(err))
+		}
+	}
+	return nil
 }
 
 // tellPassed tells each offer the rules passed over in a call

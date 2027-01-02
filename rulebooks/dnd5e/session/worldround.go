@@ -10,6 +10,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // The world clock is a place to act (rpg-project#785, design
@@ -50,19 +51,43 @@ const worldRoundNumber = 0
 
 // readyForClock readies an actor's sheet to price and pay on the clock it is
 // on: the fight's round on the turn clock, or one fresh lent round on the
-// world clock (see the note above).
+// world clock (see the note above). A turn it seeds banks speed, the
+// actor's speed as her statuses give it ([turnSpeed]).
 //
 // On the world clock the economy is put out FIRST, so whatever a sheet
 // happens to carry is never what a world action is priced against: every
 // world action starts from the same full round.
-func readyForClock(ctx context.Context, sheet *character.Character, clock *encounter.ClockOfOutput) error {
+func readyForClock(ctx context.Context, sheet *character.Character, clock *encounter.ClockOfOutput, speed int) error {
 	if ClockKind(clock.Kind) != ClockTurn {
 		if _, err := sheet.ExitCombat(ctx, &character.ExitCombatInput{}); err != nil {
 			return err
 		}
-		return resolution.ReadyForTurn(ctx, sheet, resolution.Turn{Number: worldRoundNumber, Speed: sheet.GetSpeed()})
+		return resolution.ReadyForTurn(ctx, sheet, resolution.Turn{Number: worldRoundNumber, Speed: speed})
 	}
-	return resolution.ReadyForTurn(ctx, sheet, resolution.Turn{Number: clock.Round, Speed: sheet.GetSpeed()})
+	return resolution.ReadyForTurn(ctx, sheet, resolution.Turn{Number: clock.Round, Speed: speed})
+}
+
+// turnSpeed is the movement a turn session seeds for id banks: her speed as
+// her statuses give it, read by resolution's projection of record over game
+// ([resolution.ProjectCharacterOutput]'s Sheet.Speed), the one read
+// resolution's own turn crossing seeds from (rpg-project#2072). An unarmored
+// monk's Unarmored Movement and exhaustion's halving are in it; the race's
+// base alone ([character.Character.GetSpeed]) is not her speed.
+//
+// Errors: the projection's ([projectCharacter]).
+func turnSpeed(ctx context.Context, id string, record *character.Data, game *status.Game) (int, error) {
+	projected, err := projectCharacter(ctx, id, record, game)
+	if err != nil {
+		return 0, err
+	}
+	return projectedTurnSpeed(projected), nil
+}
+
+// projectedTurnSpeed is [turnSpeed] read off a projection already made (the
+// offers' actor, [Manager.loadActorSheet]): the one place the turn's speed
+// is read.
+func projectedTurnSpeed(projected *resolution.ProjectCharacterOutput) int {
+	return projected.Sheet.Speed.Feet
 }
 
 // lendWorldRound marks this verb's actor as acting on the world clock, so the

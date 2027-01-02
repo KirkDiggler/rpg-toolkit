@@ -341,7 +341,17 @@ func (m *Manager) equipTurn(
 	if combat.IsDown(sheet) {
 		return nil, nil, fmt.Errorf("character %q: %w", id, ErrDowned)
 	}
-	return &resolution.Turn{Number: clock.Round, Speed: sheet.GetSpeed()}, sheet, nil
+	// The equip door seeds the turn itself when it is her first act in it:
+	// her speed as her statuses give it ([turnSpeed]).
+	game, err := scope.game()
+	if err != nil {
+		return nil, nil, err
+	}
+	speed, err := turnSpeed(ctx, id, record, game)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &resolution.Turn{Number: clock.Round, Speed: speed}, sheet, nil
 }
 
 // equipBeat is one RecordEquip call: one item moving in one slot.

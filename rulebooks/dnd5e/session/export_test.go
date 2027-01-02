@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/record"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -552,4 +554,50 @@ func (m *Manager) StatusGameForTest(ctx context.Context, sessionID string) (*sta
 		return nil, err
 	}
 	return m.statusesGame(ctx, data)
+}
+
+// WithRuleShapesForTest joins statuses in the rules' own shape to the
+// rulebook's half of every verb's game for t's span ([rulebookGame],
+// [status.Game.WithShapes]): a door driven black-box through a step no
+// rulebook status has yet (a grant a rest hears).
+//
+// NEVER IN A PARALLEL TEST: it swaps a package variable. t.Setenv enforces
+// it, since the testing package panics when a test that set the
+// environment calls t.Parallel, in either order
+// (TestRuleShapesRefuseAParallelTest).
+func WithRuleShapesForTest(t testing.TB, shapes map[string]json.RawMessage) {
+	t.Helper()
+	t.Setenv("SESSION_TEST_RULE_SHAPES_SWAPPED", "1")
+	shaped, err := status.RulebookGame().WithShapes(shapes)
+	if err != nil {
+		t.Fatalf("rule shapes: %v", err)
+	}
+	was := rulebookGame
+	rulebookGame = func() *status.Game { return shaped }
+	t.Cleanup(func() { rulebookGame = was })
+}
+
+// CharacterReadsForTest is what the session reads of a stored character
+// sheet with the rulebook's game: its passive Perception as the held facts
+// carry it ([characterHeldReads]) and its initiative modifiers as the
+// initiative seam hands them to the roll ([initiativeSeam.initiativeModifiers]
+// over [character.Character.Initiative]), each as "<source>:<amount>".
+func CharacterReadsForTest(ctx context.Context, record *character.Data) (passive int, initiative []string, err error) {
+	game := rulebookGame()
+	passive, _, err = characterHeldReads(ctx, record.ID, record, game)
+	if err != nil {
+		return 0, nil, err
+	}
+	sheet, err := playCharacter(ctx, record, game)
+	if err != nil {
+		return 0, nil, err
+	}
+	answer, err := sheet.Initiative()
+	if err != nil {
+		return 0, nil, err
+	}
+	for _, m := range modifiersFor(answer.Contributions) {
+		initiative = append(initiative, fmt.Sprintf("%s:%d", m.Source.Name, m.Amount))
+	}
+	return passive, initiative, nil
 }

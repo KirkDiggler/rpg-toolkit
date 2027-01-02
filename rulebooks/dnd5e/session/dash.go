@@ -18,7 +18,7 @@ import (
 // the same actor, bound to the same scope, as for a swing and a Disengage.
 var _ encounter.Dasher = strikerSeam{}
 
-// Dash is the sheet half of a monster's run (rpg-project#1131, 2026-11-27): it
+// Dash is the sheet half of a driven run, a monster's (rpg-project#1131, 2026-11-27): it
 // has the monster's own sheet pay the action a run costs, at resolution's
 // door, and saves the sheet it changed. The composition has already decided to
 // run (a driver asked, the facts it was given say an action is left) and it
@@ -43,10 +43,14 @@ var _ encounter.Dasher = strikerSeam{}
 // action is left on the very sheet the door charges. The error returns like
 // any other, aborts the caller's verb, tells nothing and saves nothing.
 //
-// Errors: [ErrNoMember] for somebody the encounter does not hold,
-// [ErrNoSheet] for a member with no stat block in this session (a player's
-// Dash is its own Activate), and whatever resolution refuses, translated as an
-// activation's refusals are.
+// A CHARACTER runs only when a compulsion drives her turn (call 21y): she
+// pays her action through resolution's player arm of the rulebook's Dash, as
+// [strikerSeam.Dodge] has her pay for a Dodge. That arm also banks her speed
+// on her sheet, where the encounter adds the run's feet itself: the bank is
+// left unspent by a turn she does not take (a finding in the run record).
+//
+// Errors: [ErrNoMember] for somebody the encounter does not hold, and
+// whatever resolution refuses, translated as an activation's refusals are.
 func (s strikerSeam) Dash(ctx context.Context, enc *encounter.Encounter, member encounter.MemberID) error {
 	roster, err := enc.Members()
 	if err != nil {
@@ -55,40 +59,39 @@ func (s strikerSeam) Dash(ctx context.Context, enc *encounter.Encounter, member 
 	if !slices.ContainsFunc(roster, func(m encounter.Member) bool { return m.ID == member }) {
 		return fmt.Errorf("dash: member %q: %w", member, ErrNoMember)
 	}
-	sheet, found := npcSheet(s.scope.data, string(member))
-	if !found {
-		return fmt.Errorf("dash: member %q has no stat block: %w", member, ErrNoSheet)
-	}
-	price, err := monster.CostOfDash(&monster.CostOfDashInput{Sheet: sheet})
-	if err != nil {
-		return fmt.Errorf("dash: member %q: %w", member, err)
-	}
-
 	cast, err := s.m.castFor(ctx, s.scope, roster, nil)
 	if err != nil {
 		return fmt.Errorf("dash: %w", err)
 	}
 
-	machine, err := s.m.newActivation(s.scope, &resolution.ActivationInput{
+	in := &resolution.ActivationInput{
 		MemberID: string(member),
 		Ability:  refs.CombatAbilities.Dash(),
-		Driven:   true,
 		Roller:   &diceSeam{roller: s.m.dice},
 		// The link what it gives is held under (activate.go); a Dash's
 		// movement is the turn economy's and is not given under it.
 		ApplicationID: activationApplicationID(s.scope.session, refs.CombatAbilities.Dash().ID, member),
-	})
+	}
+	ask := resolutionAsk{Live: enc, Participants: cast}
+	if sheet, found := npcSheet(s.scope.data, string(member)); found {
+		price, err := monster.CostOfDash(&monster.CostOfDashInput{Sheet: sheet})
+		if err != nil {
+			return fmt.Errorf("dash: member %q: %w", member, err)
+		}
+		in.Driven = true
+		ask.Cost = &resolution.Cost{PayerID: string(member), Profile: price.Cost}
+	}
+	// A character (a compelled player's run, call 21y) pays through
+	// resolution's player arm of the rulebook's Dash, from her own sheet,
+	// as her own Dash would: resolution's driven arm takes monsters only.
+	machine, err := s.m.newActivation(s.scope, in)
 	if err != nil {
 		return fmt.Errorf("dash: %w", translateResolution(err))
 	}
+	ask.Machine = machine
 
 	// THE VERB'S OWN ENCOUNTER, lent, mid-verb (rpg-project#753, T12).
-	out, err := s.m.resolve(ctx, s.scope, resolutionAsk{
-		Live:         enc,
-		Participants: cast,
-		Machine:      machine,
-		Cost:         &resolution.Cost{PayerID: string(member), Profile: price.Cost},
-	})
+	out, err := s.m.resolve(ctx, s.scope, ask)
 	if err != nil {
 		return fmt.Errorf("dash: %w", translateResolution(err))
 	}

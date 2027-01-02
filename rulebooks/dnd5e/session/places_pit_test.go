@@ -36,6 +36,11 @@ type BurningPitSuite struct {
 	suite.Suite
 	scene  *giveScene
 	stream *fakeStream
+	// beforeLaunch, when set, edits the stores after they are built and
+	// before the launch reads them.
+	beforeLaunch func()
+	// launched is the last launch's answer.
+	launched *session.LaunchOutput
 }
 
 func TestBurningPitSuite(t *testing.T) { suite.Run(t, new(BurningPitSuite)) }
@@ -96,9 +101,12 @@ func (s *BurningPitSuite) launchText(text string, rolls ...int) {
 	s.scene.repo = &giveSaves{fakeCharacters: s.scene.chars}
 	s.stream = &fakeStream{}
 	s.restart()
+	if s.beforeLaunch != nil {
+		s.beforeLaunch()
+	}
 	compiled, err := dungeonspec.Load([]byte(text))
 	s.Require().NoError(err)
-	_, err = hostLaunch(s.scene.mgr, context.Background(), &session.LaunchInput{
+	s.launched, err = hostLaunch(s.scene.mgr, context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "gift-site", Dungeon: withWorld(&compiled, worldWords(pitStatus)), Party: []string{"alice", "bob"},
 	})
 	s.Require().NoError(err)
@@ -213,28 +221,31 @@ func (s *BurningPitSuite) TestEachWorldRoundBurnsWhoStandsInIt() {
 	s.Equal(startingHP, s.hp("bob"), "bob stands outside it")
 }
 
-// Catches a turn's start in a fight that does not burn who stands in the pit,
-// and a reaction offered against a fire nobody made: alice holds Wrath of the
-// Storm, which answers a hit by an attack roll, and the fire offers it not,
-// and spends no use.
+// A turn's start in a fight burns who stands in the pit, and the fire offers
+// no reaction. The pit is under both seats and the guards hostile, in plain
+// sight across a floor that hides nobody, so the fight forms at launch. The
+// pit is given its status before the launch's one look (rpg-project#2050),
+// so alice's first turn's start, which the forming fight begins, burns her.
+// She holds Wrath of the Storm from before the launch: the fire offers it no
+// reaction and spends no use.
 func (s *BurningPitSuite) TestATurnStartInAFightBurnsAndOffersNoReaction() {
-	s.launch(pitUnderTheSeats, true)
-	alice := s.scene.chars.byID["alice"]
-	alice.Statuses = append(alice.Statuses, status.Data{ID: "wrath_of_the_storm",
-		With: map[string]any{"save_dc": 13}})
-	// Her one use is the sheet's pool the status's offers cost
-	// (rpg-project#1964); the status holds no count.
-	if alice.Resources == nil {
-		alice.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{}
+	s.beforeLaunch = func() {
+		alice := s.scene.chars.byID["alice"]
+		alice.Statuses = append(alice.Statuses, status.Data{ID: "wrath_of_the_storm",
+			With: map[string]any{"save_dc": 13}})
+		// Her one use is the sheet's pool the status's offers cost
+		// (rpg-project#1964); the status holds no count.
+		if alice.Resources == nil {
+			alice.Resources = map[coreResources.ResourceKey]character.RecoverableResourceData{}
+		}
+		alice.Resources[resources.WrathOfTheStorm] = character.RecoverableResourceData{Current: 1, Maximum: 1}
 	}
-	alice.Resources[resources.WrathOfTheStorm] = character.RecoverableResourceData{Current: 1, Maximum: 1}
-	s.Equal(startingHP, s.hp("alice"), "standing in it from launch is no step in")
+	s.launch(pitUnderTheSeats, true)
 
-	out := s.step("bob", -5, 12) // out of the pit, into the guards' sight
-	s.Require().NotNil(out.Formed, "the fight forms")
-	s.Equal("alice", out.Formed.Order[0], "alice's turn is first")
+	s.Require().NotEmpty(s.launched.Formed, "the fight forms at launch")
+	s.Equal("alice", s.launched.Formed[0].Order[0], "alice's turn is first")
 	s.Equal(startingHP-2, s.hp("alice"), "her turn's start burns her: a failed save (1), 1 + 1")
-	s.Equal(startingHP, s.hp("bob"), "bob stepped out before any turn began")
+	s.Equal(startingHP, s.hp("bob"), "standing in it from launch is no step in, and bob's turn has not begun")
 	_, ok := status.Find(s.sheet("alice").Statuses, "wrath_of_the_storm")
 	s.Require().True(ok)
 	s.Equal(1, s.sheet("alice").Resources[resources.WrathOfTheStorm].Current, "the fire offers no reaction and spends no use")
@@ -301,7 +312,7 @@ func (s *BurningPitSuite) TestThePitBreaksAHerosConcentrationOutsideAFight() {
 		}
 		if body["Change"] == "concentration_ended" {
 			conc, _ := body["Concentration"].(map[string]any)
-			s.Equal("damage", conc["Reason"], "ended by the damage")
+			s.Equal("damaged", conc["Reason"], "ended by the damage")
 			ended = true
 		}
 	}

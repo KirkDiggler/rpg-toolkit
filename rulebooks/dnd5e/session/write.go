@@ -267,8 +267,9 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 		return nil, fmt.Errorf("join: %w", err)
 	}
 	scope.forgetGame()
+	var told restTold
 	if !everAdmitted[in.Member] {
-		if record, err = m.restOnFirstAdmission(ctx, scope, record); err != nil {
+		if record, told, err = m.restOnFirstAdmission(ctx, scope, record); err != nil {
 			return nil, fmt.Errorf("join: %w", err)
 		}
 	}
@@ -306,6 +307,11 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 		// option on a binding, and a joining character has no binding.
 		socialPlacement{})
 	if err != nil {
+		return nil, fmt.Errorf("join: %w", saveErrorAfterWrites(scope, "", err))
+	}
+	// WHAT THE FIRST REST GAVE AND ITS SHEETS REFUSED is told once the
+	// joiner stands on the board to be shown it ([restTold]).
+	if err := told.tell(scope); err != nil {
 		return nil, fmt.Errorf("join: %w", saveErrorAfterWrites(scope, "", err))
 	}
 
@@ -349,42 +355,44 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 // overwritten by it. A later failure leaves the valid between-runs rest
 // durable and names it in the verb's SaveError.
 //
-// Returns the rested record, ErrBadCharacter when the rest cannot be
-// resolved (resolution's own reason kept as text), ErrInvalidSession for a
-// holder not handed in, or the store's SaveError.
+// Returns the rested record and what its steps gave and its sheets refused,
+// for the caller to tell once the rester stands on the board ([restTold]),
+// ErrBadCharacter when the rest cannot be resolved (resolution's own reason
+// kept as text), ErrInvalidSession for a holder not handed in, or the
+// store's SaveError.
 func (m *Manager) restOnFirstAdmission(
 	ctx context.Context, scope *writeScope, record *character.Data,
-) (*character.Data, error) {
+) (*character.Data, restTold, error) {
 	// EVERYONE THE REST CAN TOUCH IS HANDED IN (rpg-project#989): a rest ends
 	// what another member's cast keeps up on the rester and breaks the
 	// rester's own concentration, so the run's other members go down beside
 	// them and every sheet the rest changed is saved.
 	others, err := m.othersOf(ctx, scope, m.sheetsFor(scope), &pendingSheets{}, record.ID)
 	if err != nil {
-		return nil, err
+		return nil, restTold{}, err
 	}
 	game, err := scope.game()
 	if err != nil {
-		return nil, err
+		return nil, restTold{}, err
 	}
 	resolved, err := firstAdmissionRest(ctx, record, others, game, placesOf(scope.data))
 	if err != nil {
-		return nil, err
+		return nil, restTold{}, err
 	}
 	if err := m.sheetsFor(scope).save(ctx, resolved.Character); err != nil {
-		return nil, err
+		return nil, restTold{}, err
 	}
 	for _, peer := range resolved.DirtyCharacters {
 		if err := m.sheetsFor(scope).save(ctx, peer); err != nil {
-			return nil, err
+			return nil, restTold{}, err
 		}
 	}
 	// A place the rest changed is stored, and one whose ending emptied it closes its
 	// area (rpg-project#1932).
 	if err := scope.landPlacesClosing(resolved.DirtyPlaces, resolved.PlacesEnded); err != nil {
-		return nil, err
+		return nil, restTold{}, err
 	}
-	return resolved.Character, nil
+	return resolved.Character, restTold{given: resolved.Given, refused: resolved.Refused}, nil
 }
 
 // firstAdmissionRest resolves the first-admission long rest without saving
@@ -770,6 +778,9 @@ func (m *Manager) Exit(ctx context.Context, in *ExitInput) (*ExitOutput, error) 
 		return nil, fmt.Errorf("exit: %w", err)
 	}
 
+	if err := departed.tell(scope); err != nil {
+		return nil, fmt.Errorf("exit: %w", translate(err))
+	}
 	left, err := scope.enc.Exit(&encounter.ExitInput{
 		Member: encounter.MemberID(in.Member), Ended: departed.all(departed.members()),
 	})
@@ -778,6 +789,11 @@ func (m *Manager) Exit(ctx context.Context, in *ExitInput) (*ExitOutput, error) 
 	}
 	if err := departed.save(ctx, m.sheetsFor(scope)); err != nil {
 		return nil, fmt.Errorf("exit: %w", err)
+	}
+	if player {
+		if err := m.exitCombatOfLeavers(ctx, scope, []string{in.Member}); err != nil {
+			return nil, fmt.Errorf("exit: %w", err)
+		}
 	}
 	if err := departed.closePlaces(scope); err != nil {
 		return nil, fmt.Errorf("exit: %w", err)
@@ -868,6 +884,9 @@ func (m *Manager) End(ctx context.Context, in *EndInput) (*EndOutput, error) {
 		return nil, fmt.Errorf("end: %w", err)
 	}
 
+	if err := departed.tell(scope); err != nil {
+		return nil, fmt.Errorf("end: %w", translate(err))
+	}
 	// The ending is accepted (or refused, writing nothing) before any
 	// departed sheet is saved.
 	ended, err := scope.enc.End(&encounter.EndInput{Ending: in.Ending, Ended: endedBy})
@@ -875,6 +894,9 @@ func (m *Manager) End(ctx context.Context, in *EndInput) (*EndOutput, error) {
 		return nil, fmt.Errorf("end: %w", translate(err))
 	}
 	if err := departed.save(ctx, m.sheetsFor(scope)); err != nil {
+		return nil, fmt.Errorf("end: %w", err)
+	}
+	if err := m.exitCombatOfLeavers(ctx, scope, players); err != nil {
 		return nil, fmt.Errorf("end: %w", err)
 	}
 	scope.departedAtClose = true
@@ -1165,6 +1187,13 @@ type writeScope struct {
 	// heldTakes are the offers a check took, kept until the verb tells them
 	// ahead of the beat the check lands ([writeScope.holdTakes]).
 	heldTakes []statusTelling
+	// heldGiven are the statuses a held status's step gave on a check's
+	// roll ([resolution.CheckOutput.Given]), kept and told with heldTakes.
+	heldGiven []resolution.ImposedEffect
+	// heldRefused are the bystanders' steps a check could not hear
+	// ([resolution.CheckOutput.Refused]: a status reading how far off the
+	// checker is, cast with no world), kept and told after heldGiven.
+	heldRefused []resolution.RefusedStep
 	// explorationSharing is each staged member's resolved discovery audience,
 	// written once by prepareExploration from the host's character
 	// configuration and read by joinInputFor. A missing entry is private.
@@ -1175,6 +1204,13 @@ type writeScope struct {
 	session   string
 	encounter string
 	data      *SessionData
+
+	// reopenedBy is the window whose answer reopened this verb's act, empty
+	// for an act the verb minted; occurrences counts the deepening givings
+	// this verb asked, by their per-giver id. Both name a giving's
+	// occurrence ([writeScope.givingApplicationID]).
+	reopenedBy  string
+	occurrences map[string]int
 
 	enc      *encounter.Encounter
 	baseline uint64
@@ -1656,6 +1692,10 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 		report := SaveReport{Written: append([]string(nil), scope.written...)}
 		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
 	}
+	if err := m.exitDepartedCombatants(ctx, scope, settled); err != nil {
+		report := SaveReport{Written: append([]string(nil), scope.written...)}
+		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
+	}
 
 	// Settlement, before numbering: the beat it records is this act's, so it
 	// must be numbered and delivered on this act's own fan-out rather than
@@ -1741,6 +1781,7 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 	// walk's next steps still write the walker's sheet, and those writes
 	// ride the next save rather than being refused.
 	scope.committed = next
+	m.logStands(recorded)
 	if newest != "" {
 		scope.savedThrough = newest
 	}
@@ -1811,8 +1852,9 @@ const (
 // [Manager.depart], once, and holds the changed sheets for the commit's save
 // (rpg-project#989). A run closed by End has already departed everyone, and a
 // run still open or closed before this verb departs nobody here. Resolved in
-// memory first: a refusal writes nothing. The removals are not told as beats:
-// the encounter has closed and no longer takes them.
+// memory first: a refusal writes nothing. The removals are not told as beats,
+// nor what the leaving's steps gave or refused: the encounter has closed and
+// no longer takes them.
 func (m *Manager) departClosedRun(ctx context.Context, scope *writeScope) error {
 	if scope.departedAtClose {
 		return nil
@@ -1829,6 +1871,9 @@ func (m *Manager) departClosedRun(ctx context.Context, scope *writeScope) error 
 		return err
 	}
 	if err := departed.save(ctx, m.sheetsFor(scope)); err != nil {
+		return err
+	}
+	if err := m.exitCombatOfLeavers(ctx, scope, players); err != nil {
 		return err
 	}
 	scope.departedAtClose = true
@@ -1950,6 +1995,80 @@ func (m *Manager) exitDissolvedCombatants(
 		}
 	}
 
+	return nil
+}
+
+// exitDepartedCombatants clears the action economy of every player who left
+// a fight that goes on in this commit (rpg-project#2064): a member the turn
+// clock let go of — dropped out of it when down, stepped out of it when
+// opposed to nobody, moved out by a transfer — holds no turn economy on the
+// stored sheet, the way a member of a fight that ended holds none
+// ([Manager.exitDissolvedCombatants]). Otherwise the next fight they join
+// starts from the numbers the last one left.
+//
+// THE ENCOUNTER'S OWN SETTLEMENT FACTS ARE THE EVIDENCE
+// ([encounter.SettlementOutput.LeftFights] and JoinedFights, rpg-project#2074),
+// read from the same one Settlement read the dissolved exits and the
+// experience take. Each member's LAST move in the commit's delta, by seq,
+// decides: a member who left and then joined again inside one verb is in a
+// fight and keeps its economy; one whose last move is a leave is cleared.
+// Only a player still on the roster is touched: a player who leaves the run
+// leaves the roster, and her door clears her ([Manager.exitCombatOfLeavers]).
+// Runs before the save, so the cleared sheet
+// rides the one persist; a failure fails the verb, for
+// exitDissolvedCombatants' reason.
+func (m *Manager) exitDepartedCombatants(
+	ctx context.Context, scope *writeScope, settled *encounter.SettlementOutput,
+) error {
+	if len(settled.LeftFights) == 0 {
+		return nil
+	}
+	type move struct {
+		seq  uint64
+		left bool
+	}
+	last := make(map[encounter.MemberID]move, len(settled.LeftFights))
+	note := func(id encounter.MemberID, seq uint64, left bool) {
+		if prior, ok := last[id]; !ok || seq > prior.seq {
+			last[id] = move{seq: seq, left: left}
+		}
+	}
+	for _, left := range settled.LeftFights {
+		note(left.Member, left.Seq, true)
+	}
+	for _, joined := range settled.JoinedFights {
+		note(joined.Member, joined.Seq, false)
+	}
+	players := make(map[encounter.MemberID]bool)
+	for _, member := range scope.enc.RosterView().Members {
+		players[member.ID] = member.Kind == encounter.KindPlayer
+	}
+	for _, left := range settled.LeftFights {
+		id := left.Member
+		if !players[id] || !last[id].left || last[id].seq != left.Seq {
+			continue
+		}
+		if err := m.exitCombatIfPlayer(ctx, scope, string(id)); err != nil {
+			return fmt.Errorf("exit combat for departed member %q: %w", id, err)
+		}
+	}
+	return nil
+}
+
+// exitCombatOfLeavers clears the action economy of every player a door
+// takes out of the run (Exit, End, a run an ending closed), through the one
+// clearing every leaving door uses ([Manager.exitCombatIfPlayer]). A player
+// who leaves the run leaves any fight she was in, and the settlement reads
+// that commit-time clearing relies on cannot find her: she is off the
+// roster, and leaving the run is no transfer. Called after the departure's
+// sheets are staged, so the cleared sheet is the departed one; a player out
+// of combat does nothing.
+func (m *Manager) exitCombatOfLeavers(ctx context.Context, scope *writeScope, players []string) error {
+	for _, id := range players {
+		if err := m.exitCombatIfPlayer(ctx, scope, id); err != nil {
+			return fmt.Errorf("exit combat for member %q leaving the run: %w", id, err)
+		}
+	}
 	return nil
 }
 

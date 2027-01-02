@@ -6,6 +6,7 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -122,11 +123,16 @@ func TestAffordWarhammerFactsAboveUnchangedEffects(t *testing.T) {
 		require.NotNil(t, attack.Information)
 		require.Equal(t, assembledAttackDescription(t, warhammerBarbarian(t)), attack.Information.Description,
 			"the swing's prose is the assembled definition's own")
+		// Her off hand is free, so the versatile warhammer is wielded in two
+		// hands: the facts say so, and the die is the two-handed d10. The
+		// off-hand half below pins One-handed.
 		require.Equal(t, []session.ActionInformationDetail{
-			detail("Base damage", "1d8 + STR modifier (+3) · Bludgeoning"),
-			detail("Grip", "One-handed"),
+			detail("Base damage", "1d10 + STR modifier (+3) · Bludgeoning"),
+			detail("Grip", "Two-handed"),
 			detail("Reach", "5 ft"),
-		}, attack.Information.Details)
+			detail("Attack bonus", "+5"),
+			detail("Damage bonus", "+2"),
+		}, attack.Information.Details, "the bonus as the strike adds it: Rage's +2 to the blow")
 
 		damage := s.ragingRow(attack)
 		require.Equal(t, "+2", damage.Does)
@@ -149,6 +155,7 @@ func TestAffordWarhammerFactsAboveUnchangedEffects(t *testing.T) {
 			detail("Base damage", "1d6 + STR modifier (+3) · Piercing"),
 			detail("Grip", "One-handed"),
 			detail("Reach", "5 ft"),
+			detail("Attack bonus", "+5"),
 		}, main.Information.Details)
 
 		_, err := mgr.Attack(context.Background(), &session.AttackInput{
@@ -161,6 +168,7 @@ func TestAffordWarhammerFactsAboveUnchangedEffects(t *testing.T) {
 			detail("Base damage", "1d6 · Slashing"),
 			detail("Grip", "Off-hand"),
 			detail("Reach", "5 ft"),
+			detail("Attack bonus", "+5"),
 		}, bonus.Information.Details,
 			"an off-hand swing without the style adds no positive modifier, so none is rendered")
 	})
@@ -316,12 +324,13 @@ func TestAffordSessionVerbsDescribedIncludingBlocked(t *testing.T) {
 	})
 }
 
-// TestAffordAbsentProseStaysAbsent: Deflect Missiles' feature authors no
-// prose (its Description is "" on purpose: activation spends the reaction and
-// reduces no damage yet, toolkit#1992), so its row carries no information at
-// all — its name is right there on the row and is never turned into a
-// description.
-func TestAffordAbsentProseStaysAbsent(t *testing.T) {
+// TestAffordCarriesAFeaturesProseAsWritten: Deflect Missiles' feature
+// authors prose saying it does not play yet (rulebooks/dnd5e v0.339.2: "Not
+// yet implemented. Will let you ..."), and its row carries that prose
+// verbatim: the rulebook's words, never rewritten or synthesised from the
+// name. (A row with no prose carries no information: [proseInformation]'s
+// internal test, since no shipped feature authors none.)
+func TestAffordCarriesAFeaturesProseAsWritten(t *testing.T) {
 	monk := quarterstaffMonk(t, "alice")
 	setLevel(monk, 3)
 	raw, err := json.Marshal(features.DeflectMissilesData{
@@ -333,10 +342,10 @@ func TestAffordAbsentProseStaysAbsent(t *testing.T) {
 
 	row := activationFor(t, affordRows(t, mgr, "alice"), refs.Features.DeflectMissiles().String())
 	require.Equal(t, "Deflect Missiles", row.Ability.Name, "precondition: the name is on the row")
-	require.Nil(t, row.Information, "no prose and no facts is no information, never one synthesised from the name")
-	encoded, err := json.Marshal(row)
-	require.NoError(t, err)
-	require.NotContains(t, string(encoded), `"information"`, "absent on the wire, not an empty object")
+	require.NotNil(t, row.Information)
+	require.True(t, strings.HasPrefix(row.Information.Description, "Not yet implemented."),
+		"the feature's own prose, as written: %q", row.Information.Description)
+	require.Empty(t, row.Information.Details, "prose only: no facts are synthesised beside it")
 }
 
 // TestReactWindowKeepsOfferAndOptionProseAcrossReload: Wrath of the Storm's

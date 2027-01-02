@@ -9,7 +9,6 @@ import (
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
@@ -65,8 +64,7 @@ func (s *CastSuite) reloadHealingScene() {
 }
 
 func (s *CastSuite) TestHealingWordRangedUntypedTargetAndStoryReload() {
-	sheet := healingWordCleric()
-	sheet.SubclassID = classes.LifeDomain
+	sheet := lifeCleric(s.T(), healingWordCleric())
 	s.scene(sheet, 4, 4)
 	for i := range s.sessions.byID["sess"].NPCs {
 		npc := &s.sessions.byID["sess"].NPCs[i]

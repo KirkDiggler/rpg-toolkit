@@ -794,23 +794,28 @@ func savedOf(t testing.TB, beat witnessed) saveBeat {
 // actor beside it.
 type activationResult struct {
 	Actor       string
-	Kind        encounter.ActivationResultKind `json:"kind"`
-	Target      string                         `json:"target"`
-	Ref         string                         `json:"ref"`
-	Name        string                         `json:"name"`
-	Link        string                         `json:"link"`
-	Giver       string                         `json:"giver"`
-	Detail      *string                        `json:"detail"`
-	DamageType  session.DamageType             `json:"damage_type"`
-	Amount      *int                           `json:"amount"`
-	Requested   *int                           `json:"requested"`
-	Before      *int                           `json:"before"`
-	After       *int                           `json:"after"`
-	Moved       *int                           `json:"moved"`
-	StoppedBy   string                         `json:"stopped_by"`
-	Reason      string                         `json:"reason"`
-	Description string                         `json:"description"`
-	Calculation *session.RollCalculation       `json:"calculation"`
+	Kind        encounter.ActivationResultKind   `json:"kind"`
+	Target      string                           `json:"target"`
+	Ref         string                           `json:"ref"`
+	Name        string                           `json:"name"`
+	Link        string                           `json:"link"`
+	Giver       string                           `json:"giver"`
+	Detail      *string                          `json:"detail"`
+	DamageType  session.DamageType               `json:"damage_type"`
+	Amount      *int                             `json:"amount"`
+	Requested   *int                             `json:"requested"`
+	Before      *int                             `json:"before"`
+	After       *int                             `json:"after"`
+	Moved       *int                             `json:"moved"`
+	StoppedBy   string                           `json:"stopped_by"`
+	Reason      string                           `json:"reason"`
+	Description string                           `json:"description"`
+	Calculation *session.RollCalculation         `json:"calculation"`
+	Origin      *struct{ Kind, ID, Link string } `json:"origin"`
+	Deepened    *struct {
+		Resource      string
+		Before, After int
+	} `json:"deepened"`
 }
 
 // resultOf decodes an activation-result beat.

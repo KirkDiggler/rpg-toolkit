@@ -5,12 +5,14 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // compelledDriver answers for a member under a compulsion and hands every
@@ -105,12 +107,26 @@ func (d compelledDriver) Act(view encounter.MonsterView) (encounter.Decision, er
 	if !held {
 		return d.next().Act(view)
 	}
+	if err := d.tellTaken(view.Self, commanded); err != nil {
+		return encounter.Decision{}, err
+	}
 
 	out, err := d.obey(view.Self, commanded)
 	if err != nil {
 		return encounter.Decision{}, err
 	}
-	intent, err := compelledIntent(view.Self, out.Effects)
+	if refused := out.Refused; refused != nil {
+		// A COMPULSION THE RULES CANNOT CARRY OUT STANDS THE CREATURE, told
+		// why (rpg-toolkit#3328): the table reads Told, in the world's words,
+		// under the held status. The rules' own sentence rides the stand as
+		// its Diagnostic (Kirk's ruling 26a): the encounter records it told
+		// to nobody ([encounter.BeatStandDiagnostic]), and the host is told it
+		// once, from the record, after the verb lands ([Manager.logStands]).
+		return encounter.Decision{Intent: encounter.Pass{
+			Cause: refused.Cause, Why: refused.Told, Diagnostic: refused.Diagnostic,
+		}}, nil
+	}
+	intent, err := compelledTurn(view.Self, commanded.cause, out.Effects)
 	if err != nil {
 		return encounter.Decision{}, err
 	}
@@ -118,9 +134,97 @@ func (d compelledDriver) Act(view encounter.MonsterView) (encounter.Decision, er
 	return encounter.Decision{Intent: intent}, nil
 }
 
-// compulsion is the order a compelled turn obeys: the word, and who gave it.
+// compelledTurn is the intent a compelled turn takes: [compelledIntent]'s
+// translation, or, when that failed by the compulsion's content, the stand
+// [compelledStand] makes of it. Any other error is returned: a fault.
+func compelledTurn(
+	member encounter.MemberID, cause core.Ref, effects []resolution.ImposedEffect,
+) (encounter.TurnIntent, error) {
+	intent, err := compelledIntent(member, cause, effects)
+	if stand, ok := compelledStand(cause, err); ok {
+		return stand, nil
+	}
+	return intent, err
+}
+
+// compelledStandWhy is the table's sentence for a compelled turn this seam
+// cannot translate: the same words resolution tells a compulsion it cannot
+// carry out ([resolution.ObeyRefusal.Told]), because to the table it is the
+// same fact — the creature is held by a word it cannot follow.
+const compelledStandWhy = "it stands, held by a compulsion it cannot follow"
+
+// compelledStand is the stand for a compelled turn whose translation failed by
+// the compulsion's CONTENT (Kirk's ruling 26a), or false for anything else.
+// The creature stands under the compulsion (cause), told [compelledStandWhy];
+// the seam's own sentence is the host's Diagnostic.
+//
+// SHAPE, and only these ([compelledIntent] marks them): an imposed effect this
+// seam was never taught, more than one move, a policy the composition does not
+// walk. Each is what the held status says, and would be met again on the
+// creature's next turn. A move with no directive is a broken contract between
+// resolution and session, not content: a FAULT, and it fails the verb, as
+// every other error does.
+func compelledStand(cause core.Ref, err error) (encounter.Pass, bool) {
+	var shape untranslatable
+	if !errors.As(err, &shape) {
+		return encounter.Pass{}, false
+	}
+	return encounter.Pass{Cause: cause, Why: compelledStandWhy, Diagnostic: err.Error()}, true
+}
+
+// untranslatable marks a driver's output this seam cannot translate BY ITS
+// CONTENT (Kirk's ruling 26a): the same output would come back on the
+// creature's next turn, so the turn stands rather than failing every verb
+// that reaches it. It changes nothing a caller reads: Error is the wrapped
+// error's own, and errors.Is still finds [ErrBadTurnOutcome].
+type untranslatable struct{ err error }
+
+// Error is the wrapped error's sentence, unchanged.
+func (u untranslatable) Error() string { return u.err.Error() }
+
+// Unwrap is the wrapped error, so errors.Is reads through the mark.
+func (u untranslatable) Unwrap() error { return u.err }
+
+// compulsion is the order a compelled turn obeys: the compulsion exactly as
+// the sheet read says it ([status.SheetRead.Compelled], handed to
+// [resolution.Obey] whole), and the held status that compels it, by its ref
+// ([status.RefOf] of the sheet read's CompelledBy): Command's commanded, or
+// the rulebook's turned. The cause is what the obeyed word and every cell of
+// its walk name.
 type compulsion struct {
-	word, caster string
+	compelled status.Compelled
+	cause     core.Ref
+	// title is the compelling status's title as the holder's sheet reads it
+	// ([statusSheet.titles]), for the words a compelled player is told.
+	title string
+	// player is whether the holder is a character: a player, with a screen
+	// to be told on.
+	player bool
+}
+
+// tellTaken tells a compelled PLAYER, on her own screen alone, that her turn
+// is taken and by what (call 21y, ruled: "a compelled player's turn is taken
+// for her, told why"): words shown to her ([encounter.Encounter.Show]) naming
+// the held status by its title, "You are Commanded; your turn is taken for
+// you.", under its ref — the sentence a held status refuses a verb with
+// ([heldSentence]), said of the turn. Everybody else is told what their
+// characters see of the turn, by the beats the composition appends. A
+// monster has no screen and is told nothing.
+//
+// Errors: the encounter's refusal of a shown line.
+func (d compelledDriver) tellTaken(member encounter.MemberID, commanded compulsion) error {
+	if !commanded.player {
+		return nil
+	}
+	if _, err := d.scope.enc.Show(&encounter.ShowInput{
+		Member: member,
+		Show:   encounter.ShowWords,
+		Words:  "You are " + commanded.title + "; your turn is taken for you.",
+		Cause:  commanded.cause,
+	}); err != nil {
+		return fmt.Errorf("compelled turn %q: %w", member, translate(err))
+	}
+	return nil
 }
 
 // compulsionOn reads the member's stored sheet and finds the compulsion if
@@ -148,7 +252,12 @@ func (d compelledDriver) compulsionOn(member encounter.MemberID) (compulsion, bo
 	if read.read.Compelled == nil {
 		return compulsion{}, false, nil
 	}
-	return compulsion{word: read.read.Compelled.Word, caster: read.read.Compelled.By}, true, nil
+	return compulsion{
+		compelled: *read.read.Compelled,
+		cause:     *status.RefOf(read.read.CompelledBy),
+		title:     read.titles([]string{read.read.CompelledBy})[0],
+		player:    len(characters) == 1,
+	}, true, nil
 }
 
 // obey asks resolution what the word means, on an interaction built exactly as
@@ -211,9 +320,8 @@ func (d compelledDriver) obey(
 	out, err := resolution.Obey(d.ctx, &resolution.ObeyInput{
 		Interaction: interaction,
 		Member:      string(member),
-		CasterID:    commanded.caster,
-		Word:        commanded.word,
-		Source:      *refs.Statuses.Commanded(),
+		Compulsion:  commanded.compelled,
+		Source:      commanded.cause,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("compelled turn %q: %w", member, translateResolution(err))
@@ -281,17 +389,23 @@ var alreadySpent = map[resolution.ImposedEffectKind]bool{
 // ErrBadTurnOutcome, which is what the driver boundary already answers when it
 // cannot translate what came back.
 //
+// Three of them are the compulsion's CONTENT and are marked [untranslatable]
+// (an unknown effect, a second move, an unwalked policy): [compelledStand]
+// stands the creature for them (Kirk's ruling 26a). A move with no directive
+// is left unmarked: a broken contract, a fault.
+//
 // Nothing here ENDS the turn, and that is not an omission: [encounter.Routed]
 // is terminal and Pass ends the turn by being Pass. The text's "and then ends
 // its turn" is carried by the intent's nature rather than restated as a step,
 // so there is one place that decides it.
 //
-// The cause is the compulsion, on every beat the walk appends. Required by the
+// The cause is the compulsion (the held status that compels, cause), on
+// every beat the walk appends. Required by the
 // composition, and required for the honest reason: a creature that spent its
 // whole turn walking somewhere it did not choose, narrated with no cause, is
 // an observer being told it walked off of its own accord.
 func compelledIntent(
-	member encounter.MemberID, effects []resolution.ImposedEffect,
+	member encounter.MemberID, cause core.Ref, effects []resolution.ImposedEffect,
 ) (encounter.TurnIntent, error) {
 	var move *resolution.MoveDirective
 	for i := range effects {
@@ -300,14 +414,14 @@ func compelledIntent(
 			if alreadySpent[effect.Kind] {
 				continue
 			}
-			return nil, fmt.Errorf(
+			return nil, untranslatable{fmt.Errorf(
 				"compelled turn %q: %w: the word imposed %q, which this seam cannot translate",
-				member, ErrBadTurnOutcome, effect.Kind)
+				member, ErrBadTurnOutcome, effect.Kind)}
 		}
 		if move != nil {
-			return nil, fmt.Errorf(
+			return nil, untranslatable{fmt.Errorf(
 				"compelled turn %q: %w: the word imposed more than one move",
-				member, ErrBadTurnOutcome)
+				member, ErrBadTurnOutcome)}
 		}
 		if effect.Move == nil {
 			return nil, fmt.Errorf(
@@ -326,17 +440,23 @@ func compelledIntent(
 
 	policy, ok := routePolicy(move.Policy)
 	if !ok {
-		return nil, fmt.Errorf(
+		return nil, untranslatable{fmt.Errorf(
 			"compelled turn %q: %w: policy %q is not one this composition walks",
-			member, ErrBadTurnOutcome, move.Policy)
+			member, ErrBadTurnOutcome, move.Policy)}
 	}
 	return encounter.Routed{
 		Policy: policy,
 		Anchor: encounter.MemberID(move.AnchorID),
-		Cause:  *refs.Statuses.Commanded(),
+		Cause:  cause,
 		// THE ONE ROUTED INTENT THAT IS COMPELLED: the creature's own legs,
 		// under the caster's word (rpg-project#825, design R1). Every other
 		// Routed this package builds (routedToEncounter) is the creature's own.
 		Kind: encounter.MoveCompelled,
+		// The compulsion's pace and its cornered answer, as resolution read
+		// them off it (rpg-project#1949, call 21b): a run spends the action
+		// through the Dasher, a cornered Dodge through the Dodger. The board
+		// alone decides whether the walker is cornered.
+		Dash:     move.Dash,
+		Cornered: encounter.CorneredAnswer(move.Cornered),
 	}, nil
 }

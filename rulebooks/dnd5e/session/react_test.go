@@ -43,7 +43,10 @@ func TestReactWindowSuite(t *testing.T) {
 func (s *ReactWindowSuite) SetupTest() {
 	s.sessions = newFakeSessions()
 	s.encounters = newFakeEncounters()
-	s.characters = newFakeCharacters(armedFighter("fighter"), armedFighter("second"))
+	// Both carry a shield, so a longsword blow is the one-handed d8: at
+	// testDice's faces it leaves a 13-hit-point skeleton standing, and the
+	// walk a reaction interrupts goes on.
+	s.characters = newFakeCharacters(withShield(armedFighter("fighter")), withShield(armedFighter("second")))
 }
 
 // pathWalker walks each named monster one fixed path on its first turn and

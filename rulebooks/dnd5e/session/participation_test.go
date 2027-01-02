@@ -406,9 +406,28 @@ func dwarfCharacterRecord(id string, hp int) *character.Data {
 }
 
 // commandedStatus is what a landed Command leaves on a sheet: the commanded
-// status, given by caster with its word.
+// status, given by caster with its word and that word's compulsion data
+// ([commandedWith]).
 func commandedStatus(caster, word string) status.Data {
-	return status.Data{ID: refs.Statuses.Commanded().ID, With: map[string]any{status.GiverHole: caster, "word": word, "turn_ends": 1}}
+	with := commandedWith(word)
+	with[status.GiverHole], with["turn_ends"] = caster, 1
+	return status.Data{ID: refs.Statuses.Commanded().ID, With: with}
+}
+
+// commandedWith is what Command's option for word writes into the
+// commanded status (the rulebook's spells/status_givings.go
+// commandCompulsions, unexported there): the word, and its direction, pace
+// and cornered, empty for grovel (an act, no walk). The rulebook refuses a
+// commanded copy given without them (rpg-toolkit#3318).
+func commandedWith(word string) map[string]any {
+	with := map[string]any{"word": word, "direction": "", "pace": "", "cornered": ""}
+	switch word {
+	case "approach":
+		with["direction"], with["pace"], with["cornered"] = string(status.CompelToward), string(status.PaceWalk), string(status.CorneredStand)
+	case "flee":
+		with["direction"], with["pace"], with["cornered"] = string(status.CompelAway), string(status.PaceDash), string(status.CorneredStand)
+	}
+	return with
 }
 
 // TestACommandedMemberIsDrivenWhoeverTheyAre is the seam's half of design

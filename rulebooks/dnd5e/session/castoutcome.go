@@ -104,6 +104,13 @@ func castOutcome(
 		}
 		targets = append(targets, encounter.CastTargetResult{
 			Target: encounter.MemberID(target.TargetID), Missed: target.Missed, Save: save, Results: results, Attack: attack,
+			// A RECIPIENT THE CASTER DOES NOT PERCEIVE IS UNTOLD
+			// (rpg-project#1949, ruling 22a): its deed lands as any
+			// target's does, and the cast beat neither names nor counts it.
+			// No exception for a ward: an area caster targets nobody
+			// (rpg-toolkit#3325), so an unperceived recipient is never warded,
+			// and a miss or an attack the encounter refuses beside Untold.
+			Untold: target.Unperceived,
 		})
 	}
 	return targets, pushes, nil
@@ -230,6 +237,9 @@ func imposedResult(
 			// Who gave it and what with, beside the address, as the rules
 			// report them: an ignored repeat names its giver and no Given.
 			Giver: imposed.GiverID, Given: imposed.Given,
+			// What gave it and how deep it runs (rpg-project#2057).
+			Origin:   resultOriginOf(imposed.From, imposed.FromLink),
+			Deepened: resultDeepenedOf(imposed.Deepened),
 		}, nil
 	case resolution.ImposedHealing:
 		return encounter.ActivationResult{Kind: encounter.ResultHealingApplied, Target: encounter.MemberID(imposed.RecipientID), Ref: imposed.Ref.String(), Name: imposed.Description, Amount: imposed.Amount, Requested: imposed.Requested, Before: imposed.Before, After: imposed.After, Calculation: rollCalculationFor(imposed.Calculation)}, nil

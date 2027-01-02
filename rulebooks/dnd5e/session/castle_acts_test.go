@@ -166,6 +166,10 @@ func (panics) Fatalf(format string, args ...any) { panic(fmt.Sprintf(format, arg
 type beat struct {
 	label string
 	acts  []session.Act
+	// toGate is, for each far-room reserve on the board after the verb, how
+	// many steps the pathfinder's way to the gate still is: the world's own
+	// truth, which a recipient is told only where she sees it.
+	toGate map[string]int
 }
 
 // to is the beat's acts for one recipient.
@@ -271,7 +275,7 @@ func playTheTroupe() []beat {
 		if err := verb(); err != nil {
 			panic(fmt.Sprintf("%s: %v", label, err))
 		}
-		beats = append(beats, beat{label: label, acts: append([]session.Act(nil), g.live.acts...)})
+		beats = append(beats, beat{label: label, acts: append([]session.Act(nil), g.live.acts...), toGate: reservesToGate(ctx, g.mgr)})
 	}
 	// walk walks alice along a path of cells, each adjacent to the last, on
 	// the world clock, where a move carries no declaration.
@@ -352,6 +356,31 @@ var (
 	gatehouseOnce, troupeOnce   sync.Once
 	gatehouseBeats, troupeBeats []beat
 )
+
+// reservesToGate is how far each far-room reserve on the board is from the
+// cell beside the castle gate, in the pathfinder's steps.
+func reservesToGate(ctx context.Context, mgr *session.Manager) map[string]int {
+	enc, err := mgr.LoadWorldForTest(ctx, "sess")
+	if err != nil {
+		panic(err)
+	}
+	members, err := enc.Members()
+	if err != nil {
+		panic(err)
+	}
+	out := map[string]int{}
+	for _, m := range members {
+		if m.ID != "reserve-1" && m.ID != "reserve-2" {
+			continue
+		}
+		route, err := enc.Route(encounter.RouteInput{Mover: m.ID, Policy: encounter.MoveToward, Anchor: besideTheCastleGate, Budget: 400})
+		if err != nil {
+			panic(err)
+		}
+		out[string(m.ID)] = len(route.Path)
+	}
+	return out
+}
 
 // theGatehouse is the gatehouse route's beats, played once.
 func theGatehouse() []beat {
@@ -564,10 +593,19 @@ func TestCastleTroupeActsTranscript(t *testing.T) {
 	assert.True(t, arrived["reserve-2"], "reserve-2 arrives")
 
 	// THE FAR ROOM WALKS TO THE GATE, CIVIL: both walk, nobody turns and no
-	// fight forms.
+	// fight forms. Their walks are the world's: a step is told only to those
+	// whose sight reaches the mover where it lands (rpg-toolkit#3267), and
+	// beyond the gate alice's does not, so she is told none of them. The
+	// board says they came.
 	for _, id := range []string{"reserve-1", "reserve-2"} {
+		arrivedAt, ok := troupe.toGate[id]
+		require.True(t, ok, "precondition: %s is on the board once it arrives", id)
+		// A reserve missing from the board reads 0 and would pass Less.
+		waitedAt, ok := wait.toGate[id]
+		require.True(t, ok, "%s is still on the board after the wait", id)
+		assert.Less(t, waitedAt, arrivedAt, "%s walks toward the gate", id)
 		walks := where[session.WalkAct](wait.to("alice"), func(w session.WalkAct) bool { return w.Mover.ID == id })
-		assert.NotEmpty(t, walks, "%s walks toward the gate", id)
+		assert.Empty(t, walks, "alice is told no step of %s's she does not see", id)
 	}
 	for _, b := range beats {
 		assert.Empty(t, where[session.StateChange](b.to("alice"), func(c session.StateChange) bool { return c.Change == session.StateStance }),
@@ -795,27 +833,17 @@ func Example_theGatehouseActs() {
 	// time         table_answer gate-1 answers behavior/6:policy/post with "toward", rolled 1 of 50
 	// pass         act 1        gate-1 stays: already there
 	// time         table_answer gate-2 answers behavior/6:policy/time with "toward", rolled 1 of 100
-	// move         act 1        gate-2 walks (-2,10)
 	// time         table_answer gate-2 answers behavior/6:policy/time with "toward", rolled 1 of 100
-	// move         act 1        gate-2 walks (-2,9) (-2,8)
 	// time         table_answer gate-2 answers behavior/6:policy/time with "toward", rolled 1 of 100
 	// pass         act 1        gate-2 stays: standing at its waypoint
 	// time         table_answer hall-1 answers behavior/6:policy/time with "toward", rolled 1 of 50
-	// move         act 1        hall-1 walks (13,-11) (12,-11) (11,-11) (10,-11) (9,-11) (8,-11)
 	// time         table_answer keep-1 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-1 walks (7,-19)
 	// time         table_answer keep-1 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-1 walks (7,-20) (7,-21)
 	// time         table_answer keep-1 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-1 walks (6,-21) (5,-21)
 	// time         table_answer keep-1 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-1 walks (5,-20)
 	// time         table_answer keep-2 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-2 walks (15,-19) (16,-19)
 	// time         table_answer keep-2 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-2 walks (16,-20) (16,-21)
 	// time         table_answer keep-2 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-2 walks (15,-21) (14,-21)
 	// time         table_answer prince answers behavior/6:policy/time with "hold", rolled 1 of 100
 	// time         table_answer sergeant answers behavior/6:policy/time with "hold", rolled 1 of 100
 	// time         table_answer turnkey answers behavior/6:policy/time with "hold", rolled 1 of 100
@@ -842,19 +870,12 @@ func Example_theGatehouseActs() {
 	// time         table_answer gate-2 answers behavior/6:policy/time with "toward", rolled 1 of 100
 	// pass         act 1        gate-2 stays: standing at its waypoint
 	// time         table_answer hall-1 answers behavior/6:policy/time with "toward", rolled 1 of 50
-	// move         act 1        hall-1 walks (7,-11) (6,-11) (6,-12)
 	// time         table_answer keep-1 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-1 walks (4,-19)
 	// time         table_answer keep-1 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-1 walks (5,-19) (6,-19) (7,-19)
 	// time         table_answer keep-1 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-1 walks (7,-20) (7,-21)
 	// time         table_answer keep-2 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-2 walks (14,-20) (13,-19)
 	// time         table_answer keep-2 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-2 walks (14,-19) (15,-19) (16,-19)
 	// time         table_answer keep-2 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-2 walks (16,-20)
 	// time         table_answer prince answers behavior/6:policy/time with "hold", rolled 1 of 100
 	// time         table_answer sergeant answers behavior/6:policy/time with "hold", rolled 1 of 100
 	// time         table_answer turnkey answers behavior/6:policy/time with "hold", rolled 1 of 100
@@ -884,23 +905,14 @@ func Example_theGatehouseActs() {
 	// end_turn     clock        gate-2's turn ends, alice's begins
 	// end_turn     clock        tick 3
 	// time         table_answer hall-1 answers behavior/6:policy/time with "toward", rolled 1 of 50
-	// move         act 1        hall-1 walks (6,-13) (6,-14) (6,-15)
 	// time         table_answer hall-1 answers behavior/6:policy/time with "toward", rolled 1 of 50
-	// move         act 1        hall-1 walks (5,-15) (4,-15) (3,-15)
 	// time         table_answer keep-1 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-1 walks (6,-21) (5,-21)
 	// time         table_answer keep-1 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-1 walks (5,-20) (4,-19)
 	// time         table_answer keep-1 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-1 walks (5,-19) (6,-19)
 	// time         table_answer keep-2 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-2 walks (16,-21)
 	// time         table_answer keep-2 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-2 walks (15,-21) (14,-21)
 	// time         table_answer keep-2 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-2 walks (14,-20) (13,-19)
 	// time         table_answer keep-2 answers behavior/6:policy/time with "toward", rolled 1 of 300
-	// move         act 1        keep-2 walks (14,-19)
 	// time         table_answer prince answers behavior/6:policy/time with "hold", rolled 1 of 100
 	// time         table_answer sergeant answers behavior/6:policy/time with "hold", rolled 1 of 100
 	// time         table_answer turnkey answers behavior/6:policy/time with "hold", rolled 1 of 100

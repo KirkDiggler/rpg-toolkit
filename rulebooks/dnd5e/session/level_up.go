@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -18,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // level_up.go is the write half of [Manager.NextLevel] and the narrowest
@@ -93,7 +95,16 @@ func (m *Manager) LevelUp(ctx context.Context, in *LevelUpInput) (*LevelUpOutput
 		return nil, fmt.Errorf("level up: %w", err)
 	}
 
-	sheet, err := character.Load(ctx, data)
+	// The sheet is read in its run's game, as a play verb reads it
+	// ([playCharacter]): the rulebook refuses a level whose maximum hit
+	// points it cannot read before and after (a growth it cannot see is
+	// lost), and a held world status is readable only in the game it was
+	// given in (rpg-project#2020).
+	game, err := m.levelGame(ctx, guard.session)
+	if err != nil {
+		return nil, fmt.Errorf("level up: character %q: %w", in.Character, err)
+	}
+	sheet, err := playCharacter(ctx, data, game)
 	if err != nil {
 		return nil, fmt.Errorf("level up: character %q: %w: %v", in.Character, ErrBadCharacter, err)
 	}
@@ -458,4 +469,24 @@ func resourceDisplayName(key coreResources.ResourceKey) string {
 		return name
 	}
 	return string(key)
+}
+
+// levelGame is the game a level is taken in: the run's that seats the
+// character, by the lookup [Manager.WorldOf] makes (the seat names the run,
+// the run names its world). A character with no seat, or whose seat names a
+// run that is gone, has no world, and its game is the rulebook's alone: a
+// held world status then reads inert ("gone") rather than failing the read.
+// Errors: the session repository's and [Manager.statusesGame]'s.
+func (m *Manager) levelGame(ctx context.Context, seat string) (*status.Game, error) {
+	if seat == "" {
+		return m.statusesGame(ctx, nil)
+	}
+	data, err := m.loadSessionData(ctx, seat)
+	if errors.Is(err, ErrNoSession) {
+		return m.statusesGame(ctx, nil)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return m.statusesGame(ctx, data)
 }

@@ -139,8 +139,10 @@ type launchMonster struct {
 // ErrDuplicateMember (an id claimed twice), ErrSessionExists,
 // ErrSeatedElsewhere, ErrNoCharacter, ErrBadCharacter, ErrNoRef, ErrBadRef,
 // ErrNoLoader, ErrUnknownContent, ErrShadowedRef (an authored template named
-// for a rulebook monster), ErrNoFaction, ErrBadPosition, or ErrSaveFailed
-// with a populated report.
+// for a rulebook monster), ErrNoFaction, ErrBadPosition, ErrGivingRefused (a
+// giving the turn a launch's fight begins cannot make: it comes with
+// ErrSaveFailed, the rested sheets and seats written and the run not), or
+// ErrSaveFailed with a populated report.
 func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("launch: %w", ErrNilInput)
@@ -225,6 +227,9 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 			return nil, fmt.Errorf("launch: %w", err)
 		}
 	}
+	// What the first rests' steps gave and their sheets refused, told once
+	// the party stands.
+	var told restTold
 	for _, id := range in.Party {
 		record, err := held.load(ctx, sheets, "party member", id)
 		if err != nil {
@@ -253,6 +258,7 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		if err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
+		told.add(resolved.Given, resolved.Refused)
 		held.hold(resolved.Character)
 		for _, peer := range resolved.DirtyCharacters {
 			held.hold(peer)
@@ -376,6 +382,16 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		}
 	}
 
+	// 3b. THE PLACES THAT STAND FROM LAUNCH hold their statuses, given
+	// through the courier ([Manager.giveLaunchPlaces]) after the encounter
+	// stood them up at Setup and BEFORE the board is placed (rpg-project#2050):
+	// the one look and the formation pass read them, and a fight that forms
+	// at launch begins a turn whose start hears them. Standing in one from
+	// launch is no step in.
+	if err := m.giveLaunchPlaces(ctx, scope, in.Dungeon.Field.Places); err != nil {
+		return nil, fmt.Errorf("launch: %w", saveErrorAfterWrites(scope, "", err))
+	}
+
 	// 4. One placement, one look, one formation pass: every fight that forms
 	// holds everyone it should.
 	placed, err := scope.enc.Board(&encounter.BoardInput{Members: board})
@@ -389,10 +405,9 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		}
 	}
 
-	// 4b. THE PLACES THAT STAND FROM LAUNCH hold their statuses, given
-	// through the courier once everyone is placed ([Manager.giveLaunchPlaces]);
-	// the encounter stood them up at Setup.
-	if err := m.giveLaunchPlaces(ctx, scope, in.Dungeon.Field.Places); err != nil {
+	// 4c. WHAT THE FIRST RESTS GAVE AND THEIR SHEETS REFUSED is told now the
+	// party stands on the board to be shown it ([restTold]).
+	if err := told.tell(scope); err != nil {
 		return nil, fmt.Errorf("launch: %w", saveErrorAfterWrites(scope, "", err))
 	}
 

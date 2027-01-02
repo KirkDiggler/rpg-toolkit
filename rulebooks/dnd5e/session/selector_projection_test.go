@@ -59,6 +59,8 @@ var selectorMechanicalFields = []string{
 	"actions.AttackProfile.OnHitSave",
 	"actions.AttackProfile.OnHitStatuses",
 	"actions.AttackProfile.Weapon",
+	"actions.CastAffects.CreatureTypes",
+	"actions.CastAffects.PerceivesCaster",
 	"actions.CastArea.Catches",
 	"actions.CastArea.Footprint",
 	"actions.CastArea.Place",
@@ -79,6 +81,7 @@ var selectorMechanicalFields = []string{
 	"actions.CastMove.Turn",
 	"actions.CastOption.ID",
 	"actions.CastOption.Label",
+	"actions.CastProfile.Affects",
 	"actions.CastProfile.Area",
 	"actions.CastProfile.Attack",
 	"actions.CastProfile.Casting",
@@ -108,6 +111,23 @@ var selectorMechanicalFields = []string{
 	// mechanical too.
 	"actions.EffectProfile.Status",
 	"actions.EffectProfile.To",
+	// Test is the d20 test the user must win for the effect to land (Hide's
+	// Stealth check against the watchers' passive Perception). Which skill is
+	// rolled and what it must meet decide what the ability does, so the test
+	// and every part of it are selector identity. None of them is words. The
+	// selector reuses EffectProfile whole, so they reach it already, and a nil
+	// Test adds nothing, so a held ID stays the same. A client reads the
+	// test from the row's facts (actions.Information's Facts.Test, and
+	// EffectTest.Words for the player's words), never from the selector,
+	// which is an opaque hash.
+	"actions.EffectProfile.Test",
+	"actions.EffectTest.Check",
+	"actions.CheckGate.Skill",
+	"actions.CheckGate.Against",
+	"actions.CheckAgainst.DC",
+	"actions.CheckAgainst.Passive",
+	"actions.PassiveScore.Skill",
+	"actions.PassiveScore.Of",
 	"actions.StatusGiving.ID",
 	"actions.StatusGiving.Rounds",
 	"actions.StatusGiving.With",
@@ -131,6 +151,7 @@ var selectorMechanicalFields = []string{
 	"combat.SpellCasting.Time",
 	"combat.SpendProfile.Capacity",
 	"combat.SpendProfile.Grants",
+	"combat.SpendProfile.GrantsInSpeeds",
 	"combat.SpendProfile.GrantSlots",
 	"combat.SpendProfile.Pools",
 	"combat.SpendProfile.Requires",
@@ -147,6 +168,7 @@ var selectorMechanicalFields = []string{
 	"damage.Damage.FlatBonus",
 	"damage.Damage.Properties",
 	"damage.Damage.Type",
+	"healing.Declaration.Ceiling",
 	"healing.Declaration.Dice",
 	"healing.Declaration.Modifiers",
 	"healing.Modifier.Amount",
@@ -155,6 +177,8 @@ var selectorMechanicalFields = []string{
 	"saves.SaveGate.DC",
 	"saves.SaveGate.OnSuccess",
 	"saves.SaveGate.Recurrence",
+	"status.Ceiling.Denominator",
+	"status.Ceiling.Numerator",
 	"status.Origin.ID",
 	"status.Origin.Kind",
 }

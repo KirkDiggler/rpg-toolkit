@@ -4,8 +4,10 @@
 package session_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -56,6 +58,16 @@ type CommandTurnSuite struct {
 	canonical  bool
 	policy     *encounter.BehaviorInput
 	policyDice *commandPolicyDice
+
+	// room is the tomb's width and height for the next scene only, zero for
+	// the plain twelve by six; scene reads it and clears it, so a narrow room
+	// never leaks into the next test. stream is every act the scene's manager
+	// told, fresh per scene.
+	room   [2]int
+	stream *fakeStream
+	// logged is the host's log for the scene, as JSON lines: what the host
+	// reads and no player does.
+	logged *bytes.Buffer
 }
 
 func TestCommandTurnSuite(t *testing.T) {
@@ -103,7 +115,9 @@ func (s *CommandTurnSuite) scene(
 		roller = s.policyDice
 	}
 
-	mgr, err := newTestManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.Told(session.DiscardActs{}), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
+	s.stream = &fakeStream{}
+	s.logged = &bytes.Buffer{}
+	mgr, err := newTestManager(&session.Config{Logger: slog.New(slog.NewJSONHandler(s.logged, nil)), Record: session.DiscardRecord{}, Acts: session.Told(s.stream), Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: roller, TurnDriver: driver,
 		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
 	})
@@ -112,7 +126,12 @@ func (s *CommandTurnSuite) scene(
 
 	// The cells this scene is handed are axial, the frame verbs speak; a
 	// seat and a placement are authored offsets.
-	tomb := tombRoom(12, 6)
+	width, height := 12, 6
+	if s.room != [2]int{} {
+		width, height = s.room[0], s.room[1]
+		s.room = [2]int{}
+	}
+	tomb := tombRoom(width, height)
 	for _, sheet := range sheets {
 		cell, placed := at[sheet.ID]
 		s.Require().True(placed, "the scene gave %q no cell", sheet.ID)

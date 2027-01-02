@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -477,7 +478,38 @@ type turnDriverSeam struct {
 // with no table in it and rolled nothing, so the composition writes no answer
 // beat for the turn it takes. The one driver that DOES roll never comes
 // through here — see [behaviorDriver].
+//
+// A HOST'S ANSWER THAT CANNOT CROSS BY ITS CONTENT STANDS THE CREATURE (Kirk's
+// ruling 26a): an Attack whose action string, or a Routed whose cause, will
+// not parse is what the brain answered and would answer again next turn, so
+// the turn stands, told [turnUnworkableWhy] under [turnUnworkable], with the
+// seam's sentence as the host's Diagnostic. Everything else is a FAULT and
+// still fails the verb: the brain's own error (a store it could not read is
+// infrastructure, and this seam cannot tell one error from another), and an
+// answer of a kind this seam was never taught (a nil answer lands there, a
+// contract the brain broke).
 func (s turnDriverSeam) Act(view encounter.MonsterView) (encounter.Decision, error) {
+	decision, err := s.translate(view)
+	var shape untranslatable
+	if errors.As(err, &shape) {
+		return encounter.Decision{Intent: encounter.Pass{
+			Cause: turnUnworkable, Why: turnUnworkableWhy, Diagnostic: err.Error(),
+		}}, nil
+	}
+	return decision, err
+}
+
+// turnUnworkable is the cause a creature's stand names when the host's brain
+// answered something this seam cannot translate: session's own, beside the
+// encounter's `encounter:turn:unworkable` for its own driver.
+var turnUnworkable = core.Ref{Module: "session", Type: "turn", ID: "unworkable"}
+
+// turnUnworkableWhy is the table's sentence for that stand, the encounter's
+// own words for a turn nobody could work out: plain, no ids, no field names.
+const turnUnworkableWhy = "it stands, unable to work out what to do"
+
+// translate is [turnDriverSeam.Act]'s translation, before a shape is stood.
+func (s turnDriverSeam) translate(view encounter.MonsterView) (encounter.Decision, error) {
 	intent, err := s.driver.Act(projectMonsterView(view))
 	if err != nil {
 		return encounter.Decision{}, err
@@ -525,7 +557,7 @@ func decisionOf(intent encounter.TurnIntent, err error) (encounter.Decision, err
 func attackToEncounter(self encounter.MemberID, it Attack) (encounter.TurnIntent, error) {
 	ref, err := core.ParseString(it.Action)
 	if err != nil {
-		return nil, fmt.Errorf("turn driver %q: %w: action %q: %v", self, ErrBadTurnOutcome, it.Action, err)
+		return nil, untranslatable{fmt.Errorf("turn driver %q: %w: action %q: %v", self, ErrBadTurnOutcome, it.Action, err)}
 	}
 	return encounter.Attack{Target: encounter.MemberID(it.Target), Action: *ref}, nil
 }
@@ -547,7 +579,7 @@ func attackToEncounter(self encounter.MemberID, it Attack) (encounter.TurnIntent
 func routedToEncounter(self encounter.MemberID, it Routed) (encounter.TurnIntent, error) {
 	cause, err := core.ParseString(it.Cause)
 	if err != nil {
-		return nil, fmt.Errorf("turn driver %q: %w: cause %q: %v", self, ErrBadTurnOutcome, it.Cause, err)
+		return nil, untranslatable{fmt.Errorf("turn driver %q: %w: cause %q: %v", self, ErrBadTurnOutcome, it.Cause, err)}
 	}
 	return encounter.Routed{
 		Policy: encounter.MovePolicy(it.Policy),

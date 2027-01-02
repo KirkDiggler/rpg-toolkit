@@ -81,6 +81,19 @@ var (
 	// depends).
 	ErrStatusCannotAnswer = errors.New("a held status cannot answer here")
 
+	// ErrGivingRefused is a status the rules refuse to give: its receiver
+	// cannot hold it (a step reads a number the receiver's sheet does not
+	// have, [status.Holdable]), or the giving does not supply what the
+	// status needs. The giving was not written, and the verb that gave it
+	// wrote nothing, except at Launch: a launch saves the party's rested
+	// sheets and seats before it places the board, so a giving refused by
+	// the turn its fight begins also answers ErrSaveFailed, the report
+	// naming those writes (and no run). The message names the receiver, the
+	// status and what is missing. A refusal of the rules, never stale:
+	// asking again gives the same answer. The translation of record for
+	// resolution's refusal (S2).
+	ErrGivingRefused = errors.New("the status cannot be given")
+
 	// ErrNotFound is what a repository returns when the requested ID does not
 	// exist. Implementations must return an error satisfying errors.Is against
 	// this sentinel — the manager distinguishes "no such session" (a clean
@@ -756,8 +769,9 @@ var (
 	ErrBadAttack = errors.New("attack cannot be made")
 
 	// ErrConflictingOffers is returned when two of the attacker's statuses
-	// each change how the same swing attacks and none was picked (the rules'
-	// [status.ErrUseConflict], wrapped beside it). The offer blocks Attack as
+	// each change how the same swing attacks and none was picked (a
+	// [SwingRefusedError] of kind [SwingRefusedConflict], wrapped
+	// beside it). The offer blocks Attack as
 	// unavailable, and naming it as the verb's refusal lets a caller tell this
 	// state from an unreadable sheet.
 	ErrConflictingOffers = errors.New("competing attack offers for one swing")
@@ -1335,6 +1349,33 @@ func (e *SavedByOlderVersionError) Error() string {
 func (e *SavedByOlderVersionError) Unwrap() []error {
 	return []error{ErrSavedByOlderVersion, ErrInvalidWorld}
 }
+
+// RestUnheardError is a short rest refused because a rester's song gives
+// to everyone who hears them and the run's encounter cannot tell who does
+// (resolution.ErrUnknownHearers, rpg-toolkit#3314). Nothing is spent and
+// nothing is written. It is [ErrInvalidSession] to errors.Is: the run, not
+// the request or a sheet, is at fault.
+//
+// A CALLER SHOWS ITS Error(), found with errors.As, as it shows
+// [SavedByOlderVersionError]'s: the verb's wrapping in front of it is for
+// logs. The sentence names no one, because whose song it is may be a member
+// the reader does not know; Rester and Why are for whoever reads the logs.
+// The encounter gives no cause ([encounter.Encounter.VoiceHearers] answers
+// only "cannot tell"), so Why cannot say what it could not read.
+type RestUnheardError struct {
+	// Rester is the member whose song could not be heard out.
+	Rester string
+	// Why is the resolution's account, for logs.
+	Why string
+}
+
+// Error is the sentence the player is shown.
+func (e *RestUnheardError) Error() string {
+	return "Who hears the song cannot be told here, so nobody rests."
+}
+
+// Unwrap makes errors.Is(err, ErrInvalidSession) true for this detail type.
+func (e *RestUnheardError) Unwrap() error { return ErrInvalidSession }
 
 // WindowOpenError is [ErrWindowOpen]'s detail: which windows are open and who
 // each of them is waiting on.

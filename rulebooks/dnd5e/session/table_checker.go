@@ -58,7 +58,7 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *skillAsk) (*tableplay.
 	for _, situation := range in.Imposed {
 		imposed = append(imposed, c.source(situation))
 	}
-	roll := &resolution.SkillRollInput{Skill: in.Skill, Imposed: imposed, Roller: c.dice}
+	roll := &resolution.SkillRollInput{Skill: in.Skill, Imposed: imposed, Roller: c.dice, Live: liveWorld(c.scope.enc)}
 	// The run's other sheets ride beside the roller, as a save's do: a roller
 	// whose status or spell is kept up by another member is refused without that
 	// member in the cast (rpg-toolkit#2897).
@@ -121,7 +121,7 @@ func (c *tableChecker) RollSave(ctx context.Context, in *saveAsk) (*tableplay.Sc
 	if !ok {
 		return nil, translateCheck(in.Member, fmt.Errorf("%q is not a rulebook ability", in.Ability))
 	}
-	roll := &resolution.SaveRollInput{Ability: ability, Roller: c.dice}
+	roll := &resolution.SaveRollInput{Ability: ability, Roller: c.dice, Live: liveWorld(c.scope.enc)}
 	if c.others != nil {
 		others, err := c.others(ctx, in.Member)
 		if err != nil {

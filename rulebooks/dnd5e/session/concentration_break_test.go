@@ -7,7 +7,10 @@ import (
 	"context"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
+
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -199,9 +202,10 @@ func (s *ConcentrationBreakSuite) TestTheBreakBeatSaysWhoWhatAndWhy() {
 	s.Require().NoError(err)
 
 	type breakBeat struct {
-		Caster string           `json:"caster"`
-		Spell  session.SpellRef `json:"spell"`
-		Reason string           `json:"reason"`
+		Caster      string           `json:"caster"`
+		Spell       session.SpellRef `json:"spell"`
+		Reason      string           `json:"reason"`
+		Description string           `json:"description"`
 	}
 	beats := beatsNamed(s.told(), encounter.BeatConcentrationEnded)
 	s.Require().Len(beats, 1)
@@ -212,7 +216,11 @@ func (s *ConcentrationBreakSuite) TestTheBreakBeatSaysWhoWhatAndWhy() {
 		Spell:  session.SpellRef{Ref: heldSpellRef.String(), Name: heldSpellName},
 		// The rulebook's own word for a failed check after damage, crossing
 		// unchanged.
-		Reason: "damage",
+		Reason: "damaged",
+		// And its words, as resolution wrote them on the break
+		// (rpg-project#2071): the concentrating status's own line for its
+		// reason, carried by session onto the beat untouched.
+		Description: concentrationEndedWords(s.T(), "damaged"),
 	}, body)
 }
 
@@ -356,4 +364,14 @@ func (s *ConcentrationBreakSuite) TestAMissBreaksNothing() {
 	s.Require().False(out.Hit)
 
 	s.Equal([]string{string(encounter.OutcomeMissed)}, s.kinds(), "the miss, and nothing followed")
+}
+
+// concentrationEndedWords is why the rulebook says a concentration ended for
+// why ([status.Game.EndedWords] of the concentrating status).
+func concentrationEndedWords(t testing.TB, why string) string {
+	t.Helper()
+	out, err := status.RulebookGame().EndedWords(&status.EndedWordsInput{Status: status.ConcentratingID, Why: generic.Value(why)})
+	require.NoError(t, err)
+	require.NotEmpty(t, out.Words)
+	return out.Words
 }

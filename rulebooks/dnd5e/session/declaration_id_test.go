@@ -113,13 +113,15 @@ func goldenCastDefinition(t *testing.T) *combatActions.Definition {
 // condition, and those fields are mechanical. It moved again at root
 // 52c2ea70, the statuses flip: Command's effect carries no condition (its
 // ref, parameters, counterpart and option keys are gone), only the status.
+// It moved again at rulebook v0.349.5 (rpg-toolkit#3318): each option now
+// writes its compulsion's direction, pace and cornered beside its word.
 func TestCastDeclarationIDGolden(t *testing.T) {
 	got, err := declarationID(declarationIDInput{
 		Session: "session-1", Member: "bard-1",
 		Verb: VerbCast, Slot: SlotAction, Cast: goldenCastDefinition(t),
 	})
 	require.NoError(t, err)
-	require.Equal(t, "v2.XfUNGglOzdTYOxEGQky-AnCkkD3lXykIuig_Kdyi6Gg", got)
+	require.Equal(t, "v2.2HNbkjfNQT2e4CL_D8J0jtgt9kYyUtj4JQ9Gz9Yi7Zg", got)
 }
 
 func TestDeclarationIDMapInsertionOrderIsCanonical(t *testing.T) {

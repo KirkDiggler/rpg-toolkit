@@ -230,7 +230,8 @@ var relocationCause = core.Ref{Module: "dnd5e", Type: "consequences", ID: "reloc
 // table, a thing's user), so two givers' givings are two holdings and the
 // status's own again decides what the second does (stacks, one applies,
 // starts over, refused); the same giver giving again gives under the same
-// link, as before.
+// link, as before. A deepening status is the one exception: each giving of
+// it is its own occurrence ([writeScope.givingApplicationID]).
 func statusApplicationID(session, statusID string, member encounter.MemberID, giver string) string {
 	return fmt.Sprintf("status:%s:%s:%s:%s", session, statusID, member, giver)
 }
@@ -255,6 +256,10 @@ type statusLanding struct {
 	application  string
 	keeper       encounter.MemberID
 	holdsNothing bool
+	// deepened says the keeper's answer deepened a copy it already held
+	// ([resolution.GiveStatusReceiverOutcome.Deepened]): this giving holds
+	// nothing under its own application, so it arms no rounds of its own.
+	deepened bool
 	// carried is the giving whose when-given acts this verb carries out
 	// ([landing.Carried]).
 	carried whenGivenCarried
@@ -681,7 +686,10 @@ func (m *Manager) landStatus(ctx context.Context, scope *writeScope, grant encou
 	if len(status.told) != 0 {
 		l.Record = tellGivenRecord(status.told)
 	}
-	if !status.holdsNothing {
+	// A deepened giving filled the copy the first giving holds, and holds
+	// nothing under its own application: there is no count of its own to
+	// clear or arm (rpg-project#2000).
+	if !status.holdsNothing && !status.deepened {
 		// TWO OWNERS, TWO KINDS OF COUNT. What an earlier giving under the
 		// same application left running is cleared first (an application id
 		// can be reused), so a stale count cannot end the new holding. A
@@ -890,13 +898,21 @@ func readStatusAnswersOnStatuses(
 			return nil, fmt.Errorf("status %q: rules answered for %q rather than %q", g.Grant.ID, answer.Member, g.Member)
 		}
 		asked[i] = askedStatus{grant: g, answer: answer}
+		if answer.Deepened != nil && g.Member == keeper {
+			landing.deepened = true
+		}
 		if !asked[i].given() {
 			continue
 		}
 		if first == -1 {
 			first = i
 		}
-		if !shape.HoldsNothing {
+		// A giving at the top of a deepening status changed nothing (the
+		// rules' report, [generic.Deepened.Unchanged]). With no level on
+		// the beat (G5), telling it would read as a real dose, so it is
+		// landed (nothing changes) and not told.
+		unchanged := answer.Deepened != nil && answer.Deepened.Unchanged()
+		if !shape.HoldsNothing && !unchanged {
 			told, err := addressedGivingToTell(shape.Name, g, answer)
 			if err != nil {
 				return nil, err
@@ -946,7 +962,10 @@ func (m *Manager) askGiving(
 	if err != nil {
 		return nil, nil, err
 	}
-	application := statusApplicationID(scope.session, g.Grant.ID, g.Member, source)
+	application, err := scope.givingApplicationID(game, g.Grant.ID, g.Member, source)
+	if err != nil {
+		return nil, nil, err
+	}
 	if compiled.KeptByGiver && road != statusFromThing {
 		keeper = encounter.MemberID(source)
 		application = keptStatusApplicationID(scope.session, g.Grant.ID, source)

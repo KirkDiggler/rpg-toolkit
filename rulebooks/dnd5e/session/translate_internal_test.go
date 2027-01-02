@@ -199,6 +199,7 @@ func TestTranslateResolutionLetsNoResolutionSentinelThrough(t *testing.T) {
 		// an empty economy.
 		// A held status's when, an ending's as an effect's, reads a fact the
 		// moment left out: the rules refuse and nothing changes.
+		{"a giving the rules refuse", fmt.Errorf("%w: alice cannot hold it: %w", resolution.ErrGivingRefused, errors.New("no number called \"monk_level\"")), ErrGivingRefused},
 		{"a held status that cannot answer", fmt.Errorf("%w: hero's wary cannot answer \"attacked\": seen is missing", resolution.ErrStatusCannotAnswer), ErrStatusCannotAnswer},
 		{"a payer a held status keeps from acting", fmt.Errorf("%w: %w", resolution.ErrCannotPay, resolution.ErrCannotAct), ErrCannotAct},
 		// A class-scaled rule handed a frame it cannot answer from — the

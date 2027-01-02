@@ -27,6 +27,11 @@ func (s *CastSuite) finalizedSpareTheDyingCleric() *character.Data {
 	s.Require().NoError(json.Unmarshal(encoded, &sheet))
 	s.Contains(sheet.KnownCantrips, refs.Spells.SpareTheDying().String())
 	s.Equal(2, sheet.Resources[resources.SpellSlotLevel1].Current)
+	var bare character.Data
+	s.Require().NoError(json.Unmarshal(encoded, &bare))
+	bare.Statuses = nil
+	s.Equal(lifeCleric(s.T(), &bare).Statuses, sheet.Statuses,
+		"the finalized Life cleric holds what creation gives her (Disciple of Life)")
 	return &sheet
 }
 

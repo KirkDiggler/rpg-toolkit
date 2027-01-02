@@ -30,13 +30,17 @@ func TestAnOptionCannotReadAsAGiver(t *testing.T) {
 }
 
 // TestAnItemsRowSortsAfterTheMembersOwnOptionRows: the member's own rows of a
-// ref, options included, come before an item's row of the same ref, and a
-// row is not less than itself.
+// ref, options included, come before an item's row of the same ref; two
+// of the member's own option rows sort by option, whatever order the
+// rulebook lists them in; and a row is not less than itself.
 func TestAnItemsRowSortsAfterTheMembersOwnOptionRows(t *testing.T) {
 	own := &AbilityRef{Ref: twoOptionRef, Option: "disengage"}
 	item := &AbilityRef{Ref: twoOptionRef, Giver: &AbilityGiver{ItemID: "cloak", Grant: "step"}}
 
 	require.True(t, abilityRowLess(own, item))
 	require.False(t, abilityRowLess(item, own))
+	dash := &AbilityRef{Ref: twoOptionRef, Option: "dash"}
+	require.True(t, abilityRowLess(dash, own))
+	require.False(t, abilityRowLess(own, dash))
 	require.False(t, abilityRowLess(own, own), "a row is not less than itself")
 }

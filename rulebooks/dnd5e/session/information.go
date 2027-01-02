@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"strings"
 
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -88,7 +90,16 @@ func attachInformation(in *attachInformationInput) error {
 		offer := &in.Offers[i]
 		switch offer.declaration.Verb {
 		case VerbAttack, VerbCast:
+			if offer.wieldRefused != nil {
+				// A REFUSED SWING SAYS WHY, in the refusal's own words, and is
+				// never described as the attack its statuses will not let it be.
+				offer.declaration.Information = &ActionInformation{Description: offer.wieldRefused.Error()}
+				continue
+			}
 			definition := offer.attack
+			if offer.wielded != nil {
+				definition = offer.wielded
+			}
 			if offer.declaration.Verb == VerbCast {
 				definition = offer.spell
 			}
@@ -98,6 +109,9 @@ func attachInformation(in *attachInformationInput) error {
 			described, err := describedInformation(definition)
 			if err != nil {
 				return fmt.Errorf("information for %s: %w", offer.declaration.Verb, err)
+			}
+			if offer.wieldedAs != nil {
+				described.Details = append(described.Details, wieldedBonusRows(offer.wieldedAs)...)
 			}
 			if described.Description != "" || len(described.Details) > 0 {
 				offer.declaration.Information = &described
@@ -425,4 +439,41 @@ func renderArea(area *combatActions.CastArea) (string, error) {
 		return "", fmt.Errorf("%w: unrenderable area catch %q", ErrBadInformation, area.Catches)
 	}
 	return fmt.Sprintf("%d ft %s %s · %s", area.Footprint.SizeFeet, shape, origin, catches), nil
+}
+
+// wieldedBonusRows states a wielded Attack's bonus as the strike adds it
+// (rpg-project#2061 item 1): "Attack bonus", the attack roll's whole flat
+// bonus ([resolution.WieldedAttack.AttackBonus]), and "Damage bonus", the
+// flat amounts its statuses add to the blow
+// ([resolution.WieldedAttack.DamageBonus]), shown only when something adds
+// to the blow. Both totals are resolution's; a status's dice (Bless's 1d4)
+// are LISTED beside the total by the status's title, never counted into it,
+// and a die a status takes away is listed as minus.
+func wieldedBonusRows(wielded *resolution.WieldedAttack) []ActionInformationDetail {
+	dice := func(roll generic.Subject) string {
+		var listed string
+		for _, b := range wielded.Bonuses {
+			if b.Roll != roll || b.Bonus.Dice == "" {
+				continue
+			}
+			sign := "plus"
+			if b.Bonus.Subtract {
+				sign = "minus"
+			}
+			kind := ""
+			if b.Bonus.Type != "" {
+				kind = " " + string(b.Bonus.Type)
+			}
+			listed += fmt.Sprintf(" %s %s%s (%s)", sign, b.Bonus.Dice, kind, b.Title)
+		}
+		return listed
+	}
+	rows := []ActionInformationDetail{{
+		Label: "Attack bonus", Value: fmt.Sprintf("%+d", wielded.AttackBonus()) + dice(status.Attack),
+	}}
+	damageDice := dice(status.Damage)
+	if flat := wielded.DamageBonus(); flat != 0 || damageDice != "" {
+		rows = append(rows, ActionInformationDetail{Label: "Damage bonus", Value: fmt.Sprintf("%+d", flat) + damageDice})
+	}
+	return rows
 }

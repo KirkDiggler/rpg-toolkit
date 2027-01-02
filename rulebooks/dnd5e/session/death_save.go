@@ -177,6 +177,7 @@ func (m *Manager) DeathSave(ctx context.Context, in *DeathSaveInput) (*DeathSave
 		Others:    others,
 		Character: record,
 		Roller:    &diceSeam{roller: m.dice},
+		Live:      liveWorld(scope.enc),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("death save: %w", translateResolution(err))
@@ -188,8 +189,12 @@ func (m *Manager) DeathSave(ctx context.Context, in *DeathSaveInput) (*DeathSave
 
 	// The one landing saves the actor and every dirty peer before the record
 	// re-assesses participation. No second sheet-save or commit pipeline lives here.
+	// A bystander's step the save could not hear (a status reading how far off
+	// the roller is, cast beside it with no world to say) is told to its
+	// holder by the landing, as any call's refusal is (rpg-toolkit#3316).
 	landed, err := m.land(ctx, scope, &resolution.Output{
 		DirtyCharacters: append([]*character.Data{resolved.Character}, resolved.DirtyCharacters...), DirtyMonsters: resolved.DirtyMonsters,
+		Refused: resolved.Refused,
 	}, &landing{Record: func(enc *encounter.Encounter, told concentration) error {
 		if !told.empty() {
 			return fmt.Errorf("%w: unexpected death-save concentration report", ErrInvalidWorld)

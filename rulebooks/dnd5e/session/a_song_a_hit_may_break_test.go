@@ -103,7 +103,7 @@ const (
 // Case 1, a failing die. The hit asks alice for the constitution check; a 1
 // fails it and Song is gone. Every member, carol behind the wall too, is handed
 // the check (named for the status), a concentration-ended beat naming Song
-// where a spell's name would be (reason damage), and a removal of Song, which
+// where a spell's name would be (reason damaged), and a removal of Song, which
 // ended under that break (reason concentration_broken): the same ending as
 // two beats, the FINDING this pins.
 func TestASongIsBrokenByAHitAndAFailedCheckAndEveryMemberIsToldTheEndingAsTwoBeats(t *testing.T) {
@@ -118,7 +118,7 @@ func TestASongIsBrokenByAHitAndAFailedCheckAndEveryMemberIsToldTheEndingAsTwoBea
 	told := []string{
 		struckLine,
 		"saved alice con roll=1 total=3 dc=10 succeeded=false Song",
-		"concentration_ended alice Song damage",
+		"concentration_ended alice Song damaged",
 		"removed alice Song concentration_broken",
 	}
 	require.Equal(t, map[string][]string{"alice": told, "bob": told, "carol": told}, s.toldAll(marks),
@@ -158,10 +158,10 @@ func TestAMissAsksNoCheckOfASongAndTellsNothingEnded(t *testing.T) {
 		"each member is handed the miss and no check and no ending")
 }
 
-// Case 2. A hit that drops alice to zero ends Song with reason caster_down. The
+// Case 2. A hit that drops alice to zero ends Song with reason dropped_to_zero. The
 // FINDING this pins: the ending reaches every member twice, once as a
 // concentration-ended beat naming Song (where a spell's name would be) and once
-// as a removal of the status: the break with the reason caster_down, the
+// as a removal of the status: the break with the reason dropped_to_zero, the
 // removal with concentration_broken, as Song ended under the break. No check
 // is asked.
 func TestASongIsEndedWhenAHitDropsAliceToZeroAndTheEndingReachesEveryMemberAsTwoBeats(t *testing.T) {
@@ -175,7 +175,7 @@ func TestASongIsEndedWhenAHitDropsAliceToZeroAndTheEndingReachesEveryMemberAsTwo
 	require.Zero(t, s.holds("alice", songName), "Song is gone")
 	told := []string{
 		struckLine,
-		"concentration_ended alice Song caster_down",
+		"concentration_ended alice Song dropped_to_zero",
 		"removed alice Song concentration_broken",
 	}
 	require.Equal(t, map[string][]string{"alice": told, "bob": told, "carol": told}, s.toldAll(marks))

@@ -498,6 +498,7 @@ func (m *Manager) landCheck(
 			Chooser:     m.statusChooser(scope),
 			Places:      placesOf(scope.data),
 			NotHandedIn: notHandedIn(data, others, placesOf(scope.data), passed),
+			Live:        liveWorld(scope.enc),
 		})
 		if err != nil {
 			return translateResolution(err)

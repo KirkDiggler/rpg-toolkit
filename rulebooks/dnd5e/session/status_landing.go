@@ -55,14 +55,20 @@ type heldCopy struct {
 // status word reads them) keyed by its id, its link and what it was given
 // with ([status.GivenKey]), the same three that tell two copies apart in
 // [conditionFingerprint], with who gave it, its [status.GiverHole]. Two
-// copies of one status are two holdings. A bookkeeping record
-// ([status.IsBookkeeping]: a keeper's record of a status kept for its giver,
-// or a group's record) is no holding. ok is false when what a status was
-// given with cannot be written: the sheet is then not compared.
-func statusCopies(saved []status.Data) (map[string]heldCopy, bool) {
+// copies of one status are two holdings. A copy no player is told of
+// ([status.Game.QuietHeld] asked of game: a keeper's record of a status kept
+// for its giver, a group's record, yet_to_act, a world status told never) is
+// no holding. ok is false when the sheet does not load in game, or what a
+// status was given with cannot be written: the sheet is then not compared.
+func statusCopies(game *status.Game, saved []status.Data) (map[string]heldCopy, bool) {
+	game = quietBy(game).game
+	loaded, err := game.LoadHeld(saved)
+	if err != nil {
+		return nil, false
+	}
 	held := map[string]heldCopy{}
-	for _, d := range saved {
-		if status.IsBookkeeping(d.ID) {
+	for i, d := range saved {
+		if game.QuietHeld(loaded[i]) {
 			continue
 		}
 		given, err := status.GivenKey(d.With)
@@ -77,9 +83,13 @@ func statusCopies(saved []status.Data) (map[string]heldCopy, bool) {
 
 // heldNow is what a monster sheet holds now as the status word reads it:
 // its statuses copy by copy ([statusCopies]). ok is false when the sheet
-// cannot be read so.
-func heldNow(sheet *monster.Data) (map[string]heldCopy, bool) {
-	return statusCopies(sheet.Statuses)
+// cannot be read so, in the verb's game.
+func heldNow(scope *writeScope, sheet *monster.Data) (map[string]heldCopy, bool) {
+	game, err := scope.game()
+	if err != nil {
+		return nil, false
+	}
+	return statusCopies(game, sheet.Statuses)
 }
 
 // seeStatusesBefore takes in, the first time a verb replaces a monster
@@ -87,7 +97,7 @@ func heldNow(sheet *monster.Data) (map[string]heldCopy, bool) {
 // [Manager.landStatusChanges] compares with.
 func (s *writeScope) seeStatusesBefore(id encounter.MemberID, before *monster.Data) {
 	if _, known := s.statusSeen[id]; !known {
-		if held, ok := statusCopies(before.Statuses); ok {
+		if held, ok := heldNow(s, before); ok {
 			s.noteStatusSeen(id, held)
 		}
 	}
@@ -104,7 +114,7 @@ func (m *Manager) landStatusChanges(ctx context.Context, scope *writeScope) {
 		if !found {
 			continue
 		}
-		now, ok := heldNow(sheet)
+		now, ok := heldNow(scope, sheet)
 		if !ok {
 			continue
 		}
@@ -143,7 +153,7 @@ func (m *Manager) absorbStatusChanges(scope *writeScope) {
 		if !found {
 			continue
 		}
-		if now, ok := heldNow(sheet); ok {
+		if now, ok := heldNow(scope, sheet); ok {
 			scope.noteStatusSeen(id, now)
 		}
 	}

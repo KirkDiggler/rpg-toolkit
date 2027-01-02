@@ -85,7 +85,13 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 	// this member would be, and given where the output lands.
 	var statusApplication string
 	if giving := statusGivingOf(definition); giving != nil {
-		statusApplication = statusApplicationID(s.scope.session, giving.ID, member, string(member))
+		game, err := s.scope.game()
+		if err != nil {
+			return fmt.Errorf("activate npc: %w", err)
+		}
+		if statusApplication, err = s.scope.givingApplicationID(game, giving.ID, member, string(member)); err != nil {
+			return fmt.Errorf("activate npc: %w", err)
+		}
 	}
 	machine, err := s.m.newAction(s.scope, &resolution.ActionInput{
 		AttackerID:          string(member),
@@ -121,7 +127,7 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 		Record: func(enc *encounter.Encounter, told concentration) error {
 			return recordActivation(enc,
 				member, "", encounter.ActivationIdentity{Ref: definition.Ref.String(), Name: definition.Name},
-				activated.Effects, out.Ended, told, "", false)
+				activated.Effects, out.Ended, told, "", false, activationCheckRecord(activated.Check))
 		},
 		RecordTellsEnded: true,
 	}); err != nil {

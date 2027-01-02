@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"go/ast"
 	"go/parser"
@@ -374,5 +375,23 @@ func TestAffordFailsClosedOnInformation(t *testing.T) {
 			require.ErrorIs(t, err, tc.want)
 			require.Nil(t, out, "a refused Afford hands back no panel")
 		})
+	}
+}
+
+// TestNoProseIsNoInformation: a row whose ability authors no prose carries
+// no information at all, never one synthesised from its name, and is absent
+// on the wire rather than an empty object. Moved inside when Deflect
+// Missiles, the last feature with no prose, gained its own
+// (rulebooks/dnd5e v0.339.2).
+func TestNoProseIsNoInformation(t *testing.T) {
+	if got := proseInformation(""); got != nil {
+		t.Fatalf("no prose is no information, got %+v", got)
+	}
+	encoded, err := json.Marshal(Declaration{Information: proseInformation("")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), `"information"`) {
+		t.Fatalf("absent on the wire, not an empty object: %s", encoded)
 	}
 }

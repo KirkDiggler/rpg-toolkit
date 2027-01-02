@@ -117,6 +117,13 @@ func (m *Manager) buildActivationOffers(
 				if refusal := heldStatusRefusal(sheet, ability, game); refusal != nil {
 					unreadable = refusal
 				}
+				// A FEATURE NOT IN PLAY REFUSES, IT IS NEVER STALE either
+				// ([features.NotInPlay]): its press is refused in the
+				// rulebook's words, which Activate answers with, nothing
+				// spent.
+				if refusal := notInPlayRefusal(ability); refusal != nil {
+					unreadable = refusal
+				}
 			}
 			if slot != SlotNone {
 				if refusal := wordActShortfall(sheet, game); refusal != nil {
@@ -560,6 +567,19 @@ func heldStatusRefusal(sheet *character.Character, ability character.AvailableAb
 	return &CannotActivateError{
 		Reason: refusal.Error(),
 		cause:  fmt.Errorf("%w: %w", resolution.ErrActivationRefused, refusal),
+	}
+}
+
+// notInPlayRefusal is the refusal of a feature the rulebook holds but has
+// not put in play ([features.NotInPlay]), in the rulebook's own words (the
+// ability's reason, its press's refusal); nil for any other ability.
+func notInPlayRefusal(ability character.AvailableAbility) error {
+	if _, listed := features.NotInPlay(ability.Ref); !listed || ability.Reason == "" {
+		return nil
+	}
+	return &CannotActivateError{
+		Reason: ability.Reason,
+		cause:  fmt.Errorf("%w: %s", resolution.ErrActivationRefused, ability.Reason),
 	}
 }
 

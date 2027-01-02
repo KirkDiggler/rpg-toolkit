@@ -37,6 +37,13 @@ func isRulebookStatus(id string) bool {
 	return status.RulebookGame().Has(id)
 }
 
+// rulebookGame is the rulebook's half of every verb's game
+// ([status.RulebookGame]). A variable only so a black-box test can join
+// statuses in the rules' own shape to it ([status.Game.WithShapes]) and
+// drive a door through a step no rulebook status has yet; nothing else
+// sets it.
+var rulebookGame = status.RulebookGame
+
 // statusGameOf builds the game of a session: the rulebook's statuses as they
 // are now and the world's list as the host handed it for this verb
 // ([WorldStatusRepository]); a nil world has none of the world's.
@@ -51,7 +58,7 @@ func isRulebookStatus(id string) bool {
 //
 // Errors: the join refuses ([status.Game.WithWorld]), as [ErrInvalidWorld].
 func statusGameOf(world map[string]json.RawMessage) (*status.Game, error) {
-	game, err := status.RulebookGame().WithWorld(world)
+	game, err := rulebookGame().WithWorld(world)
 	if err != nil {
 		return nil, fmt.Errorf("the game's statuses: %w: %v", ErrInvalidWorld, err)
 	}

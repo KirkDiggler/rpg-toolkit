@@ -50,6 +50,11 @@ var recordOnly = map[string]bool{
 	// A status given while a landing's answer was carried out and so not landed
 	// in its verb (rpg-project#1656): a trace for the author, told to nobody.
 	encounter.BeatStatusLandingCut: true,
+	// The host's half of a stand (Kirk's ruling 26a, rpg-toolkit#3331): what
+	// went wrong with a creature's turn in the engine's own words, told to
+	// nobody. The host reads it in its log ([Manager.logStands]); no act, no
+	// panel, no player's story.
+	encounter.BeatStandDiagnostic: true,
 	// A holder coming to hold a topic about people (rpg-project#928, #932):
 	// the guard recognising whom he admitted, or whom he turned away — the
 	// beat names its topic. The panel reads what it changes off the offer (a
@@ -87,7 +92,7 @@ var recordOnly = map[string]bool{
 func familyOf(beat string) (Family, bool) {
 	switch beat {
 	case encounter.BeatMoved, encounter.BeatCast, encounter.BeatCastMissed, encounter.BeatCastWarded,
-		encounter.BeatSaved, encounter.BeatActivated, encounter.BeatActivationResult,
+		encounter.BeatSaved, encounter.BeatActivated, encounter.BeatChecked, encounter.BeatActivationResult,
 		string(encounter.OutcomeDeathSave), encounter.BeatLooted,
 		encounter.BeatHeld, encounter.BeatDropped, encounter.BeatDoor, encounter.BeatEquipmentChanged,
 		encounter.BeatStayed, encounter.BeatSnuck, encounter.BeatRested, encounter.BeatBarred,
@@ -162,6 +167,8 @@ func decodePieces(recipient, tag, beat string, payload []byte) ([]piece, error) 
 		return savedPiece(payload)
 	case encounter.BeatActivated:
 		return activatedPiece(payload)
+	case encounter.BeatChecked:
+		return checkedPiece(payload)
 	case encounter.BeatActivationResult:
 		return activationResultPiece(payload)
 	case encounter.BeatSpeech:
@@ -252,11 +259,12 @@ func decodePieces(recipient, tag, beat string, payload []byte) ([]piece, error) 
 			Member string `json:"member"`
 			Cause  string `json:"cause"`
 			Why    string `json:"why"`
+			Dodged bool   `json:"dodged"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, err
 		}
-		return one(actPiece(StayAct{Member: member(p.Member), Cause: p.Cause, Why: p.Why}))
+		return one(actPiece(StayAct{Member: member(p.Member), Cause: p.Cause, Why: p.Why, Dodged: p.Dodged}))
 	case encounter.BeatSnuck:
 		return snuckPiece(payload)
 	case encounter.BeatRested:
@@ -349,7 +357,17 @@ func machinePiece(payload []byte) ([]piece, error) {
 }
 
 // walkPiece is one step. It extends an open walk only when mover, cause and
-// kind match; a new segment starts where the last one left the mover.
+// kind match and the step is one cell from where the walk last stood; a new
+// segment starts where the last one left the mover, again only when the
+// step is one cell from there.
+//
+// A STEP A WITNESS MISSED BREAKS THE WALK. A step is told only to those whose
+// sight reaches it where it lands (rpg-toolkit#3267), so a recipient can see
+// a walk, lose it and see it again. Joined across the gap, the path would
+// draw a straight line through cells the mover was never seen to cross; so
+// a step that is not a neighbour of the last cell starts its own piece,
+// from itself. Cells are the encounter's axial hex cells, so one cell apart
+// is a cube distance of 1 ([oneStepApart]), whichever way the hexes point.
 //
 // A beat from before the kind (rpg-project#825) derives it from `forced`
 // alone: true is displaced, anything else own. A cause never derives a kind:
@@ -376,7 +394,8 @@ func walkPiece(payload []byte) ([]piece, error) {
 		family: FamilyAct, body: walk,
 		absorb: func(open ActBody) (ActBody, bool) {
 			w, ok := open.(WalkAct)
-			if !ok || w.Mover != walk.Mover || w.Cause != walk.Cause || w.Kind != walk.Kind {
+			if !ok || w.Mover != walk.Mover || w.Cause != walk.Cause || w.Kind != walk.Kind ||
+				len(w.Path) == 0 || !oneStepApart(w.Path[len(w.Path)-1].Cell, step.Cell) {
 				return nil, false
 			}
 			w.Path = append(append([]WalkStep(nil), w.Path...), step)
@@ -384,7 +403,7 @@ func walkPiece(payload []byte) ([]piece, error) {
 		},
 		continues: func(prior ActBody) ActBody {
 			w, ok := prior.(WalkAct)
-			if !ok || w.Mover != walk.Mover || len(w.Path) == 0 {
+			if !ok || w.Mover != walk.Mover || len(w.Path) == 0 || !oneStepApart(w.Path[len(w.Path)-1].Cell, step.Cell) {
 				return walk
 			}
 			from := WalkStep{Cell: w.Path[len(w.Path)-1].Cell}
@@ -394,6 +413,12 @@ func walkPiece(payload []byte) ([]piece, error) {
 			}
 		},
 	})
+}
+
+// oneStepApart is whether two of the encounter's axial hex cells are
+// neighbours ([encounter.HexCellAt] hands out axial cells).
+func oneStepApart(from, to spatial.Position) bool {
+	return spatial.AxialToCube(from).Distance(spatial.AxialToCube(to)) == 1
 }
 
 // beatMoveKind reads a moved beat's kind: the stored word when there is one,
@@ -723,6 +748,56 @@ func activatedPiece(payload []byte) ([]piece, error) {
 	}})
 }
 
+// checkedPiece is a check an activation made (rpg-project#2028), folded into
+// the checker's open activation, or the checker's activation of its own when
+// none is open. It is told exactly as the encounter told it: the audience the
+// beat stated (the checker alone, or the table) decided who holds this entry,
+// and the verdicts are the ones the checker was allowed to read. Nothing here
+// derives an audience, a verdict or a pass.
+func checkedPiece(payload []byte) ([]piece, error) {
+	var p struct {
+		Checker     string          `json:"checker"`
+		Skill       string          `json:"skill"`
+		Roll        int             `json:"roll"`
+		Total       int             `json:"total"`
+		Calculation json.RawMessage `json:"calculation"`
+		DC          int             `json:"dc"`
+		Verdicts    []struct {
+			Watcher string `json:"watcher"`
+			DC      int    `json:"dc"`
+			Beaten  bool   `json:"beaten"`
+		} `json:"verdicts"`
+		Passed bool `json:"passed"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, err
+	}
+	var against *int
+	if p.DC != 0 {
+		against = intp(p.DC)
+	}
+	roll, err := rollOf(p.Calculation, facesOf(p.Roll), p.Total, against, boolp(p.Passed))
+	if err != nil {
+		return nil, err
+	}
+	check := &ActivationCheck{By: member(p.Checker), Skill: p.Skill, Roll: roll, Passed: p.Passed}
+	for _, v := range p.Verdicts {
+		check.Verdicts = append(check.Verdicts, CheckVerdict{Watcher: member(v.Watcher), DC: v.DC, Beaten: v.Beaten})
+	}
+	alone := ActivateAct{By: check.By, Check: check}
+	return one(piece{
+		family: FamilyAct, body: alone, opens: true,
+		absorb: func(open ActBody) (ActBody, bool) {
+			a, ok := open.(ActivateAct)
+			if !ok || a.By != check.By {
+				return nil, false
+			}
+			a.Check = check
+			return a, true
+		},
+	})
+}
+
 // restartSameActivation carries the previous activation's header into a
 // later activated beat of the same act only when that beat restates the
 // same activation (the same actor and ability). A different activation
@@ -750,23 +825,33 @@ func restartActivation(prior ActBody) ActBody {
 // resultFields are an activation result's keys (activation-result `result`,
 // and the removals a rest, a departure or an ending carries).
 type resultFields struct {
-	Kind          string          `json:"kind"`
-	Target        string          `json:"target"`
-	Ref           string          `json:"ref"`
-	Name          string          `json:"name"`
-	Link          string          `json:"link"`
-	Giver         string          `json:"giver"`
-	Amount        int             `json:"amount"`
-	Requested     int             `json:"requested"`
-	Before        json.RawMessage `json:"before"`
-	After         json.RawMessage `json:"after"`
-	Calculation   json.RawMessage `json:"calculation"`
-	DamageType    string          `json:"damage_type"`
-	Detail        string          `json:"detail"`
-	Description   string          `json:"description"`
-	Reason        string          `json:"reason"`
-	Moved         int             `json:"moved"`
-	StoppedBy     string          `json:"stopped_by"`
+	Kind        string          `json:"kind"`
+	Target      string          `json:"target"`
+	Ref         string          `json:"ref"`
+	Name        string          `json:"name"`
+	Link        string          `json:"link"`
+	Giver       string          `json:"giver"`
+	Amount      int             `json:"amount"`
+	Requested   int             `json:"requested"`
+	Before      json.RawMessage `json:"before"`
+	After       json.RawMessage `json:"after"`
+	Calculation json.RawMessage `json:"calculation"`
+	DamageType  string          `json:"damage_type"`
+	Detail      string          `json:"detail"`
+	Description string          `json:"description"`
+	Reason      string          `json:"reason"`
+	Moved       int             `json:"moved"`
+	StoppedBy   string          `json:"stopped_by"`
+	Origin      *struct {
+		Kind string `json:"kind"`
+		ID   string `json:"id"`
+		Link string `json:"link"`
+	} `json:"origin"`
+	Deepened *struct {
+		Resource string `json:"resource"`
+		Before   int    `json:"before"`
+		After    int    `json:"after"`
+	} `json:"deepened"`
 	Stabilization *struct {
 		Before            string `json:"before"`
 		After             string `json:"after"`
@@ -784,7 +869,7 @@ type resultFields struct {
 func (r resultFields) removal() StateChange {
 	return StateChange{
 		Party: member(r.Target), Change: StateStatusEnded,
-		Status: &StatusEnded{Ref: r.Ref, Name: r.Name, Giver: r.Giver, Link: r.Link, Reason: r.Reason},
+		Status: &StatusEnded{Ref: r.Ref, Name: r.Name, Giver: r.Giver, Link: r.Link, Reason: r.Reason, Description: r.Description},
 	}
 }
 
@@ -817,6 +902,12 @@ func activationResultPiece(payload []byte) ([]piece, error) {
 			return nil, err
 		}
 		result.Roll = roll
+	}
+	if o := r.Origin; o != nil {
+		result.Origin = &ResultOrigin{Kind: o.Kind, ID: o.ID, Link: o.Link}
+	}
+	if d := r.Deepened; d != nil {
+		result.Deepened = &ResultDeepened{Resource: d.Resource, Before: d.Before, After: d.After}
 	}
 	if s := r.Stabilization; s != nil {
 		result.Stabilization = &Stabilization{
@@ -1198,16 +1289,17 @@ func restedPieces(payload []byte) ([]piece, error) {
 // of a rest's `concentration_ended`).
 func concentrationState(payload []byte) (StateChange, error) {
 	var p struct {
-		Caster string   `json:"caster"`
-		Spell  SpellRef `json:"spell"`
-		Reason string   `json:"reason"`
+		Caster      string   `json:"caster"`
+		Spell       SpellRef `json:"spell"`
+		Reason      string   `json:"reason"`
+		Description string   `json:"description"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return StateChange{}, err
 	}
 	return StateChange{
 		Party: member(p.Caster), Change: StateConcentrationEnded,
-		Concentration: &ConcentrationEnded{Spell: p.Spell, Reason: p.Reason},
+		Concentration: &ConcentrationEnded{Spell: p.Spell, Reason: p.Reason, Description: p.Description},
 	}, nil
 }
 

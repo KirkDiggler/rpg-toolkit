@@ -72,6 +72,35 @@ func (s *LevelUpSuite) TestABardTakesTheLevelAndTheSheetHoldsIt() {
 	s.Equal("Bard", out.Gained.ClassName)
 }
 
+// TestABardTakingLevelTwoIsAJackOfAllTrades traces Jack of All Trades
+// (rulebook v0.346.0, rpg-toolkit#3305: half the proficiency bonus on every
+// ability check made without proficiency, and on initiative) from the level
+// the session writes to the numbers the session reads of the stored sheet:
+// the passive Perception the encounter hears with, and the initiative
+// modifiers the roll takes. Belwyn (WIS 12, untrained in Perception,
+// proficiency 2) reads 11 at level 1 and 12 at level 2; her initiative gains
+// a +1 from the feature's status. Mutant (run by hand): the stored sheet's
+// jack_of_all_trades status dropped before the second read, which reads 11
+// and Dexterity alone.
+func (s *LevelUpSuite) TestABardTakingLevelTwoIsAJackOfAllTrades() {
+	ctx := context.Background()
+	mgr, characters := advancementManager(s.T(), testDice{}, advancingBard("belwyn"))
+	passive, initiative, err := session.CharacterReadsForTest(ctx, characters.byID["belwyn"])
+	s.Require().NoError(err)
+	s.Equal(11, passive, "level 1: 10 plus WIS 1, untrained")
+	s.Equal([]string{"Dexterity:2"}, initiative, "level 1: her Dexterity alone")
+
+	_, err = mgr.LevelUp(ctx, &session.LevelUpInput{
+		Character: "belwyn", HitPointMethod: session.HitPointsAverage, Choices: bardTakesHealingWord(),
+	})
+	s.Require().NoError(err)
+
+	passive, initiative, err = session.CharacterReadsForTest(ctx, characters.byID["belwyn"])
+	s.Require().NoError(err)
+	s.Equal(12, passive, "level 2: half her proficiency bonus on an untrained check")
+	s.Equal([]string{"Dexterity:2", "Jack of All Trades:1"}, initiative, "level 2: and half on initiative")
+}
+
 // TestTheLevelReportsWhichPoolsItMoved pins the account a host renders.
 //
 // Both rows below are TRANSITIONS from a nonzero maximum, which is what makes
@@ -300,7 +329,7 @@ func (s *LevelUpSuite) TestAnArchetypeThatIsNotOfferedIsRefused() {
 	})
 	s.Require().Error(err)
 	s.ErrorIs(err, session.ErrBadLevelRequest)
-	s.Contains(err.Error(), "Invalid subclass choice 'battle-master'",
+	s.Contains(err.Error(), "Battle Master is not available yet",
 		"the rulebook's own words: a seam-side copy of the offer would refuse in its own")
 	s.Nil(out)
 
@@ -401,7 +430,7 @@ func (s *LevelUpSuite) TestAFightingStyleThatIsNotOfferedIsRefused() {
 	})
 	s.Require().Error(err)
 	s.ErrorIs(err, session.ErrBadLevelRequest)
-	s.Contains(err.Error(), "Invalid fighting style choice 'archery'",
+	s.Contains(err.Error(), "Archery is not offered",
 		"the rulebook's own words: a seam-side copy of the offer would refuse in its own")
 	s.Nil(out)
 
@@ -455,23 +484,29 @@ func (s *LevelUpSuite) TestAFightingStyleSelectionOfTheWrongShapeIsRefusedBefore
 	}
 }
 
-// TestAWizardsSubclassIsRefusedOnTheWriteToo is the read's refusal, proved to
-// fire for a caller that never read.
-//
-// A host is not required to call NextLevel first, so a refusal that only lived
-// there would be advisory. This is the same projection refusing the same row
-// from the other side.
-func (s *LevelUpSuite) TestAWizardsSubclassIsRefusedOnTheWriteToo() {
+// TestAWizardTakesLevelTwoWithNoTraditionToChoose: no arcane tradition
+// plays yet, so the rulebook does not ask one (rulebooks/dnd5e v0.339.2):
+// the write takes wizard 2 on its spellbook answer alone, and the sheet holds
+// no subclass. A caller that never read NextLevel is asked nothing more.
+func (s *LevelUpSuite) TestAWizardTakesLevelTwoWithNoTraditionToChoose() {
 	mgr, characters := advancementManager(s.T(), testDice{}, advancingWizard("wren"))
+	next, err := mgr.NextLevel(context.Background(), &session.NextLevelInput{Character: "wren"})
+	s.Require().NoError(err)
+	s.Require().Len(next.Choices, 1, "the spellbook is the one question")
+	spells := next.Choices[0]
+	s.Require().Equal(session.LevelChoiceSpell, spells.Kind)
 
-	_, err := mgr.LevelUp(context.Background(), &session.LevelUpInput{
+	out, err := mgr.LevelUp(context.Background(), &session.LevelUpInput{
 		Character:      "wren",
 		HitPointMethod: session.HitPointsAverage,
+		Choices: []session.LevelChoiceSubmission{
+			{ChoiceID: spells.ID, Selections: spells.Options[:spells.Count]},
+		},
 	})
-	s.Require().Error(err)
-	s.ErrorIs(err, session.ErrLevelNotOffered)
-	s.Contains(err.Error(), "subclass")
-	s.Zero(characters.saves)
+	s.Require().NoError(err)
+	s.Equal(2, out.Gained.ClassLevel)
+	s.Equal(2, characters.byID["wren"].Level, "the level is taken")
+	s.Empty(characters.byID["wren"].SubclassID, "with no tradition")
 }
 
 // TestAnUnofferedHitPointMethodIsRefusedBeforeAnyRead is the "reject cheap"

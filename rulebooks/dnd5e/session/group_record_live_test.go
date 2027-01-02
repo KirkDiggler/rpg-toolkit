@@ -15,8 +15,8 @@ import (
 
 // group_record_live_test.go is a group's record, with statuses live: the
 // record a status kept one at a time in its group (Tune and Hymn, both of
-// the group music) leaves on its holder is bookkeeping
-// ([status.IsBookkeeping]). It is stored, but it is no status alice is
+// the group music) leaves on its holder is quiet
+// ([status.Game.Quiet]). It is stored, but it is no status alice is
 // under: no row lists it, and when Hymn replaces Tune its ending is told to
 // no one. Only Song's own ending is.
 

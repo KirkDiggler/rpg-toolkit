@@ -367,7 +367,9 @@ func (s *LandSuite) TestScaleInBatchCannotWriteBackAnEndedBenefit() {
 	holdings := func() map[string]string {
 		data, err := s.mgr.sheetsFor(s.scope).load(ctx, "receiver", receiver)
 		s.Require().NoError(err)
-		copies, ok := statusCopies(data.Statuses)
+		game, err := s.scope.game()
+		s.Require().NoError(err)
+		copies, ok := statusCopies(game, data.Statuses)
 		s.Require().True(ok)
 		got := map[string]string{}
 		for _, held := range copies {
@@ -691,4 +693,207 @@ func (s *LandSuite) TestTheAreasLandBeforeTheWindow() {
 	s.True(areasAtWindow["cloud"], "the areas landed before the window was posed")
 	s.False(areasAtWindow["fog"])
 	s.Zero(s.encounters.saves, "a failed landing commits nothing")
+}
+
+// shownTo is the words shown to who in the scope's encounter, in order.
+func (s *LandSuite) shownTo(who string) []string {
+	entries, err := s.scope.enc.Story(&encounter.StoryInput{Audience: encounter.MemberID(who)})
+	s.Require().NoError(err)
+	var words []string
+	for _, e := range entries {
+		var p struct{ Beat, Words string }
+		s.Require().NoError(json.Unmarshal(e.Payload, &p))
+		if p.Beat == encounter.BeatShown && p.Words != "" {
+			words = append(words, p.Words)
+		}
+	}
+	return words
+}
+
+// TestAStepASheetRefusedIsToldToItsHolder is rpg-toolkit#3205's session
+// half: a grant the fighter's sheet refused (no turn to bank into) is told
+// to the fighter alone, the held copy's name (never its id), the step and
+// the sheet's words; a
+// refusal held by a place (no member, no screen) is told to nobody and
+// fails nothing. Why is shown as given. Mutants: land never telling
+// Refused; the place's refusal failing the landing.
+func (s *LandSuite) TestAStepASheetRefusedIsToldToItsHolder() {
+	out := &resolution.Output{Refused: []resolution.RefusedStep{
+		{Holder: "fighter", Status: "frenzied", Name: "Frenzied", Link: "rage:1", Step: "grants one bonus melee attack", Why: "no turn to hold it"},
+		{Holder: "cellar", Status: "restful", Name: "Restful", Step: "grants one bonus melee attack", Why: "cellar has no sheet in this call"},
+	}}
+	_, err := s.mgr.land(context.Background(), s.scope, out, &landing{Live: s.scope.enc})
+	s.Require().NoError(err)
+	s.Equal([]string{"Frenzied grants one bonus melee attack: no turn to hold it"}, s.shownTo("fighter"))
+	s.Empty(s.shownTo("goblin"), "the holder alone is told")
+}
+
+// TestAStepOfAStatusNoPlayerIsToldOfIsToldNowhere: a refused step names its
+// status to its holder ([resolution.RefusedStep.Name]), and resolution hands
+// a quiet status's refused step back as any (rpg-toolkit#3294 quiets its
+// givings and endings, not its refusals). The landing asks the verb's game
+// ([status.Game.Quiet]) and tells neither the rulebook's quiet yet_to_act
+// nor a world status declared told never, while a told status's refusal
+// beside them is still told. Mutants: tellRefused not asking quietness; the
+// landing asking the rulebook's game alone (the world's told-never status
+// then told).
+func (s *LandSuite) TestAStepOfAStatusNoPlayerIsToldOfIsToldNowhere() {
+	ctx := context.Background()
+	watched := json.RawMessage(`{"name":"Watched","told":"never","maintenance":[{"ends_on":"rest"}],"again":"refused"}`)
+	s.mgr.worldStatuses = fixedWorldStatuses{"sess": {"watched": watched}}
+	s.scope.forgetGame()
+	game, err := s.scope.game()
+	s.Require().NoError(err)
+	s.Require().True(game.Quiet("watched"), "fixture: the world's status declares told never")
+	s.Require().True(game.Quiet("yet_to_act"), "fixture: the rulebook's yet_to_act is quiet")
+
+	out := &resolution.Output{Refused: []resolution.RefusedStep{
+		{Holder: "fighter", Status: "watched", Name: "Watched", Why: "cannot be held: no"},
+		{Holder: "fighter", Status: "yet_to_act", Name: "Yet To Act", Why: "cannot be held: no"},
+		{Holder: "fighter", Status: "frenzied", Name: "Frenzied", Step: "grants one bonus melee attack", Why: "no turn to hold it"},
+	}}
+	_, err = s.mgr.land(ctx, s.scope, out, &landing{Live: s.scope.enc})
+	s.Require().NoError(err)
+	s.Equal([]string{"Frenzied grants one bonus melee attack: no turn to hold it"}, s.shownTo("fighter"),
+		"the told status alone is shown; neither quiet one is named")
+}
+
+// TestACheckStepOfAStatusNoPlayerIsToldOfIsToldNowhere is the check path's
+// half of the test above: a check's refusals (resolution.CheckOutput.Refused)
+// are held on the verb's scope and told at its commit
+// ([writeScope.tellHeldTakes]), asking the verb's world game, so a world
+// status declared told never is named nowhere there either. Mutant: the
+// held refusals told with the rulebook's game alone.
+func (s *LandSuite) TestACheckStepOfAStatusNoPlayerIsToldOfIsToldNowhere() {
+	watched := json.RawMessage(`{"name":"Watched","told":"never","maintenance":[{"ends_on":"rest"}],"again":"refused"}`)
+	s.mgr.worldStatuses = fixedWorldStatuses{"sess": {"watched": watched}}
+	s.scope.forgetGame()
+	s.scope.heldRefused = []resolution.RefusedStep{
+		{Holder: "fighter", Status: "watched", Name: "Watched", Step: "offers", Why: "Depends on whether the one rolling is within 60 feet of you"},
+		{Holder: "fighter", Status: "frenzied", Name: "Frenzied", Step: "offers", Why: "Depends on whether the one rolling is within 60 feet of you"},
+	}
+	s.Require().NoError(s.scope.tellHeldTakes())
+	s.Equal([]string{"Frenzied offers: Depends on whether the one rolling is within 60 feet of you"}, s.shownTo("fighter"),
+		"the told status alone is shown; the world's told-never status is not named")
+	s.Empty(s.scope.heldRefused, "told once")
+}
+
+// TestARefusedStepWithNoNameIsRefusedNotShownByItsID: the words a refused
+// step is shown in name the held copy as a player sees it
+// ([resolution.RefusedStep.Name]); a refusal naming nothing is a malformed
+// answer, refused, and its id is never shown in its place.
+func (s *LandSuite) TestARefusedStepWithNoNameIsRefusedNotShownByItsID() {
+	err := tellRefused(s.scope.enc, nil, []resolution.RefusedStep{
+		{Holder: "fighter", Status: "frenzied", Step: "grants one bonus melee attack", Why: "no turn to hold it"},
+	})
+	s.Require().ErrorIs(err, ErrInvalidWorld)
+	s.Empty(s.shownTo("fighter"), "nothing is shown")
+}
+
+// TestAFirstRestCarriesWhatItsSheetsRefused: a first admission's long rest
+// hears a status whose step grants turn capacity; a rest has no turn, so the
+// sheet refuses it, and the rest hands the refusal back for the admitting
+// verb to tell once its rester stands ([tellRefused]). No word a host can
+// author says a grant yet, so the status is joined to the verb's game in the
+// rules' own shape. Mutant: the rest's Refused dropped.
+func (s *LandSuite) TestAFirstRestCarriesWhatItsSheetsRefused() {
+	const restful = "restful"
+	game, err := s.scope.game()
+	s.Require().NoError(err)
+	shaped, err := game.WithShapes(map[string]json.RawMessage{restful: json.RawMessage(
+		`{"again":"replace","effects":[{"on":["long_rest"],"do":[{"kind":"grant","capacity":{"bonus_melee_attack":1}}]}]}`)})
+	s.Require().NoError(err)
+	s.scope.standing.facts.game = shaped
+	record, err := s.characters.GetCharacter(context.Background(), "fighter")
+	s.Require().NoError(err)
+	record.Statuses = append(record.Statuses, status.Data{ID: restful})
+
+	_, told, err := s.mgr.restOnFirstAdmission(context.Background(), s.scope, record)
+	s.Require().NoError(err)
+	refused := told.refused
+	s.Require().Len(refused, 1, "the rest's refusal is handed back, not dropped")
+	s.Equal("fighter", refused[0].Holder)
+	s.Equal(restful, refused[0].Status)
+	s.NotEmpty(refused[0].Why)
+}
+
+// givenToldTo is the names of the status-given results told to who.
+func (s *LandSuite) givenToldTo(who string) []string {
+	entries, err := s.scope.enc.Story(&encounter.StoryInput{Audience: encounter.MemberID(who)})
+	s.Require().NoError(err)
+	var names []string
+	for _, e := range entries {
+		var p struct {
+			Beat   string
+			Result struct{ Kind, Name string }
+		}
+		s.Require().NoError(json.Unmarshal(e.Payload, &p))
+		if p.Beat == encounter.BeatActivationResult && p.Result.Kind == string(encounter.ResultStatusGiven) {
+			names = append(names, p.Result.Name)
+		}
+	}
+	return names
+}
+
+// TestAStatusGivenOnACheckRollIsHeldAndToldAtTheCommit: a check runs inside
+// an encounter call ([checkSeam]), so a status a held status's step gives
+// on its roll ([resolution.CheckOutput.Given]) is held on the verb's scope
+// and told when the verb tells its held takes, at its commit, to whoever
+// sees the holder. No rulebook status and no word a host can author gives
+// on a roll, so the status is joined to the verb's game in the rules' own
+// shape, and the check is resolved through the seam's one door
+// ([Manager.resolveStagedCheck]). Mutants: the check's Given not held; the
+// held givings not told.
+func (s *LandSuite) TestAStatusGivenOnACheckRollIsHeldAndToldAtTheCommit() {
+	const wearying = "wearying"
+	game, err := s.scope.game()
+	s.Require().NoError(err)
+	shaped, err := game.WithShapes(map[string]json.RawMessage{wearying: json.RawMessage(
+		`{"title":"Wearying","again":"stack","effects":[{"on":["rolled"],"do":[{"kind":"apply","status":"exhaustion","to":"holder"}]}]}`)})
+	s.Require().NoError(err)
+	s.scope.standing.facts.game = shaped
+	record, err := s.characters.GetCharacter(context.Background(), "fighter")
+	s.Require().NoError(err)
+	record.Statuses = append(record.Statuses, status.Data{ID: wearying})
+	s.Require().NoError(s.characters.SaveCharacter(context.Background(), record))
+	s.Require().NoError(s.mgr.stageCheck(context.Background(), s.scope, "member", "fighter"))
+
+	verdict, err := s.mgr.resolveStagedCheck(s.scope, "fighter", []encounter.CheckApproach{{Ability: "str", DC: 1}}, nil)
+	s.Require().NoError(err)
+	s.Require().True(verdict.Beaten)
+	s.Empty(s.givenToldTo("fighter"), "nothing is told inside the encounter's call")
+
+	s.Require().NoError(s.scope.tellHeldTakes())
+	s.Equal([]string{"Exhaustion"}, s.givenToldTo("fighter"), "the roll's exhaustion is told to its holder, once")
+	s.Require().NoError(s.scope.tellHeldTakes())
+	s.Equal([]string{"Exhaustion"}, s.givenToldTo("fighter"), "and not again")
+}
+
+// TestALeaverWhoRejoinedInTheSameVerbKeepsItsEconomy: the departure clearing
+// reads each member's LAST move in the commit's settlement
+// ([Manager.exitDepartedCombatants], rpg-project#2074): left and then joined
+// again inside one verb is in a fight, its economy kept; joined and then
+// left is cleared. No door walks a member out of a fight and back in within
+// one verb today, so the settlement is handed in. Mutant: clearing on any
+// leave.
+func (s *LandSuite) TestALeaverWhoRejoinedInTheSameVerbKeepsItsEconomy() {
+	ctx := context.Background()
+	economy := func() *character.ActionEconomyData {
+		record, err := s.mgr.sheetsFor(s.scope).load(ctx, "member", "fighter")
+		s.Require().NoError(err)
+		return record.ActionEconomy
+	}
+	s.Require().NotNil(economy(), "precondition: the fighter's turn holds an economy")
+
+	s.Require().NoError(s.mgr.exitDepartedCombatants(ctx, s.scope, &encounter.SettlementOutput{
+		LeftFights:   []encounter.MemberLeftFight{{Seq: 5, Member: "fighter"}},
+		JoinedFights: []encounter.MemberJoinedFight{{Seq: 7, Member: "fighter"}},
+	}))
+	s.NotNil(economy(), "out and back in: in a fight, the economy kept")
+
+	s.Require().NoError(s.mgr.exitDepartedCombatants(ctx, s.scope, &encounter.SettlementOutput{
+		JoinedFights: []encounter.MemberJoinedFight{{Seq: 7, Member: "fighter"}},
+		LeftFights:   []encounter.MemberLeftFight{{Seq: 5, Member: "fighter"}, {Seq: 9, Member: "fighter"}},
+	}))
+	s.Nil(economy(), "in and out again: the last move is a leave, cleared")
 }

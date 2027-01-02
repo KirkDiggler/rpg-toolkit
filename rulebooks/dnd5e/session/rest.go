@@ -135,14 +135,23 @@ type restResult struct {
 // no resters or a rester named twice (ErrBadRest), a rester the run does not
 // hold as a player (ErrNoMember, ErrNotACharacter), and any rester in a fight
 // (ErrInBubble — the design's "in a fight"). Then each rester's short rest
-// is resolved in the order asked, over the run's other sheets as they stand
-// at that moment, and saved; the rest is recorded once with every rester,
+// is resolved, givers first ([Manager.giversFirst]: a sheet that gives to
+// its hearers as its rest passes, a bard's Song of Rest) and otherwise in
+// the order asked, over the run's other sheets as they stand at that moment,
+// with the run's encounter telling who hears a singer (ShortRestInput.Voices),
+// and saved; Rested reports them in that order. The party's round counts
+// are then landed once ([Manager.landRestCounts]): joined, netted, each on
+// its own holder (call 23a). A hearer who did not rest keeps the song on
+// its own hour, armed at this moment of the one clock, and this rest's own
+// record moves that clock an hour on, so the song
+// lapses inside the record step. The rest is recorded once with every rester,
 // which jumps the clock; the sight areas a broken concentration leaves
 // standing are closed after the record, so the story tells the rest before
 // the area ends; one commit; one report.
 //
 // Returns ErrNilInput, ErrNoSessionID, ErrNoSession, ErrNoEncounter,
 // ErrBadRest, ErrNoMember, ErrNotACharacter, ErrInBubble, ErrNoCharacter,
+// a RestUnheardError (ErrInvalidSession) for a song no one can tell the hearers of,
 // ErrBadCharacter, ErrClosed, a WindowOpenError while an interrupt window is
 // open, or ErrSaveFailed with a populated report.
 func (m *Manager) Rest(ctx context.Context, in *RestInput) (*RestOutput, error) {
@@ -175,8 +184,12 @@ func (m *Manager) Rest(ctx context.Context, in *RestInput) (*RestOutput, error) 
 	// ([pendingSheets]) and saved together once every rester has resolved.
 	sheets := m.sheetsFor(scope)
 	pending := &pendingSheets{}
-	results := make([]restResult, 0, len(in.Resters))
-	for _, rester := range in.Resters {
+	resters, err := m.giversFirst(ctx, scope, sheets, pending, in.Resters)
+	if err != nil {
+		return nil, fmt.Errorf("rest: %w", err)
+	}
+	results := make([]restResult, 0, len(resters))
+	for _, rester := range resters {
 		result, err := m.restOne(ctx, scope, sheets, pending, rester)
 		if err != nil {
 			return nil, fmt.Errorf("rest: %w", err)
@@ -187,6 +200,22 @@ func (m *Manager) Rest(ctx context.Context, in *RestInput) (*RestOutput, error) 
 		if err := sheets.save(ctx, record); err != nil {
 			return nil, fmt.Errorf("rest: %w", err)
 		}
+	}
+	if err := m.landRestCounts(ctx, scope, results); err != nil {
+		return nil, fmt.Errorf("rest: %w", reportUnrecorded(scope, err))
+	}
+
+	// WHAT THE REST'S STEPS GAVE (a singer's song to each hearer, a status
+	// that gives another as the rest ends it) is told BEFORE the rest is
+	// recorded: every song ends inside the record (paid, or its count run
+	// out on the rest's hour), and a story must say a song was given before
+	// it says it ended. WHAT A SHEET REFUSED is told after ([restTold]).
+	var told restTold
+	for _, result := range results {
+		told.add(result.out.Given, result.out.Refused)
+	}
+	if err := told.tellGiven(scope); err != nil {
+		return nil, fmt.Errorf("rest: %w", reportUnrecorded(scope, err))
 	}
 
 	members := make([]encounter.RestingMember, 0, len(results))
@@ -201,6 +230,12 @@ func (m *Manager) Rest(ctx context.Context, in *RestInput) (*RestOutput, error) 
 	}
 
 	if err := closeBrokenAreas(scope, results); err != nil {
+		return nil, fmt.Errorf("rest: %w", reportUnrecorded(scope, err))
+	}
+
+	// WHAT A SHEET REFUSED (a grant heard with no turn to bank into) is told
+	// after the rest is recorded ([restTold]).
+	if err := told.tellRefused(scope); err != nil {
 		return nil, fmt.Errorf("rest: %w", reportUnrecorded(scope, err))
 	}
 
@@ -230,6 +265,75 @@ func (m *Manager) Rest(ctx context.Context, in *RestInput) (*RestOutput, error) 
 		})
 	}
 	return out, nil
+}
+
+// landRestCounts lands the party's round counts once (rpg-toolkit#3314,
+// call 23a): every rester's StatusRoundCountChanges joined in rest order,
+// netted ([resolution.NetRoundCounts]: a song begun in the singer's list and
+// cleared in the hearer's begins nothing), the clears applied, then the
+// begins armed, each on its own holder (the encounter keys a count by its
+// holder, rpg-toolkit#3319). Called after the sheets are saved, because an
+// arm reads the stored sheet the count belongs to, and before RecordRest,
+// whose hour on the one clock is what a hearer who did not rest counts
+// against: her song lapses on its own count inside the record, and nothing
+// here times anything.
+//
+// Errors: the encounter's refusal of a clear, an arm or a scale.
+func (m *Manager) landRestCounts(ctx context.Context, scope *writeScope, results []restResult) error {
+	var joined []resolution.StatusRoundCountChange
+	for _, result := range results {
+		joined = append(joined, result.out.StatusRoundCountChanges...)
+	}
+	netted := resolution.NetRoundCounts(joined...)
+	if len(netted) == 0 {
+		return nil
+	}
+	out := &resolution.Output{StatusRoundCountChanges: netted}
+	if err := clearStatusRoundCounts(scope.enc, scope, out); err != nil {
+		return err
+	}
+	starts := m.prepareStatusRoundStarts(ctx, scope, out.StatusRoundCountChanges)
+	if starts != nil {
+		scope.statusRoundStarts = starts
+		defer func() { scope.statusRoundStarts = starts.parent }()
+	}
+	return m.landStatusRoundCounts(ctx, scope.enc, scope, out.StatusRoundCountChanges, starts)
+}
+
+// giversFirst is resters with every one whose sheet gives to its hearers as
+// its short rest passes ([resolution.GivesAtShortRest]: a bard's Song of
+// Rest) moved to the front, each group in the order asked. A song is given
+// as its giver's rest begins and paid as each hearer's rest recovers, so a
+// hearer rested before the giver would rest without it. The session asks
+// the rules which sheets give and names no status.
+//
+// Errors: a rester's sheet that will not load; the read's refusal (a status
+// that cannot answer), as [ErrBadCharacter].
+func (m *Manager) giversFirst(
+	ctx context.Context, scope *writeScope, sheets sheetStore, pending *pendingSheets, resters []Rester,
+) ([]Rester, error) {
+	game, err := scope.game()
+	if err != nil {
+		return nil, err
+	}
+	givers := make([]Rester, 0, len(resters))
+	rest := make([]Rester, 0, len(resters))
+	for _, rester := range resters {
+		record, err := pending.load(ctx, sheets, "rester", rester.Member)
+		if err != nil {
+			return nil, err
+		}
+		gives, err := resolution.GivesAtShortRest(ctx, game, record)
+		if err != nil {
+			return nil, fmt.Errorf("rester %q: %w: %v", rester.Member, ErrBadCharacter, err)
+		}
+		if gives {
+			givers = append(givers, rester)
+		} else {
+			rest = append(rest, rester)
+		}
+	}
+	return append(givers, rest...), nil
 }
 
 // validateRestInput refuses a rest request that is wrong in itself, before any
@@ -315,6 +419,13 @@ func (m *Manager) restOne(
 		Places:    placesOf(scope.data),
 		// A seated monster with no stat block is passed over ([reachOf]).
 		NotHandedIn: notHandedIn(record, others, placesOf(scope.data), passed),
+		// Who hears the rester, asked only when a status she holds gives to
+		// every hearer (Song of Rest): the run's own encounter answers it.
+		Voices: scope.enc,
+		// The same encounter, lent to be read (Kirk's call 27a x1,
+		// rpg-toolkit#3333): who is the singer's ally. Lent nothing, a song
+		// reaches its singer alone.
+		Live: liveWorld(scope.enc),
 	})
 	if err != nil {
 		return restResult{}, translateRest(rester.Member, err)
@@ -362,8 +473,8 @@ func (m *Manager) restOne(
 			// full ref, each broken concentration with what it held, every
 			// condition or effect the rest took off the rester.
 			ResourcesRefilled:   refStrings(out.Result.Refilled),
-			ConcentrationBreaks: breaksWithoutBookkeeping(out.ConcentrationBreaks),
-			Ended:               withoutBookkeeping(out.Ended),
+			ConcentrationBreaks: out.ConcentrationBreaks,
+			Ended:               out.Ended,
 		},
 		emptied: endedPlaces(out.PlacesEnded, out.DirtyPlaces),
 	}, nil
@@ -487,11 +598,16 @@ func closeBrokenAreas(scope *writeScope, results []restResult) error {
 // request, and are ErrInvalidSession: a world with no die to throw the hit
 // dice with, and a hold whose effect sits on a member the run does not hold
 // (the rest is handed every other sheet in the run, so that is an invariant
-// the run broke). A sheet resolution could not attach is ErrBadCharacter.
+// the run broke). A song whose hearers the encounter cannot tell is the
+// run's fault too, refused in words a player reads ([RestUnheardError]). A
+// sheet resolution could not attach is ErrBadCharacter.
 // Nothing else is guessed at.
 func translateRest(member string, err error) error {
 	if invalid := holderNotHandedIn(err); invalid != nil {
 		return fmt.Errorf("rester %q: %w", member, invalid)
+	}
+	if errors.Is(err, resolution.ErrUnknownHearers) {
+		return fmt.Errorf("rester %q: %w", member, &RestUnheardError{Rester: member, Why: err.Error()})
 	}
 	if errors.Is(err, resolution.ErrBadParticipant) || errors.Is(err, resolution.ErrNoRoller) {
 		return fmt.Errorf("rester %q: %w: %v", member, ErrInvalidSession, err)

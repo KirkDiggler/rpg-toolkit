@@ -725,8 +725,10 @@ func (s *ConcealSuite) TestTheFightOnAConcealedDungeonIsFoughtIn() {
 	// choosing a bow target across the hall.
 	sc := concealedWorld(encounter.DoorIsClosed())
 	sc.Monsters = []dungeonspec.MonsterPlacement{monsterAt("zed-1", refs.Monsters.Zombie().String(), 5, 1)}
+	// alice carries a shield, so her longsword is the one-handed d8 the
+	// damage below reads.
 	launched := s.startDriven(session.Driver(), sc,
-		armedSearcher("alice"), armedFighter("bob"), dullEyed("carol"))
+		withShield(armedSearcher("alice")), armedFighter("bob"), dullEyed("carol"))
 	s.Require().Len(launched.Formed, 1, "a monster in plain view and in reach forms the fight at launch")
 	s.Equal([]string{"alice", "bob", "carol", "zed-1"}, launched.Formed[0].Order)
 
@@ -1525,6 +1527,31 @@ func (s *ConcealSuite) TestAGuidanceDieHeldDuringADiscoveryIsKept() {
 	for _, row := range offered.Declarations {
 		s.NotEqual(session.VerbReact, row.Verb, "nobody is being asked")
 	}
+}
+
+// TestADiscoveryDeclinedForItsFinderTellsAnAllysSpiteNothing: the same
+// kept Guidance die, with bob holding Spite (a check by a non-ally). The find
+// check, and the resume that declines for alice, are each lent the encounter
+// (CheckInput.Live, CheckResumeInput.Live, rpg-toolkit#3329), so the rules
+// know alice is bob's ally: bob is shown nothing.
+func (s *ConcealSuite) TestADiscoveryDeclinedForItsFinderTellsAnAllysSpiteNothing() {
+	ctx := context.Background()
+	session.WithRuleShapesForTest(s.T(), checkSpite())
+	s.startWith(concealedWorld(encounter.DoorIsClosed()), sharpEyed("alice"))
+	stored, err := s.characters.GetCharacter(ctx, "alice")
+	s.Require().NoError(err)
+	stored.Statuses = append(stored.Statuses, offeredDie("guided")...)
+	s.Require().NoError(s.characters.SaveCharacter(ctx, stored))
+	bob, err := s.characters.GetCharacter(ctx, "bob")
+	s.Require().NoError(err)
+	bob.Statuses = append(bob.Statuses, status.Data{ID: "check_spite"})
+	s.Require().NoError(s.characters.SaveCharacter(ctx, bob))
+
+	_, err = s.find(ctx, "alice")
+	s.Require().NoError(err)
+	s.Require().Len(s.beatsOf("alice", encounter.BeatConcealmentRevealed), 1, "precondition: the search finished")
+
+	s.Empty(wordsShownTo(s.stream, "bob"), "an ally's find check is no offer to him")
 }
 
 // revealsOfTheVault is, per recipient, how the vault's reveal reached them

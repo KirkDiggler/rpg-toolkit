@@ -23,11 +23,14 @@ import (
 // was narrowed to "stand next to a friend" on purpose (see [helpReachFeet]);
 // Bardic Inspiration says 60 feet and there is nothing fiddly about it to
 // simplify. What IS diverged is the other half of RAW's sentence — "a creature
-// who can hear you" — because no hearing primitive exists in this stack. Sight
-// does, hearing does not, and inventing one to gate a level-1 feature would be
-// a capability arriving ahead of the design that needs it. So the rule here is
-// range only, and deafness, silence and hearing are named on the shelf rather
-// than discovered later.
+// who can hear you": the rule here is range only. That was written when no
+// hearing primitive existed; one does now, in the encounter pinned here
+// ([encounter.Encounter.HearsVoiceOf], rpg-toolkit#3303: who would hear a
+// voice, read and not landed, a down or cannot-notice listener hearing
+// nothing). Gating the candidates on it is owed and not yet built: the
+// follow-up is to offer an ally only when HearsVoiceOf(ally, bard) is known and
+// true, with an unknown pair refused as an unknown sighting is. Until then a
+// deafened or out-of-earshot ally within 60 feet is still offered.
 const inspirationReachFeet = 60
 
 // allyCandidatesFor builds the candidate universe for one ability that takes an

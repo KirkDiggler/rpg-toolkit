@@ -2686,6 +2686,11 @@ type NextLevelOutput struct {
 	// Choices are the questions the level asks THIS character. Empty for
 	// most levels of most classes, which is a level and not an error.
 	Choices []LevelChoice `json:"choices,omitempty"`
+	// NotAvailable is each line the level says in place of a choice it does
+	// not ask because none of its options plays yet, in the rulebook's own
+	// words ("Choosing your Arcane Tradition is not available yet."): the
+	// level is still taken. Empty when every choice is asked.
+	NotAvailable []string `json:"not_available,omitempty"`
 }
 
 // LevelUpHitPointMethod selects how a level's hit point gain is produced.

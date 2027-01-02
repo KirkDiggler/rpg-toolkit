@@ -286,7 +286,6 @@ func boundaryLanding(
 // landing whose own record step closed the run tells no ending after it, and
 // the encounter refuses a telling once closed.
 func tellEnded(enc *encounter.Encounter, ended []encounter.ActivationResult) error {
-	ended = withoutBookkeeping(ended)
 	if len(ended) == 0 {
 		return nil
 	}

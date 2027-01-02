@@ -59,6 +59,10 @@ func (s equipmentSeam) HeldStatuses(
 	members []encounter.MemberID,
 ) (map[encounter.MemberID]*encounter.StatusSet, error) {
 	out := make(map[encounter.MemberID]*encounter.StatusSet, len(members))
+	game, err := s.statusGame()
+	if err != nil {
+		return nil, err
+	}
 
 	for _, id := range members {
 		name := string(id)
@@ -79,7 +83,7 @@ func (s equipmentSeam) HeldStatuses(
 				out[id] = nil
 				continue
 			}
-			set = seenStatuses(sheet.Statuses)
+			set = seenStatuses(game, sheet.Statuses)
 		case encounter.KindPlayer:
 			data, fetchErr := s.sheets.load(s.ctx, "character", name)
 			if fetchErr != nil {
@@ -89,7 +93,7 @@ func (s equipmentSeam) HeldStatuses(
 				}
 				return nil, fetchErr
 			}
-			set = seenStatuses(data.Statuses)
+			set = seenStatuses(game, data.Statuses)
 		default:
 			return nil, fmt.Errorf(
 				"statuses member %q has unknown roster kind %q: %w", name, kind, ErrInvalidSession)
@@ -238,9 +242,24 @@ func (s equipmentSeam) statusGame() (*status.Game, error) {
 // it again. The set is non-nil even when empty: a sheet was read. A status
 // whose with cannot be written is unknown: the member's holdings are
 // reported nil.
-func seenStatuses(statuses []status.Data) *encounter.StatusSet {
+//
+// A copy no player is told of ([status.Game.QuietHeld] in game, the rulebook's
+// game when there is none: a keeper's or a group's record, yet_to_act, a world
+// status told never) is in no sighting: nobody sees a creature hold it, so a
+// watcher's sighting neither names it nor refreshes when it comes and goes.
+// A sheet that does not load in game is unknown too (nil), as the
+// unwritable with is.
+func seenStatuses(game *status.Game, statuses []status.Data) *encounter.StatusSet {
+	game = quietBy(game).game
+	loaded, err := game.LoadHeld(statuses)
+	if err != nil {
+		return nil
+	}
 	set := &encounter.StatusSet{Statuses: make([]encounter.SeenStatus, 0, len(statuses))}
-	for _, held := range statuses {
+	for i, held := range statuses {
+		if game.QuietHeld(loaded[i]) {
+			continue
+		}
 		given, err := status.GivenKey(held.With)
 		if err != nil {
 			return nil

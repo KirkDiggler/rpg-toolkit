@@ -216,6 +216,28 @@ type ActivationResult struct {
 	StoppedBy string
 	// Stabilization is a stabilized result's detail (`result.stabilization`).
 	Stabilization *Stabilization
+	// Origin is what gave a status-given result's status (`result.origin`),
+	// nil when the record said none; Deepened is how deep the copy its
+	// recipient already held now runs (`result.deepened`), nil for a giving
+	// that put a copy on.
+	Origin   *ResultOrigin
+	Deepened *ResultDeepened
+}
+
+// ResultOrigin is what gave a status (`result.origin`): the rules' origin
+// kind and id ("ref", "dnd5e:features:frenzy"), verbatim, and Link, the
+// record of the held copy whose step gave it ("" for a door's giving), so a
+// giving an ending made pairs with that ending. Opaque: shown, never parsed.
+type ResultOrigin struct {
+	Kind, ID, Link string
+}
+
+// ResultDeepened is what a giving did to a copy its recipient already held
+// (`result.deepened`): the resource counted and the count before and after.
+// Before equal to After is a giving at the copy's ceiling.
+type ResultDeepened struct {
+	Resource      string
+	Before, After int
 }
 
 // ActivateAct is an activation: the activated beat and its results. An
@@ -234,6 +256,42 @@ type ActivateAct struct {
 	Results []ActivationResult
 	// Saves are the saves the activation forced (saved).
 	Saves []SaveResult
+	// Check is the check the activation made (checked), nil when it made
+	// none or its recipient was not told it. Who is told a check is the
+	// encounter's ruling ([encounter.CheckAudience]); the fold derives none.
+	Check *ActivationCheck
+}
+
+// ActivationCheck is a check an activation made, as its recipient was told it
+// (checked, rpg-project#2028): the roll and the rulebook's rulings, recorded as
+// given and never recomputed.
+type ActivationCheck struct {
+	// By is who rolled (checked `checker`).
+	By Party
+	// Skill is the rulebook's word for what was checked (checked `skill`).
+	Skill string
+	// Roll is the check (checked `roll`, `total`, `calculation`). Against
+	// and Beaten are the DC and the pass when the check stood against one
+	// DC (checked `dc`, `passed`); nil against watchers, whose numbers are
+	// each verdict's own.
+	Roll *Roll
+	// Verdicts are the check against each watcher the recipient was told
+	// of (checked `verdicts`), in the rulebook's order. A watcher the
+	// checker cannot see is not told, so is not here.
+	Verdicts []CheckVerdict
+	// Passed is the rulebook's ruling on the check as a whole (checked
+	// `passed`).
+	Passed bool
+}
+
+// CheckVerdict is a check against one watcher (a checked `verdicts` entry).
+type CheckVerdict struct {
+	// Watcher is the watcher the check was against (`watcher`).
+	Watcher Party
+	// DC is the number the watcher set (`dc`).
+	DC int
+	// Beaten is the rulebook's ruling that the checker beat it (`beaten`).
+	Beaten bool
 }
 
 // DeathSaveAct is one death save (death_save `death_save`).
@@ -479,6 +537,10 @@ type StayAct struct {
 	Cause string
 	// Why is the reason nothing happened (stayed `why`).
 	Why string
+	// Dodged says a cornered compelled walker took the Dodge where it stood
+	// (stayed `dodged`, rpg-project#1949 call 21b): its action spent and the
+	// dodging status held. False for every other stand.
+	Dodged bool
 }
 
 // SneakAct is a sneaker's Stealth roll against one watcher (snuck).
@@ -639,6 +701,9 @@ type StatusEnded struct {
 	Link string
 	// Reason is why it ended (`reason`).
 	Reason string
+	// Description is why it ended in the rulebook's words beside Reason
+	// (`description`), empty when the record carries none.
+	Description string
 }
 
 // ConcentrationEnded is a concentration's end.
@@ -647,6 +712,12 @@ type ConcentrationEnded struct {
 	Spell SpellRef
 	// Reason is why it ended (`reason`).
 	Reason string
+	// Description is why it ended in the rules' words (`description`), a
+	// clause that reads after "<Spell> ended: ", shown as given and never
+	// branched on; empty when the break was not worded. It speaks for the
+	// hold alone: each status the break took off is its own removal,
+	// worded by its own ending.
+	Description string
 }
 
 // StateChange is a change of standing, under the act that caused it.

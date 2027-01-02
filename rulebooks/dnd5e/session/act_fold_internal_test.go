@@ -282,6 +282,75 @@ func (s *ActFoldSuite) TestFoldWalkWithMidWalkReaction() {
 	s.Equal(entries[5].At, second.At)
 }
 
+// TestAWalkBreaksWhereItsWitnessMissedAStep: a step is told only to those
+// whose sight reaches it (rpg-toolkit#3267), so a witness can see a walk,
+// lose it and see it again. The steps she saw on either side of the gap are
+// two pieces of the walk, never one path: a path is cells a step apart,
+// and joining across the gap would draw a straight line through cells she
+// never saw it cross. The same holds when a walk resumes after an
+// interruption.
+func (s *ActFoldSuite) TestAWalkBreaksWhereItsWitnessMissedAStep() {
+	const walk = "move:01HZZZZZZZZZZZZZZZZZZZWALK"
+	// (3,0) is the step she missed: (2,0) and (4,0) are two cells apart.
+	a, b, d, e := cell(1, 0), cell(2, 0), cell(4, 0), cell(5, 0)
+
+	s.Run("seen, unseen, seen again", func() {
+		acts := foldActs("sess", "fighter", ownStory([]record.Entry{
+			s.step(walk, "gate-1", a), s.step(walk, "gate-1", b),
+			s.step(walk, "gate-1", d), s.step(walk, "gate-1", e),
+		}))
+		s.Require().Len(acts, 2, "two pieces of one walk")
+		s.Equal([]spatial.Position{a, b}, path(acts[0].Body.(WalkAct)))
+		s.Equal([]spatial.Position{d, e}, path(acts[1].Body.(WalkAct)), "the second piece starts where she saw it again")
+		s.Equal(walk, acts[1].Act, "the same walk")
+		s.Equal(2, acts[1].Segment)
+	})
+
+	s.Run("resumed after an interruption", func() {
+		acts := foldActs("sess", "fighter", ownStory([]record.Entry{
+			s.step(walk, "gate-1", a), s.step(walk, "gate-1", b),
+			s.beat(walk, map[string]any{
+				"beat": string(encounter.OutcomeStruck), "actor": "fighter", "targets": []string{"gate-1"},
+				"roll": 15, "total": 20, "against": 16, "amount": 6, "critical": false,
+				"attack":   map[string]string{"ref": "dnd5e:weapons:longsword", "name": "Longsword", "damage_type": "slashing"},
+				"reaction": map[string]string{"ref": "dnd5e:reactions:opportunity_attack", "name": "Opportunity Attack"},
+			}),
+			s.step(walk, "gate-1", d), s.step(walk, "gate-1", e),
+		}))
+		s.Require().Len(acts, 3)
+		s.Equal([]spatial.Position{d, e}, path(acts[2].Body.(WalkAct)),
+			"it resumes where she saw it again, not from where she lost it")
+	})
+
+	s.Run("off the axis", func() {
+		// (1,1) is two hex steps from (0,0), through (1,0) or (0,1), though
+		// no axis count differs by more than one: a square-grid reading joins
+		// them, drawing the line through the cell she never saw.
+		from, off := cell(0, 0), cell(1, 1)
+		acts := foldActs("sess", "fighter", ownStory([]record.Entry{
+			s.step(walk, "gate-1", from), s.step(walk, "gate-1", off),
+		}))
+		s.Require().Len(acts, 2, "two pieces: the step between was not seen")
+		s.Equal([]spatial.Position{off}, path(acts[1].Body.(WalkAct)))
+	})
+}
+
+// TestOneStepApartIsAHexNeighbour pins the neighbour test to the axial hex
+// cells the encounter hands out: each of a cell's six neighbours is one step,
+// and neither the cell itself nor a diagonal no hex shares an edge with is.
+func (s *ActFoldSuite) TestOneStepApartIsAHexNeighbour() {
+	origin := cell(0, 0)
+	for _, n := range []spatial.Position{
+		cell(1, 0), cell(-1, 0), cell(0, 1), cell(0, -1), cell(1, -1), cell(-1, 1),
+	} {
+		s.True(oneStepApart(origin, n), "%v neighbours the origin", n)
+		s.True(oneStepApart(n, origin), "and the origin neighbours %v", n)
+	}
+	for _, far := range []spatial.Position{origin, cell(1, 1), cell(-1, -1), cell(2, 0), cell(2, -1)} {
+		s.False(oneStepApart(origin, far), "%v is not one step from the origin", far)
+	}
+}
+
 // TestResumeAfterASegmentFoldsTheSameSuffix is R31's point: resuming after
 // any segment's id yields exactly the acts that followed it.
 func (s *ActFoldSuite) TestResumeAfterASegmentFoldsTheSameSuffix() {
@@ -1038,4 +1107,66 @@ func (s *ActFoldSuite) TestFold_WakeCutWithNoCountIsUndecoded() {
 		s.Equal(FamilyClock, acts[0].Family, name)
 		s.NotEmpty(acts[0].Undecoded, name)
 	}
+}
+
+// TestAResultsCauseAndAnEndingsWordsReachTheReader: the record's newer keys
+// (rpg-project#2057, #2059; encounter v0.349.4) are read, never dropped: a
+// status-given result's origin and deepening, and a status-ended result's
+// description. A key the record did not write reads as nil and "".
+func (s *ActFoldSuite) TestAResultsCauseAndAnEndingsWordsReachTheReader() {
+	given, err := activationResultPiece([]byte(`{"beat":"activation-result","actor":"alice","result":{` +
+		`"kind":"status-given","target":"alice","ref":"dnd5e:statuses:exhaustion","name":"Exhaustion",` +
+		`"origin":{"kind":"ref","id":"dnd5e:statuses:frenzied","link":"rage:1"},` +
+		`"deepened":{"resource":"level","before":1,"after":2}}}`))
+	s.Require().NoError(err)
+	s.Require().Len(given, 1)
+	result := given[0].body.(ActivateAct).Results[0]
+	s.Equal(&ResultOrigin{Kind: "ref", ID: "dnd5e:statuses:frenzied", Link: "rage:1"}, result.Origin)
+	s.Equal(&ResultDeepened{Resource: "level", Before: 1, After: 2}, result.Deepened)
+
+	bare, err := activationResultPiece([]byte(`{"beat":"activation-result","actor":"alice","result":{` +
+		`"kind":"status-given","target":"alice","ref":"dnd5e:statuses:raging","name":"Raging"}}`))
+	s.Require().NoError(err)
+	s.Nil(bare[0].body.(ActivateAct).Results[0].Origin, "no origin written, none read")
+	s.Nil(bare[0].body.(ActivateAct).Results[0].Deepened)
+
+	ended, err := activationResultPiece([]byte(`{"beat":"activation-result","actor":"alice","result":{` +
+		`"kind":"status-ended","target":"alice","ref":"dnd5e:statuses:raging","name":"Raging",` +
+		`"reason":"turn_unspent","description":"Her rage fades: she neither struck nor was struck."}}`))
+	s.Require().NoError(err)
+	s.Require().Len(ended, 1)
+	change := ended[0].body.(StateChange)
+	s.Require().NotNil(change.Status)
+	s.Equal("Her rage fades: she neither struck nor was struck.", change.Status.Description)
+}
+
+// TestAConcentrationsEndCarriesItsWords: a break's words ride the
+// concentration-ended beat (encounter's ConcentrationBreak.Description) and
+// the act carries them as given, on the beat of its own and on a rest's.
+// The break speaks why the hold ended; each status it took off is its own
+// removal row, worded by its own ending, and the caster's concentrating
+// status is never among them (resolution's removedUnder), so one ending is
+// told once (rpg-project#2071).
+func (s *ActFoldSuite) TestAConcentrationsEndCarriesItsWords() {
+	const words = "its holder failed to keep concentrating"
+	broke := s.beat("cast:01HZZZZZZZZZZZZZZZZZZZBROKE", map[string]any{
+		"beat": encounter.BeatConcentrationEnded, "caster": "cleric",
+		"spell": map[string]string{"ref": "dnd5e:spells:bless", "name": "Bless"}, "reason": "damage", "description": words,
+	})
+	rested := s.beat("rest:01HZZZZZZZZZZZZZZZZZZZREST", map[string]any{
+		"beat": encounter.BeatRested, "member": "cleric", "kind": "short",
+		"hit_points_restored": 0, "hit_points": 10, "hit_dice_spent": 0, "hit_dice_returned": 0, "hit_dice_remaining": 2,
+		"concentration_ended": []map[string]any{{
+			"caster": "cleric", "spell": map[string]string{"ref": "dnd5e:spells:bless", "name": "Bless"},
+			"reason": "rested", "description": "its holder rested",
+		}},
+	})
+
+	var told []string
+	for _, act := range foldActs("sess", "cleric", ownStory([]record.Entry{broke, rested})) {
+		if change, ok := act.Body.(StateChange); ok && change.Change == StateConcentrationEnded {
+			told = append(told, change.Concentration.Description)
+		}
+	}
+	s.Equal([]string{words, "its holder rested"}, told)
 }

@@ -602,6 +602,13 @@ func translateResolution(err error) error {
 		return fmt.Errorf("%w: %v", ErrOutOfRange, err)
 	case errors.Is(err, resolution.ErrBadParticipant):
 		return fmt.Errorf("%w: %v", ErrBadCharacter, err)
+	case errors.Is(err, resolution.ErrGivingRefused):
+		// A giving the rules refuse: its receiver cannot hold the status (a
+		// step reads a number its sheet lacks), or the giving lacks what
+		// the status needs. Refused before anything changed, on every door
+		// that gives: a held status's step at a rest, a turn, a strike's
+		// rider, a cast, a used thing. Never the sheet's fault.
+		return fmt.Errorf("%w: %v", ErrGivingRefused, err)
 	case errors.Is(err, resolution.ErrStatusCannotAnswer):
 		// A held status's when, an effect's or an ending's, reads a fact the
 		// moment did not carry: refused, nothing changed.
@@ -892,7 +899,7 @@ func recordDamageComponents(in []dnd5eEvents.DamageComponent) []encounter.Damage
 	return out
 }
 
-// loadAttackSheet reconstitutes the attacker's stored sheet for assembly and pricing.
+// loadAttackRecord reconstitutes the attacker's stored sheet for assembly and pricing.
 //
 // The sheet is loaded here as well as inside Resolve, and that is not a
 // duplicate to be optimised away: character.Load is bus-free, so this
@@ -914,13 +921,9 @@ func recordDamageComponents(in []dnd5eEvents.DamageComponent) []encounter.Damage
 // read ([ErrBadCharacter]), so Afford blocks every action but ending the turn
 // with that reason, rather than failing the panel at the first read that
 // meets it (a target's participation, an effect row).
-func (m *Manager) loadAttackSheet(ctx context.Context, attacker string, game *status.Game) (*character.Character, error) {
-	_, sheet, err := m.loadAttackRecord(ctx, attacker, game)
-	return sheet, err
-}
-
-// loadAttackRecord is [Manager.loadAttackSheet] with the stored record the
-// sheet was played from, for a caller that projects the same record.
+//
+// The stored record the sheet was played from comes back beside it, for a
+// caller that projects the same record.
 func (m *Manager) loadAttackRecord(
 	ctx context.Context, attacker string, game *status.Game,
 ) (*character.Data, *character.Character, error) {

@@ -216,11 +216,13 @@ func TestActivatingStepOfTheWindDisengageSpendsKiAndBonusAndGivesDisengaging(t *
 }
 
 // TestActivatingStepOfTheWindDashBanksHerSpeed: one ki and the bonus action
-// are paid, her Move row's movement goes from 30 to 60 feet, and she and the
-// table are told "30 feet of movement".
+// are paid, her Move row's movement goes from 40 (30 and Unarmored
+// Movement's 10, the speed her turn seeds) to 80 feet: a Dash banks its
+// payer's speed (rpg-toolkit#3275), her 40, never the sheet's 30, and she
+// and the table are told "40 feet of movement".
 func TestActivatingStepOfTheWindDashBanksHerSpeed(t *testing.T) {
 	mgr, characters := monkFight(t)
-	require.Equal(t, 30, moveRemaining(t, mgr), "precondition: her base speed")
+	require.Equal(t, 40, moveRemaining(t, mgr), "precondition: her speed, Unarmored Movement's 10 on her 30")
 
 	out := activate(t, mgr, optionRow(t, mgr, stepOfTheWindRef, stepOfTheWindDash))
 
@@ -228,14 +230,15 @@ func TestActivatingStepOfTheWindDashBanksHerSpeed(t *testing.T) {
 	stored := storedSheet(t, characters, "alice")
 	require.Equal(t, 0, stored.ActionEconomy.BonusActionsRemaining, "the bonus action spent")
 	require.Equal(t, 1, stored.ActionEconomy.ActionsRemaining, "the action is still hers")
-	require.Equal(t, 60, moveRemaining(t, mgr), "her speed again, banked")
-	require.Equal(t, dashWords, out.GrantedCapacity)
+	require.Equal(t, 80, moveRemaining(t, mgr), "her speed of 40 banked, not the sheet's 30")
+	const monkDash = "40 feet of movement"
+	require.Equal(t, monkDash, out.GrantedCapacity)
 	require.Contains(t, tableResults(t, mgr), activationResult{
-		Actor: "alice", Kind: encounter.ResultCapacityGranted, Target: "alice", Description: dashWords,
+		Actor: "alice", Kind: encounter.ResultCapacityGranted, Target: "alice", Description: monkDash,
 	}, "the table is told")
 }
 
-// dashWords are the words a Dash's banked movement is told in.
+// dashWords are the words a Dash is told in for a payer whose speed is 30.
 const dashWords = "30 feet of movement"
 
 // TestARoguesCunningActionDashSpendsOnlyTheBonusAction: Dash banks her speed

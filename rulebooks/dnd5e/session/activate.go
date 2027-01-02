@@ -70,6 +70,11 @@ type ActivateOutput struct {
 	// ability and never parsed: Dash's effect on the ledger is in the ledger.
 	GrantedCapacity string
 
+	// Check is the check the activation made before what it gives landed
+	// (a Hide's Stealth against the watchers), nil when it made none. The
+	// same check is recorded as a `checked` beat the checker alone reads.
+	Check *ActivateCheck
+
 	Saved    SaveReport
 	Delivery DeliveryReport
 }
@@ -359,7 +364,19 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 				}
 				return nil, fmt.Errorf("activate: %w", err)
 			}
-			statusApplication = statusApplicationID(scope.session, giving.ID, encounter.MemberID(in.Member), in.Member)
+			game, err := scope.game()
+			if err != nil {
+				return nil, fmt.Errorf("activate: %w", err)
+			}
+			// ONE ID SCHEME FOR EVERY DOOR. On this door the occurrence makes
+			// no difference today: resolution's action door deepens even under
+			// the held copy's own link, where GiveStatus answers that link
+			// AlreadyHeld (rpg-project#2047). It is named as a line's giving is,
+			// so the two doors cannot drift when resolution's answers align.
+			statusApplication, err = scope.givingApplicationID(game, giving.ID, encounter.MemberID(in.Member), in.Member)
+			if err != nil {
+				return nil, fmt.Errorf("activate: %w", err)
+			}
 			givingID = giving.ID
 		}
 		machine, err = m.newAction(scope, &resolution.ActionInput{
@@ -389,7 +406,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		cost = &resolution.Cost{
 			PayerID: in.Member,
 			Profile: combatActions.CloneSpendProfile(definition.Cost),
-			Turn:    &resolution.Turn{Number: round, Speed: selected.sheet.GetSpeed()},
+			Turn:    &resolution.Turn{Number: round, Speed: actor.speed},
 		}
 	} else {
 		machine, err = m.newActivation(scope, &resolution.ActivationInput{
@@ -430,6 +447,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	if selected.declaration.Ability.Giver != nil {
 		thingGiving = statusApplication
 	}
+	check := activationCheckRecord(activated.Check)
 
 	// Record only after the adopted sheets are durable. RecordActivation's
 	// post-append noticeDown consult must see the same hit points and conditions
@@ -441,7 +459,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 			return recordActivation(enc,
 				encounter.MemberID(in.Member), encounter.MemberID(in.Target),
 				encounter.ActivationIdentity{Ref: selected.declaration.Ability.Ref, Name: selected.declaration.Ability.Name},
-				activated.Effects, out.Ended, told, thingGiving, activated.StartedOver)
+				activated.Effects, out.Ended, told, thingGiving, activated.StartedOver, check)
 		},
 		RecordTellsEnded: true,
 		DueFrom:          dueFrom,
@@ -470,6 +488,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	return &ActivateOutput{
 		Ability:         activated.Ability,
 		GrantedCapacity: activated.GrantedCapacity,
+		Check:           activateCheckOf(check),
 		Saved:           result.Saved,
 		Delivery:        result.Delivery,
 	}, nil
@@ -496,11 +515,12 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 // same sight ([tellEnded]); one that started over (startedOver) is told with
 // that detail. Who sees what is the encounter's, never widened
 // here: a member behind a wall is not handed another's giving through the
-// activation's beat.
+// activation's beat. The check the use made before it landed (check, nil for
+// none) rides the beat as its `checked`, to the audience it names.
 func recordActivation(
 	enc *encounter.Encounter, actor, target encounter.MemberID, ability encounter.ActivationIdentity,
 	effects []resolution.ActivationEffect, ended []encounter.ActivationResult, told concentration, thingApplication string,
-	startedOver bool,
+	startedOver bool, check *encounter.ActivationCheck,
 ) error {
 	results := activationResults(effects)
 	var given, givenEnded []encounter.ActivationResult
@@ -508,7 +528,6 @@ func recordActivation(
 		results, given = splitResults(results, func(r encounter.ActivationResult) bool {
 			return r.Kind == encounter.ResultStatusGiven && r.Address != nil && r.Address.Link == thingApplication
 		})
-		given = withoutBookkeeping(given)
 		if startedOver {
 			// A giving that started over is told with that detail, as a
 			// line's restart is ([givingResult]).
@@ -522,7 +541,9 @@ func recordActivation(
 			})
 		})
 	}
-	if _, err := enc.RecordActivation(activationInput(actor, target, ability, results, ended, told)); err != nil {
+	record := activationInput(actor, target, ability, results, ended, told)
+	record.Check = check
+	if _, err := enc.RecordActivation(record); err != nil {
 		return err
 	}
 	if len(given) == 0 {
@@ -560,7 +581,7 @@ func activationInput(
 ) *encounter.RecordActivationInput {
 	return &encounter.RecordActivationInput{
 		Actor: actor, Target: target, Ability: ability,
-		Results:             withoutBookkeeping(withoutBroken(slices.Concat(results, ended), told)),
+		Results:             withoutBroken(slices.Concat(results, ended), told),
 		ConcentrationChecks: told.Checks, ConcentrationBreaks: told.Breaks,
 	}
 }
@@ -589,6 +610,12 @@ func activationResults(effects []resolution.ActivationEffect) []encounter.Activa
 			// Who gave it and what with travel beside the address, as the
 			// rules report them; neither is read out of a link.
 			result.Giver, result.Given = effect.GiverID, effect.Given
+			if result.Kind == encounter.ResultStatusGiven {
+				// What gave it and how deep it runs, as the rules report them
+				// (rpg-project#2057).
+				result.Origin = resultOriginOf(effect.From, effect.FromLink)
+				result.Deepened = resultDeepenedOf(effect.Deepened)
+			}
 		default:
 			result.Target = encounter.MemberID(effect.TargetID)
 			result.Ref = effect.Ref

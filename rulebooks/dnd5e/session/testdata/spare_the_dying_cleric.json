@@ -7,6 +7,10 @@
   "race_id": "human",
   "class_id": "cleric",
   "subclass_id": "life-domain",
+  "statuses": [
+    {"id": "disciple_of_life", "with": {"from": "ref:dnd5e:subclasses:life-domain"}},
+    {"id": "opportunity_attack"}
+  ],
   "background_id": "hermit",
   "ability_scores": {
     "cha": 13,

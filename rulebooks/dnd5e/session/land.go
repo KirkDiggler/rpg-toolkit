@@ -135,50 +135,45 @@ func withoutBroken(ended []encounter.ActivationResult, told concentration) []enc
 	})
 }
 
-// bookkeepingRecord reports whether a giving or an ending result is a
-// bookkeeping record's ([status.IsBookkeeping] on a status ref): a keeper's
-// record of a status kept by its giver, or a group's record. Its holder was
-// never under a status by that id, so its giving is no status given and its
-// ending no status ended, and neither is ever told as one.
-func bookkeepingRecord(r encounter.ActivationResult) bool {
-	if (r.Kind != encounter.ResultStatusEnded && r.Kind != encounter.ResultStatusGiven) || r.Address == nil {
-		return false
+// quiet is what no player is told of, asked of a verb's game of statuses
+// ([status.Game.Quiet]): a keeper's or a group's record, a place's marker,
+// yet_to_act, and every world status that declares [status.ToldNever]. The
+// rulebook's declaration decides; the session keeps no list of its own.
+//
+// Resolution leaves a quiet status's giving, its ending and its removal under
+// a break out of every list it hands back (rpg-toolkit#3294: each door asks
+// [status.Game.QuietHeld] of the copy), so the session tells what it is
+// handed and filters none of those again. What resolution still names is a
+// refused step ([resolution.RefusedStep]): that one door asks here
+// ([quiet.refusals]).
+type quiet struct{ game *status.Game }
+
+// quietBy is the quietness of game; the rulebook's game when game is nil (a
+// verb with no world's list reads the rulebook's statuses alone).
+func quietBy(game *status.Game) quiet {
+	if game == nil {
+		game = rulebookGame()
 	}
-	ref, err := core.ParseString(r.Address.StatusRef)
-	if err != nil || ref.Type != status.RefType {
-		return false
-	}
-	return status.IsBookkeeping(ref.ID)
+	return quiet{game: game}
 }
 
-// withoutBookkeeping is results less every bookkeeping record's giving or
-// ending ([bookkeepingRecord]).
-func withoutBookkeeping(ended []encounter.ActivationResult) []encounter.ActivationResult {
-	if !slices.ContainsFunc(ended, bookkeepingRecord) {
-		return ended
+// refusals is refused less every step of a status no player is told of. A
+// quiet status's refused step (a rider it would have given that its receiver
+// cannot hold, a grant its holder's sheet refused) names it to its holder
+// ([resolution.RefusedStep.Name]), so it is told nowhere, as its giving and
+// its ending are not: the call already went on without the step.
+func (q quiet) refusals(refused []resolution.RefusedStep) []resolution.RefusedStep {
+	isQuiet := func(r resolution.RefusedStep) bool { return q.game.Quiet(r.Status) }
+	if !slices.ContainsFunc(refused, isQuiet) {
+		return refused
 	}
-	return slices.DeleteFunc(slices.Clone(ended), bookkeepingRecord)
+	return slices.DeleteFunc(slices.Clone(refused), isQuiet)
 }
 
-// breaksWithoutBookkeeping is breaks with each break's removals less every
-// bookkeeping record's ([bookkeepingRecord]); the breaks themselves are kept.
-func breaksWithoutBookkeeping(breaks []encounter.ConcentrationBreak) []encounter.ConcentrationBreak {
-	if !slices.ContainsFunc(breaks, func(b encounter.ConcentrationBreak) bool {
-		return slices.ContainsFunc(b.Removed, bookkeepingRecord)
-	}) {
-		return breaks
-	}
-	out := slices.Clone(breaks)
-	for i := range out {
-		out[i].Removed = withoutBookkeeping(out[i].Removed)
-	}
-	return out
-}
-
-// toldConcentration is the concentration a landing tells: its checks, and its
-// breaks less every bookkeeping record ([breaksWithoutBookkeeping]).
+// toldConcentration is the concentration a landing tells: its checks and its
+// breaks, as resolution hands them (a quiet removal is in none, [quiet]).
 func toldConcentration(checks []encounter.ConcentrationCheck, breaks []encounter.ConcentrationBreak) concentration {
-	return concentration{Checks: checks, Breaks: breaksWithoutBookkeeping(breaks)}
+	return concentration{Checks: checks, Breaks: breaks}
 }
 
 // empty reports that there is no concentration to tell.
@@ -248,9 +243,9 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	// every other take caused what the record tells and is told now, while
 	// the sheets still stand as the reactor took it: a swing that drops her
 	// is written in step 2.
-	saved, ended := out.Saved, out.Ended
+	saved, ended, given := out.Saved, out.Ended, out.Given
 	if boundary, ok := out.Outcome.(resolution.BoundaryOutcome); ok {
-		saved, ended = boundary.Saved, boundary.Ended
+		saved, ended, given = boundary.Saved, boundary.Ended, boundary.Given
 	}
 	gating, saved := gatingSaves(saved)
 	first, after, saved := placeTakes(takes, saved)
@@ -334,9 +329,28 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, unrecorded(err)
 	}
 
+	// 3b+. WHAT A HELD STATUS'S STEP GAVE that no door told (a status an
+	// ending gave, frenzied's exhaustion as its rage ends) is told after the
+	// endings, as any giving is ([tellGivings]): a copy a giving replaced is
+	// told just ahead of it.
+	if err := tellGivings(enc, given); err != nil {
+		return nil, unrecorded(err)
+	}
+
 	// 3b'. WHAT WAS PASSED OVER is told to its holder, after the record and
 	// the saves it went without ([tellPassed]): never dropped.
 	if err := tellPassed(enc, out.Passed); err != nil {
+		return nil, unrecorded(err)
+	}
+
+	// 3b''. WHAT A SHEET REFUSED is told to its holder the same way
+	// ([tellRefused]): the call went on without the step, and the step is
+	// never dropped (rpg-toolkit#3205).
+	game, err := scope.game()
+	if err != nil {
+		return nil, unrecorded(err)
+	}
+	if err := tellRefused(enc, game, out.Refused); err != nil {
 		return nil, unrecorded(err)
 	}
 
@@ -544,6 +558,9 @@ func (m *Manager) landStatusRoundCounts(
 				return statusRoundCountError(change, err)
 			}
 		} else if _, err := enc.ScaleStatusLapse(&encounter.ScaleStatusLapseInput{
+			// The holder's own timer: a count is keyed by its holder too
+			// (rpg-toolkit#3319), and a scale names which holder's.
+			Member:      encounter.MemberID(change.Member),
 			Application: change.ApplicationID, Count: change.CountName,
 			Times: change.Numerator, Over: change.Denominator, Cause: change.Cause,
 		}); err != nil {
@@ -752,10 +769,9 @@ func (m *Manager) landAreas(enc *encounter.Encounter, scope *writeScope, out *re
 		return nil
 	}
 	for _, source := range out.ClosedAreas {
-		// A place's area is told its ending's reason; a caster's (the
-		// legacy path's) is told "area ended".
-		end := &encounter.RemoveSightAreaInput{SourceID: source, Reason: placeEndReason(out.PlacesEnded, source)}
-		if _, err := enc.RemoveSightArea(end); err != nil {
+		// A place's area is told its ending's reason and words; a
+		// caster's (the legacy path's) is told "area ended".
+		if _, err := enc.RemoveSightArea(placeEnding(out.PlacesEnded, source).removal()); err != nil {
 			return translate(err)
 		}
 	}
@@ -770,4 +786,20 @@ func (m *Manager) landAreas(enc *encounter.Encounter, scope *writeScope, out *re
 	}
 	scope.touched = true
 	return nil
+}
+
+// liveWorld is the verb's loaded encounter lent to a roll made outside
+// Resolve (a check, its resume, a death save, a table's skill or save roll:
+// rpg-toolkit#3329), so the rules know who is whose ally, who sees whom and
+// whose voice is heard. No room is lent with it: a check installs none
+// (resolution's v1 answer), so distance stays unknown; lending the canvas
+// is resolution's named follow-up. A nil encounter is lent as NO world,
+// never as a typed nil inside the interface (resolution guards one; this
+// does not rely on it). TestEveryWorldlessRollIsLentTheEncounter holds every
+// such roll to lending it.
+func liveWorld(enc *encounter.Encounter) resolution.LiveWorld {
+	if enc == nil {
+		return nil
+	}
+	return enc
 }

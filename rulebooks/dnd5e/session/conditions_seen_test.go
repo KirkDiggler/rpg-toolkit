@@ -46,8 +46,15 @@ func (s *ConditionSeamSuite) TestConditionSeamReportsSheets() {
 		{ID: "prone"}, {ID: "faerie_fire", Link: "cleric-ff"}, {ID: "opportunity_attack"},
 	}}
 	s.data.NPCs = []monster.Data{{ID: "goblin", Statuses: []status.Data{
-		{ID: "vulnerability"}, {ID: "dodging", Link: "goblin-dodge"}, {ID: "opportunity_attack"},
+		{ID: "vulnerability", With: map[string]any{"type": "slashing"}}, {ID: "dodging", Link: "goblin-dodge"},
+		{ID: "yet_to_act"}, {ID: "opportunity_attack"},
 	}}}
+	// The seam loads each sheet in the verb's game to ask which copies no
+	// player is told of (rpg-toolkit#3289), so the goblin's vulnerability
+	// carries the damage type it loads with, and its quiet yet_to_act is in
+	// no sighting.
+	slashing, err := status.GivenKey(map[string]any{"type": "slashing"})
+	s.Require().NoError(err)
 
 	got, err := s.seam.HeldStatuses([]encounter.MemberID{"player", "goblin", "door", "ghost", "unsheeted"})
 	s.Require().NoError(err)
@@ -59,14 +66,14 @@ func (s *ConditionSeamSuite) TestConditionSeamReportsSheets() {
 			{StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:opportunity_attack"}},
 		}},
 		"goblin": {Statuses: []encounter.SeenStatus{
-			{StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:vulnerability"}},
+			{StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:vulnerability"}, Given: slashing},
 			{StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:dodging", Link: "goblin-dodge"}},
 			{StatusKey: encounter.StatusKey{StatusRef: "dnd5e:statuses:opportunity_attack"}},
 		}},
 		"door":      nil,
 		"ghost":     nil,
 		"unsheeted": nil,
-	}, got, "exactly the stored list, in sheet order, a free reaction included because the sheet names it; no sheet is nothing to observe")
+	}, got, "exactly the stored list less its quiet copies, in sheet order, a free reaction included because the sheet names it; no sheet is nothing to observe")
 }
 
 // TestASheetHoldingNothingIsSeenHoldingNothing: a sheet with nothing stored is

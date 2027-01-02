@@ -23,8 +23,8 @@ import (
 //
 // TestPlayLoadsGoThroughTheOneLoader holds the package to it: a direct load
 // anywhere else in the package is a failing test, outside the reads that are
-// not play (a level-up, the next level's preview, a concealment's check of
-// the record).
+// not play (the next level's preview, a concealment's check of the record).
+// A level-up loads here: the rulebook reads its maximum hit points.
 
 // playCharacter loads data as a live character reading its statuses over
 // game. Errors: those of [character.Load].

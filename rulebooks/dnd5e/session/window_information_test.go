@@ -139,8 +139,9 @@ func TestPostRollWindowCarriesProseAcrossReload(t *testing.T) {
 	ref := status.RefOf(refs.Statuses.Inspired().ID).String()
 	before := windowRow(t, s.mgr, "bard", ref)
 	// The inspired status's own offer words: its die serves an ability
-	// check as well as an attack roll.
-	requireWindowProse(t, before, "After seeing the roll, add the die to this attack roll or ability check. It is spent only when you take it.", 0)
+	// check and a saving throw as well as an attack roll (rulebook v0.345.0, rpg-toolkit#3300:
+	// Inspiration is offered on saves).
+	requireWindowProse(t, before, "After seeing the roll, add the die to this attack roll, ability check or saving throw. It is spent only when you take it.", 0)
 
 	s.reloadHealingScene()
 	after := windowRow(t, s.mgr, "bard", ref)

@@ -73,8 +73,19 @@ the caller states (the checker alone, or the table), telling a watcher's
 verdict only to a checker who holds it live (rpg-project#2028). A place the host says it has no say about (`encounter.PlaceVeil.Unsaid`, or a
 Sight with no `Veils`) still hides most from what an observer is shown, but
 `Encounter.SeesWithin` answers unknown where that place decides a rule
-(rpg-project#2050, encounter half; session's answer is the other half). Nothing sends one yet:
-resolution's outcome and session's mapping are rpg-project#2025 and #2029.
+(rpg-project#2050, encounter half). Session's half: `Veils` answers unsaid
+only for a place it cannot read (a legacy-opened area, or any place while
+statuses are not live), and Launch gives its places their statuses before the
+board is placed, so the one look, the formation pass and a launch fight's
+first turn start read them. The session folds a `checked` beat into the
+checker's activation (`ActivateAct.Check`), as told. Any character's Hide row
+goes down the described path: it spends the action, resolution makes the
+gated Stealth check against the watchers, and the session records the
+activation's check (`ActivationOutcome.Check`) as its `checked` beat, told to
+the checker alone, and returns it on `ActivateOutput.Check` (rpg-project#2029,
+#2030). A status a held status's step gives on a check's roll
+(`CheckOutput.Given`) is held on the verb's scope and told at its commit,
+after the check's takes.
 A status-given result on the record can name what gave it
 (`encounter.ActivationResult.Origin`: the rules' origin kind and id, and the
 link of the ending that gave it) and how deep the held copy now runs
@@ -122,11 +133,133 @@ words (`RemoveSightAreaInput.Description`), and words with no reason are
 refused. A concentration break may carry words too
 (`ConcentrationBreak.Description`). All are allowed, not yet required: the
 resolution and session halves send them next.
+The session (rpg-toolkit#3211) copies resolution's `From`/`FromLink` and
+`Deepened` onto every status-given result it records, and its reader hands
+`Origin`, `Deepened` and an ending's `Description` to a host. A place's
+ending carries its words into `RemoveSightAreaInput.Description` (an
+authored place's does not: `ClosePlaceInput` takes no words), and the
+concentration-ended act carries a break's words once resolution sends
+them: the break speaks for the hold, each status it took off for itself.
 The session offers and runs a row per option (rpg-project#1984): one Activate
 row per option, the option's key part of the row's id, compiled from the
-option and paid at the door. It pins rulebooks/dnd5e v0.337.4 with resolution
-v0.117.4, which carries rpg-project#1986. A level 2 monk's bonus slot shows
-"Step of the Wind: Dash" (1 ki, banks 30 feet of movement) and "Step of the
+option and paid at the door. The integration branch (rpg-toolkit#3211) pins
+rulebooks/dnd5e v0.349.6, resolution v0.118.10 and encounter v0.350.5. A short
+rest rests the sheets that give at it first (`resolution.GivesAtShortRest`)
+and hands the run's encounter in to tell who hears a singer, so a fighter
+resting beside a level-2 bard is paid Song of Rest's die. The same encounter
+is lent as `ShortRestInput.Live`, so the song reaches only the singer's
+allies (call 27a x1): a neutral or hostile creature in earshot is given
+nothing, counts nothing and is told of to nobody; a friendly NPC holds it.
+Who was left out (`Unaffected`) is left unread: it names everyone in
+earshot and reaches no player and no log. The party's round
+counts are landed once, joined in rest order and netted
+(`resolution.NetRoundCounts`), after the sheets are saved and before the
+rest is recorded (call 23a: each holder counts its own): a hearer who did not
+rest has her song lapse on its own count inside the rest's hour, on the one
+clock, with nothing added. A song whose hearers the encounter cannot tell
+refuses the rest in words (`RestUnheardError`, still `ErrInvalidSession`).
+The rest's givings are told before its record, so a song is told given
+before it is told ended. Every roll session stages outside resolution's
+Resolve (a staged check, its resume, a death save, a table's skill and save
+rolls) is lent the verb's encounter but no room (rpg-toolkit#3329), so an
+ally's roll is no Cutting Words offer and the bard is told nothing; a
+status that reads the distance is still refused and told. Cutting Words' face-only window is hers, with no total; a
+bystander's step a death save or a staged check could not hear is told to
+its holder; a reaction a held status takes (turned) is greyed with its
+name; a compelled walk names the status that compels it. A compelled walk
+runs when its compulsion's pace is dash and, cornered, answers as its
+compulsion says: a turned undead with nowhere farther to go Dodges (its
+action spent, `dodging` held, the stayed act says `Dodged`); Command's
+cornered answer is stand. A compulsion the rules cannot carry out stands
+the creature, told why in the world's words (ruling 26a): the rules'
+sentence rides the stand as its Diagnostic, the encounter records it told
+to nobody (`stand_diagnostic`, record-only), and the session logs each one
+to the host once, read from the commit's own record batch after the save
+(`logStands`, "creature stands"). Session's drivers stand a creature for an
+output that fails by its content (a compelled turn's unknown effect, second
+move or unwalked policy; a host brain's action or cause that will not
+parse, `session:turn:unworkable`) and still fail on a fault. A stored
+canonical table that cannot translate is refused when the world loads, so
+the encounter's own stand for it is not reachable through session. Any compulsion a player's sheet holds takes her
+turn (read as the driver reads it, not by Command's id), and her own screen
+is told why by the held status's title ("You are Turned; your turn is taken
+for you."); her run pays her action through the player arm of Dash. A cast recipient its caster does not
+perceive is untold (`CastTargetResult.Untold`); `CastOutput.Saved` still
+carries a lone untold target's save to the caster (a found leak, not
+fixed). Every
+door the session reads a held status through for someone other than the
+rules (a sheet's rows, the held facts the encounter is told, a watcher's
+sighting, a creature's own status-change moments, a refused step's line)
+asks the verb's world game whether a player is told of the copy
+(`Game.QuietHeld`, `Game.Quiet`, `Game.View`): a keeper's or a group's
+record, yet_to_act and a world status declared `told: never` are named at
+none of them. Resolution leaves a quiet giving, ending and break removal out
+of its lists; its refused steps still name a quiet status, and the session
+drops those. A walk that joins a running fight inside a step (the walker
+back in an opponent's view, rpg-project#2066) reports `JoinedCombat`, read
+from the walker's clock, since the step names no join. Known gap: Bardic
+Inspiration's candidates are still range only; gating them on the
+encounter's `HearsVoiceOf` is the follow-up. A
+party launched in sight of a hostile is in a fight at launch, and a launch
+place acts on that fight's first turn start. A status a held status's step
+gives that no door's outcome tells (`Output.Given`, `BoundaryOutcome.Given`,
+the rests' and a departure's `Given`) is told as any giving is, through
+`TellGiven`, with its cause and its deepening; a departure's
+just before the leave, while the leaver is still a member. A refused step is
+shown by the held copy's name (`RefusedStep.Name`). A monk's strike rolls
+the Martial Arts die where it is higher than the weapon's own. Every Attack
+row is described from the attack as the statuses wield it (resolution's
+`WieldAttacks`, rpg-project#2061): its information and its effect rows name
+the die and the ability the strike rolls, and a swing the statuses refuse says
+why in the rulebook's words (`RefusalWords`), with its kind on the seam
+(`SwingRefusedError.Kind`). Such a row is unavailable, and pressing it, or
+the Attack verb a refused main hand blocks, answers with that refusal of
+whatever kind, never "declaration is stale"; a row short of its price is
+still stale. The row's information states its "Attack bonus" and, when a held
+status adds to the blow, its "Damage bonus", as resolution totals them
+(`WieldedAttack.AttackBonus`, `DamageBonus`); a status's dice are listed
+beside the total by its title, never counted. The sheet's
+weapon line does not cross the session seam. A level 3 Berserker (taken through
+the LevelUp door's subclass choice) has a Frenzy row beside Rage (bonus
+action, on herself, priced in rage charges); the press tells Frenzied and
+Raging; the bonus melee attack frenzied banks is an Attack row of its own on
+her later turns, beside an off-hand or Martial Arts row; and the exhaustion
+given as the rage ends is told (rpg-project#2017), naming frenzied as its
+cause. A long rest ends what it ends, then recovers (rpg-project#2048): a
+plain rest drains one exhaustion level, and a frenzied one leaves the level
+where it was.
+An ending reaches the table as its reason id beside resolution's words
+(rpg-project#2059). Every granted attack row is one loop over
+the rulebook's table of attack capacities (`Character.AttackCapacityRows`,
+rpg-project#2058). A member who leaves a fight that goes on (dead out of
+the order, or opposed to nobody after a stance turns) keeps no action economy
+on the stored sheet, as a member of a fight that ended keeps none
+(rpg-project#2064); who left is read off the commit's settlement
+(`LeftFights`, `JoinedFights`), each member by its last move
+(rpg-project#2074). A player who leaves the run mid-fight (Exit, End, or an ending
+closing the run) keeps none either: those doors clear her through the same
+`exitCombatIfPlayer`. A turn banks the speed its statuses give (a monk 40 unarmored), whether
+resolution's crossing seeds it or a session door does (the offers, a checked line, an
+equip: one read, resolution's projection of the sheet). Known lie: a sheet whose
+weapon will not compile has no projection, and a turn its offers seed banks the
+race's speed alone. A Dash banks its payer's speed (a monk's 40, rpg-toolkit#3275). A step is told only to its witnesses, and
+a walk a witness lost and found again is two pieces, never a line through
+cells she did not see. A giving the rules refuse (a receiver that cannot
+hold the status) answers `ErrGivingRefused` at every door, with nothing written
+except at Launch, which has saved the rested sheets and seats before its fight
+begins and reports them with `ErrSaveFailed`. A strike's, a hit's or a failed
+save's rider its receiver cannot hold is not given: the blow lands and the
+receiver is shown the refusal once, so a driven monster's turn passes. Known
+stall: any other giving refused inside a driven monster turn, or by a holder's
+own `turn_end`, refuses `EndTurn` every time, so that turn cannot pass
+(rpg-project#2072, a design question). A level whose subclass is not available yet (a wizard's
+Arcane Tradition) is taken without it, and NextLevel says so
+(`NextLevelOutput.NotAvailable`). The flurry strike is a row of the
+capacity table, offered by the same loop when strikes are banked; Flurry of
+Blows is not in play, so nothing banks them, and its press is refused in the
+rulebook's words with nothing spent (a feature not in play refuses, it is
+never stale). A concentration break is told with its words. A level 2 monk's bonus slot shows
+"Step of the Wind: Dash" (1 ki, banks her speed: 40 feet unarmored) and "Step of the
 Wind: Disengage" (1 ki, disengaging); a level 2 rogue's shows "Cunning Action:
 Dash" and "Cunning Action: Disengage", with no pool spent (the session's
 "Cunning Action: Hide" row is rpg-project#2029). A player does not
@@ -1442,7 +1575,8 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   bonus melee attack (`capacity.BonusMeleeAttack`) is priced at one bonus action
   and one banked (`CostOfBonusMeleeAttack`), assembled from the main hand
   (`AssembleBonusMeleeAttack`). Resolution's courier carries a grant step to
-  `GrantFromStatus` and tells a sheet's refusal on `Refused`. The
+  `GrantFromStatus` and tells a sheet's refusal on `Refused`; the session shows
+  each refusal to its holder (rpg-toolkit#3211). The
   attack capacities (off-hand, Martial Arts, bonus melee, flurry strike) are
   four keys, each spent on its own assembly. They are the four entries of one
   table (`attackCapacities`, rpg-project#2058, #2060): each entry is its
@@ -1466,8 +1600,9 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   (`TestAPriceThatSpendsOnlyWhatItBanksIsNotAPrice`).
   A monk with two light weapons is not offered the two-weapon attack:
   `CostOfAttack` picks Martial Arts (rpg-project#2063). A capacity with a choice inside it (Polearm Master's other
-  end), and a reaction-timed one, are written down, not built. Session still
-  names the capacities one `if` at a time until its next pin. The legacy v1alpha1
+  end), and a reaction-timed one, are written down, not built. Session compiles
+  one Attack row per row of that table, one loop (rpg-toolkit#3211, at
+  rulebooks/dnd5e v0.338.0). The legacy v1alpha1
   `ActionEconomy` proto has no field for the new capacity (#2012 G2).
 
 - **Exhaustion applies levels 1, 2, 3 and 5** (`status/rulebook_exhaustion.go`,
@@ -1488,31 +1623,47 @@ and [retirement record](https://github.com/KirkDiggler/rpg-project/issues/853).
   creature cannot stand up, but standing up asks no movement question yet, so a
   level 5 creature can still stand (#3175). The status's Detail names only what
   it applies.
-- **Resolution deepens exhaustion through every door; the session does not
-  yet.** From rpg-project#1999, every resolution door that gives a status
+- **Resolution deepens exhaustion through every door, and the session writes
+  it.** From rpg-project#1999, every resolution door that gives a status
   (`GiveStatus`, a cast, a failed save, a strike's hit, an activation, a
   status's own apply step) deepens held exhaustion and tells it as `Deepened`
   (the leaf's report: before, after, Max) at the held copy's address. A second
   giving under the held copy's application id is still the same giving,
   answered `AlreadyHeld`. Any other id deepens it, including one that already
   deepened it once: nothing remembers a giving.
-  - **Session (rpg-project#2000).** On its current reading, the session counts a
-    deepened answer as given, since `AlreadyHeld` is false. It lands the sheet
-    and tells the giving at the held copy's address, but tells no count. Its
-    application id is per giver, so a second dose from one giver is the same
-    giving.
+  - **Session (rpg-project#2000, rpg-toolkit#3211).** The session counts a
+    deepened answer as given, writes the sheet at the new level, and tells the
+    giving at the held copy's address. A deepened giving arms no rounds of its
+    own. A giving of a status whose Again is Deepen is asked under its own
+    occurrence (`status:…:<giver>|occurrence:<act>[/<window>]/<n>`), so a
+    second dose from the same giver deepens too. Other Agains keep the
+    per-giver id.
+  - **A giving at the top is not told.** At level 6 a further giving changes
+    nothing (`Deepened.Unchanged()`); the sheet is landed, and nothing is told.
+  - **The table is not told the count.** Encounter's status-given result
+    forbids Amount, Before and After, so the beat carries no level (G5). The
+    sheet row's `have` shows it.
+  - **A retry is a repeat.** No id formed inside the session tells a client's
+    retry from a second dose. A request sent twice deepens twice, unless the
+    verb's freshness token refuses the second: an Attack or Activate
+    declaration whose economy or charges the first spent. A plain giving line
+    keeps its Speak revision, so a resent line is a second dose. An
+    idempotency key on every mutating command closes this (rpg-project#2047).
+  - **A thing's deepening rides its activation beat.** The thing's giving is
+    told by its own application's link, and a deepening is told at the held
+    copy's, so it is recorded on the activation beat to that beat's audience
+    rather than told to whoever sees its holder.
   - **Release rule.** No build may carry `rulebooks/dnd5e` v0.337.5 or later
     beside a resolution older than this change's tag. In such a build a second
     exhaustion fails loudly with `ErrAskHearDisagree` ("exhaustion ended and
     nothing says why") and writes nothing. Session and the server take
     dnd5e v0.337.5 or later only together with this resolution.
-  - **Order.** This resolution first. Then one session PR that carries this
-    resolution, dnd5e v0.337.5 or later, the pool lane's session half and
-    rpg-project#2000's reading together. Then the server's pins. Session
-    re-pinned onto this resolution alone builds, but 89 subtests fail loudly,
-    all from the pool lane's change (Wrath of the Storm, Warding Flare) and none
-    from exhaustion.
-  - Nothing in the game gives exhaustion yet.
+  - **Order.** Resolution first, then the one session PR that carries it with
+    rpg-project#2000's reading (rpg-toolkit#3211, green at dnd5e v0.337.20),
+    then the server's pins.
+  - `frenzied` gives exhaustion as its rage ends; the session tells it to the
+    table (rpg-toolkit#3211). A frenzied long rest leaves 1 where the rules
+    give 0 (rpg-project#2048).
 - **A save from a trap or an authored place says `seen: no`.** A trap or a place an author put in the room names itself as its save's source, and a place is no creature, so a status reading "an effect you can see" off such a save does not apply. Danger Sense does not cover traps yet (rpg-project#1988 G1).
 - **A save whose sight cannot be answered leaves `seen` out.** That happens when there is a real other creature but the sight cannot say: a source off the map, or a call with no world. An attack frame does the same. A held status whose When reads `seen` then answers Depends, and the courier refuses the whole firing (`ErrStatusCannotAnswer`, law 9) instead of passing the save over. A save from another creature asked with no visibility installed is refused as `ErrBadWorld`, as the attack frame and the reactor's sight refuse it; every entry installs one.
 

@@ -92,6 +92,18 @@ func armedFighter(id string) *character.Data {
 	}
 }
 
+// withShield straps a shield to the sheet's off hand, so its longsword is
+// wielded one-handed: a d8, not the versatile d10 a free hand rolls. A
+// fixture that only needs a known blow states its grip this way rather than
+// carrying numbers for a free hand it never meant to have.
+func withShield(sheet *character.Data) *character.Data {
+	sheet.Inventory = append(sheet.Inventory, character.InventoryItemData{
+		Type: shared.EquipmentTypeArmor, ID: string(armor.Shield), Quantity: 1,
+	})
+	sheet.EquipmentSlots[character.SlotOffHand] = string(armor.Shield)
+	return sheet
+}
+
 // duelAC is what these fixtures actually defend with: 12.
 //
 // NOT the sheet's ArmorClass field, which is 16 and inert. The strike resolves
@@ -143,7 +155,8 @@ func (s *AttackTestSuite) duel(dice session.Roller) *session.Manager {
 // sheet durable, and only the world save is left to fail.
 func (s *AttackTestSuite) breakableDuel(dice session.Roller) (*session.Manager, *failingEncounters) {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
-	s.characters = newFakeCharacters(armedFighter("alice"), armedFighter("bob"))
+	// alice carries a shield: her longsword is the one-handed d8 the swings script.
+	s.characters = newFakeCharacters(withShield(armedFighter("alice")), armedFighter("bob"))
 	encounters := &failingEncounters{fakeEncounters: s.encounters}
 	s.record = &fakeRecord{}
 
@@ -154,7 +167,7 @@ func (s *AttackTestSuite) breakableDuel(dice session.Roller) (*session.Manager, 
 	s.Require().NoError(err)
 
 	launchDuel(s.T(), mgr, s.encounters)
-	rewound(s.characters, armedFighter("alice"), armedFighter("bob"))
+	rewound(s.characters, withShield(armedFighter("alice")), armedFighter("bob"))
 	lookAgainLive(s.T(), mgr, s.characters, s.sessions, "sess")
 	return mgr, encounters
 }
@@ -252,8 +265,9 @@ func (s *AttackTestSuite) unarmoredBarbarian(id string) *character.Data {
 	sheet.Inventory = nil
 	sheet.EquipmentSlots = character.EquipmentSlots{}
 
-	// The barbarian's variant: Constitution added, kept with a shield.
-	sheet.Statuses = append(sheet.Statuses, status.Data{ID: "unarmored_defense", With: map[string]any{"mod": "con_mod", "with_shield": "yes"}})
+	// What creation gives a barbarian at her level: Unarmored Defense, the
+	// barbarian's variant (Constitution added, kept with a shield), among it.
+	sheet.Statuses = session.CreatedStatusesForTest(classes.Barbarian, sheet.Level)
 
 	return sheet
 }
@@ -898,7 +912,9 @@ func competingOffersMonk(s *AttackTestSuite, id string) *character.Data {
 	sheet.WeaponProficiencies = []proficiencies.Weapon{proficiencies.WeaponSimple}
 	sheet.Inventory = []character.InventoryItemData{{Type: shared.EquipmentTypeWeapon, ID: string(weapons.Club), Quantity: 1}}
 	sheet.EquipmentSlots = character.EquipmentSlots{character.SlotMainHand: string(weapons.Club)}
-	sheet.Statuses = append(sheet.Statuses, status.Data{ID: "martial_arts"},
+	// What creation gives a monk at 3 (Martial Arts among it), and the
+	// Shillelagh a cast gave her club.
+	sheet.Statuses = append(session.CreatedStatusesForTest(classes.Monk, 3),
 		status.Data{ID: "shillelagh", With: map[string]any{
 			"slot": string(character.SlotMainHand), "item": string(weapons.Club), "ability": "wis",
 			status.GiverHole: id,
@@ -924,8 +940,47 @@ func (s *AttackTestSuite) TestCompetingAttackOffersBlockAttackAsUnavailable() {
 		Session: "sess", Attacker: "alice", Target: "bob", DeclarationID: "any-selector",
 	})
 	s.Require().ErrorIs(err, session.ErrConflictingOffers)
-	s.ErrorIs(err, status.ErrUseConflict, "the rules' own conflict is carried beside the seam's word")
+	var refused *session.SwingRefusedError
+	s.Require().ErrorAs(err, &refused, "the rules' own refusal is carried beside the seam's word")
+	s.Equal(session.SwingRefusedConflict, refused.Kind, "a conflict, by kind, never by words")
+	s.Contains(refused.Error(), "both change how this weapon attacks", "in the rulebook's words")
 	s.NotErrorIs(err, session.ErrBadAttack, "it is not an unreadable sheet")
+}
+
+// clubFighterWithMartialArts is a fighter holding a club who holds
+// martial_arts, a status that reads a monk's numbers she does not have:
+// the review's probe for a refusal that is not a conflict.
+func clubFighterWithMartialArts(id string) *character.Data {
+	sheet := armedFighter(id)
+	sheet.Inventory = []character.InventoryItemData{{Type: shared.EquipmentTypeWeapon, ID: string(weapons.Club), Quantity: 1}}
+	sheet.EquipmentSlots = character.EquipmentSlots{character.SlotMainHand: string(weapons.Club)}
+	sheet.Statuses = append(sheet.Statuses, status.Data{ID: "martial_arts"})
+	return withFreeStatuses(sheet)
+}
+
+// TestARefusedSwingIsNeverStale: a swing the statuses refuse for a reason
+// other than a conflict (martial_arts on a fighter, a number she lacks) is
+// blocked as unavailable in the rulebook's words, and the Attack verb
+// answers with that refusal, of its own kind, never "declaration is stale"
+// (rpg-api reads stale as re-read and retry: a retry loop on a refusal).
+// It is no conflict, so it is not ErrConflictingOffers.
+func (s *AttackTestSuite) TestARefusedSwingIsNeverStale() {
+	mgr := s.duelAmong([]string{"alice", "bob"}, clubFighterWithMartialArts("alice"), armedFighter("bob"))
+
+	attack := currentDeclaration(s.T(), mgr, "sess", "alice", session.VerbAttack)
+	s.False(attack.Available)
+	s.Require().NotNil(attack.Why)
+
+	_, err := mgr.Attack(context.Background(), &session.AttackInput{
+		Session: "sess", Attacker: "alice", Target: "bob", DeclarationID: "any-selector",
+	})
+	s.Require().Error(err)
+	s.NotErrorIs(err, session.ErrStaleDeclaration, "a refusal is never stale")
+	s.NotErrorIs(err, session.ErrConflictingOffers, "not a conflict")
+	var refused *session.SwingRefusedError
+	s.Require().ErrorAs(err, &refused)
+	s.Equal(session.SwingRefusedNoNumber, refused.Kind, "a number she does not have: %s", refused.Words)
+	s.Contains(attack.Why.Text, refused.Words, "the verb answers in the row's own words")
 }
 
 // TestAnotherMembersReadChoosesNothingForTheMemberWithCompetingOffers: the

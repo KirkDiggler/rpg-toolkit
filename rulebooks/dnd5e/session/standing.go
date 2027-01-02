@@ -315,3 +315,21 @@ func wordActShortfall(sheet *character.Character, game *status.Game) *CannotActE
 	}
 	return nil
 }
+
+// wordReactShortfall is why a price spending a reaction is greyed for a
+// sheet that still holds one: a status it holds takes reacting (the
+// rulebook's turned), the price door's own refusal
+// ([resolution.ErrCannotReact]) said before it is asked. Nil when nothing
+// takes reacting. A sheet whose holds cannot be read cannot act, said as
+// [wordActShortfall] says it.
+func wordReactShortfall(sheet *character.Character, game *status.Game) *Shortfall {
+	read, err := characterStatuses(sheet, game)
+	if err != nil {
+		why := heldShortfall(&CannotActError{Member: sheet.GetID(), Unread: err})
+		return &why
+	}
+	if heldBy := read.heldReads().cannotReact; len(heldBy) > 0 {
+		return &Shortfall{Reason: ShortfallHeld, Text: heldSentence("You", "you", "react", heldBy)}
+	}
+	return nil
+}

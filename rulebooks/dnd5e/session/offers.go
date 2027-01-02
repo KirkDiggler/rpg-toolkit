@@ -30,7 +30,8 @@ import (
 // contributes one offer per carried ability. Attack always contributes its
 // main-hand swing and, while one granted bonus-attack capacity remains,
 // contributes either Martial Arts' Unarmed Strike or the two-weapon off-hand
-// variant with a distinct slot and definition. The collision guard keys every
+// variant with a distinct slot and definition, and, beside either, the bonus
+// melee attack a held status banked. The collision guard keys every
 // variant apart by selector material.
 //
 // The [targets] map is the shared, target-specific gate result Attack enforces
@@ -44,6 +45,18 @@ type compiledOffer struct {
 	// attack is the complete validated action definition for VerbAttack.
 	// Non-nil for a compiled Attack, nil for Move/EndTurn and every blocker.
 	attack *combatActions.Definition
+	// wielded is attack as the actor's statuses wield it, the way the strike
+	// will ([resolution.WieldAttacks], rpg-project#2061), and wieldRefused
+	// why they refuse it, nil when wielded. Set by [wieldAttackOffers] on
+	// Afford's path alone; the rows a player reads are described from them,
+	// and execution reads attack, which the strike wields itself.
+	wielded      *combatActions.Definition
+	wieldRefused error
+	// wieldedAs is resolution's whole answer for a wielded Attack: the
+	// bonuses its statuses add at the roll, totalled by resolution
+	// ([resolution.WieldedAttack.AttackBonus], DamageBonus). Nil when
+	// not wielded.
+	wieldedAs *resolution.WieldedAttack
 	// spell is the complete validated, priced action definition for VerbCast
 	// — the cast profile with this caster's own save DC already written into
 	// its gate. Non-nil for a compiled Cast and nil for every other verb.
@@ -237,7 +250,7 @@ func (m *Manager) compileOffersFor(
 		// operation. Ready this ephemeral snapshot before asking eligibility;
 		// Afford never saves it, while execution hands this exact readied record
 		// to resolution for charge-and-save.
-		if err := readyForClock(ctx, sheet, clock); err != nil {
+		if err := readyForClock(ctx, sheet, clock, actor.speed); err != nil {
 			return nil, fmt.Errorf("%w: %v", ErrBadCost, err)
 		}
 	}
@@ -269,7 +282,7 @@ func (m *Manager) compileOffersFor(
 	// turn is one fresh round lent to this action (worldround.go,
 	// rpg-project#785 R1), so every verb prices exactly as it does in a fight
 	// and nothing of the round survives the action.
-	if err := readyForClock(ctx, sheet, clock); err != nil {
+	if err := readyForClock(ctx, sheet, clock, actor.speed); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrBadCost, err)
 	}
 
@@ -394,7 +407,7 @@ func (m *Manager) compileOffersFor(
 	// different executable prices hash to the same offer. AssembleAttack clones
 	// this actual profile into Definition.Cost; the resolution Cost receives a
 	// second clone so selector material and execution data cannot alias.
-	price, err := m.priceSwing(ctx, clock, member, sheet)
+	price, err := m.priceSwing(ctx, clock, member, sheet, actor.speed)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrBadCost, err)
 	}
@@ -425,7 +438,13 @@ func (m *Manager) compileOffersFor(
 	// unavailable, naming them, and the verb refuses with
 	// ErrConflictingOffers; Move and End Turn go on.
 	if refused := actor.refusedSwing(character.SlotMainHand); refused != nil {
-		conflict := fmt.Errorf("member %q: %w: %w", member, ErrConflictingOffers, refused)
+		// A conflict is the player's pick to make (ErrConflictingOffers);
+		// any other refusal is the statuses' own, in their words.
+		conflict := fmt.Errorf("member %q: %w", member, refused)
+		var swing *SwingRefusedError
+		if errors.As(refused, &swing) && swing.Kind == SwingRefusedConflict {
+			conflict = fmt.Errorf("member %q: %w: %w", member, ErrConflictingOffers, refused)
+		}
 		attackBlocker := blockedCompiledOffer(VerbAttack, TargetMember, Shortfall{
 			Reason: ShortfallUnavailable,
 			Text:   conflict.Error(),
@@ -478,70 +497,30 @@ func (m *Manager) compileOffersFor(
 	}
 	attacks := []compiledOffer{mainAttack}
 
-	// The capacity is the prior qualifying-Attack evidence. The rulebook
-	// revalidates the current sheet before compiling the explicit unarmed
-	// definition; this seam only wires its inert cost and definition through the
-	// same Attack declaration path.
-	if sheet.CapacityLeft(combat.CapacityMartialArtsBonusAttack) > 0 &&
-		character.CanMakeMartialArtsBonusAttack(sheet) {
-		martialArtsCost, costErr := character.CostOfMartialArtsBonusAttack(sheet)
-		if costErr != nil {
-			return nil, fmt.Errorf("%w: %v", ErrBadCost, costErr)
-		}
-		martialArtsDefinition, assembleErr := character.AssembleMartialArtsBonusAttack(
-			sheet, &character.AssembleMartialArtsBonusAttackInput{Cost: martialArtsCost},
-		)
-		if assembleErr != nil {
-			return nil, fmt.Errorf("member %q: %w: %v", member, ErrBadAttack, assembleErr)
-		}
-		martialArtsPrice := &swingPrice{
-			cost: &resolution.Cost{
-				PayerID: price.cost.PayerID,
-				Profile: combatActions.CloneSpendProfile(martialArtsDefinition.Cost),
-				Turn:    price.cost.Turn,
-			},
-			payer: price.payer,
-		}
-		martialArtsAttack, offerErr := compileAttackOffer(&compileAttackOfferInput{
+	// EVERY GRANTED ATTACK IS A ROW OF ITS OWN, one per row of the
+	// rulebook's capacity table ([character.Character.AttackCapacityRows]):
+	// the capacity left is the evidence, the rulebook's own check says the
+	// sheet can make it, and the rulebook prices and assembles it (the
+	// Martial Arts bonus strike, the off-hand attack, the bonus melee attack
+	// a held status banks). The next capacity is the table's, never another
+	// branch here. The rulebook revalidates the current sheet before each, so
+	// a changed weapon makes an old selector stale instead of executing
+	// against a declaration that is no longer true. This seam only wires the
+	// inert cost and definition through the one Attack declaration path.
+	capacityRows, err := sheet.AttackCapacityRows()
+	if err != nil {
+		return nil, fmt.Errorf("member %q: %w: %v", member, ErrBadAttack, err)
+	}
+	for _, row := range capacityRows {
+		offer, err := compileAttackOffer(&compileAttackOfferInput{
 			SessionID: sessionID, Member: member, Sheet: sheet,
-			Definition: martialArtsDefinition, Price: martialArtsPrice, Candidates: candidates,
+			Definition: row.Definition, Price: grantedSwingPrice(price, row.Definition), Candidates: candidates,
 			Cast: cast, DependencyFailures: dependencyFailures, Game: game,
 		})
-		if offerErr != nil {
-			return nil, offerErr
+		if err != nil {
+			return nil, err
 		}
-		attacks = append(attacks, martialArtsAttack)
-	} else if sheet.CapacityLeft(combat.CapacityOffHandAttack) > 0 && character.CanMakeOffHandAttack(sheet) {
-		// Equipment is rechecked before an off-hand definition is projected,
-		// so changing either weapon makes an old selector stale instead of
-		// executing against a declaration that is no longer true.
-		offHandCost, costErr := character.CostOfOffHandAttack(sheet)
-		if costErr != nil {
-			return nil, fmt.Errorf("%w: %v", ErrBadCost, costErr)
-		}
-		offHandDefinition, assembleErr := character.AssembleOffHandAttack(
-			sheet, &character.AssembleOffHandAttackInput{Cost: offHandCost},
-		)
-		if assembleErr != nil {
-			return nil, fmt.Errorf("member %q: %w: %v", member, ErrBadAttack, assembleErr)
-		}
-		offHandPrice := &swingPrice{
-			cost: &resolution.Cost{
-				PayerID: price.cost.PayerID,
-				Profile: combatActions.CloneSpendProfile(offHandDefinition.Cost),
-				Turn:    price.cost.Turn,
-			},
-			payer: price.payer,
-		}
-		offHandAttack, offerErr := compileAttackOffer(&compileAttackOfferInput{
-			SessionID: sessionID, Member: member, Sheet: sheet,
-			Definition: offHandDefinition, Price: offHandPrice, Candidates: candidates,
-			Cast: cast, DependencyFailures: dependencyFailures, Game: game,
-		})
-		if offerErr != nil {
-			return nil, offerErr
-		}
-		attacks = append(attacks, offHandAttack)
+		attacks = append(attacks, offer)
 	}
 
 	offers := append(attacks, move, deathSave, endTurn)
@@ -691,7 +670,10 @@ func finishRequestedOffers(requested map[Verb]bool, candidates ...compiledOffer)
 // blocker while execution can still select against exactly the same compiled
 // shape. A successful result always has a non-nil sheet.
 type actorSheet struct {
-	sheet  *character.Character
+	sheet *character.Character
+	// record is the stored sheet the actor was loaded from, nil when the
+	// load failed: what [resolution.WieldAttacks] reads.
+	record *character.Data
 	downed bool
 	err    error
 	// unavailable is each attack the actor's statuses refuse as they stand,
@@ -699,6 +681,9 @@ type actorSheet struct {
 	// ([resolution.ProjectCharacterOutput.Unavailable]): two statuses
 	// competing over how a weapon attacks, the pick the player's.
 	unavailable []resolution.ActionRefusal
+	// speed is the speed a turn the offers seed banks ([turnSpeed]), read off
+	// the same projection.
+	speed int
 }
 
 // loadActorSheet performs the one strict actor load shared by the downed gate,
@@ -715,18 +700,22 @@ func (m *Manager) loadActorSheet(ctx context.Context, member string, game *statu
 	if err != nil || sheet == nil {
 		return actorSheet{sheet: sheet, err: err}
 	}
-	loaded := actorSheet{sheet: sheet, downed: combat.IsDown(sheet)}
+	loaded := actorSheet{sheet: sheet, record: record, downed: combat.IsDown(sheet)}
 	projected, err := projectCharacter(ctx, member, record, game)
 	switch {
 	case errors.Is(err, ErrBadAttack):
 		// A weapon this build cannot compile blocks Attack alone, which the
 		// offer compiler finds for itself (ErrBadAttack); the rest of the
-		// sheet stands.
+		// sheet stands. No projection answered, so a turn seeded here banks
+		// the race's speed alone: a known lie, for a sheet whose weapon will
+		// not compile.
+		loaded.speed = sheet.GetSpeed()
 		return loaded
 	case err != nil:
 		return actorSheet{err: err}
 	}
 	loaded.unavailable = projected.Unavailable
+	loaded.speed = projectedTurnSpeed(projected)
 	return loaded
 }
 
@@ -735,7 +724,7 @@ func (m *Manager) loadActorSheet(ctx context.Context, member string, game *statu
 func (a actorSheet) refusedSwing(slot character.InventorySlot) error {
 	for _, refused := range a.unavailable {
 		if refused.Slot == slot {
-			return refused.Reason
+			return swingRefused(refused.Refused, refused.RefusedFor)
 		}
 	}
 	return nil
@@ -1415,9 +1404,11 @@ func projectCandidates(candidates []targetPreflight) []TargetCandidate {
 }
 
 // selectCompiledOffer returns the one current, available offer named by an
-// echoed selector. Empty IDs are invalid input; every other miss — unknown ID,
-// wrong verb, collision-shaped ambiguity, or an offer whose current global gate
-// is false — is stale current-world state.
+// echoed selector. Empty IDs are invalid input; an unknown ID, a wrong verb
+// or collision-shaped ambiguity is stale current-world state. A named offer
+// the rules refuse answers with that refusal, and a blocked verb answers with
+// its blocker's refusal of the swing; a named offer unavailable for a
+// shortfall is stale.
 func selectCompiledOffer(offers []compiledOffer, verb Verb, id string) (compiledOffer, error) {
 	if id == "" {
 		return compiledOffer{}, ErrNoDeclarationID
@@ -1434,18 +1425,26 @@ func selectCompiledOffer(offers []compiledOffer, verb Verb, id string) (compiled
 		selected = &offers[i]
 	}
 	if selected == nil {
-		// A blocker has no selector to echo, so a conflict is found by its
-		// verb: the attacker's competing offers refuse the verb by name.
+		// A blocker has no selector to echo, so a refusal is found by its
+		// verb: a swing the attacker's statuses refuse, of any kind
+		// ([SwingRefusedError]; a conflict also carries
+		// ErrConflictingOffers), refuses the verb in its own words.
+		var swing *SwingRefusedError
 		for i := range offers {
-			if offers[i].declaration.Verb == verb && errors.Is(offers[i].unreadable, ErrConflictingOffers) {
+			if offers[i].declaration.Verb == verb && errors.As(offers[i].unreadable, &swing) {
 				return compiledOffer{}, offers[i].unreadable
 			}
 		}
+		return compiledOffer{}, ErrStaleDeclaration
 	}
-	if selected != nil && !selected.declaration.Available && selected.unreadable != nil {
+	// An offered row the rules refuse answers with that refusal, never
+	// stale: the row is current and the world did not move. A row
+	// unavailable for a shortfall (a spent economy or pool) stays stale:
+	// the world moved since the selector was read.
+	if !selected.declaration.Available && selected.unreadable != nil {
 		return compiledOffer{}, selected.unreadable
 	}
-	if selected == nil || !selected.declaration.Available {
+	if !selected.declaration.Available {
 		return compiledOffer{}, ErrStaleDeclaration
 	}
 	return *selected, nil
@@ -1628,4 +1627,17 @@ func cannotSpeakOf(sheet *character.Character, game *status.Game) ([]string, err
 		return nil, err
 	}
 	return read.heldReads().cannotSpeak, nil
+}
+
+// grantedSwingPrice is a granted attack's price: the main swing's payer and
+// turn, at the definition's own cost.
+func grantedSwingPrice(main *swingPrice, definition combatActions.Definition) *swingPrice {
+	return &swingPrice{
+		cost: &resolution.Cost{
+			PayerID: main.cost.PayerID,
+			Profile: combatActions.CloneSpendProfile(definition.Cost),
+			Turn:    main.cost.Turn,
+		},
+		payer: main.payer,
+	}
 }

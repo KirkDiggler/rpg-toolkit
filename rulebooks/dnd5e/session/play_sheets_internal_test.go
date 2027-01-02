@@ -37,11 +37,12 @@ type PlayLoaderSuite struct {
 
 func TestPlayLoaderSuite(t *testing.T) { suite.Run(t, new(PlayLoaderSuite)) }
 
-// notPlay are the files whose loads are not play reads: a level-up and the
-// next level's preview read the record to change or preview it, and a
-// concealment's check only asks that the record loads. Their sheets answer
-// nothing about what a creature can do now.
-var notPlay = map[string]bool{"conceal.go": true, "level_up.go": true, "next_level.go": true}
+// notPlay are the files whose loads are not play reads: the next level's
+// preview reads the record to preview it, and a concealment's check only
+// asks that the record loads. Their sheets answer nothing about what a
+// creature can do now. A level-up is not here: the rulebook reads its
+// maximum hit points, so it loads through [playCharacter] (rpg-project#2020).
+var notPlay = map[string]bool{"conceal.go": true, "next_level.go": true}
 
 // directLoads are the calls that build a live sheet without the game:
 // every one outside play_sheets.go and notPlay is a play load that bypassed

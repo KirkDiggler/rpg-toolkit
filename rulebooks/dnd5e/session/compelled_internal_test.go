@@ -12,6 +12,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // compelled_internal_test.go pins the two translations the verb cannot show
@@ -47,7 +48,7 @@ func imposedMove(policy combatActions.MovePolicy, anchor string) resolution.Impo
 }
 
 func TestOneImposedMoveBecomesARoutedTurnNamingTheCompulsion(t *testing.T) {
-	intent, err := compelledIntent("skeleton", []resolution.ImposedEffect{
+	intent, err := compelledIntent("skeleton", *refs.Statuses.Commanded(), []resolution.ImposedEffect{
 		imposedMove(combatActions.MoveToward, "bard"),
 	})
 	require.NoError(t, err)
@@ -58,26 +59,33 @@ func TestOneImposedMoveBecomesARoutedTurnNamingTheCompulsion(t *testing.T) {
 		Kind:   encounter.MoveCompelled,
 	}, intent, "the anchor and the policy come from the word; the cause is what gave it; the walk is compelled")
 
-	away, err := compelledIntent("skeleton", []resolution.ImposedEffect{
+	away, err := compelledIntent("skeleton", *refs.Statuses.Commanded(), []resolution.ImposedEffect{
 		imposedMove(combatActions.MoveAway, "bard"),
 	})
 	require.NoError(t, err)
 	require.Equal(t, encounter.MoveAway, away.(encounter.Routed).Policy,
 		"a translation that hardcoded one direction would pass the test above alone")
+
+	turned, err := compelledIntent("skeleton", *status.RefOf("turned"), []resolution.ImposedEffect{
+		imposedMove(combatActions.MoveAway, "cleric"),
+	})
+	require.NoError(t, err)
+	require.Equal(t, *status.RefOf("turned"), turned.(encounter.Routed).Cause,
+		"the cause is the compelling status handed in, never Command's by default")
 }
 
 // TestAWordThatImposesNoMoveEndsTheTurn is Grovel, and every later word whose
 // whole turn is what it left behind: the condition is already applied, so the
 // turn has nothing further to spend.
 func TestAWordThatImposesNoMoveEndsTheTurn(t *testing.T) {
-	intent, err := compelledIntent("skeleton", []resolution.ImposedEffect{{
+	intent, err := compelledIntent("skeleton", *refs.Statuses.Commanded(), []resolution.ImposedEffect{{
 		Kind: resolution.ImposedStatusGiven, RecipientID: "skeleton",
 		Ref: refs.Statuses.Prone(),
 	}})
 	require.NoError(t, err)
 	require.Equal(t, encounter.Pass{}, intent)
 
-	empty, err := compelledIntent("skeleton", nil)
+	empty, err := compelledIntent("skeleton", *refs.Statuses.Commanded(), nil)
 	require.NoError(t, err)
 	require.Equal(t, encounter.Pass{}, empty,
 		"and a word that imposed nothing at all still spends the turn")
@@ -91,7 +99,7 @@ func TestAWordThatImposesNoMoveEndsTheTurn(t *testing.T) {
 // The three kinds that ARE known must keep passing through, which is why the
 // fix is an allow-list and not a bare default — Grovel rides on two of them.
 func TestAnEffectKindThisSeamWasNeverTaughtIsRefused(t *testing.T) {
-	intent, err := compelledIntent("skeleton", []resolution.ImposedEffect{
+	intent, err := compelledIntent("skeleton", *refs.Statuses.Commanded(), []resolution.ImposedEffect{
 		{Kind: "teleport", RecipientID: "skeleton"},
 	})
 	require.ErrorIs(t, err, ErrBadTurnOutcome)
@@ -104,7 +112,7 @@ func TestAnEffectKindThisSeamWasNeverTaughtIsRefused(t *testing.T) {
 		resolution.ImposedDamage,
 	} {
 		t.Run(string(kind), func(t *testing.T) {
-			spent, spentErr := compelledIntent("skeleton", []resolution.ImposedEffect{
+			spent, spentErr := compelledIntent("skeleton", *refs.Statuses.Commanded(), []resolution.ImposedEffect{
 				{Kind: kind, RecipientID: "skeleton"},
 			})
 			require.NoError(t, spentErr,
@@ -115,7 +123,7 @@ func TestAnEffectKindThisSeamWasNeverTaughtIsRefused(t *testing.T) {
 
 	// And an unknown kind is refused even when a walk arrived beside it, so a
 	// word that grew a second consequence cannot hide it behind its move.
-	beside, err := compelledIntent("skeleton", []resolution.ImposedEffect{
+	beside, err := compelledIntent("skeleton", *refs.Statuses.Commanded(), []resolution.ImposedEffect{
 		imposedMove(combatActions.MoveToward, "bard"),
 		{Kind: "teleport", RecipientID: "skeleton"},
 	})
@@ -144,7 +152,7 @@ func TestATranslationThisSeamCannotMakeIsRefused(t *testing.T) {
 
 	for name, effects := range cases {
 		t.Run(name, func(t *testing.T) {
-			intent, err := compelledIntent("skeleton", effects)
+			intent, err := compelledIntent("skeleton", *refs.Statuses.Commanded(), effects)
 			require.ErrorIs(t, err, ErrBadTurnOutcome)
 			require.Nil(t, intent, "a refusal invents no turn")
 			require.Contains(t, err.Error(), `"skeleton"`, "and names whose turn it was")

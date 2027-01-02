@@ -66,6 +66,7 @@ type selectorCastProfile struct {
 	Lasting         *combatActions.StatusGiving  `json:"lasting,omitempty"`
 	Area            *combatActions.CastArea      `json:"area,omitempty"`
 	Move            *combatActions.CastMove      `json:"move,omitempty"`
+	Affects         *combatActions.CastAffects   `json:"affects,omitempty"`
 	Options         []selectorCastOption         `json:"options,omitempty"`
 }
 
@@ -125,6 +126,7 @@ func selectorCastProfileOf(profile *combatActions.CastProfile) *selectorCastProf
 		Lasting:         profile.Lasting,
 		Area:            profile.Area,
 		Move:            profile.Move,
+		Affects:         profile.Affects,
 		Options:         options,
 	}
 }
