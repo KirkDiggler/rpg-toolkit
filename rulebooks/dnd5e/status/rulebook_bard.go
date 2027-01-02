@@ -42,7 +42,9 @@ var bardJackOfAllTrades = Status{
 // bardSongOfRest is the bard's level 2 Song of Rest (rpg-project#1949,
 // Kirk's ruling of 2026-12-31: party wide for now). As the bard's short
 // rest is taken ([ShortRest]) it gives [RestSongID] to everyone who hears
-// her ([PartHearers], the bard among them), with her die by bard level:
+// her ([PartHearers], the bard among them) and is on her side (Only
+// [OnlyGiverAlly], call 27a: "you or any friendly creatures who can hear
+// your performance"; she always receives it), with her die by bard level:
 // 1d6, 1d8 at 9, 1d10 at 13, 1d12 at 17. The song is then each hearer's
 // to use when their own hit dice are rolled. Only this giving moment is
 // the party rest's: a Perform act that sings the song before the rest
@@ -58,7 +60,7 @@ var bardSongOfRest = Status{
 	Effects: []Effect{{
 		Name: "sings",
 		On:   []effects.Subject{ShortRest},
-		Do: []Do{Apply{Status: RestSongID, To: PartHearers, Link: "song_of_rest",
+		Do: []Do{Apply{Status: RestSongID, To: PartHearers, Only: []string{OnlyGiverAlly}, Link: "song_of_rest",
 			WithBy: map[string]Steps{"die": {Number: "bard_level",
 				Dice: map[int]string{1: "1d6", 9: "1d8", 13: "1d10", 17: "1d12"}}}}},
 	}},

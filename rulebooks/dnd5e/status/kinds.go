@@ -175,13 +175,68 @@ type Reroll struct {
 // Song of Rest gives its song a die by the bard's level, 1d6 at bard 2 up
 // to 1d12 at 17. [Fill] writes each picked value into With and clears
 // WithBy; a key With and WithBy both write is refused when the status is
-// read. Its kind is "apply".
+// read. Only is a condition on who receives it ([OnlyConditions]). Its
+// kind is "apply".
 type Apply struct {
-	Status string           `json:"status,omitempty"`
-	To     string           `json:"to,omitempty"`
+	Status string `json:"status,omitempty"`
+	To     string `json:"to,omitempty"`
+	// Only is what each recipient To names must be to receive the giving,
+	// every condition holding, each from the closed set [OnlyConditions]
+	// (call 27a, rpg-project#1949). A recipient it leaves out is given
+	// nothing, as a creature a cast's affects leave out is unaffected. The
+	// giver always receives what it gives: no condition leaves it out.
+	// Nil gives to everyone To names. The rulebook only declares it: a
+	// resolver answers it per recipient at the giving. Song of Rest gives
+	// its song to the hearers on the singer's side.
+	Only   []string         `json:"only,omitempty"`
 	With   map[string]any   `json:"with,omitempty"`
 	WithBy map[string]Steps `json:"with_by,omitempty"`
 	Link   string           `json:"link,omitempty"`
+}
+
+// OnlyGiverAlly is the [Apply.Only] condition that a recipient is the
+// giver's ally: on the giver's side, as a fact names an ally
+// ([FacetRollerAlly], [FacetTargetAlly]). A resolver answers it per
+// recipient, yes, no or unknown, and gives only on yes: a recipient whose
+// side is not known is not an ally (where sides are not known, only the
+// giver receives), and a neutral creature is not an ally.
+const OnlyGiverAlly = "giver_ally"
+
+// onlyConditions is the closed set of conditions an [Apply.Only] may name,
+// in the order a refusal lists them: what a resolver answers.
+var onlyConditions = []string{OnlyGiverAlly}
+
+// OnlyConditions is the closed set of conditions [Apply.Only] may name, in
+// the order a refusal lists them: a copy, so a resolver reads the set (and
+// guards that it answers each) and cannot change it. A second condition
+// (an enemy of the giver; a creature type) is one more member, not a new
+// field.
+func OnlyConditions() []string { return slices.Clone(onlyConditions) }
+
+// checkOnly refuses an [Apply.Only] no resolver answers: an empty list, a
+// condition outside [OnlyConditions] or named twice, or any condition on a
+// giving to its holder. The holder is the giver when the giving names
+// none, and the giver always receives, so a condition there would leave
+// no one out while reading as though it did.
+func (d Apply) checkOnly() error {
+	if d.Only == nil {
+		return nil
+	}
+	if len(d.Only) == 0 {
+		return errors.New("apply's only names no condition: leave it out to give to everyone its part names")
+	}
+	for i, only := range d.Only {
+		if !slices.Contains(onlyConditions, only) {
+			return fmt.Errorf("apply's only %q is not a condition this rulebook reads: the conditions are %s", only, strings.Join(onlyConditions, ", "))
+		}
+		if slices.Contains(d.Only[:i], only) {
+			return fmt.Errorf("apply's only names %q twice", only)
+		}
+	}
+	if d.To == "holder" {
+		return errors.New(`apply's only picks among those a part names, and "holder" is the one who gives it, whom only never leaves out: give to a part, or leave only out`)
+	}
+	return nil
 }
 
 // End is a step: end statuses that someone holds: those called Status, or

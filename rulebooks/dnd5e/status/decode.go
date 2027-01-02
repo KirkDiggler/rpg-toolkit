@@ -528,6 +528,8 @@ func checkDoValues(d Do) error {
 		}
 	case Compelled:
 		return d.Check()
+	case Apply:
+		return d.checkOnly()
 	case Obscures:
 		return one("veil", d.Veil, wordSet(VeilHeavy, VeilLight, VeilDarkness, VeilMagicalDarkness))
 	case SeesThrough:
