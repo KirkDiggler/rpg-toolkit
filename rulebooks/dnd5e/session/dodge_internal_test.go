@@ -78,5 +78,5 @@ func TestACharactersDodgeSpendsHerActionAndHoldsDodging(t *testing.T) {
 func TestEveryWriteBindsTheDodger(t *testing.T) {
 	f := newNPCPaysFixture(t, "skel-1", refs.Monsters.Skeleton().String())
 	caps := f.mgr.writeCapabilities(context.Background(), f.scope)
-	require.NotNil(t, caps.Actors.Dodger)
+	require.NotNil(t, caps.Dodger)
 }

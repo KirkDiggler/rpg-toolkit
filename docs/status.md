@@ -152,7 +152,17 @@ with no holder), so the song of a hearer who did not rest has no hour
 running. Cutting Words' face-only window is hers, with no total; a
 bystander's step a death save or a staged check could not hear is told to
 its holder; a reaction a held status takes (turned) is greyed with its
-name; a compelled walk names the status that compels it. Every
+name; a compelled walk names the status that compels it. A compelled walk
+runs when its compulsion's pace is dash and, cornered, answers as its
+compulsion says: a turned undead with nowhere farther to go Dodges (its
+action spent, `dodging` held, the stayed act says `Dodged`); Command's
+cornered answer is stand. A compulsion the rules cannot carry out stands
+the creature, told why in the world's words, with the rules' diagnostic on
+the host's Logger only. A compelled player's own screen is told "You are
+Commanded; your turn is taken for you." A cast recipient its caster does not
+perceive is untold (`CastTargetResult.Untold`); `CastOutput.Saved` still
+carries a lone untold target's save to the caster (a found leak, not
+fixed). Every
 door the session reads a held status through for someone other than the
 rules (a sheet's rows, the held facts the encounter is told, a watcher's
 sighting, a creature's own status-change moments, a refused step's line)
