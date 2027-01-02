@@ -65,7 +65,8 @@ func (f *npcPaysFixture) dash(id string) error {
 
 // Test 7: the Dash seam alone. A run is one action off the stored sheet, the
 // seam tells nothing, a second run the same turn is refused and changes
-// nothing, and a stranger and a player are refused as Disengage refuses them.
+// nothing, and a stranger is refused. A player's run is her own
+// ([TestACharactersDrivenDashSpendsHerAction]).
 func TestTheDashSeamChargesTheActionAtTheDoor(t *testing.T) {
 	f := newNPCPaysFixture(t, "gob-1", refs.Monsters.Goblin().String())
 	before := f.storyLen(t)
@@ -83,7 +84,29 @@ func TestTheDashSeamChargesTheActionAtTheDoor(t *testing.T) {
 	require.Equal(t, before, f.storyLen(t))
 
 	require.ErrorIs(t, f.dash("nobody"), ErrNoMember)
-	require.ErrorIs(t, f.dash("fighter"), ErrNoSheet)
+}
+
+// TestACharactersDrivenDashSpendsHerAction: a player runs on a turn only
+// when a compulsion drives it (call 21y), and pays her action through
+// resolution's player arm of the rulebook's Dash, from her own sheet, as her
+// Dodge does (the driven arm takes monsters only).
+func TestACharactersDrivenDashSpendsHerAction(t *testing.T) {
+	ctx := context.Background()
+	f := newNPCPaysFixture(t, "gob-1", refs.Monsters.Goblin().String())
+	f.characters.byID["fighter"].ActionEconomy = &character.ActionEconomyData{
+		TurnNumber: 1, ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1, MovementRemaining: 30,
+	}
+	var err error
+	f.scope, err = f.mgr.openForWrite(ctx, "sess")
+	require.NoError(t, err)
+	before := f.storyLen(t)
+
+	require.NoError(t, f.dash("fighter"))
+
+	fighter, err := f.mgr.sheetsFor(f.scope).load(ctx, "participant", "fighter")
+	require.NoError(t, err)
+	require.Equal(t, 0, fighter.ActionEconomy.ActionsRemaining, "her action is spent")
+	require.Equal(t, before, f.storyLen(t), "the seam tells nothing: the encounter tells the run in its walk's steps")
 }
 
 // ---- played tests ----
