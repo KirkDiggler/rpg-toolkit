@@ -82,6 +82,13 @@ import (
 // author narrating what the speaker found, not a voice, and keeps its words.
 const BeatAnswered = "answered"
 
+// BeatStandDiagnostic is the "beat" value of the HOST's half of a stand
+// (Kirk's ruling 26a, stand.go): a [Pass] that names a Diagnostic appends,
+// after its [BeatStayed], one record entry told to NOBODY, carrying member,
+// cause and diagnostic. No player's story holds it; [Encounter.ReadRecord],
+// the host's read, does, exactly as it holds the behaviour records.
+const BeatStandDiagnostic = "stand_diagnostic"
+
 // BeatStayed is the "beat" value appended when a driven creature's word did
 // nothing: a routed walk that moved nobody, an attack that could not land, or
 // a `toward` whose target was already in reach.

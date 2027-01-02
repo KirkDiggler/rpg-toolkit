@@ -56,6 +56,14 @@ type Driver interface {
 	// which a syntactically valid but unexecutable TurnIntent earns
 	// instead, and which does NOT abort the caller (see
 	// [Encounter.driveMonsterTurns]).
+	//
+	// A PROBLEM THAT WOULD REPEAT IS NOT AN ERROR (Kirk's ruling 26a,
+	// stand.go). A driver that knows it cannot work this creature's turn out
+	// and would fail the same way every time it is asked returns the stand
+	// instead: a [Pass] naming Cause, Why (the table's sentence) and
+	// Diagnostic (the host's). Returning an error for it would fail every
+	// retry and wedge the fight. A fault — a store that cannot be read, no
+	// dice — is still an error, and still fails the verb.
 	Act(view MonsterView) (Decision, error)
 }
 
@@ -574,6 +582,16 @@ type Pass struct {
 	// Why is the sentence the stayed beat carries ("already in reach").
 	// Read only when Cause is set.
 	Why string
+
+	// Diagnostic is the HOST's sentence for a stand the creature's turn could
+	// not be worked out for (rpg-project#1949, Kirk's ruling 26a): what went
+	// wrong, in the author's and the engine's own words — the member, the
+	// table entry, the field. Why stays the table's, in plain words. It is
+	// written to a record entry told to nobody ([BeatStandDiagnostic]), after
+	// the stayed beat. A Diagnostic with no Cause or no Why is a stand the
+	// table cannot be told, and aborts the verb with [ErrNoCause]. Empty for
+	// every other pass.
+	Diagnostic string
 
 	// Loses names a member this creature REMEMBERED and went after, and found
 	// nothing left to walk to: it stands on the remembered cell, or no route

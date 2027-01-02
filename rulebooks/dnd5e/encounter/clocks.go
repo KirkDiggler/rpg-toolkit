@@ -1144,12 +1144,25 @@ func (e *Encounter) executeTurnIntent(
 		// Routed arm's rule and reason: a cause nobody can read makes the
 		// beat unnarratable, and dropping it would be the silence this arm
 		// exists to end. It aborts the verb with ErrNoCause.
+		//
+		// A STAND THE TABLE CANNOT BE TOLD IS MALFORMED TOO (ruling 26a,
+		// stand.go): a Diagnostic says the creature stands for a reason, and a
+		// stand with no cause or no sentence would be the silence the ruling
+		// ends, with the host's words the only ones written.
+		if it.Diagnostic != "" && (it.Cause == (core.Ref{}) || it.Why == "") {
+			return false, nil, fmt.Errorf("pass %q: a stand with a diagnostic names its cause and its sentence: %w", activeID, ErrNoCause)
+		}
 		if it.Cause != (core.Ref{}) {
 			if cerr := it.Cause.IsValid(); cerr != nil {
 				return false, nil, fmt.Errorf("pass %q: %w: %w", activeID, ErrNoCause, cerr)
 			}
 			if berr := e.appendStayedBeat(activeID, it.Cause, it.Why, uint64(e.clock.ToData().HighWater)); berr != nil {
 				return false, nil, berr
+			}
+		}
+		if it.Diagnostic != "" {
+			if derr := e.appendStandDiagnostic(activeID, it.Cause, it.Diagnostic); derr != nil {
+				return false, nil, derr
 			}
 		}
 		// A PURSUIT THAT FOUND NOBODY (memory.go, rpg-project#668 R3): the
